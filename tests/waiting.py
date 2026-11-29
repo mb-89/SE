@@ -16,9 +16,15 @@ import os
 import socket
 import subprocess
 import threading
+import sys
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
+
+_SCRIPTS = str(Path(__file__).resolve().parents[1] / "scripts")
+if _SCRIPTS not in sys.path:  # a child's door loads this file by its path (tests/fake_git.py)
+    sys.path.insert(0, _SCRIPTS)
+import checkout_lock  # noqa: E402
 
 #: The deadline of every wait here: a failure bound, past any run that passes.
 DEADLINE_SECONDS = 60.0
@@ -73,91 +79,10 @@ class Bell:
         self.server.close()
 
 
-def _kernel32():
-    """kernel32 and an OVERLAPPED for its file locks, on the file's first byte."""
-    import ctypes
-    from ctypes import wintypes
-
-    class Overlapped(ctypes.Structure):
-        _fields_ = [("Internal", ctypes.c_void_p), ("InternalHigh", ctypes.c_void_p),
-                    ("Offset", wintypes.DWORD), ("OffsetHigh", wintypes.DWORD),
-                    ("hEvent", wintypes.HANDLE)]
-
-    return ctypes.WinDLL("kernel32", use_last_error=True), Overlapped()
-
-
-def _windows_lock(handle, flags: int) -> bool:
-    """LockFileEx on the file's first byte: blocks until it is free, or fails at once where
-    `flags` holds LOCKFILE_FAIL_IMMEDIATELY."""
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-
-    kernel32, overlapped = _kernel32()
-    return bool(kernel32.LockFileEx(wintypes.HANDLE(msvcrt.get_osfhandle(handle.fileno())),
-                                    wintypes.DWORD(flags), wintypes.DWORD(0), wintypes.DWORD(1),
-                                    wintypes.DWORD(0), ctypes.byref(overlapped)))
-
-
-def _windows_unlock(handle) -> None:
-    import ctypes
-    import msvcrt
-    from ctypes import wintypes
-
-    kernel32, overlapped = _kernel32()
-    kernel32.UnlockFileEx(wintypes.HANDLE(msvcrt.get_osfhandle(handle.fileno())), wintypes.DWORD(0),
-                          wintypes.DWORD(1), wintypes.DWORD(0), ctypes.byref(overlapped))
-
-
-EXCLUSIVE, AT_ONCE = 0x2, 0x1  # LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY
-
-
-def _lock(handle) -> None:
-    if os.name == "nt":
-        _windows_lock(handle, EXCLUSIVE)
-    else:
-        import fcntl
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-
-
-def _try_lock(handle) -> bool:
-    if os.name == "nt":
-        return _windows_lock(handle, EXCLUSIVE | AT_ONCE)
-    import fcntl
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
-    return True
-
-
-def _unlock(handle) -> None:
-    if os.name == "nt":
-        _windows_unlock(handle)
-    else:
-        import fcntl
-        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-
-
-@contextlib.contextmanager
-def exclusive(path: Path, seconds: float = DEADLINE_SECONDS) -> Iterator[None]:
-    """Hold the lock of the file `path` (created where missing) for the body, across processes;
-    a holder that dies lets go. Fails past `seconds` of waiting, naming the file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle = open(path, "a+b")
-    try:
-        if not _try_lock(handle):
-            taken = threading.Event()
-            waiter = threading.Thread(target=lambda: (_lock(handle), taken.set()), daemon=True)
-            waiter.start()
-            if not taken.wait(seconds):
-                raise TimeoutError(f"{path} is still locked after {seconds} s")
-        try:
-            yield
-        finally:
-            _unlock(handle)
-    finally:
-        handle.close()
+def exclusive(path: Path, seconds: float = DEADLINE_SECONDS) -> contextlib.AbstractContextManager[None]:
+    """Hold the lock of the file `path` for the body, across processes: scripts/checkout_lock.py's
+    `exclusive`, the one owner of the operating system's file lock, with this module's deadline."""
+    return checkout_lock.exclusive(path, seconds)
 
 
 def settled_run(command: list[str], **kwargs) -> subprocess.CompletedProcess:
