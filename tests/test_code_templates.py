@@ -1,6 +1,6 @@
 """Code templates (docs/templates.md "Code templates"): templates of the one engine whose kind is
-`code`, an adapter whose lines hold the shape and whose body holds the files `templates.py scaffold`
-writes; the claimed scripts and modules are held to that shape by the check and by SE's gate."""
+`code`, an adapter whose lines hold the shape and whose body holds the files the Go engine's
+`se template scaffold` writes (components/template/scaffold.go, whose tests hold the body's format); the claimed scripts and modules are held to that shape by the check and by SE's gate."""
 
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-import code_templates
 import se_component
 import se_script
 import se_templates
+import template_door
 import templates
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,8 +29,9 @@ CODE = sorted(name for name, template in CATALOG.items() if template.kind == tem
 pytestmark = pytest.mark.usefixtures("fake_git_door")
 
 
-def scaffolded(name: str, path: Path, says: str = "Count the words it is given.") -> dict[Path, str]:
-    return code_templates.scaffold(CATALOG[name], path, says)
+def scaffolded(name: str, path: str, says: str = "Count the words it is given.") -> dict[str, str]:
+    """The files the code template `name` scaffolds at `path`, relative to a project's root."""
+    return template_door.scaffolded(name, path, says, **template_door.OWN)
 
 
 def findings(text: str, relative: str) -> list[str]:
@@ -42,7 +43,8 @@ def test_se_ships_the_code_templates_each_an_adapter_whose_body_is_its_files():
     assert CODE == ["enum", "enum-entry", "go-module", "python-component", "python-module", "python-script"]
     for name in CODE:
         template = CATALOG[name]
-        assert template.is_adapter and template.is_file and template.adapter["lines"] and template.code
+        assert template.is_adapter and template.is_file and template.adapter["lines"]
+        assert scaffolded(name, "x/thing" if name in ("go-module", "python-component") else "x/thing.py")
         assert "code" in template.tags
 
 
@@ -51,8 +53,8 @@ def test_a_scaffolded_python_script_runs_prints_its_help_and_logs_with_only_its_
     """Acceptance 1: the script the scaffold writes passes its template, prints its help with the
     logging line, and runs through se_script.run, which logs; uv runs it by its first line."""
     path = tmp_path / "scripts" / "new_thing.py"
-    [(written, text)] = scaffolded("python-script", path).items()
-    assert written == path
+    [(written, text)] = scaffolded("python-script", "scripts/new_thing.py").items()
+    assert written == "scripts/new_thing.py"
     assert text.splitlines()[:3] == ["#!/usr/bin/env -S uv run python", "# se:template se/python-script 1.0.0",
                                      '"""Count the words it is given.']
     assert findings(text, "scripts/new_thing.py") == []
@@ -84,13 +86,13 @@ def test_a_scaffolded_python_script_runs_prints_its_help_and_logs_with_only_its_
 def test_a_scaffolded_go_module_names_its_files_by_the_module_and_its_go_mod_passes(tmp_path):
     """Acceptance 2's files: go.mod, the package and its test, each marked; go.mod passes the
     template that claims it (the module builds and tests green: the field report's evidence)."""
-    made = scaffolded("go-module", tmp_path / "word-count")
-    assert sorted(path.name for path in made) == ["go.mod", "wordcount.go", "wordcount_test.go"]
+    made = scaffolded("go-module", "word-count")
+    assert sorted(made) == ["word-count/go.mod", "word-count/wordcount.go", "word-count/wordcount_test.go"]
     for text in made.values():
         assert text.startswith("// se:template se/go-module 1.0.0\n")
-    go_mod = made[tmp_path / "word-count" / "go.mod"]
+    go_mod = made["word-count/go.mod"]
     assert "\nmodule wordcount\n" in go_mod and findings(go_mod, "word-count/go.mod") == []
-    assert "package wordcount\n" in made[tmp_path / "word-count" / "wordcount.go"]
+    assert "package wordcount\n" in made["word-count/wordcount.go"]
     assert findings(go_mod, "go.mod") == []
 
 
@@ -99,7 +101,7 @@ def test_a_script_without_each_line_of_its_shape_is_refused_naming_that_line(nam
     """Requirement 7: the check refuses a script or module that lacks its marker or has lost a line
     of its shape (the uv entry, the library, the help, the entry through se_script.run)."""
     template = CATALOG[name]
-    [text] = scaffolded(name, tmp_path / "thing.py").values()
+    [text] = scaffolded(name, "scripts/thing.py").values()
     for line in template.adapter["lines"]:
         kept = "".join(item for item in text.splitlines(keepends=True)
                        if re.fullmatch(line["pattern"], item.strip()) is None)
@@ -109,8 +111,9 @@ def test_a_script_without_each_line_of_its_shape_is_refused_naming_that_line(nam
             assert any(line["says"] in item for item in found), (line["says"], found)
     unmarked = findings("#!/usr/bin/env python3\nprint(1)\n", "scripts/thing.py")
     assert unmarked == ["scripts/thing.py (no template): body: scripts/thing.py: no template takes this file; "
-                        "it carries no template marker: scaffold it, templates.py scaffold <template> --path "
-                        "scripts/thing.py --says <one line> (one of python-module, python-script)"]
+                        "it carries no template marker: scaffold it, se template scaffold < {\"template\": "
+                        "\"<template>\", \"path\": \"scripts/thing.py\", \"says\": \"<one line>\"} "
+                        "(one of python-module, python-script)"]
     moved = text.replace(f"/{name} 1.0.0", f"/{name} 2.0.0")
     assert any("template marker" in item for item in findings(moved, "scripts/thing.py"))
 
@@ -130,72 +133,20 @@ def test_every_one_of_ses_scripts_and_its_go_module_carries_its_template_and_sha
     assert kinds["go.mod"] == "go-module"
 
 
-def test_scaffold_writes_new_files_only_and_checks_its_arguments(tmp_path, capsys):
-    path = tmp_path / "scripts" / "new_thing.py"
-    arguments = ["scaffold", "python-script", "--path", str(path), "--says", "Echo.", "--root", str(tmp_path),
-                 "--templates", str(ROOT / "templates")]
-    assert templates.main(arguments) == 0
-    assert capsys.readouterr().out == f"wrote {path}: python-script 1.0.0\n"
+def test_scaffold_writes_new_files_only_and_a_code_template_is_never_filled(tmp_path):
+    """The door writes the files the engine scaffolds, and refuses, writing nothing, where one
+    exists; the engine's checks of its arguments are its own tests (scaffold_test.go)."""
+    [path] = template_door.scaffold("python-script", "scripts/new_thing.py", "Echo.", into=tmp_path,
+                                    **template_door.OWN)
+    assert path == tmp_path / "scripts" / "new_thing.py"
     first = path.read_text(encoding="utf-8")
-    assert templates.main(arguments) == 2
-    assert "exists; a scaffold writes new files only" in capsys.readouterr().err
+    assert first.startswith("#!/usr/bin/env -S uv run python\n# se:template se/python-script 1.0.0\n")
+    with pytest.raises(template_door.TemplateDoorError, match="exists; a scaffold writes new files only"):
+        template_door.scaffold("python-script", "scripts/new_thing.py", "Echo.", into=tmp_path, **template_door.OWN)
     assert path.read_text(encoding="utf-8") == first
-    for name, says, error in (("Bad", "Echo.", "no name for a scaffolded file"),
-                              ("ok", "Echo `x`.", "--says is the one line"),
-                              ("ok", "  ", "--says is the one line")):
-        with pytest.raises(templates.TemplateError, match=error):
-            code_templates.scaffold(CATALOG["python-script"], tmp_path / "x.py", says, name)
-    with pytest.raises(templates.TemplateError, match="only a code template scaffolds"):
-        code_templates.scaffold(CATALOG["work"], tmp_path / "x.md", "Echo.")
     with pytest.raises(templates.TemplateError, match="is a code template and has no fields to fill; its "
                                                       "scaffold writes the file"):
         templates.fill(CATALOG["python-script"], {}, "raw")
-
-
-CODE_NOTE = """---
-name: thing
-version: 1.0.0
-kind: code
-reader: fleet
-says: "A thing."
-tags: ["code"]
-applies:
-  actions: ["file.write"]
-  paths: ["things/*.txt"]
-adapter:
-  lines:
-    - pattern: "# thing"
-      says: "the marker"
----
-
-{body}"""
-
-
-@pytest.mark.parametrize(("body", "error"), [
-    ("Text.\n", "a code template's body holds only `## <path>` headings"),
-    ("## a.txt\n\nNo fence.\n", "the file a.txt has no fenced block under its heading"),
-    ("## a.txt\n\n```\n# thing\n", "the fenced block of a.txt is never closed"),
-    ("", "a code template's body holds the files it scaffolds"),
-    ("## a.txt\n\n```\nx\n```\n\n## a.txt\n\n```\ny\n```\n", "names each file once; it names a.txt twice"),
-    ("## a.txt\n\n```\n{{nope}}\n```\n", r"\{\{nope\}\} in a.txt is no placeholder"),
-])
-def test_a_code_template_whose_body_is_not_its_files_does_not_load(body, error):
-    with pytest.raises(templates.TemplateError, match=error):
-        templates._loaded([(templates.PROJECT_REPOSITORY, {"thing.md": CODE_NOTE.format(body=body)},
-                            lambda file: f"templates/{file}")])
-    with_fields = CODE_NOTE.format(body="## a.txt\n\n```\n# thing\n```\n").replace(
-        "tags:", 'fields: [{"name": "x", "kind": "line"}]\ntags:')
-    with pytest.raises(templates.TemplateError, match="a code template has no fields"):
-        templates._loaded([(templates.PROJECT_REPOSITORY, {"thing.md": with_fields},
-                            lambda file: f"templates/{file}")])
-
-
-def test_a_code_template_keeps_a_longer_fence_and_its_inner_fences(tmp_path):
-    body = "## {{name}}.txt\n\n````text\n# thing\n```\ninner\n```\n{{says}}\n````\n"
-    [template] = templates._loaded([(templates.PROJECT_REPOSITORY, {"thing.md": CODE_NOTE.format(body=body)},
-                                     lambda file: f"templates/{file}")]).values()
-    assert code_templates.scaffold(template, tmp_path / "probe.txt", "Says it.") == {
-        tmp_path / "probe.txt": "# thing\n```\ninner\n```\nSays it.\n"}
 
 
 def gate(capsys, monkeypatch, root: Path, tool: str, **given) -> str:
@@ -219,12 +170,10 @@ def test_a_plain_write_of_a_new_script_is_refused_naming_the_scaffold_and_the_sc
     assert denied["permissionDecision"] == "deny"
     reason = denied["permissionDecisionReason"]
     for name in ("python-module", "python-script"):
-        assert (f"  scripts/new_thing.py: its scaffold ({name}): uv run python "
-                f"{ROOT / 'scripts' / 'templates.py'} scaffold {name} --path {path} --says <one line> "
-                f"--root {root}") in reason
+        assert f"  scripts/new_thing.py: its scaffold ({name}): {template_door.scaffold_call(name, 'scripts/new_thing.py', root)}" in reason
     assert reason.endswith("or scaffold a new file: the scaffold writes it with its marker and shape, its "
                            "slots for the rest, and an edit that keeps them passes")
-    [text] = scaffolded("python-script", path).values()
+    [text] = scaffolded("python-script", "scripts/new_thing.py").values()
     assert gate(capsys, monkeypatch, root, "Write", file_path=str(path), content=text) == ""
     path.parent.mkdir()
     path.write_text(text, encoding="utf-8")
@@ -250,9 +199,10 @@ def test_se_component_add_renders_its_files_through_the_python_component_templat
     the code template scaffolds, its marker first."""
     se_component.add(tmp_path, "my-probe")
     folder = tmp_path / ".se" / "components" / "my-probe"
-    made = code_templates.scaffold(CATALOG["python-component"], se_component.COMPONENTS / "my-probe",
-                              "An ad hoc component: say what my-probe does.", "my-probe")
-    assert {path.name: text for path, text in made.items()} == {
+    made = template_door.scaffolded("python-component", ".se/components/my-probe",
+                                    "An ad hoc component: say what my-probe does.", name="my-probe",
+                                    **template_door.OWN)
+    assert {Path(path).name: text for path, text in made.items()} == {
         name: (folder / name).read_text(encoding="utf-8") for name in ("component.toml", "__init__.py")}
     init = (folder / "__init__.py").read_text(encoding="utf-8")
     assert init.startswith("# se:template se/python-component 1.0.0\n") and "my_probe = component(\"my-probe\")" in init
@@ -370,9 +320,9 @@ def test_the_enum_templates_scaffold_notes_the_enum_check_passes_and_the_gate_ho
     shutil.copytree(ROOT / enums.ENUMS, tmp_path / enums.ENUMS)
     for name, relative, says in (("enum", "templates/enums/color/color.md", "A note's color."),
                                  ("enum-entry", "templates/enums/color/red.md", "Red: urgent.")):
-        for path, text in code_templates.scaffold(CATALOG[name], tmp_path / relative, says).items():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+        for path, text in scaffolded(name, relative, says).items():
+            (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / path).write_text(text, encoding="utf-8")
             assert findings(text, relative) == [], relative
     assert enums.findings(tmp_path) == [] and enums.entries("color", tmp_path) == ["red"]
     entry = (tmp_path / "templates/enums/color/red.md").read_text(encoding="utf-8")
@@ -400,3 +350,15 @@ def test_the_engines_template_kinds_and_readers_are_ses_kind_and_reader_enums():
 
     assert sorted(templates.TEMPLATE_KINDS) == enums.entries("kind")
     assert sorted(templates.READERS) == enums.entries("reader")
+
+
+def test_the_deprecated_scaffold_command_forwards_to_the_go_engine(tmp_path, capsys):
+    """`templates.py scaffold` stays one release as a forward to `se template scaffold`, saying so."""
+    (tmp_path / ".git").mkdir()
+    path = tmp_path / "scripts" / "new_thing.py"
+    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"wrote {path}\n" and "deprecated: use se template scaffold" in captured.err
+    assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env -S uv run python\n")
+    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 2
+    assert "exists; a scaffold writes new files only" in capsys.readouterr().err

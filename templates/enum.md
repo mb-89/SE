@@ -1,9 +1,9 @@
 ---
 # An enum note: a front matter field's allowed values, defined once. Its folder,
 # `templates/enums/<enum>/`, holds it as `<enum>.md` beside one enum-entry note per value; its query
-# lists them, so nobody keeps a list by hand. `templates.py scaffold enum --path
-# templates/enums/<enum>/<enum>.md --says <line>` writes one; scripts/enums.py checks every enum and
-# every front matter field named like one. scripts/code_templates.py's docstring owns this note's
+# lists them, so nobody keeps a list by hand. `se template scaffold` (enum, its path
+# templates/enums/<enum>/<enum>.md) writes one; scripts/enums.py checks every enum and
+# every front matter field named like one. components/template/scaffold.go owns this note's
 # format.
 name: enum
 version: 1.0.0

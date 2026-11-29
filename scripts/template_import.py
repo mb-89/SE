@@ -35,7 +35,7 @@ fill (`templates.py fill`, `templates.refresh`):
    templates (its docstring: Overlays), and the fill fills from the result.
 
 `refresh` reads every entry first and writes nothing where one fails: a declaration, a source or a
-note that is wrong raises `templates.TemplateError` naming the file, the entry and the remedy.
+note that is wrong raises `TemplateImportError` naming the file, the entry and the remedy.
 
 **The Markdown adapter** (`markdown`, `MarkdownAdapter`) reads a Markdown template note, as an
 Obsidian template is one: its front matter and the text above its first `##` heading (a page
@@ -79,8 +79,16 @@ SECTION_LEVEL = 2
 _sibling = se_script.loader(__file__)
 
 
+class TemplateImportError(ValueError):
+    """An import that cannot be made: the file, the entry and the remedy."""
+
+
+#: A template note's suffix, and the kind of a template that imports as no Markdown note.
+TEMPLATE_SUFFIX, INTERFACE = ".md", "interface"
+
+
 def _error(message: str) -> Exception:
-    return _sibling("templates").TemplateError(message)
+    return TemplateImportError(message)
 
 
 @dataclass(frozen=True)
@@ -100,7 +108,7 @@ class Import:
 
     @property
     def note_path(self) -> Path:
-        return self.templates / f"{self.name}{_sibling('templates').TEMPLATE_SUFFIX}"
+        return self.templates / f"{self.name}{TEMPLATE_SUFFIX}"
 
 
 def imports(folder: Path) -> list[Import]:
@@ -109,7 +117,10 @@ def imports(folder: Path) -> list[Import]:
     if not path.is_file():
         return []
     where = f"{folder.name}/{IMPORTS_FILE}"
-    data = _sibling("templates").front_data(path.read_text(encoding="utf-8"), where, first=1)
+    try:
+        data = _sibling("template_door").front_data(path.read_text(encoding="utf-8"), where, 1)
+    except _sibling("template_door").TemplateDoorError as error:
+        raise _error(str(error)) from None
     if set(data) != {"imports"} or not isinstance(data["imports"], list):
         raise _error(f"{where}: holds one key, imports, a list of the templates the folder imports "
                      "(scripts/template_import.py's docstring)")
@@ -231,7 +242,7 @@ class MarkdownAdapter(Adapter):
     name = "markdown"
 
     def note(self, entry: Import) -> str:
-        if entry.header.get("kind") == _sibling("templates").INTERFACE:
+        if entry.header.get("kind") == INTERFACE:
             raise _error(f"{entry.where}: kind interface has no sections; a Markdown template note "
                          "imports as a document, a block or an entry")
         found = sections(self.read(entry), f"{entry.where}: source {entry.source}")
@@ -279,7 +290,7 @@ def main(arguments: list[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     try:
         lines = refresh(options.templates)
-    except _sibling("templates").TemplateError as error:
+    except TemplateImportError as error:
         print(error, file=sys.stderr)
         return 2
     if lines:

@@ -80,6 +80,37 @@ def test_no_binary_at_all_hands_the_call_to_go_run(tmp_path, binary, fake_proces
     assert template_door.check("free text", root=tmp_path)["refused"] is False
 
 
+def test_a_binary_without_the_verbs_lead_hands_the_call_to_go_run(tmp_path, binary, fake_processes):
+    """A binary that has `se template` but not this lead answers a usage error, exit code 2, as an
+    older one does: the door builds the engine from SE's components."""
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(2, "", 'se template show: the verb is fill or check, not "show"\n'))
+    fake_processes.on("go", lambda call: Answer(0, json.dumps({"template": "work", "fields": []})))
+    assert template_door.show("work", root=tmp_path)["template"] == "work"
+    assert fake_processes.calls[-1].words[:5] == ["go", "run", "./cmd/se", "template", "show"]
+
+
+def test_the_tree_and_a_commit_are_flags_of_the_engines_command_line(tmp_path, binary, fake_processes):
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(0, json.dumps({"template": "work", "fields": {}})))
+    template_door.parse("work", "body", root=tmp_path, tree=True)
+    assert fake_processes.calls[-1].words[3:] == ["--root", str(tmp_path), "--tree"]
+    template_door.parse("work", "body", root=tmp_path, at="abc1234")
+    assert fake_processes.calls[-1].words[3:] == ["--root", str(tmp_path), "--at", "abc1234"]
+
+
+def test_private_findings_name_the_field_and_the_list_never_the_term(tmp_path):
+    """The public check's private terms in a templated text: each finding names the field the
+    engine's parse puts the line in, and the list, never the term (public_check.private_findings)."""
+    (tmp_path / ".public-check.local").write_text("quuxcorp\n", encoding="utf-8")
+    shown = template_door.show("work", **template_door.OWN)
+    body = template_door.render("work", dict(shown["example"]["fields"], goal="For Quuxcorp."), **template_door.OWN)
+    found = template_door.private_findings("work", "feat/quuxcorp-20261116", body, tmp_path, **template_door.OWN)
+    assert [(item["field"], item["rule"], item["severity"]) for item in found] == [
+        ("title", "private", "refuse"), ("goal", "private", "refuse")]
+    assert all("quux" not in item["fix"].lower() and "local list" in item["fix"] for item in found)
+    assert template_door.private_findings("work", "feat/x-20261116", body, tmp_path / "none", **template_door.OWN) == []
+
 
 def released_tree(tmp_path: Path, version: str) -> Path:
     """A release's tree: its components/ declare the se binary's version, beside its own bootstrap."""

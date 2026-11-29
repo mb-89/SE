@@ -1,7 +1,7 @@
 ---
-# A Go module: its go.mod, one package with its entry and a test. `templates.py scaffold go-module
-# --path <folder> --says <line>` writes one, and SE's hook refuses a go.mod written without its
-# marker or its module and go lines. scripts/code_templates.py's docstring owns this
+# A Go module: its go.mod, one package with its entry and a test. `se template scaffold`
+# (go-module) writes one, and SE's hook refuses a go.mod written without its
+# marker or its module and go lines. components/template/scaffold.go owns this
 # note's format.
 name: go-module
 version: 1.0.0

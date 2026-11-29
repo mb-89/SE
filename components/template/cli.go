@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"kern/cli"
 )
 
-// Verb is the command line's door to the engine, `se template <fill|check>`: the request's JSON on
+// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers|scaffold|front>`: the request's JSON on
 // stdin, of the shape the verb of that name takes (FillShape, CheckShape), and its answer's JSON on
 // stdout, as the bus carries them. A caller in another language, such as SE's Python scripts
 // through scripts/template_door.py, asks the Go engine through it and keeps no engine of its own.
@@ -19,7 +20,7 @@ import (
 // fill is never another run's filled template.
 var Verb = cli.Verb{
 	Name: "template",
-	Args: "fill|check [--root DIR] [--repository NAME] [--se DIR] < request.json",
+	Args: "fill|check|parse|render|show|stamp|answers|scaffold|front [--root DIR] [--repository NAME] [--se DIR] [--tree] [--at COMMIT] < request.json",
 	Doc:  "ask SE's template engine one verb: the request's JSON on stdin, its answer's JSON on stdout",
 	Lead: true,
 	Exit: "0 answered, 1 refused or failed (the reason on stderr), 2 a usage error",
@@ -27,6 +28,8 @@ var Verb = cli.Verb{
 		fs.String("root", ".", "the checkout whose templates the engine reads")
 		fs.String("repository", SERepository, "the repository the checkout's own templates are marked with")
 		fs.String("se", "", "SE's checkout, the catalog's last layer; by default the root for SE's own")
+		fs.Bool("tree", false, "read the checkout's own templates from its working tree, not origin's integration branch")
+		fs.String("at", "", "read the checkout's own templates as they stood at this commit")
 	},
 	Run: runVerb,
 }
@@ -39,6 +42,7 @@ func runVerb(c *cli.Call) int {
 	}
 	s.mu.Lock()
 	s.root, s.repository, s.se = root, c.String("repository"), c.String("se")
+	s.tree, s.at = c.Bool("tree"), c.String("at")
 	s.mu.Unlock()
 	answer, err := Ask(context.Background(), c.Lead, c.Stdin)
 	if err != nil {
@@ -56,6 +60,9 @@ func runVerb(c *cli.Call) int {
 	fmt.Fprintf(c.Stdout, "%s\n", out)
 	return 0
 }
+
+// Verbs are the verbs the command line answers.
+var Verbs = []string{"fill", "check", "parse", "render", "show", "stamp", "answers", "scaffold", "front"}
 
 type usageError string
 
@@ -78,6 +85,45 @@ func Ask(ctx context.Context, verb string, in io.Reader) (any, error) {
 			return nil, fmt.Errorf("the request is no %s: %v", CheckShape, err)
 		}
 		return checkVerb(ctx, req)
+	case "parse":
+		var req ParseRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", ParseShape, err)
+		}
+		return parseVerb(ctx, req)
+	case "render":
+		var req RenderRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", RenderShape, err)
+		}
+		return renderVerb(ctx, req)
+	case "show":
+		var req ShowRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", ShowShape, err)
+		}
+		return showVerb(ctx, req)
+	case "front":
+		var req FrontRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.front: %v", err)
+		}
+		return frontVerb(ctx, req)
+	case "scaffold":
+		var req ScaffoldRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.scaffold: %v", err)
+		}
+		return scaffoldVerb(ctx, req)
+	case "stamp", "answers":
+		var req StampRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.%s: %v", verb, err)
+		}
+		if verb == "stamp" {
+			return stampVerb(ctx, req)
+		}
+		return answersVerb(ctx, req)
 	}
-	return nil, usageError(fmt.Sprintf("the verb is fill or check, not %q", verb))
+	return nil, usageError(fmt.Sprintf("the verb is %s, not %q", strings.Join(Verbs, ", "), verb))
 }

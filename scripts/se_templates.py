@@ -1798,10 +1798,8 @@ def judged_write(write: Write, what: str, repo: str, root: Path, catalog: dict,
         if code:  # a code template's file is scaffolded, never filled (templates.py: Code templates)
             scaffolded = True
             for name in code:
-                call = (f"uv run python {HERE / 'templates.py'} scaffold {name} --path {root / relative} "
-                        f"--says <one line> --root {root}")
-                lines.append(f"  {relative}: its scaffold ({name}): {call}"
-                             + (f" --templates {source}" if source is not None else ""))
+                lines.append(f"  {relative}: its scaffold ({name}): "
+                             f"{sibling('template_door').scaffold_call(name, relative, root)}")
             continue
         name = owners[0] if len(owners) == 1 else "<template>"
         fill = f"uv run python {HERE / 'templates.py'} fill {name} --path {root / relative} --root {root}"

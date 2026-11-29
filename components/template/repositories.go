@@ -63,7 +63,16 @@ func templateFile(name string) bool {
 // templateFiles is templates.py `_template_files`: templates/ at origin's integration branch where
 // that holds a template note, else the working tree's.
 func templateFiles(root string) (map[string]string, error) {
-	if files := gitFiles(root); len(files) > 0 {
+	s.mu.Lock()
+	tree, at := s.tree, s.at
+	s.mu.Unlock()
+	if at != "" { // the templates as they stood at a commit: none where it holds none
+		if files := gitFilesAt(root, at); len(files) > 0 {
+			return files, nil
+		}
+		return nil, fail("templates: %s holds no templates at %s", root, at)
+	}
+	if files := gitFiles(root); !tree && len(files) > 0 {
 		return files, nil
 	}
 	folder := filepath.Join(root, TemplatesFolder)
@@ -137,7 +146,11 @@ func integrationBranch(root string) string {
 // gitFiles is templates.py `_git_files`: templates/<file> at origin's integration branch, through
 // kern's git door; none where that ref holds no template note.
 func gitFiles(root string) map[string]string {
-	ref := "origin/" + integrationBranch(root)
+	return gitFilesAt(root, "origin/"+integrationBranch(root))
+}
+
+// gitFilesAt is templates.py `_git_files` at ref.
+func gitFilesAt(root, ref string) map[string]string {
 	ctx := context.Background()
 	listed, err := git.Run(ctx, "", "-C", root, "ls-tree", "-r", "--name-only", ref, "--", TemplatesFolder)
 	if err != nil {

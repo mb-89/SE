@@ -41,7 +41,8 @@ def test_a_note_whose_status_is_outside_the_status_enum_is_refused_naming_the_en
     (vault / "docs" / "risk.md").write_text("---\nstatus: done\n---\n", encoding="utf-8")
     assert enums.findings(vault) == [
         "docs/risk.md: status is 'done', none of the status enum's entries: closed, open, watched "
-        "(templates/enums/status/); use one, or add an entry with `templates.py scaffold enum-entry`"]
+        "(templates/enums/status/); use one, or add an entry with "
+        "`se template scaffold < {\"template\": \"enum-entry\", \"path\": \"templates/enums/status/<value>.md\", \"says\": \"<one line>\"}`"]
     assert enums.main(["--root", str(vault), "check"]) == 1
     assert "none of the status enum's entries: closed, open, watched" in capsys.readouterr().out
 

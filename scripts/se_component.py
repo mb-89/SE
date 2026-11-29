@@ -4,7 +4,7 @@ components are long-term").
 
 An ad hoc component is a Python component over NATS that lives under the ignored `.se/components/`,
 so it is never tracked. `add` writes its `component.toml` and `__init__.py` through SE's code
-template `python-component` (`scaffolded`, docs/templates.md "Code templates"), places it in the ad hoc
+template `python-component` (`scaffold`, through the Go engine, docs/templates.md "Code templates"), places it in the ad hoc
 wiring overlay `.se/wiring.toml` that the core reads after `wiring.toml`, and prints the one step
 left: restart the core, which picks it up in about 30 ms. What keeps being used is promoted to a
 tracked component under `components/` (retro.py collect names the candidates).
@@ -15,7 +15,11 @@ Standard library only.
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import template_door  # noqa: E402
 
 #: An ad hoc component's name: lower-case letters, digits and dashes, a letter first.
 NAME = re.compile(r"[a-z][a-z0-9-]*\Z")
@@ -38,15 +42,13 @@ class ComponentError(Exception):
 TEMPLATE = "python-component"
 
 
-def scaffolded(name: str) -> dict[str, str]:
-    """The component's files, by name, as the code template TEMPLATE scaffolds them for `name`:
-    its component.toml, one command offered to the agent, and its __init__.py answering it."""
-    import code_templates  # the engine loads late: only a scaffold needs it
-    import templates
-
-    made = code_templates.scaffold(templates.own(TEMPLATE), COMPONENTS / name,
-                                   f"An ad hoc component: say what {name} does.", name)
-    return {path.name: text for path, text in made.items()}
+def scaffold(root: Path, name: str) -> list[Path]:
+    """Write the component's files into the checkout `root` as SE's code template TEMPLATE scaffolds
+    them for `name` (template_door.scaffold): its component.toml, one command offered to the agent,
+    and its __init__.py answering it."""
+    return template_door.scaffold(TEMPLATE, (COMPONENTS / name).as_posix(),
+                                  f"An ad hoc component: say what {name} does.", into=root, name=name,
+                                  **template_door.OWN)
 
 
 def instance_block(name: str) -> str:
@@ -65,10 +67,7 @@ def add(root: Path, name: str) -> list[str]:
     folder = root / COMPONENTS / name
     if folder.exists():
         raise ComponentError(f"{folder} already exists: an ad hoc component {name} is already here")
-    files = scaffolded(name)
-    folder.mkdir(parents=True)
-    for file, text in files.items():
-        (folder / file).write_text(text, encoding="utf-8", newline="\n")
+    scaffold(root, name)
 
     overlay = root / OVERLAY
     block = instance_block(name)

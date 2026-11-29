@@ -352,8 +352,8 @@ On main, released as 15.0.0 at the next release.
 - **Steps:** bring each script and `go.mod` onto its template before it next changes.
   - Add the marker line; for a script also the uv first line, `import se_script` (on the script's
     path), the parser from `se_script.parser` and the entry through `se_script.run`.
-  - Write a new one with `uv run python <se>/scripts/templates.py scaffold <template> --path
-    <file> --says "<what it does>"`.
+  - Write a new one with `echo '{"template": "<template>", "path": "<file>", "says": "<what it
+    does>"}' | se template scaffold --root .`.
 - **Check:** `uv run python <se>/scripts/se_templates.py check-files $(git ls-files 'scripts/*.py' go.mod '**/go.mod')`
   passes.
 
@@ -615,6 +615,18 @@ On main, released as 17.0.0 at the next release.
   start whose lines say the update stopped or failed.
 - **Check:** `git grep -nE "se:update.{0,40}first|first.{0,40}se:update|start-refresh"` prints
   nothing.
+
+### A code template is scaffolded by `se template scaffold`
+
+- **Change:** the se binary's `se template scaffold` writes a code template's files from its
+  request on stdin (`{"template", "path", "says"}`), and the hook's and the check's refusal of a
+  claimed file without its marker names that call
+  ([docs/templates.md "Code templates"](templates.md#code-templates)). `templates.py scaffold` is
+  deprecated: it forwards to `se template scaffold` and goes with the next major release.
+- **Steps:** replace each `templates.py scaffold <template> --path <path> --says <line>` the
+  project's scripts, notes or prompts run with `echo '{"template": "<template>", "path": "<path>",
+  "says": "<line>"}' | se template scaffold --root <project>`.
+- **Check:** `git grep -n "templates.py scaffold"` prints nothing.
 
 ## obs 6
 

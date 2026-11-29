@@ -393,7 +393,7 @@
     "interfaces",
     "list",
     "renew",
-    "scaffold",
+    "scaffold (deprecated)",
     "schema",
     "stale",
 ]
