@@ -23,8 +23,9 @@ from contextlib import contextmanager
 
 FIRST_LINE_SECONDS = 1.0  # every subcommand prints its first line within it
 INTERACTIVE_SECONDS = 5.0  # an interactive command finishes within it
+# `work_tickets.py status` asks the Go queue (components/queue), whose declaration's class,
+# interactive, holds its budget.
 INTERACTIVE = {  # command -> the seconds it may take
-    "work_tickets.py status": INTERACTIVE_SECONDS,
     "work_tickets.py queue": INTERACTIVE_SECONDS,
     "work_tickets.py intake": INTERACTIVE_SECONDS,
     "work_tickets.py metrics": INTERACTIVE_SECONDS,

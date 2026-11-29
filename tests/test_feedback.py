@@ -51,7 +51,7 @@ def test_the_budgets_are_declared_once_and_every_interactive_run_notes_its_own(t
                              "se_start.py status", "work_tickets.py sync")}
     assert {command: line.get("budget_seconds") for command, line in lines.items()} == {
         "work_tickets.py queue": 5.0, "work_tickets.py intake": 5.0,
-        "work_tickets.py status": 5.0, "work_tickets.py metrics": 5.0,
+        "work_tickets.py status": None, "work_tickets.py metrics": 5.0,
         "se_start.py status": 10.0, "work_tickets.py sync": None}
     assert feedback.FIRST_LINE_SECONDS == 1.0 and feedback.INTERACTIVE_SECONDS == 5.0
     over = {**lines["work_tickets.py queue"], "wall_seconds": 11.5}
@@ -264,7 +264,6 @@ Command = tuple[Callable[[list[str]], int], list[str]]
 def interactive(checkout: Path) -> dict[str, Command]:
     """Each interactive command: the `main` that runs it and its arguments."""
     return {
-        "work_tickets.py status": (work_tickets.main, ["status", "--worktree", str(checkout)]),
         "work_tickets.py queue": (work_tickets.main, ["queue", "--worktree", str(checkout),
                                                       "--repo", "github.com/owner/repo"]),
         "work_tickets.py intake": (work_tickets.main, ["intake", "--worktree", str(checkout), "--issue", "5",
