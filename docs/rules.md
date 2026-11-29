@@ -2,7 +2,7 @@
 
 # Rules
 
-The 87 rules in force: the rule book's 74 and 13 guidance notes, the notes after the book.
+The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -88,6 +88,7 @@ The 87 rules in force: the rule book's 74 and 13 guidance notes, the notes after
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
+| `ports-run-end-to-end-first` | A port behind a process is committed only after the suites that start it as a real process pass. Read it before you route a Python command to a Go verb. |
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
 | `python-script-shape` | The one shape of a Python script or module in a repository: scaffolded from its code template, run through uv, with full help and logging from the shared script library, se_script. Read it before you write, scaffold or reshape a Python script. |
 | `readme-is-one-page` | A README is one A4 page: the one command that installs the software and runs its showcase first, then the documentation link, the pitch in five sentences and links. Read it before you write or change a README. |

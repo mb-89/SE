@@ -45,6 +45,7 @@ go-module:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+  - ports-run-end-to-end-first
 handover:
   - discover-cheap-load-late
   - guidance-comes-first
