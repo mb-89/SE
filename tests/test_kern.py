@@ -11,9 +11,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+import child_environment
+
 import ci_trust  # scripts/ is on the path (tests/conftest.py)
 import fake_processes
-from child_environment import environment
 import se_modules
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -293,7 +294,7 @@ def kern_at_pin(folder: Path, files: dict[str, str]) -> tuple[subprocess.Complet
     # with the step's environment, its exit code and output answered (tests/fake_processes.py).
     code = compile(script["run"], f"{KERN_AT_PIN}/action.yml", "exec")
     invocation = fake_processes.Invocation(["python3", "-c", "<step>"], {
-        "cwd": folder.parent, "env": environment(FOLDER=folder.name, GITHUB_OUTPUT=output)})
+        "cwd": folder.parent, "env": child_environment.environment({"FOLDER": folder.name, "GITHUB_OUTPUT": str(output)})})
     answer = fake_processes.run_main(lambda _arguments: exec(code, {"__name__": "__main__"}), invocation)
     result = subprocess.CompletedProcess(invocation.argv, answer.returncode, answer.stdout.decode("utf-8"),
                                          answer.stderr.decode("utf-8"))

@@ -13,6 +13,18 @@
         "timeoutSec": 120
       }
     ],
+    "PreCompact": [
+      {
+        "type": "command",
+        "bash": "bash scripts/bootstrap.sh --hook || true",
+        "powershell": "bash scripts/bootstrap.sh --hook; exit 0",
+        "cwd": ".",
+        "env": {
+          "SE_HOOK_HOST": "copilot"
+        },
+        "timeoutSec": 120
+      }
+    ],
     "Stop": [
       {
         "type": "command",

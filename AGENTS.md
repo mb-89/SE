@@ -72,6 +72,11 @@
     starts through `scripts/shell_door.py`, to which the process door hands a shell command; a
     test's code reaches its fake (`fake_shell` fixture). Only the shell door's contract,
     `tests/test_shell_door.py`, and a shell script's one entry-point test start a real one.
+  - A real tool (obs, a browser, Go's toolchain, pytest-xdist) is a door too: it runs only in its
+    contract test, and a browser Playwright launches counts as a start (`contract: browser`).
+  - A test that hands a child a changed environment builds it with `tests/child_environment.py`,
+    the one builder, from the test's own; `tests/conftest.py` refuses an environment built by hand
+    (one without the git door's variable), naming it.
   - The spawn guard, `scripts/spawn_guard.py`, refuses a start outside a door's contract
     (`@pytest.mark.spawns("contract: <door>")`) or a script's one entry-point test (`entry:
     <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `warn` while
@@ -120,9 +125,6 @@
   - It also fails where README.md is not one page with its one command first (`scripts/readme.py`,
     the guidance note [readme-is-one-page](guidance/readme-is-one-page.md)); the commit hook runs the
     same check, and the `check` job's `showcase` runs that command on a fresh runner.
-  - It also fails where `scripts/se_start.py` still defines a step of the start the `se` binary
-    runs in Go (its check `ported`, `components/cmd/se/start.go`): a ported step leaves no Python
-    twin.
   - It also warns at each import of the Python template engine (`templates`, `se_templates`)
     outside its own files: a script asks the Go engine through `scripts/template_door.py`; the
     landing that moves the last caller sets its level to `error` (its check `template-engine`).

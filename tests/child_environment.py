@@ -19,9 +19,9 @@ def environment(changes: Mapping[str, Path | str] | None = None, *, home: Path |
                 path: Iterable[Path | str] | None = None, unset: Iterable[str] = (),
                 **variables: Path | str) -> dict[str, str]:
     """The test's environment for a child: `unset` removed, `home` as HOME (and USERPROFILE), `path`
-    as the whole PATH, in order, and each of `changes` and then `variables` set, as text."""
+    as the whole PATH, in order, and each of `changes` and `variables` set, as text."""
+    env = dict(os.environ)  # the one copy of it a test makes
     variables = {**(changes or {}), **variables}
-    env = dict(os.environ)
     for name in unset:
         env.pop(name, None)
     if home is not None:

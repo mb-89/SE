@@ -1,7 +1,7 @@
 """The machine door of the runtime check (scripts/se_runtimes.py), held to the fake the start's tests
-use (tests/test_se_start.py, `SE_RUNTIMES=fake:`): the real probe reads a runtime's version from its
-own command. Its RUNME runs here behind the shell door's fake; RUNME.sh's one entry-point test
-(tests/test_runme.py) holds the same check to the real RUNME.sh.
+use (tests/test_start_components.py, `SE_RUNTIMES=fake:`): the real probe reads a runtime's version
+from its own command. Its RUNME runs here behind the shell door's fake; RUNME.sh's one entry-point
+test (tests/test_runme.py) holds the same check to the real RUNME.sh.
 """
 from __future__ import annotations
 

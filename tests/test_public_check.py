@@ -111,6 +111,14 @@ def labels(text: str) -> set[str]:
     return {label for _, _, label in public_check.find(text, public_check.GENERIC_PATTERNS)}
 
 
+def test_the_rules_are_the_public_checks_labels():
+    """The rules the check enforces, one label each, as the start counts them."""
+    labels = {pattern.label for pattern in public_check.GENERIC_PATTERNS}
+    messages = {"tracker-reference", "attribution-trailer", "message-address"}
+    assert set(public_check.RULES) == labels | messages
+    assert len(public_check.RULES) == len(labels) + len(messages)
+
+
 @pytest.mark.parametrize(
     ("label", "text"), [(label, text) for label, texts in POSITIVE.items() for text in texts]
 )

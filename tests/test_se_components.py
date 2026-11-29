@@ -498,8 +498,8 @@ class RecordingPeer:
 
 
 @pytest.mark.usefixtures("shared_fake_git")  # its child processes run git
-@pytest.mark.spawns("the capture under test hands each call's child process the call's own file "
-                    "descriptors (se_components.captured); only a real child writes through them")
+@pytest.mark.spawns("contract: processes, a real child writes through the file descriptors se_components.captured "
+                    "hands each overlapping call, which no fake child can")
 def test_two_overlapping_calls_of_one_component_each_answer_only_their_own_output(
         tmp_path, monkeypatch) -> None:
     """Calls side by side: two calls of one command run at once in the component's process (each
@@ -845,7 +845,7 @@ def test_a_component_that_cannot_reload_refuses_and_the_command_runs_directly(
     code.note()
     loop.write_text("# B\n", encoding="utf-8")
     with pytest.raises(KernError, match=r"its run loop cannot reload itself: the command runs "
-                                        r"directly; se_start.py update restarts the core") as refused:
+                                        r"directly; se update restarts the core") as refused:
         code.enter("reloaddemo", lambda line: None)
 
     class Refusing:

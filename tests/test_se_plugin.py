@@ -232,12 +232,13 @@ def copilot_hooks(checkout: Path) -> dict:
     return data["hooks"]
 
 
-# How each Copilot hook ends: SessionStart and PreToolUse fail open whatever their exit (a deny is the
+# How each Copilot hook ends: SessionStart, PreCompact (the reload at a compaction, docs/start.md
+# "Clear and compact") and PreToolUse fail open whatever their exit (a deny is the
 # hook's JSON answer); Stop passes Copilot's warning exit code 2 through, its advice under Copilot
 # (docs/copilot.md "What a session costs"), and fails open on every other.
-COMMANDS = {"SessionStart": "scripts/bootstrap.sh --hook", "Stop": "scripts/se_hook.sh Stop",
+COMMANDS = {"SessionStart": "scripts/bootstrap.sh --hook", "PreCompact": "scripts/bootstrap.sh --hook", "Stop": "scripts/se_hook.sh Stop",
             "PreToolUse": "scripts/se_hook.sh PreToolUse"}
-WARNS = {"SessionStart": (" || true", ""), "PreToolUse": (" || true", ""),
+WARNS = {"SessionStart": (" || true", ""), "PreCompact": (" || true", ""), "PreToolUse": (" || true", ""),
          "Stop": (" || [ $? -ne 2 ] || exit 2", "; if ($LASTEXITCODE -eq 2) { exit 2 }")}
 
 
@@ -347,7 +348,7 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
         assert (checkout / path).is_file(), path
 
 
-@pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_start.py",
+@pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_modules.py",
                                    "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh"))
 def test_a_source_naming_a_script_without_ses_root_is_refused(checkout, capsys, named):
     source = checkout / "src" / "skills" / "decision" / "SKILL.md"

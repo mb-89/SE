@@ -1,0 +1,361 @@
+package start_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+
+	"se/components/start"
+	"se/components/template"
+)
+
+// The update, `se update` and /se:update (docs/boot.md "The update"): every newer release, across a
+// major too, then the guide; on the git simulation, SE's finder and upgrade guide the programs'
+// fake.
+
+func readFile(t *testing.T, path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+var heading = regexp.MustCompile(`(?m)^## (\S+) (\d+(?:\.\d+)?)[ \t]*$`)
+
+// guide answers `upgrade_guide.py show --json` from the guide's `## <name> <version>` headings.
+func guide(argv []string) string {
+	text, _ := os.ReadFile(after(argv, "--guide"))
+	from, _ := start.ParseVersion(after(argv, "--from"))
+	to, _ := start.ParseVersion(after(argv, "--to"))
+	parse := func(v string) start.Version {
+		parts := strings.Split(v+".0.0", ".")
+		var out start.Version
+		for i := range out {
+			out[i], _ = strconv.Atoi(parts[i])
+		}
+		return out
+	}
+	less := func(a, b start.Version) bool {
+		for i := range a {
+			if a[i] != b[i] {
+				return a[i] < b[i]
+			}
+		}
+		return false
+	}
+	found := []map[string]string{}
+	at := heading.FindAllSubmatchIndex(text, -1)
+	for i, m := range at {
+		end := len(text)
+		if i+1 < len(at) {
+			end = at[i+1][0]
+		}
+		name, v := string(text[m[2]:m[3]]), parse(string(text[m[4]:m[5]]))
+		if strings.EqualFold(name, after(argv, "--name")) && less(from, v) && !less(to, v) {
+			found = append(found, map[string]string{"title": name + " " + string(text[m[4]:m[5]]), "text": strings.TrimRight(string(text[m[0]:end]), "\n") + "\n"})
+		}
+	}
+	return jsonOf(found)
+}
+
+// liveTree is the project's tree as SE's finder reads it from the project's se.toml and the
+// remotes' tags: each range's newest release, the newest it admits, and whether the newest lies
+// beyond it; a local path none; then nested, a component's own pins.
+func (r *repos) liveTree(nested ...map[string]any) string {
+	modules, _ := template.Components(r.project)
+	var pins []any
+	for _, m := range modules {
+		if m.Name == "mine" {
+			pins = append(pins, map[string]any{"path": []any{"project"}, "name": "mine", "version": m.Version, "base": "0.1.0",
+				"newest": nil, "admitted": nil, "reasons": []any{"origin: no repository mine"}, "beyond": false, "breaking": false,
+				"pin": m.Version, "line": "project pins mine " + m.Version + ", newest none found", "arrow": "project -> mine"})
+			continue
+		}
+		low, high, _ := template.VersionBounds(m.Name, m.Version)
+		var tags []start.Version
+		for tag := range r.git.urls["https://git.example.org/team/"+m.Name+".git"].tags {
+			v, _ := start.ParseVersion(strings.TrimPrefix(tag, "v"))
+			tags = append(tags, v)
+		}
+		sort.Slice(tags, func(i, j int) bool { return tags[i].String() < tags[j].String() })
+		newest, admitted := tags[len(tags)-1], ""
+		for _, v := range tags {
+			if !(v[0] < low[0] || (v[0] == low[0] && v[1] < low[1])) && v[0] < high[0] {
+				admitted = v.String()
+			}
+		}
+		beyond := newest[0] >= high[0]
+		pins = append(pins, map[string]any{"path": []any{"project"}, "name": m.Name, "version": m.Version, "base": strconv.Itoa(low[0]) + "." + strconv.Itoa(low[1]) + "." + strconv.Itoa(low[2]),
+			"newest": newest.String(), "admitted": admitted, "reasons": []any{}, "beyond": beyond, "breaking": beyond && newest[0] > low[0],
+			"pin": m.Version, "line": "project pins " + m.Name + " " + m.Version + ", newest " + newest.String(), "arrow": "project -> " + m.Name})
+	}
+	for _, n := range nested {
+		pins = append(pins, n)
+	}
+	return jsonOf(map[string]any{"pins": pins, "notes": []any{}})
+}
+
+// updating is booted with the finder's tree read live, and SE's remote at 3.0.0 holding a guide.
+func updating(t *testing.T, nested ...map[string]any) *repos {
+	r := booted(t)
+	r.git.mark(r.project)
+	released := pins("3.0.0", "2.0.0")
+	released["docs/upgrading.md"] = "# Upgrading\n\n## SE 2\n\nStep two.\n\n## SE 3\n\nStep three.\n\n## lib 2\n\nLib step.\n"
+	r.git.release(r.upstream, "3.0.0", released)
+	r.programs.finder = func(dir string, argv []string) (string, string, int) {
+		switch {
+		case holds(argv, "breaking"):
+			return r.liveTree(nested...), "", 0
+		case holds(argv, "sync"):
+			modules, _ := template.Components(r.project)
+			locked, _ := template.Lock(r.project)
+			for _, m := range modules {
+				remote := r.git.urls["https://git.example.org/team/"+m.Name+".git"]
+				if remote == nil || !holds(argv, m.Name) {
+					continue
+				}
+				_, high, _ := template.VersionBounds(m.Name, m.Version)
+				best := ""
+				for tag := range remote.tags {
+					if v, _ := start.ParseVersion(strings.TrimPrefix(tag, "v")); v[0] < high[0] && strings.TrimPrefix(tag, "v") > best {
+						best = strings.TrimPrefix(tag, "v")
+					}
+				}
+				locked[m.Name] = [2]string{best, remote.tags["v"+best]}
+			}
+			writeLock(r.t, r.project, locked)
+			return "", "", 0
+		case strings.Contains(strings.Join(argv, " "), "upgrade_guide.py"):
+			return guide(argv), "", 0
+		}
+		return "", "unexpected", 1
+	}
+	return r
+}
+
+// pins is an SE tree at version whose se binary is pinned at binary, as SE's own: se.toml [binary]
+// naming components/release.toml.
+func pins(version, binary string) map[string]string {
+	return map[string]string{
+		"se.toml":                 "[project]\nversion = \"" + version + "\"\n\n[binary]\nrelease = \"components/release.toml\"\n",
+		"components/release.toml": "version = \"" + binary + "\"\nbinary = \"se\"\ndownload = \"releases/download/se-v{version}\"\npackage = \"./cmd/se\"\n",
+	}
+}
+
+// placed puts the se binary at version into the test home's ~/.se/bin, as a start places it.
+func placed(t *testing.T, version string) string {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	path := filepath.Join(home, ".se", "bin", "se-"+version+suffix)
+	write(t, path, "")
+	return path
+}
+
+func (r *repos) update() ([]string, bool) {
+	return start.Update(ctx, r.world(), r.request())
+}
+
+func TestTheUpdateTakesSEAcrossItsMajorMovesEveryOwnPinAndLockAndHandsOverTheGuide(t *testing.T) {
+	r := updating(t)
+	lines, ok := r.update()
+	if !ok {
+		t.Fatal(lines)
+	}
+	equal(t, lines[:2], []string{"SE update of " + filepath.ToSlash(r.project), "Checkout: main at " + r.git.repos[r.project].head[:7] + ", current with origin/main"})
+	if !strings.HasSuffix(lines[2], " -> v3.0.0") || version(t, r.se) != "3.0.0" {
+		t.Fatal(lines)
+	}
+	lineWith(t, lines, "lib: pin ^1 -> ^2.0.0 (se.toml; commit it)")
+	if !strings.Contains(readFile(t, filepath.Join(r.project, "se.toml")), "version = \"^2.0.0\"") {
+		t.Fatal("the pin moved in se.toml")
+	}
+	equal(t, r.lock()["lib"], [2]string{"2.0.0", r.lib.tags["v2.0.0"]})
+	lineWith(t, lines, "lib: 1.0.0 -> 2.0.0 (se.lock; commit it)")
+	text := strings.Join(lines, "\n")
+	at := func(s string) int {
+		i := strings.Index(text, s)
+		if i < 0 {
+			t.Fatalf("no %q in %s", s, text)
+		}
+		return i
+	}
+	if !(at("Upgrade guide: follow 3 sections in this order, every step and then its check, and commit after each:") < at("## SE 2") &&
+		at("## SE 2") < at("## SE 3") && at("## SE 3") < at("## lib 2") && at("## lib 2") < at("Lib step.")) {
+		t.Fatal(text)
+	}
+	lineWith(t, lines, "<!-- SE 2, from "+filepath.ToSlash(filepath.Join(r.se, "docs", "upgrading.md"))+" -->")
+	again, ok := r.update()
+	if !ok {
+		t.Fatal(again)
+	}
+	equal(t, again[2:], []string{"SE: 3.0.0, current", "Upgrade guide: no section lies between the versions; the update is done"})
+}
+
+func TestTheUpdateMovesNoPinAComponentHoldsAndNamesTheRepositoryThatDoes(t *testing.T) {
+	r := updating(t, map[string]any{"path": []any{"project", "lib"}, "name": "tool", "version": "^1", "base": "1.0.0", "newest": "2.0.0",
+		"admitted": "1.0.0", "reasons": []any{}, "beyond": true, "breaking": true, "pin": "^1",
+		"line": "lib pins tool ^1, newest 2.0.0 (project -> lib -> tool)", "arrow": "project -> lib -> tool"})
+	lines, _ := r.update()
+	lineWith(t, lines, "lib pins tool ^1, newest 2.0.0 (project -> lib -> tool): lib moves it in its own repository (a ticket there)")
+	equal(t, readFile(t, filepath.Join(r.project, "se.toml")) != "", true)
+	if strings.Contains(readFile(t, filepath.Join(r.project, "se.toml")), "[components.tool]\nversion = \"^2") {
+		t.Fatal("a component's own pin is its repository's to move")
+	}
+}
+
+// cores is the fake of kern's own commands in the restart: each answered as answers holds it by
+// its verb; it records each command with its folder and what it was fed.
+type cores struct {
+	answers map[string][3]any // verb -> exit code, stdout, stderr
+	ran     [][3]any          // argv after the binary, folder, stdin
+	bins    []string          // the binary of each run, in order
+}
+
+func (c *cores) run(_ context.Context, dir string, argv []string) (string, string, int, error) {
+	c.ran = append(c.ran, [3]any{strings.Join(argv[1:], " "), dir, ""})
+	c.bins = append(c.bins, argv[0])
+	a := c.answers[argv[1]]
+	return a[1].(string), a[2].(string), a[0].(int), nil
+}
+
+func (c *cores) feed(ctx context.Context, dir string, argv []string, stdin string) (string, string, int, error) {
+	c.ran = append(c.ran, [3]any{strings.Join(argv[1:], " "), dir, stdin})
+	return "", "", 0, nil
+}
+
+func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
+	// The core is stopped with the binary it runs and started with the one the moved SE pins, never
+	// the older binary an earlier start named (the core of SE 23.0.2's rollout died on it), even
+	// where an older se comes first on PATH.
+	r := updating(t)
+	pinned := placed(t, "2.0.0")
+	old := filepath.Join(r.base, "bin", "se-1.0.0")
+	write(t, filepath.Join(r.base, "path", "se"), "")
+	t.Setenv("PATH", filepath.Join(r.base, "path")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	runtime := filepath.Join(r.project, ".se", ".runtime")
+	write(t, filepath.Join(runtime, "kern.path"), old+"\n")
+	write(t, filepath.Join(runtime, "standing.json"), "{}")
+	c := &cores{answers: map[string][3]any{"stop": {0, "se: stopped pid 5\n", ""}, "start": {0, "se: started\n", ""}}}
+	moved := r.programs.run
+	w := r.world()
+	w.Run = func(ctx context.Context, dir string, argv []string) (string, string, int, error) {
+		if argv[0] == old || argv[0] == pinned {
+			return c.run(ctx, dir, argv)
+		}
+		return moved(ctx, dir, argv)
+	}
+	w.Feed = c.feed
+	lines, ok := start.Update(ctx, w, r.request())
+	if !ok {
+		t.Fatal(lines)
+	}
+	equal(t, lines[3], "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+	equal(t, c.bins, []string{old, pinned})
+	equal(t, readFile(t, filepath.Join(runtime, "kern.path")), pinned+"\n")
+	again, _ := start.Update(ctx, w, r.request())
+	equal(t, len(c.ran), 2) // SE stayed: nothing restarted
+	equal(t, again[2], "SE: 3.0.0, current")
+}
+
+func TestTheRestartStopsAndStartsEachStandingCoreAndHandsItTheSessionsStart(t *testing.T) {
+	// Each core that stands for the session's checkout or SE's root is stopped and started again
+	// with the binary bootstrap.sh named, then handed the session's start; a root where none
+	// stands is left alone, and a core that does not stop or start again fails the update, naming
+	// why.
+	base := t.TempDir()
+	se, project := filepath.Join(base, "se"), filepath.Join(base, "project")
+	write(t, filepath.Join(project, ".git", "HEAD"), "")
+	os.MkdirAll(se, 0o755)
+	for name, text := range pins("2.0.0", "1.0.0") {
+		write(t, filepath.Join(se, filepath.FromSlash(name)), text)
+	}
+	binary := placed(t, "1.0.0")
+	runtime := filepath.Join(project, ".se", ".runtime")
+	write(t, filepath.Join(runtime, "kern.path"), binary+"\n")
+	write(t, filepath.Join(runtime, "standing.json"), "{}")
+	write(t, filepath.Join(runtime, "kern-session-start.json"), `{"session_id": "s"}`)
+	c := &cores{answers: map[string][3]any{"stop": {0, "se: stopped pid 5 in " + project + "\n", ""}, "start": {0, "se: started in " + project + "\n", ""}}}
+	w := start.World{Run: c.run, Feed: c.feed}
+	lines, failed := start.RestartCores(ctx, w, se, project)
+	if failed {
+		t.Fatal(lines)
+	}
+	equal(t, lines, []string{"kern: restarted the core of " + filepath.ToSlash(project) + " with se-1.0.0, so its components load the moved SE"})
+	equal(t, c.ran, [][3]any{{"stop --root " + project, project, ""}, {"start --root " + project + " --home " + se, project, ""},
+		{"hook SessionStart --root " + project, project, filepath.Join(runtime, "kern-session-start.json")}})
+
+	c.ran = nil
+	c.answers["stop"] = [3]any{0, "se: not running in " + project + "\n", ""}
+	lines, failed = start.RestartCores(ctx, w, se, project)
+	equal(t, [2]any{len(lines), failed}, [2]any{0, false}) // none ran: none started
+	equal(t, len(c.ran), 1)
+
+	c.answers["stop"] = [3]any{2, "", "the core did not exit\n"}
+	lines, failed = start.RestartCores(ctx, w, se, project)
+	equal(t, [2]any{lines, failed}, [2]any{[]string{"kern: the core of " + filepath.ToSlash(project) + " did not stop, so its components may still run the code they loaded: the core did not exit"}, true})
+	c.answers["stop"], c.answers["start"] = [3]any{0, "se: stopped pid 5\n", ""}, [3]any{2, "", "no bus\n"}
+	lines, failed = start.RestartCores(ctx, w, se, project)
+	if !failed || !strings.HasPrefix(lines[0], "kern: the core of "+filepath.ToSlash(project)+" stopped and did not start again: no bus; see ") {
+		t.Fatal(lines)
+	}
+}
+
+func TestSetRangeMovesOnlyItsComponentsVersionLine(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "se.toml"), "[components.lib]\nversion = \"^1\" # the lib\n\n[components.tool]\nversion = \"^1\"\n")
+	old, err := start.SetRange(root, "lib", start.Version{2, 0, 0})
+	equal(t, [2]any{old, err}, [2]any{"^1", error(nil)})
+	equal(t, readFile(t, filepath.Join(root, "se.toml")), "[components.lib]\nversion = \"^2.0.0\" # the lib\n\n[components.tool]\nversion = \"^1\"\n")
+	_, err = start.SetRange(root, "none", start.Version{2, 0, 0})
+	equal(t, err.Error(), filepath.ToSlash(filepath.Join(root, "se.toml"))+": [components.none] has no version line to move")
+}
+
+func TestSetRequireMovesTheGoPinsRequireIncompatibleAboveMajorOne(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "se.toml"), "[components.kern]\ngo = \"components/go.mod\"\n")
+	write(t, filepath.Join(root, "components", "go.mod"), "module se/components\n\nrequire (\n\tgolang.org/x/sys v0.41.0\n\tkern v3.0.0+incompatible\n)\n")
+	old, err := start.SetRequire(root, "kern", "components/go.mod", start.Version{3, 3, 0})
+	equal(t, [2]any{old, err}, [2]any{"3.0.0", error(nil)})
+	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tgolang.org/x/sys v0.41.0\n\tkern v3.3.0+incompatible\n)\n")
+}
+
+// A module that carries its major in its path, kern/v4, moves in that form; a longer path under
+// it is another module and stays.
+func TestSetRequireMovesAPathThatCarriesItsMajorInThatForm(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "se.toml"), "[components.kern]\ngo = \"components/go.mod\"\n")
+	write(t, filepath.Join(root, "components", "go.mod"), "module se/components\n\nrequire (\n\tkern/tools v1.0.0\n\tkern/v4 v4.3.0\n)\n")
+	old, err := start.SetRequire(root, "kern", "components/go.mod", start.Version{5, 0, 1})
+	equal(t, [2]any{old, err}, [2]any{"4.3.0", error(nil)})
+	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tkern/tools v1.0.0\n\tkern/v5 v5.0.1\n)\n")
+}
+
+func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *testing.T) {
+	base := t.TempDir()
+	se, project := filepath.Join(base, "se"), filepath.Join(base, "project")
+	write(t, filepath.Join(project, ".git", "HEAD"), "")
+	for name, text := range pins("2.0.0", "1.1.0") {
+		write(t, filepath.Join(se, filepath.FromSlash(name)), text)
+	}
+	old := placed(t, "1.0.0")
+	write(t, filepath.Join(project, ".se", ".runtime", "kern.path"), old+"\n")
+	write(t, filepath.Join(project, ".se", ".runtime", "standing.json"), "{}")
+	c := &cores{answers: map[string][3]any{}}
+	lines, failed := start.RestartCores(ctx, start.World{Run: c.run, Feed: c.feed}, se, project)
+	if !failed || len(c.ran) != 0 || !strings.HasPrefix(lines[0], "kern: the core of "+filepath.ToSlash(project)+
+		" keeps running se-1.0.0, as its pinned binary is not in place: the pinned se 1.1.0 is not in place at ") {
+		t.Fatal(lines, c.ran)
+	}
+}
