@@ -15,8 +15,12 @@ import (
 // The start report (docs/boot.md "The start report"): rendered from its template,
 // templates/boot-report.md, and nothing else; what the session alone acts on comes below it.
 
-// reportTemplate is the template SE's start report is rendered from.
-const reportTemplate = "boot-report"
+// reportTemplate is the template SE's start report is rendered from, detailsTemplate the one of
+// its details, which the report shows where they are asked for (--full).
+const (
+	reportTemplate  = "boot-report"
+	detailsTemplate = "boot-details"
+)
 
 // forSession heads what the start hands the session alone, below the start report.
 const forSession = "For the session, not part of the report:"
@@ -163,8 +167,7 @@ func reportValues(r Report) template.Object {
 	if docs == "" {
 		docs = "."
 	}
-	values := template.Object{{Key: "version", Value: vtext(r.Local.SEVersion)},
-		{Key: "skills", Value: fmt.Sprint(c.Skills)}, {Key: "rules", Value: fmt.Sprint(c.Rules)},
+	values := template.Object{{Key: "skills", Value: fmt.Sprint(c.Skills)}, {Key: "rules", Value: fmt.Sprint(c.Rules)},
 		{Key: "subagents", Value: fmt.Sprint(c.Subagents)}, {Key: "docs", Value: docs}}
 	for _, p := range pageOf {
 		values = append(values, template.Pair{Key: p[0], Value: pageLink(r.Local.DocsURL, p[1])})
@@ -180,28 +183,44 @@ func reportValues(r Report) template.Object {
 	return append(values, versionPairs(r)...)
 }
 
-// Greeting is SE's start report, rendered from its template in SE's templates/.
+// Greeting is SE's start report, rendered from its template in SE's templates/: its header and
+// what the battery found to do (r.Capabilities), nothing more where everything is fine.
 func Greeting(r Report, se string) ([]string, error) {
+	var findings []any
+	for _, c := range r.Capabilities {
+		if said := Finding(c); said != "" {
+			findings = append(findings, template.Object{{Key: "capability", Value: c.Capability}, {Key: "finding", Value: said}})
+		}
+	}
+	return render(se, reportTemplate, template.Object{{Key: "version", Value: vtext(r.Local.SEVersion)}, {Key: "findings", Value: findings}})
+}
+
+// Details are the start's details below the report's header: the documentation's links, each
+// component's loaded and newest version, the update line, the versions and the self-tests.
+func Details(r Report, se string) ([]string, error) {
+	return render(se, detailsTemplate, reportValues(r))
+}
+
+func render(se, name string, values template.Object) ([]string, error) {
 	catalog, err := template.LoadFolder(filepath.Join(se, template.TemplatesFolder), template.SERepository)
 	if err != nil {
 		return nil, err
 	}
-	t, ok := catalog[reportTemplate]
+	t, ok := catalog[name]
 	if !ok {
-		return nil, fmt.Errorf("templates: no template %s in %s", reportTemplate, filepath.Join(se, template.TemplatesFolder))
+		return nil, fmt.Errorf("templates: no template %s in %s", name, filepath.Join(se, template.TemplatesFolder))
 	}
-	text, err := template.RenderFields(t, reportValues(r))
+	text, err := template.RenderFields(t, values)
 	if err != nil {
 		return nil, err
 	}
-	return strings.Split(strings.TrimSuffix(text, "\n"), "\n"), nil
+	return strings.Split(strings.TrimRight(text, "\n"), "\n"), nil
 }
 
 // SessionLines is what the start found for the session, never shown to the person in the report.
 func SessionLines(r Report, se string, env func(string) string) []string {
 	var out []string
 	out = append(out, requiredLines(r)...)
-	out = append(out, stalePluginLines(se, r.Root)...)
 	out = append(out, checkLines(r, se)...)
 	out = append(out, componentLines(r, se)...)
 	out = append(out, skillLines(r.Local, env)...)
@@ -240,20 +259,31 @@ func requiredLines(r Report) []string {
 	return out
 }
 
-// stalePluginLines names a project that is a checkout of the SE that runs at a newer version.
-func stalePluginLines(se, root string) []string {
+// SECheckout is root where it is a checkout of the SE at se (its plugin manifest names the same
+// plugin) other than se itself, else "": a start there uses the checkout as SE's root for every
+// call it makes, so it never mixes the checkout's code with the installed SE's scripts (SE#1835).
+func SECheckout(se, root string) string {
 	if root == "" || same(root, se) {
-		return nil
+		return ""
 	}
 	name := pluginField(se, "name")
-	if name == "" || pluginField(root, "name") != name {
-		return nil
+	if name == "" || pluginField(root, "name") != name || !isDir(filepath.Join(root, "scripts")) ||
+		!isFile(filepath.Join(root, template.TemplatesFolder, reportTemplate+".md")) {
+		return ""
 	}
-	running, checkout := parseVersion(project(se)["version"]), parseVersion(project(root)["version"])
-	if running == nil || checkout == nil || !running.less(*checkout) {
-		return nil
+	return root
+}
+
+// checkoutLines name the switch to the checkout of SE as SE's root, and where the installed SE the
+// host loaded is older, why that can be.
+func checkoutLines(installed, checkout string) []string {
+	running, at := parseVersion(project(installed)["version"]), parseVersion(project(checkout)["version"])
+	line := fmt.Sprintf("SE root: this checkout of SE (%s), not the installed SE %s the host loaded: every call of the start goes to the checkout, and SE's scripts run from it",
+		vtext(at), vtext(running))
+	if running != nil && at != nil && running.less(*at) {
+		line += `; the host's plugin is older: in the cloud, a container restored from a cached snapshot, which the environment rebuilds only when its setup script changes (docs/install.md "Cloud sessions")`
 	}
-	return []string{fmt.Sprintf(`SE %s runs, older than this checkout's SE %s: in the cloud, a container restored from a cached snapshot, which the environment rebuilds only when its setup script changes (docs/install.md "Cloud sessions")`, running, checkout)}
+	return []string{line}
 }
 
 func skillLines(l Local, env func(string) string) []string {

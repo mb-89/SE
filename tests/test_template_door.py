@@ -55,6 +55,32 @@ def test_a_binary_older_than_the_checkouts_templates_hands_the_call_to_go_run(tm
     assert not go_door.older_than_tree("se template fill: templates fill work: refused")
 
 
+def test_a_binary_older_than_the_checkouts_templates_is_named_with_both_versions_and_the_update(
+        tmp_path, binary, fake_processes, capsys):
+    """SE#1988: the gate names the template it refused with its version, the binary's version, the
+    one the checkout pins and the update, and runs the checkout's own engine; it skips no check."""
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(1, "", "se template check: templates/go-module.md has unknown keys gofile\n"))
+    fake_processes.on("go", lambda call: Answer(0, json.dumps({"document": "# Filled\n"})))
+    template_door.fill("retro-deck", {"title": "T"}, root=tmp_path)
+    said = capsys.readouterr().err
+    pinned = go_door.tomllib.loads((go_door.ROOT / "components" / "release.toml").read_text())["version"]
+    module = (go_door.ROOT / "templates" / "go-module.md").read_text()
+    version = go_door._VERSION.search(module)[1]
+    assert f"the se binary 9.9.9 cannot load templates/go-module.md {version}, which needs the se {pinned}" in said
+    assert go_door.PINNED_REMEDY in said and "skips no check" in said
+    assert fake_processes.calls[-1].words[:3] == ["go", "run", "./cmd/se"]
+
+
+def test_without_the_checkouts_engine_an_older_binary_refuses_the_gate(tmp_path, binary, fake_processes, monkeypatch):
+    monkeypatch.setattr(go_door, "ROOT", tmp_path)
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(1, "", "se template check: templates/go-module.md has unknown keys gofile\n"))
+    with pytest.raises(go_door.GoDoorError, match="the gate refuses rather than skip the check"):
+        go_door.call(["template", "check"], {}, root=tmp_path)
+    assert not [call for call in fake_processes.calls if call.words[0] == "go"]
+
+
 def test_a_refusal_raises_with_the_engines_reason(tmp_path, binary, fake_processes):
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
                       lambda call: Answer(1, "", "se template fill: templates fill work: refused\n"))
