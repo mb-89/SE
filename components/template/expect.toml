@@ -1,0 +1,11 @@
+# What the template component claims (the Expectations section of kern's docs/tests.md): the
+# requests it answers with its verbs. SE's wiring check (cmd/se/shared_test.go) meets every
+# expectation pooled under them against SE's own templates/, the checkout's.
+
+[[claim]]
+name = "template.fill"
+verb = "fill"
+
+[[claim]]
+name = "template.accept"
+verb = "accept"
