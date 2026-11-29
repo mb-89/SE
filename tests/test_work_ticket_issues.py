@@ -371,6 +371,12 @@ def local_config(tmp_path: Path, monkeypatch) -> Path:
     return path
 
 
+# The [outside] table SE watches (intake --outside, the turn start's outside part).
+OUTSIDE_CONFIG = """[outside]
+"git.example/owner/repo" = 10
+"git.example/owner/other" = 0
+"""
+
 def save_snapshot(root: Path, issue: dict) -> None:
     """Record `issue` as intake's snapshot of the work issue (`se issues intake`, components/delegation)."""
     work = root / ".se" / "work"

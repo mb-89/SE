@@ -36,7 +36,8 @@ evidence and the worktree's close.
 #### Issues
 
 `components/issues`: Work issues and their comments as a role reads and files them: intake, refresh,
-escalation, filing, routing, the backlog, blockers and the fleet's pause.
+escalation, filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues
+(components/delegation), which asks filing-gate for the steps its Go port lacks.
 
 | Command | Usage | What it does |
 |---|---|---|
@@ -48,6 +49,7 @@ escalation, filing, routing, the backlog, blockers and the fleet's pause.
 | `work_tickets.py escalate` | `work_tickets.py escalate --worktree WORKTREE --issue ISSUE --file FILE --option OPTIONS --recommend RECOMMEND [--decides {person,se}] [--repo REPO]` | comment a question on an issue, label it escalated and print the escalation message to send SE: its question, options, recommendation and who decides (templates/escalation.md) |
 | `work_tickets.py file` | `work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE \| --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING] [--label LABEL] [--attach N \| --separate REASON] [--repo REPO]` | for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked |
 | `work_tickets.py file-drafts` | `work_tickets.py file-drafts --worktree WORKTREE [--repo REPO] drafts` | for SE: file a list of work issues as one operation: each as file files it, one line per issue as it goes, its labels read back, stopping at the first failure with its cause |
+| `work_tickets.py filing-gate` | `work_tickets.py filing-gate --worktree WORKTREE {body,check,due,outcome,stamp,unhold,routed}` | for the Go issues commands: one step of a filing whose owner's Go port is still missing, the template gate or the filing check, its request's JSON on stdin and its answer's JSON on stdout (components/delegation gate.go) |
 | `work_tickets.py intake` | `work_tickets.py intake --worktree WORKTREE (--issue ISSUE \| --issue-body FILE \| --outside) [--comments-file FILE] [--repo REPO] [--discovery] [--probe-root PROBE_ROOT]` | read the work issue with gh, or from the files your GitHub tools' answers were saved to, and write its tickets into todo; it lists the comments, each with its author, a line ending [not the repository owner] where the repository's owner account did not write it (scripts/comment_authors.py) |
 | `work_tickets.py mark` | `work_tickets.py mark --worktree WORKTREE --issue ISSUE --failure FAILURE --why WHY [--repo REPO]` | for the integrator: mark a work issue with a failure the retro counts, red-main where its landing's post-merge check on the integration branch failed, limit-stop where its worker stopped on a usage limit before delivering; labels it and comments the reason (docs/fleet.md "Retro due") |
 | `work_tickets.py paused` | `work_tickets.py paused [--worktree WORKTREE] [--repo REPO]` | whether the fleet is paused: exit code 1 and the issue while an issue labelled pause is open in the repository (the owner's switch; closing it resumes), exit code 0 while none is. queue, start, integrate and route refuse while paused. Without gh it prints the search as a plan for the session's GitHub tools, exit code 2 |

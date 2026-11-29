@@ -1,6 +1,8 @@
-"""No command files issues on its own (rule book wrk-007): every path to the issue-create door in
-`scripts/` belongs to `work_tickets.py file`, `backlog file` or `route`, the deliberate filing paths
-SE uses. Read from the source, so a new script that files an issue fails here, not in the queue."""
+"""No command files issues on its own (rule book wrk-007): every path to the issue-create door
+belongs to `se issues file`, `backlog file` or `route` (components/delegation, whose door is
+`filedOnce`, held there by door_test.go), the deliberate filing paths SE uses; no script in `scripts/`
+reaches it but through them. Read from the source, so a new script that files an issue fails here,
+not in the queue."""
 
 from __future__ import annotations
 
@@ -9,11 +11,11 @@ import re
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-# The door: the functions that create an issue, through gh or as a plan step for the host's tools.
+# The door's Python names before it went to Go: a script that calls one creates an issue on its own.
 DOOR = {"filed_once", "filing_plan", "work_issue_filing"}
-# The deliberate filing paths: `file`, `backlog file` and `route`, in work_tickets.py.
-FILING = {("work_tickets.py", "file_work_issue"), ("work_tickets.py", "backlog_file"),
-          ("work_tickets.py", "route_outside_issue")}
+# The deliberate filing paths in scripts/: none, as `file`, `backlog file` and `route` are routes to
+# `se issues` (components/delegation).
+FILING: set[tuple[str, str]] = set()
 # The door's transport: gh_rest.py answers over REST the `gh issue create` a filing path above
 # already made through work_tickets.run_gh; it is a table of gh's verbs and files nothing itself.
 TRANSPORT = {("gh_rest.py", "<module>"), ("gh_rest.py", "issue_create")}
@@ -74,13 +76,6 @@ def test_only_file_backlog_file_and_route_reach_the_issue_create_door():
     assert found == []
 
 
-def test_the_door_and_its_filing_paths_are_where_the_check_looks():
-    source = (SCRIPTS / "work_tickets.py").read_text(encoding="utf-8")
-    defined = {node.name for node in ast.parse(source).body if isinstance(node, ast.FunctionDef)}
-    assert DOOR | {owner for _, owner in FILING} <= defined
-    assert any(creates(node) for node in ast.walk(ast.parse(source)))
-
-
 def test_a_script_that_creates_an_issue_is_found():
     fixture = '''
 import work_tickets
@@ -103,34 +98,6 @@ def comment(root):
     assert [path.split(":", 1)[1] for path in door_paths("review.py", fixture)] == [
         "5 report: gh issue create", "8 plan: issue_write create", "11 by_api: POST issues",
         "14 deduped: calls filed_once"]
-
-
-# The template each filing path checks with (docs/templating.md "Templates"), and where in the door the check runs.
-TEMPLATES = {"file_work_issue": "work", "backlog_file": "ticket", "route_outside_issue": "routed"}
-WRITES = {"filing_plan", "print", "run_plan", "relay_door", "run_gh", "run_gh_with_body"}
-
-
-def calls_in_order(node: ast.AST) -> list[ast.Call]:
-    found = [item for item in ast.walk(node) if isinstance(item, ast.Call)]
-    return sorted(found, key=lambda call: (call.lineno, call.col_offset))
-
-
-def called(call: ast.Call) -> str | None:
-    return call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
-
-
-def test_the_template_check_runs_in_the_door_before_its_first_write_on_every_filing_path():
-    tree = ast.parse((SCRIPTS / "work_tickets.py").read_text(encoding="utf-8"))
-    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-    order = [called(call) for call in calls_in_order(functions["filed_once"])]
-    assert order.index("refuse_dangling") < order.index("template_check")
-    assert order.index("template_check") < min(order.index(name) for name in WRITES if name in order)
-    for path, template in TEMPLATES.items():
-        filings = [call for call in calls_in_order(functions[path]) if called(call) == "filed_once"]
-        assert len(filings) == 1, path
-        keywords = {keyword.arg: keyword.value for keyword in filings[0].keywords}
-        assert isinstance(keywords.get("template"), ast.Constant) and keywords["template"].value == template
-        assert {"hold", "given"} <= set(keywords), path
 
 
 def test_the_transport_is_reached_only_through_the_gh_door():
