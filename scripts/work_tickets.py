@@ -4154,6 +4154,7 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    run_delivery_checks(root, "deliver")
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
     try:
         return delivered_pull_request(root, remote, branch, pull_request_body(issue, report))
@@ -8463,6 +8464,36 @@ def parse_check_commands(value: str) -> list[list[str]]:
     return commands
 
 
+DELIVERY_CHECKS = "delivery_checks"
+
+
+def run_delivery_checks(root: Path, command: str) -> None:
+    """Run the checks se.toml `[delivery_checks]` names (docs/settings.md "Delivery checks") in
+    `root`, each a name and its argument array, before `command` pushes, so a gate the pull
+    request's checks run refuses here first; QueueError names the first that fails, its exit code,
+    its command and the end of its output."""
+    settings = root / "se.toml"
+    if not settings.is_file():
+        return
+    commit_checks = sibling("commit_checks")
+    try:
+        found = commit_checks.checks(settings.read_text(encoding="utf-8"), "se.toml", DELIVERY_CHECKS)
+    except commit_checks.SetupError as error:
+        raise QueueError(f"{command}: {error}") from error
+    for name, words in found.items():
+        feedback.phase(f"delivery check {name}")
+        try:
+            result = process_door.run(words, cwd=root, shell=False, capture_output=True, text=True,
+                                      encoding="utf-8", errors="replace", check=False)
+        except OSError as error:
+            raise QueueError(f"{command}: delivery check {name} cannot start ({' '.join(words)}): {error}") from error
+        if result.returncode:
+            tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-20:]) or "no output"
+            raise QueueError(f"{command}: delivery check {name} failed with exit code {result.returncode} "
+                             f"({' '.join(words)}); nothing was pushed:\n{tail}")
+        print(f"{command}: delivery check {name}: passed", flush=True)
+
+
 def run_project_checks(
     root: Path,
     commands: list[list[str]],
@@ -9925,6 +9956,7 @@ def integrate(
         if check_commands and not has_public_mirror:
             feedback.phase("project checks")
             run_project_checks(root, check_commands, check_temporary_working_directory)
+        run_delivery_checks(root, "integrate")
         if public_check_enabled(root):
             feedback.phase("public check")
             run_public_check(root, base)

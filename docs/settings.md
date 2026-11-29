@@ -195,6 +195,25 @@ breaks one is refused before it is committed, not first at landing.
   ([Public safety](../AGENTS.md#public-safety), "Hooks"); unset, the hook runs nothing more.
   `scripts/commit_checks.py` owns the table and the run.
 
+### Delivery checks
+
+```toml
+[delivery_checks]
+hygiene = ["uv", "run", "--no-project", "python", "scripts/hygiene.py"]
+```
+
+`[delivery_checks]` names the gates the pull request's checks run beside the suite and the
+[public check](../AGENTS.md#public-safety), each a name and its command, as
+[Commit checks](#commit-checks) names its own. `work_tickets.py deliver` runs each in the worktree
+after it merges current main and checks the field report, and `integrate` runs each on the landing
+tree after the suite, both before they push.
+
+- **The refusal.** A check that fails stops the command before anything is pushed, naming the
+  check, its exit code, its command and the end of its output. Each passing one prints
+  `deliver: delivery check <name>: passed`.
+- **Every project.** Unset, nothing more runs; `scripts/work_tickets.py` (`run_delivery_checks`)
+  owns the run, `scripts/commit_checks.py` the table's reading.
+
 ### Rule of five
 
 ```toml

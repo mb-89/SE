@@ -1585,6 +1585,58 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
     assert "Notify ahp-session:/other: field report in PR #7" in capsys.readouterr().out
 
 
+DELIVERY_CHECKS = '[delivery_checks]\nhygiene = ["hygiene-check"]\nlayout = ["layout-check", "--strict"]\n'
+
+
+def test_deliver_runs_each_delivery_check_before_its_push_and_a_failing_one_pushes_nothing(
+        worktree, gh, monkeypatch, capsys, scripted_git):
+    """docs/settings.md "Delivery checks": the pull request's gates run before the push, so a
+    refusal never first shows in CI; the first that fails names itself, its exit code and its
+    output, and nothing is pushed or opened."""
+    (worktree / "se.toml").write_text(IDENTITY + DELIVERY_CHECKS, encoding="utf-8")
+    run(worktree, "intake", "--issue", "5")
+    gh.pull_request = None
+    draft_complete_field_report(worktree)
+    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
+    started: list[list[str]] = []
+    failing = {"layout-check"}
+
+    def process(arguments, **kwargs):
+        started.append(list(arguments))
+        code = 3 if arguments[0] in failing else 0
+        return subprocess.CompletedProcess(arguments, code, "", "layout: agents/ is stale\n" if code else "")
+
+    monkeypatch.setattr(work_tickets.process_door, "run", process)
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.deliver(worktree)
+    assert str(refused.value) == ("deliver: delivery check layout failed with exit code 3 (layout-check --strict); "
+                                  "nothing was pushed:\nlayout: agents/ is stale")
+    assert ["hygiene-check"] in started and ["layout-check", "--strict"] in started
+    assert not any("push" in call for call in scripted_git.calls)
+    assert not any(call[:2] == ["pr", "create"] for call in gh.calls)
+    assert "deliver: delivery check hygiene: passed" in capsys.readouterr().out
+    failing.clear()
+    assert run(worktree, "deliver") == 0
+    assert ["-C", str(worktree), "push", "-u", "origin", BRANCH] in scripted_git.calls
+    assert "deliver: delivery check layout: passed" in capsys.readouterr().out
+
+
+def test_a_delivery_check_table_that_is_no_command_is_refused_naming_the_entry(worktree):
+    (worktree / "se.toml").write_text(IDENTITY + '[delivery_checks]\nhygiene = "hygiene.py"\n', encoding="utf-8")
+    with pytest.raises(work_tickets.QueueError, match=r"deliver: se\.toml: \[delivery_checks\] hygiene must be a command"):
+        work_tickets.run_delivery_checks(worktree, "deliver")
+
+
+def test_ses_delivery_checks_are_the_gates_its_check_job_runs():
+    """SE's own table names the scripts the pull request's `check` job runs beside the suite."""
+    import tomllib
+    table = tomllib.loads((work_tickets.SE_ROOT / "se.toml").read_text(encoding="utf-8"))["delivery_checks"]
+    workflow = (work_tickets.SE_ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
+    for name, command in table.items():
+        script = next(word for word in command if word.startswith("scripts/"))
+        assert script in workflow, f"{name}: {script} is no step of the check job"
+
+
 def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
         worktree, gh, monkeypatch, capsys, scripted_git):
     """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the

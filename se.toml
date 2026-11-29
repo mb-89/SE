@@ -62,6 +62,14 @@ level = "warn"
 [integrate]
 landing = "fast-forward"
 
+# The gates the pull request's `check` job runs beside the suite and the public check, run by deliver
+# and integrate before they push, so a refusal never first shows in CI (docs/settings.md "Delivery
+# checks").
+[delivery_checks]
+hygiene = ["uv", "run", "--no-project", "python", "scripts/hygiene.py"]
+layout = ["uv", "run", "--no-project", "python", "scripts/se_plugin.py", "check"]
+commands = ["uv", "run", "--no-project", "python", "scripts/work_tickets.py", "docs", "--check"]
+
 # The filing commands check each ticket against its template (docs/templating.md "Templates"): `refuse` files none that
 # lacks a part its template requires. Read from the integration branch, so a branch cannot switch it off.
 [templates]
