@@ -11,7 +11,8 @@ import (
 )
 
 // SE's session start in Go (package start, docs/start.md "Start and refresh"): the verbs that
-// bootstrap.sh, setup.sh and setup.ps1 call, ported from scripts/se_start.py.
+// bootstrap.sh, setup.sh and setup.ps1 call, the update check the greeting starts, and the
+// refresh, the boot and the update a person or SE runs.
 
 // startHooksVerb is the start's hooks step, bootstrap.sh at the session's start.
 var startHooksVerb = cli.Verb{
@@ -154,6 +155,110 @@ var startStatusVerb = cli.Verb{
 		}
 		fmt.Fprintln(c.Stdout, out)
 		return 0
+	},
+}
+
+// checkFlags are the options of the start's checks and moves: SE's root, the project, the
+// machine-local configuration and the cache.
+func checkFlags(fs *flag.FlagSet) {
+	fs.String("se", "", "SE's root, whose check or move this is")
+	fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
+	fs.String("local", "", "machine-local configuration; default: ~/.se/local.toml")
+	fs.String("cache", "", "the update check's cache; default: $"+sestart.CacheEnv+" or ~/.se/start-check.json")
+}
+
+// checkRequest is the request of a check or a move; ok false where --se is missing.
+func checkRequest(c *cli.Call, verb string) (sestart.Request, bool) {
+	if c.String("se") == "" {
+		fmt.Fprintln(c.Stderr, "se "+verb+": --se names SE's checkout")
+		return sestart.Request{}, false
+	}
+	return sestart.Request{SE: c.String("se"), Root: sestart.Project(c.String("root")), Local: c.String("local"),
+		Cache: c.String("cache")}, true
+}
+
+// said prints the lines and answers the exit code: 0 where ok, else 1.
+func said(c *cli.Call, lines []string, ok bool) int {
+	fmt.Fprintln(c.Stdout, strings.Join(lines, "\n"))
+	if ok {
+		return 0
+	}
+	return 1
+}
+
+const checkArgs = "--se DIR [--root DIR] [--local FILE] [--cache FILE]"
+
+// startCheckVerb is the update check (docs/start.md "Start and refresh"), which start-status
+// starts in the background where the cache is stale.
+var startCheckVerb = cli.Verb{
+	Name:  "start-check",
+	Args:  checkArgs,
+	Hosts: true,
+	Doc:   "read every remote now, in parallel, and, where gh reaches GitHub, what is due in the work; cache the result for the greeting; exit code 1 where a read failed",
+	Flags: checkFlags,
+	Run: func(c *cli.Call) int {
+		req, ok := checkRequest(c, "start-check")
+		if !ok {
+			return 2
+		}
+		lines, ok, err := sestart.Check(context.Background(), sestart.Real(), req)
+		if err != nil {
+			fmt.Fprintln(c.Stderr, "se start-check: "+err.Error())
+			return 2
+		}
+		return said(c, lines, ok)
+	},
+}
+
+// refreshVerb moves every component due within its range, and SE itself, into place.
+var refreshVerb = cli.Verb{
+	Name:  "refresh",
+	Args:  checkArgs,
+	Doc:   "move every component due within its range, and SE itself, into place, each after its trial; exit code 1 where a move or a read failed",
+	Flags: checkFlags,
+	Run: func(c *cli.Call) int {
+		req, ok := checkRequest(c, "refresh")
+		if !ok {
+			return 2
+		}
+		lines, ok := sestart.Refresh(context.Background(), sestart.Real(), req)
+		return said(c, lines, ok)
+	},
+}
+
+// bootVerb is SE's boot (docs/boot.md "The boot").
+var bootVerb = cli.Verb{
+	Name: "boot",
+	Args: checkArgs + " [--upgrade]",
+	Doc:  "SE's boot: bring the checkout to the newest tip of its branch, then list SE and every pin of the component tree with its pinned, locked and newest version; exit code 1 where it stopped or a step failed",
+	Flags: func(fs *flag.FlagSet) {
+		checkFlags(fs)
+		fs.Bool("upgrade", false, "also move SE to its newest release and every lock to the newest release its pin admits; a release beyond a pin is never taken")
+	},
+	Run: func(c *cli.Call) int {
+		req, ok := checkRequest(c, "boot")
+		if !ok {
+			return 2
+		}
+		req.Upgrade = c.Bool("upgrade")
+		lines, ok := sestart.Boot(context.Background(), sestart.Real(), req)
+		return said(c, lines, ok)
+	},
+}
+
+// updateVerb is the update the start report names, /se:update (docs/boot.md "The update").
+var updateVerb = cli.Verb{
+	Name:  "update",
+	Args:  checkArgs,
+	Doc:   "the update the start report names (/se:update): the checkout current, SE to its newest release across a major too, every pin and lock to the newest release, then the upgrade guide's sections between the versions; exit code 1 where a step failed",
+	Flags: checkFlags,
+	Run: func(c *cli.Call) int {
+		req, ok := checkRequest(c, "update")
+		if !ok {
+			return 2
+		}
+		lines, ok := sestart.Update(context.Background(), sestart.Real(), req)
+		return said(c, lines, ok)
 	},
 }
 

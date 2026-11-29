@@ -14,6 +14,7 @@ the landing check (work_tickets.py `major_guide_gate`) where a major landing's t
 
     uv run python scripts/upgrade_guide.py show --name SE --from 5.134.2 --to 12.0.1
     uv run python scripts/upgrade_guide.py show --guide <clone>/docs/upgrading.md --name obs --from 5.0.0 --to 10.3.2
+    uv run python scripts/upgrade_guide.py show --name SE --from 13.0.0 --to 14.0.0 --json
 
 Standard library only.
 """
@@ -21,6 +22,7 @@ Standard library only.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -110,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     show.add_argument("--name", required=True, help="the name its sections carry: SE, obs, kern")
     show.add_argument("--from", dest="running", required=True, help="the version in use")
     show.add_argument("--to", dest="newest", required=True, help="the version to reach")
+    show.add_argument("--json", action="store_true", help="the sections as a JSON list, each its title "
+                      "and its text, [] where none lies between: the se binary's update reads it "
+                      "(components/start)")
     args = parser.parse_args(argv)
     try:
         running, newest = parse(args.running), parse(args.newest)
@@ -118,6 +123,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"upgrade_guide.py show: {error}", file=sys.stderr)
         return 2
     found = sections(text, args.name, running, newest)
+    if args.json:
+        print(json.dumps([{"title": s.title, "text": s.text} for s in found]))
+        return 0
     if not found:
         print(f"{args.name}: no section of {args.guide.as_posix()} lies between "
               f"{'.'.join(map(str, running))} and {'.'.join(map(str, newest))}")
