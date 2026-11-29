@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/cli"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/cli"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 var golden = flag.Bool("golden", false, "rewrite testdata/tools.json from SE's live tool list")

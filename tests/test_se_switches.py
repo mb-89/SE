@@ -15,7 +15,7 @@ import se_switches  # scripts/ is on the path (tests/conftest.py)
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRST_ROWS = ("SE_KERN", "SE_GIT_DOOR", "enabled", "builtin", "off:<label>",
-              "[project] public_check", "[overhaul] due_after", "[tests] trust_integrator")
+              "[project] public_check", "[overhaul] due_after")
 
 FIXTURE = """
 [[switch]]
@@ -250,13 +250,6 @@ def test_the_overhaul_countdown_is_on_without_se_toml(tmp_path):
     switch = default_of("[overhaul] due_after")
     assert retro.settings(tmp_path, "overhaul")["due_after"] == 3 and overhaul.countdown_on(tmp_path)
     assert switch.default == "on" and se_switches.state(switch, 0) == "off"
-
-
-def test_trust_integrator_is_off_without_se_toml(tmp_path):
-    import ci_trust
-
-    assert ci_trust.trust_settings(tmp_path).on is False
-    assert default_of("[tests] trust_integrator").default == "off"
 
 
 # The command: read-only, prints no value.

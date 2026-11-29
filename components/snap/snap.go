@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/components/github"
+	"kern/v4/components/github"
 )
 
 // Issue is an issue as SE's components read it.

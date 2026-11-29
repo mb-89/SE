@@ -67,6 +67,10 @@ branch that would fail at landing fails before it leaves the machine, and its wo
 - `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
   and reads the squash commit back only with that tree.
 - CI's `check` job runs the suite and then `accept` on the tree it checked: the safety net.
+- No check runs only in CI: `deliver` and `integrate` run each check of CI's `check` job too,
+  the API-surface proof and the issue rule among them, before the suite. `work_tickets.py`
+  `CI_CHECKS` lists each of the job's steps with how both commands run it, or why it checks no
+  tree a checkout runs, and a test fails on a step it lacks.
 - The release commit (only the version and what `release_build` regenerates) carries its parent's
   suite verdict.
 - There is no bypass: an emergency push runs `suite` like any other.
@@ -112,9 +116,9 @@ kind, which the worker keeps or replaces by what changed.
     (`integrate`) and a release pull request (`release`) in a `Release-kind: <patch|minor|major>`
     line of their descriptions; the merge itself in its message's one `Release-kind:` trailer.
   - CI's required `check` refuses a pull request into the integration branch whose description
-    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, the action
-    `release-kind` every project's check calls, docs/running.md "Workflows"), so GitHub's merge
-    button cannot land it either.
+    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, through SE's
+    own action `release-kind`), so GitHub's merge button cannot land it either; a project's own CI
+    runs no SE check, so there `integrate` is the one that writes and states the kind.
   - SE's hook judges every merge call against the template `merge-message`, a call without a
     message as the description GitHub takes (`<se>/scripts/se_templates.py`, Merges).
   - A landing whose kind is major is refused unless its tree holds the upgrade guide's section for

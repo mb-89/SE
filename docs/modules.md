@@ -2,7 +2,7 @@
 
 ## Modules
 
-A repository pulls the parts it builds with (se itself, kern, obs, styles, other repositories) as
+A repository pulls the parts it builds with (kern, obs, styles, other repositories) as
 **components**, each found by its name on the checkout's remotes and pinned to a commit or a
 semantic version range ([docs/components.md](components.md) owns the design).
 `scripts/se_modules.py` implements this section; its invocation is in [Commands](running.md#commands).
@@ -35,7 +35,7 @@ go = "components/go.mod"                     # in place of ref: the version that
 | `url` | refused: an entry names no address, since a component is found by its name. A machine that needs another place says so in the machine-local file below. |
 | `se.lock` | next to `se.toml`, it records, as `[components.<name>]`, the release each `version` range and `go` pin of the tree chose, with its version and commit; `sync` and `update` write it and the repository commits it. |
 | Component names | the name of the component's repository, compared without case: 1 to 32 letters, digits and `-`, starting with a letter or digit. Other keys are errors. |
-| The component `se` | se itself; its pin is the se the [public check](../AGENTS.md#public-safety) must run: exactly its `ref`, or any se whose `se.toml` version its `version` range admits. |
+| The component `se` | refused: a project holds no se pin, as se works on every project at the se version that runs ([docs/method.md "The pin"](method.md#the-pin)). `[components.se]`, or the old `[modules.se]`, fails naming its removal with its `se.lock` entry; the start's quiet `sync` says so in one line and goes on. |
 
 A common repository lists only components that are public. Work-only components on private hosts
 are listed the same way, in a work repository that uses the common ones; a common repository never
@@ -94,13 +94,14 @@ in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit>
 
 #### SE's own surface
 
-Other projects call SE's scripts at their se pin, so each script's commands and options are SE's
-public surface; `scripts/api_surface.py` owns how it is read and checked.
+Sessions and tools call SE's scripts at the se that runs, on every project at once, so each
+script's commands and options are SE's public surface; `scripts/api_surface.py` owns how it is read and checked.
 
 - `docs/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
   write`); an entry whose help starts with "Deprecated" is marked deprecated there.
-- Deprecate before removing: CI's field-report step diffs it against the pull request's base and
-  refuses a removed entry the base did not mark deprecated.
+- Deprecate before removing: the proof diffs it against the integration branch and refuses a
+  removed entry the base did not mark deprecated. `deliver` and `integrate` run it before their
+  suites, and CI's field-report step on the pull request, so a delivery learns it first.
 - An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
   which makes the release major ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
 

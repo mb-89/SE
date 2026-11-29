@@ -286,7 +286,7 @@ def test_the_workflow_checks_out_no_code_of_the_head():
 def test_the_workflow_is_shipped_and_its_copy_is_only_called():
     path = ".github/workflows/branch-cleanup.yml"
     assert path in se_workflows.SHIPPED
-    copy = se_workflows.generate(WORKFLOW.read_text(encoding="utf-8"), path, "a" * 40, "alice/SE")
+    copy = se_workflows.generate(WORKFLOW.read_text(encoding="utf-8"), path)
     data = yaml.safe_load(copy)
     assert set(data[True]) == {"workflow_call"}
     assert "pull_request_target:" not in copy.split("jobs:", 1)[0]
