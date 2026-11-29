@@ -113,6 +113,9 @@ func updating(t *testing.T, nested ...map[string]any) *repos {
 		switch {
 		case holds(argv, "breaking"):
 			return r.liveTree(nested...), "", 0
+		case holds(argv, "sync") && holds(argv, "--quiet") && !holds(argv, "--unlock"):
+			r.atLock++ // places what the local cache se.lock records, changing no tracked file
+			return "", "", 0
 		case holds(argv, "sync"):
 			modules, _ := template.Components(r.project)
 			locked, _ := template.Lock(r.project)
@@ -167,9 +170,68 @@ func (r *repos) update() ([]string, bool) {
 	return start.Update(ctx, r.world(), r.request())
 }
 
-func TestTheUpdateTakesSEAcrossItsMajorMovesEveryOwnPinAndLockAndHandsOverTheGuide(t *testing.T) {
+// updatePins is the update of the issue that owns a pin, `se update --pins`.
+func (r *repos) updatePins() ([]string, bool) {
+	req := r.request()
+	req.Pins = true
+	return start.Update(ctx, r.world(), req)
+}
+
+// worktree is every file of the checkout at root but git's and SE's local folders (.git, .se),
+// the files `git status` compares, by slash path.
+func worktree(t *testing.T, root string) map[string]string {
+	files := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (d.Name() == ".git" || d.Name() == ".se") {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() {
+			rel, _ := filepath.Rel(root, path)
+			files[filepath.ToSlash(rel)] = readFile(t, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestTheUpdateOfAWorkersSessionMovesSEAndLeavesEveryTrackedFileAsItIs(t *testing.T) {
+	// The workers of two issues ran /se:update in their checkouts and so moved kern in their
+	// branches, a move another issue owned: an update without --pins changes the session, never the
+	// branch, and names what the owning issue moves.
 	r := updating(t)
+	project := r.git.repos[r.project]
+	project.branch, project.heads["work-branch"] = "work-branch", project.head
+	r.git.commit(project, worktree(t, r.project))
+	head, committed := project.head, r.git.commits[project.head].files
 	lines, ok := r.update()
+	if !ok {
+		t.Fatal(lines)
+	}
+	equal(t, worktree(t, r.project), committed) // git status: clean
+	equal(t, project.head, head)                // and nothing committed in its place
+	if version(t, r.se) != "3.0.0" || !strings.HasSuffix(lines[2], " -> v3.0.0") || r.atLock != 1 {
+		t.Fatal(lines, r.atLock)
+	}
+	lineWith(t, lines, "Pins: this update moves SE and the components placed for the session and leaves every tracked "+
+		"file as it is; the issue that owns a pin moves it, run: se update --se "+filepath.ToSlash(r.se)+" --pins")
+	lineWith(t, lines, "project pins lib ^1, newest 2.0.0: the pin stays")
+	lineWith(t, lines, "lib: se.lock 1.0.0, the pin admits 1.1.0; the lock stays")
+	for _, line := range lines {
+		if strings.Contains(line, "commit it") || strings.Contains(line, "## lib 2") {
+			t.Fatal(lines)
+		}
+	}
+}
+
+func TestTheUpdateOfTheIssueThatOwnsAPinTakesSEAcrossItsMajorMovesEveryOwnPinAndLockAndHandsOverTheGuide(t *testing.T) {
+	r := updating(t)
+	lines, ok := r.updatePins()
 	if !ok {
 		t.Fatal(lines)
 	}
@@ -196,7 +258,7 @@ func TestTheUpdateTakesSEAcrossItsMajorMovesEveryOwnPinAndLockAndHandsOverTheGui
 		t.Fatal(text)
 	}
 	lineWith(t, lines, "<!-- SE 2, from "+filepath.ToSlash(filepath.Join(r.se, "docs", "upgrading.md"))+" -->")
-	again, ok := r.update()
+	again, ok := r.updatePins()
 	if !ok {
 		t.Fatal(again)
 	}

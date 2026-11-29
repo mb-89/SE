@@ -231,12 +231,21 @@ each named in its line.
      session's start, so no component answers with the code it loaded before.
    - One line each; a core that does not come back fails the update, and one whose pinned binary
      cannot be placed keeps running, named.
-3. **Every pin the newest releases need.** Each of the project's own pins whose newest release lies
-   beyond it moves to that release: a range to `^<newest>` in `se.toml`, a go pin's require in
-   its `go.mod`. A component's own pin is a ticket for its repository; a commit pin is named with
-   the command that moves it.
-4. **Every lock** to the newest release its pin admits, in the local cache `se.lock`; commit `se.toml`
-   and `go.mod`.
+3. **The session's components at their locks**: each placed as the local cache `se.lock` records
+   it where its pin still admits that release (`se_modules.py sync`; no repository commits the
+   cache, [The lock](modules.md#the-lock)).
+   - The update changes the session, never the branch: it leaves every tracked file as it is.
+   - It names each pin whose newest release lies beyond it and each lock below the newest release
+     its pin admits, with the command that moves them.
+   - A pin moves only through the issue that owns it, so no worker's branch carries a move another
+     issue owns.
+4. **With `--pins`, the issue that owns a pin, every pin the newest releases need.**
+   - Each of the project's own pins whose newest release lies beyond it moves to that release: a
+     range to `^<newest>` in `se.toml`, a go pin's require in its `go.mod`.
+   - Every lock moves to the newest release its pin admits, in the local cache `se.lock`; commit
+     `se.toml` and `go.mod`.
+   - A component's own pin is a ticket for its repository; a commit pin is named with the command
+     that moves it.
 5. **The upgrade guide's steps between the versions**: the sections of `docs/upgrading.md` from the
    version left to the version taken, SE's from the new SE's guide, each component's from its own
    guide or else SE's, in order. The skill follows each, every step and then its check.

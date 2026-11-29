@@ -45,7 +45,7 @@ that's really not acceptable, so it needs to be quicker this time." So the repor
 the deck, the deck stays lean, and the run makes no extra investigation and no polish loop. A
 retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runners.
 
-`retro.py` and `overhaul.py` below run as `uv run python <se>/scripts/<name>.py` with `--worktree
+`retro.py` and `overhaul.py` below run as `uv run --no-project python <se>/scripts/<name>.py` with `--worktree
 <main checkout>`.
 
 1. **Collect.** A retro: `retro.py collect <issue>`, which writes the draft at its known path,

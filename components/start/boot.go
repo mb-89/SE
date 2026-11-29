@@ -391,14 +391,14 @@ func pinMove(p Pin, root, se string) string {
 		return p.holder() + " moves its pin in its own se.toml (a ticket for " + p.holder() + "'s repository)"
 	}
 	if p.Go != "" {
-		return fmt.Sprintf("set require %s v%s in %s, then run: uv run python %s/scripts/se_modules.py sync %s",
-			p.Name, newest, filepath.ToSlash(filepath.Join(root, filepath.FromSlash(p.Go))), s, p.Name)
+		return fmt.Sprintf("set require %s v%s in %s, then run: %s",
+			p.Name, newest, filepath.ToSlash(filepath.Join(root, filepath.FromSlash(p.Go))), scriptLine(s, "se_modules.py", "sync", p.Name))
 	}
 	if p.Version != "" {
 		return fmt.Sprintf(`set version = "^%d.%d" in [components.%s] of %s, then run: %s`, newest[0], newest[1], p.Name,
 			filepath.ToSlash(filepath.Join(root, "se.toml")), command(se, "boot")+" --upgrade")
 	}
-	return fmt.Sprintf("run: uv run python %s/scripts/se_modules.py update %s --to v%s", s, p.Name, newest)
+	return "run: " + scriptLine(s, "se_modules.py", "update", p.Name, "--to", fmt.Sprintf("v%s", newest))
 }
 
 // takes says whether the upgrade moves this pin's lock: a range locked at another release than the

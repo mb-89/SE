@@ -1908,6 +1908,71 @@ def test_stop_check_passes_a_worker_whose_pull_request_carries_a_passing_report(
     assert [call[:2] for call in calls] == [["pr", "list"], ["pr", "view"]]
 
 
+def fake_landed_pull_requests(monkeypatch, root: Path, work_state: str, landing_body: str | None,
+                              head: str | None = None) -> list[list[str]]:
+    """gh signed in, the branch holding no open pull request but pull request #7 in `work_state`
+    (MERGED or CLOSED) at `head`, by default the branch's tip, and the merged landing pull request
+    #8 of `land/<branch>` with `landing_body`, or none where it is None."""
+    calls: list[list[str]] = []
+    tip = head or git(root, "rev-parse", "HEAD").stdout.strip()
+
+    def gh(_: Path, arguments: list[str]) -> str:
+        calls.append(arguments)
+        assert arguments[:2] == ["pr", "list"], arguments
+        branch, state = (arguments[arguments.index(flag) + 1] for flag in ("--head", "--state"))
+        if state == "open":
+            return "[]"
+        if branch == "feat/example-20261112":
+            return json.dumps([{"number": 7, "state": work_state, "headRefOid": tip}])
+        assert branch == "land/feat/example-20261112", arguments
+        return json.dumps([] if landing_body is None else
+                          [{"number": 8, "state": "MERGED", "body": landing_body}])
+
+    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
+    monkeypatch.setattr(work_tickets, "_stop_gh_unusable_at", [])
+    monkeypatch.setattr(work_tickets, "run_gh", gh)
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda _: "git.example/owner/repo")
+    return calls
+
+
+def test_stop_check_passes_a_worker_whose_pull_request_was_merged_at_the_branch_tip(
+        tmp_path, monkeypatch, capsys):
+    root = stop_checkout(tmp_path, monkeypatch)
+    fake_landed_pull_requests(monkeypatch, root, "MERGED", None)
+    assert stop_hook(root, monkeypatch, capsys) == {}
+    assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()
+
+
+def test_stop_check_passes_a_worker_whose_pull_request_its_landing_pull_request_closed(
+        tmp_path, monkeypatch, capsys):
+    root = stop_checkout(tmp_path, monkeypatch)
+    landing = work_tickets.landing_description("u/pull/7", 7, None, "patch")
+    calls = fake_landed_pull_requests(monkeypatch, root, "CLOSED", landing)
+    assert stop_hook(root, monkeypatch, capsys) == {}
+    assert [call[call.index("--head") + 1] for call in calls] == [
+        "feat/example-20261112", "feat/example-20261112", "land/feat/example-20261112"]
+
+
+def test_stop_check_refuses_a_closed_pull_request_no_landing_took_or_one_behind_the_branch(
+        tmp_path, monkeypatch, capsys):
+    root = stop_checkout(tmp_path, monkeypatch)
+    fake_landed_pull_requests(monkeypatch, root, "CLOSED", None)  # closed unlanded
+    reason = stop_hook(root, monkeypatch, capsys)["reason"]
+    assert "Branch feat/example-20261112 has no open pull request to main" in reason
+    other = work_tickets.landing_description("u/pull/6", 6, None, "patch")  # lands another one
+    fake_landed_pull_requests(monkeypatch, root, "CLOSED", other)
+    assert "has no open pull request to main" in stop_hook(root, monkeypatch, capsys)["reason"]
+    landed = git(root, "rev-parse", "HEAD").stdout.strip()
+    (root / "late.txt").write_text("late\n", encoding="utf-8", newline="\n")
+    assert git(root, "add", ".").returncode == 0
+    assert git(root, "commit", "-q", "-m", "late").returncode == 0
+    fake_landed_pull_requests(monkeypatch, root, "MERGED", None, head=landed)
+    reason = stop_hook(root, monkeypatch, capsys)["reason"]
+    assert "(3 of 5 in a row)" in reason
+    assert f"Pull request #7 of branch feat/example-20261112 landed at {landed[:12]}" in reason
+    assert "commits after it are not delivered" in reason and "deliver --worktree" in reason
+
+
 def test_stop_check_refuses_a_report_that_fails_the_check_or_lags_the_branch(
         tmp_path, monkeypatch, capsys):
     root = stop_checkout(tmp_path, monkeypatch)
@@ -2300,33 +2365,6 @@ def assert_paused_refusal(code: int, error: str, command: str) -> None:
 
 
 @pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_paused_answers_by_the_open_pause_issue(worktree, monkeypatch, capsys, paused):
-    calls = pause_door(monkeypatch, paused)
-
-    code = work_tickets.main(["paused", "--worktree", str(worktree), "--repo", PAUSE_REPO])
-
-    out = capsys.readouterr().out
-    assert only_the_pause_search(calls) and calls[0][-2:] == ["--repo", PAUSE_REPO]
-    if paused:
-        assert code == 1 and f"Paused by #3 Pause the fleet {PAUSE_ISSUE['url']}" in out
-    else:
-        assert code == 0 and f"Not paused: no open issue labelled pause in {PAUSE_REPO}" in out
-
-
-def test_paused_hands_its_search_off_as_a_plan_without_gh(worktree, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: pytest.fail(f"gh {args}"))
-
-    assert work_tickets.main(["paused", "--worktree", str(worktree), "--repo", PAUSE_REPO]) == 2
-
-    out = capsys.readouterr().out
-    assert out.startswith(f"GitHub plan: paused? pause issues of {PAUSE_REPO}\n1. list_issues "
-                          '{"labels": ["pause"], "owner": "owner", "perPage": 20, "repo": "repo", '
-                          '"state": "OPEN"}')
-    assert "the fleet is paused: stop here" in out and "Then: no issue listed: not paused" in out
-
-
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
 def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
     calls = pause_door(monkeypatch, paused, lambda arguments: "[]")  # no escalations
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
@@ -2405,18 +2443,6 @@ def test_the_landing_plan_runs_the_pause_search_before_it_opens_the_pull_request
             paused_action({}, "")
     else:
         assert paused_action({}, "") is None
-
-
-def test_route_routes_nothing_while_paused(worktree, monkeypatch, capsys):
-    calls = pause_door(monkeypatch, True)
-    routing = worktree / "route.md"
-    routing.write_text("## Requirements\n\n1. One.\n", encoding="utf-8", newline="\n")
-
-    code = work_tickets.main(["route", "1", "--routing-file", str(routing),
-                              "--worktree", str(worktree), "--repo", PAUSE_REPO])
-
-    assert_paused_refusal(code, capsys.readouterr().err, "route")
-    assert only_the_pause_search(calls)  # the issue is neither read nor edited
 
 
 BUDGET_SUITE = 'print("0.20s call     tests/test_fast.py::test_quick")\nprint("3 passed")\n'

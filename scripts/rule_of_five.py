@@ -16,7 +16,7 @@ and five visible folders, checked.
 
 `rule_of_five.py check [--root ROOT]` checks the checkout: exit code 0 passed, 1 refused, 2 a
 setting cannot be read, naming it. SE runs it at commit (se.toml `[commit_checks]`) and in CI
-(`scripts/hygiene.py`, its check `rule-of-five`).
+(`se hygiene`, its check `rule-of-five`).
 
 Standard library only, and it reads files only: no git, no network, no subprocess.
 """

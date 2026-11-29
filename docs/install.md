@@ -126,7 +126,7 @@ watches, needs SE's scripts and files allowed in the repository's `.claude/setti
 `"permissions": {"allow": ["Bash(uv run python:*)", "Read(~/.claude/skills/se/**)"]}`.
 
 A release runs in such a session too, on SE's message alone: run
-`uv run python <se>/scripts/claude_settings.py allow --repo <repo>` once per repository and commit
+`uv run --no-project python <se>/scripts/claude_settings.py allow --repo <repo>` once per repository and commit
 `.claude/settings.json`. [scripts/claude_settings.py](../scripts/claude_settings.py) owns the rules,
 why no setup step runs it, and the rules SE starts each integrator with.
 

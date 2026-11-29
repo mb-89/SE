@@ -101,25 +101,11 @@ def test_a_run_that_speaks_at_once_gets_no_extra_line(monkeypatch, capsys):
     assert capsys.readouterr() == ("Synced\n", "")
 
 
-def test_refresh_announces_each_phase_as_it_starts(tmp_path, monkeypatch, capsys):
-    for name in ("todo", "held", "done", "notes"):  # the queue `se queue init` makes
-        (tmp_path / ".se" / "work" / name).mkdir(parents=True)
-    issue = {"repo": "owner/repo", "number": 5, "url": "https://github.com/owner/repo/issues/5",
-             "title": "feat/x", "body": "## Requirements\n\n1. one\n", "updatedAt": "",
-             "labels": [{"name": "work"}], "comments": []}
-
-    def fetch(root, number, repo):
-        assert capsys.readouterr().err == "Phase: read work issue #5\n"  # before the read
-        return issue
-
-    monkeypatch.setattr(work_tickets, "fetch_issue", fetch)
-    work_tickets.refresh(tmp_path, 5, "owner/repo")
-    assert capsys.readouterr().err == "Phase: compare it with the last read\n"
-
-
 def test_every_long_command_announces_its_phases():
     source = (SCRIPTS / "work_tickets.py").read_text(encoding="utf-8")
-    for function in ("def integrate(", "def run_suite(", "def compare_suites(", "def refresh(",
+    # refresh announces its phases in Go (se issues refresh, components/delegation refresh.go), and
+    # its recordings hold each Phase line (answers_python_test.go).
+    for function in ("def integrate(", "def run_suite(", "def compare_suites(",
                      "def finish_integration(", "def read_back_integration("):
         body = source.split(function, 1)[1].split("\ndef ", 1)[0]
         assert "feedback.phase(" in body, function
@@ -266,11 +252,7 @@ def interactive(checkout: Path) -> dict[str, Command]:
     return {
         "work_tickets.py queue": (work_tickets.main, ["queue", "--worktree", str(checkout),
                                                       "--repo", "github.com/owner/repo"]),
-        "work_tickets.py intake": (work_tickets.main, ["intake", "--worktree", str(checkout), "--issue", "5",
-                                                       "--repo", "github.com/owner/repo"]),
         "work_tickets.py metrics": (work_tickets.main, ["metrics"]),
-        "work_tickets.py paused": (work_tickets.main, ["paused", "--worktree", str(checkout),
-                                                       "--repo", "github.com/owner/repo"]),
     }
 
 
@@ -320,7 +302,9 @@ def assert_first_line_before_the_door(name: str, command: Command, environment: 
 def test_each_interactive_command_shows_its_first_line_before_its_first_door_call(
         slow_door, fake_git_door, fake_processes, monkeypatch):
     commands = interactive(slow_door["checkout"])
-    assert set(commands) == set(feedback.INTERACTIVE)
+    # intake and paused run in Go (se issues, components/delegation), whose GitHub door announces each
+    # call before it is made (github.go `reading`).
+    assert set(commands) == set(feedback.INTERACTIVE) - {"work_tickets.py intake", "work_tickets.py paused"}
     for name, command in commands.items():
         assert_first_line_before_the_door(name, command, slow_door["env"], monkeypatch, fake_processes)
 
@@ -401,18 +385,3 @@ def test_queue_reads_the_blockers_its_candidates_name_with_their_own_reads(
     assert door_depth(door.events) == 3
 
 
-def test_paused_reads_the_door_once_and_declares_its_budget(slow_door, fake_git_door, fake_processes,
-                                                            monkeypatch):
-    """The sign-in check, then one read: two door delays in sequence, proven by the door's own
-    log. No wall time is checked: two calls in sequence are what any run waits."""
-    door = SlowDoor()
-    fake_processes.on("gh", door)
-    slow_door["metrics"].unlink(missing_ok=True)
-    result = run_in_process(interactive(slow_door["checkout"])["work_tickets.py paused"], slow_door["env"],
-                            monkeypatch)
-    assert result.returncode == 0, result.stderr
-    assert "Not paused" in result.stdout
-    line = json.loads(slow_door["metrics"].read_text(encoding="utf-8").splitlines()[-1])
-    assert line["command"] == "work_tickets.py paused" and line["gh_calls"] == 1
-    assert door_depth(door.events) == 2
-    assert line["budget_seconds"] == feedback.INTERACTIVE_SECONDS

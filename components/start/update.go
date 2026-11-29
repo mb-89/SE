@@ -3,6 +3,7 @@ package start
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -128,21 +129,8 @@ func SetRequire(root, name, pin string, version Version) (string, error) {
 // moved, and of what only another repository moves (a component's own pin) or no pin moves (a
 // commit pin).
 func movePins(root string, pins []Pin) ([]string, []string, error) {
-	var order []string
-	last := map[string]Pin{}
-	for _, p := range pins {
-		if !p.Beyond {
-			continue
-		}
-		key := strings.Join(p.Path, "\x00") + "\x01" + p.Name
-		if _, seen := last[key]; !seen {
-			order = append(order, key)
-		}
-		last[key] = p
-	}
 	var moved, left []string
-	for _, key := range order {
-		p := last[key]
+	for _, p := range beyondPins(pins) {
 		newest, _ := ParseVersion(p.Newest)
 		switch {
 		case len(p.Path) > 1:
@@ -160,10 +148,73 @@ func movePins(root string, pins []Pin) ([]string, []string, error) {
 			}
 			moved = append(moved, fmt.Sprintf("%s: pin %s -> ^%s (se.toml; commit it)", p.Name, old, newest))
 		default:
-			left = append(left, fmt.Sprintf("%s: pinned by commit; uv run python <se>/scripts/se_modules.py update %s --to v%s moves it", p.Line, p.Name, newest))
+			left = append(left, fmt.Sprintf("%s: pinned by commit; %s moves it", p.Line, scriptLine("<se>", "se_modules.py", "update", p.Name, fmt.Sprintf("--to v%s", newest))))
 		}
 	}
 	return moved, left, nil
+}
+
+// beyondPins is each pin whose newest release lies beyond it, once per holder and name, the last
+// listing of it, in the order of first listing.
+func beyondPins(pins []Pin) []Pin {
+	var order []string
+	last := map[string]Pin{}
+	for _, p := range pins {
+		if !p.Beyond {
+			continue
+		}
+		key := strings.Join(p.Path, "\x00") + "\x01" + p.Name
+		if _, seen := last[key]; !seen {
+			order = append(order, key)
+		}
+		last[key] = p
+	}
+	found := make([]Pin, 0, len(order))
+	for _, key := range order {
+		found = append(found, last[key])
+	}
+	return found
+}
+
+// heldPins is what the session's update leaves to the issue that owns a pin
+// (docs/boot.md "The update"): one line naming the owner's command, then each own pin whose newest
+// release lies beyond it and each lock below the newest release its pin admits, each staying as
+// it is; a component's own pin is its repository's, as movePins names it. None where nothing is held.
+func heldPins(se string, pins []Pin, locked map[string][2]string) []string {
+	var held []string
+	for _, p := range beyondPins(pins) {
+		switch {
+		case len(p.Path) > 1:
+			held = append(held, p.Line+": "+p.holder()+" moves it in its own repository (a ticket there)")
+		case p.Go != "" || p.Version != "":
+			held = append(held, p.Line+": the pin stays")
+		default:
+			held = append(held, p.Line+": pinned by commit; the pin stays")
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range pins {
+		if !seen[p.Name] && takes(p, locked) {
+			held = append(held, fmt.Sprintf("%s: se.lock %s, the pin admits %s; the lock stays", p.Name, locked[p.Name][0], p.Admitted))
+		}
+		seen[p.Name] = true
+	}
+	if len(held) == 0 {
+		return nil
+	}
+	return append([]string{"Pins: this update moves SE and the components placed for the session and leaves every tracked " +
+		"file as it is; the issue that owns a pin moves it, run: " + command(se, "update") + " --pins"}, held...)
+}
+
+// placeLocked places each component for the session at what the local cache se.lock records,
+// where its pin still admits that release, and changes no tracked file: the finder's `sync`, as no
+// repository commits the cache (docs/modules.md "The lock").
+func placeLocked(ctx context.Context, w World, se, root, localConfig string) error {
+	code, out, errs := within(ctx, w.Run, root, finder(se, root, localConfig, "sync", "--quiet"), LoadTimeout)
+	if code != 0 {
+		return errors.New(refused(out, errs, code))
+	}
+	return nil
 }
 
 // PinnedBinary is the binary a start of root runs, the one its pins name (se_modules.py
@@ -265,11 +316,13 @@ func ownGuide(ctx context.Context, w World, se, root, name string) string {
 
 // Update is `se update`, the update the start report names (docs/boot.md "The update"), each step
 // decided from versions alone: the checkout current; SE to its newest release, across a major
-// too (a project holds no se pin); each of the project's own pins whose
-// newest release lies beyond it moved to that release; every lock to the newest release its pin
-// admits; then the sections of the upgrade guides between the old and the new versions, of SE and
-// of each component, for the agent to follow in order. The lines, and ok false where a step
-// failed. The session's start calls it in-process.
+// too (a project holds no se pin); the session's components placed at their locks, and each pin
+// and lock a newer release waits for named, every tracked file left as it is; then the sections of
+// the upgrade guides between the old and the new versions, of SE and of each component, for the
+// agent to follow in order. With req.Pins, the issue that owns a pin, each of the project's own
+// pins whose newest release lies beyond it moves to that release and every lock to the newest
+// release its pin admits. The lines, and ok false where a step failed. The session's start calls
+// it in-process, without req.Pins.
 func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 	req = resolvedRequest(w, req)
 	se, root := req.SE, req.Root
@@ -327,9 +380,10 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 	return out, !failed
 }
 
-// updateComponents moves the project's own pins and every lock, and names each lock that moved
-// and the guides' sections between; ok false where a step failed, sections nil and ok false where
-// the update stops.
+// updateComponents places the session's components at their locks and names what the issue that
+// owns a pin would move; with req.Pins it moves the project's own pins and every lock, and names
+// each lock that moved and the guides' sections between. Ok false where a step failed, sections
+// nil and ok false where the update stops.
 func updateComponents(ctx context.Context, w World, req Request, paths map[string]string) ([]string, []Section, bool) {
 	se, root := req.SE, req.Root
 	var out []string
@@ -349,6 +403,14 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 		if p.Name != "se" {
 			own = append(own, p)
 		}
+	}
+	if !req.Pins {
+		if err := placeLocked(ctx, w, se, root, req.Local); err != nil {
+			return stop(err)
+		}
+		out = append(out, heldPins(se, own, before)...)
+		read, ok := readable(tree, root, paths)
+		return append(out, read...), []Section{}, ok
 	}
 	moved, left, err := movePins(root, own)
 	out = append(out, moved...)
@@ -381,8 +443,15 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 		sections = append(sections, between(ctx, w, se, ownGuide(ctx, w, se, root, name), name, parseVersion(was), parseVersion(version))...)
 	}
 	out = append(out, left...)
+	read, ok := readable(tree, root, paths)
+	return append(out, read...), sections, ok
+}
+
+// readable names each pin of the tree whose releases could not be read, a local path's aside; ok
+// false where one is named.
+func readable(tree Tree, root string, paths map[string]string) ([]string, bool) {
+	var out []string
 	localPaths := localPathsOf(tree.Pins, root, paths)
-	ok := true
 	for _, p := range tree.unread() {
 		if localPaths[p.Name] {
 			continue
@@ -392,7 +461,6 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 			reasons = "no remote offers it"
 		}
 		out = append(out, p.Line+": its releases could not be read: "+reasons)
-		ok = false
 	}
-	return out, sections, ok
+	return out, len(out) == 0
 }

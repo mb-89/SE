@@ -30,15 +30,16 @@ guide (`upgrade_guide.py show --json`).
   [the update](boot.md#the-update) for every session, whatever its agent, with the `se` binary's
   `se start-update` ([components/start](../components/start/startupdate.go)).
   - It brings the project's checkout to the newest tip of its branch and of the integration
-    branch, SE to its newest release across a major too, and the project's pins and locks to the
-    newest releases.
+    branch, SE to its newest release across a major too, and the session's components to their
+    locks. It leaves every tracked file as it is and names the pins and locks a newer release
+    waits for: the issue that owns a pin moves it, with `se update --pins`.
   - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
     refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
   - The binary is put in place for it first, as for the components step below; where it cannot
     be, the update fails open in one line.
   - Its lines go to the session, each opening `Update at start:`; where it hands over sections of
     the upgrade guide, its whole answer is in `<project>/.se/.runtime/start-update.md`, for the
-    session to follow and to commit what moved, as `/se:update` does.
+    session to follow, as `/se:update` does.
   - Where SE moved, the start then runs again from the moved tree, so the core starts from its
     pins, the session reads the new agent file and the greeting names the new version.
   - It fails open: a remote that cannot be read, a checkout it stops at (local changes, a
@@ -396,7 +397,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 
 ### Doctor
 
-When something half-works, `uv run python <se>/scripts/se_doctor.py` prints one report to paste
+When something half-works, `uv run --no-project python <se>/scripts/se_doctor.py` prints one report to paste
 whole, the most important finding first, each line "seen", "silent" (asked, no answer) or "not
 measured". `--json` prints the same as data, `--offline` skips `gh` and the network, `--strict`
 exits 1 on a problem; otherwise it exits 0.
@@ -423,7 +424,7 @@ exits 1 on a problem; otherwise it exits 0.
 
 ### Host sizes
 
-`uv run python <se>/scripts/host_size.py report [--root DIR] [--tools FILE] [--json]` measures
+`uv run --no-project python <se>/scripts/host_size.py report [--root DIR] [--tools FILE] [--json]` measures
 the generated layout (`AGENTS.md`, `agents/`, `skills/`) and,
 with `--tools`, the JSON of a `tools/list` answer, against what each agent host caps.
 
