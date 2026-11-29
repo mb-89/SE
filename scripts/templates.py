@@ -103,7 +103,7 @@ one), and the engine calls it instead of field rules of its own; `adapter` says 
 - what the checker gets: the body, or `extract` (`"<module>:<function>"`, called with the body and
   `extract_with`), or `json_after` (the data of the last fenced block after the last line that is
   that marker), or `sections = true` (the body's headings and `pugh` fences as the obs nodes
-  deck.py reads); `drop` maps `"."` (the data itself) or a key (its list's items) to the keys the
+  the deck reads, components/render/deck); `drop` maps `"."` (the data itself) or a key (its list's items) to the keys the
   writer adds beside what the checker reads, left out; `missing` (`refuse`, `warn` or `pass`)
   where there is none;
 - how it is called: the value first, or as `text_as`; the title as `title_as`; `with`, constant
@@ -2463,6 +2463,55 @@ def _fence_span(text: str, info: str) -> tuple[int, int] | None:
     return (start, len(text)) if start is not None else None
 
 
+def pugh_problems(text: str) -> list[str]:
+    """What SE asks of a ``pugh`` fence, the pugh block template's check (templates/pugh.md), which the Go
+    engine answers itself (components/template/references.go `pughProblems`): ``text`` holds
+    one, whose matrix names its ``criteria`` and at least two options under ``candidates``. Everything
+    else in the fence is obs's contract, checked at the build (obs's spec/capabilities/pugh-decisions.md)."""
+    span = _fence_span(text, "pugh")
+    if span is None:
+        return ["no `pugh` fence: write the options as obs's ```pugh fence"]
+    lines = text[span[0]:span[1]].splitlines()[1:]
+    if lines and FENCE.match(lines[-1]):
+        lines = lines[:-1]
+    problems = []
+    for key, least in (("criteria", 1), ("candidates", 2)):
+        count = _pugh_items(lines, key)
+        if count is None:
+            problems.append(f"the `pugh` fence has no `{key}:`; write its {key}, as the decision skill's fence says")
+        elif count < least:
+            problems.append(f"the `pugh` fence's `{key}` lists {count}; write at least {least}")
+    return problems
+
+
+def _pugh_items(lines: list[str], key: str) -> int | None:
+    """How many items the top-level ``key`` of a fence's YAML lists: its ``- `` items at their first
+    indent, or the entries of a flow list on its own line; None where the fence has no such key."""
+    start = next((index for index, line in enumerate(lines) if re.match(rf"{key}[ \t]*:", line)), None)
+    if start is None:
+        return None
+    flow = lines[start].split(":", 1)[1].strip()
+    if flow:
+        inner = flow.strip()[1:-1] if flow.startswith("[") and flow.endswith("]") else flow
+        depth, count, seen = 0, 0, False
+        for char in inner:
+            depth += char in "[{"
+            depth -= char in "]}"
+            if char == "," and depth == 0:
+                count, seen = count + seen, False
+            elif not char.isspace():
+                seen = True
+        return count + seen
+    count, indent = 0, None
+    for line in lines[start + 1:]:
+        if line.strip() and not line[:1].isspace() and not line.startswith("- "):
+            break
+        item = re.match(r"([ \t]*)- ", line)
+        if item and indent in (None, len(item.group(1))):
+            indent, count = len(item.group(1)), count + 1
+    return count
+
+
 def _title_end(template: Template, text: str) -> int:
     """Where a file's head ends: just after its page title, the first `#` line above the first
     field; 0 where a field's heading comes first or there is no `#` line."""
@@ -3722,7 +3771,7 @@ def _json_after(body: str, marker: str):
 
 
 def _nodes(body: str) -> list[dict]:
-    """The body's headings and `pugh` fences as obs's Document nodes, as deck.py reads a
+    """The body's headings and `pugh` fences as obs's Document nodes, as the deck (components/render/deck) reads a
     chapter's content: sections with their level and text, and the fences."""
     nodes: list[dict] = []
     fence: str | None = None

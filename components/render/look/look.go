@@ -1,7 +1,7 @@
 // Package look looks at a built page as its reader will: each chapter at phone and desktop width,
 // light and dark.
 //
-// Reader: the agent that built a decision deck (`deck.py build`) or any other page for the person,
+// Reader: the agent that built a decision deck (`se render deck build`) or any other page for the person,
 // before handing it over, and whoever changes this command. Nothing runs it by itself: it is
 // opt-in, and a deck's build does not call it.
 //

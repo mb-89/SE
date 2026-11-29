@@ -17,8 +17,7 @@ routes there, the plugin's as much as the checkout's own (`serves`).
   (`declaration` writes `writes = true` and the ports; the door offers them as `<instance>_write`);
   `SCRIPTS` lists those scripts. `declared` reads each group's commands, their usage and help from
   that argparse parser (a parser without subcommands is one command, the script itself, `""` in its
-  group); `components` merges a group two scripts name into one component (render: timeline.py and
-  deck.py), and `declaration` writes one group's `component.toml` text; `reference`
+  group); `components` merges a group two scripts name into one component, and `declaration` writes one group's `component.toml` text; `reference`
   renders the command reference (docs/work-commands.md) from the declarations as kern's own reader
   (`kern.declaration`) reads them, so the reference shows the catalog kern checks at its start.
 - **Attached:** `attach` answers each command by running the main of the script its first word
@@ -113,7 +112,7 @@ CONNECT_WAIT = 0.5
 REFERENCE_WIDTH = 100
 #: The scripts whose commands are components, in the reference's order: each defines make_parser,
 #: COMPONENTS and INTERACTIVE_COMMANDS.
-SCRIPTS = ("work_tickets", "review", "retro", "overhaul", "timeline", "deck", "se", "se_templates",
+SCRIPTS = ("work_tickets", "review", "retro", "overhaul", "se", "se_templates",
            "se_guidance")
 #: Who writes the declarations (work_tickets.py's `docs` and `format`).
 GENERATOR = "work_tickets.py docs"
@@ -346,7 +345,7 @@ def relay_module():
 
 def components(root: Path) -> dict[Path, str]:
     """The component.toml of every component of SE's SCRIPTS under root, in the reference's order. A
-    component two scripts share (render: timeline.py and deck.py) holds both scripts' commands, in
+    component two scripts share holds both scripts' commands, in
     SCRIPTS' order, under the group the first one names: each later script names that same group,
     its title and help included."""
     merged: dict[str, tuple[Group, list[Declared], list[str]]] = {}
@@ -708,7 +707,7 @@ def run_main(main: Callable[[list[str]], int], argv: list[str], cwd: str | None,
 
 def attach(name: str, scripts: str | Iterable[str], folder: Path):
     """The component of that name in `folder`, each declared command answered by the main of the
-    script it names first (`timeline.py`, `deck.py build`), one of `scripts`, as that script stands
+    script it names first (`review.py brief`), one of `scripts`, as that script stands
     on disk at the call (`Code`)."""
     sdk()
     import kern

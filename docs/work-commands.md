@@ -8,8 +8,10 @@ deliveries and integrations. Each command's `--help` names its arguments in full
 The reference below renders from kern's catalog of SE's commands, the declarations of its
 components ([Commands as components](start.md#commands-as-components)), which `uv run python
 scripts/work_tickets.py docs` writes from each script's parser (`work_tickets.py`'s command
-registry, the argparse parser of `review.py`, `retro.py`, `overhaul.py`, `timeline.py`, `deck.py`
-and `se.py`); change a command there.
+registry, the argparse parser of `review.py`, `retro.py`, `overhaul.py` and `se.py`); change a
+command there.
+
+The pages and decks SE renders are the `se` binary's `se render` (components/render).
 
 Every SE command is listed there alone: the sections after it name a command and say what it does,
 its usage being the reference's.
@@ -135,7 +137,7 @@ finding's disposition, and due says whether a retro or an overhaul is due or ope
 |---|---|---|
 | `retro.py bless` | `retro.py bless [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | bless an answered draft, open the filing gate and close the retro in one call |
 | `retro.py collect` | `retro.py collect [--since DATE \| --retro ISSUE] [--out FILE] [--json] [--signals FILE [FILE ...]] [--transcripts PATH [PATH ...]] [--refusals] [--sessions FILE] [--answers DIR] [--worktree WORKTREE] [--repo REPO] retro` | read a retro's window from GitHub and write its draft |
-| `retro.py deck` | `retro.py deck [--draft FILE] --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] [--worktree WORKTREE] retro` | build the retro's one report, a deck, from its judged draft |
+| `retro.py deck` | `retro.py deck [--draft FILE] --destination HTML [--host HOST] [--answers FILE] [--worktree WORKTREE] retro` | build the retro's one report, a deck, from its judged draft |
 | `retro.py due` | `retro.py due [--json] [--file] [--answers DIR] [--worktree WORKTREE] [--repo REPO]` | say whether a retro or an overhaul is due or open |
 | `retro.py file` | `retro.py file [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | check a judged retro draft and move the retro issue to report state |
 | `retro.py outcome` | `retro.py outcome (--issue ISSUE \| --declined REASON \| --merged-into FINDING) [--worktree WORKTREE] [--repo REPO] RUN:FINDING` | record a finding's issue, declined or merged outcome on its retro or overhaul |
@@ -151,22 +153,11 @@ facts, check refuses copies and dead code, and coverage measures the suite per t
 |---|---|---|
 | `overhaul.py check` | `overhaul.py check [--repo REPO]` | refuse a duplicate block or dead code in a checkout's scripts |
 | `overhaul.py coverage` | `overhaul.py coverage [--repo REPO] [--source SOURCE]` | measure the suite's coverage per test for the facts |
-| `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
+| `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host HOST] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
 | `overhaul.py facts` | `overhaul.py facts [--repo REPO] [--json]` | list the pruning facts of a checkout |
 | `overhaul.py file` | `overhaul.py file --draft FILE [--worktree WORKTREE] [--repo REPO] overhaul` | check a judged overhaul draft and post its report on the overhaul issue |
 | `overhaul.py new` | `overhaul.py new [--worktree WORKTREE] [--repo REPO]` | file the overhaul issue through work_tickets.py file |
 | `overhaul.py read` | `overhaul.py read [--out FILE] [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO] overhaul` | write an overhaul's draft |
-
-#### Render
-
-`components/render`: The pages SE renders: timeline.py builds the Timeline from GitHub, deck.py
-builds a deck of decisions and reads its answers.
-
-| Command | Usage | What it does |
-|---|---|---|
-| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] [--state {open,closed}] answers` | print what the answers ask the agent to act on |
-| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] [--state {open,closed}] [--answers ANSWERS] folder` | build a folder of decision notes into one deck |
-| `timeline.py` | `timeline.py --destination DESTINATION [--snapshot SNAPSHOT] [--save-snapshot SAVE_SNAPSHOT] [--config CONFIG]` | Build the Timeline: one obs table of the repositories in se.toml `[timeline]`, newest first. |
 
 #### Scaffold
 
@@ -412,7 +403,7 @@ Markdown report beside a separate decision deck. It checks the draft as
 
 The deck is a document of the retro-deck template
 ([templates/retro-deck.md](../templates/retro-deck.md)), built with obs
-(`scripts/retro_deck.py`):
+by the `se` binary's `se render run-deck` (components/render/report):
 
 - a title page with exactly two lines: `<repository name>: Retro #<n>` and its document type,
   `Retro report`, rendered once (a retro has no subtitle);
@@ -434,7 +425,7 @@ the templates, never from the judge.
 
 A time of day reads `22 Nov 20:16`, in UTC, as obs-html refuses an ISO timestamp in a page.
 
-`--host` names where the answers go back to, as [`deck.py build`](../src/skills/decision/SKILL.md#bringing-decisions-to-the-person)
+`--host` names where the answers go back to, as [`se render deck build`](../src/skills/decision/SKILL.md#bringing-decisions-to-the-person)
 takes it. It writes the one HTML file and nothing beside it, and never waits for the answers:
 the retro agent hands the deck over and ends its turn.
 

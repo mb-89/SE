@@ -3226,7 +3226,7 @@ def run_outcome(args: argparse.Namespace) -> int:
 
 def finding_chapter(item: dict, classes: list[dict]) -> tuple[str, str]:
     """A judged finding as its decision chapter of the deck, a note of the decision template that
-    retro_deck.finding_note writes: the finding is its current situation, its class's cause and home
+    `se render finding-note` writes (scripts/go_door.py `finding_note`): the finding is its current situation, its class's cause and home
     the problem, the judge's `others` what others do, and the class's fix against keeping what we have
     the options; a decision's `why` is the change's cost, a work finding's one work issue."""
     named = " ".join(item["class"].split())
@@ -3241,7 +3241,7 @@ def finding_chapter(item: dict, classes: list[dict]) -> tuple[str, str]:
     note = dict(item, body=("From SE: the top-level SE session's input. " if item.get("source") == SE_SOURCE
                             else "") + item["body"])
     suffix = " (from SE)" if item.get("source") == SE_SOURCE else ""
-    return f"{item['finding']}. {item['title'].strip()}{suffix}", sibling("retro_deck").finding_note(
+    return f"{item['finding']}. {item['title'].strip()}{suffix}", sibling("go_door").finding_note(
         note, problem, what, losses)
 
 
@@ -3273,8 +3273,8 @@ def without_table(text: str, header: str) -> str:
 def deck_parts(block: dict, text: str, root: Path | None = None
                ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """The retro's deck from its judged draft `text` and its block: every step the retro ran as a
-    chapter, each thing once, then one decision chapter per finding (retro_deck.text closes it with
-    the question its run kind asks).
+    chapter, each thing once, then one decision chapter per finding (`se render run-deck` closes it
+    with the question its run kind asks).
 
     - what was collected, without the per-issue table and the field reports' answers
       (LANDED_SECTION, ANSWERS_SECTION);
@@ -3308,20 +3308,20 @@ def run_deck(args: argparse.Namespace) -> int:
         raise QueueError(f"The draft of retro #{args.retro} leaves a step of the retro template "
                          f"(templates/{TEMPLATE_NAME}.md) open, so no deck was built: "
                          + "; ".join(open_steps))
-    deck = sibling("retro_deck")
+    go_door = sibling("go_door")
     try:
         steps, decisions = deck_parts(block, text, root)
-        kind = sibling("issue_kinds").RETRO
-        written = deck.text(kind, f"{work_tickets.repository_name(root)}: Retro #{args.retro}", "", steps,
-                            decisions)
-    except deck.DeckError as error:
+    except go_door.GoDoorError as error:
         raise QueueError(f"Retro #{args.retro}: {error}") from None
-    code = deck.build(kind, written, args.destination, args.host, args.answers)
-    if code == 0:
-        print(f"Retro #{args.retro}: the report is the deck {args.destination}, its one file: a title "
-              f"page, {len(steps)} steps and {len(decisions) + kind.anything_else} decision chapter(s)"
-              + (", the person's answers recorded" if args.answers else ""))
-    return code
+    kind = sibling("issue_kinds").RETRO
+    code, said = go_door.run_deck(kind, f"{work_tickets.repository_name(root)}: Retro #{args.retro}", "", steps,
+                                  decisions, args.destination, args.host, args.answers)
+    if code:
+        raise QueueError(f"Retro #{args.retro}: {said.removeprefix('render run-deck: ')}")
+    print(f"Retro #{args.retro}: the report is the deck {args.destination}, its one file: a title "
+          f"page, {len(steps)} steps and {len(decisions) + kind.anything_else} decision chapter(s)"
+          + (", the person's answers recorded" if args.answers else ""))
+    return 0
 
 
 def since_of(value: str | None) -> str | None:
@@ -3547,7 +3547,7 @@ def make_parser() -> argparse.ArgumentParser:
     deck_command.add_argument("--draft", type=Path, metavar="FILE",
                               help="the draft retro.py collect wrote, its block judged (default: "
                                    "its known path, where collect writes it)")
-    sibling("deck").report_arguments(deck_command)
+    sibling("go_door").deck_arguments(deck_command)
     deck_command.add_argument("--worktree", default=".",
                               help="the checkout of the repository (default: .)")
     deck_command.set_defaults(run=run_deck)
