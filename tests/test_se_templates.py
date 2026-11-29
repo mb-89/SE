@@ -749,14 +749,6 @@ def test_a_gh_write_is_read_behind_prefixes_separators_and_quotes(command, capsy
         gate(capsys, monkeypatch, shell_payload(text, project), "--gate", "refuse"))
 
 
-def test_a_powershell_command_keeps_the_backslashes_of_a_windows_path():
-    command = r"gh issue create -t x --body-file C:\Users\me\body.md; gh pr create -F 'D:\a b\r.md'"
-    assert [words for words, _ in se_templates.shell_parts(command, powershell=True)] == [
-        ["gh", "issue", "create", "-t", "x", "--body-file", r"C:\Users\me\body.md"],
-        ["gh", "pr", "create", "-F", r"D:\a b\r.md"]]
-    assert se_templates.shell_parts(command)[0][0][-1] == "C:Usersmebody.md", "bash drops them"
-
-
 def test_gh_api_input_is_read_as_json_and_reads_pass(capsys, monkeypatch, project, gh):
     data = body_file(project, json.dumps({"title": TITLE, "body": THIN, "labels": ["work"]}),
                      "issue.json")
@@ -1661,7 +1653,6 @@ def test_the_hooks_lists_of_triggers_are_the_gates():
     assert triggers["file_tools"] == list(se_templates.FILE_TOOLS)
     assert triggers["github_file_tools"] == list(se_templates.GITHUB_FILE_TOOLS)
     assert triggers["session_tools"] == list(se_templates.SESSION_TOOLS)
-    assert triggers["shell_keys"] == list(se_templates.SHELL_KEYS)
 
 
 # The composition: the command layer (scripts/version_control.py) comes first, and the template layer

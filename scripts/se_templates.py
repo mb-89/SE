@@ -94,9 +94,10 @@ version-control write the doors' block list refuses is denied before any templat
   The repository is `owner`/`repo`.
 - The shell reader (SHELL_KEYS to shell_writes): a call of any other tool whose input holds a
   string `command`, `input` or `script` naming `gh` as a word followed by a space (GH_WORD, the
-  filter the session hook runs in-process) is split with shlex at `&&`, `||`, `;`, `|`, `&` and line
-  breaks, each part's assignments and prefixes `env`, `command`, `timeout` and `nohup` dropped;
-  in a `powershell` tool's command a backslash escapes nothing, so a Windows path is read whole.
+  filter the session hook runs in-process) is split by the command layer's shell reader
+  (scripts/version_control.py, The shell reader): at `&&`, `||`, `;`, `|`, `&` and line breaks,
+  each part's assignments and prefixes `env`, `command`, `timeout` and `nohup` dropped; in a
+  `powershell` tool's command a backslash escapes nothing, so a Windows path is read whole.
   Each part that is one of these writes is judged as the GitHub tools' call of its action:
   - `gh issue` with `create`, `edit` or `comment` (`--edit-last`: `comment.edit`): `issue.create`,
     `issue.edit`, `comment.create`; `gh pr` with `create`, `edit`, `comment`, `review` or `merge`:
@@ -284,6 +285,7 @@ import tomllib
 from pathlib import Path
 
 import se_script
+import version_control
 
 HERE = Path(__file__).resolve().parent
 #: The title shape of the templates whose title is a ticket's name (templates/ticket.md, templates/work.md).
@@ -348,15 +350,11 @@ FILES_CLAIMED = "claimed"
 #: SE's local state, which no project commits: a claim under it is the gate's alone, as git never
 #: carries such a file to check-files --changed (stop-check, push, CI).
 LOCAL_STATE = ".se/"
-#: The shell reader (the module docstring: The shell reader). The input keys of a shell tool.
-SHELL_KEYS = ("command", "input", "script")
+#: The shell reader is the command layer's (scripts/version_control.py, The shell reader).
+SHELL_KEYS = version_control.SHELL_KEYS
 #: `gh` as a word followed by a space, as the session hook's filter finds it (components/hook GHWord) (`\n` and `\t` as JSON
 #: writes a line break or a tab before it).
 GH_WORD = re.compile(r"(?:^|[ ;&|(/\n\t])gh ")
-#: The prefixes a command may stand behind, and their options that take a value.
-SHELL_PREFIXES = {"env": {"-u", "--unset", "-C", "--chdir", "-S", "--split-string"},
-                  "command": set(), "timeout": {"-s", "--signal", "-k", "--kill-after"},
-                  "nohup": set()}
 #: The gh writes read: group, then command, to the action, as the GitHub tools' table maps them.
 GH_WRITES = {"issue": {"create": "issue.create", "edit": "issue.edit", "comment": "comment.create"},
              "pr": {"create": "pr.create", "edit": "pr.edit", "comment": "comment.create",
@@ -368,9 +366,7 @@ GH_VALUES = {"-t", "--title", "-b", "--body", "-F", "--body-file", "-l", "--labe
              "--add-assignee", "--remove-assignee", "--add-project", "--remove-project",
              "--add-reviewer", "--remove-reviewer", "--recover", "--type", "--subject",
              "--match-head-commit", "-A", "--author-email"}
-GH_API_VALUES = {"-X", "--method", "-f", "--raw-field", "-F", "--field", "-H", "--header",
-                 "--input", "-q", "--jq", "-t", "--template", "--hostname", "--cache", "-p",
-                 "--preview"}
+GH_API_VALUES = version_control.GH_API_VALUES
 #: The options with which gh writes the body itself, so the gate cannot read it.
 GH_OWN_BODY = {"--fill", "--fill-first", "--fill-verbose", "--template", "-T", "--editor", "-e"}
 #: `gh api`'s endpoints read, each to its action by method.
@@ -383,158 +379,13 @@ GH_API_PATHS = ((re.compile(r"issues"), {"POST": "issue.create"}),
                 (re.compile(r"pulls/\d+/merge"), {"PUT": MERGE}))
 #: The fields of a `gh api` write that hold its body and title: a merge's are its commit's.
 GH_API_FIELDS = {MERGE: ("commit_message", "commit_title")}
-#: In a prepared command, a value the shell computes ($ or a backtick outside single quotes), and
-#: a heredoc by its index.
-COMPUTED, HEREDOC = "", ""
-HEREDOC_OPEN = re.compile(r"<<(-?)[ \t]*(\\|'|\")?([A-Za-z0-9_.-]+)(?(2)['\"]?)")
+COMPUTED, COMPUTED_WHY = version_control.COMPUTED, version_control.COMPUTED_WHY
 UNREAD = ("{said}: SE cannot read this body ({why}), so it cannot check it against the {template} "
           "template. Write the body to a file and pass {remedy}.")
-COMPUTED_WHY = "the shell computes it: $(...), backticks or a variable"
 
 
-class Shell(Exception):
-    """A command the reader cannot split: the call passes, and the log says why."""
 
-
-def prepared(text: str, powershell: bool = False) -> tuple[str, list[tuple[bool, str]]]:
-    """The command with COMPUTED for each $ and backtick the shell expands, each heredoc's
-    operator replaced by HEREDOC and its index, line breaks as `;`, comments and line
-    continuations dropped; and the heredocs, each (quoted, body). In PowerShell (`powershell`)
-    a backslash is a character as any other, as in a Windows path."""
-    out: list[str] = []
-    docs: list[tuple[bool, str]] = []
-    pending: list[tuple[str, bool, bool]] = []
-    quote = None
-    i, n = 0, len(text)
-    while i < n:
-        c = text[i]
-        if quote == "'":
-            quote = None if c == "'" else quote
-            out.append(c)
-            i += 1
-            continue
-        if c == "\\" and i + 1 < n and not powershell:
-            following = text[i + 1]
-            if following == "\n":
-                i += 2
-                continue
-            out.append(following if quote == '"' and following in "$`" else c + following)
-            i += 2
-            continue
-        if c in "$`":
-            out.append(COMPUTED)
-            i += 1
-            continue
-        if quote == '"':
-            quote = None if c == '"' else quote
-            out.append(c)
-            i += 1
-            continue
-        start = i == 0 or text[i - 1] in " \t\n;&|()"
-        if c in "'\"":
-            quote = c
-        elif c == "#" and start:
-            while i < n and text[i] != "\n":
-                i += 1
-            continue
-        elif c.isdigit() and start:
-            digits = re.match(r"\d+(?=[<>])", text[i:])
-            if digits:
-                i += digits.end()
-                continue
-        elif text.startswith("<<", i) and not text.startswith("<<<", i):
-            opened = HEREDOC_OPEN.match(text, i)
-            if opened:
-                out.append(f" {HEREDOC}{len(docs) + len(pending)} ")
-                pending.append((opened.group(3), bool(opened.group(2)), opened.group(1) == "-"))
-                i = opened.end()
-                continue
-        elif c == "\n":
-            out.append(" ; ")
-            i += 1
-            for delimiter, quoted, tabs in pending:
-                lines = []
-                while i < n:
-                    end = text.find("\n", i)
-                    end = n if end < 0 else end
-                    line = text[i:end]
-                    i = end + 1
-                    if (line.lstrip("\t") if tabs else line) == delimiter:
-                        break
-                    lines.append(line.lstrip("\t") if tabs else line)
-                docs.append((quoted, "".join(line + "\n" for line in lines)))
-            pending = []
-            continue
-        out.append(c)
-        i += 1
-    if quote is not None:
-        raise Shell(f"an unclosed {quote} quote")
-    return "".join(out), docs
-
-
-def shell_parts(text: str, powershell: bool = False) -> list[tuple[list[str], tuple[str, str] | None]]:
-    """The command split at `&&`, `||`, `;`, `|` and `&` with shlex: each part's words and its
-    stdin, ("text", <text>), ("file", <path>), ("pipe", ""), ("unread", <why>) or None. In
-    PowerShell (`powershell`) a backslash escapes nothing."""
-    import shlex
-    line, docs = prepared(text, powershell)
-    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
-    lexer.whitespace_split, lexer.commenters = True, ""
-    if powershell:
-        lexer.escape = ""
-    try:
-        tokens = list(lexer)
-    except ValueError as error:
-        raise Shell(str(error)) from error
-    parts: list[tuple[list[str], tuple[str, str] | None]] = []
-    words: list[str] = []
-    stdin: tuple[str, str] | None = None
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        index += 1
-        if token.startswith(HEREDOC) and token[1:].isdigit():
-            quoted, body = docs[int(token[1:])] if int(token[1:]) < len(docs) else (True, "")
-            stdin = ("text", body) if quoted or not re.search(r"[$`]", body) else (
-                "unread", "an unquoted heredoc holding $ or a backtick")
-            continue
-        if not token or any(c not in "();<>|&" for c in token):
-            words.append(token)
-            continue
-        if "<" in token or ">" in token:
-            target = tokens[index] if index < len(tokens) else ""
-            index += 1
-            if token == "<<<":
-                stdin = ("unread", COMPUTED_WHY) if COMPUTED in target else ("text", target + "\n")
-            elif token.endswith("<"):
-                stdin = ("unread", COMPUTED_WHY) if COMPUTED in target else ("file", target)
-            continue
-        if words:
-            parts.append((words, stdin))
-        words, stdin = [], ("pipe", "") if token.endswith("|") or token == "|&" else None
-    if words:
-        parts.append((words, stdin))
-    return parts
-
-
-def unprefixed(words: list[str]) -> list[str]:
-    """The words of one part without its assignments and the prefixes SHELL_PREFIXES names."""
-    words = list(words)
-    while words:
-        if re.match(r"[A-Za-z_][A-Za-z0-9_]*=", words[0]):
-            words.pop(0)
-            continue
-        prefix = words[0]
-        if prefix not in SHELL_PREFIXES:
-            break
-        words.pop(0)
-        while words and words[0].startswith("-") and words[0] != "-":
-            option = words.pop(0)
-            if option in SHELL_PREFIXES[prefix] and words:
-                words.pop(0)
-        if prefix == "timeout" and words:
-            words.pop(0)
-    return words
+Shell, shell_parts, unprefixed = version_control.Shell, version_control.shell_parts, version_control.unprefixed
 
 
 def options(words: list[str], valued: set[str]) -> tuple[list[tuple[str, str | None]], list[str]]:
@@ -1259,21 +1110,13 @@ class Write:
     def __init__(self, payload: dict) -> None:
         self.cwd = str(payload.get("cwd") or "")
         self.session = str(payload.get("session_id") or payload.get("sessionId") or "")
-        name = self.name = str(payload.get("tool_name") or payload.get("toolName") or "")
-        server = payload.get("mcp_server")
-        self.tool, part = tool_parts(name)
-        if isinstance(server, dict) and server.get("name"):
-            part = str(server["name"])
-        self.server = part
-        github = GATE_SERVER in part.casefold()
+        call = version_control.Call(payload)
+        name, self.tool, self.server, self.input = call.name, call.tool, call.server, call.input
+        self.name = name
+        github = GATE_SERVER in self.server.casefold()
         self.guarded = self.tool in GATE_TOOLS and github
         self.files = name in FILE_TOOLS or (self.tool in GITHUB_FILE_TOOLS and github)
         self.spawns = self.tool in SESSION_TOOLS
-        given = payload.get("tool_input")
-        if given is None and "toolArgs" in payload:
-            given = payload["toolArgs"]
-            given = json.loads(given) if isinstance(given, str) else given
-        self.input = given if isinstance(given, dict) else {}
         action, body, title, labels, base = GATE_TOOLS.get(self.tool, ("", None, None, None, None))
         if self.tool == "issue_write" and str(self.input.get("method") or "") == "create":
             action = "issue.create"
@@ -1299,19 +1142,6 @@ class Write:
     def listed(self, key: str | None) -> list[str] | None:
         value = self.input.get(key) if key else None
         return [str(item) for item in value] if isinstance(value, list) else None
-
-
-def tool_parts(name: str) -> tuple[str, str]:
-    """A tool's name as (tool, server part): `mcp__<server>__<tool>`, `<server>/<tool>` or
-    `<server>-<tool>`; ("", "") for any other name."""
-    if name.startswith("mcp__") and "__" in name[5:]:
-        server, tool = name[5:].rsplit("__", 1)
-        return tool, server
-    for separator in ("/", "-"):
-        if separator in name:
-            server, tool = name.rsplit(separator, 1)
-            return tool, server
-    return "", ""
 
 
 def checkout(cwd: str) -> Path | None:

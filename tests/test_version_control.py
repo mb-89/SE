@@ -209,3 +209,18 @@ def door(name: str) -> door_report.Declaration:
 ])
 def test_a_version_control_write_in_code_is_a_reach_of_its_door(path, text, name):
     assert door_report.reaches(path, text, door(name)), f"{name} misses {text!r}"
+
+
+def test_a_powershell_command_keeps_the_backslashes_of_a_windows_path():
+    command = r"gh issue create -t x --body-file C:\Users\me\body.md; gh pr create -F 'D:\a b\r.md'"
+    assert [words for words, _ in version_control.shell_parts(command, powershell=True)] == [
+        ["gh", "issue", "create", "-t", "x", "--body-file", r"C:\Users\me\body.md"],
+        ["gh", "pr", "create", "-F", r"D:\a b\r.md"]]
+    assert version_control.shell_parts(command)[0][0][-1] == "C:Usersmebody.md", "bash drops them"
+
+
+def test_the_hooks_shell_keys_are_the_shell_readers():
+    """The session hook hands the layers the strings of exactly the shell reader's input keys
+    (components/hook/triggers.toml)."""
+    triggers = tomllib.loads(TRIGGERS.read_text(encoding="utf-8"))
+    assert triggers["shell_keys"] == list(version_control.SHELL_KEYS)
