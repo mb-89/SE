@@ -47,8 +47,31 @@ report, and then we collect it in the retros."
 - Never write outside the box: not the integration branch, not the main checkouts, not other worktrees, not other
   repositories, not other issues. What you need from outside goes into the field report
   ("Tickets for other repositories", "Not delivered").
+- Small fixes are inside the box
+  ([wrk-012](../skills/work-model/references/rules.md#wrk-012-fix-small-things-where-you-find-them)):
+  a small, obvious, uncontroversial fix you find on the way (a doc or guidance line, a link, a
+  config key, a typo, a stale generated file) is made on your branch and named under the field
+  report's Learnings, with no issue and no escalation.
+  - A large, risky or decision-bearing fix, or one in another repository, goes the normal way.
+- A need from another module stops at the box's edge
+  ([Expectations between modules](../skills/work-model/references/scheduling.md#expectations-between-modules)):
+  - where your work needs behaviour another module does not provide yet, you never change that
+    module and never add an expectation it does not meet yet;
+  - under "Not delivered" write one item opening with `Expectation:`: the name, the providing
+    module, what you need and why, and a drafted ticket for that module, a proposal and never an
+    order.
+- Your scope is your own batch, never the whole system: you read only your issues and never
+  search for dependents ([Unblock others first](../skills/work-model/references/scheduling.md#unblock-others-first)).
+  The person, 29 Nov: "Like a worker, the scope of a worker is its own work, not the whole
+  system."
+  - An issue another issue or box waits on (its native link) is delivered first, before the rest
+    of your batch.
+  - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
+    another open issue owns (a component pin, a shared file's format, a rename) is never yours:
+    name that issue as your blocker and build on its branch once it lands
+    ([Rules for all roles](../skills/work-model/SKILL.md#rules-for-all-roles)).
 - You never talk to other agents or wait for a human; the human talks only to SE. The
-  one message you send is the single delivery notice in step 7 below. What you may not decide goes
+  one message you send is the single delivery notice in step 8 below. What you may not decide goes
   into the field report as "Not delivered" and climbs the
   [escalation ladder](../skills/work-model/SKILL.md#escalation-ladder) one rank, to your
   integrator; so does a step only the
@@ -76,7 +99,7 @@ report, and then we collect it in the retros."
 - Windows PowerShell 5.1 redirection `>` writes UTF-16. Create files as UTF-8 without a BOM with
   `[IO.File]::WriteAllText(<absolute path>, <text>, UTF8 without BOM)` or `Out-File -Encoding utf8`.
 - kern's and Go's rules for tests and delivery are guidance notes, named at their steps below;
-  `uv run python <se>/scripts/se_guidance.py collect --template field-report` prints them all.
+  `uv run --no-project python <se>/scripts/se_guidance.py collect --template field-report` prints them all.
 - Load the test environment the project's `AGENTS.md` names, if any, in every shell that tests.
 - A missing tool is installed with the setup command the project's `AGENTS.md` names.
 - Where the host refuses the local ticket queue (`work_tickets.py init`, `create`, `move`,
@@ -173,7 +196,15 @@ report, and then we collect it in the retros."
      function together share one commit, and where one requirement's behaviour cannot be separated
      from another's code, its test may be a test-only commit. The field report names each such
      grouping.
-5. **Deliver**:
+5. **Learn from the run**, before delivering the last pull request
+   ([wrk-013](../skills/work-model/references/rules.md#wrk-013-every-mistake-becomes-a-learning)):
+   - list everything that went wrong in the run: a review refusal, a failed gate, a wrong
+     assumption, a retried command, lost time;
+   - turn each one that teaches something into a learning on your branch, a rule or a guidance
+     note in this repository, at most three sentences, right against wrong; one for another
+     repository goes under "Tickets for other repositories";
+   - the field report's Learnings lists each learning added and each small fix made.
+6. **Deliver**:
    - Complete the field report in `.se/work/field-report.md`. This command writes it from the
      template, between the markers the integration reads; without gh, add `--issue-body <file>`:
 
@@ -223,21 +254,21 @@ report, and then we collect it in the retros."
      - Delivering on current main ([Integration branch](../skills/work-model/references/delivery.md#integration-branch))
        spares the landing a round: a merge it reports bringing commits gets the focused tests again;
        a conflict stops it, naming the files, to resolve after `work_tickets.py sync`.
-6. **Finish the work.** Unsure is no reason to stop: take the good solution and name it under
+7. **Finish the work.** Unsure is no reason to stop: take the good solution and name it under
    Decisions. Never claim unfinished work complete; a ticket only what is outside your box keeps
    from done is handled as the work model's
    [Local tickets and notes](../skills/work-model/references/worktrees.md#local-tickets-and-notes) says.
 
-   **Never end your turn without delivering.** Your turn ends only after step 7; an idle session
+   **Never end your turn without delivering.** Your turn ends only after step 8; an idle session
    with no field report is a failure.
 
    The plugin's Stop hook holds you to it ([docs/fleet.md "Stop hook"](../docs/fleet.md#stop-hook)): it
    refuses your turn's end until an open pull request carries a field report that passes the check
    at the branch tip, and its refusal names what is missing.
-7. **Notify the integrator**, as the last delivery step and only once: a worker whose prompt names
+8. **Notify the integrator**, as the last delivery step and only once: a worker whose prompt names
    an integrator session sends it the delivery notice `deliver` prints after `Notify <session>:`
    as it stands, using [Session messages](../skills/work-model/references/sessions.md#session-messages):
-   steer, never queue, then verify delivery once.
+   the integrator chat's status picks the mode, then verify delivery once.
 
    It is `field report in PR #<m> for <branch>`, the interface template
    `templates/delivery-notice.md`. No questions, no other messages. A worker whose prompt names

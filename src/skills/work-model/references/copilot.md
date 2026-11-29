@@ -17,7 +17,7 @@ harnesses.
     with a deadline and bounded attempts, reporting this fallback as tooling friction.
     Where it answers
     `not-installed` or `failed`, or the session has no `se` tools, run the same command as its
-    script, `uv run python <se>/scripts/<name>.py`.
+    script, `uv run --no-project python <se>/scripts/<name>.py`.
   - A command no tool offers, every one that writes among them, always runs as its script.
 - **Without kern**: where `gh` is signed in and no core runs, every step still works, through the
   scripts and `gh`, as SE's own commands do without kern; the greeting then says
@@ -30,7 +30,9 @@ harnesses.
     turn.
 - **Starting a session, where the host has a session tool** (`create_session`): use it, as the
   catch-up skill says, titled by `session-title` and tagged `SE`
-  ([Visible sessions](sessions.md#visible-sessions)), and `send_message` for the one message a role sends.
+  ([Visible sessions](sessions.md#visible-sessions)), and `send_message` for the one message a
+  role sends, in the mode the receiver's status picks
+  ([Session messages](sessions.md#session-messages)).
 - **Where it has none**, the worker starts with the Copilot CLI, detached and logged, in its
   worktree, its prompt the one [Without gh](without-gh.md#without-gh) names:
 

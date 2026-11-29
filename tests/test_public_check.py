@@ -6,7 +6,7 @@ its own process, behind a state file (`shared_fake_git`) for one whose setup scr
 as child processes, and for one whose commits and pushes run se's hooks, which only that fake runs
 (in this process, through the process door's fake, tests/fake_processes.py); the fake holds an se
 checkout at this one's root at SE_HEAD, so a verdict names that commit. SE's own checkout is
-checked by scripts/hygiene.py, a step of CI's `check` job."""
+checked by `se hygiene` (its check `public`, `public_check.py --own-line`), a step of CI's `check` job."""
 
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ from pathlib import Path
 import pytest
 import fake_git
 import git_door
-import hygiene
 import verdicts
 from child_environment import environment
 
@@ -1464,8 +1463,8 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     assert answers == [(0, ""), (True, True), (True, True), (0, "")]
 
 
-# SE's own line of history, which scripts/hygiene.py's public check covers.
-SE_LINE_MARKER, se_line = hygiene.SE_LINE_MARKER, hygiene.se_line
+# SE's own line of history, which `se hygiene`'s public check covers (`public_check.py --own-line`).
+SE_LINE_MARKER, se_line = public_check.SE_LINE_MARKER, public_check.se_line
 
 
 def foreign_line(repo: Path) -> None:
@@ -1482,6 +1481,8 @@ def test_se_line_leaves_a_foreign_line_below_it_alone(repo: Path) -> None:
     result = run_check("--repo", str(repo), "--history", se_line(repo))
     assert result.returncode == 0, result.stdout
     assert "1 commits" in result.stdout
+    own = run_check("--repo", str(repo), "--own-line")
+    assert (own.returncode, own.stdout) == (result.returncode, result.stdout), "--own-line is --history se_line"
 
 
 def test_se_line_still_refuses_a_foreign_identity_on_it(repo: Path) -> None:
@@ -1765,8 +1766,8 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]
     assert [" ".join(check["command"]) for check in checks.values()] == [
         "uv run python scripts/se_plugin.py check", "uv run python scripts/work_tickets.py docs --check",
-        "uv run python scripts/hygiene.py", "uv run python scripts/api_surface.py check", "go vet ./..."]
-    for command in ("se_plugin.py check", "docs --check", "hygiene.py", "go vet"):
+        "uv run python scripts/go_door.py hygiene --repo .", "uv run python scripts/api_surface.py check", "go vet ./..."]
+    for command in ("se_plugin.py check", "docs --check", "go_door.py hygiene", "go vet"):
         assert command not in workflow, f"{command} has one declaration, se.toml [tests.checks]"
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", workflow)[1]
     assert "pytest" not in check, "the suite runs through work_tickets.py suite, within its budget"

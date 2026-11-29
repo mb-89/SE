@@ -9,6 +9,8 @@ import (
 	"os"
 
 	"kern/v4/cli"
+	"se/components/checks"
+	"se/components/delegation"
 	"se/components/fleet"
 	"se/components/queue"
 	"se/components/template"
@@ -48,6 +50,11 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(checks.HygieneVerb)
+	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.LongFilesVerb)
+	cli.Add(componentVerb)
+	cli.Add(delegation.Verb)
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}

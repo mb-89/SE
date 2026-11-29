@@ -25,8 +25,8 @@ var (
 	landed      = regexp.MustCompile(`(?m)^landed #(\d+): `)
 	repoFlag    = regexp.MustCompile(`--repo[ =]["']?([\w.-]+/[\w.-]+)`)
 	ghIssue     = regexp.MustCompile(`(?:^|[\s;&|(])gh issue (close|comment|create)\b(?: +(\d+))?`)
-	filing      = regexp.MustCompile(`work_tickets\.py (file|file-drafts|backlog file)\b`)
-	commenting  = regexp.MustCompile(`work_tickets\.py (escalate|mark)\b.*--issue[ =](\d+)`)
+	filing      = regexp.MustCompile(`(?:work_tickets\.py|se issues) (file|file-drafts|backlog file)\b`)
+	commenting  = regexp.MustCompile(`(?:work_tickets\.py|se issues) (escalate|mark)\b.*--issue[ =](\d+)`)
 )
 
 // texts are the string values of a tool's response, a JSON string, object or list at any
@@ -101,7 +101,8 @@ func first(re *regexp.Regexp, s string) int {
 }
 
 // Events are what one tool call did that the record keeps: the issues it closed, filed and
-// commented on, through a GitHub tool or a shell command (gh, SE's filing commands, an
+// commented on, through a GitHub tool or a shell command (gh, SE's filing commands as `se issues`
+// or `work_tickets.py` spells them, an
 // integrator's landing report `landed #<n>:`), and the sessions it created.
 func Events(p Payload) ([]Event, []string) {
 	response := strings.Join(texts(p.Response), "\n")

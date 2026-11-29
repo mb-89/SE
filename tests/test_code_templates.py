@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-import se_component
 import se_script
 import se_templates
 import template_door
@@ -194,21 +193,6 @@ def test_the_gate_s_owned_globs_name_the_code_templates_claims():
     assert se_templates.claims_a_carried_path(CATALOG)
 
 
-def test_se_component_add_renders_its_files_through_the_python_component_template(tmp_path):
-    """Requirement 4 and acceptance 3: the generator that emits code, `se component add`, writes what
-    the code template scaffolds, its marker first."""
-    se_component.add(tmp_path, "my-probe")
-    folder = tmp_path / ".se" / "components" / "my-probe"
-    made = template_door.scaffolded("python-component", ".se/components/my-probe",
-                                    "An ad hoc component: say what my-probe does.", name="my-probe",
-                                    **template_door.OWN)
-    assert {Path(path).name: text for path, text in made.items()} == {
-        name: (folder / name).read_text(encoding="utf-8") for name in ("component.toml", "__init__.py")}
-    init = (folder / "__init__.py").read_text(encoding="utf-8")
-    assert init.startswith("# se:template se/python-component 1.0.0\n") and "my_probe = component(\"my-probe\")" in init
-    assert findings(init, ".se/components/my-probe/__init__.py") == []
-
-
 def test_se_script_s_parser_adds_the_logging_help_after_the_epilog_and_its_level_reads_the_variable():
     assert se_script.parser(prog="x").epilog == se_script.LOG_HELP
     assert se_script.parser(prog="x", epilog="More.").epilog == f"More.\n\n{se_script.LOG_HELP}"
@@ -235,7 +219,7 @@ def test_se_script_run_configures_logging_once_and_answers_the_exit_code(capsys,
 
 
 def test_se_script_imports_the_standard_library_only():
-    """The scripts that may import nothing but the standard library (story_check.py, cold_run.py)
+    """The scripts that may import nothing but the standard library (story_check.py)
     may import se_script, because it imports nothing else."""
     import ast
 

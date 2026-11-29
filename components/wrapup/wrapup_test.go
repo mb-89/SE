@@ -225,6 +225,10 @@ func TestTheRecordHearsWhatAToolCallDidToAnIssue(t *testing.T) {
 			Response: json.RawMessage(`{"stdout":"landed #21: 0123abc\nCheck: success\n"}`)}, []Event{{Closed, Ref{"", 21}}}},
 		{Payload{Tool: "Bash", Input: map[string]any{"command": "uv run python scripts/work_tickets.py file --worktree . --title x"},
 			Response: json.RawMessage(`{"stdout":"https://example.com/a/b/issues/40\n"}`)}, []Event{{Filed, Ref{"", 40}}}},
+		{Payload{Tool: "Bash", Input: map[string]any{"command": "se issues file --worktree . --title x"},
+			Response: json.RawMessage(`{"stdout":"https://example.com/a/b/issues/41\n"}`)}, []Event{{Filed, Ref{"", 41}}}},
+		{Payload{Tool: "Bash", Input: map[string]any{"command": "se issues escalate --worktree . --issue 9 --file q.md"}},
+			[]Event{{Commented, Ref{"", 9}}}},
 		{Payload{Tool: "Read", Input: map[string]any{"file_path": "/issues/3"}}, nil},
 	}
 	for _, c := range cases {

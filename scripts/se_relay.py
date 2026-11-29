@@ -275,7 +275,7 @@ def told(root: Path, wait: float = NEXT_WAIT) -> str | None:
     return context[start:].split("\n\n")[0].strip() if start >= 0 else ""
 
 
-NEXT_COMMAND = f"uv run python {Path(__file__).resolve().as_posix()} next"
+NEXT_COMMAND = se_script.command_line(Path(__file__).resolve().as_posix(), "next")
 #: The core's health, which lists the calls it runs (kern/host/core.go `Health`).
 HEALTH = "get.core.health"
 
