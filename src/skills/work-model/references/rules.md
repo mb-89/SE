@@ -4,7 +4,7 @@ Reader: whoever designs, reviews or judges a change to se or a project that uses
 place that cites a rule.
 
 Every rule lives here once, cited by its id. Other places name the id and link here; they never
-restate the rule. `uv run python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
+restate the rule. `uv run --no-project python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
 
 ## Ids
 

@@ -62,10 +62,9 @@ RUN = "uv run --no-project python"
 
 
 def command_line(script: Path | str, *words: object) -> str:
-    """The command line that runs `script`, one of SE's scripts, with `words`: RUN, its path in
-    forward slashes, then each word as given."""
-    path = script.as_posix() if isinstance(script, Path) else script
-    return " ".join([RUN, path, *(str(word) for word in words)])
+    """The command line that runs `script`, one of SE's scripts, with `words`: RUN, then the path
+    and each word as given."""
+    return " ".join([RUN, str(script), *(str(word) for word in words)])
 
 
 def parser(**options: object) -> argparse.ArgumentParser:

@@ -25,15 +25,16 @@ def snapshot(folder: Path) -> dict[str, bytes]:
 
 
 def test_the_command_line_runs_the_script_in_no_project() -> None:
-    line = se_script.command_line(Path("/se/scripts/work_tickets.py"), "sync", "--worktree", ".")
+    line = se_script.command_line("/se/scripts/work_tickets.py", "sync", "--worktree", ".")
     assert line == "uv run --no-project python /se/scripts/work_tickets.py sync --worktree ."
     assert se_script.command_line("<se>/scripts/<name>.py") == "uv run --no-project python <se>/scripts/<name>.py"
 
 
 @pytest.mark.spawns("contract: uv, SE's run form run from a Python project's checkout leaves it untouched")
 def test_an_se_script_run_from_a_python_project_leaves_its_checkout_untouched(tmp_path: Path) -> None:
-    """The se-pylib case: `uv run python <se>/scripts/...` from a Python project synced it and wrote
-    an untracked `uv.lock` (and `.venv`) there, which the next merge refused as unknown files."""
+    """The se-pylib case: SE's script run through uv with the project of the working directory, a
+    Python project, synced it and wrote an untracked `uv.lock` (and `.venv`) there, which the next
+    merge refused as unknown files."""
     project = tmp_path / "project"
     project.mkdir()
     (project / "pyproject.toml").write_text(

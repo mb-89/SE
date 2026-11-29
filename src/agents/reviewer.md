@@ -46,7 +46,7 @@ check and write is owned by the README's
 
 ## Procedure
 
-`review.py` below is `uv run python <se>/scripts/review.py` with `--worktree <checkout>`.
+`review.py` below is `uv run --no-project python <se>/scripts/review.py` with `--worktree <checkout>`.
 
 1. **The brief.** `review.py brief <n>` prints the work issue with its comments, the diff at the
    pull request's head, the checks on that head and the rule book. Check out the head it names,

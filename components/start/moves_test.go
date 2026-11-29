@@ -193,7 +193,7 @@ func TestRefreshMovesOnlyWhatIsDueAndTwiceIsANoOp(t *testing.T) {
 		`SE: 2.0.0 is outside SE's major 1; not applied; to take it, install SE 2.0.0 again as docs/install.md "Install" says, then follow SE's docs/upgrading.md, section "SE 2"`,
 		"SE: " + r.upstream.tags["v1.0.0"][:7] + " -> v1.1.0",
 		`lib: 2.0.0 is outside ^1; not applied; to take it, set version = "^2.0" in [components.lib] of ` + filepath.ToSlash(filepath.Join(r.project, "se.toml")) +
-			", then run: uv run python " + filepath.ToSlash(r.se) + "/scripts/se_modules.py update lib",
+			", then run: uv run --no-project python " + filepath.ToSlash(r.se) + "/scripts/se_modules.py update lib",
 		"lib: 1.0.0 -> 1.1.0 (se.lock; commit it)",
 		"mine: local, not touched"})
 	lock := r.lock()

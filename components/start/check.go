@@ -40,6 +40,17 @@ func command(se, verb string) string {
 	return "se " + verb + " --se " + filepath.ToSlash(se)
 }
 
+// ScriptRun is how a session runs one of SE's scripts, wherever it runs from: in no project's
+// environment, so uv neither syncs the project of the working directory nor writes its lock file or
+// `.venv` there. It is the form scripts/se_script.py RUN names; hygiene's check run-form holds
+// every text to it.
+const ScriptRun = "uv run --no-project python"
+
+// scriptLine is the command line a session types to run script at se with words.
+func scriptLine(se, script string, words ...string) string {
+	return strings.Join(append([]string{ScriptRun, filepath.ToSlash(se) + "/scripts/" + script}, words...), " ")
+}
+
 // python is the argv of one of SE's scripts at se, run as the start runs them.
 func python(se, script string, args ...string) []string {
 	return append([]string{"uv", "run", "--no-project", "--python", ">=" + PythonVersion, "python",

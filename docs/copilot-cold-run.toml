@@ -86,7 +86,7 @@ tools = """
 manifest = ""
 
 [proof]
-# The last step: `uv run python <se>/scripts/se_doctor.py --probe --write` writes the doctor's
+# The last step: `uv run --no-project python <se>/scripts/se_doctor.py --probe --write` writes the doctor's
 # report to .se/doctor.txt; keep that report beside this record and name it here. The step
 # changes nothing on the machine: the doctor only reads, and --write writes no file but its report.
 doctor = ""
