@@ -1606,7 +1606,7 @@ def _build() -> dict[str, str]:
 
 
 #: The size from which a template's body cases go to a file of their own: under the 200 000 bytes
-#: a case file may hold (tests/test_template_cases.py, scripts/hygiene.py MAX_BYTES).
+#: a case file may hold (tests/test_template_cases.py, components/checks/hygiene.go MaxBytes).
 SPLIT_BYTES = 190_000
 
 

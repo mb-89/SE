@@ -1,4 +1,5 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """The one door to SE's Go components (`components/`): a Python script asks a verb of the `se`
 binary here and keeps no implementation of its own (work issue "go-port-replaces-original";
 `components/ports.toml` names each port and the Python originals it retires).
@@ -17,11 +18,17 @@ where the binary is older than the checkout's templates: it refuses to load them
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
 
+`go_door.py <verb> [<arguments>]` runs `se <verb>` so, for a command line that names no binary
+(se.toml `[tests.checks]`, `[commit_checks]`, as `<se>/scripts/go_door.py`): the value of each of
+PATH_FLAGS made absolute, its stdout printed, its exit code 0 or 1 returned, 2 where it could not
+answer.
+
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -33,6 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import process_door
+import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -144,7 +152,9 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
         if done.returncode != 0 and older_than_tree(done.stderr or ""):
             too_old = older_engine(engine, done.stderr, ROOT)
-        older = done.returncode == 2 or bool(too_old)
+        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+        # is no usage error)
+        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if too_old and not (ROOT / "components" / "go.mod").is_file():
@@ -202,3 +212,30 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[i
     """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
     GoDoorError with the component's reason where it refuses or fails."""
     return json.loads(call(words, request, root=root, answered=answered)[1])
+
+
+#: The flags whose value the command line makes absolute, as a binary built with `go run` runs in
+#: SE's `components/`, not where the command was typed.
+PATH_FLAGS = frozenset({"--repo", "--root", "--se", "--doors", "--worktree"})
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = se_script.parser(prog="go_door.py", description="Run `se <verb>` through the door: the "
+                              "session's binary, else one built from SE's components.")
+    parser.add_argument("words", nargs=argparse.REMAINDER, help="the verb and its arguments")
+    args = parser.parse_args(argv)
+    if not args.words:
+        parser.error("name the verb")
+    words = [str(Path(word).resolve()) if before in PATH_FLAGS else word
+             for before, word in zip(["", *args.words], args.words)]
+    try:
+        code, out = call(words, answered=(0, 1))
+    except GoDoorError as error:
+        print(f"go_door.py: se {' '.join(args.words[:1])}: {error}", file=sys.stderr)
+        return 2
+    print(out, end="")
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

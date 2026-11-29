@@ -43,7 +43,7 @@
     "rules",
 ]
 "cold_run.py" = [
-    "report",
+    "report (deprecated)",
 ]
 "commit_checks.py" = [
     "--repo",
@@ -83,9 +83,9 @@
     "look",
 ]
 "door_report.py" = [
-    "--doors",
-    "--list",
-    "--root",
+    "--doors (deprecated)",
+    "--list (deprecated)",
+    "--root (deprecated)",
 ]
 "enums.py" = [
     "--root",
@@ -115,7 +115,7 @@
     "--timeout",
 ]
 "hygiene.py" = [
-    "--repo",
+    "--repo (deprecated)",
 ]
 "input_log.py" = [
     "--adapter",
@@ -152,6 +152,7 @@
     "--history",
     "--message-file",
     "--no-history",
+    "--own-line",
     "--push",
     "--range",
     "--remote",
@@ -159,12 +160,20 @@
     "--rev",
     "--staged",
 ]
+"python_syntax.py" = [
+    "--root",
+]
 "readme.py" = [
     "--branch",
     "--root",
     "--url",
     "check",
     "showcase",
+]
+"references.py" = [
+    "--root",
+    "check",
+    "sections",
 ]
 "research_report.py" = [
     "--destination",
@@ -366,8 +375,8 @@
     "write",
 ]
 "session_cost.py" = [
-    "--json",
-    "--prices",
+    "--json (deprecated)",
+    "--prices (deprecated)",
 ]
 "template_import.py" = [
     "--templates",

@@ -219,7 +219,7 @@ def test_se_script_run_configures_logging_once_and_answers_the_exit_code(capsys,
 
 
 def test_se_script_imports_the_standard_library_only():
-    """The scripts that may import nothing but the standard library (story_check.py, cold_run.py)
+    """The scripts that may import nothing but the standard library (story_check.py)
     may import se_script, because it imports nothing else."""
     import ast
 

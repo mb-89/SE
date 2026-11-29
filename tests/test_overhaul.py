@@ -9,6 +9,7 @@ import re
 import shutil
 from pathlib import Path
 
+import fake_processes as fake_processes_module
 import pytest
 
 import child_environment
@@ -930,51 +931,54 @@ def test_file_without_gh_prints_the_report_and_its_state(checkout, tmp_path, mon
     assert "issue_write {" not in out
 
 
+def filed_through_se_issues(fake_processes) -> list[list[str]]:
+    """The words of each `se issues file` the run filing asks (work_tickets.py file_run_issue), each
+    with its body file's text last, answered as filed."""
+    asked: list[list[str]] = []
+
+    def answer(invocation):
+        words = invocation.words
+        asked.append([*words[1:], Path(words[words.index("--body-file") + 1]).read_text(encoding="utf-8")])
+        return fake_processes_module.Answer(0, "Filed work issue https://github.com/o/repo/issues/9\n")
+    fake_processes.on(lambda invocation: fake_processes_module.is_se(invocation)
+                      and invocation.words[1:3] == ["issues", "file"], answer)
+    return asked
+
+
 def test_new_files_the_overhaul_issue_through_file_labelled_discovery(checkout, monkeypatch,
-                                                                       capsys):
-    filed = []
-    real = work_tickets.file_work_issue
-
-    def recorded(root, title, file, blockers, repo, extra=(), **options):
-        filed.append((title, file.read_text(encoding="utf-8"), blockers, repo, extra, options))
-        return real(root, title, file, blockers, repo, extra, **options)
-
-    monkeypatch.setattr(work_tickets, "file_work_issue", recorded)
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
+                                                                       capsys, fake_processes):
+    """The run is filed through `se issues file` (components/delegation), labelled discovery and not
+    ready, past the filing check, which is what files it first: no worker takes it."""
+    asked = filed_through_se_issues(fake_processes)
     monkeypatch.setattr(work_tickets, "today_stamp", lambda: "20261112")
 
     assert overhaul.main(["new", "--repo", REPO, "--worktree", str(checkout)]) == 0
-    title, body, blockers, repo, extra, options = filed[0]
-    assert (title, blockers, repo, extra) == ("overhaul-20261112", [], REPO, ("discovery",))
-    assert options == {"gate": False, "ready": False}  # the filing check files it; no worker
+    words, body = asked[0][:-1], asked[0][-1]
+    assert words[:2] == ["issues", "file"] and words[words.index("--title") + 1] == "overhaul-20261112"
+    assert words[words.index("--label") + 1] == "discovery" and words[words.index("--repo") + 1] == REPO
+    assert {"--no-gate", "--not-ready"} <= set(words)
     assert body.startswith("<!-- se:fleet -->\n\n## Situation\n") and "---" not in body.split("\n")[0]
     assert "overhaul.py read <this issue> --out <draft>" in body
     assert "overhaul.py file <this issue> --draft <draft>" in body
-    out = capsys.readouterr().out
-    assert "GitHub plan: file overhaul-20261112" in out
-    assert '"labels": ["work", "repo:repo", "discovery"]' in out
-    assert '"title": "overhaul-20261112"' in out
+    assert capsys.readouterr().out.strip() == "Filed work issue https://github.com/o/repo/issues/9"
 
 
 def test_new_files_the_overhaul_template_while_the_work_template_refuses(checkout, monkeypatch,
                                                                        capsys, tmp_path):
     """The template passes the work template as it stands: with `[templates] enforce = "refuse"` on the
-    integration branch, `overhaul.py new` files it, marked with the work template."""
+    integration branch, the template gate `se issues file` asks marks it with the work template and
+    refuses nothing."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (checkout / "se.toml").write_text('[project]\nauthored_content = ["README.md"]\n\n'
                                       '[templates]\nenforce = "refuse"\n', encoding="utf-8")
     git(checkout, "add", ".")
     git(checkout, "commit", "-q", "-m", "Templates refuse", when="2026-03-02T00:00:00Z")
     git(checkout, "update-ref", "refs/remotes/origin/main", "HEAD")
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "today_stamp", lambda: "20261116")
-
-    assert overhaul.main(["new", "--repo", REPO, "--worktree", str(checkout)]) == 0
-    captured = capsys.readouterr()
-    assert "the work template refuses" not in captured.err  # at most the title-shape warning
-    out = captured.out
-    assert "GitHub plan: file overhaul-20261116" in out
-    assert '"labels": ["work", "repo:repo", "discovery"]' in out
-    assert "<!-- se:template se/work " in out
-    assert "overhaul.py read <this issue> --out <draft>" in out
-    assert "overhaul.py file <this issue> --draft <draft>" in out
+    _, text = overhaul.template_body()
+    made = work_tickets.filing_gate(checkout, "body", {"template": "work", "command": "file",
+                                                       "fields": None, "text": text})
+    assert "<!-- se:template se/work " in made["body"]
+    assert work_tickets.filing_gate(checkout, "check", {
+        "repo": REPO, "command": "file", "title": "overhaul-20261116", "body": made["body"],
+        "template": "work", "existing": None, "hold": False, "given": made["given"]})["held"] is False
+    assert "the work template refuses" not in capsys.readouterr().err  # at most the title-shape warning

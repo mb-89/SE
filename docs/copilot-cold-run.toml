@@ -1,7 +1,7 @@
 # The cold run's record: one entry per step of the Monday checklist in docs/copilot.md, filled
 # during the first Copilot run and pasted whole as the one comment on the person-step issue.
 # Name no person, machine, account or private repository in it: it is pasted where anyone reads.
-# Read it with: uv run python scripts/cold_run.py report docs/copilot-cold-run.toml
+# Read it by hand: each step's result, minutes and what was needed beyond it.
 
 [run]
 host = ""      # the Copilot host and its version, e.g. "Copilot CLI 1.0.112" or "VS Code 1.106"
