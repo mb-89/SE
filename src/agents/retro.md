@@ -62,7 +62,15 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    own): what the table and the matrix leave open, an answer to every standing question
    ([templates/standing-questions.md](../../templates/standing-questions.md); an overhaul also
    [templates/overhaul-questions.md](../../templates/overhaul-questions.md)), and each class with
-   its cause, its fix and its home, the first of the home order that holds. The collected reports
+   its cause, its fix and its home, the first of the home order that holds.
+   **Fill every cell of the matrix before you judge.** Where a field report answers a standing
+   question, collect took its answer (a `field-report` cell): take it as it stands and do not redo
+   the analysis. Each `needs-reading` cell names in `read` the work issues whose report leaves it
+   open and their pull requests: read those, their comments and the window's transcripts, and
+   write the cell's `answer` in the block's `matrix`, `none`, or `no evidence: <source>` naming
+   what you could not read; `file` and `deck` refuse a blank cell. Each finding names the cells it
+   rests on in `cells` (`<question>/<chapter>`).
+   The collected reports
    and records are the sources, SE's input among them: judge it by the same standard as every
    other piece of evidence, and give a finding drawn from it `"source": "se"`, which the deck
    marks "from SE". Read the collected answers to the tooling questions (what took the longest,

@@ -173,6 +173,7 @@
     "--sessions",
     "--signals",
     "--since",
+    "--transcripts",
     "--worktree",
     "bless",
     "collect",

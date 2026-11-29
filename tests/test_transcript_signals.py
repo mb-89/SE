@@ -554,3 +554,21 @@ def test_the_more_output_never_shows_error_text_context_queries_or_addresses(tmp
     for planted in (name, *name.split(), outside, "zebulon", "zebtool", host, "secret", secret,
                     "launch", str(tmp_path), tmp_path.as_posix(), "works in"):
         assert planted.lower() not in shown.lower(), planted
+
+
+@pytest.mark.parametrize("command, runs", [
+    ("uv run python /x/se/scripts/work_tickets.py sync --worktree .", ["work_tickets.py sync"]),
+    ("cd w && uv run python scripts/work_tickets.py sync && uv run python scripts/retro.py collect 3",
+     ["work_tickets.py sync", "retro.py collect"]),
+    ("bash scripts/setup.sh", ["setup.sh"]),
+    ("./scripts/setup.sh", ["setup.sh"]),
+    ("pwsh -File scripts/setup.ps1", ["setup.ps1"]),
+    ("sed -n 1,2p scripts/retro.py", []),
+    ("git add scripts/retro.py", []),
+    ("python3 - <<'EOF'\np = Path('scripts/retro.py')\nEOF", []),
+])
+def test_script_runs_counts_a_script_its_interpreter_or_its_command_starts_never_one_named(
+        command, runs):
+    found = signals.script_runs([call("a", 1, "Bash", "c1", command=command)])
+    assert sorted(item["script"] for item in found) == sorted(runs)
+    assert all(item["runs"] == item["sessions"] == 1 for item in found)
