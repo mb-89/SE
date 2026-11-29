@@ -1723,7 +1723,7 @@ def field_report_variants() -> dict[str, str]:
            for result, _ in parametrized(issue_tests.test_field_report_requires_an_exact_result_header)},
         "no-decisions-table": complete.replace(
             "| Decision | Alternatives | Rationale | Confidence |\n|---|---|---|---|\n", ""),
-        "wrong-kind": complete.replace("**Re-integration kind:** patch", "**Re-integration kind:** huge"),
+        "wrong-kind": complete.replace("**Release kind:** minor", "**Release kind:** huge"),
     }
 
 

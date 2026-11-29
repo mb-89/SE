@@ -258,8 +258,7 @@ def _report(header: dict[str, str | None] | None = None, sections: dict[str, str
     head = {"Work issue": "**Work issue:** #12  **Branch:** `plain-issue-titles`  **Result:** complete",
             "Tested against": "**Tested against `main`:** `0123456789abcdef0123456789abcdef01234567`",
             "Branch tip": "**Branch tip:** `abcdef1`",
-            "Release kind": "**Release kind:** patch — a fix of the title",
-            "Re-integration kind": "**Re-integration kind:** patch"}
+            "Release kind": "**Release kind:** patch — a fix of the title"}
     del lines
     head.update(header or {})
     body = {
@@ -339,8 +338,6 @@ def _adapter_bodies(template: templates.Template) -> list[tuple[str, str | None]
             _report(header={"Release kind": "**Release kind:** huge"}),
             _report(header={"Release kind": "**Release kind:** minor: new titles"}),
             _report(header={"Release kind": "**Release kind:** patch <!-- a comment --> — why"}),
-            _report(header={"Re-integration kind": "**Re-integration kind:** later"}),
-            _report(header={"Re-integration kind": None}),
             _report(header={"Component kinds": "**Component kinds:** se patch, app minor — both"}),
             _report(header={"Component kinds": "**Component kinds:** se big"}),
             _report(header={"Component kinds": "**Component kinds:** se"}),

@@ -193,7 +193,7 @@ ANSWERED_QUESTIONS = "\n".join(
 COMPLETE_REPORT = BEGIN + """
 **Work issue:** #5  **Branch:** `feature/example-20261104`  **Result:** complete
 **Tested against `main`:** `abc1234`
-**Branch tip:** `abc1234`  **Re-integration kind:** patch
+**Branch tip:** `abc1234`
 **Release kind:** minor — adds an example command
 
 ## User requirement (quoted back)
@@ -1215,7 +1215,7 @@ def test_field_report_check_records_the_branch_tip_of_its_worktree(tmp_path, cap
     git_ok("-C", str(root), "branch", "main")  # the integration branch the check's guard diffs against
     tip = git_run(root, "rev-parse", "HEAD", check=True).stdout.strip()
     report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    report.write_text(COMPLETE_REPORT.replace("`abc1234`  **Re", "`<tip>`  **Re"), encoding="utf-8")
+    report.write_text(COMPLETE_REPORT.replace("**Branch tip:** `abc1234`", "**Branch tip:** `<tip>`"), encoding="utf-8")
     issue.write_text(BODY, encoding="utf-8")
 
     assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 1
@@ -1223,16 +1223,19 @@ def test_field_report_check_records_the_branch_tip_of_its_worktree(tmp_path, cap
             "fills it from the branch") in capsys.readouterr().err
     assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue),
                               "--worktree", str(root)]) == 0
-    assert f"**Branch tip:** `{tip}`  **Re-integration kind:** patch" in report.read_text(
+    assert f"**Branch tip:** `{tip}`\n" in report.read_text(
         encoding="utf-8")
 
 
-def test_field_report_check_refuses_a_re_integration_kind_it_cannot_release(tmp_path, capsys):
+def test_field_report_check_takes_a_stale_re_integration_kind_line_as_no_statement(tmp_path):
+    """The Re-integration kind is gone: every landing records its report's Release kind, so a
+    report still carrying the old line passes, and the line decides nothing."""
     report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    report.write_text(COMPLETE_REPORT.replace("kind:** patch", "kind:** large"), encoding="utf-8")
+    report.write_text(COMPLETE_REPORT.replace(
+        "**Branch tip:** `abc1234`", "**Branch tip:** `abc1234`  **Re-integration kind:** large"),
+        encoding="utf-8")
     issue.write_text(BODY, encoding="utf-8")
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 1
-    assert "Re-integration kind 'large' must be one of patch, minor, major" in capsys.readouterr().err
+    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 0
 
 
 def test_field_report_check_needs_no_worktree_and_names_the_option_where_it_needs_one(

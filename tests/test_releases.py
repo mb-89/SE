@@ -523,12 +523,12 @@ def test_a_merge_whose_message_is_the_field_report_github_took_releases_by_its_k
     assert released(checkout) == ("1.3.0", "v1.3.0")
 
 
-def test_a_second_integration_of_a_branch_releases_a_patch_and_the_first_its_kind(checkout):
+def test_a_second_integration_of_a_branch_releases_the_kind_its_report_states(checkout):
     integrate(checkout, "feature/topic-20261106")
     assert release_kind(checkout) == "minor"
     assert release(checkout) == 0
     assert released(checkout) == ("1.3.0", "v1.3.0")
-    integrate(checkout, "feature/topic-20261106", text="a late prose fix")
+    integrate(checkout, "feature/topic-20261106", text="a late prose fix", report=declared("patch"))
     assert release_kind(checkout) == "patch"
     assert release(checkout) == 0
     assert released(checkout) == ("1.3.1", "v1.3.1")
@@ -551,12 +551,11 @@ def squash_on_origin(root: Path, branch: str, text: str, trailer: str) -> None:
     git(root, "merge", "-q", "--ff-only", "origin/main")
 
 
-def test_a_squash_landed_integration_counts_as_integrated_and_releases_its_kind(checkout):
+def test_a_squash_landed_integration_releases_its_kind_and_a_second_round_its_own(checkout):
     squash_on_origin(checkout, "feature/topic-20261106", "work", "Release-kind: minor")
-    # A later integration of the same branch is a re-integration: the squash commit counts.
-    assert work_tickets.integrated_before(checkout, "feature/topic-20261106")
+    # A second round of the same branch records the kind its own report states, as a first does.
     assert work_tickets.release_trailer(
-        checkout, "feature/topic-20261106", issue_body(False), declared("minor")) == "Release-kind: patch"
+        checkout, "feature/topic-20261106", issue_body(False), declared("major")) == "Release-kind: major"
     # The squash commit's trailer is the kind a release counts, as the merge commit's was.
     assert work_tickets.integrated_packages(checkout, "main", "v1.2.3") == [
         ("feature/topic-20261106", "minor")]
@@ -576,20 +575,32 @@ def test_push_of_the_integration_or_a_landing_branch_releases_nothing(checkout, 
 
 def test_a_re_integration_releases_the_kind_its_own_report_states(checkout, capsys):
     integrate(checkout, "fix/topic-20261106")
-    report = "**Branch tip:** `abc1234`  **Re-integration kind:** minor\n"
-    integrate(checkout, "fix/topic-20261106", text="more", report=report)
+    integrate(checkout, "fix/topic-20261106", text="more", report=declared("major"))
+    message = git(checkout, "log", "-1", "--format=%B", "main")
+    assert "Release-kind: major" in message
     assert release(checkout) == 0
-    assert released(checkout) == ("1.3.0", "v1.3.0")
-    with pytest.raises(work_tickets.QueueError, match="Re-integration kind 'big'; write one of"):
+    assert released(checkout) == ("2.0.0", "v2.0.0")
+    with pytest.raises(work_tickets.QueueError, match="Release kind is missing"):
         work_tickets.release_trailer(checkout, "fix/topic-20261106", issue_body(False),
-                                     "**Re-integration kind:** big\n")
+                                     "**Branch tip:** `abc1234`\n")
+
+
+def test_a_breaking_change_below_one_records_minor_and_the_report_check_passes_it(checkout):
+    (checkout / "se.toml").write_text(settings("0.4.2"), encoding="utf-8", newline="\n")
+    git(checkout, "commit", "-q", "-am", "at 0.4.2")
+    report = declared("minor", "- **Breaking:** the old option is gone")
+    assert work_tickets.release_kind_problems(report, issue_body(True), (0, 4, 2)) == []
+    assert work_tickets.release_trailer(
+        checkout, "topic", issue_body(True), report) == "Release-kind: minor"
+    assert work_tickets.release_kind_problems(
+        declared("patch", "- **Breaking:** the old option is gone"), issue_body(True), (0, 4, 2))
 
 
 def report_at(root: Path, tip: str, kind: str = "patch") -> str:
     """A pull request description whose field report describes the branch at `tip`."""
     path = root.parent / "description.md"
     path.write_text(f"Fixes https://git.example/owner/repo/issues/5\n\n{work_tickets.REPORT_BEGIN}\n"
-                    f"**Branch tip:** `{tip}`  **Re-integration kind:** patch\n{declared(kind)}"
+                    f"**Branch tip:** `{tip}`\n{declared(kind)}"
                     f"{work_tickets.REPORT_END}\n", encoding="utf-8", newline="\n")
     return str(path)
 

@@ -127,7 +127,6 @@ BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(
 TESTED_AGAINST_PATTERN = re.compile(r"\*\*Tested against `[^`\n]+`:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
 #: The field report's Branch, the pull request's head branch: `**Branch:** `<branch>``.
 REPORT_BRANCH_PATTERN = re.compile(r"\*\*Branch:\*\*[ \t]*`([^`\n]+)`")
-REINTEGRATION_KIND_PATTERN = re.compile(r"\*\*Re-integration kind:\*\*[ \t]*([^\s<]*)")
 RELEASE_KIND_PATTERN = re.compile(r"\*\*Release kind:\*\*[ \t]*(\w*)[ \t]*[—–:,-]*[ \t]*([^\n]*)")
 # A breaking change's line under Removed behaviour: one that starts with the marker, as a list item
 # or not; a quoted sentence that only names the marker inside it is none.
@@ -3302,38 +3301,11 @@ def declared_release_kind(branch: str, report_body: str | None, issue_body: str,
     return RELEASE_KIND_PATTERN.search(report_body)[1]
 
 
-def integrated_before(root: Path, branch: str) -> bool:
-    """Whether a first-parent integration `Integrate <branch>` is already on the integration
-    branch: the squash commit its landing pull request left, or a merge commit of the older
-    direct path."""
-    subjects = checked_git(root, "log", "--first-parent", "--format=%s", integration_branch(root))
-    return any(
-        (match := INTEGRATION_SUBJECT_PATTERN.match(subject)) is not None and match[1] == branch
-        for subject in subjects.splitlines()
-    )
-
-
-def reintegration_kind(report_body: str | None) -> str:
-    """The kind a field report states for a later integration of its branch; patch without one."""
-    match = REINTEGRATION_KIND_PATTERN.search(report_body or "")
-    if match is None:
-        return "patch"
-    if match[1] not in RELEASE_ORDER:
-        raise QueueError(
-            f"Field report states Re-integration kind {match[1]!r}; write one of "
-            f"{', '.join(RELEASE_ORDER)}; nothing was merged"
-        )
-    return match[1]
-
-
 def release_trailer(root: Path, branch: str, issue_body: str, report_body: str | None = None) -> str:
     """The trailer every integration merge carries, the one source of its release kind: the field
-    report's Release kind on a first integration, and on a re-integration (an earlier merge of
-    `branch` is on the integration branch) its Re-integration kind, patch without a report."""
-    if integrated_before(root, branch):
-        kind = reintegration_kind(report_body)
-    else:
-        kind = declared_release_kind(branch, report_body, issue_body, project_version(root))
+    report's Release kind, on a first integration of `branch` and a later one alike, as what the
+    landing changes decides it, never whether its branch landed before."""
+    kind = declared_release_kind(branch, report_body, issue_body, project_version(root))
     return interface_message("release-trailer", kind=kind)
 
 
@@ -6125,12 +6097,6 @@ def field_report_problems(body: str, issue_body: str | None,
         )
     problems.extend(release_kind_problems(body, issue_body, version))
     problems.extend(component_versions.kinds_problems(body))
-    kind = REINTEGRATION_KIND_PATTERN.search(header)
-    if kind is not None and kind[1] not in RELEASE_ORDER:
-        problems.append(
-            f"header (above the first section): Re-integration kind {kind[1]!r} must be one of "
-            f"{', '.join(RELEASE_ORDER)}"
-        )
     result = FIELD_REPORT_RESULT_PATTERN.search(header)
     if result is None:
         problems.append(
@@ -13441,15 +13407,14 @@ def run_pr_body(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("release-trailer", "print the Release-kind trailer an integration merge of <branch> "
-                            "carries, from its field report's Release kind (a re-integration's "
-                            "from its Re-integration kind); push requires it",
+                            "carries, from its field report's Release kind, a re-integration's "
+                            "too; push requires it",
          OPTIONAL_WORKTREE,
          arg("branch", help="the integrated branch: the local branch, else origin/<branch>"),
          ISSUE_BODY,
          arg("--pr-description", type=Path, metavar="FILE",
-             help=PR_DESCRIPTION_HELP + "; required on a first integration: its Release kind; "
-                  "refuses commits on <branch> after its Branch tip, and gives a re-integration "
-                  "its Re-integration kind (default patch)"),
+             help=PR_DESCRIPTION_HELP + "; required: its Release kind; refuses commits on "
+                  "<branch> after its Branch tip"),
          INCLUDE_LATE)
 def run_release_trailer(root: Path, args: argparse.Namespace) -> int:
     body = issue_body_text(args.issue_body)
