@@ -851,19 +851,15 @@ def upgrade_sections(in_use: int, newest: int) -> str:
 
 def take_outside(state: State, root: Path | None, se_root: Path) -> str:
     """The remedy for a version outside the range: the pin to change and where, and the command
-    that moves to it; for SE, installed or pinned as the component `se`, also the sections of the
-    upgrade guide between its major and the newer one."""
+    that moves to it; for SE also the sections of the upgrade guide between its major and the
+    newer one."""
     item, outside = state.item, state.outside
     if item.kind == "se":
         return (f"to take it, install SE {_v(outside)} again as docs/install.md \"Install\" says, "
                 + upgrade_sections(item.version[0], outside[0]))
     where = (root / se_modules.MANIFEST).as_posix() if root else se_modules.MANIFEST
-    remedy = (f"to take it, set version = \"^{outside[0]}.{outside[1]}\" in [components.{item.name}] of {where}, "
-              f"then run: uv run python {se_root.as_posix()}/scripts/se_modules.py update {item.name}")
-    bounds = item.bounds() if item.name == "se" else None
-    if bounds is None:
-        return remedy
-    return f"{remedy}, {upgrade_sections((item.version or bounds[0])[0], outside[0])}"
+    return (f"to take it, set version = \"^{outside[0]}.{outside[1]}\" in [components.{item.name}] of {where}, "
+            f"then run: uv run python {se_root.as_posix()}/scripts/se_modules.py update {item.name}")
 
 
 def _range(item: Item) -> str:
@@ -1730,13 +1726,12 @@ def current_checkout(root: Path, integration: str, timeout: float | None = BOOT_
 
 @dataclass(frozen=True)
 class SEState:
-    """SE itself as the boot sees it: the version installed, the newest release, the newest the
-    project's pin of se admits (every release where it pins none), and why it does not move."""
+    """SE itself as the boot sees it: the version installed, the newest release, the one the
+    upgrade takes (a project pins no SE, docs/method.md "The pin"), and why it does not move."""
 
     item: Item
     newest: Version | None = None
-    due: Version | None = None  # the newest admitted release above the one installed
-    pin: str | None = None  # the project's [components.se] version range
+    due: Version | None = None  # the newest release above the one installed
     stays: str = ""  # why the boot leaves SE as it is
     error: str = ""
     ahead: tuple[str, Version, str] | None = None  # another remote of SE's checkout, its newer release, SE's path
@@ -1778,30 +1773,22 @@ def se_state(se_root: Path, root: Path | None, local, world: World) -> SEState:
         return SEState(item, stays=f"a local path ({se_root.as_posix()}), the boot never touches it")
     if item.url is None:
         return SEState(item, stays=item.note)
-    pinned = None
-    if root is not None and (root / se_modules.MANIFEST).is_file():
-        pinned = next((m.version for m in se_modules.load_manifest(root)
-                       if m.name == "se" and m.version and not m.go), None)
     try:
         versions = world.remote(item.url)
     except (RemoteError, OSError, subprocess.SubprocessError) as error:
-        return SEState(item, pin=pinned, error=f"its releases could not be read: {error}")
-    bounds = se_modules.version_bounds("se", pinned) if pinned else None
-    fits = [v for v in versions if bounds is None or se_modules.matches(v, bounds)]
-    newest, best = max(versions, default=None), max(fits, default=None)
-    due = best if best and (version is None or best > version) else None
+        return SEState(item, error=f"its releases could not be read: {error}")
+    newest = max(versions, default=None)
+    due = newest if newest and (version is None or newest > version) else None
     stays = ""
     if due and (se_root / ".git").exists() and (
             (root is not None and root.resolve() == se_root.resolve()) or _development(se_root)):
         stays = "a development checkout, the boot leaves it"
-    return SEState(item, newest, due, pinned, stays, ahead=_ahead(se_root, newest, world))
+    return SEState(item, newest, due, stays, ahead=_ahead(se_root, newest, world))
 
 
 def se_line(state: SEState, moved: str = "") -> str:
     item = state.item
     head = f"SE: installed {_v(item.version)}"
-    if state.pin:
-        head += f", pinned {state.pin} by the project"
     if state.error:
         return f"{head}: {state.error}"
     if state.newest is None:
@@ -1809,10 +1796,6 @@ def se_line(state: SEState, moved: str = "") -> str:
     head += f", newest {_v(state.newest)}"
     verdict = (moved or (state.stays if state.due and state.stays else "")
                or (f"the upgrade takes {_v(state.due)}" if state.due else "current"))
-    if state.pin and not se_modules.matches(state.newest, se_modules.version_bounds("se", state.pin)):
-        verdict += (f"; {_v(state.newest)} lies beyond the pin, not taken; to take it, set version = "
-                    f"\"^{state.newest[0]}.{state.newest[1]}\" in [components.se] of the project's "
-                    f"{se_modules.MANIFEST}")
     if state.ahead:
         name, version, path = state.ahead
         verdict += (f"; but remote {name} holds {_v(version)}: origin is a mirror behind it, so "
@@ -2067,8 +2050,8 @@ def guide_sections(guide: Path, name: str, old: Version | None, new: Version | N
 
 def update(se_root: Path, root: Path | None, local_config: Path | None, world: World) -> tuple[list[str], bool]:
     """The update the start report names (docs/boot.md "The update"), each step decided from
-    versions alone: the checkout current; SE to its newest release, across a major too, the
-    project's `[components.se]` pin moved with it; each of the project's own pins whose newest
+    versions alone: the checkout current; SE to its newest release, across a major too; each of
+    the project's own pins whose newest
     release lies beyond it moved to that release; every lock to the newest release its pin admits;
     then the sections of the upgrade guides between the old and the new versions, of SE and of each
     component, for the agent to follow in order. The lines, and whether a step failed."""
@@ -2094,10 +2077,7 @@ def update(se_root: Path, root: Path | None, local_config: Path | None, world: W
         failed = True
         lines.append(f"SE: {se.error}")
     elif se.newest and (old_se is None or se.newest > old_se) and not se.stays:
-        if se.pin and not se_modules.matches(se.newest, se_modules.version_bounds("se", se.pin)):
-            lines.append(f"se: pin {set_range(root, 'se', se.newest)} -> ^{_v(se.newest)} "
-                         f"({se_modules.MANIFEST}; commit it)")
-        moved, broke = upgrade_se(se_root, root, SEState(se.item, se.newest, se.newest, se.pin), world)
+        moved, broke = upgrade_se(se_root, root, SEState(se.item, se.newest, se.newest), world)
         failed |= broke
         lines.append(moved)
         if not broke:
@@ -2114,7 +2094,7 @@ def update(se_root: Path, root: Path | None, local_config: Path | None, world: W
         try:
             found = se_modules.breaking(root, local)
             before = se_modules.read_lock(root)
-            moved_pins, left = move_pins(root, [pin for pin in found.pins if pin.module.name != "se"])
+            moved_pins, left = move_pins(root, found.pins)
             lines += moved_pins
             se_modules.place_tree(root, local, unlock=frozenset(pin.module.name for pin in found.pins))
             after = se_modules.read_lock(root)

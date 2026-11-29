@@ -259,10 +259,10 @@ def test_the_report_is_its_template_filled_a_table_of_every_component_and_the_on
 
 
 def test_an_se_several_majors_behind_is_one_row_and_the_one_update_line(setup):
-    """SE 5.x with SE 12 released: SE's row names both, and a project's own pin of se is no second row."""
+    """SE 5.x with SE 12 released: SE's row names both, and the one update line takes it."""
     plugin(setup["se"], "5.134.2")
-    write(setup["project"] / "se.toml", '[components.se]\nversion = "^5.134"\n')
-    write(setup["project"] / "se.lock", f'[components.se]\nversion = "5.134.2"\nref = "{SHA}"\n')
+    write(setup["project"] / "se.toml", "")  # a project of no components: SE's row alone
+    (setup["project"] / "se.lock").unlink(missing_ok=True)
     setup["remotes"].tags = {SE_URL: ["v5.134.2", "v11.1.0", "v12.0.0"]}
     report(setup, "check")
     lines = se_start.greeting(report(setup), setup["se"])
@@ -369,6 +369,17 @@ def test_a_bad_manifest_is_named_and_the_greeting_still_appears(setup):
     lines = said(report(setup, offline=True), setup["se"])
     assert lines[0] == "SE 1.2.0 started"
     assert any("modules of" in line and "url is refused" in line for line in lines)
+
+
+def test_a_project_pin_of_se_is_named_with_its_removal_and_the_greeting_still_appears(setup):
+    # A project holds no SE pin (docs/method.md "The pin"): the start names the removal, never a
+    # rename, and goes on (SE#1767's comment from obs-html#58).
+    write(setup["project"] / "se.toml", '[modules.se]\nurl = "../SE.git"\nversion = "^5.0"\n')
+    lines = said(report(setup, offline=True), setup["se"])
+    assert lines[0] == "SE 1.2.0 started"
+    named = [line for line in lines if "a project holds no SE pin" in line]
+    assert named and "remove [modules.se] and its entry in se.lock" in named[0], lines
+    assert not any("rename" in line for line in lines)
 
 
 def test_an_installed_copy_is_checked_against_its_plugin_manifests_repository(setup):
@@ -2032,15 +2043,6 @@ def test_the_upgrade_moves_se_and_each_lock_within_its_pin_and_takes_no_breaking
     again, failed = boot(booted, upgrade=True)
     assert not failed and again[2] == "SE: installed 2.0.0, newest 2.0.0: current"
     assert "Moved: 0 items" in again and se_modules.read_lock(booted["project"]) == lock
-
-
-def test_a_project_that_pins_se_keeps_se_within_that_pin(booted):
-    se_toml = booted["project"] / "se.toml"
-    state = se_start.SEState(se_start.Item("SE", "se", (1, 0, 0), "x"), (2, 0, 0), (1, 1, 0), "^1")
-    assert se_start.se_line(state) == ("SE: installed 1.0.0, pinned ^1 by the project, newest 2.0.0: the upgrade "
-                                       "takes 1.1.0; 2.0.0 lies beyond the pin, not taken; to take it, set "
-                                       "version = \"^2.0\" in [components.se] of the project's se.toml")
-    assert se_toml.is_file()
 
 
 def test_the_boot_stops_after_a_checkout_it_cannot_bring_current(booted, monkeypatch):

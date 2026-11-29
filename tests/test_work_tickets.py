@@ -790,29 +790,6 @@ def test_guard_refuses_a_moved_folder_whose_destination_cannot_be_fetched(
     assert "name each test the branch deletes under adapters/html under Removed behaviour" in message
 
 
-def test_deliver_refuses_an_se_outside_the_projects_se_pin_naming_both_versions(
-        worktree, monkeypatch, capsys):
-    (worktree / "se.toml").write_text('[components.se]\nversion = "^1.0"\n', encoding="utf-8", newline="\n")
-    running = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-    monkeypatch.setattr(work_tickets, "load_snapshot", lambda root: pytest.fail("delivered"))
-
-    assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == 1
-
-    error = capsys.readouterr().err
-    assert error.startswith("error: deliver: this session's se (")
-    assert "lies outside the project's se pin" in error and "nothing was pushed" in error
-    assert f"pins se at version '^1.0', but this check runs se {running}" in error
-
-
-def test_deliver_within_the_projects_se_pin_goes_on(worktree, monkeypatch):
-    running = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-    (worktree / "se.toml").write_text(f'[components.se]\nversion = "^{running.split(".")[0]}.0"\n',
-                                      encoding="utf-8", newline="\n")
-    work_tickets.refuse_se_outside_pin(worktree)
-    (worktree / "se.toml").write_text("[project]\n", encoding="utf-8", newline="\n")
-    work_tickets.refuse_se_outside_pin(worktree)
-
-
 @pytest.mark.parametrize("stop, said", [
     (SystemExit(3), "error: work_tickets.py deliver stopped with exit code 3 and no message"),
     (work_tickets.QueueError(""), "error: QueueError without a message"),
@@ -821,7 +798,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     def stopped(root):
         raise stop
 
-    monkeypatch.setattr(work_tickets, "refuse_se_outside_pin", stopped)
+    monkeypatch.setattr(work_tickets, "load_snapshot", stopped)
 
     assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == (3 if isinstance(stop, SystemExit) else 1)
     assert capsys.readouterr().err.startswith(said)

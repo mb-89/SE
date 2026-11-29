@@ -1214,9 +1214,9 @@ def run_public_check(root: Path, previous: str) -> None:
                       "Remove the hits on the branch or add a reasoned allow entry, then integrate again")
 
 
-def public_check_gate(root: Path, arguments: list[str], remedy: str) -> None:
-    """se's public check of `root` with `arguments`; a failure refuses, nothing pushed, naming
-    `remedy`, the check's output and how a project turns the check off."""
+def public_check_gate(root: Path, arguments: list[str], remedy: str, done: str = "nothing was pushed") -> None:
+    """se's public check of `root` with `arguments`; a failure refuses, `done` (nothing pushed),
+    naming `remedy`, the check's output and how a project turns the check off."""
     result = process_door.run(
         [sys.executable, str(PUBLIC_CHECK), "--repo", str(root), *arguments],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
@@ -1225,7 +1225,7 @@ def public_check_gate(root: Path, arguments: list[str], remedy: str) -> None:
         detail = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
         raise QueueError(
             f"Public check failed ({PUBLIC_CHECK.name}, required by project.public_check in "
-            f"se.toml); nothing was pushed. {remedy}: {detail}; "
+            f"se.toml); {done}. {remedy}: {detail}; "
             f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
         )
 
@@ -1354,6 +1354,7 @@ def sync(root: Path) -> str:
         main_ref = f"origin/{integration_branch(root)}"
     else:
         main_ref = integration_branch(root)
+    check_starting_tree(root, main_ref)
     merged = run_git(root, "merge", "--no-edit", main_ref)
     if merged.returncode != 0:
         detail = failure_detail(merged)
@@ -1377,39 +1378,28 @@ def sync(root: Path) -> str:
     commit = run_git(root, "rev-parse", "--short", main_ref)
     if commit.returncode != 0 or not commit.stdout.strip():
         raise QueueError(f"Merged {main_ref} but cannot determine its commit")
-    se_module_at_lock(root)
     return commit.stdout.strip()
 
 
-#: The module name of se itself, in a repository that pins it (docs/modules.md "Modules").
-SE_MODULE = "se"
+def is_se_checkout(root: Path) -> bool:
+    """Whether `root` is a checkout of SE itself, which carries its own public check and runs it
+    in its own CI; every other checkout is a project SE manages (docs/method.md "What CI still
+    checks")."""
+    return (root / "scripts" / PUBLIC_CHECK.name).is_file()
 
 
-def se_module_at_lock(root: Path) -> None:
-    """Move the checkout's clone of se (`.se/modules/se`) to the pin the merged se.lock names, so
-    the public check and the scripts run from it are at that pin after the merge; a repository
-    that pins no se, a local path in its place or a clone not placed yet is left as it is
-    (`se_modules.py sync se` places it)."""
-    modules = sibling("se_modules")
-    clone = root / modules.MODULES_DIR / SE_MODULE
-    if not (root / modules.MANIFEST).is_file() or not modules.is_populated(clone):
+def check_starting_tree(root: Path, start: str) -> None:
+    """The start check of a managed project: SE's public check of the tree `start` names, the
+    integration branch sync merges, before SE commits on top of it; a hit stops sync, naming each
+    finding. A project's own CI runs no SE check, so a push no SE session made meets it here
+    (docs/method.md "What CI still checks"). SE's own checkout, whose CI runs it, and a project
+    that turns the check off are left alone."""
+    if is_se_checkout(root) or not public_check_enabled(root):
         return
-    try:
-        module = next((item for item in modules.load_manifest(root) if item.name == SE_MODULE), None)
-        if module is None:
-            return
-        local = modules.load_local(modules.default_local_config())
-        source = modules.resolve(root, module, local)
-        if source.kind != "pinned":
-            return
-        before = modules.git(clone, "rev-parse", "HEAD")
-        line = modules.sync_tree(root, local, [SE_MODULE])[0]
-        after = modules.git(clone, "rev-parse", "HEAD")
-    except modules.ModuleError as error:
-        raise QueueError(f"sync: cannot move {clone} to the pin se.lock names: {error}; run "
-                         "se_modules.py sync se") from None
-    if after != before:
-        print(f"Moved {line}")
+    public_check_gate(root, ["--rev", start, "--no-history"],
+                      f"The tree sync starts from, {start}, holds what the public check refuses; SE "
+                      "commits nothing on top of it: remove each hit there (or add a reasoned allow "
+                      "entry) and sync again", done="nothing was merged")
 
 
 def fetch_issue(root: Path, number: int, repo: str | None,
@@ -4134,23 +4124,6 @@ def platform_warning(root: Path, report: str, check_runs: Path | None = None) ->
            "pass its answer as field-report --check --check-runs <file>." if unread else
            "The work pull request has no such leg yet.")
     )
-
-
-def refuse_se_outside_pin(root: Path) -> None:
-    """Refuse where the project pins se (`[components.se]`) and the se running this script lies
-    outside that pin, naming both versions: the push's public check refuses such an se
-    (pub-007, public_check.py `check_se_version`, its one owner), so a delivery stops first."""
-    check = sibling("public_check")
-    try:
-        pin = check.se_pin(root)
-        if pin is None:
-            return
-        check.check_se_version(root, check.se_commit() if "version" not in pin else None)
-    except check.SetupError as error:
-        raise QueueError(
-            f"deliver: this session's se ({SE_ROOT}) lies outside the project's se pin, so the "
-            f"push's public check would refuse it; nothing was pushed: {error}"
-        ) from error
 
 
 def deliver(root: Path) -> int:
@@ -12919,13 +12892,11 @@ def run_guard(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("deliver", "sync, check the field report, push, and create or update the pull request "
-                    "whose description carries it; files no issue. It first refuses an se outside "
-                    "the project's se pin ([components.se]), naming both versions, and never exits "
-                    "non-zero without a message",
+                    "whose description carries it; files no issue. It never exits non-zero "
+                    "without a message",
          WORKTREE,
          arg("--integrator-session", help=f"{SESSION_HELP} to notify"))
 def run_deliver(root: Path, args: argparse.Namespace) -> int:
-    refuse_se_outside_pin(root)
     issue = load_snapshot(root)
     session = config_value(
         "integrator_session", str(issue["repo"]) if issue is not None else remote_repo(root),

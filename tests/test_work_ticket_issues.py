@@ -119,18 +119,25 @@ def scripted_git(fake_git_door):
 class PublicCheck:
     """se's public check, a child process that cannot reach the in-process fake: each run's
     arguments after the script; it passes, or with `hit` set fails naming it, and like
-    public_check.py records its verdict on the tree of `--rev` (scripts/verdicts.py)."""
+    public_check.py records its verdict on the tree of `--rev` (scripts/verdicts.py). sync's check
+    of the tree it starts from (`--no-history`, which records no verdict) fails on `start_hit`
+    alone, so a hit a branch brings is not one of the integration branch it starts from."""
 
     def __init__(self) -> None:
         self.runs: list[list[str]] = []
         self.hit: str | None = None
+        self.start_hit: str | None = None
 
     def __call__(self, arguments: list) -> subprocess.CompletedProcess[str]:
         self.runs.append([str(argument) for argument in arguments[2:]])
-        root, rev = (arguments[arguments.index(flag) + 1] for flag in ("--repo", "--rev"))
-        work_tickets.sibling("verdicts").record(Path(root), "public-check", str(rev), self.hit is None)
-        if self.hit is not None:
-            return subprocess.CompletedProcess(arguments, 1, f"hit: {self.hit}\n", "")
+        hit = self.hit
+        if "--no-history" in map(str, arguments):
+            hit = self.start_hit
+        else:
+            root, rev = (arguments[arguments.index(flag) + 1] for flag in ("--repo", "--rev"))
+            work_tickets.sibling("verdicts").record(Path(root), "public-check", str(rev), hit is None)
+        if hit is not None:
+            return subprocess.CompletedProcess(arguments, 1, f"hit: {hit}\n", "")
         return subprocess.CompletedProcess(arguments, 0, "public-check: passed\n", "")
 
 
@@ -1465,16 +1472,18 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
     assert all(call[1:] in (["auth", "status"], ["api", "rate_limit"]) for call in calls)
 
 
-def test_sync_fetches_and_merges_main_or_reports_conflicts(worktree, monkeypatch, capsys, scripted_git):
+def test_sync_fetches_and_merges_main_or_reports_conflicts(worktree, monkeypatch, capsys, scripted_git,
+                                                           public_check_child):
     (worktree / "se.toml").unlink()  # no identity: sync leaves the checkout's as it is
     scripted_git.answer = lambda argv: (0, "abc1234\n" if "rev-parse" in argv else "")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
 
     assert run(worktree, "sync") == 0
-    assert scripted_git.calls[:2] == [
+    assert [call for call in scripted_git.calls if call[2] in ("fetch", "merge")][:2] == [
         ["-C", str(worktree), "fetch", "origin"],
         ["-C", str(worktree), "merge", "--no-edit", "origin/main"],
     ]
+    assert public_check_child.runs[0] == ["--repo", str(worktree), "--rev", "origin/main", "--no-history"]
     assert "Merged main abc1234" in capsys.readouterr().out
 
     scripted_git.answer = lambda argv: (
@@ -1484,17 +1493,44 @@ def test_sync_fetches_and_merges_main_or_reports_conflicts(worktree, monkeypatch
     assert "merge conflict" in capsys.readouterr().err.lower()
 
 
-def test_sync_without_origin_merges_local_main(worktree, monkeypatch, capsys, scripted_git):
+def test_sync_without_origin_merges_local_main(worktree, monkeypatch, capsys, scripted_git, public_check_child):
     (worktree / "se.toml").unlink()  # no identity: sync leaves the checkout's as it is
     scripted_git.answer = lambda argv: (0, "abc1234\n" if "rev-parse" in argv else "")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
 
     assert run(worktree, "sync") == 0
-    assert scripted_git.calls == [
-        ["-C", str(worktree), "merge", "--no-edit", "main"],
-        ["-C", str(worktree), "rev-parse", "--short", "main"],
-    ]
+    assert [call for call in scripted_git.calls if call[2] in ("fetch", "merge")] == [
+        ["-C", str(worktree), "merge", "--no-edit", "main"]]
+    assert scripted_git.calls[-1] == ["-C", str(worktree), "rev-parse", "--short", "main"]
+    assert public_check_child.runs == [["--repo", str(worktree), "--rev", "main", "--no-history"]]
     assert "Merged main abc1234" in capsys.readouterr().out
+
+
+def test_sync_stops_on_a_hit_in_the_tree_it_starts_from_naming_it(worktree, monkeypatch, capsys,
+                                                                   scripted_git, public_check_child):
+    # The start check of a managed project (docs/method.md "What CI still checks"): the project's
+    # own CI runs no SE check, so sync checks the integration branch it starts from and merges
+    # nothing on a hit, naming the finding.
+    scripted_git.answer = lambda argv: (0, "abc1234\n" if "rev-parse" in argv else "")
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    public_check_child.start_hit = "notes.txt:2:5: user-profile-path"
+
+    assert run(worktree, "sync") == 1
+
+    error = capsys.readouterr().err
+    assert "nothing was merged" in error and "The tree sync starts from, origin/main" in error
+    assert "notes.txt:2:5: user-profile-path" in error
+    assert not any("merge" in call for call in scripted_git.calls)
+
+
+def test_sync_in_ses_own_checkout_leaves_the_check_to_ses_ci(worktree, monkeypatch, scripted_git,
+                                                            public_check_child):
+    (worktree / "scripts").mkdir()
+    (worktree / "scripts" / "public_check.py").write_text("", encoding="utf-8")
+    scripted_git.answer = lambda argv: (0, "abc1234\n" if "rev-parse" in argv else "")
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
+    assert run(worktree, "sync") == 0
+    assert public_check_child.runs == []
 
 
 def commit_identity_after_sync(checkout: Path) -> str:

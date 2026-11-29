@@ -1,9 +1,11 @@
 <#
 .SYNOPSIS
 Installs se's git hooks (public-safety check) into a repository: se itself by default, or -Repo,
-such as a project that uses se as a module. Also adds the public check's local list
-(.public-check.local, never checked in) to the repository's .gitignore, installs the merge driver
-of generated files (merge.se-generated), and sets the repository's commit identity as work_tickets.py sync does, so its first commit already carries it. In se's own
+such as a project SE works on. All of it is the checkout's local configuration, never a file the
+project commits (docs/method.md "What CI still checks"): it ignores the public check's local list
+(.public-check.local, never checked in) in the checkout's info/exclude where no .gitignore of it
+does, installs the merge driver of generated files (merge.se-generated), and sets the repository's
+commit identity as work_tickets.py sync does, so its first commit already carries it. In se's own
 checkout it then installs obs's adapter component obs-html where it is missing, which the docs
 and decks build with (`build_docs.py --install-html`).
 
@@ -52,13 +54,19 @@ Invoke-SeScript git_door.py -C $target config merge.se-generated.driver true
 if ($LASTEXITCODE -ne 0) { exit 1 }
 Write-Output "merge driver se-generated of $target set"
 $localList = '.public-check.local'
-$ignore = Join-Path $target '.gitignore'
-$text = if (Test-Path $ignore) { [IO.File]::ReadAllText($ignore) } else { '' }
-$lines = $text -split "`r?`n"
-if ($lines -notcontains $localList -and $lines -notcontains "/$localList") {
+$exclude = Invoke-SeScript git_door.py -C $target rev-parse --path-format=absolute --git-path info/exclude
+if ($LASTEXITCODE -ne 0) { exit 1 }
+$ignored = $false
+foreach ($file in @((Join-Path $target '.gitignore'), $exclude)) {
+    $lines = if (Test-Path $file) { [IO.File]::ReadAllText($file) -split "`r?`n" } else { @() }
+    if ($lines -contains $localList -or $lines -contains "/$localList") { $ignored = $true }
+}
+if (-not $ignored) {
+    $text = if (Test-Path $exclude) { [IO.File]::ReadAllText($exclude) } else { '' }
     if ($text -and -not $text.EndsWith("`n")) { $text += "`n" }
-    [IO.File]::WriteAllText($ignore, "$text$localList`n", (New-Object Text.UTF8Encoding $false))
-    Write-Output "$localList added to $ignore"
+    New-Item -ItemType Directory -Force -Path (Split-Path $exclude) | Out-Null
+    [IO.File]::WriteAllText($exclude, "$text$localList`n", (New-Object Text.UTF8Encoding $false))
+    Write-Output "$localList added to $exclude"
 }
 Invoke-SeScript work_tickets.py identity --worktree $target
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
