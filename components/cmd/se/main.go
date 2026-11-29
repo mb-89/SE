@@ -35,6 +35,7 @@ func main() {
 	cli.Add(startHooksVerb)
 	cli.Add(startComponentsVerb)
 	cli.Add(startStatusVerb)
+	cli.Add(startCapabilityVerb)
 	cli.Add(startCheckVerb)
 	cli.Add(refreshVerb)
 	cli.Add(bootVerb)

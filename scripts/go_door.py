@@ -5,10 +5,10 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
-`se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
-`queue_status`, a command line whose answer is its stdout and exit code). A script command whose
-implementation is a component's routes to its verb with the caller's standard streams (`route`),
-such as `work_tickets.py identity` to `se delivery identity`. The binary is the session's: the one its
+`se retro-due count` (scripts/retro.py `countdowns`), `se queue <command>` (scripts/work_tickets.py
+`queue_status` and `queue_command`, a command line whose answer is its stdout, stderr and exit code). A
+script command whose implementation is a component's routes to its verb with the caller's standard
+streams (`route`), such as `work_tickets.py identity` to `se delivery identity`. The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,6 +56,37 @@ OLDER_THAN_TREE = ("' is none of ", " has unknown keys ", " has kind ")
 def older_than_tree(stderr: str) -> bool:
     """Whether a refusal says the binary cannot load the checkout's templates, being older."""
     return any(marker in stderr for marker in OLDER_THAN_TREE) and "templates/" in stderr
+
+
+#: How a session comes to run the binary its checkout pins, as the start says it
+#: (components/start PinnedRemedy).
+PINNED_REMEDY = "restart the session, whose start places and runs the pinned binary"
+_REFUSED_TEMPLATE = re.compile(r"templates/([\w.-]+)\.md")
+_VERSION = re.compile(r"^version:[ \t]*[\"']?([^\"'\s]+)", re.MULTILINE)
+_BINARY_VERSION = re.compile(r"-(\d+\.\d+\.\d+)(?:\.exe)?$")
+
+
+def older_engine(binary_path: str, stderr: str, root: Path = ROOT) -> str:
+    """What a gate says where the binary `binary_path` cannot load the checkout's templates
+    (`older_than_tree`): the template it refused with its version, the binary's version and the one
+    `root` pins, and the update (SE#1988)."""
+    name = Path(binary_path).resolve().name if binary_path else ""
+    running = (found[1] if (found := _BINARY_VERSION.search(name)) else "unknown")
+    try:
+        pinned = tomllib.loads((root / "components" / "release.toml").read_text(encoding="utf-8"))["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        pinned = "unknown"
+    refused = "the checkout's templates"
+    if named := _REFUSED_TEMPLATE.search(stderr):
+        refused = f"templates/{named[1]}.md"
+        try:
+            text = (root / "templates" / f"{named[1]}.md").read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if version := _VERSION.search(text):
+            refused += f" {version[1]}"
+    return (f"the se binary {running} cannot load {refused}, which needs the se {pinned} the checkout pins; "
+            f"to update: {PINNED_REMEDY}")
 
 
 def binary(root: Path = ROOT) -> str:
@@ -99,35 +132,42 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
-              ) -> subprocess.CompletedProcess:
-    """`se <words>` as it completed, its stdout and stderr captured, `request`'s JSON on its stdin
-    (none: empty), the binary chosen for the checkout `root`; GoDoorError with the component's reason
-    where it exits with a code `answered` does not name, or no binary answers."""
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
+    """The run of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary chosen for the
+    checkout `root`, built from SE's own `components/` where that binary is older than the call;
+    GoDoorError where no binary answers."""
     data = "" if request is None else json.dumps(request)
+    engine, too_old = binary(root), ""
     try:
-        done = process_door.run([binary(root), *words], input=data,
+        done = process_door.run([engine, *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
+        if done.returncode != 0 and older_than_tree(done.stderr or ""):
+            too_old = older_engine(engine, done.stderr, ROOT)
+        older = done.returncode == 2 or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+    if too_old and not (ROOT / "components" / "go.mod").is_file():
+        raise GoDoorError(f"{too_old}; the gate refuses rather than skip the check: {done.stderr.strip()}")
+    if too_old:
+        print(f"go_door: {too_old}; this gate runs the checkout's own engine (go run) and skips no check",
+              file=sys.stderr)
     if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")
-    asked = " ".join(words[:2])
     if done is None:
-        raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "
+        raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
-    if done.returncode not in answered:
-        raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
     return done
 
 
 def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
          ) -> tuple[int, str]:
-    """The exit code and stdout of `se <words>` (`completed`)."""
-    done = completed(words, request, root=root, answered=answered)
+    """The exit code and stdout of `se <words>` (`completed`); GoDoorError with the component's reason
+    where it exits with a code `answered` does not name, or no binary answers."""
+    done = completed(words, request, root=root)
+    if done.returncode not in answered:
+        raise GoDoorError((done.stderr or done.stdout or f"se {' '.join(words[:2])} failed").strip())
     return done.returncode, done.stdout
 
 

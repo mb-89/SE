@@ -34,7 +34,14 @@ original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:o
 original = ["scripts/work_tickets.py:fleet_branches"]
 
 [ports.queue]
-original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved"]
+original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved",
+            "scripts/work_tickets.py:status_of", "scripts/work_tickets.py:initialize", "scripts/work_tickets.py:initialize_discovery",
+            "scripts/work_tickets.py:append_discovery_evidence", "scripts/work_tickets.py:create_ticket",
+            "scripts/work_tickets.py:move_ticket", "scripts/work_tickets.py:with_evidence",
+            "scripts/work_tickets.py:checklist_and_evidence_errors", "scripts/work_tickets.py:reread_before_hold",
+            "scripts/work_tickets.py:review_note", "scripts/work_tickets.py:remove_worktree",
+            "scripts/work_tickets.py:remove_private_queue", "scripts/work_tickets.py:make_worktree_removable",
+            "scripts/work_tickets.py:primary_checkout_path", "scripts/work_tickets.py:is_link"]
 
 [ports.retro-due]
 original = []
