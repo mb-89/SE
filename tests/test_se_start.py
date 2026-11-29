@@ -1389,3 +1389,25 @@ def test_the_restart_stops_and_starts_each_standing_core_and_hands_it_the_sessio
     lines, failed = se_start.restart_cores(se, project, world)
     assert failed and lines[0].startswith(f"kern: the core of {project.as_posix()} stopped and did not start "
                                           "again: no bus; see ")
+
+
+def test_the_deprecated_status_hands_its_options_to_the_se_binarys_start_status(fake_processes, monkeypatch, capsys,
+                                                                                 tmp_path):
+    """`status` stays one release, marked deprecated (scripts/api_surface.py): it greets through the
+    se binary's `start-status` with the same options, its output and exit code, and names its successor."""
+    binary = str(tmp_path / "se")
+    monkeypatch.setattr(se_start, "se_binary", lambda: binary)
+    calls = []
+
+    def start_status(call):
+        calls.append(call.words)
+        return fake_programs.Answer(0, '{"greeting": 1}\n')
+
+    fake_processes.on("se", start_status)
+    code = se_start.main(["--root", str(tmp_path), "status", "--hook", "--host", "copilot", "--note", "a note",
+                          "--kern-failed", "boom"])
+    out = capsys.readouterr()
+    assert code == 0 and out.out == '{"greeting": 1}\n'
+    assert calls == [[binary, "start-status", "--se", str(se_start.SE_ROOT), "--root", str(tmp_path),
+                      "--kern-failed", "boom", "--hook", "--host", "copilot", "--note", "a note"]]
+    assert out.err.startswith("se_start.py status is deprecated and goes in the next major release; run: ")

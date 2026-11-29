@@ -1687,6 +1687,35 @@ def find_project(given: Path | None) -> Path | None:
         return None
 
 
+def status_argv(args: argparse.Namespace) -> list[str]:
+    """The deprecated `status`'s options as the se binary's `start-status` takes them."""
+    argv = [se_binary(), "start-status", "--se", str(SE_ROOT)]
+    for flag, value in (("--root", args.root), ("--local", args.local), ("--cache", args.cache),
+                        ("--kern-bin", args.kern_bin), ("--kern-failed", args.kern_failed),
+                        ("--kern-off", args.kern_off)):
+        if value:
+            argv += [flag, str(value)]
+    argv += [flag for flag, on in (("--greeting", args.greeting), ("--hook", args.hook),
+                                   ("--offline", args.offline)) if on]
+    if args.host != "claude":
+        argv += ["--host", args.host]
+    for note in args.note:
+        argv += ["--note", note]
+    return argv
+
+
+def deprecated_status(args: argparse.Namespace) -> int:
+    """`status`, deprecated: one line on stderr naming its successor, then the se binary's
+    `start-status` with the same options, its output and exit code this command's."""
+    argv = status_argv(args)
+    print(f"se_start.py status is deprecated and goes in the next major release; run: "
+          f"{argv[0]} start-status --se {SE_ROOT}", file=sys.stderr)
+    result = process_door.run(argv, capture_output=True, text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    return result.returncode
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = se_script.parser(prog="se_start.py", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, help="the project; default: $CLAUDE_PROJECT_DIR or the nearest "
@@ -1694,6 +1723,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local", type=Path, help="machine-local configuration; default: ~/.se/local.toml")
     parser.add_argument("--cache", type=Path, help=f"the update check's cache; default: ${CACHE_ENV} or {CACHE_DEFAULT}")
     commands = parser.add_subparsers(dest="command", required=True)
+    # Deprecated for one release (scripts/api_surface.py: a public command is marked before it
+    # goes): `status` hands its options to the se binary's `start-status`, which writes the greeting.
+    status_parser = commands.add_parser("status", help="Deprecated: run `se start-status --se <se>`, the se "
+                                        "binary's greeting, to which this hands its options; it goes in "
+                                        "the next major release")
+    status_parser.add_argument("--greeting", action="store_true", help="Deprecated: se start-status --greeting")
+    status_parser.add_argument("--hook", action="store_true", help="Deprecated: se start-status --hook")
+    status_parser.add_argument("--host", choices=("claude", "copilot"), default="claude",
+                               help="Deprecated: se start-status --host")
+    status_parser.add_argument("--note", action="append", default=[], help="Deprecated: se start-status --note")
+    status_parser.add_argument("--offline", action="store_true", help="Deprecated: se start-status --offline")
+    status_parser.add_argument("--kern-bin", type=Path, help="Deprecated: se start-status --kern-bin")
+    status_parser.add_argument("--kern-failed", default="", help="Deprecated: se start-status --kern-failed")
+    status_parser.add_argument("--kern-off", default="", help="Deprecated: se start-status --kern-off")
     commands.add_parser("check", help="read every remote now, in parallel, and, where gh is signed in, "
                         "the work landed since the last retro and the fleet check; cache the result")
     commands.add_parser("refresh", help="move every module due within its range, and SE itself, into place")
@@ -1720,6 +1763,8 @@ def run(args: argparse.Namespace, world: World | None) -> int:
     world = world or World()
     root = find_project(args.root)
     cache_path = (args.cache or default_cache()).expanduser()
+    if args.command == "status":
+        return deprecated_status(args)
     if args.command == "boot":
         lines, failed = boot(SE_ROOT, root, args.local, world, args.upgrade)
         print("\n".join(lines))
