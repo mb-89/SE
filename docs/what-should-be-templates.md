@@ -47,7 +47,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   `comment_authors.py`, `component_versions.py`, `decision_rows.py`, `deck.py`, `deck_look.py`,
   `dispatch.py`, `generated.py`, `input_log.py`, `interfaces.py`, `late_push.py`,
   `limit_restart.py`, `metrics.py`, `outside_text.py`, `overhaul.py`, `pr_issues.py`,
-  `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`, `se_component.py`,
+  `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`,
   `se_components.py`, `se_doctor.py`, `se_guidance.py`, `se_new.py`, `se_plugin.py`,
   `se_start.py`, `se_templates.py`, `se_workflows.py`, `session_cost.py`, `story_check.py`,
   `suite_runs.py`, `template_import.py`, `templates.py`, `timeline.py`, `transcript_signals.py`,

@@ -215,10 +215,7 @@
 ]
 "se.py" = [
     "--path",
-    "--root",
-    "add",
     "app",
-    "component",
     "new",
 ]
 "se_components.py" = [

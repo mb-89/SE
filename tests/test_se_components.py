@@ -41,7 +41,7 @@ def test_every_command_is_declared_once_and_the_wiring_places_every_group() -> N
         "retro.py due", "retro.py outcome", "retro.py bless", "overhaul.py new", "overhaul.py read", "overhaul.py deck",
         "overhaul.py file",
         "overhaul.py facts", "overhaul.py check", "overhaul.py coverage", "timeline.py",
-        "deck.py build", "deck.py answers", "se.py new app", "se.py component add",
+        "deck.py build", "deck.py answers", "se.py new app",
         "se_templates.py list", "se_templates.py draft", "se_templates.py check", "se_templates.py fill",
         "se_templates.py gate",
         "se_templates.py check-files", "se_templates.py backstop", "se_guidance.py collect",
@@ -194,8 +194,7 @@ def test_each_group_answers_its_commands_with_the_scripts_code(components, tmp_p
             ("render", "timeline.py", ("--destination", "t.html", "--snapshot", "missing.json"), 2,
              "timeline: cannot read the snapshot"),
             ("render", "deck.py answers", ("missing.json",), 1, "deck: "),
-            ("scaffold", "se.py component add", ("Not A Name", "--root", "."), 1,
-             "se component add: ")):
+            ("scaffold", "se.py new app", ("Not A Name", "--path", "x"), 1, "se new app: ")):
         with pytest.raises(KernError, match=rf"\Aexit code {code}\n") as refused:
             components[component].run(command, cwd, *args)
         assert said in json.loads(str(refused.value).split("\n", 1)[1])["stderr"], command
