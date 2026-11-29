@@ -405,6 +405,41 @@ def se_template(invocation: Invocation) -> Answer:
     return Answer(2, "", f'se template {verb}: the verb is fill or check, not "{verb}"\n')
 
 
+def is_queue_status(invocation: Invocation) -> bool:
+    """A call of the Go ticket queue's status, `se queue status` (components/queue)."""
+    return is_se(invocation) and invocation.words[1:3] == ["queue", "status"]
+
+
+#: The report `se queue status --json` prints for a complete queue in a worktree that may be removed.
+ELIGIBLE = {"initialized": True, "counts": {"todo": 0, "held": 0, "done": 0},
+            "tickets": {"todo": [], "held": [], "done": []}, "notes": [],
+            "note_counts": {"resolved": 0, "unresolved": 0}, "complete": True,
+            "cleanup_eligible": True, "cleanup_reasons": [], "errors": []}
+
+
+#: What it prints for a worktree without a queue.
+UNINITIALIZED = {**ELIGIBLE, "initialized": False, "complete": False, "cleanup_eligible": False,
+                 "cleanup_reasons": [f"Missing or invalid queue directory: {name}" for name in ("done", "held", "notes", "todo")],
+                 "errors": [f"Missing or invalid queue directory: {name}" for name in ("done", "held", "notes", "todo")]}
+
+
+def queue_status(report: dict | None = None) -> Handler:
+    """A handler answering `se queue status --json` with `report`, for a test of what a Python caller
+    does with the queue's report; what the queue reports is its Go tests' (components/queue), so no
+    Python twin computes it.
+    Without `report`, it answers ELIGIBLE where the worktree holds a queue folder and UNINITIALIZED
+    where it holds none: the two reports a landing's close-out stands on."""
+    def answer(invocation: Invocation) -> Answer:
+        assert "--json" in invocation.words, invocation.text()
+        words = invocation.words
+        given = report
+        if given is None:
+            queued = (Path(words[words.index("--worktree") + 1]) / ".se" / "work").is_dir()
+            given = ELIGIBLE if queued else UNINITIALIZED
+        return Answer(0 if given["initialized"] and not given["errors"] else 1, json.dumps(given))
+    return answer
+
+
 @dataclass
 class FakeProcesses:
     """The door's fake for one test: handlers by program name, SE's scripts and hooks in-process."""
@@ -431,6 +466,8 @@ class FakeProcesses:
             return se_review
         if is_se_origin(invocation):
             return se_origin
+        if is_queue_status(invocation):
+            return queue_status()
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return se_recorded
         hook = se_hook(invocation) if self.hooks else None

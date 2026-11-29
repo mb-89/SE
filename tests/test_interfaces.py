@@ -13,14 +13,13 @@ import interfaces
 import templates
 
 ROOT = Path(__file__).resolve().parents[1]
-#: The interface templates with fields, and the messages among them.
-INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker", "rules-page",
-              "skills-page", "sub-agents-page", "retro-due", "retro-part", "retro-doc", "finding-ref",
-              "started-comment", "claim-undone", "review-declined", "limit-restart",
-              "release-trailer", "review-done", "run-closed")
-MESSAGES = ("delivery-notice", "escalation", "generated-marker", "retro-part", "retro-doc",
-            "finding-ref", "started-comment", "claim-undone", "review-declined", "limit-restart",
-            "release-trailer", "review-done", "run-closed")
+#: The interface templates with fields, and the one-line messages among them, from the catalog.
+CATALOG = templates.load(ROOT, tree=True)
+INTERFACES = tuple(sorted(name for name, template in CATALOG.items()
+                          if template.kind == "interface" and template.fields))
+MESSAGES = tuple(name for name in INTERFACES if CATALOG[name].message and "\n" not in CATALOG[name].message)
+#: The snippets, a message of several lines each.
+SNIPPETS = tuple(name for name in INTERFACES if "\n" in CATALOG[name].message)
 
 
 @pytest.fixture(scope="module")
@@ -133,8 +132,11 @@ def test_the_engine_refuses_a_snippet_that_names_a_field_twice_or_a_rows_field_i
 def test_the_delivery_notice_and_the_escalation_keep_the_lines_the_agents_send(catalog):
     assert interfaces.write("delivery-notice", {"pr": "7", "branch": "feat-x"}) == (
         "field report in PR #7 for feat-x")
-    assert interfaces.write("escalation", {"issue": "9", "question": "Which  side\nwins?"}) == (
-        "escalated #9: Which side wins?")
+    assert interfaces.write("escalation", {
+        "issue": "9", "question": "Which  side\nwins?", "options": [{"option": "(a) ours"}, {"option": "(b) theirs"}],
+        "recommendation": "(a): it is newer", "decides": "person"}) == (
+        "escalated #9: Which side wins?\n- (a) ours\n- (b) theirs\nRecommended: (a): it is newer\n"
+        "The person decides; SE brings it to them.")
     assert interfaces.read("delivery-notice", "Delivered: something else") is None
 
 
@@ -319,3 +321,116 @@ def test_the_review_s_end_message_takes_only_the_review_s_verdicts():
             for verdict in review.VERDICTS] == [f"review of PR #5: {verdict}, u" for verdict in review.VERDICTS]
     with pytest.raises(interfaces.InterfaceError, match="se/review-done"):
         interfaces.write("review-done", {"pr": "5", "verdict": "fine", "url": "u"})
+
+
+@pytest.mark.parametrize("name", SNIPPETS)
+def test_a_snippet_s_example_written_through_its_schema_reads_back_alike_in_the_engine(catalog, name):
+    template = catalog[name]
+    values = {**{item.name: [] for item in template.fields if item.kind == "rows"},
+              **dict(template.example["fields"])}
+    text = interfaces.write(name, values)
+    assert text + "\n" == templates.render(template, values)
+    assert interfaces.read(name, text) == values
+    assert interfaces.find(name, f"before\n\n{text}\n\n---\n_a footer_\n") == values
+    assert templates.check(template, templates.parse(template, text)) == []
+
+
+#: The prompt each role's agent file stated before its template (the integrator's worker start, the
+#: work model's Without gh, the catch-up skill's integrator prompt, docs/install.md's reviewer line),
+#: with the repository every template now adds; the retro's and the researcher's stated no lines.
+STATED_PROMPTS = {
+    "worker-prompt": ("Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the "
+                      "project's AGENTS.md).\nWork issue: <issue URL>\nRepository: <repository>\n"
+                      "Branch: <branch>\nIntegrator session to notify at delivery: <integrator session>"),
+    "integrator-prompt": ("Act as the integrator agent defined in <se>/agents/integrator.md (read it first, "
+                          "plus the project's AGENTS.md).\nRepository: <repository>\nMain checkout: <path>\n"
+                          "SE session for escalations: <SE session>"),
+    "reviewer-prompt": ("Act as the reviewer agent defined in <se>/agents/reviewer.md.\n"
+                        "Pull request: <pull request>\nRepository: <repository>\nSE session: <SE session>"),
+    "retro-prompt": ("Act as the retro agent defined in <se>/agents/retro.md (read it first, plus the "
+                     "project's AGENTS.md).\nRun issue: <issue URL>\nRepository: <repository>\n"
+                     "Main checkout: <path>\nSE session: <SE session>"),
+    "researcher-prompt": ("Act as the researcher agent defined in <se>/agents/researcher.md (read it first, "
+                          "plus the project's AGENTS.md).\nQuestion: <question>\nRepository: <repository>\n"
+                          "SE session: <SE session>"),
+}
+PLACEHOLDERS = {"se": "<se>", "issue": "<issue URL>", "pr": "<pull request>", "question": "<question>",
+                "repository": "<repository>", "report_to": None}
+
+
+def test_every_session_prompt_template_is_one_of_the_stated_prompts():
+    assert sorted(STATED_PROMPTS) == sorted(name for name, template in CATALOG.items()
+                                            if templates.SESSION_ACTION in template.actions)
+
+
+@pytest.mark.parametrize("name", STATED_PROMPTS)
+def test_each_prompt_template_s_example_renders_the_prompt_its_agent_file_stated(catalog, name):
+    template = catalog[name]
+    example = dict(template.example["fields"])
+    stated = STATED_PROMPTS[name]
+    marks = {"report_to": "<integrator session>" if name == "worker-prompt" else "<SE session>",
+             "checkout": "<branch>" if name == "worker-prompt" else "<path>"}
+    shown = {**{key: mark for key, mark in PLACEHOLDERS.items() if mark}, **marks,
+             **({"place": "branch"} if name == "worker-prompt" else {})}
+    assert interfaces.write(name, {key: value for key, value in shown.items()
+                                   if key in {item.name for item in template.fields}}) == stated
+    expected = stated
+    for field, mark in shown.items():
+        if field in example and field != "place":
+            expected = expected.replace(mark, str(example[field]), 1)
+    rendered = interfaces.write(name, {**example, "scope": [], "notes": []})
+    assert rendered == expected
+    assert catalog[name].marker_pattern and templates.select(catalog, "session.create", rendered).name == name
+
+
+def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refused_naming_it(catalog):
+    import work_tickets
+
+    values = {key: value for key, value in catalog["worker-prompt"].example["fields"].items()}
+    for missing in ("repository", "report_to"):
+        with pytest.raises(work_tickets.QueueError, match=f"worker-prompt .*refuses: {missing} is required"):
+            work_tickets.message_text("worker-prompt", {key: value for key, value in values.items()
+                                                        if key != missing})
+    filled = work_tickets.message_text("worker-prompt", {key: value for key, value in values.items() if key != "se"})
+    assert filled.startswith(f"Act as the worker agent defined in {work_tickets.SE_ROOT.as_posix()}/agents/worker.md")
+
+
+def test_a_landing_report_filled_without_its_release_kind_is_refused(catalog):
+    values = dict(catalog["landing-report"].example["fields"])
+    del values["kind"]
+    with pytest.raises(interfaces.InterfaceError, match="kind is required"):
+        interfaces.write("landing-report", values)
+    with pytest.raises(interfaces.InterfaceError, match="kind is 'big'; one of patch, minor, major"):
+        interfaces.write("landing-report", {**values, "kind": "big"})
+
+
+def test_a_scope_change_filled_without_the_person_s_quote_is_refused(catalog):
+    values = dict(catalog["scope-change"].example["fields"])
+    for missing in ("quote", "said"):
+        with pytest.raises(interfaces.InterfaceError, match=f"{missing} is required"):
+            interfaces.write("scope-change", {key: value for key, value in values.items() if key != missing})
+
+
+#: The fleet's messages between sessions that report and order (the work model's Session messages).
+FLEET_MESSAGES = ("landing-report", "stop-report", "escalation", "scope-order", "research-done")
+
+
+def test_every_fleet_message_is_a_report_that_leaves_the_person_s_decisions_to_the_person(catalog):
+    for name in FLEET_MESSAGES:
+        template = catalog[name]
+        fields = {item.name: item for item in template.fields}
+        fixed = interfaces.PLACEHOLDER.sub("", template.message)
+        # a report: it names where the work is, an issue, a pull request or a link
+        assert {"issue", "link", "added"} & set(fields), name
+        # it never asks: no fixed text of it is a question, and what it needs names the person's part
+        assert "?" not in fixed, name
+        if "needs" in fields:
+            assert "the person" in fields["needs"].says, name
+    cases = dict(next(item for item in catalog["escalation"].fields if item.name == "decides").cases)
+    assert cases["person"] == "The person decides; SE brings it to them."
+    assert "the person decides" in catalog["research-done"].message
+    order = {item.name: item for item in catalog["scope-order"].fields}
+    # a relay of the person's instruction quotes them with the date; a change says how they review it
+    assert order["quote"].required and order["said"].required and order["review"].required
+    assert "word for word" in order["quote"].says and "field report" in order["review"].says
+    assert 'The person, {said}: "{quote}"' in catalog["scope-order"].message

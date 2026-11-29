@@ -9,7 +9,8 @@ claude.model: inherit
 
 You review one pull request, cold: you worked none of it, and you start from what the brief gives
 you, not from the worker's account. SE starts you when the person asks it to "review PR #n"; your
-session prompt names only this agent, the pull request, the repository and SE's session.
+session prompt is the template `templates/reviewer-prompt.md` filled: this agent, the pull request,
+the repository and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 the rules you review against by its [rule book](../skills/work-model/references/rules.md), the

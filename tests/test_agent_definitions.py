@@ -282,8 +282,10 @@ def test_se_can_dispatch_anywhere_without_writing_integration_branches():
 
 def test_catch_up_starts_integrators_not_workers():
     catch_up = normalized(SKILL)
-    assert "If none runs, start one with the prompt" in catch_up
-    assert "naming the integrator agent, the repository and this SE session" in catch_up
+    assert "If none runs, start one as an independent session" in catch_up
+    assert ("its prompt the template `templates/integrator-prompt.md` filled, as `work_tickets.py message "
+            "write integrator-prompt --fields-json '<fields>'` prints it: the repository, the main checkout "
+            "and this SE session") in catch_up
     assert "Never start workers directly" in catch_up
 
 
@@ -573,14 +575,12 @@ def test_without_gh_spells_out_the_field_report_draft_with_its_worktree():
             "<file>`" in section)
 
 
-def test_without_gh_names_what_the_session_prompt_still_carries_and_nothing_else():
-    section = without_gh_section()
-    assert ("**The session prompt carries only** the agent, the work issue, the branch"
-            in " ".join(section.split()))
-    prompt = section.split("```text", 1)[1].split("```", 1)[0]
-    keys = [line.strip().split(":", 1)[0] for line in prompt.strip().splitlines()]
-    assert keys == ["Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the project's AGENTS.md).",
-                    "Work issue", "Branch", "Integrator session to notify at delivery"]
+def test_without_gh_names_what_the_session_prompt_still_carries_and_its_template():
+    section = " ".join(without_gh_section().split())
+    assert ("**The session prompt carries only** the agent, the work issue, the repository, the branch"
+            in section)
+    assert "the template `templates/worker-prompt.md` filled with `place` `branch`" in section
+    assert "```text" not in without_gh_section()  # the template owns the prompt's lines
 
 
 @pytest.mark.parametrize("role", ("worker", "integrator"))
@@ -623,7 +623,7 @@ def test_the_host_procedure_branches_on_the_tools_the_session_has():
 
 def test_the_host_procedure_uses_the_se_tools_where_present_and_the_scripts_otherwise():
     section = host_procedure()
-    for tool in ("se/status", "se/greeting", "se/tickets", "se/integration", "se/overhaul"):
+    for tool in ("se/status", "se/greeting", "se/queue", "se/integration", "se/overhaul"):
         assert f"`{tool}`" in section, tool
     assert "or the session has no `se` tools, run the same command as its script" in section
     assert "A command no tool offers, every one that writes among them, always runs as its script." in section
@@ -1040,8 +1040,6 @@ SESSION_STARTS = {
     "integrator.md step 7": (AGENTS / "integrator.md", "7. **Start what is unblocked**",
                              "## Escalate and improve"),
     "catch-up step 6": (SKILL, "6. **Dispatch repositories**", "7. **Present decisions**"),
-    "integrator prompt": (SKILL.parent / "references" / "integrator-prompt.md", "# Integrator",
-                          "```text"),
     "Without gh start": (WORK_MODEL, "| `start` | start the worker session", "| `integrate`,"),
     "Copilot session tool": (WORK_MODEL, "- **Starting a session, where the host has a session tool**",
                              "- **Where it has none**"),

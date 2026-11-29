@@ -548,6 +548,41 @@ On main, released as 17.0.0 at the next release.
   sys.path.insert(0, '<se>/scripts'); import retro;
   print(retro.judgment_problems(retro.read_block(open('<draft>').read())))"` prints `[]`.
 
+## SE 23
+
+### A session starts with its role's prompt template
+
+- **Change:** every session SE's roles start takes its prompt from its role's template,
+  `templates/<role>-prompt.md`; the template gate denies a `create_session` call whose prompt is
+  no such template filled, or whose `source_url` names another repository than the prompt's
+  `Repository:` line. The catch-up skill's `references/integrator-prompt.md` is gone.
+- **Steps:** write each prompt with `uv run python <se>/scripts/work_tickets.py message write
+  <role>-prompt --fields-json '<fields>'` and start the session with the text it prints and the
+  repository as its `source_url`; a line added for one session goes in the `notes` field.
+- **Check:** `uv run python <se>/scripts/work_tickets.py message write worker-prompt
+  --fields-json '{}'` refuses, naming `repository is required`.
+
+### An escalation names its options
+
+- **Change:** the escalation message (`templates/escalation.md` 2.0.0) carries the options, the
+  recommendation and who decides; `work_tickets.py escalate` requires `--option` (repeated) and
+  `--recommend`, and takes `--decides person|se`.
+- **Steps:** add one `--option` per option and `--recommend` to each scripted `escalate` call.
+- **Check:** `uv run python <se>/scripts/work_tickets.py escalate --help` lists `--option`,
+  `--recommend` and `--decides`.
+
+### The MCP tool `tickets` is `queue`
+
+- **Change:** the ticket queue's status is the Go component `queue` (components/queue): kern's
+  MCP door serves it as the tool `queue`, its command `queue status`; the tool `tickets` and its
+  command `work_tickets.py status` are gone from the door. `work_tickets.py status` still answers
+  on the command line, through `se queue status`.
+- **Steps:** in each prompt, agent file, permission rule or host configuration of the project that
+  names the tool `tickets` (`se/tickets`, `mcp__se__tickets`), name `queue` (`se/queue`,
+  `mcp__se__queue`) and its command `queue status` instead.
+- **Check:** `git grep -nE "se/tickets|mcp__se__tickets"` prints nothing, and
+  `se queue status --worktree .` prints the queue's report.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

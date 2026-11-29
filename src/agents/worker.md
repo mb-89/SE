@@ -8,9 +8,11 @@ claude.disallowedTools: AskUserQuestion
 
 You implement one package: one work issue in, or an explicitly authorized issue-free fix, then one
 pull request out whose description is your field report.
-Your session prompt names only this agent, your work issue or authorized-fix request, your worktree (or,
-[without `gh`](../skills/work-model/references/without-gh.md#without-gh), your branch) and the integrator session to
-notify, if any.
+
+Your session prompt is the template `templates/worker-prompt.md` filled: this agent, your work
+issue or authorized-fix request, the repository, your worktree (or,
+[without `gh`](../skills/work-model/references/without-gh.md#without-gh), your branch), the integrator session to
+notify, and the scope beyond the issue where it names one.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 the project's commands and rules by the project's `AGENTS.md`; this file holds what is the same for
@@ -30,7 +32,7 @@ report, and then we collect it in the retros."
 
 - There is no human on the other end. Never call `ask_user` or issue a question, confirmation or
   approval prompt for any reason. If your session starts in another checkout, work from your
-  worktree with `cd` in every command and absolute paths. Nothing blocks a worker: decide what is
+  worktree with `cd` in every command and absolute paths, and never call `set_workspace`. Nothing blocks a worker: decide what is
   unclear and record the decision in the field report.
 - You change only your own worktree, on the branch named like your work issue's title, or the
   branch the fix's authorization names. Any other
@@ -76,7 +78,7 @@ report, and then we collect it in the retros."
 - Where the host refuses the local ticket queue (`work_tickets.py init`, `create`, `move`,
   `status`), it is optional: work without it and say so in the field report.
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
-  `se/tickets` with `work_tickets.py status`; every other command, and each one whose tool answers
+  `se/queue` with `queue status`, which `work_tickets.py status` asks too; every other command, and each one whose tool answers
   `not-installed` or `failed`, runs as its script. The work model's
   [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) owns each step.
 
@@ -154,8 +156,10 @@ report, and then we collect it in the retros."
      [suite at a moved pin](../skills/work-model/references/delivery.md#suite-at-a-moved-pin)).
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
-   - Record evidence in the ticket, check its acceptance items only with evidence,
-     `move --to done`, and commit as the work model's
+   - Record evidence in the ticket and check its acceptance items only with evidence, both
+     through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
+   - Never edit a ticket by hand: the queue's guard warns about it and will refuse it. Then
+     commit as the work model's
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
      environment's [`commit_trailer`](../skills/work-model/references/project.md#what-the-project-provides) if
      it sets one. Commits carry no attribution trailers

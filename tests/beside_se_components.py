@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import tomllib
 import sys
 import time
 from pathlib import Path
@@ -30,9 +31,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # A suite beside the suite runs the real programs it holds to their contract (scripts/spawn_guard.py).
 pytestmark = pytest.mark.spawns("contract: the real se binary, built from kern and SE's Go components, serving "
                                 "a checkout, beside the suite")
-GROUPS = ["delivery", "guidance", "templates", "integration", "issues", "overhaul", "render",
-          "retro", "review", "scaffold", "tickets"]  # SE's Python command groups, each placed
-GO = ["clock", "fleet", "github", "origin", "retro-due", "template"]  # the Go components in the se binary (components/README.md)
+# SE's instances as its wiring.toml names them: the Python command groups, each placed by its
+# command, and the Go components in the se binary (components/README.md), which have none.
+INSTANCES = tomllib.loads((ROOT / "wiring.toml").read_text(encoding="utf-8"))["instances"]
+GROUPS = sorted(name for name, instance in INSTANCES.items() if "command" in instance)
+GO = sorted(name for name, instance in INSTANCES.items() if "command" not in instance)
 
 
 def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:

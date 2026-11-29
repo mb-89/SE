@@ -90,6 +90,13 @@ config = { base = "main" }
 [instances.template]
 component = "template"
 
+# The worker's ticket queue in Go (components/queue): its status, which kern's MCP door serves as the
+# tool `queue`, and the door on direct writes to the files a command manages, at `level` warn until
+# no caller writes past the commands, then error (docs/scripts-become-components.md "The rule").
+[instances.queue]
+component = "queue"
+config = { level = "warn" }
+
 [wires]
 "clock.second" = "clock/second"
 "github.second" = "clock/second"

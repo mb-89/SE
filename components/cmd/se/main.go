@@ -11,6 +11,7 @@ import (
 	"kern/v4/cli"
 	"se/components/fleet"
 	"se/components/origin"
+	"se/components/queue"
 	"se/components/template"
 	workqueue "se/components/work-queue"
 	// kern's shared components and SE's own, one blank import each.
@@ -42,6 +43,7 @@ func main() {
 	cli.Add(origin.Verb)
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
+	cli.Add(queue.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

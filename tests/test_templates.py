@@ -134,19 +134,21 @@ ADAPTERS = ("field-report", "landing", "housekeeping", "merge-message", "review"
 #: The documents whose nodes other templates check (docs/templates.md "Nesting"), and the entry.
 NESTING = ("decision", "raid-register", "raid-entry", "requirement", "retro", "overhaul", "standing-questions",
            "overhaul-questions")
-#: The documents a page is built from (deck.build): the retro's and the overhaul's one report, and
-#: the person's page of the work queue.
-DECKS = ("retro-deck", "work-queue")
+#: The documents a page is built from (deck.build): the retro's and the overhaul's one report, the
+#: research report, and the person's page of the work queue.
+DECKS = ("retro-deck", "research-report", "work-queue")
 #: The interface templates with fields: the texts SE's sessions pass to each other.
 INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker",
               "rules-page", "skills-page", "sub-agents-page", "retro-due", "retro-part", "retro-doc",
               "finding-ref", "started-comment", "claim-undone", "review-declined", "limit-restart",
-              "release-trailer", "review-done", "run-closed")
+              "release-trailer", "review-done", "run-closed", "worker-prompt", "integrator-prompt",
+              "reviewer-prompt", "retro-prompt", "researcher-prompt", "landing-report", "stop-report",
+              "scope-order", "scope-change", "planned-split", "re-scope", "reopen", "research-done")
 #: The templates that claim files (`file.write`): the work issue's body file and the handover.
 FILES = ("work-file", "handover")
 #: The code templates (docs/templates.md "Code templates"): adapters whose body is the files their
 #: scaffold writes, each claiming the scripts or modules it shapes.
-CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module")
+CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module", "enum", "enum-entry")
 EVERY = (*ISSUE_TEMPLATES, *ADAPTERS, *NESTING, *DECKS, *INTERFACES, *FILES, *CODE_TEMPLATES)
 
 
@@ -277,13 +279,13 @@ def test_the_marker_names_the_repository_the_template_its_version_and_its_digest
         (ROOT / "templates" / "requirement.md").read_text(encoding="utf-8").encode("utf-8") + b"\0"
     ).hexdigest()
     nested = hashlib.sha256(f"sha256:{digest}\0sha256:{requirement}\0".encode("utf-8")).hexdigest()
-    assert work.marker_line == f"<!-- se:template se/work 1.2.0 sha256:{nested} -->"
+    assert work.marker_line == f"<!-- se:template se/work 1.3.0 sha256:{nested} -->"
     assert templates.render(work, work_fields(catalog)).splitlines()[1] == work.marker_line
     assert templates.TEMPLATE_MARKER_PATTERN.findall(work.marker_line) == ["work"]
     assert templates.TEMPLATE_MARKER_PATTERN.findall("<!-- se:template work -->\n<!-- se:form work -->") == []
     shutil.copytree(ROOT / "templates", tmp_path / "templates")
     own = templates.load(tmp_path, tree=True)["work"]
-    assert own.marker_line == f"<!-- se:template project/work 1.2.0 sha256:{nested} -->"
+    assert own.marker_line == f"<!-- se:template project/work 1.3.0 sha256:{nested} -->"
 
 
 @pytest.mark.distinct("asserts the approach field's rules")
@@ -370,8 +372,9 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
     yaml = pytest.importorskip("yaml")
     notes = sorted((ROOT / "templates").glob("*.md"))
     assert sorted(path.stem for path in notes) == sorted(EVERY)
+    # beside the notes, the term list and the enums' folder (scripts/enums.py), which no loader reads as templates
     assert sorted(path.name for path in (ROOT / "templates").iterdir()) == sorted(
-        [path.name for path in notes] + [templates.TERMS_FILE])
+        [path.name for path in notes] + [templates.TERMS_FILE, "enums"])
     for path in notes:
         text = path.read_text(encoding="utf-8")
         front = text.split("---\n", 2)[1]
@@ -383,7 +386,7 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
 
 def test_a_note_s_skeleton_gives_each_field_its_heading_and_its_instruction(catalog):
     work = catalog["work"]
-    assert (work.version, work.kind, work.tags) == ("1.2.0", "document", ("issue", "work"))
+    assert (work.version, work.kind, work.tags) == ("1.3.0", "document", ("issue", "work"))
     assert catalog["routed"].kind == "block" and catalog["merge-message"].kind == "interface"
     goal = work.field("goal")
     assert goal.heading == "Goal" and goal.says.startswith("What is true once this is done")
@@ -1091,7 +1094,8 @@ def test_list_owned_names_each_glob_a_template_owns_with_its_template(capsys, tm
     assert capsys.readouterr().out == ("**/go.mod: go-module\n.se/components/*/__init__.py: python-component\n"
                                        ".se/handover.md: handover\n.se/issues/*.md: work-file\n"
                                        "go.mod: go-module\n"
-                                       "scripts/*.py: python-module\nscripts/*.py: python-script\n")
+                                       "scripts/*.py: python-module\nscripts/*.py: python-script\n"
+                                       "templates/enums/*/*.md: enum\ntemplates/enums/*/*.md: enum-entry\n")
     write_template(tmp_path, "steps", MINIMAL.format(
         name="steps", extra='applies:\n  actions: ["file.write"]\n  paths: ["book/*/steps/*.md", "a/*.md"]\n'))
     assert templates.main(["list", "--owned", "--templates", str(tmp_path / "templates")]) == 0
@@ -2340,7 +2344,7 @@ def missing_from_readme(readme: str) -> list[str]:
     after = re.search(r"\n#{1,2} ", readme[start + 1:])
     section = " ".join(readme[start:start + 1 + after.start() if after else None].split())
     missing = []
-    for path in sorted((ROOT / "templates").iterdir()):
+    for path in sorted(path for path in (ROOT / "templates").iterdir() if path.is_file()):
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text) if path.suffix == ".toml" else templates.note_data(text, path.name)
         says = " ".join(data["says"].split())
@@ -3657,3 +3661,26 @@ def test_the_correction_pass_reaches_inside_nested_items_as_at_the_top(tmp_path)
     assert [fix.kinds for fix in fixes] == [("whitespace",)]
     rendered = templates.render(spec, {"purpose": "It pumps.", **values})
     assert "1. The pump stops.\n   Acceptance: A test.\n   Source: The brief.\n" in rendered
+
+
+# The work template's Acceptance holds only what the worker checks before delivery (rule
+# `after-merge`, the person of 29 Nov): the integrator checks the merge after every landing.
+
+@pytest.mark.parametrize("item", ["main's `check` is green after the merge.", "Once merged, the docs build passes.",
+                                  "The release workflow tags it after the landing."])
+def test_a_work_issue_whose_acceptance_waits_for_the_merge_is_refused(item):
+    catalog = templates.load(ROOT, tree=True)
+    template = catalog["work"]
+    fields = {**template.example["fields"], "acceptance": [{"done": False, "text": item}]}
+    document = templates.parse(template, templates.render(template, fields), template.example.get("title"))
+    refused = [finding for finding in templates.check(template, document) if finding.severity == templates.REFUSE]
+    assert [finding.rule for finding in refused] == ["after-merge"]
+    assert "only the merge can check" in refused[0].fix and "se-person" in refused[0].fix
+    assert "integrator checks after every landing" in refused[0].why
+
+
+def test_an_acceptance_the_worker_checks_before_delivery_passes_and_the_rule_reads_words_alone():
+    assert templates.after_merge("A test files an issue and reads its title.") == ""
+    assert templates.after_merge("The mainstream example is green.") == ""
+    # code and comments are no prose: a quoted command or a note to the reader says nothing to check
+    assert templates.after_merge("`main is green` <!-- after the merge -->") == ""

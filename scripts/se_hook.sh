@@ -41,7 +41,8 @@
 # own (`templates.py list --owned`), the gate also runs for Claude Code's Write, Edit and MultiEdit of a
 # project file whose path matches one of those globs as a bash pattern, and for the GitHub tools that
 # write files (FILE_TOOLS, GITHUB_FILE_TOOLS: its docstring, The file tools), and denies a write that
-# leaves a claimed file off its template; every other call costs what it did.
+# leaves a claimed file off its template; every other call costs what it did. It also runs for the
+# host's create_session (spawned below), whose prompt is judged against the session-prompt templates.
 #
 # Either host (scripts/hosts.sh, the host table): the payload may be Claude Code's (snake_case) or
 # Copilot's (camelCase); kern and stop-check get it in snake_case. The project is the host's project
@@ -183,6 +184,12 @@ worded() { # <payload> <word's regex>: whether a shell tool's command names the 
   [[ $1 =~ \\\"(command|input|script)\\\"[[:space:]]*:[[:space:]]*\\\"(.*) ]] &&
     [[ ${BASH_REMATCH[2]} =~ $2 ]]
 }
+# The session gate (scripts/se_templates.py's docstring): the host's create_session, of any server,
+# by the last part of its name. Builtins only.
+spawned() { # <payload>
+  [[ $1 =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" ]] || return 1
+  [[ ${BASH_REMATCH[1]} == *__create_session || ${BASH_REMATCH[1]} == */create_session ]]
+}
 shelled() { # <payload>
   [[ $1 == *"gh "* ]] || return 1
   worded "$1" "$GH_WORD"
@@ -254,7 +261,7 @@ Stop | SubagentStop) ;;
   gate_off=false
   case "${SE_TEMPLATES_GATE:-}" in [oO][fF][fF]) gate_off=true ;; esac
   if [ "$event" = PreToolUse ] && { shelled "$payload" || committed "$payload" ||
-    guarded "$payload" "${VC_TOOLS[@]}" || { ! $gate_off && { guarded "$payload" || filed "$payload"; }; }; }; then
+    guarded "$payload" "${VC_TOOLS[@]}" || { ! $gate_off && { guarded "$payload" || filed "$payload" || spawned "$payload"; }; }; }; then
     said="$(gate "$payload")"
     heard=""
     [ -n "$bin" ] && [ -x "$bin" ] && heard="$("$bin" hook "$event" --root "$project" 2>/dev/null <<<"$payload")"

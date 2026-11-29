@@ -55,11 +55,11 @@ jobs:
       - name: The release the folder names
         id: plan
         working-directory: ${{ inputs.directory }}
-        run: go run kern/tools/release plan --dir . --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_OUTPUT"
+        run: go run kern/v4/tools/release plan --dir . --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_OUTPUT"
       - name: Six binaries and SHA256SUMS
         working-directory: ${{ inputs.directory }}
         run: |
-          go run kern/tools/release build --dir . --out "$RUNNER_TEMP/dist"
+          go run kern/v4/tools/release build --dir . --out "$RUNNER_TEMP/dist"
           ls -l "$RUNNER_TEMP/dist"
           cat "$RUNNER_TEMP/dist/SHA256SUMS"
           (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS)

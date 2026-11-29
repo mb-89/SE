@@ -51,8 +51,8 @@ func TestSEsCatalogMakesTheDoorsTools(t *testing.T) {
 			}
 		}
 	}
-	if got := strings.Join(names, " "); got != "status greeting guidance integration overhaul templates tickets github_write templates_write work_queue" || len(tools) < 3 || len(tools) > 10 {
-		t.Fatalf("SE's door offers the tools %q, and wants status, greeting, guidance, integration, overhaul, templates, tickets, github_write, templates_write and work_queue", got)
+	if got := strings.Join(names, " "); got != "status greeting guidance integration overhaul queue templates github_write templates_write work_queue" {
+		t.Fatalf("SE's door offers the tools %q, and wants status, greeting, guidance, integration, overhaul, queue, templates, github_write, templates_write and work_queue", got)
 	}
 }
 

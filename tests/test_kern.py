@@ -262,8 +262,8 @@ def test_the_release_is_reusable_built_on_every_change_and_published_only_from_m
     plan, archives = step(build, "The release the folder names"), step(build, "Six binaries and SHA256SUMS")
     for each in (plan, archives):
         assert each["working-directory"] == "${{ inputs.directory }}", "kern's tool runs from the binary's module"
-    assert plan["run"].startswith('go run kern/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
-    assert 'go run kern/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
+    assert plan["run"].startswith('go run kern/v4/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
+    assert 'go run kern/v4/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
     assert "sha256sum -c SHA256SUMS" in archives["run"]
     assert build["outputs"]["binary"] == "${{ steps.plan.outputs.binary }}", "the artifact and title carry the binary's name"
     publish = release["jobs"]["publish"]
