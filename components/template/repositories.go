@@ -718,3 +718,7 @@ func componentFolder(root, name string) string {
 	}
 	return filepath.Join(root, ".se", "modules", name)
 }
+
+// LocalPaths is the machine's `[paths]` of ~/.se/local.toml, each checkout by its component's
+// name, resolved as se_modules.py `load_local` resolves them.
+func LocalPaths() (map[string]string, error) { return localPaths() }

@@ -3,7 +3,8 @@ moves to the latest release in the same start, and the core starts from the move
 remote that cannot be read starts the session with the SE it has, in one line.
 
 The real bootstrap.sh and se_start.py, their git the door's fake behind a state file
-(`shared_fake_git`); the core is a fake binary that logs its calls.
+(`shared_fake_git`); the se binary is a fake that logs its calls and moves SE as the Go refresh
+does.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -25,19 +27,32 @@ pytestmark = pytest.mark.skipif(BASH is None or shutil.which("uv") is None,
 # among them, components/go.mod), its layout.
 TREE = ("scripts", "se.toml", "se.lock", ".claude-plugin", "agents", "skills", "components/release.toml",
         "components/go.mod", ".gitignore")
+# The se binary: it logs its calls; its `start-refresh` moves the installed SE (`--se`) to v5.0.1
+# as the Go refresh does (components/start, tested there), through the git door, and fails open
+# where origin cannot be read.
 FAKE_SE = """#!/bin/sh
+if [ "$1" = start-refresh ]; then
+  cd "$3" || exit 1
+  if ! "@PYTHON@" scripts/git_door.py fetch --quiet origin refs/tags/v5.0.1:refs/tags/v5.0.1 >/dev/null 2>&1; then
+    echo "SE: no refresh at start, this session starts with SE 5.0.0: cannot reach $("@PYTHON@" scripts/git_door.py remote get-url origin)"
+    exit 1
+  fi
+  "@PYTHON@" scripts/git_door.py -c advice.detachedHead=false checkout --quiet --detach v5.0.1 || exit 1
+  echo "SE: 5.0.0 -> 5.0.1, refreshed at this start ($(pwd))"
+  exit 0
+fi
 input=""
 [ "$1" = hook ] && input=" <<$(cat)"
 name="${0##*/}"
 echo "${name%.exe} $*$input" >> "$HOME/calls"
 exit 0
-"""
+""".replace("@PYTHON@", sh(Path(sys.executable)))
 START = '{"session_id":"s1","hook_event_name":"SessionStart"}'
-# The refresh is bootstrap.sh's: it runs the real se_start.py start-refresh through uv and, where SE
-# moved, runs itself again from the moved tree, whose pins the core starts from. That re-run is
-# shell, so these run the hook as a process; se_start.py's own refresh is tested in-process
-# (tests/test_se_start.py).
-REFRESH = pytest.mark.spawns("shell: scripts/bootstrap.sh runs se_start.py start-refresh through uv and "
+# The refresh is bootstrap.sh's: it runs the se binary's start-refresh and, where SE moved, runs
+# itself again from the moved tree, whose pins the core starts from. That re-run is shell, so
+# these run the hook as a process; the binary's own refresh is tested in Go
+# (components/start/refresh_test.go).
+REFRESH = pytest.mark.spawns("shell: scripts/bootstrap.sh runs the se binary's start-refresh and "
                              "re-runs itself from the moved tree, run only as a process")
 
 

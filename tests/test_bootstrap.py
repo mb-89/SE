@@ -53,14 +53,8 @@ KERN_PLACE = pytest.mark.spawns("shell: scripts/bootstrap.sh's kern_place reads 
 
 # A fake uv: `python find` fails until `python install` ran; the core switch's read
 # (se_modules.py hooks-core) runs the real script with this interpreter; SE's start prints a greeting unless
-# `status-fails` exists; its refresh at start (tests/test_start_refresh.py) moves SE where
-# `refresh-moves` exists, else has nothing to move, and is logged apart; every other call is logged.
+# `status-fails` exists; every other call is logged.
 FAKE_UV = """#!/bin/sh
-case "$*" in *"se_start.py "*" start-refresh"*)
-  echo refresh >> "$HOME/refreshes"
-  [ -f "$HOME/refresh-moves" ] || exit 1
-  echo "SE: 1.0.0 -> 1.0.1, refreshed at this start"; exit 0 ;;
-esac
 echo "uv $*" >> "$HOME/calls"
 case "$*" in *"se_modules.py --local "*" hooks-core"*) shift 5; exec "@PYTHON@" "$@" ;; esac
 case "$*" in *se_start.py*) [ -f "$HOME/status-fails" ] && exit 1; echo '{"greeting": 1}'; exit 0 ;; esac
@@ -383,6 +377,19 @@ def test_a_start_that_moved_se_runs_once_more_carrying_what_it_said(machine):
 
 
 @HOOK_STEPS
+def test_a_refresh_whose_binary_cannot_be_placed_starts_with_the_se_in_place_in_one_line(machine):
+    """The se binary moves SE at start (components/start): where it cannot be placed, the refresh
+    fails open, naming why, and the start goes on."""
+    home, project, base = machine
+    unplaced(home, project)
+    result = run(home, fake_bin(base), project, "--hook", stdin=START)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (home / "refreshes").exists()
+    assert (f"--note SE: no refresh at start: the se binary {sh(kern_bin(home))} is not in place: no {NAME} "
+            f"{APP_VERSION} release at {APP_BASE}, and no go to build it from {sh(ROOT)}/{BUILD_DIR}") in greeting_call(home)
+
+
+@HOOK_STEPS
 def test_the_hook_falls_back_to_plain_lines_when_the_greeting_cannot_run(machine):
     home, project, base = machine
     path = fake_bin(base)
@@ -405,9 +412,15 @@ ASSET = f"{NAME}-{APP_VERSION}-{PLATFORM}.{'zip' if WINDOWS else 'tar.gz'}"
 # `start-hooks`, the start's hooks step (components/start), is logged as `hooks <its arguments>`
 # and says nothing, as where the hooks are in place; its `start-components`, the components step,
 # is logged as `components <its arguments>`, prints `components-say` where it exists and stops the
-# start where `components-stop` does.
+# start where `components-stop` does; its `start-refresh`, the refresh at start, is logged apart
+# and moves SE where `refresh-moves` exists, else has nothing to move.
 FAKE_KERN = """#!/bin/sh
 case "$1" in start-hooks) echo "hooks $*" >> "$HOME/calls"; exit 0 ;; esac
+case "$1" in start-refresh)
+  echo refresh >> "$HOME/refreshes"
+  [ -f "$HOME/refresh-moves" ] || exit 1
+  echo "SE: 1.0.0 -> 1.0.1, refreshed at this start"; exit 0 ;;
+esac
 case "$1" in start-components)
   echo "components $*" >> "$HOME/calls"
   [ -f "$HOME/components-say" ] && cat "$HOME/components-say"
@@ -431,10 +444,12 @@ def greeting_call(home: Path) -> str:
     return start
 
 
-def settled(home: Path) -> list[str]:
-    """The calls once the background half of kern's first start has ended: its bash rings the
-    test's bell as it exits (BASH_RINGS)."""
-    BELLS[home].wait(lambda heard: any(line.startswith("background --kern-") for line in heard))
+def settled(home: Path, mode: str = "--kern-") -> list[str]:
+    """The calls once the background half of kern's first start has ended, the first whose mode
+    starts with `mode`: its bash rings the test's bell as it exits (BASH_RINGS). A hook start whose
+    binary is not in place can run two: the placement before the refresh (`--kern-place`) and,
+    where that outlasts the wait, the kern step's own fetch that starts the core."""
+    BELLS[home].wait(lambda heard: any(line.startswith(f"background {mode}") for line in heard))
     return calls(home)
 
 
@@ -835,7 +850,7 @@ def test_a_fetch_that_outlasts_the_wait_goes_on_and_the_start_names_kern_failed(
         f"--kern-failed fetching the {NAME} {APP_VERSION} release for {PLATFORM} took longer than 0 s and goes on "
         f"in the background; start the session again once {sh(kern_bin(home))} is in place")
     (home / "go-on").touch()
-    assert f"kern start --root {sh(project)} --home {SE_ROOT}" in settled(home), "the fetch went on"
+    assert f"kern start --root {sh(project)} --home {SE_ROOT}" in settled(home, "--kern-fetch"), "the fetch went on"
 
 
 @KERN_STEP

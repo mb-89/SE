@@ -5,10 +5,9 @@
 `status` answers from what is on disk and the cached update check, never from the network, and
 starts the check in the background when the cache is stale; `check` runs that check, and where gh
 is signed in also counts the work landed since the last retro and runs the fleet check; `refresh`
-moves every module that is due within its range, and SE itself, into place; `start-refresh` moves
-an installed SE that is a git checkout to its latest release at the session's start. The hooks
-step (`start-hooks`, `stopped-hooks`) and the components step (`start-components`) are the `se`
-binary's, ported to Go (components/start). What each command does and where SE runs it is docs/start.md "Start and refresh".
+moves every module that is due within its range, and SE itself, into place. The refresh at the
+session's start (`start-refresh`), the hooks step (`start-hooks`, `stopped-hooks`) and the
+components step (`start-components`) are the `se` binary's, ported to Go (components/start). What each command does and where SE runs it is docs/start.md "Start and refresh".
 """
 
 from __future__ import annotations
@@ -43,7 +42,6 @@ PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 CLOUD_ENV = "CLAUDE_CODE_REMOTE"  # "true" in a Claude Code cloud session
 CLOUD_PLUGINS = "docs/install.md \"Claude Code cloud\""
 CHECK_REMEDY = "run it by hand to see the cause: uv run python {se}/scripts/se_start.py check"
-START_TIMEOUT = 15  # seconds each network read of the refresh at start may take
 COMPONENTS_TIMEOUT = 60  # seconds the project's component listing may take
 COMPONENTS_HEADER = ("component", "kind", "installed", "newest", "repository")
 
@@ -1503,43 +1501,15 @@ def refresh(se_root: Path, root: Path | None, local_config: Path | None, cache_p
 
 def _development(se_root: Path) -> bool:
     """A checkout someone works in: local changes, a branch other than main, or commits that no
-    remote branch and no tag holds. A clone a refresh moved to a tag is none of these."""
+    remote branch and no tag holds. A clone a refresh moved to a tag is none of these. The boot's
+    reading, the same as the se binary's at start (components/start `Development`) until the boot
+    is ported to it."""
     if se_modules.is_dirty(se_root):
         return True
     if _git(se_root, "rev-parse", "--abbrev-ref", "HEAD") not in ("HEAD", se_modules.TRACKED_BRANCH):
         return True
     own = git_door.run("rev-list", "--count", "HEAD", "--not", "--remotes", "--tags", root=se_root)
     return own.returncode != 0 or own.stdout.strip() != "0"
-
-
-def start_refresh(se_root: Path, root: Path | None, local_config: Path | None,
-                  remote: Callable[[str], list[Version]] | None = None) -> tuple[str, bool]:
-    """At the session's start: move an installed SE that is a git checkout (the cloud's setup-script
-    clone) to the latest release of its major, in one read of its tags and one fetch, so this start
-    runs the moved tree. The line to show, and whether it moved; it fails open, every failure a
-    line saying the session starts with the SE it has. Leaves alone what the start cannot move in
-    place: a development checkout, the session's own working tree, a local path, a plugin Claude
-    Code installed (refresh updates it; it loads at the next start)."""
-    version = se_modules.parse_version(_project(se_root).get("version"))
-    stays = f"this session starts with SE {_v(version)}"
-    try:
-        local = se_modules.load_local(local_config or se_modules.default_local_config())
-        item = _se_item(se_root, version, local)
-        if (item.kind != "se" or item.url is None or version is None or not (se_root / ".git").exists()
-                or (root is not None and root.resolve() == se_root.resolve()) or _development(se_root)):
-            return "", False
-        versions = (remote or (lambda url: git_tags(url, timeout=START_TIMEOUT)))(item.url)
-    except (RemoteError, ModuleError, OSError, subprocess.SubprocessError) as error:
-        return f"SE: no refresh at start, {stays}: {error}", False
-    bounds = item.bounds()
-    due = max((v for v in versions if se_modules.matches(v, bounds) and v > version), default=None)
-    if due is None:
-        return "", False
-    try:
-        refresh_se(se_root, root, due, timeout=START_TIMEOUT)
-    except (RefreshError, ModuleError, OSError, subprocess.SubprocessError) as error:
-        return f"SE: no refresh at start to {_v(due)}, {stays}: {error}", False
-    return f"SE: {_v(version)} -> {_v(due)}, refreshed at this start ({se_root.as_posix()})", True
 
 
 # The boot (docs/boot.md "The boot"): the checkout current, then every dependency with its pinned, locked and
@@ -2163,8 +2133,6 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("update", help="the update the start report names (/se:update): the checkout "
                         "current, SE to its newest release across a major too, every pin and lock to the "
                         "newest release, then the upgrade guide's sections between the versions")
-    commands.add_parser("start-refresh", help="bootstrap.sh at the session's start: move an installed SE that "
-                        "is a git checkout to its latest release; exit code 0 where it moved")
     return parser
 
 
@@ -2179,14 +2147,6 @@ def run(args: argparse.Namespace, world: World | None) -> int:
     world = world or World()
     root = find_project(args.root)
     cache_path = (args.cache or default_cache()).expanduser()
-    if args.command == "start-refresh":
-        try:
-            line, moved = start_refresh(SE_ROOT, root, args.local)
-        except Exception as error:  # noqa: BLE001 - the start fails open, whatever went wrong
-            line, moved = f"SE: no refresh at start, it failed: {type(error).__name__}: {error}", False
-        if line:
-            print(line)
-        return 0 if moved else 1
     if args.command == "boot":
         lines, failed = boot(SE_ROOT, root, args.local, world, args.upgrade)
         print("\n".join(lines))
