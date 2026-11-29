@@ -217,11 +217,11 @@
 "se.py" = [
     "--kind",
     "--path",
-    "--root",
+    "--root (deprecated)",
     "--says",
-    "add",
+    "add (deprecated)",
     "app",
-    "component",
+    "component (deprecated)",
     "new",
     "repo",
 ]

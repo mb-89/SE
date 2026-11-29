@@ -107,6 +107,7 @@ type repos struct {
 	upstream, lib             *simRepo
 	programs                  *mover
 	env                       map[string]string
+	frozen                    int // the finder's `sync --frozen` runs
 }
 
 func newRepos(t *testing.T) *repos {

@@ -687,6 +687,15 @@ On main, released as 17.0.0 at the next release.
   "says": "<line>"}' | se template scaffold --root <project>`.
 - **Check:** `git grep -n "templates.py scaffold"` prints nothing.
 
+### An ad hoc component is scaffolded by `se component add`
+
+- **Change:** the se binary's `se component add <name> [--root <checkout>] [--se <se>]` scaffolds an
+  ad hoc component ([docs/applications.md "Ad hoc components"](applications.md#ad-hoc-components)).
+  `se.py component add` is deprecated: it forwards to it and goes with the next major release.
+- **Steps:** replace each `uv run python <se>/scripts/se.py component add <name>` the project's
+  scripts, notes or prompts run with `se component add <name> --se <se>`.
+- **Check:** `git grep -n "se.py component add"` prints nothing.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

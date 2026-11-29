@@ -201,8 +201,7 @@ def test_each_group_answers_its_commands_with_the_scripts_code(components, tmp_p
             ("render", "timeline.py", ("--destination", "t.html", "--snapshot", "missing.json"), 2,
              "timeline: cannot read the snapshot"),
             ("render", "deck.py answers", ("missing.json",), 1, "deck: "),
-            ("scaffold", "se.py component add", ("Not A Name", "--root", "."), 1,
-             "se component add: ")):
+            ("scaffold", "se.py new app", ("Not A Name", "--path", "x"), 1, "se new app: ")):
         with pytest.raises(KernError, match=rf"\Aexit code {code}\n") as refused:
             components[component].run(command, cwd, *args)
         assert said in json.loads(str(refused.value).split("\n", 1)[1])["stderr"], command
