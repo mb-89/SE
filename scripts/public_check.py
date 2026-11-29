@@ -546,6 +546,37 @@ def find(text: str, patterns: Iterable[Pattern]) -> list[tuple[int, int, str]]:
     return [(line, column, label) for line, column, label, _ in matches(text, patterns)]
 
 
+#: The rule a finding of a private term in a templated text names (templates' rule `private`).
+PRIVATE_RULE = "private"
+
+
+def private_findings(title: str, body: str, root: Path, spans: list[dict] | None = None) -> list[dict]:
+    """A refused finding for every term of the lists this check reads (its public list and the
+    local list of `root` where it holds one) in a templated text's `title` or `body`, each a finding
+    as the template engine answers one (`field`, `rule`, `severity`, `fix`): it names the field
+    (the body's section that holds the line, by the engine's parse `spans`) and the list's label,
+    never the term. A local list that does not load is a SetupError naming only its line."""
+    local = load_local(root)
+    lists = [("public", pattern) for pattern in GENERIC_PATTERNS
+             if local is None or pattern.label not in local.off]
+    lists += [("local", pattern) for pattern in (local.terms if local is not None else [])]
+    found: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for where, text in (("title", title), ("body", body)):
+        for line, _, label in find(text, [pattern for _, pattern in lists]):
+            kind = next(name for name, pattern in lists if pattern.label == label)
+            field = where if where == "title" or spans is None else next(
+                (span["field"] for span in spans if span["first"] <= line < span["first"] + span["lines"]), "body")
+            if (field, label) in seen:
+                continue
+            seen.add((field, label))
+            named = (f"the local list ({LOCAL_FILE} line {label.split(':', 1)[-1]})" if kind == "local"
+                     else f"the public list ({label})")
+            found.append({"field": field, "rule": PRIVATE_RULE, "severity": "refuse",
+                          "fix": f"holds a term of {named}: stop and ask the owner before anything is filed"})
+    return found
+
+
 def matches(text: str, patterns: Iterable[Pattern]) -> list[tuple[int, int, str, str]]:
     """Return sorted (line, column, label, matched text) for every accepted match, one per place
     and label."""

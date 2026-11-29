@@ -726,7 +726,7 @@ def template_engine_findings(root: Path) -> list[str]:
                 continue
             for line in template_engine_lines(path):
                 found.append(f"{name}:{line}: imports the Python template engine; ask the Go engine through "
-                             "scripts/template_door.py (fill, check)")
+                             "scripts/template_door.py")
     return found
 
 

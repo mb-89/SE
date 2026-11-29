@@ -65,6 +65,7 @@ sys.meta_path.insert(0, SNAPSHOT)
 import git_door
 import checkout_lock
 import go_door
+import template_door
 import process_door
 import shell_door
 import se_home
@@ -2477,12 +2478,23 @@ QUESTIONS_PLACEHOLDER = "<!-- se:standing-questions -->"
 QUESTIONS_SECTION = "Retro"
 
 
-def standing_questions(at: str | None = None):
-    """The standing questions, SE's block template STANDING_QUESTIONS (templates.py `own`); with
-    `at`, as they stood at that commit of the se checkout (`frozen_at`), else as they stand now."""
-    templates = sibling("templates")
-    found = templates.own_at(STANDING_QUESTIONS, at) if at else None
-    return found if found is not None else templates.own(STANDING_QUESTIONS)
+def standing_questions(at: str | None = None) -> dict:
+    """Where the Go engine reads the standing questions, SE's block template STANDING_QUESTIONS, as
+    `template_door`'s `where`: with `at`, SE's checkout as it stood at that commit (`frozen_at`)
+    where it holds the block there, else its working tree, as they stand now."""
+    if at:
+        where = {"root": template_door.ROOT, "at": at}
+        try:
+            template_door.show(STANDING_QUESTIONS, **where)
+            return where
+        except template_door.TemplateDoorError:
+            pass
+    return template_door.OWN
+
+
+def standing_fields(at: str | None = None) -> list[dict]:
+    """The standing questions' fields, as the Go engine describes them (template_door.show)."""
+    return template_door.show(STANDING_QUESTIONS, **standing_questions(at))["fields"]
 
 
 def frozen_at(body: str) -> str | None:
@@ -2520,7 +2532,7 @@ def field_report_template(at: str | None = None) -> str:
                 encoding="utf-8")
         except OSError as error:
             raise QueueError(f"Field-report template not found: {FIELD_REPORT_TEMPLATE_NAME}: {error}") from error
-    questions = sibling("templates").sections(standing_questions(at), 3).rstrip("\n")
+    questions = template_door.show(STANDING_QUESTIONS, level=3, **standing_questions(at))["sections"].rstrip("\n")
     return text.replace(QUESTIONS_PLACEHOLDER, questions, 1)
 
 
@@ -2530,13 +2542,11 @@ def question_problems(lines: list[str] | None, at: str | None = None) -> list[st
     structure check names."""
     if lines is None:
         return []
-    templates = sibling("templates")
-    block = standing_questions(at)
-    return [f'section "## {QUESTIONS_SECTION}": {finding.fix.replace("`## ", "`### ")} (one '
-            f'"### <question>" per standing question, {block.path or STANDING_QUESTIONS}; '
+    found = template_door.check("\n".join(lines), template=STANDING_QUESTIONS, **standing_questions(at))
+    return [f'section "## {QUESTIONS_SECTION}": {finding["fix"].replace("`## ", "`### ")} (one '
+            f'"### <question>" per standing question, templates/{STANDING_QUESTIONS}.md; '
             '"None" answers one that does not apply)'
-            for finding in templates.check(block, templates.parse(block, "\n".join(lines)))
-            if finding.severity == templates.REFUSE]
+            for finding in template_door.refusals(found)]
 
 
 def report_in(text: str, where: str) -> str:

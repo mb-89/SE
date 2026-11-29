@@ -4,12 +4,13 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 `components/ports.toml` names each port and the Python originals it retires).
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
-stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/template_door.py),
+stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
 `queue_status`, a command line whose answer is its stdout and exit code). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
-PATH. Where that binary is older than the verb, or there is none, the door builds the binary from
-SE's own `components/` with `go run`, so a caller never falls back to a Python original. So it does
+PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
+verb, or no such lead of it), or there is none, the door builds the binary from SE's own
+`components/` with `go run`, so a caller never falls back to a Python original. So it does
 where the binary is older than the checkout's templates: it refuses to load them over an action, a
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
@@ -41,11 +42,6 @@ def clock() -> datetime:
     it (tests/conftest.py `go_clock`), so the request a test sends is one the component's recording
     holds (tests/go_answers.py)."""
     return datetime.now(timezone.utc)
-
-
-def no_verb(verb: str) -> str:
-    """What a binary older than `verb` answers on stderr (kern's cli), with exit code 2."""
-    return f'no command "{verb}"'
 
 
 #: What a binary older than the checkout's templates answers when it cannot load them: an action, a
@@ -110,8 +106,8 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
     try:
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
-        older = ((done.returncode == 2 and no_verb(words[0]) in (done.stderr or ""))
-                 or (done.returncode != 0 and older_than_tree(done.stderr or "")))
+        # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
+        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():

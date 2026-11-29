@@ -57,7 +57,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
-| `scripts/code_templates.py` | a code template's files | the scaffold | Go `template`: code templates |
 | `scripts/cold_run.py` | a filled `docs/copilot-cold-run.toml` | a few lines | ad hoc: the cold run's reader, run by hand |
 | `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |

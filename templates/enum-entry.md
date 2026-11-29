@@ -1,9 +1,9 @@
 ---
 # One value of an enum, its own note beside the enum's note in `templates/enums/<enum>/`: it links
 # its enum and carries the enum's property with its own name, so the enum's query lists it and
-# Obsidian suggests it wherever the property is filled. `templates.py scaffold enum-entry --path
-# templates/enums/<enum>/<value>.md --says <line>` writes one; scripts/enums.py checks it.
-# scripts/code_templates.py's docstring owns this note's format.
+# Obsidian suggests it wherever the property is filled. `se template scaffold` (enum-entry, its
+# path templates/enums/<enum>/<value>.md) writes one; scripts/enums.py checks it.
+# components/template/scaffold.go owns this note's format.
 name: enum-entry
 version: 1.0.0
 kind: code

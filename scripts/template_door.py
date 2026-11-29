@@ -1,6 +1,6 @@
 # se:template se/python-module 1.0.0
 """The one door to SE's template engine, the Go one (`components/template`): a Python script asks it
-`fill` or `check` here and keeps no engine of its own (work issue "go-template-engine-only").
+`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers`, `scaffold` or `front` here and keeps no engine of its own (work issue "go-template-engine-only").
 
 Each call runs `se template <verb>` (`components/template/cli.go`) through SE's door to its Go
 components, scripts/go_door.py, which owns which binary runs; the request's JSON and the answer's
@@ -11,37 +11,56 @@ Tests answer it through the process door's fake (`tests/fake_processes.py` `se_t
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import go_door
 
 ROOT = go_door.ROOT
+#: The severity of a finding that refuses.
+REFUSE = "refuse"
+#: The lines the engine writes into a document (components/template, load.go and inputs.go): the
+#: fleet marker, a template's marker line, and the record of its inputs.
+FLEET_MARKER = "<!-- se:fleet -->"
+TEMPLATE_MARKER_PATTERN = re.compile(r"^[ \t]*<!-- se:template [\w.-]+(?:/[\w.-]+)*/([\w-]+) [\w.+-]+ "
+                                     r"sha256:[0-9a-f]+ -->[ \t]*$", re.MULTILINE)
+INPUTS_PATTERN = re.compile(r"^(?:<!-- se:inputs |se_inputs_)([\w-]+)(?: |: )(\{[^\n]*\})(?: -->)?\r?$(?:\n)?",
+                            re.MULTILINE)
+
+
+#: Where SE's commands read SE's own templates: the se checkout they run from, its working tree
+#: (templates.py `own`); pass as `**OWN`.
+OWN = {"root": ROOT, "tree": True}
 
 
 class TemplateDoorError(go_door.GoDoorError):
     """The engine refused the request or could not answer it: its reason, as it said it."""
 
 
-def ask(verb: str, request: dict, *, root: Path = ROOT) -> dict:
-    """The engine's answer to `verb` (fill or check) of `request`, for the templates of the checkout
-    `root`; TemplateDoorError with the engine's reason where it refuses or fails."""
+def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None) -> dict:
+    """The engine's answer to `verb` (fill, check, parse, render, show, stamp, answers, scaffold or front) of
+    `request`, for the templates of the checkout `root`: by default its own as origin's integration
+    branch holds them, with `tree` as its working tree holds them (SE's commands read SE's own so,
+    the templates of the se checkout they run from), with `at` as they stood at that commit;
+    TemplateDoorError with the engine's reason where it refuses or fails."""
+    words = ["template", verb, "--root", str(root), *(["--tree"] if tree else []), *(["--at", at] if at else [])]
     try:
-        return go_door.ask(["template", verb, "--root", str(root)], request, root=root)
+        return go_door.ask(words, request, root=root)
     except go_door.GoDoorError as error:
         raise TemplateDoorError(str(error)) from None
 
 
-def fill(template: str, fields: dict, raw: str = "", *, title: str | None = None, root: Path = ROOT) -> str:
+def fill(template: str, fields: dict, raw: str = "", *, title: str | None = None, **where) -> str:
     """The document the engine fills `template` with from `fields`, checked against the raw input
     `raw`; TemplateDoorError naming every finding where it refuses, and nothing made."""
     request: dict = {"template": template, "fields": fields, "raw": raw}
     if title is not None:
         request["title"] = title
-    return ask("fill", request, root=root)["document"]
+    return ask("fill", request, **where)["document"]
 
 
 def check(body: str, *, template: str = "", action: str = "", title: str | None = None,
-          labels: list[str] | None = None, root: Path = ROOT) -> dict:
+          labels: list[str] | None = None, nested: list[str] | None = None, **where) -> dict:
     """The engine's check of `body` against `template`, or the one it selects for `action`: the
     template it checked against, whether something refuses, and every finding."""
     request: dict = {"template": template, "action": action, "body": body}
@@ -49,4 +68,130 @@ def check(body: str, *, template: str = "", action: str = "", title: str | None 
         request["title"] = title
     if labels:
         request["labels"] = labels
-    return ask("check", request, root=root)
+    if nested:
+        request["nested"] = nested
+    return ask("check", request, **where)
+
+
+def refusals(answer: dict) -> list[dict]:
+    """The findings of a check's `answer` that refuse."""
+    return [finding for finding in answer["findings"] if finding["severity"] == REFUSE]
+
+
+def _addressed(template: str, nested: list[str] | None, inputs: str = "") -> dict:
+    """A request's address: `template`, read with the inputs the body `inputs` records where given,
+    then the nested template its fields `nested` lead to."""
+    return {"template": template, **({"inputs": inputs} if inputs else {}),
+            **({"nested": list(nested)} if nested else {})}
+
+
+def parsed(template: str, body: str, *, title: str | None = None, nested: list[str] | None = None,
+           **where) -> dict:
+    """The engine's reading of `body` (and `title`) with `template`, or with the nested template its
+    fields `nested` lead to: its `fields` by name and its sections by line (`spans`, each `field`,
+    `first` and `lines`)."""
+    request = {**_addressed(template, nested), "body": body}
+    if title is not None:
+        request["title"] = title
+    return ask("parse", request, **where)
+
+
+def parse(template: str, body: str, *, title: str | None = None, nested: list[str] | None = None,
+           **where) -> dict:
+    """The fields the engine reads from `body` (and `title`) with `template`, or with the nested
+    template its fields `nested` lead to, by name."""
+    return parsed(template, body, title=title, nested=nested, **where)["fields"]
+
+
+def stamp(template: str, body: str, *, nested: list[str] | None = None, **where) -> str:
+    """`body` recording that it derives from `template`: its marker line and its inputs where the
+    engine writes them, every other byte kept."""
+    return ask("stamp", {**_addressed(template, nested), "body": body}, **where)["document"]
+
+
+def answers(template: str, body: str, *, nested: list[str] | None = None, **where) -> dict:
+    """The fields of `body`, a document of a fielded template such as the standing questions, each
+    answered one as its text without comments; a field left out, empty or `None` is not in it."""
+    return ask("answers", {**_addressed(template, nested), "body": body}, **where)["fields"]
+
+
+def private_findings(template: str, title: str, body: str, lists: Path, **where) -> list[dict]:
+    """The public check's refused findings of a private term in `title` or `body`, a text of
+    `template`, each naming the field that holds it (scripts/public_check.py `private_findings`), by
+    the lists of the checkout `lists`; `where` names the catalog `template` is read from (`ask`)."""
+    import public_check
+
+    spans = parsed(template, body, title=title or None, **where).get("spans") or []
+    return public_check.private_findings(title, body, lists, spans)
+
+
+def render(template: str, fields: dict, *, nested: list[str] | None = None, inputs: str = "", **where) -> str:
+    """The document `fields` fill in `template` (or its nested template), unchecked; with `inputs`,
+    written with the inputs that body records (the template it was started from)."""
+    request = {**_addressed(template, nested, inputs), "fields": fields}
+    return ask("render", request, **where)["document"]
+
+
+def marked_version(template: str, body: str) -> str:
+    """The version the template marker naming `template` in `body` records, else ""."""
+    for match in TEMPLATE_MARKER_PATTERN.finditer(body):
+        if match[1] == template:
+            return match[0].split()[3]
+    return ""
+
+
+def records_inputs(template: str, body: str) -> bool:
+    """Whether `body` records the inputs of `template` it was started with."""
+    return any(match[1] == template for match in INPUTS_PATTERN.finditer(body))
+
+
+def show(template: str, *, nested: list[str] | None = None, level: int = 2, inputs: str = "", **where) -> dict:
+    """The engine's description of `template` (or its nested template): its name, version, marker,
+    says, actions, fields (with `inputs`, as the inputs that body records; each `name`, `kind`, `heading`, `says`, `required`, `none_ok`, `in_body`, `nested`)
+    its `sections` as a document nests them at `level`, and its `example`."""
+    return ask("show", {**_addressed(template, nested, inputs), "level": level}, **where)
+
+
+def field(shown: dict, name: str) -> dict:
+    """The field `name` of a `show` answer."""
+    for item in shown["fields"]:
+        if item["name"] == name:
+            return item
+    raise TemplateDoorError(f"templates: {shown['template']} has no field {name}")
+
+
+def scaffolded(template: str, path: str, says: str, *, name: str | None = None, **where) -> dict[str, str]:
+    """The files the code template `template` scaffolds at `path` (relative, `/`-separated),
+    opening with the line `says`, by path, each checked against the template that claims it: the
+    engine's dry run of `se template scaffold`, which writes nothing."""
+    request = {"template": template, "path": path, "says": says, "dry_run": True, **({"name": name} if name else {})}
+    return ask("scaffold", request, **where)["texts"]
+
+
+def scaffold(template: str, path: str, says: str, *, into: Path, name: str | None = None, **where) -> list[Path]:
+    """Write the files the code template `template` scaffolds at `path`, relative to the folder
+    `into`, opening with the line `says` (the engine's `se template scaffold`, its dry run: the
+    engine fills and checks the files against the templates that claim them, the door writes them);
+    the files written. Refused, writing nothing, where one exists."""
+    made = {into / relative: text for relative, text in scaffolded(template, path, says, name=name, **where).items()}
+    for file in made:
+        if file.exists():
+            raise TemplateDoorError(f"se template scaffold: {file} exists; a scaffold writes new files only, so "
+                                    "edit the one there")
+    for file, text in made.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8", newline="\n")
+    return list(made)
+
+
+def scaffold_call(template: str, path: object, root: Path | None = None) -> str:
+    """The command that scaffolds `path` (relative to the checkout `root`, where given) from the
+    code template `template`, as a refusal names it."""
+    flag = f" --root {root}" if root is not None else ""
+    return f'se template scaffold{flag} < {{"template": "{template}", "path": "{path}", "says": "<one line>"}}'
+
+
+def front_data(text: str, where: str, first: int = 1, *, root: Path = ROOT) -> dict:
+    """`text`, in the YAML subset SE's templates and data files are written in, read as data by the
+    engine; `where` names it in a refusal, `first` is its first line's number there."""
+    return ask("front", {"text": text, "where": where, "first": first}, root=root)["data"]
