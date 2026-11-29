@@ -8,7 +8,10 @@ stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/tem
 `se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb, or there is none, the door builds the binary from
-SE's own `components/` with `go run`, so a caller never falls back to a Python original.
+SE's own `components/` with `go run`, so a caller never falls back to a Python original. So it does
+where the binary is older than the checkout's templates: it refuses to load them over an action, a
+kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
+release that carries them reaches the session.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
@@ -41,6 +44,16 @@ def no_verb(verb: str) -> str:
     return f'no command "{verb}"'
 
 
+#: What a binary older than the checkout's templates answers when it cannot load them: an action, a
+#: kind or a field key it does not know (components/template/load.go), each a load error.
+OLDER_THAN_TREE = ("' is none of ", " has unknown keys ", " has kind ")
+
+
+def older_than_tree(stderr: str) -> bool:
+    """Whether a refusal says the binary cannot load the checkout's templates, being older."""
+    return any(marker in stderr for marker in OLDER_THAN_TREE) and "templates/" in stderr
+
+
 def binary(root: Path = ROOT) -> str:
     """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
     try:
@@ -62,7 +75,8 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
     try:
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
-        older = done.returncode == 2 and no_verb(words[0]) in (done.stderr or "")
+        older = ((done.returncode == 2 and no_verb(words[0]) in (done.stderr or ""))
+                 or (done.returncode != 0 and older_than_tree(done.stderr or "")))
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():
