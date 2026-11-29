@@ -18,7 +18,7 @@ def item(number=7, title="feat-x", labels=(), body="") -> dict:
 @pytest.mark.parametrize(("issue", "kind"), [
     (item(body=MARKER.format(name="overhaul"), labels=("work",)), "overhaul"),  # the marker wins
     (item(body=MARKER.format(name="retro")), "retro"),
-    # A run is filed through the work template (overhaul.py file_run), so its marker names work and
+    # A run is filed through the work template (retro.py file_run), so its marker names work and
     # its title or its label names the run (retro #2067 and overhaul #1993 were refused before).
     (item(body=MARKER.format(name="work"), title="overhaul-20261127", labels=("work", "discovery")), "overhaul"),
     (item(body=MARKER.format(name="work"), title="retro-due-20261129", labels=("work", "retro")), "retro"),
@@ -45,7 +45,7 @@ def test_another_kind_is_refused_naming_the_command_that_takes_it():
     with pytest.raises(work_tickets.QueueError) as raised:
         issue_kinds.check(overhaul, issue_kinds.RETRO, "retro.py collect", work_tickets.QueueError)
     assert str(raised.value) == ("retro.py collect takes a retro issue, and #1993 is an overhaul issue: "
-                                 "run `overhaul.py read 1993` for it; nothing was written")
+                                 "run `retro.py overhaul-read 1993` for it; nothing was written")
 
 
 @pytest.mark.parametrize("kind", list(issue_kinds.KINDS.values()), ids=list(issue_kinds.KINDS))

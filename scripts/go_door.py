@@ -1,4 +1,5 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """The one door to SE's Go components (`components/`): a Python script asks a verb of the `se`
 binary here and keeps no implementation of its own (work issue "go-port-replaces-original";
 `components/ports.toml` names each port and the Python originals it retires).
@@ -15,20 +16,29 @@ where the binary is older than the checkout's templates: it refuses to load them
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
 
+Run as a command, `go_door.py <verb> [<arguments>]` is `se <verb> <arguments>` through the same
+choice of binary, with no request on its stdin, its stdout, stderr and exit code its own: the door for a
+command line that names a Go verb, such as the commit check `code` (se.toml `[commit_checks]`),
+which so never runs a binary older than its verb. The path each of PATH_FLAGS names is made
+absolute first, as a binary built from `components/` runs there.
+
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
 import process_door
+import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -132,3 +142,44 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[i
     """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
     GoDoorError with the component's reason where it refuses or fails."""
     return json.loads(call(words, request, root=root, answered=answered)[1])
+
+
+#: The flags of SE's verbs that name a path, which the command makes absolute.
+PATH_FLAGS = ("--repo", "--root", "--se", "--worktree")
+
+
+def absolute(words: list[str]) -> list[str]:
+    """`words` with the path each of PATH_FLAGS names made absolute, as `--flag value` or `--flag=value`."""
+    found = list(words)
+    for index, word in enumerate(found):
+        flag, equals, value = word.partition("=")
+        if equals and flag in PATH_FLAGS:
+            found[index] = f"{flag}={Path(value).resolve()}"
+        elif word in PATH_FLAGS and index + 1 < len(found):
+            found[index + 1] = str(Path(found[index + 1]).resolve())
+    return found
+
+
+def make_parser() -> argparse.ArgumentParser:
+    parser = se_script.parser(prog="go_door.py", description=__doc__.split("\n\n")[0])
+    parser.add_argument("words", nargs=argparse.REMAINDER, help="the verb of the se binary and its arguments")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
+    if not args.words:
+        print("go_door.py: name the verb of the se binary to run", file=sys.stderr)
+        return 2
+    try:
+        done = completed(absolute(args.words), root=ROOT)
+    except GoDoorError as error:
+        print(f"go_door.py: {error}", file=sys.stderr)
+        return 2
+    sys.stdout.write(done.stdout or "")
+    sys.stderr.write(done.stderr or "")
+    return done.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

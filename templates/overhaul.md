@@ -2,7 +2,7 @@
 # An overhaul's report, a comment on its issue: the verdicts, what was looked at, the standing
 # questions and the overhaul's own (two nested blocks), the findings and what follows, what went
 # well, the facts, then the judged block the next overhaul reads, which is the adapter
-# templates/overhaul-judgment.md. overhaul.py lays the draft's questions out from this note and checks the
+# templates/overhaul-judgment.md. retro.py's overhaul-read lays the draft's questions out from this note, and overhaul-file checks the
 # report before it files it. The person's decision of 22 Nov (SE#1678). scripts/templates.py's docstring owns
 # this note's format.
 name: overhaul

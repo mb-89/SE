@@ -22,7 +22,7 @@ script holds only its own part. Standard library only; importing it costs no mor
   command's words, else the command's own `args.run(args)`; an error of the `refused` type is
   answered as `<script>: <error>` with exit code 1, every other one raised.
 
-These are the helpers every script once copied; `overhaul.py check` refuses a new copy.
+These are the helpers every script once copied; `se overhaul check` refuses a new copy.
 
 The uv entry is the script's first line, `#!/usr/bin/env -S uv run python`, which the
 python-script template holds; SE runs a script as `uv run python <se>/scripts/<name>.py`.

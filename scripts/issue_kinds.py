@@ -2,7 +2,7 @@
 """The kinds of issue SE's commands take, one row each: how an issue shows its kind, the command that
 takes it, and what a run of its kind writes.
 
-Reader: every command that takes an issue number (retro.py, overhaul.py, work_tickets.py), and
+Reader: every command that takes an issue number (retro.py, work_tickets.py), and
 whoever adds a kind or a command that takes one. A command never trusts that a number names the
 right kind of issue (overhaul #1993, finding 1: `retro.py collect` ran on an overhaul issue and
 wrote an empty retro draft): it calls `check` once, where it first reads the issue, and the wrong
@@ -12,7 +12,7 @@ kind is refused before anything is written, naming the command that takes it.
   (`<!-- se:template se/<kind> ... -->`, which every issue SE files carries), then its title (an
   overhaul's `overhaul-<yyyymmdd>`, an old retro's `docs/retro-...`), then its labels; a discovery
   label without a work label is an overhaul's, as discovery work issues carry both. None where
-  nothing shows it. A run is filed through the work template (overhaul.py file_run), so where the
+  nothing shows it. A run is filed through the work template (retro.py file_run), so where the
   marker names work, a run's own sign, its title or a retro's label, names the run.
 - `check(issue, want, command)` refuses an issue of another kind, raising `error` with the remedy.
   An issue whose kind nothing shows (one filed before issues carried their template marker) is
@@ -59,7 +59,7 @@ class Kind:
 WORK = Kind("work", "a work issue", ("work", "ready"), "work_tickets.py intake --issue {number}")
 RETRO = Kind("retro", "a retro issue", ("retro",), "retro.py collect {number}",
              title=re.compile(r"docs/retro-"), document_type="Retro report", anything_else=True)
-OVERHAUL = Kind("overhaul", "an overhaul issue", ("discovery",), "overhaul.py read {number}",
+OVERHAUL = Kind("overhaul", "an overhaul issue", ("discovery",), "retro.py overhaul-read {number}",
                 title=re.compile(r"(?:docs/)?overhaul-\d{8}$"), document_type="Overhaul report",
                 report_blesses=True)
 KINDS = {kind.name: kind for kind in (WORK, RETRO, OVERHAUL)}

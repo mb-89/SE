@@ -358,7 +358,7 @@ func workLines(r Report, se string) []string {
 	var out []string
 	for _, kind := range [][2]string{
 		{"retro", "uv run python " + s + "/scripts/retro.py collect <retro issue> --out <draft>"},
-		{"overhaul", "uv run python " + s + "/scripts/overhaul.py read <overhaul issue> --out <draft>"}} {
+		{"overhaul", "uv run python " + s + "/scripts/retro.py overhaul-read <overhaul issue> --out <draft>"}} {
 		part, _ := work[kind[0]].(map[string]any)
 		name := strings.ToUpper(kind[0][:1]) + kind[0][1:]
 		live := ""

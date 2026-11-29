@@ -1,7 +1,7 @@
 # se:template se/python-module 1.0.0
 """A retro's and an overhaul's one output, its deck: the retro-deck template rendered, checked and built.
 
-Reader: retro.py and overhaul.py, whose `deck` commands build it from their judged draft, and whoever
+Reader: retro.py, whose `deck` and `overhaul-deck` commands build it from their judged draft, and whoever
 changes how the deck is laid out. The template, `templates/retro-deck.md` (TEMPLATE_NAME), owns what
 the deck holds; this module owns how its text becomes an obs vault and one HTML file.
 

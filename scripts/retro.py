@@ -41,7 +41,7 @@ template's. Step 1, collect, holds
 - the previous retro's findings, each scored: the work issues of the window that name it
   (`retro #<n> finding <k>`), its recorded outcome, whether one closed, and whether the rule check
   it names broke again
-  (recurred); where the overhaul countdown is on (overhaul.py countdown_on), one that an open issue
+  (recurred); where the overhaul countdown is on (countdown_on), one that an open issue
   takes is too early to score (TOO_EARLY), neither;
 - the previous retro's classes measured again (`class_patterns`): rate before, its findings per
   work issue it closed, against rate now, the issues of the window its pattern matches, per issue;
@@ -115,6 +115,10 @@ their label, then back to the start of the newest counted retro (and of the newe
 its countdown is on and one exists), the pull requests on until each work issue closed since then
 has its landing; with no retro yet, everything (`recent_reads`). The answer files are read whole,
 with the same countdowns.
+
+The overhaul, the rarer review, runs through the same stages, its commands this script's
+(`overhaul-new`, `overhaul-read`, `overhaul-deck`, `overhaul-file`); scripts/overhaul_run.py holds
+its run and owns what each does.
 
 GitHub is read through work_tickets.py's door (gh). Where gh is not signed in (Claude's cloud) the
 command prints its GitHub steps as a plan for the session's GitHub tools and reads their answers
@@ -338,7 +342,7 @@ class RunKind:
     reference: re.Pattern
 
     def of(self, issue: Issue) -> bool:
-        return is_retro(issue) if self.name == "retro" else sibling("overhaul").is_overhaul(issue)
+        return is_retro(issue) if self.name == "retro" else sibling("overhaul_run").is_overhaul(issue)
 
 
 # Every run kind that holds filing, read by the filing check and the outcome records; one entry
@@ -1427,10 +1431,9 @@ def recent_reads(door, opened: list[Issue], overhauls: bool, tracker: str, branc
     started counts for an issue closed after it.
 
     The countdowns are those of the whole read wherever every run older than the cut-off carries
-    its label, as the filing labels them (overhaul.py file_run)."""
-    overhaul = sibling("overhaul")
+    its label, as the filing labels them (overhaul_run.py file_run)."""
     runs: dict[int, Issue] = {}
-    for label in (RETRO_LABEL, overhaul.OVERHAUL_LABEL):
+    for label in (RETRO_LABEL, sibling("overhaul_run").OVERHAUL_LABEL):
         for item in door.closed_issues_labelled(label):
             issue = issue_of(item)
             if "pull_request" not in item and run_kind_of(issue):
@@ -1472,7 +1475,7 @@ def countdown_reads(door, tracker: str, branch: str, root: Path,
     None where the door is still missing answers."""
     opened = [issue_of(item) for item in door.open_issues()]
     if all(hasattr(door, name) for name in CUT_OFF_READS):
-        closed, pulls = recent_reads(door, opened, sibling("overhaul").countdown_on(root), tracker,
+        closed, pulls = recent_reads(door, opened, sibling("overhaul_run").countdown_on(root), tracker,
                                      branch, root, now)
     else:
         closed = [issue_of(item) for item in door.closed_issues()]
@@ -1703,10 +1706,10 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
         if previous is not None:
             outcomes = filing_state(comments).outcomes
     # An issue that takes one of the previous findings and is still open makes it too early to
-    # score, where the overhaul countdown is on (overhaul.py countdown_on): only then, and only with
+    # score, where the overhaul countdown is on (countdown_on): only then, and only with
     # findings to score, are the open issues read.
     opened = ([issue_of(item) for item in door.open_issues()]
-              if (previous or {}).get("findings") and sibling("overhaul").countdown_on(root) else [])
+              if (previous or {}).get("findings") and sibling("overhaul_run").countdown_on(root) else [])
     if door.missing:
         return None
     # The window's metrics: the local file's lines that started in it, and the line each landing
@@ -3405,8 +3408,8 @@ DUE_SCOPE = "due"
 
 
 def file_new(root: Path, repo: str | None) -> str:
-    """File a retro issue from TEMPLATE, labelled RETRO_LABEL (overhaul.py file_run)."""
-    return sibling("overhaul").file_run(root, repo, TEMPLATE, RETRO_LABEL, DUE_SCOPE)
+    """File a retro issue from TEMPLATE, labelled RETRO_LABEL (overhaul_run.py file_run)."""
+    return sibling("overhaul_run").file_run(root, repo, TEMPLATE, RETRO_LABEL, DUE_SCOPE)
 
 
 # The snippet `retro due` prints, one line per countdown (templates/retro-due.md).
@@ -3462,7 +3465,7 @@ def file_due(root: Path, repo: str | None, found: dict[str, Countdown]) -> str:
     opened = [f"{kind} #{number}" for kind, item in found.items() for number in item.open]
     if opened:
         return f"Filed nothing: {', '.join(opened)} is open."
-    for kind, filing in (("retro", file_new), ("overhaul", sibling("overhaul").file_new)):
+    for kind, filing in (("retro", file_new), ("overhaul", sibling("overhaul_run").file_overhaul)):
         if found[kind].due:
             return filing(root, repo).strip()
     return "Filed nothing: no retro or overhaul is due."
@@ -3472,12 +3475,12 @@ def file_due(root: Path, repo: str | None, found: dict[str, Countdown]) -> str:
 #: command's usage and help come from make_parser.
 COMPONENTS = (sibling("se_components").Group(
     "retro", "Retro",
-    "A retro: collect writes its draft from the work since the last one, deck builds its one "
-    "report, a deck, from the judged draft, bless opens filing and closes the retro in one call, "
-    "file checks the judged draft and moves the retro "
-    "issue to report state, outcome records each finding's disposition, and due says whether a "
-    "retro or an overhaul is due or open.",
-    ("collect", "deck", "bless", "file", "outcome", "due")),)
+    "A retro or an overhaul: collect (overhaul-read) writes its draft, deck (overhaul-deck) builds "
+    "its one report, a deck, file (overhaul-file) checks the judged draft and posts its report, "
+    "bless opens filing and closes a retro in one call, outcome records each finding's disposition, "
+    "overhaul-new files an overhaul, and due says whether either is due or open.",
+    ("collect", "deck", "bless", "file", "outcome", "due", "overhaul-new", "overhaul-read",
+     "overhaul-deck", "overhaul-file")),)
 #: The commands that go through kern where it runs (se_components.routed): none, as collect reads
 #: GitHub for minutes and writes the draft, and file writes.
 INTERACTIVE_COMMANDS: frozenset[str] = frozenset()
@@ -3624,7 +3627,64 @@ def make_parser() -> argparse.ArgumentParser:
     due_command.add_argument("--repo", help="[HOST/]OWNER/REPO of the issues (default: the "
                                             "tracker or origin remote)")
     due_command.set_defaults(run=run_due)
+    overhaul_new = commands.add_parser(
+        "overhaul-new", help="file the overhaul issue through work_tickets.py file",
+        description="File the overhaul issue, overhaul-<yyyymmdd> labelled discovery, with "
+                    "the body of .github/ISSUE_TEMPLATE/overhaul.md, "
+                    "through work_tickets.py file: once, an open overhaul answering a second.")
+    run_arguments(overhaul_new)
+    overhaul_new.set_defaults(run=sibling("overhaul_run").run_new)
+    overhaul_read = commands.add_parser(
+        "overhaul-read", help="write an overhaul's draft",
+        description="Write the overhaul's draft: every rule with what checks it, the retros since the "
+                    "last overhaul, the previous overhaul's findings with their issues' state, and the "
+                    "pruning facts (se overhaul facts), ending in a "
+                    "<!-- se:overhaul-yaml --> block for the judgment.")
+    overhaul_read.add_argument("overhaul", type=int, help="the overhaul issue's number")
+    overhaul_read.add_argument("--out", type=Path, metavar="FILE",
+                               help="write the draft to FILE (default: print it)")
+    overhaul_read.add_argument("--json", action="store_true",
+                               help="the block's data as JSON instead of the draft")
+    overhaul_read.add_argument("--answers", type=Path, metavar="DIR",
+                               help="without gh: the directory the session saves the plan's "
+                                    "answers into")
+    run_arguments(overhaul_read)
+    overhaul_read.set_defaults(run=sibling("overhaul_run").run_read)
+    overhaul_deck = commands.add_parser(
+        "overhaul-deck", help="build the overhaul's one report, a deck, from its judged draft",
+        description="Check the judged draft as overhaul-file does, then build the overhaul's one "
+                    "report: a deck from the retro-deck template (templates/retro-deck.md) with a "
+                    "title page, every step of its report as a chapter and one decision chapter "
+                    "per finding, last, each asking the person for a bless. It writes the one HTML "
+                    "file DESTINATION and nothing beside it, and never waits for the answers.")
+    overhaul_deck.add_argument("overhaul", type=int, help="the overhaul issue's number")
+    overhaul_deck.add_argument("--draft", type=Path, required=True, metavar="FILE",
+                               help="the draft overhaul-read wrote, its block judged")
+    sibling("deck").report_arguments(overhaul_deck)
+    overhaul_deck.set_defaults(run=sibling("overhaul_run").run_deck)
+    overhaul_file = commands.add_parser(
+        "overhaul-file", help="check a judged overhaul draft and post its report on the overhaul issue",
+        description="Check the judgment in the draft's block, refusing an incomplete one and "
+                    "writing nothing; post the report (the verdicts, what was looked at, each "
+                    f"finding with its kind, {WORK} or {DECISION}, a rule change always a "
+                    f"{DECISION}, then the facts and the block) on the overhaul issue, then its "
+                    "blessed state: the report is its blessing, the filing gate open. It files no "
+                    "issue: SE files each finding with work_tickets.py file --finding "
+                    "<overhaul>:<k> or records it with retro.py outcome; the last outcome closes "
+                    "the overhaul, and a report with no finding closes it at once.")
+    overhaul_file.add_argument("overhaul", type=int, help="the overhaul issue's number")
+    overhaul_file.add_argument("--draft", type=Path, required=True, metavar="FILE",
+                               help="the draft overhaul-read wrote, its block judged")
+    run_arguments(overhaul_file)
+    overhaul_file.set_defaults(run=sibling("overhaul_run").run_file)
     return top
+
+
+def run_arguments(command: argparse.ArgumentParser) -> None:
+    """An overhaul command's checkout and repository."""
+    command.add_argument("--worktree", default=".", help="the checkout of the repository (default: .)")
+    command.add_argument("--repo", help="[HOST/]OWNER/REPO of the issues (default: the tracker or "
+                                        "origin remote)")
 
 
 def main(argv: list[str] | None = None) -> int:

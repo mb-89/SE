@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-import overhaul
 import fake_review_filing
+import overhaul_run
 import retro
 import work_tickets
 
@@ -76,7 +76,7 @@ def filed(monkeypatch, tmp_path) -> list[str]:
     monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
     monkeypatch.setattr(retro, "file_new", lambda root, repo: runs.append("retro")
                         or f"Filed work issue https://github.com/owner/repo/issues/9{len(runs)}")
-    monkeypatch.setattr(overhaul, "file_new", lambda root, repo: runs.append("overhaul")
+    monkeypatch.setattr(overhaul_run, "file_overhaul", lambda root, repo: runs.append("overhaul")
                         or f"Filed work issue https://github.com/owner/repo/issues/9{len(runs)}")
     return runs
 

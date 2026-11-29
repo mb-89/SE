@@ -66,7 +66,7 @@ const (
 	Total    = 10
 )
 
-// overhaulName is overhaul.py OVERHAUL_NAME: `overhaul-<yyyymmdd>`, or, filed before the name
+// overhaulName is retro.py OVERHAUL_NAME: `overhaul-<yyyymmdd>`, or, filed before the name
 // rule, `docs/overhaul-<yyyymmdd>`.
 var overhaulName = regexp.MustCompile(`^(?:docs/)?overhaul-\d{8}$`)
 
@@ -170,7 +170,7 @@ type Answer struct {
 // IsRetro is retro.py is_retro.
 func IsRetro(i Issue) bool { return strings.HasPrefix(i.Title, RetroStem) || i.Has(RetroLabel) }
 
-// IsOverhaul is overhaul.py is_overhaul.
+// IsOverhaul is retro.py is_overhaul.
 func IsOverhaul(i Issue) bool { return overhaulName.MatchString(strings.TrimSpace(i.Title)) }
 
 // of is the test of a kind's runs.

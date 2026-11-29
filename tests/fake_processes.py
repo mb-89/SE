@@ -436,6 +436,27 @@ def is_queue_status(invocation: Invocation) -> bool:
     return is_se(invocation) and invocation.words[1:2] == ["queue"] and invocation.words[2:3] in (["status"], ["close"])
 
 
+def is_overhaul_check(invocation: Invocation) -> bool:
+    """A call of the Go code check, `se overhaul check` (components/overhaul), as hygiene's check
+    `code` asks it. It reads the checkout's disk, which no request names, so it has no recording:
+    the fake answers that it passed (`overhaul_check`), and the component's Go tests own what it
+    finds, both languages read."""
+    return is_se(invocation) and invocation.words[1:3] == ["overhaul", "check"]
+
+
+def overhaul_check(lines: str = "", code: int = 0) -> Handler:
+    """A handler of `se overhaul check` that answers `lines` with exit code `code`: on stderr where
+    it refuses (1), else on stdout; none, its pass line."""
+
+    def answer(invocation: Invocation) -> Answer:
+        if code == 1:
+            return Answer(1, "", lines)
+        root = invocation.words[invocation.words.index("--repo") + 1] if "--repo" in invocation.words else "."
+        return Answer(code, lines or f"se overhaul check: passed: no duplicate block and no dead code in {root}\n")
+
+    return answer
+
+
 def is_queue_init(invocation: Invocation) -> bool:
     """A call of the Go ticket queue's `se queue init` (components/queue), as intake asks it."""
     return is_se(invocation) and invocation.words[1:3] == ["queue", "init"]
@@ -548,6 +569,8 @@ class FakeProcesses:
             return queue_status()
         if is_queue_init(invocation):
             return queue_init
+        if is_overhaul_check(invocation):
+            return overhaul_check()
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]

@@ -2251,6 +2251,24 @@ def test_the_metrics_report_flags_a_suite_beside_over_its_limit_as_it_does_the_s
     ]
 
 
+def test_the_metrics_overruns_are_each_distinct_one_newest_first_as_json(tmp_path, capsys):
+    """`metrics --overruns` answers what se overhaul facts lists as slow: each overrun once, the
+    newest run first."""
+    source = tmp_path / "metrics.jsonl"
+    source.write_text("\n".join(json.dumps(line) for line in [
+        {"command": "integrate", "start": "2026-11-01T10:00:00Z", "suite_seconds": 130.0, "suite_limit_seconds": 120},
+        {"command": "suite", "start": "2026-11-02T10:00:00Z", "suite_seconds": 50.0, "suite_limit_seconds": 120,
+         "measured_over": {"tests.test_app::test_list": [2.5, 1]}},
+        {"command": "integrate", "start": "2026-11-01T11:00:00Z", "suite_seconds": 130.0, "suite_limit_seconds": 120},
+        {"command": "integrate", "start": "2026-10-01T10:00:00Z", "suite_seconds": 130.0, "suite_limit_seconds": 120},
+    ]) + "\n", encoding="utf-8")
+    assert work_tickets.main(["metrics", "--file", str(source), "--overruns"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        "suite 2026-11-02: test tests.test_app::test_list measured 2.50 s over its budget 1 s",
+        "integrate 2026-11-01: suite 130.0 s over its budget 120 s",
+        "integrate 2026-10-01: suite 130.0 s over its budget 120 s"]
+
+
 def test_the_metrics_command_reads_its_file_and_skips_unreadable_lines(tmp_path, capsys):
     source = tmp_path / "metrics.jsonl"
     source.write_text('{"command": "work_tickets.py sync", "start": "2026-11-12T00:00:00Z", '

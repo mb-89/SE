@@ -14,11 +14,13 @@ contract suite.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import git_door
 import fake_git
+import fake_processes as fake_processes_module
 import hygiene
 import pytest
 from conftest import (MACHINE_HOME, REAL_GIT, XDG_VARIABLES, RefusedGit, door_backend, door_variable,
@@ -93,6 +95,20 @@ def test_a_long_file_without_a_stated_reason_fails_and_a_stale_reason_too(tmp_pa
         "se.toml [long_files] scripts/blank.py: names no tracked file over 7 lines; remove the entry",
         "se.toml [long_files] short.py: names no tracked file over 7 lines; remove the entry",
     ]
+
+
+def test_long_files_prints_each_file_over_the_bound_with_its_reason_as_json(tmp_path: Path, fake_git_door,
+                                                                       capsys, monkeypatch) -> None:
+    """`hygiene.py --long-files` answers what se overhaul facts lists of the long files, and checks
+    nothing else."""
+    monkeypatch.setattr(hygiene, "LONG_LINES", 7)
+    long = b"line\n" * 8
+    repo = fixture_repo(tmp_path, {"scripts/tool.py": long, "docs/retro-1.md": long, "short.py": b"x\n",
+                                   "se.toml": b'[long_files]\n"docs/retro-*.md" = "a record"\n'})
+    assert hygiene.main(["--repo", str(repo), "--long-files"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"bound": 7, "files": [
+        {"at": "docs/retro-1.md", "lines": 8, "reason": "a record"},
+        {"at": "scripts/tool.py", "lines": 8, "reason": ""}]}
 
 
 def test_a_skill_agent_or_note_over_the_cap_fails_and_its_front_matter_does_not_count(
@@ -267,20 +283,33 @@ def test_hygiene_refuses_what_each_check_finds_naming_the_check(
         "sections, readme, doors (")
 
 
-# A block of six lines a script wrote twice, which the code check refuses (scripts/overhaul.py).
-TWICE = "".join(f"    total = total + {n} * weight_of_item\n" for n in range(6))
+# What the Go code check answers where it refuses a block written twice and warns at a definition
+# nothing reaches (se overhaul check, components/overhaul, whose Go tests own what it finds).
+REFUSED = ("warn: dead_code: 1 found; delete each: nothing reaches it, not even a test (des-015)\n"
+           "  scripts/one.py:9 function gone\n"
+           "error: duplicate_blocks: 1 found; make one helper each place calls (des-005): no block of 6 lines or more\n"
+           "  7 lines: scripts/one.py:2-8 and scripts/two.py:2-8\n")
 
 
 @pytest.mark.usefixtures("fake_git_door")
-def test_hygiene_refuses_a_block_written_twice_in_scripts(repo: Path, no_allow_lists: None, capsys) -> None:
-    commit(repo, {"README.md": ONE_PAGE, "AGENTS.md": "# Agents\n",
-                  "scripts/one.py": f"def one(total, weight_of_item):\n{TWICE}    return total\n\n\none(0, 1)\n",
-                  "scripts/two.py": f"def two(total, weight_of_item):\n{TWICE}    return total\n\n\ntwo(0, 1)\n"})
+def test_hygiene_relays_the_go_code_check_refusing_at_error_and_warning_at_warn(
+        repo: Path, no_allow_lists: None, capsys, fake_processes) -> None:
+    commit(repo, {"README.md": ONE_PAGE, "AGENTS.md": "# Agents\n"})
+    fake_processes.on(fake_processes_module.is_overhaul_check, fake_processes_module.overhaul_check(REFUSED, 1))
     assert hygiene.main(["--repo", str(repo)]) == 1
     out = capsys.readouterr().out
+    asked = [call.words for call in fake_processes.calls if fake_processes_module.is_overhaul_check(call)]
+    assert asked[0][1:] == ["overhaul", "check", "--repo", str(repo.resolve())]
+    assert "hygiene: code: warn: dead_code: 1 found" in out and "hygiene: code:   scripts/one.py:9 function gone" in out
     assert "hygiene: code: error: duplicate_blocks: 1 found; make one helper each place calls" in out
     assert "hygiene: code:   7 lines: scripts/one.py:2-8 and scripts/two.py:2-8" in out
-    assert out.splitlines()[-1].startswith("hygiene: refused by code (")
+    assert out.splitlines()[-1].startswith("hygiene: refused by code (2 finding(s))")
+    # A check that cannot run exits 2, which the door takes for a binary older than the verb: it builds
+    # SE's own and asks again, with the same answer.
+    unreadable = lambda call: fake_processes_module.Answer(2, "", "error: se overhaul check: no such checkout\n")  # noqa: E731
+    fake_processes.on(fake_processes_module.is_overhaul_check, unreadable).on("go", unreadable)
+    assert hygiene.main(["--repo", str(repo)]) == 2
+    assert "hygiene: could not run: code: error: se overhaul check: no such checkout" in capsys.readouterr().out
 
 
 class Item:

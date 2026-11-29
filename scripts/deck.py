@@ -96,7 +96,7 @@ def default_host(environment: dict[str, str]) -> str:
 
 
 def report_arguments(parser: argparse.ArgumentParser) -> None:
-    """The options of a command that builds a report's deck (retro.py and overhaul.py `deck`): its
+    """The options of a command that builds a report's deck (retro.py `deck` and `overhaul-deck`): its
     HTML file, the host its answers go back to and the answers it is the record of."""
     parser.add_argument("--destination", type=Path, required=True, metavar="HTML",
                         help="the deck's HTML file")

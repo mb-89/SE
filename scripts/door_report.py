@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import re
 import sys
 import tomllib
@@ -322,6 +323,15 @@ def check(texts: Mapping[str, str], unread: Mapping[str, str], doors: Sequence[D
     return lines, refused
 
 
+def rows(texts: Mapping[str, str], doors: Sequence[Declaration]) -> list[dict]:
+    """Each door with its level, its contract tests and how many reaches outside it `scan` finds, in
+    how many files (`--json`)."""
+    results, _ = scan(texts, doors)
+    return [{"door": result.door.door, "level": result.door.level,
+             "contract_tests": list(result.door.contract_tests), "reaches": len(result.reaches),
+             "files": len({reach.path for reach in result.reaches})} for result in results]
+
+
 # Wiring
 
 
@@ -348,6 +358,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout to scan (default: SE's)")
     parser.add_argument("--doors", type=Path, default=DOORS, help="the declarations' folder (default: SE's)")
     parser.add_argument("--list", action="store_true", help="also name each reach of a door at level warn")
+    parser.add_argument("--json", action="store_true",
+                        help="print each door with its level, its contract tests and its reaches outside as JSON "
+                             "instead of checking: what se overhaul facts reads")
     args = parser.parse_args(argv)
     try:
         doors = load_all(args.doors)
@@ -355,6 +368,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"door_report: {error}", file=sys.stderr)
         return 2
     texts, unread = read(args.root)
+    if args.json:
+        print(json.dumps(rows(texts, doors), indent=2))
+        return 0
     lines, refused = check(texts, unread, doors, args.list)
     print("\n".join(lines)) if lines else None
     if refused:

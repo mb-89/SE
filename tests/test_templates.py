@@ -23,8 +23,8 @@ import template_door
 import templates
 import template_cases
 import outside_text
-import overhaul
 import fake_review_filing
+import overhaul_run
 import retro
 import review
 import test_deck
@@ -331,15 +331,15 @@ def adapter_examples() -> dict[str, tuple[str, str | None]]:
         "pugh": (test_deck.PUGH, None),
         "retro-judgment": (judged_block(retro.BLOCK_MARKER, {"findings": [], "classes": [],
                                                              "went_well": ["The fakes held."]}), None),
-        "overhaul-judgment": (judged_block(overhaul.BLOCK_MARKER, {
-            "verdicts": [], "looked_at": dict.fromkeys(overhaul.LOOKED_AT, "Nothing to change."),
+        "overhaul-judgment": (judged_block(overhaul_run.BLOCK_MARKER, {
+            "verdicts": [], "looked_at": dict.fromkeys(overhaul_run.LOOKED_AT, "Nothing to change."),
             "findings": [], "went_well": ["The fakes held."]}), None),
         **{name: (code_example(name), None) for name in CODE_TEMPLATES},
     }
 
 
 def judged_block(marker: str, block: dict) -> str:
-    """A draft's judged block as retro.py and overhaul.py write it: the marker, then its JSON."""
+    """A draft's judged block as retro.py and retro.py write it: the marker, then its JSON."""
     return f"{marker}\n{review.fenced(json.dumps(block, indent=2), 'yaml')}\n"
 
 
@@ -1807,12 +1807,12 @@ def test_the_retro_report_is_a_document_of_the_retro_template_and_passes(catalog
 
 def overhaul_block(**changes: object) -> dict:
     """The judgment tests/test_overhaul.py's judged draft holds, `changes` applied."""
-    rules = [{"id": rule.id, "name": rule.name} for rule in overhaul.book_rules(ROOT)]
+    rules = [{"id": rule.id, "name": rule.name} for rule in overhaul_run.book_rules(ROOT)]
     block = {"overhaul": 50, "rules": rules, "verdicts": test_overhaul.verdicts(),
-             "looked_at": {part: "Nothing to change." for part in overhaul.LOOKED_AT},
+             "looked_at": {part: "Nothing to change." for part in overhaul_run.LOOKED_AT},
              "findings": [test_overhaul.finding(),
                           test_overhaul.finding(title="Name the speed of the suite as a rule",
-                                                rule="tst-002", place=overhaul.BOOK.as_posix())],
+                                                rule="tst-002", place=overhaul_run.BOOK.as_posix())],
              "went_well": ["The retros kept their blocks."]}
     return {**block, **changes}
 
@@ -2042,17 +2042,17 @@ def overhaul_report() -> str:
         f"## {item.heading}\n\n" + "".join(
             f"### {question.heading}\n\n{'None.' if question.none_ok else 'The tests.'}\n\n"
             for question in item.nested.fields)
-        for item in (templates.own(overhaul.TEMPLATE_NAME).field(name) for name in overhaul.QUESTION_FIELDS))
-    text = marked_block(overhaul.BLOCK_MARKER, overhaul_block()).replace(
+        for item in (templates.own(overhaul_run.TEMPLATE_NAME).field(name) for name in overhaul_run.QUESTION_FIELDS))
+    text = marked_block(overhaul_run.BLOCK_MARKER, overhaul_block()).replace(
         "The facts.\n\n", "The facts.\n\n" + sections, 1)
-    return overhaul.report(text, overhaul.judged(text, 50), 50)
+    return overhaul_run.report(text, overhaul_run.judged(text, 50), 50)
 
 
 def retro_steps(catalog, monkeypatch) -> list[Case]:
     cases = []
     for text, template, marker, findings in (
             (retro_report(), "retro", retro.REPORT_MARKER, 2),
-            (overhaul_report(), "overhaul", overhaul.REPORT_MARKER, 0)):
+            (overhaul_report(), "overhaul", overhaul_run.REPORT_MARKER, 0)):
         plan = retro.file_steps(REPO, 30, [text], findings, what=template)
         for step in plan.steps:
             body = step.arguments.get("body")
@@ -2163,7 +2163,7 @@ CONTRACT = {
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),
     "work_tickets:label_step": ("start and integrate", no_body()),
-    "work_tickets:tracker_actions.comment": ("retro.py, overhaul.py and escalations", tracker_comment),
+    "work_tickets:tracker_actions.comment": ("retro.py, retro.py and escalations", tracker_comment),
     "work_tickets:landing_plan": ("integrate", landing),
     "work_tickets:closeout_plan": ("integrate", plan_of(
         lambda: without_beats(work_tickets.closeout_plan(
@@ -2185,7 +2185,7 @@ CONTRACT = {
         work_tickets.REFS_APPLIED_MARKER + "\n<!-- se:refs-request-id 1 -->\nApplied.\n")),
     "review:file_steps": ("review.py file", review_steps),
     "review:run_file": ("review.py file", review_run),
-    "retro:file_steps": ("retro.py file and overhaul.py file", retro_steps),
+    "retro:file_steps": ("retro.py file and retro.py file", retro_steps),
     "retro:stage_steps": ("retro.py file, bless and outcome, and work_tickets.py file --finding: the "
                           "filing stage's writes", lambda c, m: retro_steps(c, m) + retro_outcome(c, m)),
 }

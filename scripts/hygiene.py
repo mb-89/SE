@@ -44,10 +44,11 @@ each named with its check.
   its door's level (`scripts/door_report.py`, which owns what a reach and a level are); a door at
   `warn` prints one warning line and passes; a checkout that declares none skips it, naming why; the
   commit hook runs the same check (se.toml `[commit_checks]`).
-- code: no block of six lines or more written twice in `scripts/` and no definition there that
-  nothing reaches, not even a test, each class at its level (`scripts/overhaul.py check`, which
-  owns what each is; se.toml `[overhaul]`); a class at `warn` prints its lines and passes; the
-  commit hook runs the same check (se.toml `[commit_checks]`).
+- code: no block of six lines or more written twice in the code (`scripts/*.py` and the Go files)
+  and no definition there that nothing reaches, not even a test, each class at its level (`se
+  overhaul check`, components/overhaul, which owns what each is; se.toml `[overhaul]`); a class at
+  `warn` prints its lines and passes; the commit hook runs the same check (se.toml
+  `[commit_checks]`).
 - rule-of-five: each surface a person sees holds at most five visible files and five visible
   folders (rule book doc-006, `scripts/rule_of_five.py`, which owns the surfaces and the level); at
   `warn` it prints one warning line per crowded surface and passes; the commit hook runs the same
@@ -99,6 +100,7 @@ import ast
 from dataclasses import dataclass
 from typing import Callable
 import fnmatch
+import json
 import re
 import sys
 import tomllib
@@ -108,7 +110,7 @@ import door_report
 import enums
 import generated
 import git_door
-import overhaul
+import go_door
 import process_door
 import readme
 import references
@@ -125,6 +127,8 @@ MAX_BYTES = 200_000
 # The most lines a tracked text file holds without a stated reason, and se.toml's table of the
 # reasons, by path or glob (the check long-files).
 LONG_LINES = 1_000
+# The line `go run` adds where the program it built exits non-zero (go_door.py builds a verb so).
+GO_RUN_EXIT = re.compile(r"exit status \d+")
 LONG_TABLE = "long_files"
 
 # The most lines of body a skill, an agent or a guidance note holds (the check skill-lines):
@@ -571,14 +575,30 @@ def door_findings(root: Path) -> list[str]:
 
 
 def code_findings(root: Path) -> list[str]:
-    """What the code check refuses in `root` (overhaul.py `code_check`); its warnings are printed."""
+    """What the code check refuses in `root` (`se overhaul check`, components/overhaul, through
+    scripts/go_door.py): the lines of each class at level error; those of a class at warn are
+    printed."""
     try:
-        lines, refused = overhaul.code_check(root)
-    except (OSError, ValueError, SyntaxError) as error:
+        done = go_door.completed(["overhaul", "check", "--repo", str(root)])
+    except go_door.GoDoorError as error:
         raise HygieneError(f"code: {error}") from error
-    for line in lines:
-        if line not in refused:
-            print(f"hygiene: code: {line}")
+    if done.returncode not in (0, 1):
+        raise HygieneError(f"code: {(done.stderr or done.stdout).strip()}")
+    # `go run`, where the door built the verb, adds its own `exit status <n>` line.
+    said = [line for line in (done.stdout + done.stderr).splitlines()
+            if line and not line.startswith("se overhaul check: passed") and not GO_RUN_EXIT.fullmatch(line)]
+    groups: list[list[str]] = []
+    for line in said:
+        if line.startswith("  ") and groups:
+            groups[-1].append(line)
+        else:
+            groups.append([line])
+    refused = []
+    for group in groups:
+        if group[0].startswith("error: "):
+            refused += group
+        else:
+            print(*(f"hygiene: code: {line}" for line in group), sep="\n")
     return refused
 
 
@@ -886,13 +906,31 @@ def checks(root: Path) -> dict[str, list[str]]:
     return {name: check(root) for name, check in CHECKS.items()}
 
 
+def print_long_files(root: Path) -> int:
+    """Print the files over LONG_LINES of `root` with their reasons as JSON (`--long-files`)."""
+    try:
+        reasons = long_reasons(root)
+        files = [{"at": path, "lines": count, "reason": long_reason(path, reasons)}
+                 for path, count in sorted(long_files(root).items())]
+    except HygieneError as error:
+        print(f"hygiene: could not run: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps({"bound": LONG_LINES, "files": files}, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(
         prog="hygiene.py", description="SE's own checkout's hygiene: the checks of the repository, "
         "not of its code, through git's real door. Exit code 0 passed, 1 findings, 2 a check could not run.")
     parser.add_argument("--repo", type=Path, default=ROOT, help="the checkout checked (default: SE's own)")
+    parser.add_argument("--long-files", action="store_true",
+                        help="print, as JSON, each tracked text file over the bound with its lines and the reason "
+                             "se.toml [long_files] states, and the bound, then exit: what se overhaul facts reads")
     args = parser.parse_args(argv)
     root = args.repo.resolve()
+    if args.long_files:
+        return print_long_files(root)
     try:
         found = checks(root)
     except HygieneError as error:

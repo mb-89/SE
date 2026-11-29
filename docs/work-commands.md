@@ -8,8 +8,8 @@ deliveries and integrations. Each command's `--help` names its arguments in full
 The reference below renders from kern's catalog of SE's commands, the declarations of its
 components ([Commands as components](start.md#commands-as-components)), which `uv run python
 scripts/work_tickets.py docs` writes from each script's parser (`work_tickets.py`'s command
-registry, the argparse parser of `review.py`, `retro.py`, `overhaul.py`, `timeline.py`, `deck.py`
-and `se.py`); change a command there.
+registry, the argparse parser of `review.py`, `retro.py`, `timeline.py`, `deck.py` and `se.py`);
+change a command there.
 
 Every SE command is listed there alone: the sections after it name a command and say what it does,
 its usage being the reference's.
@@ -96,7 +96,7 @@ settings checks and the generated docs.
 | `work_tickets.py leftovers` | `work_tickets.py leftovers [--worktree WORKTREE] [--repo REPO] [--sessions FILE]` | list what finished work left behind, unchanged for a day: origin's branches that no open pull request or in-progress issue holds, by kind (unmerged, of a closed pull request, merged, a session's), the checkout's integrated worktrees and, with --sessions, finished sessions not archived; each with its last commit and age, then the one ref-maintenance run that deletes every branch among them under its lease. 'No leftovers' and exit code 0 when there is none, exit code 1 otherwise. It only reads |
 | `work_tickets.py message read` | `work_tickets.py message read (--text TEXT \| --file FILE) template` | print the fields of the first text in a file or text that is the interface template's message, as JSON; exit 1 where none is |
 | `work_tickets.py message write` | `work_tickets.py message write (--fields-json FIELDS_JSON \| --fields FIELDS) template` | print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root |
-| `work_tickets.py metrics` | `work_tickets.py metrics [--since DATE] [--file FILE]` | print what the commands cost, from the line every run of a command appends (docs/running.md "Metrics"): top spenders by total wall time and by GitHub calls, and each overrun of a declared budget (the suite's [tests] limit_seconds in se.toml) |
+| `work_tickets.py metrics` | `work_tickets.py metrics [--since DATE] [--file FILE] [--overruns]` | print what the commands cost, from the line every run of a command appends (docs/running.md "Metrics"): top spenders by total wall time and by GitHub calls, and each overrun of a declared budget (the suite's [tests] limit_seconds in se.toml) |
 | `work_tickets.py parity` | `work_tickets.py parity [--worktree WORKTREE] left right` | compare two commits' trees, such as one branch on two remotes: every tracked path that differs, apart from dependency lockfiles (se.lock and uv.lock at any depth), is listed as changed, only left or only right, and fails with exit code 1; lockfile differences are named and pass. It only reads |
 | `work_tickets.py queue` | `work_tickets.py queue [--worktree WORKTREE] [--repo REPO] [--all-repos]` | list delivered pull requests (open, to the integration branch, with a complete field report), escalations and startable work issues. Without gh it syncs the checkout and prints its reads as a plan for the session's GitHub tools |
 | `work_tickets.py ready` | `work_tickets.py ready [--worktree WORKTREE] [--repo REPO] [--all-repos] [--claimed FILE]` | list startable ready work issues, then each claimed one (labelled in-progress) as live or stale by its beat line, with the beat's age, and the stale ones for the person; neither is startable |
@@ -126,10 +126,10 @@ and the report it files as one comment.
 
 #### Retro
 
-`components/retro`: A retro: collect writes its draft from the work since the last one, deck builds
-its one report, a deck, from the judged draft, bless opens filing and closes the retro in one call,
-file checks the judged draft and moves the retro issue to report state, outcome records each
-finding's disposition, and due says whether a retro or an overhaul is due or open.
+`components/retro`: A retro or an overhaul: collect (overhaul-read) writes its draft, deck
+(overhaul-deck) builds its one report, a deck, file (overhaul-file) checks the judged draft and
+posts its report, bless opens filing and closes a retro in one call, outcome records each finding's
+disposition, overhaul-new files an overhaul, and due says whether either is due or open.
 
 | Command | Usage | What it does |
 |---|---|---|
@@ -139,23 +139,10 @@ finding's disposition, and due says whether a retro or an overhaul is due or ope
 | `retro.py due` | `retro.py due [--json] [--file] [--answers DIR] [--worktree WORKTREE] [--repo REPO]` | say whether a retro or an overhaul is due or open |
 | `retro.py file` | `retro.py file [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | check a judged retro draft and move the retro issue to report state |
 | `retro.py outcome` | `retro.py outcome (--issue ISSUE \| --declined REASON \| --merged-into FINDING) [--worktree WORKTREE] [--repo REPO] RUN:FINDING` | record a finding's issue, declined or merged outcome on its retro or overhaul |
-
-#### Overhaul
-
-`components/overhaul`: An overhaul: new files its issue, read writes its draft, deck builds its one
-report, a deck, from the judged draft, file checks the judged draft and posts its report, which
-blesses the overhaul until its last finding outcome closes it, facts lists a checkout's pruning
-facts, check refuses copies and dead code, and coverage measures the suite per test.
-
-| Command | Usage | What it does |
-|---|---|---|
-| `overhaul.py check` | `overhaul.py check [--repo REPO]` | refuse a duplicate block or dead code in a checkout's scripts |
-| `overhaul.py coverage` | `overhaul.py coverage [--repo REPO] [--source SOURCE]` | measure the suite's coverage per test for the facts |
-| `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
-| `overhaul.py facts` | `overhaul.py facts [--repo REPO] [--json]` | list the pruning facts of a checkout |
-| `overhaul.py file` | `overhaul.py file --draft FILE [--worktree WORKTREE] [--repo REPO] overhaul` | check a judged overhaul draft and post its report on the overhaul issue |
-| `overhaul.py new` | `overhaul.py new [--worktree WORKTREE] [--repo REPO]` | file the overhaul issue through work_tickets.py file |
-| `overhaul.py read` | `overhaul.py read [--out FILE] [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO] overhaul` | write an overhaul's draft |
+| `retro.py overhaul-deck` | `retro.py overhaul-deck --draft FILE --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
+| `retro.py overhaul-file` | `retro.py overhaul-file --draft FILE [--worktree WORKTREE] [--repo REPO] overhaul` | check a judged overhaul draft and post its report on the overhaul issue |
+| `retro.py overhaul-new` | `retro.py overhaul-new [--worktree WORKTREE] [--repo REPO]` | file the overhaul issue through work_tickets.py file |
+| `retro.py overhaul-read` | `retro.py overhaul-read [--out FILE] [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO] overhaul` | write an overhaul's draft |
 
 #### Render
 
@@ -439,7 +426,7 @@ takes it. It writes the one HTML file and nothing beside it, and never waits for
 the retro agent hands the deck over and ends its turn.
 
 With `--answers <answers.json>` it builds the deck again as the record of the person's answers.
-`overhaul.py deck` builds an overhaul's deck the same way, of the same template: its report's
+`retro.py overhaul-deck` builds an overhaul's deck the same way, of the same template: its report's
 steps, then a chapter per finding.
 
 `scripts/transcript_signals.py <transcripts or directories>` counts what sessions did, read from
@@ -450,15 +437,17 @@ It prints counts, locations and masked command shapes, never message text; it ju
 files nothing, and nothing runs it. Its docstring owns the signals and the adapter a new format
 adds.
 
-`scripts/overhaul.py` holds the overhaul commands, which ask, rarely, whether the design is still
-right. SE starts one and runs it as its issue says, `read`, the judgment, then `file`.
+The overhaul asks, rarely, whether the design is still right. Its run is `retro.py`'s commands,
+`scripts/overhaul_run.py`'s code, the review's stages it shares with the retro, and its pruning facts and code check are the se binary's
+`se overhaul` (components/overhaul). SE starts one and runs it as its issue says,
+`overhaul-read`, the judgment, then `overhaul-file`.
 
-`overhaul.py new` files the overhaul issue, `overhaul-<yyyymmdd>`
+`retro.py overhaul-new` files the overhaul issue, `overhaul-<yyyymmdd>`
 labelled `discovery` beside the work labels, with the body of
 [the overhaul template](../.github/ISSUE_TEMPLATE/overhaul.md), through `work_tickets.py file`'s
-filing path (`file --label discovery`): once, so an open overhaul answers a second `new`.
+filing path (`file --label discovery`): once, so an open overhaul answers a second one.
 
-`overhaul.py read` writes the draft:
+`retro.py overhaul-read` writes the draft:
 
 - every live rule of the rule book with what checks it, read from its implementations: a test (it
   names the tests or the suite), judgment ("by judgment"), a check (it links a script, or names
@@ -472,7 +461,7 @@ filing path (`file --label discovery`): once, so an open overhaul answers a seco
 - the previous overhaul's findings, each with the issues that name it
   (`overhaul #<n> finding <k>`) and their state (`closed`, `open` where one is still open, or
   `none`; `too early to score` instead of `open` where the [countdown](fleet.md#overhaul-due) is on);
-- the pruning facts (`facts`, below), beside the previous overhaul's counts;
+- the pruning facts (`se overhaul facts --draft`, below), beside the previous overhaul's counts;
 - the questions the judge answers: the standing questions, which the retro and every field report
   ask too, and the overhaul's own ([templates/overhaul-questions.md](../templates/overhaul-questions.md)):
   the voice and style, the method, the guidance against the machines, whether every file earns its
@@ -482,7 +471,7 @@ It ends in a JSON block under `<!-- se:overhaul-yaml -->`, which the next overha
 gh it prints its reads round by round and takes the answers from `--answers <dir>`, as `retro.py
 collect` does.
 
-`overhaul.py file` files a judged overhaul. The judge fills the draft's block:
+`retro.py overhaul-file` files a judged overhaul. The judge fills the draft's block:
 
 - `verdicts`, one per rule: `rule`, `strays` (`none`, `slightly`, `far`) and `how`;
 - `looked_at`, every part answered (`outside`, `consistency`, `rules`, `retro`, `speed`,
@@ -506,34 +495,46 @@ SE files each finding with `work_tickets.py file`'s `--finding` or records it wi
 once ([docs/fleet.md "Retro due"](fleet.md#retro-due)).
 
 The report is a document of the overhaul template
-([templates/overhaul.md](../templates/overhaul.md)); its judged block stays `overhaul.py`'s to check. Without gh it prints the comments as a plan. Each
+([templates/overhaul.md](../templates/overhaul.md)); its judged block stays `scripts/overhaul_run.py`'s to check (`judgment_problems`). Without gh it prints the comments as a plan. Each
 finding is
 
 - `work`, for SE to file as a work issue naming `overhaul #<n> finding <k>`, or
 - `decision`, for the owner's decision list; a rule change (its place is the rule book, or its
   rule is `new`) is always a decision.
 
-`overhaul.py facts` is an overhaul's pruning facts, read from the checkout (default: the current
-directory). It only reads, uses the standard library alone and judges nothing: each fact is a candidate the overhaul judges by the rule book's
+`se overhaul facts` is an overhaul's pruning facts, read from the checkout `--repo` (default: the
+current directory), in Go: Python with tree-sitter's Python grammar on gotreesitter, a tree-sitter
+runtime in pure Go, and Go with go/ast.
+
+Where it holds no implementation of its own it asks SE's Python at `--se` (default: the checkout):
+hygiene's long files (`hygiene.py --long-files`), the doors (`door_report.py --json`) and the
+recorded overruns (`work_tickets.py metrics --overruns`).
+
+It only reads and judges nothing: each fact is a candidate the overhaul judges by the rule book's
 [des-015](../src/skills/work-model/references/rules.md#des-015-the-less-code-the-less-to-maintain)
 and its neighbours. It lists:
 
-- the functions, classes and methods in `scripts/` that nothing but tests reaches, each marked with
-  whether the tests reach it; it errs towards missing dead code, never towards naming live code.
-  A definition that a later undecorated one of its name replaces in its scope is unreached,
-  whoever calls the name. It is a name-based call graph (`ast`) from
-  - each script's import-time code and the handlers a decorator registers by name;
+- the functions, classes and methods in `scripts/*.py`, and the functions, types and methods of
+  every Go file (a test file and testdata aside), that nothing but tests reaches, each marked with
+  whether the tests reach it; it errs towards missing dead code, never towards naming live code;
+- of those, a definition that a later undecorated one of its name replaces in its scope, whoever
+  calls the name; a reached Go type reaches every method of its own. It is a name-based call graph
+  from
+  - each script's import-time code and the handlers a decorator registers by name; a Go file's
+    package-level variables and constants, and `main` and `init`;
   - the names authored text writes as code (a documented interface such as `preflight`);
   - the pytest hooks a plugin's manager calls by name (`pytest_<hook>`);
   - each `<script>:<name>` a template names for templates.py to resolve;
 - duplicate blocks, six or more lines written alike in two places, imports and the python-script
   template's entry aside, and the helpers to make, one per group of places those blocks join;
-- near-duplicate functions, 75% or more of their shape (names and literals aside) alike;
-- the lines of code and of tests per script, a test file counting for the script it imports or runs;
+- near-duplicate functions, 75% or more of their shape (names and literals aside, Python's as
+  `tokenize` reads it, Go's as `go/scanner` does) alike;
+- the lines of code and of tests per file, a Python test file counting for the script it imports
+  or runs, a Go test file for the file of its folder its name starts like;
 - the ten longest functions, files and parameter lists, and the ten files untouched longest (git);
 - each script command (argparse's and `work_tickets.py`'s registry) that no line of the authored
   text (`se.toml` `authored_content`) names after its script;
-- where `overhaul.py coverage` kept a run, the tests that add no line of their own, each with the
+- where `se overhaul coverage` kept a run, the tests that add no line of their own, each with the
   seconds pruning it saves, slowest first: the groups of tests that run exactly the same lines,
   one kept and the others to prune, and the tests whose lines another single test runs, by file;
   and the lines 200 tests or more run, by file, where an over-broad battery runs the same code again;
@@ -546,23 +547,26 @@ and its neighbours. It lists:
   outside (`door_report.py`); the tests' spawn marks by kind (`contract`, `entry`, `shell`, ...);
   and the ten slowest test files by CI's seconds (`tests/file-seconds.json`);
 - each question of the overhaul's own (`templates/overhaul-questions.md`) with the facts it is
-  answered from, or why judgment alone answers it (`QUESTION_FACTS`); `facts` exits 2 where a
+  answered from, or why judgment alone answers it (`QuestionFacts`); `facts` exits 2 where a
   question names neither.
 
-`--json` prints the same facts as data.
+`--json` prints the same facts as data; `--draft`, what an overhaul's draft takes: the facts'
+counts and their report.
 
-`overhaul.py check` holds the code to two of those facts, with no baseline:
+`se overhaul check` holds the code to two of those facts, with no baseline:
 
-- it refuses each block of six lines or more written twice in `scripts/` (`duplicate_blocks`)
-  and each definition there that nothing reaches, not even a test (`dead_code`), naming every
+- it refuses each block of six lines or more written twice in the code, `scripts/*.py` and the Go
+  files, imports aside (`duplicate_blocks`), and each definition there that nothing reaches, not even a test (`dead_code`), naming every
   case and its remedy, one helper each place calls or the definition deleted;
 - each class has its level in `se.toml` `[overhaul]`: `error`, built in, fails the check; `warn`
   names the cases and passes while they are fixed;
 - it reads the files, not git, so the commit hook runs it on its copy of the index (`se.toml`
-  `[commit_checks]`), and `scripts/hygiene.py` runs it as its check `code`.
+  `[commit_checks]`, through `scripts/go_door.py`), and `scripts/hygiene.py` runs it as its
+  check `code`.
 
-`overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,
-for that run only) and keeps the run in `.se/overhaul/coverage/`, which `facts` and `read` list;
+`se overhaul coverage` runs the suite once under coverage with a context per test (pytest-cov,
+for that run only), then coverage's JSON report of it with its contexts, and keeps both in
+`.se/overhaul/coverage/`, which `facts` and `overhaul-read` list;
 each overhaul measures and prunes from the list
 ([tst-002](../src/skills/work-model/references/rules.md#tst-002-fast-tests)).
 

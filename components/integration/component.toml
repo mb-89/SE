@@ -67,7 +67,7 @@ help = "print each test's seconds from CI's kept test reports: per run its wall,
 class = "batch"
 
 [commands."work_tickets.py metrics"]
-usage = "work_tickets.py metrics [--since DATE] [--file FILE]"
+usage = "work_tickets.py metrics [--since DATE] [--file FILE] [--overruns]"
 summary = "print what the commands cost, from the line every run of a command ..."
 group = "Integration"
 help = "print what the commands cost, from the line every run of a command appends (docs/running.md \"Metrics\"): top spenders by total wall time and by GitHub calls, and each overrun of a declared budget (the suite's [tests] limit_seconds in se.toml)"

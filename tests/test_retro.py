@@ -17,6 +17,7 @@ import pytest
 
 import child_environment
 import fake_review_filing
+import overhaul_run
 import retro
 import issue_kinds
 import retro_deck
@@ -604,7 +605,7 @@ def test_due_file_files_only_the_due_run(checkout, tmp_path, monkeypatch, capsys
     nothing while a run is open or none is due (work issue "one-retro-trigger-logic")."""
     filed = []
     monkeypatch.setattr(retro, "file_new", lambda root, repo: filed.append("retro") or "Filed retro\n")
-    monkeypatch.setattr(retro.sibling("overhaul"), "file_new",
+    monkeypatch.setattr(overhaul_run, "file_overhaul",
                         lambda root, repo: filed.append("overhaul") or "Filed overhaul\n")
     answers_dir = tmp_path / "answers"
     answers_dir.mkdir()
@@ -1856,7 +1857,7 @@ def test_the_finding_reference_is_the_finding_ref_message_that_collect_finds():
     assert retro.finding_reference("retro", 30) == "retro #30 finding <k>"
     assert retro.FINDING_REFERENCE.search(f"Takes {retro.finding_reference('retro', 30, 2)}.").groups() == (
         "30", "2")
-    assert retro.sibling("overhaul").FINDING_REFERENCE.search(
+    assert overhaul_run.FINDING_REFERENCE.search(
         retro.finding_reference("overhaul", 50, 1)).groups() == ("50", "1")
 
 
@@ -2778,7 +2779,7 @@ def test_collect_on_an_overhaul_issue_is_refused_naming_overhaul_read(checkout, 
     assert retro.main(["collect", "1993", "--answers", str(directory), "--out", str(out), "--repo", REPO,
                        "--worktree", str(checkout)]) == 1
     captured = capsys.readouterr()
-    assert "#1993 is an overhaul issue: run `overhaul.py read 1993` for it" in captured.err
+    assert "#1993 is an overhaul issue: run `retro.py overhaul-read 1993` for it" in captured.err
     assert "GitHub plan" not in captured.out and not out.exists()
 
 

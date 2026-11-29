@@ -30,6 +30,14 @@ why = "the review filing stage's own command, for an se binary older than its ve
 [ports.fleet]
 original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]
 
+[ports.overhaul]
+# scripts/overhaul.py stands for one release as a deprecated forward to `se overhaul` and to
+# retro.py's overhaul commands (docs/upgrading.md "SE 24"); the originals are its facts, its code
+# check, its coverage and their scrutiny, each named here so none comes back.
+original = ["scripts/overhaul_scrutiny.py", "scripts/overhaul.py:find", "scripts/overhaul.py:read",
+            "scripts/overhaul.py:render", "scripts/overhaul.py:code_check", "scripts/overhaul.py:code_findings",
+            "scripts/overhaul.py:repeats", "scripts/overhaul.py:measurement", "scripts/overhaul.py:run_coverage"]
+
 [ports.origin]
 original = ["scripts/work_tickets.py:fleet_branches"]
 

@@ -1,8 +1,8 @@
 ---
 # The overhaul's own questions, after the standing questions: each one a section, its heading the
 # question. The overhaul template nests this block; scripts/templates.py's docstring owns this
-# note's format. Each question names the facts `overhaul.py facts` computes for it, or why
-# judgment alone answers it (scripts/overhaul.py QUESTION_FACTS); `facts` fails where one names neither.
+# note's format. Each question names the facts `se overhaul facts` computes for it, or why
+# judgment alone answers it (components/overhaul QuestionFacts); `facts` fails where one names neither.
 name: overhaul-questions
 version: 1.1.0
 kind: block

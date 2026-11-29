@@ -8,6 +8,7 @@ the report finds one here.
 from __future__ import annotations
 
 import ast
+import json
 import shutil
 from pathlib import Path
 
@@ -135,6 +136,18 @@ def test_a_door_at_warn_counts_its_reaches_on_one_line_and_passes_and_list_names
     code, out, _ = run(capsys, "--root", str(tmp_path / "root"), "--doors", str(doors), "--list")
     assert code == 0
     assert "door_report: warning: scripts/tool.py:2: command tool" in out.splitlines()
+
+
+def test_json_rows_name_each_door_with_its_level_contract_tests_and_reaches(tmp_path, capsys):
+    """`--json` answers what se overhaul facts lists of the doors, and checks nothing."""
+    doors = write(tmp_path / "doors", {"a.toml": toml("a", "warn", commands=["tool"], contract_tests=["tests/test_a.py"]),
+                                       "b.toml": toml("b", commands=["other"])})
+    write(tmp_path / "root", {"scripts/tool.py": "x = ['tool']\ny = ['tool']\n", "scripts/two.py": "z = ['tool']\nw = ['other']\n"})
+    code, out, _ = run(capsys, "--root", str(tmp_path / "root"), "--doors", str(doors), "--json")
+    assert code == 0
+    assert json.loads(out) == [
+        {"door": "a", "level": "warn", "contract_tests": ["tests/test_a.py"], "reaches": 3, "files": 2},
+        {"door": "b", "level": "error", "contract_tests": [], "reaches": 1, "files": 1}]
 
 
 def test_a_door_at_warn_with_no_reach_left_is_refused_naming_the_step_to_error(tmp_path, capsys):

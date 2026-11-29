@@ -1,7 +1,7 @@
 ---
 # How a work issue names a retro's or an overhaul's finding it takes, so the next run scores it
 # (src/agents/se.md, src/agents/retro.md). The reports write it through the schema generated into
-# scripts/interfaces/; retro.py's and overhaul.py's FINDING_REFERENCE find it in free text.
+# scripts/interfaces/; retro.py's FINDING_REFERENCE and OVERHAUL_FINDING_REFERENCE find it in free text.
 # scripts/templates.py's docstring owns this note's format.
 name: finding-ref
 version: 1.0.0
