@@ -248,7 +248,7 @@ def test_the_report_is_its_template_filled_a_table_of_every_component_and_the_on
     """The person's shape of 23 Nov: no paths, no `uv run`, no per-module lines; one update line."""
     report(setup, "check")
     lines = se_start.greeting(report(setup), setup["se"])
-    assert lines[5:] == ["", "| component | loaded | newest |", "|---|---|---|",
+    assert head(lines)[5:] == ["", "| component | loaded | newest |", "|---|---|---|",
                          "| SE | 1.2.0 | 2.0.0 |", "| lib | 1.2.0 | 2.0.0 |", "| tool | 2.0.3 | 2.1.0 |",
                          "| mine | 3.1.0 | local |", "| obs | none | 0.9.0 |", "", "To update: /se:update"]
     text = "\n".join(lines)
@@ -266,7 +266,7 @@ def test_an_se_several_majors_behind_is_one_row_and_the_one_update_line(setup):
     setup["remotes"].tags = {SE_URL: ["v5.134.2", "v11.1.0", "v12.0.0"]}
     report(setup, "check")
     lines = se_start.greeting(report(setup), setup["se"])
-    assert lines[-4:] == ["|---|---|---|", "| SE | 5.134.2 | 12.0.0 |", "", "To update: /se:update"]
+    assert head(lines)[-4:] == ["|---|---|---|", "| SE | 5.134.2 | 12.0.0 |", "", "To update: /se:update"]
 
 
 def test_an_up_to_date_report_says_so_in_its_last_line_and_the_session_gets_nothing(setup):
@@ -274,14 +274,14 @@ def test_an_up_to_date_report_says_so_in_its_last_line_and_the_session_gets_noth
           'version = "~2.0.1"\n')
     setup["remotes"].tags = {SE_URL: ["v1.2.0"], LIB_URL: ["v1.2.0"], TOOL_URL: ["v2.0.3"]}
     report(setup, "check")
-    assert se_start.greeting(report(setup), setup["se"])[-1] == "Everything is current."
+    assert head(se_start.greeting(report(setup), setup["se"]))[-1] == "Everything is current."
     assert se_start.session_lines(report(setup), setup["se"]) == []
 
 
 def test_a_report_before_the_first_check_says_the_newest_versions_are_not_read_yet(setup):
     lines = se_start.greeting(report(setup, offline=True), setup["se"])
     assert "| lib | 1.2.0 | unknown |" in lines
-    assert lines[-1] == "Newest versions not read yet; the next start shows them."
+    assert head(lines)[-1] == "Newest versions not read yet; the next start shows them."
 
 
 def test_a_nested_component_the_lock_holds_is_a_row_of_its_own(setup):
@@ -683,6 +683,11 @@ def required_start(setup, monkeypatch, capsys, *args, loaders=None, answer=None,
     return report.splitlines(), session.splitlines(), dict(asked=asked, loaders=loaders, placed=placed)
 
 
+def head(lines: list[str]) -> list[str]:
+    """The report down to its update line: what comes before its versions and self-tests."""
+    return lines[:lines.index("Versions:") - 1]
+
+
 def table(lines: list[str]) -> list[str]:
     return [line for line in lines if line.startswith("| ") and not line.startswith("| component")]
 
@@ -693,7 +698,7 @@ def test_started_in_a_folder_that_is_no_repository_the_report_lists_se_kern_obs_
     assert table(report) == ["| SE | 1.2.0 | unknown |", "| kern | 0.2.0 | unknown |",
                              "| obs | 10.3.2 | unknown |", "| obs-html | 0.5.2 | unknown |"]
     assert not any(line.startswith(se_start.STOP) for line in report)
-    assert report[-1] == "Newest versions not read yet; the next start shows them.", "the required rows count too"
+    assert head(report)[-1] == "Newest versions not read yet; the next start shows them.", "the required rows count too"
     assert fakes["placed"] == [setup["se"]], "SE's own tree, placed from SE's root"
     assert fakes["asked"] == [(Path("/bin/se-kern-0.2.0"), setup["se"])], "the core runs for SE's root"
     probe, run = fakes["loaders"]
@@ -707,7 +712,7 @@ def test_the_update_line_counts_the_required_rows_whose_newest_is_not_read(setup
     se_start.Cache(setup["clock"](), None, {SE_URL: {"versions": [[1, 2, 0]]}}).write(setup["cache"])
     report, _, _ = required_start(setup, monkeypatch, capsys)
     assert table(report)[0] == "| SE | 1.2.0 | 1.2.0 |" and "| obs | 10.3.2 | unknown |" in table(report)
-    assert report[-1] == "Newest versions not read yet; the next start shows them."
+    assert head(report)[-1] == "Newest versions not read yet; the next start shows them."
 
 
 REQUIRED_URLS = {name: f"https://git.example.org/team/{name}.git" for name in ("kern", "obs", "obs-html")}
@@ -728,28 +733,28 @@ def test_a_required_row_behind_its_newest_names_the_next_se_release_never_everyt
     report, _, _ = required_start(setup, monkeypatch, capsys)
     assert table(report) == ["| SE | 1.2.0 | 1.2.0 |", "| kern | 0.2.0 | 0.3.0 |", "| obs | 10.3.2 | 10.4.0 |",
                              "| obs-html | 0.5.2 | 0.5.2 |"]
-    assert report[-1] == "The next SE release brings kern 0.3.0 and obs 10.4.0."
+    assert head(report)[-1] == "The next SE release brings kern 0.3.0 and obs 10.4.0."
 
 
 @pytest.mark.distinct("asserts the update line")
 def test_se_behind_and_a_required_row_behind_name_the_update_and_the_next_se_release(setup, monkeypatch, capsys):
     newest_read(setup, se=(1, 3, 0), kern=(0, 3, 0))
     report, _, _ = required_start(setup, monkeypatch, capsys)
-    assert report[-1] == "To update: /se:update. The next SE release brings kern 0.3.0."
+    assert head(report)[-1] == "To update: /se:update. The next SE release brings kern 0.3.0."
 
 
 def test_a_report_whose_every_row_is_current_says_everything_is_current(setup, monkeypatch, capsys):
     newest_read(setup)
     report, _, _ = required_start(setup, monkeypatch, capsys)
     assert all(row.split(" | ")[1] == row.split(" | ")[2].rstrip(" |") for row in table(report))
-    assert report[-1] == "Everything is current."
+    assert head(report)[-1] == "Everything is current."
 
 
 def test_a_required_component_that_did_not_load_is_named_in_the_last_line(setup, monkeypatch, capsys):
     newest_read(setup)
     report, _, _ = required_start(setup, monkeypatch, capsys, loaders=Loaders(obs=None))
     assert "| obs | none | 10.3.2 |" in table(report)
-    assert report[-1] == "Not loaded: obs and obs-html. SE cannot start."
+    assert head(report)[-1] == "Not loaded: obs and obs-html. SE cannot start."
 
 
 @pytest.mark.parametrize(("rows", "line"), [
@@ -911,8 +916,8 @@ def test_under_copilot_the_start_context_names_the_request_guards(setup, capsys,
     if host == "claude":
         assert guards == []
     else:
-        assert len(guards) == 1 and "refuse_stop = false: on" in guards[0]
-        assert "start_sessions = true: off" in guards[0]
+        assert len(guards) == 1
+        assert "refuse_stop = false (built in): the Stop hook never refuses a stop" in guards[0]
 
 
 def test_without_word_of_kern_the_greeting_names_none(setup, capsys, monkeypatch):
@@ -1120,7 +1125,7 @@ def test_with_gh_each_part_keeps_its_answer_when_the_other_fails(tmp_path, monke
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "repository_name", lambda root: "repo")
     monkeypatch.setattr(work_tickets, "Fleet", lambda root, repo, base: (root, repo, base))
-    monkeypatch.setattr(work_tickets, "fleet_findings", lambda door, now, lease, name: [
+    monkeypatch.setattr(work_tickets, "fleet_answer", lambda door, now, lease, name: [
         work_tickets.Finding("stray branch", 3, "closed", "delete it", branch="feat/x"),
         work_tickets.Finding("starting", 4, "started 5 minutes ago", "none")])  # healthy: not named
     monkeypatch.setattr(work_tickets, "LeftoverDoor", lambda root, repo, base: (root, repo, base))
@@ -2160,3 +2165,124 @@ def test_the_restart_stops_and_starts_each_standing_core_and_hands_it_the_sessio
     lines, failed = se_start.restart_cores(se, project, world)
     assert failed and lines[0].startswith(f"kern: the core of {project.as_posix()} stopped and did not start "
                                           "again: no bus; see ")
+
+
+# The report's versions and self-tests (work issue greeting-versions-and-guard-lines; docs/boot.md
+# "Versions and self-tests"): each part's version with its source, whether they agree, and whether
+# the hooks hold and kern runs.
+
+
+def own_binary(se: Path, version: str) -> None:
+    """The installed SE builds its own binary `se` at `version` (components/release.toml)."""
+    write(se / "se.toml", se.joinpath("se.toml").read_text(encoding="utf-8")
+          + '\n[binary]\nrelease = "components/release.toml"\n')
+    write(se / "components" / "release.toml",
+          f'version = "{version}"\ndownload = "releases/download/se-v{{version}}"\nbinary = "se"\npackage = "./cmd/se"\n')
+
+
+def start_report(setup, capsys, monkeypatch, *args, answer=None, hooks=None, env=None):
+    """The report `status --hook` shows the person, with bootstrap.sh's arguments `args`, kern
+    answering `answer`, the project's core.hooksPath `hooks` and the host's variables `env`."""
+    monkeypatch.setattr(se_start, "SE_ROOT", setup["se"])
+    write(setup["project"] / ".git" / "HEAD", "")
+    world = dataclasses.replace(setup["world"], kern=lambda binary, root: answer,
+                                hooks_path=lambda root: hooks, env=env or {})
+    assert se_start.main(["--root", str(setup["project"]), "--local", str(setup["config"]),
+                          "--cache", str(setup["cache"]), "status", "--hook", "--offline", *args], world=world) == 0
+    data = json.loads(capsys.readouterr().out)
+    return (data.get("systemMessage") or data["additionalContext"]).splitlines()  # Copilot's one field
+
+
+def section(lines: list[str], heading: str) -> list[str]:
+    start = lines.index(heading) + 1
+    end = lines.index("", start) if "" in lines[start:] else len(lines)
+    return lines[start:end]
+
+
+RUNNING = {"state": "running", "health": {"pid": 7}}
+
+
+def test_the_report_shows_a_mismatch_when_the_binary_and_se_disagree(setup, capsys, monkeypatch):
+    bare_kern(setup["se"])
+    own_binary(setup["se"], "0.2.0")
+    lines = start_report(setup, capsys, monkeypatch, "--kern-bin", "/k/se-0.1.0", answer=RUNNING,
+                         env={"CLAUDE_CODE_VERSION": "2.1.42"})
+    assert section(lines, "Versions:") == [
+        "- SE: 1.2.0, from <se>/se.toml",
+        "- se binary, running: 0.1.0, from the file name of the binary the start ran, se-0.1.0",
+        "- se binary, pinned: 0.2.0, from <se>/components/release.toml",
+        "- kern core: unknown, from <se>/se.lock",
+        "- host: Claude Code 2.1.42, from the host's CLAUDE_CODE_VERSION",
+        "Mismatch: the se binary runs 0.1.0, SE 1.2.0 pins 0.2.0 (<se>/components/release.toml); restart the "
+        "session, whose start places and runs the pinned binary."]
+    assert setup["se"].as_posix() not in "\n".join(lines), "a path under SE's root is named as <se>"
+
+
+def test_versions_that_agree_say_so_and_the_bare_kern_reads_its_pin(setup, capsys, monkeypatch):
+    bare_kern(setup["se"])
+    lines = start_report(setup, capsys, monkeypatch, "--kern-bin", "/k/kern-0.2.0", answer=RUNNING,
+                         env={"CLAUDE_CODE_VERSION": "2.1.42"})
+    versions = section(lines, "Versions:")
+    assert versions[1:4] == ["- kern binary, running: 0.2.0, from the file name of the binary the start ran, kern-0.2.0",
+                             "- kern binary, pinned: 0.2.0, from <se>/se.toml",
+                             "- kern core: 0.2.0, from <se>/se.toml [components.kern]"]
+    assert versions[-1] == "Every version agrees."
+
+
+@pytest.mark.parametrize(("args", "env", "host", "last"), [
+    ((), {}, "- host: Claude Code, version unknown, from the host names no version to SE",
+     "Not read: kern binary, running; whether they agree is unknown."),
+    (("--kern-bin", "/k/built", "--host", "copilot"), {"CLAUDE_CODE_VERSION": "2.1.42"},
+     "- host: Copilot, version unknown, from the host names no version to SE",
+     "Not read: kern binary, running; whether they agree is unknown."),
+])
+def test_a_version_not_read_is_named_and_never_called_agreement(setup, capsys, monkeypatch, args, env, host, last):
+    bare_kern(setup["se"])
+    message = start_report(setup, capsys, monkeypatch, *args, answer=RUNNING, env=env)
+    versions = section(message, "Versions:")
+    assert versions[-2:] == [host, last]
+
+
+@pytest.mark.parametrize(("hooks", "files", "line"), [
+    (".githooks", {"pre-commit": True, "pre-push": True}, "- hooks: pass, core.hooksPath names .githooks, which "
+                                                          "holds se's 2 hook files"),
+    (None, {"pre-commit": True}, "- hooks: fail, core.hooksPath is unset, so no commit runs se's checks; run: sh "
+                                 "<se>/scripts/setup.sh <project>"),
+    (".githooks", {"pre-commit": True, "pre-push": None}, "- hooks: fail, core.hooksPath names .githooks, which lacks "
+                                                          "se's pre-push; run: sh <se>/scripts/setup.sh <project>"),
+])
+def test_the_hooks_self_test_holds_the_checkout_to_ses_hooks(setup, capsys, monkeypatch, hooks, files, line):
+    """Its registry is `<se>/.githooks`: every file there must be in the folder core.hooksPath names."""
+    for name, present in files.items():
+        path = write(setup["se"] / ".githooks" / name, "#!/bin/sh\n")
+        path.chmod(0o755)
+        if present:
+            write(setup["project"] / ".githooks" / name, "#!/bin/sh\n").chmod(0o755)
+    lines = start_report(setup, capsys, monkeypatch, hooks=hooks)
+    assert section(lines, "Self-tests:")[0] == line
+
+
+def test_the_hooks_self_test_runs_only_in_a_checkout():
+    test = se_start.hooks_test(Path("/se"), None, lambda root: ".githooks")
+    assert test == {"name": "hooks", "result": "not run", "detail": "the session runs in no git checkout"}
+
+
+@pytest.mark.parametrize(("loaded", "line"), [
+    ([se_start.Loaded("kern", "0.2.0")], "pass, its core answers running, kern 0.2.0"),
+    ([se_start.Loaded("kern", cause="/k its status does not answer")], "fail, /k its status does not answer"),
+    ([se_start.Loaded("kern", "off", note="kern is not loaded: off by choice")],
+     "not run, kern is not loaded: off by choice"),
+    ([], "not run, the start asked no core"),
+])
+def test_the_kern_self_test_says_whether_its_core_runs(loaded, line):
+    test = se_start.kern_test(loaded)
+    assert f"{test['result']}, {test['detail']}" == line
+
+
+def test_the_report_runs_both_self_tests_in_its_last_part(setup, capsys, monkeypatch):
+    bare_kern(setup["se"])
+    lines = start_report(setup, capsys, monkeypatch, "--kern-bin", "/k/kern-0.2.0", answer=RUNNING)
+    tests = section(lines, "Self-tests:")
+    assert [line.split(":")[0] for line in tests] == ["- hooks", "- kern"]
+    assert tests[1] == "- kern: pass, its core answers running, kern 0.2.0"
+    assert lines[-len(tests) - 1:] == ["Self-tests:", *tests]

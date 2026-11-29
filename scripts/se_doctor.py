@@ -133,12 +133,6 @@ def redact(text: str, checkout: Path, home: Path) -> str:
 # Gathering: the only part that reads the box
 
 
-def _version_of(path: Path, name: str) -> str | None:
-    """The version a fetched binary's file name carries: `<name>-<version>[.exe]`."""
-    match = re.fullmatch(rf"{re.escape(name)}-(\d+\.\d+\.\d+)(\.exe)?", path.name)
-    return match.group(1) if match else None
-
-
 def _json(path: Path) -> dict | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -260,7 +254,8 @@ def gather_binary(app_root: Path, project: Path, home: Path, checkout: Path) -> 
         if path is None or not path.exists():
             copies.append({"where": where, "exists": False, "version": None})
             continue
-        copies.append({"where": where, "exists": True, "version": _version_of(path.resolve(), pin.name),
+        copies.append({"where": where, "exists": True,
+                       "version": se_modules.binary_version(path.resolve(), pin.name),
                        "file": shown(path.resolve(), checkout, home)})
     return {"name": pin.name, "pinned": pin.version, "copies": copies}
 
@@ -840,7 +835,8 @@ def check_copilot(copilot: dict | None) -> list[Finding]:
     an se.toml it cannot read, is a note, as it lets SE spend the person's Copilot requests."""
     if not copilot:
         return [Finding("copilot", NOT_MEASURED, NOTE, "Copilot guards not measured")]
-    return [Finding("copilot", SEEN, NOTE if ": off, " in line or "every guard stays on" in line else OK,
+    off = [f"[{copilot_guards.TABLE}] {name} = true" for name in copilot_guards.GUARDS]
+    return [Finding("copilot", SEEN, NOTE if line.startswith(tuple(off)) or "every guard stays on" in line else OK,
                     f"under Copilot, {line}") for line in copilot.get("guards", [])]
 
 

@@ -1533,6 +1533,7 @@ def _build() -> dict[str, str]:
             made[f"se-{name}.json"]["templates"][name] = {**entry, "bodies": []}
             made[f"se-{name}-bodies.json"] = {"generated": se["generated"], "set": "se",
                                               "templates": {name: {**entry, "fills": []}}}
+            made.update(_fill_parts(se["generated"], name, made[f"se-{name}.json"]))
     # One file of select cases per action, as their count grows with every template's base.
     for action in dict.fromkeys(case["action"] for case in se["select"]):
         made[f"se-select-{action}.json"] = {
@@ -1604,6 +1605,29 @@ def _build() -> dict[str, str]:
 #: The size from which a template's body cases go to a file of their own: under the 200 000 bytes
 #: a case file may hold (tests/test_template_cases.py, scripts/hygiene.py MAX_BYTES).
 SPLIT_BYTES = 190_000
+
+
+def _fill_parts(generated: str, name: str, first: dict) -> dict[str, dict]:
+    """Where a template's fill cases alone reach `SPLIT_BYTES`, `first` (its file without bodies)
+    keeps the leading fills, the base case among them, and the rest go to `se-<name>-fills-<n>.json`,
+    n from 2, each filled up to `SPLIT_BYTES`; each file is a set the Go cases read on its own."""
+    entry = first["templates"][name]
+    fills, parts, part = entry["fills"], [], []
+
+    def size(chunk: list) -> int:
+        return len(_text({"generated": generated, "set": "se",
+                          "templates": {name: {**entry, "fills": chunk, "bodies": []}}}).encode("utf-8"))
+
+    for fill in fills:
+        if part and size([*part, fill]) >= SPLIT_BYTES:
+            parts.append(part)
+            part = []
+        part.append(fill)
+    parts.append(part)
+    first["templates"][name] = {**entry, "fills": parts[0]}
+    return {f"se-{name}-fills-{number}.json": {"generated": generated, "set": "se",
+                                               "templates": {name: {**entry, "fills": chunk, "bodies": []}}}
+            for number, chunk in enumerate(parts[1:], start=2)}
 
 
 def _text(data: dict) -> str:

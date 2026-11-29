@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator, Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,20 @@ def own_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
         home = tmp_path_factory.mktemp("home")
         use_home(patch, home)
         yield home
+
+
+# The moment a request to a Go component counts to in every test (scripts/go_door.py `clock`).
+GO_NOW = datetime(2026, 11, 12, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def go_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Go components' clock at GO_NOW, so the request a test sends one (`se retro-due count`,
+    `se fleet check`) is one its recording holds (tests/go_answers.py); a test that names its
+    moment passes it itself."""
+    import go_door
+
+    monkeypatch.setattr(go_door, "clock", lambda: GO_NOW)
 
 
 @pytest.fixture(autouse=True)

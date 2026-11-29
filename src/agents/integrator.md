@@ -77,8 +77,8 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
   `se/integration` with `work_tickets.py ready`; every command that writes, `integrate` among
   them, runs as its script, as the work model's [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) says.
-- You start no worker session yourself: where a landing unblocks work, print the line that starts
-  it, as that section says, unless the greeting reads `[copilot] start_sessions = true`.
+- Where a landing unblocks work, you start its worker session yourself, under Copilot too, as that
+  section says.
 
 ## Procedure
 
@@ -319,8 +319,8 @@ person sets the version by hand in a pull request, which the next release tags a
   decision note's link and your recommendation.
   - At the top level, then send SE's session the escalation `escalate` prints after `Send SE:`
     (the interface template `templates/escalation.md`), as it stands, following
-    [Session messages](../skills/work-model/SKILL.md#session-messages): inspect the recipient,
-    steer if running or queue otherwise, and verify once.
+    [Session messages](../skills/work-model/SKILL.md#session-messages): steer always,
+    never queue, and verify once.
   - Do not wait for the answer; continue with the next integration.
 - A step only the person may approve (a one-way ref change through `work_tickets.py refs
   request`, a setting, a permission) is prepared and escalated as the work model's
