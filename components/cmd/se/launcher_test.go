@@ -11,7 +11,7 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // The door in a project that keeps no wiring of its own, as a host starts it

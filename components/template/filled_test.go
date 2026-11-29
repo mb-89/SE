@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // The filled template is a type (SE#1683): only Fill makes one, after checking, and a target that

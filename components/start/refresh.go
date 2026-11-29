@@ -13,7 +13,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/git"
+	"kern/v4/git"
 	"se/components/template"
 )
 

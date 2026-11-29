@@ -507,7 +507,7 @@ kern:
   there is the one named `kern`, the one `../kern.git` named. They differ only where origin's owner
   offers no marked `kern`: the relative address failed there, and the finder goes on to the next
   remote's owner.
-- **The same release**: the pin stays the `require kern v<version>` of `components/go.mod`, resolved
+- **The same release**: the pin stays the `require kern/v<major> v<version>` of `components/go.mod`, resolved
   to the tag `v<version>`, and `se.lock` keeps its commit. A kern found elsewhere is taken only where
   that tag points to the locked commit, so every place a kern comes from builds the same `se`.
 - **The same clone**: it is still placed in `.se/modules/kern`, which `components/go.mod` replaces

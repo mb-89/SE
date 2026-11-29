@@ -235,17 +235,24 @@ def _check_subpath(name: str, value: object) -> str:
 
 
 GO_REQUIRE = re.compile(r"^(?:require\s+)?(?P<module>\S+)\s+v(?P<version>\S+?)"
-                        r"(?P<incompatible>\+incompatible)?(?:\s*//.*)?$")
-#: Go's mark on a require above major 1 of a module whose path has no /v<major>, as kern's is
-#: `kern` at every major: Go refuses `kern v2.1.0` and takes `kern v2.1.0+incompatible`.
-INCOMPATIBLE = "+incompatible"
+                        r"(?:\+incompatible)?(?:\s*//.*)?$")
+
+
+def go_module(name: str, version: str) -> str:
+    """The module path a go.mod requires `name` at `version` by: `name` up to major 1, else
+    `name/v<major>`, Go's major in the path (kern's docs/release.md "The major in the path")."""
+    parsed = parse_version(version)
+    return f"{name}/v{parsed[0]}" if parsed is not None and parsed[0] > 1 else name
 
 
 def go_version(version: str) -> str:
-    """`version` as a go.mod's require spells it for a module path without /v<major>: v<version>,
-    with INCOMPATIBLE above major 1."""
-    parsed = parse_version(version)
-    return f"v{version}{INCOMPATIBLE if parsed is not None and parsed[0] > 1 else ''}"
+    """`version` as a go.mod's require spells it: v<version>."""
+    return f"v{version}"
+
+
+def go_names(module: str, name: str) -> bool:
+    """Whether the module path `module` of a require is the component `name`'s, at any major."""
+    return re.fullmatch(rf"{re.escape(name)}(?:/v[2-9][0-9]*)?", module) is not None
 
 
 def go_require(root: Path, name: str, value: object) -> tuple[str, str]:
@@ -277,7 +284,7 @@ def go_require_in(read: Callable[[str], str | None], where: str, name: str, valu
         if not (block or bare.startswith("require ")):
             continue
         match = GO_REQUIRE.match(bare if not block else f"require {bare}")
-        if match and match["module"] == name:
+        if match and go_names(match["module"], name):
             if parse_version(match["version"]) is None:
                 raise ModuleError(f"module {name}: {relative} requires {name} v{match['version']}, "
                                   "not vMAJOR.MINOR.PATCH")

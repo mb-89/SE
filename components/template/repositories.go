@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Template repositories (docs/templates.md "Template repositories") and the read at origin's

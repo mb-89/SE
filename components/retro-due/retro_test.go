@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
-	"kern/kerntest"
+	"kern/v4/components/github"
+	"kern/v4/kerntest"
 	retrodue "se/components/retro-due"
 )
 

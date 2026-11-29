@@ -1317,6 +1317,19 @@ def test_the_update_moves_no_pin_a_component_holds_and_names_the_repository_that
         "there)"])
 
 
+def test_a_go_pin_moved_across_a_major_takes_the_path_that_carries_the_major(tmp_path):
+    """The update moves kern 3 to 4 as Go requires it: the module path `kern/v4`, no
+    `+incompatible`, and the replace by the same path, as kern's upgrade guide for kern 4 says."""
+    gomod = tmp_path / "go.mod"
+    gomod.write_text("module app\n\nrequire (\n\tother v1.0.0\n\tkern v3.0.0+incompatible\n)\n\n"
+                     "replace kern => ../.se/modules/kern\n", encoding="utf-8")
+    module = se_modules.Module("kern", "", go=True)
+    assert se_start.set_require(tmp_path, module, (4, 0, 0)) == "3.0.0"
+    assert gomod.read_text(encoding="utf-8") == ("module app\n\nrequire (\n\tother v1.0.0\n\tkern/v4 v4.0.0\n)\n\n"
+                                                 "replace kern/v4 => ../.se/modules/kern\n")
+    assert se_modules.go_require(tmp_path, "kern", True) == ("go.mod", "4.0.0")
+
+
 def test_the_update_command_runs_from_the_command_line(booted, monkeypatch, capsys):
     monkeypatch.setattr(se_start, "SE_ROOT", booted["se"])
     monkeypatch.setattr(se_start, "World", lambda: booted["world"])

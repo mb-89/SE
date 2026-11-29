@@ -62,7 +62,7 @@ def test_a_committed_lock_that_lags_the_require_fails_the_check_naming_the_sync(
     assert ("      - name: kern at the pin components/go.mod requires\n"
             "        run: uv run python scripts/se_modules.py sync --frozen kern\n") in workflow
     replace = (PROJECT / "components" / "go.mod").read_text(encoding="utf-8")
-    assert re.search(r"(?m)^replace kern => \.\./\.se/modules/kern$", replace)
+    assert re.search(r"(?m)^replace kern(?:/v\d+)? => \.\./\.se/modules/kern$", replace)
 
 
 def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() -> None:
@@ -318,13 +318,13 @@ def test_the_action_places_kern_at_the_commit_se_lock_locks_for_the_go_mod_se_to
         assert result.stdout == f"kern-at-pin: kern 0.14.1 at {'a' * 12} into {name}/.se/modules/kern\n"
 
 
-def test_the_action_reads_a_require_above_major_1_as_go_spells_it(tmp_path, monkeypatch, capsys) -> None:
-    """kern 2 is required as v2.1.0+incompatible (se_modules.go_version); the lock's version is
-    2.1.0. The step's script runs in this process, its exit caught, so the test starts none."""
+def test_the_action_reads_a_require_above_major_1_by_the_path_that_carries_its_major(tmp_path, monkeypatch, capsys) -> None:
+    """kern 4 is required by the path kern/v4 (se_modules.go_module); the lock's version is
+    4.1.0. The step's script runs in this process, its exit caught, so the test starts none."""
     folder = tmp_path / "se"
-    locked = '[components.kern]\nversion = "2.1.0"\nref = "' + "c" * 40 + '"\n'
+    locked = '[components.kern]\nversion = "4.1.0"\nref = "' + "c" * 40 + '"\n'
     for name, text in {"se.toml": SE_PIN, "se.lock": locked,
-                       "components/go.mod": REQUIRES.format("2.1.0+incompatible")}.items():
+                       "components/go.mod": REQUIRES.format("4.1.0").replace("\tkern v", "\tkern/v4 v")}.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
     output = tmp_path / "output"
@@ -338,7 +338,7 @@ def test_the_action_reads_a_require_above_major_1_as_go_spells_it(tmp_path, monk
     except SystemExit as stop:
         assert not stop.code, capsys.readouterr().out
     assert output.read_text(encoding="utf-8") == f"ref={'c' * 40}\npath=se/.se/modules/kern\n"
-    assert capsys.readouterr().out == f"kern-at-pin: kern 2.1.0 at {'c' * 12} into se/.se/modules/kern\n"
+    assert capsys.readouterr().out == f"kern-at-pin: kern 4.1.0 at {'c' * 12} into se/.se/modules/kern\n"
 
 
 def test_the_action_refuses_a_lock_off_the_require_naming_both_lines(tmp_path) -> None:

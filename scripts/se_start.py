@@ -1518,15 +1518,19 @@ def set_range(root: Path, name: str, version: Version) -> str:
 
 
 def set_require(root: Path, module, version: Version) -> str:
-    """Set the require of `module` in the go.mod its go pin names to `version`; the old version."""
+    """Set the require of `module` in the go.mod its go pin names to `version`, and its module path
+    and replace to the path that version's major names (`se_modules.go_module`); the old version."""
     relative, old = se_modules.go_require(root, module.name, module.go)
     path = root / relative
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(rf"(?m)^(?P<head>\s*(?:require\s+)?{re.escape(module.name)}\s+)v\S+")
+    name = re.escape(module.name)
+    pattern = re.compile(rf"(?m)^(?P<head>\s*(?:require\s+)?){name}(?:/v\d+)?(?P<gap>\s+)v\S+")
     if not pattern.search(text):
         raise ModuleError(f"{path.as_posix()}: no require {module.name} to move")
-    path.write_text(pattern.sub(lambda m: m["head"] + se_modules.go_version(_v(version)), text, count=1),
-                    encoding="utf-8", newline="")
+    moved = se_modules.go_module(module.name, _v(version))
+    text = pattern.sub(lambda m: m["head"] + moved + m["gap"] + se_modules.go_version(_v(version)), text, count=1)
+    text = re.sub(rf"(?m)^replace {name}(?:/v\d+)?(?=\s+=>)", f"replace {moved}", text)
+    path.write_text(text, encoding="utf-8", newline="")
     return old
 
 

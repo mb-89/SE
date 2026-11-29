@@ -988,12 +988,13 @@ def test_go_true_names_the_roots_go_mod(go_pinned):
     assert se_modules.load_manifest(go_pinned.root)[0].version == "2.0.0"
 
 
-def test_a_go_pin_above_major_1_reads_the_version_go_spells_as_incompatible(go_pinned):
-    """Go requires a module whose path has no /v<major> at a major above 1 as
-    v<version>+incompatible (kern's module path is kern at every major); the pin is the version."""
-    go_pinned.gomod.write_text(GO_MOD.format(version="2.1.0+incompatible"))
-    assert se_modules.load_manifest(go_pinned.root)[0].version == "2.1.0"
-    assert [se_modules.go_version(v) for v in ("1.5.0", "2.1.0")] == ["v1.5.0", "v2.1.0+incompatible"]
+def test_a_go_pin_above_major_1_reads_the_version_by_the_path_that_carries_its_major(go_pinned):
+    """Above major 1 a module path carries its major, `lib/v4` (kern's since kern 4); the pin is
+    the version, and the path a version is required by names its major."""
+    go_pinned.gomod.write_text(GO_MOD.format(version="4.0.0").replace("require lib ", "require lib/v4 "))
+    assert se_modules.load_manifest(go_pinned.root)[0].version == "4.0.0"
+    assert [se_modules.go_module("kern", v) for v in ("1.5.0", "4.0.0")] == ["kern", "kern/v4"]
+    assert se_modules.go_version("4.0.0") == "v4.0.0"
 
 
 @pytest.mark.parametrize(("gomod", "message"), [
