@@ -32,7 +32,7 @@ column in [The inventory](#the-inventory). hygiene's check `scripts` reads the c
 | `Python <component>` | it stays Python, as go-core.md's keep table says (it wraps Python itself, or renders a page or a deck), and moves under `components/<component>/` as a Python component on kern | its move lands |
 | `ad hoc` | a report run by hand that nothing calls: it leaves the tracked tree, kept by whoever runs it as an ad hoc script or component (`se component add`) | it is untracked |
 | `door` | the Python side of a door (git, processes, the shell, the Go components): it stays while a Python caller needs it and goes with its last one | its last Python caller goes |
-| `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
+| `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there, or the Python it hands over to that places the binary; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
 | `data` | a table a component reads; it moves with its reader's port into that component's folder | its reader's port lands |
 
 A fate of `Go`, `Python` or `ad hoc` is work still standing: hygiene's check `scripts-standing`
@@ -50,11 +50,12 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/agent_lint.py` | agent and skill files | findings | Go `checks`: the layout checks, beside `se_plugin.py check` |
 | `scripts/api_surface.py` | `scripts/*.py`, git tags | `docs/api-surface.toml` | Go `checks`: the release proof |
 | `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
-| `scripts/bootstrap.sh` | the release pin, the machine's tools | `~/.se/bin`, `.se/.runtime` | launcher: the session's start, which places the `se` binary |
+| `scripts/bootstrap.sh` | the machine's tools | uv and Python in the user's home | launcher: the session's start up to an interpreter, which hands over to `se_bootstrap.py` |
 | `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Python `render`: it renders a page |
 | `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
 | `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
+| `scripts/ci_steps.py` | the check job's step variables, git, GitHub, processes | each step's verdict and annotations | Go `integration`: the check job's steps |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
 | `scripts/cold_run.py` | nothing | a deprecated stub naming where the reader went | ad hoc: left the tree; the stub goes with the next major |
@@ -114,28 +115,30 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/rule_book.py` | the rule book | its findings | Go `checks`: the rule book |
 | `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
 | `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
+| `scripts/se_bootstrap.py` | the release pin, the hook's payload, the release | `~/.se/bin`, `.se/.runtime` | launcher: the session's start after the shell, which places the `se` binary and runs the start's steps through its verbs |
 | `scripts/se_component.py` | | an ad hoc component's scaffold | Go `start`: `se component add` |
 | `scripts/se_components.py` | `components/*/component.toml`, the scripts' parsers | the Python components' runner | Python `components`: the runner of every Python component, kern's Python SDK beside it |
 | `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |
 | `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
 | `scripts/se_home.py` | origin through git | the home | Go `start`: kern's `kern/home` answers the same |
-| `scripts/se_hook.sh` | the host's hook JSON | kern's answer | launcher: every session hook |
-| `scripts/se_mcp.ps1` | the release pin | starts `se mcp` | launcher: the MCP door on Windows |
-| `scripts/se_mcp.sh` | the release pin | starts `se mcp` | launcher: the MCP door |
+| `scripts/se_hook.sh` | the host's hook JSON, the binary kern.path names | the `se session-hook` answer, else stop-check's | launcher: every session hook, which it hands to the `se` binary (components/hook) |
+| `scripts/se_mcp.ps1` | the release pin | starts `se mcp-launch` | launcher: the MCP door on Windows |
+| `scripts/se_mcp.sh` | the release pin | starts `se mcp-launch` | launcher: the MCP door |
 | `scripts/se_modules.py` | `se.toml`, `se.lock`, git, the network | the placed modules, the lock | Go `start`: finding and placing components, on the start's path |
 | `scripts/se_new.py` | kern's template | a new application | Go `start`: `se new app` |
 | `scripts/se_plugin.py` | `src/`, `guidance/` | the plugin's layout | Go `checks`: the plugin build and its check |
 | `scripts/se_relay.py` | kern's GitHub relay | the relayed steps | Go `delegation`: kern's GitHub component serves the steps itself |
 | `scripts/se_runtimes.py` | a component tree's runtimes, processes | the runtimes' verdict | Go `start`: the runtimes check |
 | `scripts/se_script.py` | | the scripts' help and logging | door: the shared part of every Python script, which goes with the last one |
+| `scripts/se_setup.py` | git, the se binary, processes | the hooks, the merge driver, the identity, the local list's ignore line | Go `start`: a clone's hook setup |
 | `scripts/se_start.py` | the se binary | the deprecated forward to the start's verbs, and the trial-start entrance (`status --offline`) every released SE runs | Go `start`: the steps are ported (`components/start`); the forward goes once no supported SE trial-starts through it |
 | `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
 | `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |
 | `scripts/se_workflows.py` | git, the project's workflows | their generated local copies | Go `start`: the workflows |
 | `scripts/session_cost.py` | nothing | a deprecated stub naming where the report went | ad hoc: left the tree; the stub goes with the next major |
-| `scripts/setup.ps1` | git | the hooks, the identity, the local list | launcher: a clone's setup on Windows |
-| `scripts/setup.sh` | git | the hooks, the identity, the local list | launcher: a clone's setup |
+| `scripts/setup.ps1` | | | launcher: a clone's setup on Windows, handed to `se_setup.py` |
+| `scripts/setup.sh` | | | launcher: a clone's setup, handed to `se_setup.py` |
 | `scripts/shell_door.py` | | the shell's answers | door: the shell's |
 | `scripts/spawn_guard.py` | the tests' process starts | refused starts | Python `components`: a pytest plugin, which wraps Python itself; it moves beside the tests' fakes |
 | `scripts/story_check.py` | a story deck | its findings | Python `render`: with the decks it checks |

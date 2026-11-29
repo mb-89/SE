@@ -131,4 +131,7 @@ def test_ci_runs_the_readmes_command_on_a_fresh_runner_and_check_needs_it() -> N
     assert "setup-uv" not in showcase and "setup-go" not in showcase, "a fresh runner: RUNME installs"
     check = jobs[:jobs.index("\n  kern-platforms:\n")]
     assert "    needs: [reuse, kern-platforms, showcase]\n" in check
-    assert '"$SHOWCASE" != success' in check
+    assert "SHOWCASE: ${{ needs.showcase.result }}" in check
+    assert "        run: python3 scripts/ci_steps.py showcase\n" in check
+    import ci_steps  # the step's one line runs it (tests/test_ci_reuse.py holds each answer)
+    assert ci_steps.showcase({"SHOWCASE": "failure", "SUITE": "run"}) == 1

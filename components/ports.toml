@@ -58,6 +58,14 @@ original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/
 [ports.template]
 original = ["scripts/templates.py", "scripts/se_templates.py"]
 
+[ports.hook]
+original = []
+why = "the session hook's decisions, ported from the shell of scripts/se_hook.sh, which stays its launcher"
+
+[ports.hosts]
+original = []
+why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
+
 [ports.checks]
 # scripts/hygiene.py and scripts/door_report.py stand for SE 24 as deprecated forwards to its verbs
 # (docs/upgrading.md "SE 24"); the originals are their implementation, each named so none comes back.

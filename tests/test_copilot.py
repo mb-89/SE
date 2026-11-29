@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import copilot
 import fake_git
 import fake_processes as fake_programs
@@ -186,7 +187,7 @@ def test_the_door_starts_in_the_plugin_folder_under_a_parent_in_the_project(tmp_
               "print(json.dumps({'id': 1, 'cwd': os.getcwd(), 'parent': os.getppid()}), flush=True)")
     # The base interpreter: a venv's on Windows is a launcher, the script its child.
     python = getattr(sys, "_base_executable", sys.executable)
-    door = copilot.Door([python, "-c", script], plugin, dict(os.environ), parent_cwd=project)
+    door = copilot.Door([python, "-c", script], plugin, child_environment.environment(), parent_cwd=project)
     try:
         answer = door.send("ping")
     finally:
@@ -250,7 +251,7 @@ def test_the_smoke_script_reports_skipped_without_a_token(tmp_path: Path) -> Non
     bash = shutil.which("bash")
     if bash is None:
         pytest.skip("no bash")
-    env = {key: value for key, value in os.environ.items() if key != "COPILOT_GITHUB_TOKEN"}
+    env = child_environment.environment(unset=["COPILOT_GITHUB_TOKEN"])
     done = subprocess.run([bash, str(ROOT / "scripts" / "copilot_smoke.sh")], capture_output=True, text=True,
                           env=env, check=False)
     assert done.returncode == 2, done.stdout + done.stderr

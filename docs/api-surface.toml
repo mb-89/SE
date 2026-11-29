@@ -231,6 +231,14 @@
     "component",
     "new",
 ]
+"se_bootstrap.py" = [
+    "--binary",
+    "--hook",
+    "--place",
+    "--release-binary",
+    "--said",
+    "--se",
+]
 "se_components.py" = [
     "--json",
     "--root",
@@ -291,6 +299,9 @@
     "--root",
     "--step",
     "next",
+]
+"se_setup.py" = [
+    "--copilot",
 ]
 "se_start.py" = [
     "--cache (deprecated)",

@@ -12,7 +12,7 @@ calls = []
 literals = []
 
 # The raw git writes an agent's shell call is refused before it runs (scripts/version_control.py owns
-# the keys and the command layer); scripts/se_hook.sh's GIT_WRITES holds a word of each entry, so the
+# the keys and the command layer); components/hook/triggers.toml's git_writes holds a word of each entry, so the
 # hook hands such a call on.
 [[refused]]
 shell = ["git", "push"]

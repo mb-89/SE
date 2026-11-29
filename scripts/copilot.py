@@ -236,8 +236,8 @@ def check_hooks(plugin: Path, report: Report) -> None:
 
 
 # The door's parent as Copilot is one: a process in the project folder (the session's working
-# directory) that starts the plugin's server in the plugin folder and waits for it. The launcher reads
-# its parent's working directory on Linux and macOS (scripts/se_mcp.sh).
+# directory) that starts the plugin's server in the plugin folder and waits for it. The launch reads
+# its parent's working directory on Linux and macOS (components/cmd/se/mcp_launch.go).
 PARENT = "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"
 # What a Copilot session's environment may carry that a run of the door must not inherit: each run
 # sets only what it needs.

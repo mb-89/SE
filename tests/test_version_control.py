@@ -20,7 +20,7 @@ import version_control
 from version_control import Refused, entries, parse
 
 ROOT = Path(__file__).resolve().parents[1]
-HOOK = ROOT / "scripts" / "se_hook.sh"
+TRIGGERS = ROOT / "components" / "hook" / "triggers.toml"
 GIT, GH = "gi" + "t", "g" + "h"
 BLOCK = entries()
 
@@ -33,11 +33,9 @@ def refused(command: str, tool: str = "Bash") -> str:
     return version_control.refusal(payload(command, tool))
 
 
-def hook_array(name: str) -> list[str]:
-    """A bash array of scripts/se_hook.sh, `NAME=(a b c)`, as its words."""
-    found = re.search(rf"^{name}=\(([^)]*)\)", HOOK.read_text(encoding="utf-8"), re.MULTILINE)
-    assert found, f"se_hook.sh defines no {name}"
-    return found.group(1).split()
+def hook_list(name: str) -> list[str]:
+    """A list of the session hook's triggers (components/hook/triggers.toml)."""
+    return tomllib.loads(TRIGGERS.read_text(encoding="utf-8"))[name]
 
 
 # The block list
@@ -174,14 +172,14 @@ def test_a_github_tool_is_refused_only_on_a_github_server():
 
 
 def test_every_git_entry_holds_a_word_the_hooks_filter_hands_on():
-    words = hook_array("GIT_WRITES")
+    words = hook_list("git_writes")
     for entry in (entry for entry in BLOCK if entry.shell and entry.shell[0] == GIT):
         spelled = " ".join([*entry.shell, *entry.options])
-        assert any(word in spelled for word in words), f"se_hook.sh's GIT_WRITES misses {spelled!r}"
+        assert any(word in spelled for word in words), f"the hook's git_writes misses {spelled!r}"
 
 
 def test_every_tool_entry_is_one_the_hooks_filter_hands_on():
-    assert {entry.tool for entry in BLOCK if entry.tool} <= set(hook_array("VC_TOOLS"))
+    assert {entry.tool for entry in BLOCK if entry.tool} <= set(hook_list("vc_tools"))
 
 
 def test_every_shell_entry_runs_git_or_gh_the_two_words_the_hook_reads():
