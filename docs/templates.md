@@ -505,7 +505,7 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/retro-part.md` | `retro-part`: the label of each part of a split retro report | interface | SE |
 | `templates/retro-doc.md` | `retro-doc`: a retro report's link to its committed retro doc | interface | SE |
 | `templates/finding-ref.md` | `finding-ref`: how a work issue names a retro's or an overhaul's finding | interface | SE |
-| `templates/started-comment.md` | `started-comment`: the Started comment `start` posts on a work issue | interface | SE |
+| `templates/started-comment.md` | `started-comment`: the Started comment that claims a work issue, which `claim` or `start` posts | interface | SE |
 | `templates/claim-undone.md` | `claim-undone`: `unclaim`'s answer to a Started comment | interface | SE |
 | `templates/review-declined.md` | `review-declined`: the comment a declined review writes on the work issue | interface | SE |
 | `templates/limit-restart.md` | `limit-restart`: the comment that says a worker session was resumed after a usage limit | interface | SE |
