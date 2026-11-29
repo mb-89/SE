@@ -30,7 +30,8 @@
 //     so a template without it does not load, except that a block or an entry (partKinds) that only
 //     a node checks leaves `applies` out and shapes no action of its own; `paths`, the globs of the files a `file.write` template claims,
 //     relative to the project root (`*` and `?` within a folder, `**` across folders), which goes only
-//     with `actions: ["file.write"]` and which `file.write` needs; `order`, the conditions `marker`, `marker_pattern` (a regular
+//     with `actions: ["file.write"]` and which `file.write` needs; `new` (a code template's: `file` or
+//     `folder`, it claims new files only, Template.ClaimsNow); `order`, the conditions `marker`, `marker_pattern` (a regular
 //     expression a whole line matches) and `title`, and the filters `labels` (every one present) and
 //     `base: integration` (a pull request into the integration branch); `fallback` (selection,
 //     below);

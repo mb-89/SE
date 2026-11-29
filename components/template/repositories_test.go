@@ -129,14 +129,22 @@ func TestTemplateRepositoriesResolveInTheirOrder(t *testing.T) {
 			tmpl := catalog[key]
 			got = append(got, []any{tmpl.Name, tmpl.Repository, tmpl.Path, tmpl.Digest})
 		}
-		want := []any{} // SE's own templates are read live: their digest is the one SE's folder gives
+		// The case names the templates of the project and its repositories; SE's own, the last
+		// layer, are read live, each one no other layer shadows.
+		rows := map[string][]any{}
 		listed, _ := cs.Value("templates").([]any)
 		for _, entry := range listed {
-			row := append([]any{}, entry.([]any)...)
-			if live := own[str(row[0])]; row[1] == SERepository && live != nil {
-				row[3] = live.Digest
+			row := entry.([]any)
+			rows[str(row[0])] = row
+		}
+		for key, tmpl := range own {
+			if _, shadowed := rows[key]; !shadowed {
+				rows[key] = []any{tmpl.Name, tmpl.Repository, "se:" + tmpl.Path, tmpl.Digest} // a layer below the project names its file by its repository
 			}
-			want = append(want, row)
+		}
+		want := []any{}
+		for _, key := range sortedKeys(rows) {
+			want = append(want, rows[key])
 		}
 		c.same(name, "templates", asJSON(got), asJSON(want))
 	}

@@ -144,6 +144,13 @@ DECKS = {
 }
 
 
+def deck_lines(stderr: str) -> list[str]:
+    """What deck.py itself said on stderr: its `deck:` lines, without what the template door says of
+    the machine's se binary (an installed release older than the tree's templates, which the door
+    answers with the tree's own engine, scripts/go_door.py `completed`)."""
+    return [line for line in stderr.splitlines() if line.startswith("deck:")]
+
+
 def _deck(folder: Path, destination: Path) -> subprocess.CompletedProcess:
     """The Claude app's deck, whatever host runs the tests: the browser tests drive its runtime."""
     return subprocess.run([sys.executable, str(SCRIPTS / "deck.py"), "build", str(folder),
@@ -253,7 +260,7 @@ def test_build_warns_of_an_option_without_success_or_a_mark_without_its_reason(d
     result, destination = decks["unargued"]
     assert result.returncode == 0, result.stderr
     assert destination.exists()
-    assert result.stderr.splitlines() == [
+    assert deck_lines(result.stderr) == [
         "deck: warning: bare, option A: no `success`, its success criterion",
         "deck: warning: bare, option A: the mark on `cost` has no `because`, its reason",
     ]
@@ -444,7 +451,7 @@ def test_build_warns_of_an_option_that_names_another(decks):
     result, destination = decks["cross-named"]
     assert result.returncode == 0, result.stderr
     assert destination.exists()
-    assert result.stderr.splitlines() == [
+    assert deck_lines(result.stderr) == [
         "deck: warning: cross, option A: it names option B (`Short`); an option says only what it is, the matrix "
         "compares them",
     ]

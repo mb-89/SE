@@ -264,10 +264,16 @@ everything, so code has templates of the same engine and no scaffolder of its ow
   generator that emits code renders it through a code template: `se component add` through
   `python-component`.
 - **The claim.** A code template claims what it shapes: `python-script` and `python-module`
-  `scripts/*.py`, `go-module` every `go.mod`, `python-component` the ad hoc components under
-  `.se/components/`. The gate of [Fill](#fill) therefore refuses a script or a `go.mod` written any
-  other way, naming the scaffold call, and lets an edit pass that keeps the shape; the check of
-  claimed files refuses one that lost it. Scratch work outside the repository is not claimed.
+  `scripts/*.py`, `go-module` every `go.mod`. The gate of [Fill](#fill) therefore refuses a script
+  or a `go.mod` written any other way, naming the scaffold call, and lets an edit pass that keeps
+  the shape; the check of claimed files refuses one that lost it. Scratch work outside the
+  repository is not claimed.
+- **New files only.** Where a template's paths already hold files written before it, its
+  `applies.new` claims what a change adds: `file`, a path whose file did not stand before
+  (`python-test` the test files `tests/test_*.py`, `python-component` a component's
+  `__init__.py`), or `folder`, the first file of a folder of its own (`go-package`, a Go package
+  under `components/`). A file that carries the template's marker stays claimed. The gate reads
+  what stood on disk, the check of claimed files what stood at its ref.
 - **The shared part.** A script's shape is thin because `scripts/se_script.py` carries what every
   script shares: `se_script.parser` gives argparse's help with the logging line, and
   `se_script.run(main)`, the entry, sets up logging (`SE_LOG_LEVEL`) and logs the start and exit.
@@ -279,14 +285,16 @@ SE's code templates, each with what it shapes:
 | Template | What it shapes |
 |---|---|
 | `templates/go-module.md` | A Go module: its go.mod, its package with the entry Run, a test, and slots for its own content. |
-| `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
+| `templates/go-package.md` | A Go package under components/: its file with the package doc, its test, and slots for its own content. |
+| `templates/python-component.md` | A Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
+| `templates/python-test.md` | A Python test file: its template marker, its docstring naming what it holds, and a test that calls its code in-process. |
 | `templates/enum.md` | An enum note: `type: enum`, its name and description, and the query that lists its entry notes by referring to itself. |
 | `templates/enum-entry.md` | An enum's entry note: the link to its enum, the enum's property set to its own name, and its description. |
 
-The Go engine loads a code template, checks a claimed file by its lines as Python does, held to
-the same cases, and scaffolds: `components/template/scaffold.go` owns the format.
+The Go engine loads a code template, checks a claimed file by its lines and scaffolds:
+`components/template/scaffold.go` owns the format.
 
 ## The filled template is a type
 
@@ -523,8 +531,10 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/review.md` | `review`: prose, then its data node | document | SE |
 | `templates/python-script.md` | `python-script`: a script, `scripts/*.py` with a `__main__` entry | code | SE |
 | `templates/python-module.md` | `python-module`: a module other scripts import, `scripts/*.py` | code | SE |
-| `templates/python-component.md` | `python-component`: an ad hoc component, what `se component add` writes | code | SE |
+| `templates/python-component.md` | `python-component`: a Python component, what `se component add` writes | code | SE |
 | `templates/go-module.md` | `go-module`: a Go module, its `go.mod`, package and test | code | SE |
+| `templates/go-package.md` | `go-package`: a new Go package under `components/`, its file and test | code | SE |
+| `templates/python-test.md` | `python-test`: a new test file, `tests/test_*.py` | code | SE |
 | `templates/enum.md` | `enum`: an enum note, `templates/enums/<enum>/<enum>.md` | code | SE |
 | `templates/enum-entry.md` | `enum-entry`: an enum's entry note, `templates/enums/<enum>/<value>.md` | code | SE |
 | `templates/retro.md` | `retro`: the five steps, whose answers node is the `standing-questions` block | document | SE |

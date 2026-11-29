@@ -104,6 +104,7 @@ func (g *gate) judgeFiles(call ToolCall) (string, error) {
 	}
 	var root, what, repo string
 	var paths []string
+	var before Standing // a GitHub write's: unknown, so a new-files-only template claims a marked file alone
 	results := map[string]*string{}
 	if in(call.Name, FileTools) {
 		raw, _ := call.Input["file_path"].(string)
@@ -129,6 +130,7 @@ func (g *gate) judgeFiles(call ToolCall) (string, error) {
 		paths = []string{relative}
 		what, repo = fmt.Sprintf("%s of %s", call.Name, relative), root
 		results[relative] = leftBehind(call, path)
+		before = onDisk{root}
 	} else {
 		repo = strip(str(call.Input["owner"])) + "/" + strip(str(call.Input["repo"]))
 		if strings.HasPrefix(repo, "/") || strings.HasSuffix(repo, "/") {
@@ -164,7 +166,7 @@ func (g *gate) judgeFiles(call ToolCall) (string, error) {
 	if len(claims) == 0 {
 		return "", nil
 	}
-	answer, err := g.judgedWrite(call, what, repo, root, templates, claims, results, source)
+	answer, err := g.judgedWrite(call, what, repo, root, templates, claims, results, source, before)
 	if err != nil {
 		return "", errJudged{err, &write{call: call, files: true}}
 	}
@@ -174,13 +176,13 @@ func (g *gate) judgeFiles(call ToolCall) (string, error) {
 // judgedWrite is the answer for a write of the claimed paths: nothing where each file it leaves
 // behind parses as its template; else a deny naming every refused finding and each file's fill, or
 // a code template's scaffold, each refusal counted for the cap.
-func (g *gate) judgedWrite(call ToolCall, what, repo, root string, templates Catalog, claims []claim, results map[string]*string, source string) (string, error) {
+func (g *gate) judgedWrite(call ToolCall, what, repo, root string, templates Catalog, claims []claim, results map[string]*string, source string, before Standing) (string, error) {
 	var lines []string
 	scaffolded := false
 	for _, c := range claims {
 		var found []string
 		if text := results[c.relative]; text != nil {
-			_, refused, err := claimedRefusals(templates, c.relative, *text)
+			_, refused, err := claimedRefusals(templates, c.relative, *text, before)
 			if err != nil {
 				return "", err
 			}

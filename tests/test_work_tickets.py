@@ -2913,6 +2913,25 @@ def test_no_template_claiming_a_path_answers_stop_and_push_as_before(tmp_path, m
                                             "checked\n")
 
 
+def test_check_files_refuses_a_test_file_the_change_adds_without_its_marker_and_leaves_one_that_stood(
+        tmp_path, monkeypatch, capsys):
+    # SE's code template python-test claims new test files only (applies.new): what stood at the merge
+    # base is not claimed, what the change adds is, named with its scaffold
+    root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE, claims=False)
+    (root / "tests").mkdir()
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    pass\n", encoding="utf-8", newline="\n")
+    assert git(root, "add", "tests").returncode == 0
+    assert git(root, "commit", "-q", "-m", "an old test").returncode == 0
+    assert git(root, "update-ref", "refs/remotes/origin/main", "HEAD").returncode == 0
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    assert True\n", encoding="utf-8", newline="\n")
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file checked\n")
+    (root / "tests" / "test_new.py").write_text("def test_new():\n    pass\n", encoding="utf-8", newline="\n")
+    code, out = check_files(root, capsys)
+    assert code == 1 and "tests/test_new.py (no template): body: tests/test_new.py: no template takes this file; " \
+                         "it carries no template marker: scaffold it, se template scaffold" in out
+    assert "(one of python-test)" in out and "test_old.py" not in out
+
+
 def test_claimed_files_are_read_from_origin_so_a_branch_cannot_drop_its_templates(
         tmp_path, monkeypatch, capsys):
     root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE)

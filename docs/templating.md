@@ -38,6 +38,7 @@ both.
 | `templates/field-report.md` | A work pull request's description: the field report between its markers. |
 | `templates/finding-ref.md` | A finding's reference in a work issue: the run's kind and number and the finding's number in its report. |
 | `templates/go-module.md` | A Go module: its go.mod, its package with the entry Run, a test, and slots for its own content. |
+| `templates/go-package.md` | A Go package under components/: its file with the package doc, its test, and slots for its own content. |
 | `templates/handover.md` | Where the work stands for the next session on this machine: state, open work, branches, parked decisions, how to resume. |
 | `templates/housekeeping.md` | The owner's housekeeping pull request: no field report, only its release kind. |
 | `templates/integrator-prompt.md` | An integrator session's prompt: its agent file, the repository, the main checkout it owns, SE's session for escalations, and an optional scope. |
@@ -50,9 +51,10 @@ both.
 | `templates/overhaul-questions.md` | The questions an overhaul asks beside the standing questions, one section each. |
 | `templates/planned-split.md` | A planned split of a filed work issue: the pieces, each with its issue, its branch and what it takes, in the order they land. |
 | `templates/pugh.md` | A Pugh matrix in obs's `pugh` fence: weighted criteria and at least two options. |
-| `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
+| `templates/python-component.md` | A Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
+| `templates/python-test.md` | A Python test file: its template marker, its docstring naming what it holds, and a test that calls its code in-process. |
 | `templates/raid-entry.md` | One RAID entry: a risk, an assumption, an issue or a dependency, with its owner and status. |
 | `templates/raid-register.md` | A RAID register: its risks, assumptions, issues and dependencies, one raid-entry each. |
 | `templates/re-scope.md` | A re-scope of a work issue: what landed, what moved to which issue, and what is dropped and why. |

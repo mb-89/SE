@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """The deprecated template scripts, scripts/templates.py and scripts/se_templates.py: each command
 forwards to the Go engine's `se templates` with its arguments (docs/templating.md "Templates"),
 answered here by the engine itself in the test's process (tests/fake_processes.py `se_template`)."""

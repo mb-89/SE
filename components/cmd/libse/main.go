@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Command libse is SE's template engine as a C shared library, for SE's Python tests alone: a
 // test may start no process (the guidance note tests-spawn-no-processes), so the process door's
 // fake (tests/fake_processes.py `se_template`) loads this library into the test's own process and

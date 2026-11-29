@@ -167,3 +167,70 @@ func TestTheGateRefusesAFileWriteThatBreaksTheTemplateClaimingItsPath(t *testing
 		t.Fatalf("the runtime file:\n%s", written)
 	}
 }
+
+// A code template's new file (work issue go-template-engine-only): a new test file, a new
+// component's __init__.py, a new Go package's first file and a new script, each written without
+// its template's marker, is refused naming the scaffold call; a file that stood before a template
+// claiming new files only (applies.new) is not claimed, and one that carries the marker stays held.
+func TestTheGateRefusesANewCodeFileWithoutItsMarkerNamingTheScaffold(t *testing.T) {
+	project, o := gateProject(t, "refuse")
+	write := func(relative, content string) string {
+		path := filepath.Join(project, filepath.FromSlash(relative))
+		return Gate(payload(t, project, "s", "Write", map[string]any{"file_path": path, "content": content}), o)
+	}
+	for _, each := range []struct{ path, template string }{
+		{"tests/test_x.py", "python-test"},
+		{"tests/unit/test_y.py", "python-test"},
+		{"components/thing/__init__.py", "python-component"},
+		{".se/components/thing/__init__.py", "python-component"},
+		{"components/thing/thing.go", "go-package"},
+		{"scripts/new_thing.py", "python-module"},
+		{"scripts/new_thing.py", "python-script"},
+	} {
+		wants(t, write(each.path, "print('hand-written')\n"), "deny",
+			"Write of "+each.path+": the file it leaves breaks the template",
+			each.path+": its scaffold ("+each.template+"): "+ScaffoldCall+" --root "+project,
+			`"template": "`+each.template+`", "path": "`+each.path+`"`)
+	}
+	marked := "# se:template se/python-test 1.0.0\n\"\"\"Tests of x.\"\"\"\n\n\ndef test_x() -> None:\n    assert True\n"
+	wants(t, write("tests/test_x.py", marked), "")
+
+	writeFile(t, filepath.Join(project, "tests", "test_old.py"), "def test_old():\n    pass\n")
+	wants(t, write("tests/test_old.py", "def test_old():\n    assert True\n"), "") // it stood before: not claimed
+	writeFile(t, filepath.Join(project, "components", "old", "old.go"), "package old\n")
+	wants(t, write("components/old/more.go", "package old\n"), "") // its folder held Go before
+	writeFile(t, filepath.Join(project, "tests", "test_marked.py"), marked)
+	wants(t, write("tests/test_marked.py", "def test_x():\n    pass\n"), "deny", "tests/test_marked.py: its scaffold (python-test)")
+}
+
+// check-files --changed holds the files a change adds as the gate does: a test file new since the
+// merge base is claimed, one that stood there is not.
+func TestCheckFilesClaimsTheCodeFilesAChangeAdds(t *testing.T) {
+	templates, err := CatalogAt(filepath.Join("..", ".."), SERepository, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := standingFiles{"tests/test_old.py": "def test_old():\n    pass\n"}
+	hand := "def test_new():\n    pass\n"
+	claimed, lines, err := claimedRefusals(templates, "tests/test_new.py", hand, before)
+	if err != nil || !claimed || len(lines) == 0 || !strings.Contains(strings.Join(lines, "\n"), "carries no template marker: scaffold it, "+ScaffoldCall) {
+		t.Fatalf("a new test file: claimed %v, %v, %v", claimed, lines, err)
+	}
+	if claimed, lines, _ = claimedRefusals(templates, "tests/test_old.py", hand, before); claimed || len(lines) > 0 {
+		t.Fatalf("a test file that stood: claimed %v, %v", claimed, lines)
+	}
+}
+
+// standingFiles is a Standing of the files it names.
+type standingFiles map[string]string
+
+func (s standingFiles) Text(relative string) (string, bool) { text, ok := s[relative]; return text, ok }
+func (s standingFiles) Files(folder string) []string {
+	var files []string
+	for path := range s {
+		if filepath.ToSlash(filepath.Dir(path)) == folder {
+			files = append(files, path)
+		}
+	}
+	return files
+}

@@ -214,8 +214,8 @@ func relativeTo(path, root string) (string, bool) {
 
 // claimedRefusals is whether a template claims the file at relative with text, and a line for each
 // finding that refuses it, `<path> (<template>): <finding>`: the file read as its template reads it.
-func claimedRefusals(templates Catalog, relative, text string) (bool, []string, error) {
-	chosen, err := Select(templates, FileAction, text, nil, Where{Path: &relative})
+func claimedRefusals(templates Catalog, relative, text string, before Standing) (bool, []string, error) {
+	chosen, err := Select(templates, FileAction, text, nil, Where{Path: &relative, Before: before})
 	if err != nil {
 		return false, nil, err
 	}
@@ -246,7 +246,7 @@ func claimedRefusals(templates Catalog, relative, text string) (bool, []string, 
 
 // checkFileLines is the check's lines for paths and its exit code; claimedOnly skips, before reading
 // them, the files no template claims.
-func checkFileLines(templates Catalog, root string, paths []string, source, se string, claimedOnly bool) ([]string, int, error) {
+func checkFileLines(templates Catalog, root string, paths []string, source, se string, claimedOnly bool, before Standing) ([]string, int, error) {
 	var refusing []string
 	checked := 0
 	for _, path := range paths {
@@ -264,7 +264,7 @@ func checkFileLines(templates Catalog, root string, paths []string, source, se s
 		if !utf8.Valid(data) {
 			return nil, 0, fail("%s: cannot read --path %s (not UTF-8)", CheckFiles, path)
 		}
-		claimed, lines, err := claimedRefusals(templates, relative, normalizeNewlines(string(data)))
+		claimed, lines, err := claimedRefusals(templates, relative, normalizeNewlines(string(data)), before)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -293,6 +293,30 @@ func checkFileLines(templates Catalog, root string, paths []string, source, se s
 	return append(refusing, "The empty template of each: "+draft), 1, nil
 }
 
+// atRef is a Standing read from git at ref in the checkout at root: what stood before the changes
+// check-files checks (the merge base of --changed, else HEAD). Where git cannot answer, every path
+// stands, so a template that claims new files only claims a marked file alone.
+type atRef struct {
+	ctx       context.Context
+	root, ref string
+}
+
+func (a atRef) Text(relative string) (string, bool) {
+	if _, err := git.Run(a.ctx, "", "-C", a.root, "rev-parse", "--verify", "--quiet", a.ref+"^{commit}"); err != nil {
+		return "", true
+	}
+	text, err := git.Run(a.ctx, "", "-C", a.root, "show", a.ref+":"+relative)
+	return text, err == nil
+}
+
+func (a atRef) Files(folder string) []string {
+	out, err := git.Run(a.ctx, "", "-C", a.root, "ls-tree", "--name-only", a.ref, folder+"/")
+	if err != nil {
+		return nil
+	}
+	return splitLines(strings.TrimRight(out, "\n"), false)
+}
+
 func claimedByAFile(templates Catalog, relative string) bool {
 	for _, t := range templates {
 		if t.IsFile() && t.Claims(relative) {
@@ -318,7 +342,7 @@ func filesVerb(ctx context.Context, req FilesRequest) (FilesChecked, error) {
 		return FilesChecked{}, err
 	}
 	answer := FilesChecked{Carried: carriedClaim(templates), Lines: []string{}}
-	paths := req.Paths
+	paths, ref := req.Paths, "HEAD"
 	if req.Changed != "" {
 		if !answer.Carried {
 			return answer, nil
@@ -337,7 +361,8 @@ func filesVerb(ctx context.Context, req FilesRequest) (FilesChecked, error) {
 		if paths, err = changedFiles(ctx, root, strip(base)); err != nil {
 			return FilesChecked{}, err
 		}
+		ref = strip(base)
 	}
-	answer.Lines, answer.Code, err = checkFileLines(templates, root, paths, source, se, req.Changed != "")
+	answer.Lines, answer.Code, err = checkFileLines(templates, root, paths, source, se, req.Changed != "", atRef{ctx, root, ref})
 	return answer, err
 }

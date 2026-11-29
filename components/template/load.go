@@ -4,6 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
+	pathpkg "path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -45,7 +48,7 @@ var (
 	warnRules      = []string{"words", "first-sentence", "actor", "one-sentence", "bare-number", "board", "terms", "unnamed-entry", "title-shape"}
 	fieldKeys      = set("name", "kind", "heading", "required", "none_ok", "says", "exact_heading", "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers", "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape", "quote", "checkable", "before_delivery", "node", "entries", "items", "since", "carried", "fence", "row", "cases")
 	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message", "imported")
-	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths")
+	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths", "new")
 	adapterKeys    = set("extract", "extract_with", "json_after", "sections", "drop", "missing", "text_as", "title_as", "with", "none", "when", "result", "refusal", "title_rule", "lines")
 	results        = []string{"problems", "raises", "truth"}
 	reference      = regexp.MustCompile(`^[a-z_][a-z0-9_]*:[A-Za-z_][A-Za-z0-9_]*$`)
@@ -162,6 +165,8 @@ type Template struct {
 	Tags          []string
 	Digest        string
 	Message       string
+	// New is applies.new: NewFile or NewFolder where the template claims new files only (ClaimsNow).
+	New string
 	// Manifest reports whether the template is a template manifest with its nodes, not a note.
 	Manifest bool
 	// Code is a code template's files, which Scaffold writes (scaffold.go).
@@ -194,6 +199,86 @@ func (t *Template) Claims(path string) bool {
 		}
 	}
 	return false
+}
+
+// A code template's claim of new files only (applies.new): NewFile claims a path whose file does
+// not stand yet, NewFolder one whose folder holds no file of the template's paths yet; either
+// keeps claiming a file that carries the template's marker. Paths that already hold unmarked files
+// stay unclaimed, and what a change adds is held from the first (.se/work's decision, the code
+// templates python-test and go-package).
+const (
+	NewFile   = "file"
+	NewFolder = "folder"
+)
+
+// Standing is what stood before a write, by paths relative to the project root: the text of a file
+// (false where none stood) and the files of a folder.
+type Standing interface {
+	Text(relative string) (string, bool)
+	Files(folder string) []string
+}
+
+// marked reports whether text carries the template's marker line.
+func (t *Template) marked(text string) bool {
+	return t.MarkerPattern != "" && regexp.MustCompile(`(?m)^[ \t]*`+t.MarkerPattern).MatchString(text)
+}
+
+// allStanding is a Standing where every path stands, its text unknown.
+type allStanding struct{}
+
+func (allStanding) Text(string) (string, bool) { return "", true }
+func (allStanding) Files(string) []string      { return nil }
+
+// onDisk is a Standing read from the project's files at root, as a write finds them; a file that
+// stands but cannot be read stands with no text.
+type onDisk struct{ root string }
+
+func (d onDisk) Text(relative string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(d.root, filepath.FromSlash(relative)))
+	if err != nil {
+		return "", !os.IsNotExist(err)
+	}
+	return string(data), true
+}
+
+func (d onDisk) Files(folder string) []string {
+	entries, err := os.ReadDir(filepath.Join(d.root, filepath.FromSlash(folder)))
+	if err != nil {
+		return nil
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			files = append(files, pathpkg.Join(folder, e.Name()))
+		}
+	}
+	return files
+}
+
+// ClaimsNow reports whether the template claims path where before is what stood before the write
+// and text is the file the write leaves (nil where it leaves none): Claims, narrowed by New. A file
+// that carries the template's marker, before the write or after it, stays claimed.
+func (t *Template) ClaimsNow(path string, before Standing, text *string) bool {
+	if !t.Claims(path) {
+		return false
+	}
+	if t.New == "" {
+		return true
+	}
+	stood, stands := before.Text(path)
+	if t.marked(stood) || (text != nil && t.marked(*text)) {
+		return true
+	}
+	if t.New == NewFile {
+		return !stands
+	}
+	folder := pathpkg.Dir(path)
+	for _, file := range before.Files(folder) {
+		if file != path && t.Claims(file) {
+			return false
+		}
+	}
+	return true
 }
 
 // IsAdapter reports whether the template is an adapter: no fields, a check SE already has.
@@ -851,6 +936,13 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	if in(FileAction, actions) && len(pathList) == 0 {
 		return nil, fail("%s: action %s needs applies.paths, the globs of the files the template claims", where, FileAction)
 	}
+	newOnly := ""
+	if v, ok := applies.Get("new"); ok {
+		newOnly = str(v)
+	}
+	if newOnly != "" && (newOnly != NewFile && newOnly != NewFolder || len(pathList) == 0 || kind != codeKind) {
+		return nil, fail("%s: applies.new is %s; a code template with paths claims new files only with \"%s\" (a path whose file does not stand yet) or \"%s\" (one whose folder holds no file of its paths yet)", where, repr(newOnly), NewFile, NewFolder)
+	}
 	markerPattern := ""
 	if v, ok := applies.Get("marker_pattern"); ok {
 		markerPattern = str(v)
@@ -863,6 +955,7 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 		Actions: actions, Fields: fields, Rules: rules, Terms: terms, Path: where,
 		MarkerPattern: markerPattern, Base: baseBranch, Checker: "", Adapter: adapter,
 		Message: str(message), Order: 100, KeepUnknown: true, Manifest: truthy(data.Value("manifest")),
+		New: newOnly,
 	}
 	for _, tag := range tagList {
 		t.Tags = append(t.Tags, tag.(string))

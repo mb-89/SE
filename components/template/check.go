@@ -1001,6 +1001,9 @@ type Where struct {
 	Repo        *string
 	Home        []string
 	Path        *string
+	// Before is what stood before a file's write, for the templates that claim new files only
+	// (ClaimsNow); nil reads every path as standing, so such a template claims only a marked file.
+	Before Standing
 }
 
 func repositoryName(name string) string {
@@ -1096,7 +1099,7 @@ func Select(templates Catalog, action, body string, title *string, where Where) 
 		if where.Path == nil {
 			return Selection{}, fail("select: %s selects by the file's path; give path", FileAction)
 		}
-		return selectFile(templates, body, title, *where.Path), nil
+		return selectFile(templates, body, title, *where.Path, where.Before), nil
 	}
 	if where.Repo != nil && where.Home != nil && !atHome(*where.Repo, where.Home) {
 		return Selection{}, nil
@@ -1165,12 +1168,15 @@ func Select(templates Catalog, action, body string, title *string, where Where) 
 	return Selection{nil, refused}, nil
 }
 
-func selectFile(templates Catalog, body string, title *string, path string) Selection {
+func selectFile(templates Catalog, body string, title *string, path string, before Standing) Selection {
 	path = strings.Trim(strings.ReplaceAll(path, "\\", "/"), "/")
+	if before == nil {
+		before = allStanding{}
+	}
 	var candidates []*Template
 	for _, name := range sortedKeys(templates) {
 		t := templates[name]
-		if in(FileAction, t.Actions) && t.Claims(path) {
+		if in(FileAction, t.Actions) && t.ClaimsNow(path, before, &body) {
 			candidates = append(candidates, t)
 		}
 	}
