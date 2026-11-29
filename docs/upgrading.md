@@ -600,6 +600,20 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `grep -cE '^\[(components|modules)\.se\]' se.toml se.lock` prints `0` for each, and
   `uv run python <se>/scripts/se_modules.py sync` exits 0.
 
+### No repository commits a lock file
+
+- **Change:** `se.lock` and `uv.lock` are ignored local caches that every suite run resolves again
+  ([docs/modules.md "The lock"](modules.md#the-lock)): the commit hook refuses a commit whose tree
+  holds either, `se_modules.py sync --frozen` is gone and `sync --fresh` takes its place, and
+  `kern-at-pin` checks kern out at the tag the `go.mod` requires.
+  - Third-party Python releases resolve once they are 7 days old (`[tool.uv] exclude-newer`).
+  - The suite's verdict is keyed by the resolved versions beside the tree hash.
+- **Steps:** `git rm --cached se.lock uv.lock` (each the project tracks, at any depth), add both
+  names to `.gitignore`, and set `exclude-newer = "7 days"` under `[tool.uv]` in each
+  `pyproject.toml`; replace `sync --frozen` by `sync --fresh` in the project's CI and scripts.
+- **Check:** `git ls-files | grep -cE '(^|/)(se|uv)\.lock$'` prints `0`, and `git grep -n -- 'sync
+  --frozen'` prints nothing.
+
 ### Workflows are copied once, and SE ships no CI machinery
 
 - **Change:** `se_workflows.py write <path>...` copies a workflow into a project once, as a plain
