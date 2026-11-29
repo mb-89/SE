@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,13 +25,16 @@ import (
 type tagged struct {
 	checkouts
 	tags  map[string][]string
+	mu    sync.Mutex // the check reads each remote in a goroutine of its own
 	reads []string
 }
 
 func (g *tagged) Run(ctx context.Context, c git.Command) (string, error) {
 	if len(c.Args) > 0 && c.Args[0] == "ls-remote" {
 		url := c.Args[len(c.Args)-1]
+		g.mu.Lock()
 		g.reads = append(g.reads, url)
+		g.mu.Unlock()
 		list, ok := g.tags[url]
 		if !ok {
 			return "", &git.Error{Command: c, Code: 128, Stderr: "fatal: unable to access '" + url + "': Could not resolve host", Err: errors.New("exit status 128")}

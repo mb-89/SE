@@ -127,7 +127,7 @@ in SE's `se.lock`, apart from any project's tree.
   start hook does it, and `se start-status --se <se> --greeting` by hand the same.
   - **SE's tree** is placed at its lock first, from what is placed, as
     [docs/components.md](components.md#required-and-optional-at-start) places a project's.
-  - **kern** is installed at its pin and running: `bootstrap.sh` fetches or builds the binary,
+  - **kern** is installed at its pin and running: the start (`bootstrap.sh`, then `se_bootstrap.py`) fetches or builds the binary,
     starts the core and hands it the session's start, for the project where it lies inside a git
     checkout, else for SE's root ([Kern](start.md#kern)).
     - A first fetch or build runs in the background, and the start waits for it up to

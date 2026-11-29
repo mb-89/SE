@@ -173,6 +173,9 @@ uv run python <se>/scripts/se_workflows.py write <path>...
     which its owner triggers by hand, and `ci-probe.yml`, the job the session's CI probe dispatches
     ([Landing without CI](tests.md#landing-without-ci)). Every other workflow keeps only its
     `workflow_call`.
+  - RUNME's logic stays shell: it runs before Python and uv are on the machine, uv among what it
+    installs, and the same file serves projects that hold no Python. So each file of the pair keeps
+    one entry-point test, which runs its table of cases (`tests/test_runme.py`).
 - `write` copies each file it names, from the SE that runs, where the project holds no such file
   yet; a file the project holds stays as it is, the project's own. The copy is a plain file with
   no generated header: from then on the project edits it like any other file, and no SE command

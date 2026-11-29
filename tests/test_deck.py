@@ -206,8 +206,8 @@ def test_the_worked_example_builds_without_a_warning(decks):
     assert "warning" not in result.stderr
 
 
-@pytest.mark.spawns("tool: deck_look's browser half (scripts/deck_look.js) renders the built deck in node's "
-                    "Playwright, which runs only as a process")
+@pytest.mark.spawns("contract: browser, deck_look's browser half (scripts/deck_look.js) renders a clean built "
+                    "deck in node's Playwright and finds nothing")
 def test_a_clean_built_deck_has_no_findings_and_writes_nothing(decks, capsys):
     if not _playwright():
         pytest.skip("node with playwright is not installed")
@@ -618,8 +618,8 @@ def test_the_bundle_data_is_the_decks_title_and_decisions_and_cannot_end_its_scr
         "globalThis.seDeck = Object.freeze(").removesuffix(");"))["host"] == "copilot"
 
 
-@pytest.mark.spawns("tool: `deck.py answers --record` builds the record with the real obs, obs-document in "
-                    "obs's own Python environment, which runs only as a process")
+@pytest.mark.spawns("contract: obs, obs-document builds the record `deck.py answers --record` writes from "
+                    "answers in the obs 2.1 shape")
 def test_answers_in_the_obs_2_1_shape_print_and_record_through_deck_answers(decks, tmp_path, capsys):
     # A Bless with a comment and a comment with no verdict, at the built deck's own chapter versions.
     built, artifact = decks["send"]
