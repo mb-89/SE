@@ -4,7 +4,8 @@
 #   se_mcp.sh --root <project>
 #
 # It finds the binary and hands over, nothing else: SE_MCP_BIN, else the release this SE pins
-# (components/release.toml) in ~/.se/bin, else the version in place there (~/.se/bin/se), runs as
+# (components/release.toml) in ~/.se/bin, else the version in place there (~/.se/bin/se) where it
+# knows the verb, runs as
 # `se mcp-launch` with the host's arguments and environment, and the binary decides the rest
 # (components/cmd/se/mcp_launch.go): the root, the log, a hand-over, the not-installed door.
 # Where no binary is in place at all, it answers at once as a door of one tool, status, whose every
@@ -18,8 +19,9 @@ suffix=""
 case "$(uname -s 2>/dev/null)" in MINGW* | MSYS* | CYGWIN*) suffix=".exe" ;; esac
 bins=~/.se/bin
 wanted="${SE_MCP_BIN:-$bins/se-$version$suffix}"
+# The version in place serves only where it has the verb: one from before it would refuse it.
 for bin in "$wanted" "$bins/se$suffix"; do
-  if [ -f "$bin" ] && [ -x "$bin" ]; then
+  if [ -f "$bin" ] && [ -x "$bin" ] && { [ "$bin" = "$wanted" ] || "$bin" help mcp-launch >/dev/null 2>&1; }; then
     exec "$bin" mcp-launch --se "$se_root" --launcher sh --shell "${BASH:-bash}" "$@"
   fi
 done

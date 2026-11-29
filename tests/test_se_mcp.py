@@ -69,7 +69,13 @@ def test_without_the_binary_the_launcher_answers_at_once_naming_the_setup(tmp_pa
     home, project = tmp_path / "home", tmp_path / "project"
     home.mkdir()
     project.mkdir()
+    if not WINDOWS:  # a version in place from before `mcp-launch` refuses the verb, so it is not run
+        old = home / ".se" / "bin" / "se"
+        old.parent.mkdir(parents=True)
+        old.write_text("#!/bin/sh\n[ \"$1\" = help ] && exit 2\necho ran >&2\nexit 2\n", encoding="utf-8")
+        old.chmod(0o755)
     result = launch(kind, home, project, "".join(json.dumps(m) + "\n" for m in SESSION))
+    assert "ran" not in result.stderr
     assert result.returncode == 0, result.stderr
     if WINDOWS and kind == "powershell":
         assert (home / "AppData" / "Local").is_dir()

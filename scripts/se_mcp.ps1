@@ -18,8 +18,13 @@ if (Test-Path -LiteralPath $pin) {
 $suffix = if ([IO.Path]::DirectorySeparatorChar -eq '\') { '.exe' } else { '' }
 $binDir = Join-Path (Join-Path $HOME '.se') 'bin'
 $wanted = if ($env:SE_MCP_BIN) { $env:SE_MCP_BIN } else { Join-Path $binDir "se-$version$suffix" }
+# The version in place serves only where it has the verb: one from before it would refuse it.
 foreach ($bin in @($wanted, (Join-Path $binDir "se$suffix"))) {
     if (Test-Path -LiteralPath $bin -PathType Leaf) {
+        if ($bin -ne $wanted) {
+            & $bin help mcp-launch *> $null
+            if ($LASTEXITCODE -ne 0) { continue }
+        }
         $shell = (Get-Process -Id $PID).Path
         $quoted = @('mcp-launch', '--se', "`"$seRoot`"", '--launcher', 'ps1', '--shell', "`"$shell`"") +
             @($args | ForEach-Object { "`"$_`"" })
