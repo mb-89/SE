@@ -68,6 +68,14 @@ def missing_program(invocation: fake_programs.Invocation) -> None:
     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
 
 
+
+@pytest.fixture
+def accepted(monkeypatch):
+    """The tree is acceptable on the integration branch: a test of what deliver and push do besides
+    the one acceptance, whose own tests are tests/test_push_guard.py."""
+    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+
 @pytest.fixture
 def planted_scripts() -> None:
     """The scripts a test plants for a project's suite, its setup and the suites beside it (se.toml
@@ -1548,6 +1556,7 @@ def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config
     [[{"name": "work"}], [{"name": "work"}, {"name": "discovery"}]],
     ids=["standard", "discovery"],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_is_idempotent_and_prints_configured_notification(
         worktree, gh, local_config, monkeypatch, capsys, labels, scripted_git):
     gh.issue["labels"] = labels
@@ -1585,6 +1594,7 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
     assert "Notify ahp-session:/other: field report in PR #7" in capsys.readouterr().out
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
         worktree, gh, monkeypatch, capsys, scripted_git):
     """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
@@ -1629,6 +1639,7 @@ def test_a_deliver_that_fails_after_recording_puts_the_record_back(
     ("state", "creates"),
     [("open", False), ("merged", True), ("closed", True), ("missing", True)],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_uses_only_an_open_pull_request(
         worktree, gh, monkeypatch, state, creates, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -1648,6 +1659,7 @@ def test_deliver_uses_only_an_open_pull_request(
 
 
 @pytest.mark.parametrize("branch", [BRANCH, "example-work"], ids=["old-name", "name"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_issue(
         worktree, gh, monkeypatch, capsys, scripted_git, branch):
     gh.issue["title"] = branch
@@ -1675,6 +1687,7 @@ def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_
     assert not any(call[0] == "issue" and call[1] != "view" for call in gh.calls)
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_publishes_an_authorized_fix_without_a_work_issue(
         worktree, gh, monkeypatch, capsys):
     gh.pull_request = None
@@ -6741,7 +6754,7 @@ NON_FAST_FORWARD = (
 
 
 @pytest.fixture
-def fake_push(main_checkout, monkeypatch):
+def fake_push(main_checkout, monkeypatch, accepted):
     """A fake git push answering from a script of (exit code, stderr); waits are recorded, not slept.
 
     Its checkout turns the public check off, so the retry tests reach the push; the gate's own
@@ -7596,6 +7609,7 @@ POST_MERGE_BODY = BODY.replace("- [ ] Tooling has tests.", "- [ ] CI is green on
 
 @pytest.mark.parametrize(
     ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_acceptance(
         worktree, gh, monkeypatch, body, keyword, scripted_git):
     gh.issue["body"] = body
@@ -7926,6 +7940,7 @@ class FlowGh:
         return ""
 
 
+@pytest.mark.usefixtures("accepted")
 def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
         main_checkout, monkeypatch, capsys):
     """Acceptance: draft, check, deliver, queue, release kind and integrate on fakes, from one work
@@ -8217,6 +8232,7 @@ def test_field_report_check_warns_on_platform_code_without_green_platform_legs(
         assert f"{run_['name']} {run_['conclusion']} {run_['html_url']}" in out
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -8245,6 +8261,7 @@ def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
     assert any(call[:2] == ["pr", "edit"] for call in gh.calls)  # delivered all the same
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_without_blocking_where_github_cannot_be_read(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")

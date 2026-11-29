@@ -1084,22 +1084,27 @@ def tracker_references(text: str) -> list[tuple[int, str]]:
 SUITE_VERDICT, PUBLIC_CHECK_VERDICT = "suite", "public-check"
 
 
-def pushed_tree_refusals(root: Path, commit: str) -> list[str]:
-    """Why `commit` may not reach the integration branch: each check (the public check unless
-    se.toml turns it off) needs a passing verdict recorded on exactly its tree (scripts/verdicts.py)."""
+def acceptance(root: Path, commit: str) -> list[str]:
+    """The one decision whether `commit`'s tree is acceptable on the integration branch: why not,
+    one line per check, or none. Each check needs a passing verdict recorded on exactly its tree
+    (scripts/verdicts.py): the suite (`work_tickets.py suite`: se.toml `[tests] checks`, the
+    complete suite and the suites beside it) and the public check unless se.toml turns it off.
+    `deliver`, every `push` (work, landing and integration branch alike), the pre-push hook
+    (`verified`), `integrate` and CI's `check` job (`accept`) call it; nothing else decides it
+    (work model "One acceptance")."""
     verdicts = sibling("verdicts")
     try:
         commit = verdicts.git(root, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
         refusals = [verdicts.refusal(
             root, SUITE_VERDICT, commit,
             f"check out {commit[:12]} clean and run work_tickets.py suite --worktree <checkout> "
-            "until it passes, then push again; there is no other way past",
+            "until it passes (deliver runs it), then push again; there is no other way past",
         )]
         if public_check_enabled(root):
             refusals.append(verdicts.refusal(
                 root, PUBLIC_CHECK_VERDICT, commit,
                 f"run public_check.py --repo <checkout> --rev {commit[:12]} until it passes "
-                "(work_tickets.py push runs it), then push again",
+                "(deliver runs it), then push again",
             ))
     except ValueError as error:
         return [f"cannot read the verdicts of {commit}: {error}"]
@@ -1107,16 +1112,39 @@ def pushed_tree_refusals(root: Path, commit: str) -> list[str]:
 
 
 def guard_pushed_tree(root: Path, commit: str) -> None:
-    refusals = pushed_tree_refusals(root, commit)
+    refusals = acceptance(root, commit)
     if refusals:
         refuse_push(root, commit, refusals)
 
 
 def refuse_push(root: Path, commit: str, refusals: list[str]) -> NoReturn:
     raise QueueError(
-        f"Refusing to push {commit} to the integration branch {integration_branch(root)}; "
-        "nothing was pushed:\n" + "\n".join(f"  {refusal}" for refusal in refusals)
+        f"Refusing to push {commit}: its tree is not acceptable on the integration branch "
+        f"{integration_branch(root)}; nothing was pushed:\n"
+        + "\n".join(f"  {refusal}" for refusal in refusals)
     )
+
+
+def misses(refusals: list[str], check: str) -> bool:
+    """Whether `acceptance`'s refusals name `check` (SUITE_VERDICT, PUBLIC_CHECK_VERDICT)."""
+    return any(refusal.startswith(f"{check}:") for refusal in refusals)
+
+
+def run_acceptance(root: Path) -> None:
+    """Run each check `acceptance` misses on HEAD, so its verdict is recorded on HEAD's tree, then
+    refuse what still fails: `deliver` calls it after merging the newest integration branch, whose
+    merge makes a tree no check has seen yet. A check that passed on exactly this tree runs no
+    second time."""
+    head = checked_git(root, "rev-parse", "HEAD").strip()
+    missing = acceptance(root, head)
+    if misses(missing, SUITE_VERDICT):
+        feedback.phase(f"acceptance: the suite on {head[:12]}")
+        run_suite(root)
+    if misses(missing, PUBLIC_CHECK_VERDICT):
+        feedback.phase(f"acceptance: the public check on {head[:12]}")
+        process_door.run([sys.executable, str(PUBLIC_CHECK), "--repo", str(root), "--rev", head],
+                         check=False)
+    guard_pushed_tree(root, head)
 
 
 def guard_integration_push(root: Path, commit: str) -> str | None:
@@ -1125,7 +1153,7 @@ def guard_integration_push(root: Path, commit: str) -> str | None:
     integrator's status, accepted on the commit or on the head of the pull request that landed it,
     stands in for missing local verdicts: the line naming it. None where the local verdicts
     passed; with the setting off no status is read."""
-    refusals = pushed_tree_refusals(root, commit)
+    refusals = acceptance(root, commit)
     if not refusals:
         return None
     try:
@@ -3771,8 +3799,9 @@ def guard_work_publication(root: Path, branch: str) -> None:
 def push(root: Path, branch: str | None = None) -> None:
     """Gate `branch` (default: the current one), then push it to origin with its upstream set. It
     releases nothing: only `work_tickets.py release` raises the version (docs/settings.md "Project
-    settings"). The integration branch and a landing branch `land/<branch>` (docs/settings.md "Landing on
-    main") need the verdicts on their tree. A changed file a template claims that breaks it
+    settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
+    a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
+    integration branch alike, so a push that would fail at landing fails here. A changed file a template claims that breaks it
     refuses the push before anything else runs (claimed_files_problem). Any other branch is a work
     branch, pushed only where its work issue belongs or its checked field report declares an
     authorized fix (guard_work_publication)."""
@@ -3791,7 +3820,7 @@ def push(root: Path, branch: str | None = None) -> None:
         guard_work_publication(root, branch)
     if branch == target and (accepted := guard_integration_push(root, branch)):
         print(accepted)
-    elif landing:
+    elif branch != target:
         guard_pushed_tree(root, branch)
     git_push(root, ["-u", "origin", branch])
 
@@ -4113,8 +4142,9 @@ def refuse_se_outside_pin(root: Path) -> None:
 
 
 def deliver(root: Path) -> int:
-    """Merge current main, check the field report against it, push, and open or update the pull
-    request whose description carries the report; returns the pull request's number. No issue is
+    """Merge current main, check the field report against it, run the checks `acceptance` misses on
+    the merge (run_acceptance), push, and open or update the pull request whose description carries
+    the report; returns the pull request's number. No issue is
     filed. Without an issue snapshot, the report must explicitly declare an authorized fix."""
     issue = load_snapshot(root)
     if issue is None:
@@ -4154,6 +4184,7 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
     try:
         return delivered_pull_request(root, remote, branch, pull_request_body(issue, report))
@@ -7416,6 +7447,7 @@ class SuiteBudget:
     setup: list[str] | None = None
     tier: str | None = None  # `<module>:<function>`, the project's tier function
     beside: tuple["BesideSuite", ...] = ()  # `[tests.beside.<name>]`, run after the suite
+    checks: tuple["TreeCheck", ...] = ()  # `[tests.checks.<name>]`, run before the suite
     # `[tests] shards`: CI runs the suite in this many shards side by side, and the target and the
     # limit are each shard's; a whole-suite run is judged against `shards` times each.
     shards: int = 1
@@ -7461,6 +7493,76 @@ class BesideSuite:
         """Whether a changed path is one of `paths` or lies in one of its folders."""
         return any(path == guarded or (guarded.endswith("/") and path.startswith(guarded))
                    for guarded in self.paths or () for path in changed)
+
+
+@dataclass(frozen=True)
+class TreeCheck:
+    """se.toml `[tests.checks.<name>]`: a check of the tree that is no test (the generated layout,
+    the command reference, the repository's hygiene, `go vet`), run in `directory` before the
+    complete suite, outside its budget. A failure fails the suite and its verdict, so the one
+    acceptance (`acceptance`) holds it wherever the suite runs: a worker's run, `deliver`,
+    `integrate` and CI's `check` job alike."""
+
+    name: str
+    command: list[str]
+    directory: str = "."
+    setup: list[str] | None = None  # run first in `directory`: what the check reads
+
+    def where(self) -> str:
+        return f"[tests.checks.{self.name}] in se.toml"
+
+
+def tree_checks(root: Path, tables: object) -> tuple[TreeCheck, ...]:
+    """`[tests.checks.<name>]` of se.toml, each validated; refuses, naming the key and the remedy."""
+    if not isinstance(tables, dict) or not all(isinstance(t, dict) for t in tables.values()):
+        raise QueueError(
+            f"[tests] checks in {root / 'se.toml'} must hold one table per check, "
+            '[tests.checks.<name>] with command = [...]; fix it or remove it'
+        )
+    checks = []
+    for name, table in tables.items():
+        where = f"[tests.checks.{name}] in {root / 'se.toml'}"
+        unknown = sorted(set(table) - {"command", "directory", "setup"})
+        if unknown:
+            raise QueueError(f"{where}: no key {', '.join(unknown)}: a check holds command, "
+                             "directory and setup; fix it")
+        command, setup = table.get("command"), table.get("setup")
+        if not is_argument_array(command) or (setup is not None and not is_argument_array(setup)):
+            raise QueueError(f"{where} must declare command (and setup, where given) as a non-empty "
+                             'argument array, for example command = ["go", "vet", "./..."]; fix it')
+        directory = table.get("directory", ".")
+        if (not isinstance(directory, str) or not directory or Path(directory).is_absolute()
+                or ".." in Path(directory).parts):
+            raise QueueError(f"{where}: directory must be a folder inside the project, relative "
+                             'to its root, for example directory = "components"; fix it')
+        checks.append(TreeCheck(name, command, directory, setup))
+    return tuple(checks)
+
+
+def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
+    """Run each check in order; one refusal per failed one, naming it, its command, the tail of its
+    output and the remedy. A command that is not installed fails, naming it."""
+    failed = []
+    for check in checks:
+        for command in (*((check.setup,) if check.setup else ()), check.command):
+            feedback.phase(f"check {check.name}: {' '.join(command)} in {check.directory}")
+            try:
+                result = process_door.run(
+                    command, cwd=root / check.directory, shell=False, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", check=False)
+                code, output = result.returncode, (result.stdout + result.stderr).strip()
+            except OSError as error:
+                code, output = 127, f"cannot run {command[0]}: {error}; install it"
+            if code != 0:
+                said = "\n".join(line for line in output.splitlines()
+                                 if "warning:" not in line) or output  # the refusal, not its warnings
+                failed.append(f"check {check.name} failed: {' '.join(command)} in {check.directory} "
+                              f"exited {code} ({check.where()}); work_tickets.py format writes what a "
+                              f"generated check refuses: {output_tail(said) or 'no output'}")
+                break
+        else:
+            print(f"Check {check.name} passed ({' '.join(check.command)})")
+    return failed
 
 
 def is_argument_array(value: object) -> bool:
@@ -7513,7 +7615,8 @@ def suite_budget(root: Path) -> SuiteBudget:
         )
     values = budget_seconds(tests, where)
     return SuiteBudget(command, values["target_seconds"], values["limit_seconds"], setup, tier,
-                       beside_suites(root, tests.get("beside", {})), shards)
+                       beside_suites(root, tests.get("beside", {})),
+                       tree_checks(root, tests.get("checks", {})), shards)
 
 
 def budget_seconds(table: dict, where: str) -> dict[str, float]:
@@ -8288,7 +8391,8 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     """Run se.toml's complete suite, measure it and hold it to its budget (docs/tests.md "Test budget").
 
     The suite command may write JUnit XML reports into the directory named by $SE_TEST_REPORTS.
-    Runs `[tests]` setup first, outside the budget. Prints the last result lines of the suite's
+    Runs `[tests]` setup first, outside the budget, then each `[tests.checks.<name>]` (TreeCheck):
+    a failed one records a failed verdict and refuses before the suite runs. Prints the last result lines of the suite's
     stdout (without progress lines, banners and durations), its time, one line per JUnit report
     (SuitePart.line) with its slow setups under it (SuitePart.setup_lines), its `slowest_count` slowest tests
     and, where `[tests]` names a tier function, each tier's slowest test (tier_lines);
@@ -8321,6 +8425,9 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
         feedback.phase(f"suite setup: {' '.join(budget.setup)}")
         run_suite_setup(root, budget.setup)
     commit = clean_commit(root)
+    if checks_failed := run_tree_checks(root, budget.checks):
+        record_suite_verdict(root, commit, False, 0.0)
+        raise QueueError("The suite did not run: " + "\n".join(checks_failed))
     limit, target = budget.whole_limit, budget.whole_target  # the whole suite's (`[tests] shards`)
     feedback.phase(f"complete suite: {' '.join(budget.command)} (limit {limit:g} s)")
     result = time_suite(root, with_file_seconds(with_durations(budget.command, slowest_count),
@@ -9596,7 +9703,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
 
     def write_status(arguments: dict[str, object], _: str) -> None:
         sha = str(arguments["sha"])
-        refusals = pushed_tree_refusals(root, sha)
+        refusals = acceptance(root, sha)
         if verdict is None or sha != verdict["sha"] or refusals:
             raise QueueError(f"No verdict written on {sha[:12]}: the suite and the checks have not "
                              "passed on exactly its tree here; nothing was merged"
@@ -12383,6 +12490,29 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("accept", "say whether a commit's tree is acceptable on the integration branch, the one "
+                   "decision deliver, push, the pre-push hook, integrate and CI's check job read "
+                   "(work model \"One acceptance\"): exit code 0 with one line, 1 naming each "
+                   "verdict it misses and its remedy",
+         WORKTREE,
+         arg("--rev", default="HEAD", help="the commit judged (default HEAD)"),
+         arg("--run", action="store_true",
+             help="first run each check whose verdict it misses on HEAD, as deliver does"))
+def run_accept(root: Path, args: argparse.Namespace) -> int:
+    if args.run:
+        if args.rev != "HEAD":
+            raise QueueError("accept: --run runs the checks on the checkout, so it judges HEAD; "
+                             "drop --rev or check that commit out")
+        run_acceptance(root)
+    elif refusals := acceptance(root, args.rev):
+        raise QueueError(f"Not accepted: {args.rev}'s tree is not acceptable on the integration "
+                         f"branch {integration_branch(root)}:\n"
+                         + "\n".join(f"  {refusal}" for refusal in refusals))
+    print(f"Accepted: {args.rev} carries the verdicts the integration branch "
+          f"{integration_branch(root)} needs")
+    return 0
+
+
 # The file-seconds table (tests/conftest.py, "The order the workers take the test files in"): CI's
 # suite step records each test file's seconds into its run's artifact file-seconds, and
 # `file-seconds` writes the tracked table from it, so the order weighs each file by what CI runs.
@@ -12807,9 +12937,10 @@ def run_push(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("verified", "the pre-push hook's guard: refuse a push of <commit> to <remote ref> where "
-                     "the ref is the integration branch and no passing suite and public check are "
-                     "recorded on its tree; push runs the same check. A push of the delivered "
+@command("verified", "the pre-push hook's guard: refuse a push of <commit> to a branch <remote "
+                     "ref> where its tree is not acceptable on the integration branch, no passing "
+                     "suite and public check recorded on it (acceptance); push runs the same "
+                     "check. A push of the delivered "
                      "work branch at another commit than its delivered tip prints the late-push "
                      "line, or with se.toml [deliver] late_push = \"refuse\" is refused (docs/fleet.md "
                      "\"Late push\")",
@@ -12830,6 +12961,9 @@ def run_verified(root: Path, args: argparse.Namespace) -> int:
         accepted = guard_integration_push(root, args.commit)
         print(accepted or f"Verified: {args.commit[:12]} carries the verdicts the integration "
                           "branch needs")
+    elif args.remote_ref.startswith("refs/heads/"):
+        guard_pushed_tree(root, args.commit)
+        print(f"Verified: {args.commit[:12]} carries the verdicts the integration branch needs")
     return 0
 
 
@@ -13142,7 +13276,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     landing = f"{RELEASE_LANDING}{tag}"
     checked_git(root, "switch", "-q", "-C", landing)
     try:
-        if sibling("verdicts").refusal(root, SUITE_VERDICT, "HEAD", "") is not None:
+        if misses(acceptance(root, "HEAD"), SUITE_VERDICT):
             feedback.phase("the complete suite: no suite verdict on the base to carry")
             run_suite(root, read_ci=True)
         if public_check_enabled(root):
@@ -14034,7 +14168,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",
-     ("field-report", "guard", "sync", "identity", "deliver", "push", "verified", "pr-body",
+     ("field-report", "guard", "sync", "identity", "deliver", "push", "verified", "accept", "pr-body",
       "stop-check", "beat")),
     ("integration", "Integration",
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
