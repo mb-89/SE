@@ -3,6 +3,8 @@ package template
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -297,5 +299,53 @@ func TestAClaimedFileIsCheckedAgainstTheTemplateThatClaimsIt(t *testing.T) {
 	unbased := ask(filesGit{root: root}, FilesRequest{Changed: "origin/other"})
 	if !strings.Contains(unbased.Unbased, "--changed origin/other: no merge base with HEAD") || len(unbased.Lines) != 0 {
 		t.Fatalf("files changed since a ref without a merge base answers %+v", unbased)
+	}
+}
+
+// The shell reader splits a command as the Python original did (testdata/shell.json, recorded from
+// scripts/version_control.py `shell_parts` and `unprefixed` at the port): each part's words, its
+// stdin, its words without prefixes, and a command it cannot split.
+func TestTheShellReaderSplitsACommandAsThePythonOriginalDid(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "shell.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		Cases []struct {
+			Command    string `json:"command"`
+			PowerShell bool   `json:"powershell"`
+			Error      string `json:"error"`
+			Parts      []struct {
+				Words      []string `json:"words"`
+				Stdin      []string `json:"stdin"`
+				Unprefixed []string `json:"unprefixed"`
+			} `json:"parts"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases.Cases {
+		parts, err := ShellParts(c.Command, c.PowerShell)
+		if c.Error != "" {
+			if err == nil || !errors.Is(err, ErrShell) {
+				t.Errorf("%q: answers %v, %v, and wants the reader's refusal %q", c.Command, parts, err, c.Error)
+			}
+			continue
+		}
+		if err != nil || len(parts) != len(c.Parts) {
+			t.Errorf("%q: answers %d parts, %v, and wants %d", c.Command, len(parts), err, len(c.Parts))
+			continue
+		}
+		for i, want := range c.Parts {
+			got := parts[i]
+			stdin := []string(nil)
+			if got.Stdin.Kind != "" {
+				stdin = []string{got.Stdin.Kind, got.Stdin.Value}
+			}
+			if fmt.Sprintf("%q %q %q", got.Words, stdin, Unprefixed(got.Words)) != fmt.Sprintf("%q %q %q", want.Words, want.Stdin, want.Unprefixed) {
+				t.Errorf("%q part %d: answers %q %q %q, and wants %q %q %q", c.Command, i, got.Words, stdin, Unprefixed(got.Words), want.Words, want.Stdin, want.Unprefixed)
+			}
+		}
 	}
 }
