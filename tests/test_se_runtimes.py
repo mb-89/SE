@@ -1,22 +1,18 @@
 """The machine door of the runtime check (scripts/se_runtimes.py), held to the fake the start's tests
 use (tests/test_se_start.py, `SE_RUNTIMES=fake:`): the real probe reads a runtime's version from its
-own command, and the real RUNME.sh gets a missing one from the RUNME.conf the check writes.
+own command. Its RUNME runs here behind the shell door's fake; RUNME.sh's one entry-point test
+(tests/test_runme.py) holds the same check to the real RUNME.sh.
 """
 from __future__ import annotations
 
 import platform
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 import se_runtimes
-from shell_paths import link_tools
 
 ROOT = Path(__file__).resolve().parents[1]
-# The tools RUNME.sh runs; nothing else is on the test's PATH, so no runtime of the machine answers.
-TOOLS = ("sh", "awk", "sed", "dirname", "cat", "chmod", "mkdir", "printf", "uname", "id")
-pytestmark = pytest.mark.skipif(shutil.which("sh") is None, reason="RUNME.sh runs in sh")
 
 
 @pytest.mark.spawns("contract: se_runtimes.Machine.version, the machine door's probe, runs the runtime's own "
@@ -28,42 +24,61 @@ def test_the_probe_reads_a_runtimes_version_from_its_own_command():
     assert se_runtimes.Machine(path="").version("python") is None, "none on PATH: missing"
 
 
-@pytest.mark.spawns("shell: se_runtimes.Machine.runme runs RUNME.sh's get line through the shell door, "
-                    "and the probe then runs the node it wrote")
-@pytest.mark.skipif(sys.platform == "win32", reason="the sealed PATH holds shell shims and the "
-                    "runtime got is a shell script, neither of which Windows starts as a command")
-def test_runme_gets_a_missing_runtime_from_the_conf_the_check_writes(tmp_path, monkeypatch):
-    root, tools = tmp_path / "app", tmp_path / "bin"
+def app_root(tmp_path: Path, conf: str) -> Path:
+    root = tmp_path / "app"
     root.mkdir()
-    link_tools(tools, TOOLS)
-    monkeypatch.setenv("PATH", str(tools))
-    shutil.copy2(ROOT / "RUNME.sh", root / "RUNME.sh")
-    (root / "RUNME.conf").write_text(
-        "path runtimes\n"
-        "get node unix mkdir -p runtimes && printf '#!/bin/sh\\necho v20.11.1\\n' > runtimes/node"
-        " && chmod +x runtimes/node\n"
-        "run true\n", encoding="utf-8", newline="\n")
+    (root / "RUNME.sh").write_text("#!/bin/sh\n", encoding="utf-8", newline="\n")
+    (root / "RUNME.conf").write_text(conf, encoding="utf-8", newline="\n")
+    return root
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the node got is a file without .exe, which Windows does "
+                    "not find as a command")
+def test_runme_gets_a_missing_runtime_from_the_conf_the_check_writes(tmp_path, fake_shell, fake_processes,
+                                                                    monkeypatch):
+    """The door runs RUNME.sh, copied beside the RUNME.conf the check wrote, in sh with no input; the
+    probe then asks the node it got, on the root's `path` lines."""
+    monkeypatch.setenv("PATH", "")  # no node of the machine answers
+    root = app_root(tmp_path, "path runtimes\nget node unix make-node\nrun true\n")
+    ran = []
+
+    def runme(invocation):
+        folder = Path(invocation.words[1]).parent
+        ran.append((invocation.words[0], Path(invocation.words[1]).name, invocation.options.get("stdin"),
+                    (folder / "RUNME.conf").read_text(encoding="utf-8")))
+        (root / "runtimes").mkdir()
+        (root / "runtimes" / "node").write_text("", encoding="utf-8")
+        (root / "runtimes" / "node").chmod(0o755)
+        return ""
+    fake_shell.on("sh", runme)
+    fake_processes.on("node", lambda invocation: "v20.11.1\n")
     needs = [se_runtimes.Need("node", "^20", ("app", "lib"))]
 
     said = se_runtimes.check(root, needs, se_runtimes.machine({}, root))
 
     assert said == ["runtime node 20.11.1: got through RUNME.conf (for app -> lib)"]
-    assert (root / "runtimes" / "node").is_file(), "the get line ran in the root, as RUNME runs it there"
+    assert [(sh, name, stdin) for sh, name, stdin, _ in ran] == [("sh", "RUNME.sh", se_runtimes.subprocess.DEVNULL)]
+    written = ran[0][3].splitlines()
+    assert written[0] == f"path {(root / 'runtimes').as_posix()}" and written[-1] == "run true"
+    assert f"get node unix cd {root.as_posix()} && make-node" in written, "a command way runs in the root"
+    assert (root / se_runtimes.GET_DIR / "RUNME.sh").is_file(), "RUNME.sh is copied beside the conf"
 
 
-@pytest.mark.spawns("shell: RUNME.sh's own remedy for a get line that fails is shell, run only as a process")
-@pytest.mark.skipif(sys.platform == "win32", reason="the sealed PATH holds shell shims and the "
-                    "runtime got is a shell script, neither of which Windows starts as a command")
-def test_runmes_own_remedy_names_a_runtime_it_could_not_get(tmp_path, monkeypatch):
-    root, tools = tmp_path / "app", tmp_path / "bin"
-    root.mkdir()
-    link_tools(tools, TOOLS)
-    monkeypatch.setenv("PATH", str(tools))
-    shutil.copy2(ROOT / "RUNME.sh", root / "RUNME.sh")
-    (root / "RUNME.conf").write_text("get node unix exit 3\nrun true\n", encoding="utf-8", newline="\n")
+def test_runmes_own_remedy_names_a_runtime_it_could_not_get(tmp_path, fake_shell):
+    """RUNME's last line is the remedy the refusal names, its `RUNME: ` dropped."""
+    root = app_root(tmp_path, "get node unix exit 3\nrun true\n")
+    fake_shell.on("sh", lambda invocation: se_runtimes.subprocess.CompletedProcess(
+        invocation.argv, 1, "", f"RUNME: installing node: x\nRUNME: node is missing; run: cd {root.as_posix()} && "
+                                "exit 3\n"))
 
     with pytest.raises(se_runtimes.ModuleError) as refused:
-        se_runtimes.check(root, [se_runtimes.Need("node", "^20", ("app",))], se_runtimes.machine({}, root))
+        se_runtimes.check(root, [se_runtimes.Need("node", "^20", ("app",))], se_runtimes.Machine(path=""))
 
     assert str(refused.value).splitlines()[1] == "  node ^20 (for app): missing; RUNME could not get it: node is " \
                                                  f"missing; run: cd {root.as_posix()} && exit 3"
+
+
+def test_without_runme_sh_the_door_says_none_gets_it(tmp_path):
+    root = tmp_path / "app"
+    root.mkdir()
+    assert se_runtimes.Machine(path="").runme(root, tmp_path) == (2, f"no RUNME.sh in {root} gets it")
