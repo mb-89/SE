@@ -499,11 +499,13 @@ def test_a_checkout_without_a_readme_fails_the_readme_check(tmp_path: Path) -> N
         "README.md: missing; every project opens with its one-page README"]
 
 
-def test_an_import_of_the_python_template_engine_warns_and_at_the_level_error_fails(
+def test_an_import_of_the_python_template_engine_fails_in_a_script_and_warns_in_a_test(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # The check template-engine (work issue go-template-engine-only): every import of the Python
-    # engine outside its own files is a finding from day one, with no baseline; it warns while the
-    # callers move to the Go engine (scripts/template_door.py), and refuses once its level is error.
+    # The checks template-engine and template-engine-tests (work issue go-template-engine-only):
+    # every import of the Python engine outside its own files is a finding from day one, with no
+    # baseline; in a script or a component it refuses, as every script asks the Go engine
+    # (scripts/template_door.py); in a test it warns while the tests move, and refuses once its
+    # level is error.
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "caller.py").write_text(
         "import json\nimport templates  # noqa: E402\nengine = sibling('templates')\nother = sibling('review')\n",
@@ -512,19 +514,16 @@ def test_an_import_of_the_python_template_engine_warns_and_at_the_level_error_fa
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_x.py").write_text("from se_templates import main\nimport template_door\n",
                                                   encoding="utf-8")
-    assert hygiene.template_engine_findings(tmp_path) == [
-        "scripts/caller.py:2: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py",
-        "scripts/caller.py:3: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py",
-        "tests/test_x.py:1: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py",
-    ]
-    found = {"template-engine": hygiene.template_engine_findings(tmp_path)}
-    monkeypatch.setattr(hygiene, "checks", lambda root: found)
+    said = "imports the Python template engine; ask the Go engine through scripts/template_door.py"
+    assert hygiene.template_engine_findings(tmp_path) == [f"scripts/caller.py:2: {said}", f"scripts/caller.py:3: {said}"]
+    tests = hygiene.template_engine_findings(tmp_path, hygiene.TEMPLATE_TESTS_SCANNED)
+    assert tests == [f"tests/test_x.py:1: {said}"]
     monkeypatch.setattr(hygiene, "home_skip", lambda root: "")
+    monkeypatch.setattr(hygiene, "checks", lambda root: {"template-engine-tests": tests})
     assert hygiene.main(["--repo", str(tmp_path)]) == 0
-    monkeypatch.setitem(hygiene.LEVELS, "template-engine", "error")
+    monkeypatch.setitem(hygiene.LEVELS, "template-engine-tests", "error")
+    assert hygiene.main(["--repo", str(tmp_path)]) == 1
+    monkeypatch.setattr(hygiene, "checks", lambda root: {"template-engine": hygiene.template_engine_findings(tmp_path)})
     assert hygiene.main(["--repo", str(tmp_path)]) == 1
 
 

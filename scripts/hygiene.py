@@ -54,10 +54,11 @@ each named with its check.
   check (se.toml `[commit_checks]`).
 - template-engine: SE's template engine is the Go one (`components/template`), which a script asks
   through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`),
-  or a load of it by name (`sibling("templates")`, TEMPLATE_LOADERS), in scripts, tests and the
-  components, outside the engine's own files, is a finding, with no
-  baseline. It warns at TEMPLATE_ENGINE_LEVEL "warn" while the callers move, and the landing that
-  moves the last one and deletes the Python engine sets "error".
+  or a load of it by name (`sibling("templates")`, TEMPLATE_LOADERS), in the scripts and the
+  components, outside the engine's own files, is a finding, with no baseline, at the level "error":
+  every script asks the Go engine. Its check template-engine-tests finds the same in the tests,
+  where it warns at TEMPLATE_ENGINE_TESTS_LEVEL "warn" while they move, and the landing that moves
+  the last one and deletes the Python engine sets "error".
 - ports: every Go package of SE's components (a folder under `components/` holding Go, the module's
   root aside) is declared in PORTS, `components/ports.toml`, with the Python originals its port
   retires; a package declared nowhere, a declaration of no such package, and one that names no
@@ -184,9 +185,11 @@ TEMPLATE_ENGINE = ("scripts/templates.py", "scripts/se_templates.py")
 TEMPLATE_MODULES = {"templates", "se_templates"}
 # The calls that load a sibling script by its name, as an import does: `sibling("templates")`.
 TEMPLATE_LOADERS = {"sibling", "_sibling", "_load", "import_module"}
-TEMPLATE_SCANNED = ("scripts", "tests", "components")
-# "warn" while the callers move to the Go engine; the landing that moves the last sets "error".
-TEMPLATE_ENGINE_LEVEL = "warn"
+TEMPLATE_SCANNED = ("scripts", "components")
+# The tests, which check template-engine-tests reads, at its own level.
+TEMPLATE_TESTS_SCANNED = ("tests",)
+# "warn" while the tests move to the Go engine; the landing that moves the last sets "error".
+TEMPLATE_ENGINE_TESTS_LEVEL = "warn"
 # The declaration of every Go package and the Python originals its port retires.
 PORTS = "components/ports.toml"
 # "warn" while the originals go; the landing that retires the last sets "error".
@@ -201,7 +204,7 @@ INVENTORY_ROW = re.compile(r"^\|\s*`(scripts/[^`]+)`\s*\|(?:[^|]*\|)*\s*([^|]*?)
 # "warn" while the ports land; the landing that moves the last standing script sets "error".
 SCRIPTS_STANDING_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
-LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL, "originals": ORIGINALS_LEVEL,
+LEVELS = {"template-engine-tests": TEMPLATE_ENGINE_TESTS_LEVEL, "originals": ORIGINALS_LEVEL,
           "scripts-standing": SCRIPTS_STANDING_LEVEL}
 
 
@@ -716,10 +719,11 @@ def template_engine_lines(path: Path) -> list[int]:
     return sorted(set(lines))
 
 
-def template_engine_findings(root: Path) -> list[str]:
-    """Each import of the Python template engine under `root`, outside the engine's own files."""
+def template_engine_findings(root: Path, scanned: tuple[str, ...] = TEMPLATE_SCANNED) -> list[str]:
+    """Each import of the Python template engine in the folders `scanned` of `root`, outside the
+    engine's own files."""
     found = []
-    for folder in TEMPLATE_SCANNED:
+    for folder in scanned:
         for path in sorted((root / folder).rglob("*.py")):
             name = path.relative_to(root).as_posix()
             if name in TEMPLATE_ENGINE or {".venv", "testdata", "__pycache__"} & set(path.parts):
@@ -871,6 +875,7 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "code": lambda root: code_findings(root),
     "rule-of-five": lambda root: five_findings(root),
     "template-engine": lambda root: template_engine_findings(root),
+    "template-engine-tests": lambda root: template_engine_findings(root, TEMPLATE_TESTS_SCANNED),
     "spot": lambda root: spot_findings(root),
     "fixed-count": lambda root: fixed_count_findings(root),
     "ports": lambda root: port_findings(root),
