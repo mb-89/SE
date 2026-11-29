@@ -1,18 +1,19 @@
 ---
-# The comment `work_tickets.py start` posts on a work issue once its worker starts, which
-# fleet-check's lease counts from (src/skills/work-model/SKILL.md "Worktrees"). Its schema is
-# generated into scripts/interfaces/, which start writes it through; the readers find it by its
-# prefix, `Started:`. scripts/templates.py's docstring owns this note's format.
+# The comment that claims a work issue for its worker: `work_tickets.py claim` or `start` posts it
+# before any worktree or label, and the oldest one after the last `Claim undone:` answer holds the
+# claim (src/skills/work-model/SKILL.md "Worktrees"); fleet-check's lease counts from it. Its
+# schema is generated into scripts/interfaces/, which claim writes it through; the readers find it
+# by its prefix, `Started:`. scripts/templates.py's docstring owns this note's format.
 name: started-comment
-version: 1.0.0
+version: 2.0.0
 kind: interface
 reader: fleet
-says: "A work issue's Started comment: the branch its worker works on."
+says: "A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from."
 tags: ["message", "start"]
-message: "Started: worker session on branch `{branch}`"
+message: "Started: worker session on branch `{branch}` at `{commit}`"
 applies:
   actions: ["message.send"]
-  marker_pattern: "Started: worker session on branch `.+`"
+  marker_pattern: "Started: worker session on branch `.+` at `[0-9a-f]+`"
 rules:
   required: refuse
 fields:
@@ -20,7 +21,12 @@ fields:
     kind: line
     required: true
     says: "The work branch, named like the work issue's title."
+  - name: commit
+    kind: line
+    required: true
+    says: "The commit of the integration branch the worker starts from, which tells a claim in flight (at the newest main) from an unused one (behind it)."
 example:
   fields:
     branch: templates-interfaces
+    commit: 0123456789abcdef0123456789abcdef01234567
 ---

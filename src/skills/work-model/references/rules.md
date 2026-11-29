@@ -77,7 +77,8 @@ needs it, and agents keep only judgment.
 
 ### gen-002 Single point of truth
 
-Every fact has one owner, and everything else links to it or is generated from it.
+Every fact or decision has one owner that computes it, and everything else calls it, links to it
+or is generated from it.
 
 - **Why:** a fact written twice drifts, and nobody can tell which copy is right.
 - **Without it:** every change to a fact must find all its copies, and the ones it misses
@@ -87,7 +88,11 @@ Every fact has one owner, and everything else links to it or is generated from i
   - se: [`AGENTS.md`](../../../../AGENTS.md) ("SPOT everywhere");
     [`<se>/scripts/se_plugin.py`](../../../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
-    `tests/test_se_plugin.py` checks they match; otherwise by judgment in review.
+    `tests/test_se_plugin.py` checks they match.
+  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `spot` refuses a
+    second computation of a known fact (`KNOWN_FACTS`, each with its owner function).
+  - se: a newly declared fact warns first, while its second computations move to its owner;
+    otherwise by judgment in review, which declares each fact it finds computed twice.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
 - **Related:** des-005, doc-001, gen-005
 
@@ -278,7 +283,10 @@ changes state, not both.
 - **Prevents:** long functions and large modules; divergent change; a query with a side effect.
 - **Implementations:**
   - se: by judgment, the reviewer for its change; an overhaul reads the longest functions, files
-    and parameter lists [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists.
+    and parameter lists [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists,
+    and asks of each file over 1,000 lines which jobs it does.
+  - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `hygiene.py`'s check
+    `long-files` refuses one without a reason ([AGENTS.md "Tests"](../../../../AGENTS.md#tests)).
   - Go line (frozen): `se overhaul read` listed the longest functions and files.
 - **Related:** des-008, des-014
 
@@ -468,7 +476,24 @@ and justified in the report.
   - se: [Friction and observation](../SKILL.md#friction-and-observation), followed by every role;
     doors expose targeted, filtered or incremental reads where sensible, and callers prefer
     callbacks, subscriptions and notifications.
-- **Related:** des-004, des-017, tst-003, wrk-010
+- **Related:** des-004, des-017, des-020, tst-003, wrk-010
+
+### des-020 Narrow each read, then read it whole
+
+Every GitHub read narrows what it pulls with the query where that makes sense, reads every page
+of what is left, and reports a read that fails or stops early as unknown, never as a finding.
+
+- **Why:** an unfiltered read pulls far more than it uses, and its first page alone can lack the
+  one item the caller needs; a judgment on part of an answer is a guess.
+- **Without it:** a retro reports a checked landing as unchecked because its passing run sat on
+  page 2 of 138 (retro #1961), and every read costs more calls than it needs.
+- **Prevents:** false violations from truncated reads; unbounded reads where the API offers a
+  filter; a failed read taken for an empty answer.
+- **Implementations:**
+  - se: [`<se>/scripts/retro.py`](../../../../scripts/retro.py) `GhDoor.checks` asks for the
+    completed runs of `check` alone and reads every page, and collect reports an incomplete read
+    as unknown (`Unread`); otherwise by judgment.
+- **Related:** des-004, des-019
 
 ## tst: testing and quality
 
@@ -546,8 +571,28 @@ integration branch past a failing one.
 - **Implementations:**
   - se: the suite (`uv run pytest -q`) that `integrate` runs before each integration push, the
     [public check](../../../../AGENTS.md#public-safety) on every push, and this book's check.
+  - se: each overhaul scrutinizes the tests with the questions of `templates/overhaul-questions.md`,
+    each answered from a fact [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py)
+    computes: the doors and their reaches, the spawn marks, the repeated and over-broad tests and
+    the slowest files.
   - Go line (frozen): the battery, with SE's own rules as checks.
 - **Related:** gen-001, wrk-006
+
+### tst-005 Counts are queries
+
+A count that is not fixed by its nature, such as how many checks, rules or commands there are, is
+read from its source wherever a test or a check needs it, never written down as a number.
+
+- **Why:** a list that has four entries today has five tomorrow, and a number written beside it
+  breaks the next change that adds one.
+- **Without it:** every addition fails a test that only counted, and another round fixes a number.
+- **Prevents:** a test pinned to a registry's current size; a count that drifts from its source.
+- **Implementations:**
+  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `fixed-count` refuses
+    a comparison of a registry's length (`len(<UPPER_CASE constant>)`) with a whole-number literal
+    in scripts and tests; its checks are one registry, `CHECKS`, that its tests count.
+  - A count written in prose or in a string: by judgment.
+- **Related:** gen-002, tst-004
 
 ## doc: documentation and surfaces
 
@@ -817,6 +862,26 @@ equivalent final report, saying None only when there truly was none.
     and the field report's Retro instructions in
     [the pull request template](../../../../.github/pull_request_template.md).
 - **Related:** gen-003, gen-006, des-019, wrk-009
+
+### wrk-011 Small merge conflicts are the integrator's
+
+A small merge conflict at landing, one that is mechanical, keeps both sides or is in a regenerated
+file, is resolved by the integrator, and only a conflict that changes behaviour goes back to the
+worker.
+
+- **Why:** the integrator merges for a living; a round back to the worker for a mechanical
+  conflict costs a session and lands later than the fix it holds.
+- **Without it:** every parallel landing that touches the same lines sends a worker another round.
+- **Prevents:** rounds spent on mechanical conflicts; a pull request sent back for a regenerated
+  file.
+- **Implementations:**
+  - se: `integrate` takes the integration branch's side of a regenerated file and regenerates it,
+    and merges component versions past their claims (`<se>/scripts/component_versions.py`);
+    `deliver` merges the newest integration branch first, so the worker sees its conflicts before
+    it pushes ([Integration branch](../SKILL.md#integration-branch)).
+  - se: the integrator resolves any other small conflict by hand, by judgment
+    ([the integrator's procedure](../../../agents/integrator.md)).
+- **Related:** wrk-005, gen-002
 
 ## dec: decisions
 

@@ -107,8 +107,8 @@ its tools.
   - Without gh (exit code 2) it prints the queue's and the fleet check's plans instead: run them
     with your GitHub tools, and the outside issues by hand.
   - Stale claims, which it names (without gh, `ready --claimed` on the queue plan's read), go to
-    the person. Releasing one is the person's step: prepare its
-    branch's deletion and the removal of `in-progress` and the beat line, and run them on the
+    the person. Releasing one is the person's step: prepare its `work_tickets.py unclaim`, which
+    answers its `Started:` comment and removes `in-progress` and the beat line, and run it on the
     person's yes ([docs/settings.md "Workers"](../docs/settings.md#workers)).
 - **Work issues** from [work.md](../.github/ISSUE_TEMPLATE/work.md), filed with
   `work_tickets.py file`, labelled as the work model's [Issues](../skills/work-model/SKILL.md#issues)
@@ -185,6 +185,14 @@ its tools.
     rename the earlier sessions of SE's work to the scheme, as [Visible sessions](../skills/work-model/SKILL.md#visible-sessions) says.
   - Apply the work model's [immediate cleanup rule](../skills/work-model/SKILL.md#visible-sessions)
     to reviewer and retro sessions; the integrator owns cleanup of the workers it lands.
+  - Archive each session you started once its work has landed or it is drained, as the work
+    model's [Done work leaves nothing behind](../skills/work-model/SKILL.md#done-work-leaves-nothing-behind)
+    says; the start report's `Leftovers:` line names what is left, which you present to the person
+    as one decision: the branches to delete in one `ref-maintenance` run.
+  - The start's hook cannot read sessions, so the sessions are your part of that line: after each
+    start, save `list_sessions`'s answer to a file and run `work_tickets.py leftovers --sessions
+    <file> --worktree <main checkout>`. Archive at once each finished session it names that you
+    started; name the others to the person beside the `Leftovers:` line.
 - **Escalations** (label `escalated`) are decisions for the user: bring them to the person as the
   [escalation ladder](../skills/work-model/SKILL.md#escalation-ladder) says, then answer with a
   comment on the escalated issue or a request to the session that escalated.
