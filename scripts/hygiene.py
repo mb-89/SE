@@ -2,7 +2,8 @@
 # se:template se/python-script 1.0.0
 """SE's own checkout's hygiene: the checks of the repository, not of its code (AGENTS.md "Tests").
 
-They read SE's checkout through git's real door, so they are a step of CI's `check` job, not tests;
+They read SE's checkout through git's real door, so they are a check of the tree (se.toml
+`[tests.checks.hygiene]`, run before the suite wherever it runs), not tests;
 their logic is unit-tested on the door's fake (`tests/test_repository.py`, `tests/test_references.py`).
 `uv run python scripts/hygiene.py` runs them all on SE's checkout: exit code 0 passed, 1 findings,
 each named with its check.
@@ -47,6 +48,11 @@ each named with its check.
   in scripts, tests and the components, outside the engine's own files, is a finding, with no
   baseline. It warns at TEMPLATE_ENGINE_LEVEL "warn" while the callers move, and the landing that
   moves the last one and deletes the Python engine sets "error".
+- spot: every known fact or decision is computed in one place (rule book gen-002): a call that
+  computes a fact of KNOWN_FACTS outside its owner function, in scripts, is a finding naming the
+  owner to call instead. Each fact has its own level: one declared while a second computation
+  still stands starts at "warn" (a warning line, passing), and the landing that removes the last
+  sets "error"; a fact whose owner function is gone is refused, so the declarations stay true.
 
 A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
 
@@ -57,6 +63,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from dataclasses import dataclass
 import fnmatch
 import re
 import sys
@@ -133,6 +140,30 @@ TEMPLATE_SCANNED = ("scripts", "tests", "components")
 TEMPLATE_ENGINE_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
 LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL}
+
+
+
+@dataclass(frozen=True)
+class Fact:
+    """A fact or decision computed in one place (rule book gen-002): `owner` is
+    `<path>:<function>`, `computes` the calls that compute it (`<module>.<function>`, a module
+    read through `sibling("<module>")` counting as `<module>`), and `level` "warn" while a second
+    computation still stands, else "error"."""
+
+    owner: str
+    computes: tuple[str, ...]
+    level: str
+    what: str
+
+
+# The known facts, by name. A fact joins at "warn" where a second computation stands, and its
+# landing that removes the last sets "error".
+KNOWN_FACTS: dict[str, Fact] = {
+    "acceptance": Fact("scripts/work_tickets.py:acceptance", ("verdicts.refusal",), "error",
+                       "whether a tree is acceptable on the integration branch (work model "
+                       "\"One acceptance\")"),
+}
+SPOT_SCANNED = ("scripts",)
 
 # The file whose presence in a commit's tree marks SE's own line (`se_line`).
 SE_LINE_MARKER = "scripts/public_check.py"
@@ -419,6 +450,72 @@ def five_findings(root: Path) -> list[str]:
     for line in warnings:
         print(f"hygiene: rule-of-five: {line}")
     return refused
+def dotted_call(call: ast.Call) -> str:
+    """A call's name as `<module>.<function>`: `verdicts.refusal(...)` and
+    `sibling("verdicts").refusal(...)` alike; a bare function is its name, anything else ""."""
+    function = call.func
+    if isinstance(function, ast.Name):
+        return function.id
+    if not isinstance(function, ast.Attribute):
+        return ""
+    receiver = function.value
+    if isinstance(receiver, ast.Name):
+        return f"{receiver.id}.{function.attr}"
+    if (isinstance(receiver, ast.Call) and called_name(receiver) == "sibling" and receiver.args
+            and isinstance(receiver.args[0], ast.Constant) and isinstance(receiver.args[0].value, str)):
+        return f"{receiver.args[0].value}.{function.attr}"
+    return ""
+
+
+def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
+    """Each call in `tree` as (its dotted name, its line, the outermost function that holds it,
+    "" at module level)."""
+    found = []
+
+    def visit(node: ast.AST, function: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = function or (child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                 else "")
+            if isinstance(child, ast.Call) and (name := dotted_call(child)):
+                found.append((name, child.lineno, function))
+            visit(child, inner)
+
+    visit(tree, "")
+    return found
+
+
+def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]:
+    """What the check spot refuses in `root`: each second computation of a fact at "error", and
+    each fact whose owner function is gone; the findings of a fact at "warn" are printed."""
+    facts = KNOWN_FACTS if facts is None else facts
+    refused, owners = [], set()
+    by_call = {call: name for name, fact in facts.items() for call in fact.computes}
+    for folder in SPOT_SCANNED:
+        for path in sorted((root / folder).rglob("*.py")):
+            if {".venv", "testdata", "__pycache__"} & set(path.parts):
+                continue
+            name = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            owners |= {f"{name}:{node.name}" for node in ast.walk(tree)
+                       if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            for call, line, function in calls_by_function(tree):
+                fact_name = by_call.get(call)
+                if fact_name is None or f"{name}:{function}" == facts[fact_name].owner:
+                    continue
+                fact = facts[fact_name]
+                finding = (f"{name}:{line}: computes {fact_name}, {fact.what}, a second time "
+                           f"({call}); call its owner {fact.owner} instead (rule book gen-002)")
+                if fact.level == "warn":
+                    print(f"hygiene: spot: warning: {finding}")
+                else:
+                    refused.append(finding)
+    for fact_name, fact in facts.items():
+        if fact.owner not in owners:
+            refused.append(f"{fact_name}: its owner {fact.owner} is gone; name the function that "
+                           "computes it now in KNOWN_FACTS (scripts/hygiene.py)")
+    return refused
+
+
 def template_engine_lines(path: Path) -> list[int]:
     """The lines of the Python file `path` that import the Python template engine (TEMPLATE_MODULES)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
@@ -463,6 +560,7 @@ def checks(root: Path) -> dict[str, list[str]]:
         "doors": door_findings(root),
         "rule-of-five": five_findings(root),
         "template-engine": template_engine_findings(root),
+        "spot": spot_findings(root),
     }
 
 

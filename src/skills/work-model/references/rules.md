@@ -77,7 +77,8 @@ needs it, and agents keep only judgment.
 
 ### gen-002 Single point of truth
 
-Every fact has one owner, and everything else links to it or is generated from it.
+Every fact or decision has one owner that computes it, and everything else calls it, links to it
+or is generated from it.
 
 - **Why:** a fact written twice drifts, and nobody can tell which copy is right.
 - **Without it:** every change to a fact must find all its copies, and the ones it misses
@@ -87,7 +88,11 @@ Every fact has one owner, and everything else links to it or is generated from i
   - se: [`AGENTS.md`](../../../../AGENTS.md) ("SPOT everywhere");
     [`<se>/scripts/se_plugin.py`](../../../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
-    `tests/test_se_plugin.py` checks they match; otherwise by judgment in review.
+    `tests/test_se_plugin.py` checks they match.
+  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `spot` refuses a
+    second computation of a known fact (`KNOWN_FACTS`, each with its owner function).
+  - se: a newly declared fact warns first, while its second computations move to its owner;
+    otherwise by judgment in review, which declares each fact it finds computed twice.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
 - **Related:** des-005, doc-001, gen-005
 
