@@ -101,12 +101,14 @@ def checkout(tmp_path: Path, monkeypatch, request: pytest.FixtureRequest, fake_p
     return tmp_path / "main"
 
 
-def work_issue(root: Path, branch: str, *labels: str, repo: str = "git.example/o/origin") -> None:
-    """Record the work issue titled `branch` in `root`, as intake does; by default it is for the
-    repository origin names (origin.git), by its `repo:` label."""
+def work_issue(root: Path, branch: str, *labels: str, repo: str = "git.example/o/origin",
+               comments: tuple[str, ...] = ()) -> None:
+    """Record the work issue titled `branch` in `root`, as intake does, with the comments' bodies;
+    by default it is for the repository origin names (origin.git), by its `repo:` label."""
     work_tickets.save_snapshot(root, {
         "repo": repo, "number": 7, "url": f"https://{repo}/issues/7", "title": branch,
         "body": "", "labels": [{"name": label} for label in (labels or ("repo:origin",))],
+        "comments": [{"id": str(index), "body": body} for index, body in enumerate(comments)],
     })
 
 
@@ -748,10 +750,27 @@ def test_deliver_opens_no_pull_request_where_the_push_is_refused(checkout, monke
 UNRESOLVED = {
     "no work issue recorded": (None, "this checkout records no work issue and has no field report"),
     "another branch's work issue": (("other-branch", "repo:origin"),
-                                    "the recorded work issue #7 is titled 'other-branch'"),
+                                    "the recorded work issue #7 is claimed for branch 'other-branch'"),
     "two repo labels": ((WORK_BRANCH, "repo:origin", "repo:elsewhere"),
                         "carries 2 repo: labels (repo:elsewhere, repo:origin)"),
 }
+
+
+def test_the_push_gate_takes_the_branch_its_claim_names_not_the_issue_s_title(checkout, capsys):
+    """The reproduction (#1911): the worker could push only its session's branch, but the push gate
+    named the branch from the issue's title. The claim's Started comment is the one place: the
+    oldest after the last `Claim undone:` answer holds it."""
+    claimed = work_tickets.started_comment(WORK_BRANCH, "0" * 40)
+    work_issue(checkout, "title-of-the-issue", comments=(
+        work_tickets.started_comment("an-undone-claim", "1" * 40),
+        work_tickets.UNCLAIMED_MARK + " no worker took it", claimed,
+        work_tickets.started_comment("a-later-start", "2" * 40)))
+    work_tickets.guard_work_publication(checkout, WORK_BRANCH)
+    assert "publishing" not in capsys.readouterr().out
+    with pytest.raises(work_tickets.QueueError, match=f"is claimed for branch '{WORK_BRANCH}'"):
+        work_tickets.guard_work_publication(checkout, "title-of-the-issue")
+    work_issue(checkout, "title-of-the-issue")  # no claim: its title names the branch
+    work_tickets.guard_work_publication(checkout, "title-of-the-issue")
 
 
 @pytest.mark.parametrize("case", UNRESOLVED)
