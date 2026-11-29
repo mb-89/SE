@@ -78,6 +78,14 @@ each named with its check.
   templates' shape, and every front matter field named like an enum holds one of its entries
   (`scripts/enums.py`, which owns the notes and the scope); it has no baseline.
 
+- run-form: every tracked text file that tells how to run one of SE's scripts by its path, SE's root
+  or a path computed in code before `/scripts/`, names the run form that runs it in SE's own
+  environment, `se_script.RUN` (`uv run --no-project python`): `uv run python` before such a path
+  (RUN_FORM) syncs the project of the working directory and writes its `uv.lock` and `.venv` into
+  that checkout. A script's own entry line and a path relative to SE's root (`scripts/`, `tests/`),
+  which runs in SE's own checkout, are not one; RUN_FORM_SKIPPED leaves out the records that keep
+  the commands as a run gave them. It has no baseline: it fails from the first.
+
 - scripts: every tracked entry directly under `scripts/` (a file, or a folder as `<name>/`) has its row
   in INVENTORY, `docs/scripts-become-components.md` "The inventory", whose last column starts with
   one of FATES; an entry without a row, a row of no tracked entry and a row of no fate are findings,
@@ -234,6 +242,15 @@ SPOT_SCANNED = ("scripts",)
 # The check fixed-count (rule book tst-005): a registry's length compared with a fixed number.
 REGISTRY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 FIXED_COUNT_SCANNED = ("scripts", "tests")
+
+# The check run-form: `uv run python` before a path that is not relative to SE's root, nor a bare file
+# name or an option: SE's root as a placeholder (`<se>`, `{se}`, `%s`), an absolute or home path, a
+# pattern, or a value a string literal ends before. A script's entry line (`env -S`) is not one.
+RUN_FORM = re.compile(r"""(?<!-S )uv run python (?=[<{%/~.*$"']|$)""", re.M)
+# The tracked files the check leaves out, by glob, each with its reason.
+RUN_FORM_SKIPPED: dict[str, str] = {
+    "docs/retro-*.md": "a retro's report records the commands as its run gave them",
+}
 
 # The file whose presence in a commit's tree marks SE's own line (`se_line`).
 SE_LINE_MARKER = "scripts/public_check.py"
@@ -849,6 +866,23 @@ def standing_script_findings(root: Path) -> list[str]:
             for entry, column in sorted(rows.items()) if entry in entries and fate(column) in STANDING_FATES]
 
 
+def run_form_findings(root: Path, skipped: dict[str, str]) -> list[str]:
+    """Each line of a tracked text file outside `skipped` that runs one of SE's scripts in the
+    project's environment (RUN_FORM), by file and line, naming the form to write."""
+    found = []
+    for path in tracked(root):
+        if any(fnmatch.fnmatchcase(path, glob) for glob in skipped):
+            continue
+        data = (root / path).read_bytes()
+        if b"\0" in data[:BINARY_PEEK]:
+            continue
+        found += [f"{path}:{number}: `uv run python` runs SE's script in the project's environment, which "
+                  f"it syncs and writes into; write `{se_script.RUN}` (scripts/se_script.py RUN)"
+                  for number, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1)
+                  if RUN_FORM.search(line)]
+    return found
+
+
 def neutral_home_findings(root: Path) -> list[str]:
     """The check neutral-home, where the checkout's home can be known (home_skip says why not)."""
     home = se_home.find(root)
@@ -881,6 +915,7 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "scripts": lambda root: script_findings(root),
     "scripts-standing": lambda root: standing_script_findings(root),
     "enums": lambda root: enums.findings(root),
+    "run-form": lambda root: run_form_findings(root, RUN_FORM_SKIPPED),
 }
 
 
