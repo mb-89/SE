@@ -6613,6 +6613,7 @@ def test_the_suite_refuses_a_pending_expectation_naming_its_claimer_and_passes_o
     suite every landing runs reads the expectations against the integration branch and refuses one
     its claimer does not meet yet, naming the claimer and the expectation; once met, it passes."""
     beside_suite(worktree, monkeypatch, [5.0, 2.0])
+    before = os.environ.get(work_tickets.PENDING_VARIABLE)  # set where an outer suite runs this one
     (worktree / "kern" / "kern.py").write_text(PENDING_REPORTER, encoding="utf-8")
     (worktree / "kern" / "unmet").write_text("", encoding="utf-8")
 
@@ -6622,7 +6623,7 @@ def test_the_suite_refuses_a_pending_expectation_naming_its_claimer_and_passes_o
             "'numbers': expect 6 (port numbers) waits on counter") in error
     assert error.count("must meet") == 1 and "not ours" not in error
     assert "Not delivered with a drafted ticket for the claimer's module" in error
-    assert work_tickets.PENDING_VARIABLE not in os.environ
+    assert os.environ.get(work_tickets.PENDING_VARIABLE) == before
 
     (worktree / "kern" / "unmet").unlink()
     readings = iter([0.0, 5.0, 100.0, 102.0])
