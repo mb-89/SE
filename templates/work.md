@@ -155,7 +155,7 @@ example:
 
 ## Interfaces
 
-<!-- interfaces: For each module the work touches, the names it reads from another module and what it expects of each (work model "Expectations between modules"); the providing module's work issue stands under Blocked by. None where it reads no other module's name. -->
+<!-- interfaces: For each module the work touches, the names it reads from another module and what it expects of each (work model "Expectations between modules"); the providing module's work issue blocks it through GitHub's native link (`file --blocked-by`, `block`). None where it reads no other module's name. -->
 
 ## Requirements
 

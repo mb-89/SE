@@ -83,7 +83,8 @@ after Pact's pending pacts.
 
 - **Planned:** SE's design package names, for each module, the names it reads and what it expects
   of them ([decision skill](../../decision/SKILL.md), "Interfaces"). The providing module's work
-  is filed first, and the reader's work issue is blocked by it.
+  is filed first, and the reader's work issue is blocked by it through GitHub's native link
+  (`file --blocked-by`, `block`).
 - **Gated:** the suite every landing runs reads the expectations against the integration branch,
   so `integrate` refuses a branch whose own expectation is still pending, naming the claimer that
   must meet it and the expectation, as it refuses a failing test; once the claimer's own work
