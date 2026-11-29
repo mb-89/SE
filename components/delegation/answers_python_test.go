@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"kern/v4/git"
 )
@@ -153,6 +154,17 @@ func worktreeFiles(t *testing.T, dir, base, se string) map[string]string {
 	return files
 }
 
+func union(a, b map[string]string) map[string]bool {
+	keys := map[string]bool{}
+	for k := range a {
+		keys[k] = true
+	}
+	for k := range b {
+		keys[k] = true
+	}
+	return keys
+}
+
 func withoutReading(text string) string {
 	var kept []string
 	for _, line := range strings.SplitAfter(text, "\n") {
@@ -237,7 +249,8 @@ func replay(t *testing.T, scenario, se string) {
 		if command == "backlog" {
 			command, words = "backlog "+words[1], words[1:]
 		}
-		code := Run(context.Background(), Env{SE: se, Door: door, Stdout: &stdout, Stderr: &stderr}, command, words[1:])
+		now := func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }
+		code := Run(context.Background(), Env{SE: se, Door: door, Now: now, Stdout: &stdout, Stderr: &stderr}, command, words[1:])
 		restore()
 		norm := func(text string) string {
 			return strings.ReplaceAll(strings.ReplaceAll(text, base, "<base>"), se, "<se>")
@@ -250,9 +263,26 @@ func replay(t *testing.T, scenario, se string) {
 			want["files"] = map[string]string{}
 		}
 		if !reflect.DeepEqual(got, want) {
-			gotJSON, _ := json.MarshalIndent(got, "", " ")
-			wantJSON, _ := json.MarshalIndent(want, "", " ")
-			t.Fatalf("step %d %q answers otherwise than Python:\ngot  %s\nwant %s", n, step.Argv, gotJSON, wantJSON)
+			var differ []string
+			for key := range want {
+				if !reflect.DeepEqual(got[key], want[key]) {
+					differ = append(differ, key)
+				}
+			}
+			sort.Strings(differ)
+			for _, key := range differ {
+				if files, ok := want[key].(map[string]string); ok {
+					gotFiles := got[key].(map[string]string)
+					for name := range union(files, gotFiles) {
+						if files[name] != gotFiles[name] {
+							t.Errorf("step %d %q: file %s is\n%q\nPython wrote\n%q", n, step.Argv, name, gotFiles[name], files[name])
+						}
+					}
+					continue
+				}
+				t.Errorf("step %d %q: %s is\n%v\nPython answered\n%v", n, step.Argv, key, got[key], want[key])
+			}
+			t.FailNow()
 		}
 	}
 }

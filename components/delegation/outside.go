@@ -24,7 +24,7 @@ const (
 )
 
 // A comment GitHub never closes hides everything after it, so it runs to the end of the text.
-var outsideComment = regexp.MustCompile(`(?s)<!--.*?(?:-->|\z)`)
+var hiddenComment = regexp.MustCompile(`(?s)<!--.*?(?:-->|\z)`)
 
 var directionChars = "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
 
@@ -40,8 +40,8 @@ func hiddenKind(r rune) string {
 
 func cleanOutside(text string) (string, map[string]int) {
 	counts := map[string]int{foundComment: 0, foundDirection: 0, foundInvisible: 0}
-	counts[foundComment] = len(outsideComment.FindAllStringIndex(text, -1))
-	text = outsideComment.ReplaceAllString(text, "")
+	counts[foundComment] = len(hiddenComment.FindAllStringIndex(text, -1))
+	text = hiddenComment.ReplaceAllString(text, "")
 	var kept strings.Builder
 	for _, r := range text {
 		if kind := hiddenKind(r); kind != "" {

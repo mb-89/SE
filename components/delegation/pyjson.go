@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"se/components/template"
 )
 
 // The records the commands write and the JSON they print are byte for byte what work_tickets.py's
@@ -83,11 +85,16 @@ func Loads(text string) (any, error) {
 	d := json.NewDecoder(strings.NewReader(text))
 	d.UseNumber()
 	v, err := readValue(d)
-	if err != nil {
-		return nil, err
+	if err == nil {
+		if _, extra := d.Token(); extra == nil {
+			err = fmt.Errorf("Extra data")
+		}
 	}
-	if _, err := d.Token(); err == nil {
-		return nil, fmt.Errorf("Extra data")
+	if err != nil {
+		if py := template.PythonJSONError(text); py != nil {
+			return nil, py
+		}
+		return nil, err
 	}
 	return v, nil
 }
