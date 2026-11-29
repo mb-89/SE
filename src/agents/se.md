@@ -265,6 +265,13 @@ its tools.
 - **Learnings** ([wrk-013](../skills/work-model/references/rules.md#wrk-013-every-mistake-becomes-a-learning)):
   each thing that went wrong on your side that teaches something becomes a learning, a rule or
   guidance note of at most three sentences, riding on a running worker as above.
+- **Needed by first** ([Needed by first](../skills/work-model/references/scheduling.md#needed-by-first)):
+  your scope is the whole system, a worker's its own work.
+  - When you file or change an issue, read the open issues and record each dependency in both:
+    Blocked by on the waiting issue and Needed by on the one it waits for (`file --blocked-by <n>
+    --piece <text>`, `block`); a piece another issue depends on is filed alone.
+  - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs
+    to be entered there."
 - **A need from another module**, escalated by an integrator: you own the designs and decide it
   ([Expectations between modules](../skills/work-model/references/scheduling.md#expectations-between-modules)):
   declined, re-scope the reader's issue; accepted, file the provider's work and block the

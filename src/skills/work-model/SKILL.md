@@ -343,6 +343,20 @@ boundary.
   No work issue is too big for one pull request: a worker delivers its whole issue in one and
   splits nothing off for size. The person, 29 Nov: "We don't have things that are too big for one
   PR." Pushing the session's branch and opening its pull request are the worker's assigned job.
+- **Quality before speed**: no role hurries or cuts a step to finish sooner. The person, 29 Nov:
+  "I'm more interested in quality than in speed. I'm just saying 5 iterations means that our
+  process doesn't work. It's not about the time. It's about failing repeatedly and not learning
+  from it."
+- **Analyze, fix, then retry**: every role analyzes a failure and fixes its cause before it
+  retries; a second identical failure stops the work until the cause is fixed, as a repeated
+  failure is the process's. The person, 29 Nov: "retrying without fixing the cause, that's
+  insane. [...] we always analyze, fix, and then retry."
+- **What another issue owns**: a worker never makes a change another open issue owns, such as a
+  component pin, a shared file's format or a rename. It names that issue as its blocker, says so
+  to the integrator, and builds on that issue's branch once it lands.
+- **Needed by first**: what others depend on lands first, and SE records each dependency in both
+  issues when it files or changes one; a worker reads only its own issue
+  ([Needed by first](references/scheduling.md#needed-by-first)).
 - **Every turn ends with what the person is needed for.** An agent that talks to the person ends
   each turn with a last line saying what it needs from them: each decision or action with its
   link, or `Nothing from you right now.` An agent that reports to another agent (a worker, a retro

@@ -99,3 +99,31 @@ after Pact's pending pacts.
     the reader's issue by it; a design change goes to the person as a deck.
 - **Counted:** `retro.py collect` counts each `Expectation:` item as a planning miss, since the
   design should have named the interface before the work started.
+
+## Needed by first
+
+A piece that other work depends on lands first, whatever its size, and the dependency is written
+into both issues when SE files them, so the worker who starts only reads its own issue. The
+person, 29 Nov: "first of all, make sure you are not blocking anybody else. That's the first
+thing you should do."
+
+- **The split of scope:** a worker's scope is its own work; SE's scope is the whole system, and
+  SE does not do the work. The person: "Like a worker, the scope of a worker is its own work, not
+  the whole system. The scope of SE is the whole system, but it doesn't do the work."
+- **At filing:** a piece another open or planned issue depends on is never grouped. `file` files
+  it alone where an open issue on the same part names it under Blocked by or Needed by, or where
+  it is blocked by that issue, and refuses `--attach` to such an issue; the same-part rule holds
+  for everything else.
+- **Both entries:** where the new issue needs another, `file --blocked-by <n> [--piece <text>]`
+  names `#<n>` under the new issue's Blocked by and writes `#<new> <title>: <piece>` under
+  #<n>'s Needed by; `block` does the same for an issue already filed.
+  - Where the new issue makes something an open issue needs, the two entries go the other way.
+  - SE writes both in the same step whenever it changes an issue (a rider, a redesign, a moved
+    piece) in a way another then depends on.
+- **The worker:** it does the pieces under its issue's Needed by first and delivers them first,
+  from its own branch, with `deliver --part-of`: the description names the issue `Part of`, so
+  the landing keeps it open and claimed. It merges main back and continues; its last pull
+  request, from the same branch, closes the issue. It never searches other issues for
+  dependents.
+- **Found during work:** a dependency a worker finds goes to SE through the integrator, and SE
+  records it in both issues; the worker does not.

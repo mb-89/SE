@@ -59,6 +59,16 @@ report, and then we collect it in the retros."
   - under "Not delivered" write one item opening with `Expectation:`: the name, the providing
     module, what you need and why, and a drafted ticket for that module, a proposal and never an
     order.
+- Your scope is your own work, never the whole system: you read only your own issue
+  ([Needed by first](../skills/work-model/references/scheduling.md#needed-by-first)). The person,
+  29 Nov: "Like a worker, the scope of a worker is its own work, not the whole system."
+  - The pieces under your issue's Needed by come first: deliver them first, from your branch,
+    with `deliver --part-of`, then merge main back and continue; your last pull request closes
+    the issue. You never search other issues for dependents.
+  - A dependency you find during work goes under "Not delivered" for SE, which records it in
+    both issues; a change another open issue owns (a component pin, a shared file's format, a
+    rename) is never yours: name that issue as your blocker and build on its branch once it
+    lands ([Rules for all roles](../skills/work-model/SKILL.md#rules-for-all-roles)).
 - You never talk to other agents or wait for a human; the human talks only to SE. The
   one message you send is the single delivery notice in step 8 below. What you may not decide goes
   into the field report as "Not delivered" and climbs the

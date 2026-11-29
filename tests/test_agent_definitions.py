@@ -1399,7 +1399,7 @@ def test_every_agent_ends_its_turn_with_what_the_person_is_needed_for(agent):
     assert "`Nothing from you right now.`" in text
 
 
-BUILT = ROOT / "agents"
+BUILT_AGENTS = ROOT / "agents"
 BUILT_MODEL = ROOT / "skills" / "work-model"
 
 
@@ -1411,10 +1411,10 @@ def test_the_built_plugin_carries_the_expectation_rules_for_worker_integrator_an
     for rule in ("**Planned:**", "**Gated:**", "**Found mid-work:**", "**Counted:**"):
         assert rule in section
     assert "(references/scheduling.md#expectations-between-modules)" in normalized(BUILT_MODEL / "SKILL.md")
-    worker = normalized(BUILT / "worker.md")
+    worker = normalized(BUILT_AGENTS / "worker.md")
     assert "never add an expectation it does not meet yet" in worker
     assert 'under "Not delivered" write one item opening with `Expectation:`' in worker
-    integrator = normalized(BUILT / "integrator.md")
+    integrator = normalized(BUILT_AGENTS / "integrator.md")
     assert "A need from another module is escalated to SE, never decided by you" in integrator
 
 
