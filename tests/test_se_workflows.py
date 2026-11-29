@@ -103,9 +103,11 @@ def test_a_copy_the_project_holds_stays_its_own_and_nothing_checks_it(tmp_path: 
     assert se_workflows.main(["--root", str(project), "write", RELEASE]) == 0
     assert edited.read_text(encoding="utf-8") == "name: release\n# the project's own edit\n"
     assert f"{RELEASE}: the project's own, left as it is" in capsys.readouterr().out
-    with pytest.raises(SystemExit):
-        se_workflows.main(["--root", str(project), "check"])
+    # `check` stays one release, deprecated, and checks nothing (api_surface.py: deprecate first).
+    assert se_workflows.main(["--root", str(project), "check"]) == 0
+    assert "check is deprecated and checks nothing" in capsys.readouterr().out
     assert not hasattr(se_workflows, "check")
+    assert edited.read_text(encoding="utf-8") == "name: release\n# the project's own edit\n"
 
 
 def test_write_names_what_it_ships_where_a_file_is_unknown_or_none_is_named(tmp_path: Path, capsys) -> None:

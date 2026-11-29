@@ -309,6 +309,8 @@ def main(argv: list[str] | None = None, environ: dict[str, str] | None = None,
     key = commands.add_parser("key", help="write this run's reuse key (output key)")
     decision = commands.add_parser("decide", help="decide whether this run takes an earlier "
                                    "result (outputs suite, source, result, why)")
+    decision.add_argument("--trusted", default="", help="Deprecated: trusted landings are gone, so it "
+                          "is read by nothing; removed in the next major")
     for command in (key, decision):
         command.add_argument("--worktree", type=Path, default=Path("."),
                              help="the checkout (default .)")

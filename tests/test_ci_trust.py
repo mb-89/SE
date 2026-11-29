@@ -69,8 +69,9 @@ def test_no_trusted_landing_is_left() -> None:
     # SE#1768: trusted landings for projects are removed, their record workflow and action with them.
     assert not (ROOT / ".github" / "workflows" / "se-pass-record.yml").exists()
     assert not (ROOT / ".github" / "actions" / "integrator-pass").exists()
-    for gone in ("decide", "judge", "record_inputs", "run_lookup", "Run", "RECORD_CHECK", "main"):
+    for gone in ("decide", "judge", "record_inputs", "run_lookup", "Run", "RECORD_CHECK"):
         assert not hasattr(ci_trust, gone), gone
+    assert ci_trust.main(["lookup", "--worktree", "."]) == 0  # deprecated for one release: a no-op
 
 
 class LocalGitHub(http.server.BaseHTTPRequestHandler):

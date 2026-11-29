@@ -591,7 +591,8 @@ On main, released as 17.0.0 at the next release.
   pin"](method.md#the-pin)): `se_modules.py` refuses `[components.se]` and the old `[modules.se]`
   in a project, naming their removal, and the start says so in one line and goes on.
   - The public check compares no pin, `deliver` refuses no SE outside one, `sync` moves no
-    `.se/modules/se` clone, and `copilot.py install` pins none (its `--no-sync` is gone).
+    `.se/modules/se` clone, and `copilot.py install` pins none (its `--no-sync` is a deprecated no-op
+    until the next major).
 - **Steps:** remove `[components.se]` (or `[modules.se]`) from the project's `se.toml` and the
   `se` entry from its `se.lock`, then `rm -rf .se/modules/se`; the project's own package of
   [docs/method.md "The packages"](method.md#the-packages) does it.
@@ -603,8 +604,8 @@ On main, released as 17.0.0 at the next release.
 - **Change:** `se_workflows.py write <path>...` copies a workflow into a project once, as a plain
   file with no generated header, and leaves a file the project holds as it is
   ([Workflows](running.md#workflows)).
-  - `se_workflows.py check`, its `--ref`, `--repository` and `--source`, and the regeneration at
-    `se_modules.py update se` are gone.
+  - The regeneration at `se_modules.py update se` is gone; `se_workflows.py check`, its `--ref`,
+    `--repository` and `--source` are deprecated no-ops until the next major removes them.
   - SE ships no `integrator-pass`, `suite-shard`, `suite-time` or `release-kind` action, and
     `work_tickets.py suite-shard` and `suite-time` are gone.
 - **Steps:** in each copy of SE's workflows the project holds, delete the first line `# Code
@@ -619,9 +620,11 @@ On main, released as 17.0.0 at the next release.
 ### Trusted landings are gone
 
 - **Change:** a project's CI trusts no record of the integrator's: `se-pass-record.yml`, the
-  action `integrator-pass`, `ci_trust.py`'s commands and the battery's job `trust` are gone, and
+  action `integrator-pass` and the battery's job `trust` are gone, `ci_trust.py`'s commands are
+  deprecated no-ops until the next major, and
   `se.toml` `[tests] trust_integrator` and `full_every` are read by nothing.
-  - SE's own `check` names its decision job `reuse` (`ci_reuse.py decide` takes no `--trusted`).
+  - SE's own `check` names its decision job `reuse` (`ci_reuse.py decide`'s `--trusted` is a deprecated
+    no-op until the next major).
 - **Steps:** remove `trust_integrator` and `full_every` from the project's `se.toml` `[tests]`,
   delete its `se-pass-record.yml`, and the `checks: write` and `actions: read` permissions its CI
   granted only for them.

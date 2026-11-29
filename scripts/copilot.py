@@ -594,6 +594,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     install_parser = commands.add_parser("install", help="install SE into another repository for Copilot")
     install_parser.add_argument("--repo", type=Path, required=True, help="the repository")
+    install_parser.add_argument("--no-sync", action="store_true", help="Deprecated: the install pins and "
+                                "syncs no SE, so it changes nothing; removed in the next major")
     test = commands.add_parser("self-test", help="install SE beside an empty project and check it without Copilot")
     test.add_argument("--build", action="store_true", help="build the door's binary from this tree "
                       "instead of using SE's start's release in ~/.se/bin")

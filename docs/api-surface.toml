@@ -27,9 +27,13 @@
     "watch",
 ]
 "ci_reuse.py" = [
+    "--trusted (deprecated)",
     "--worktree",
     "decide",
     "key",
+]
+"ci_trust.py" = [
+    "--worktree (deprecated)",
 ]
 "claude_settings.py" = [
     "--repo",
@@ -47,6 +51,7 @@
     "--cli",
     "--exit-code",
     "--keep",
+    "--no-sync (deprecated)",
     "--repo",
     "install",
     "self-test",
@@ -336,7 +341,11 @@
     "list",
 ]
 "se_workflows.py" = [
+    "--ref (deprecated)",
+    "--repository (deprecated)",
     "--root",
+    "--source (deprecated)",
+    "check (deprecated)",
     "write",
 ]
 "session_cost.py" = [

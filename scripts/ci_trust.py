@@ -1,4 +1,5 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """The integrator's verdict where a host gives a repository no runners, and CI's door to GitHub's
 REST API (docs/tests.md "Landing without CI").
 
@@ -8,8 +9,8 @@ commit's tree and suite hash, written by the integrator (`[tests] integrator`, d
 repository's owner). `Api` is the one door CI's scripts (scripts/ci_reuse.py, scripts/ci_queue.py)
 reach GitHub's REST API by, with the Actions token. A project's CI trusts no record of the
 integrator's: it runs its own tests its own way (docs/method.md "What goes with the second run").
-Standard library only: it runs with the runner's `python3` (3.11 or later); a library, with no
-command of its own."""
+Standard library only: it runs with the runner's `python3` (3.11 or later). Its commands of
+trusted landings are deprecated no-ops until the next major removes them."""
 
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import git_door
+import se_script
 
 SESSION_VARIABLES = ("SE_SESSION", "CLAUDE_CODE_SESSION_ID")
 RETRY_SECONDS = 5
@@ -179,3 +181,18 @@ def summary(environ: dict[str, str], text: str) -> None:
     if target:
         with open(target, "a", encoding="utf-8") as handle:
             handle.write(text + "\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The deprecated commands of trusted landings: each says it is gone and does nothing."""
+    parser = se_script.parser(prog="ci_trust.py", description=__doc__.split("\n\n")[0])
+    parser.add_argument("command", nargs="?", help="Deprecated: lookup, record, full-pass or finding")
+    parser.add_argument("--worktree", type=Path, default=Path("."), help="Deprecated: trusted landings are "
+                        "gone (docs/method.md \"What goes with the second run\"); removed in the next major")
+    parser.parse_args(argv)
+    print("ci_trust.py: trusted landings are gone; this command does nothing and goes in the next major")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

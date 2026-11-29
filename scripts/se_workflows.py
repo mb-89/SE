@@ -124,11 +124,22 @@ def copy(root: Path, paths: list[str] | tuple[str, ...], se_root: Path = SE_ROOT
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(prog="se_workflows.py", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="the project (default: here)")
+    # Deprecated in SE 24, removed in the next major (api_surface.py: deprecate before removing).
+    unread = "a copy is made once from the SE that runs, so it is read by nothing"
+    parser.add_argument("--ref", help=f"Deprecated: the pin; {unread}")
+    parser.add_argument("--repository", help=f"Deprecated: how CI reached SE; {unread}")
+    parser.add_argument("--source", help=f"Deprecated: the SE checkout holding the pin; {unread}")
     commands = parser.add_subparsers(dest="command", required=True)
     writing = commands.add_parser("write", help="copy the named files into the project once, each "
                                   "it does not hold yet")
     writing.add_argument("paths", nargs="+", help=f"files to copy; of {', '.join(SHIPPED)}")
+    commands.add_parser("check", help="Deprecated: a project's copies are its own, so nothing checks "
+                        "them; exits 0 and says so")
     args = parser.parse_args(argv)
+    if args.command == "check":
+        print("se_workflows: check is deprecated and checks nothing: a project's copies are its own "
+              "(docs/running.md \"Workflows\")")
+        return 0
     try:
         lines = copy(args.root.resolve(), args.paths)
     except WorkflowError as error:
