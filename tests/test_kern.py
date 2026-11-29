@@ -38,16 +38,20 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
     assert int(major) >= SETUP_GO_NODE_24, "setup-go below v6 runs on Node 20"
     assert "go-version-file: components/go.mod" in inputs and "cache-dependency-path: components/go.sum" in inputs
     # kern is placed at its pin and the lock held to the require before anything reads kern (the
-    # command reference imports its SDK), Go is set up before the vet, and the suite step runs the
-    # components' tests as se.toml declares them.
+    # command reference imports its SDK), Go is set up before the suite, and the suite step vets
+    # and runs the components' tests as se.toml declares them.
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", jobs)[1]
     steps = ["uv run python scripts/se_modules.py sync --frozen kern",
-             "scripts/work_tickets.py docs --check", "actions/setup-go", "time go vet ./...",
-             "scripts/work_tickets.py suite --worktree .", "needs.kern-platforms.result"]
+             "actions/setup-go", "scripts/work_tickets.py suite --worktree .",
+             "needs.kern-platforms.result"]
     assert [check.index(step) for step in steps] == sorted(check.index(step) for step in steps)
-    assert "        working-directory: components\n        run: time go vet ./...\n" in check
+    tests = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["tests"]
+    assert tests["checks"]["go-vet"]["command"] == ["go", "vet", "./..."]
+    assert tests["checks"]["go-vet"]["directory"] == "components"
     assert "working-directory: kern" not in workflow and "gofmt" not in workflow, "kern's own CI is kern's"
-    assert "go test" not in check, "the components' tests have one declaration, se.toml [tests.beside.go-components]"
+    assert "go test" not in check and "go vet" not in check, (
+        "the components' vet and tests have one declaration each, se.toml [tests.checks.go-vet] "
+        "and [tests.beside.go-components]")
 
 
 def test_a_committed_lock_that_lags_the_require_fails_the_check_naming_the_sync() -> None:

@@ -28,6 +28,7 @@ import pytest
 import fake_git
 import git_door
 import hygiene
+import verdicts
 import shell_door
 
 SE_ROOT = Path(__file__).resolve().parents[1]
@@ -1445,6 +1446,7 @@ def test_pre_push_hook_checks_pushed_commits(hooked: Path, tmp_path: Path) -> No
     git(hooked, "remote", "add", "origin", str(remote))
     (hooked / "clean.txt").write_text("clean\n", encoding="utf-8")
     assert try_commit(hooked).returncode == 0
+    verdicts.record(hooked, "suite", "HEAD", True)  # every push needs it (work_tickets.acceptance)
     push = ["push", "-q", "origin", "main:topic"]  # not the integration branch
     assert git_door.run(*push, root=hooked).returncode == 0
     (hooked / "clean.txt").write_text("still clean\n", encoding="utf-8")
@@ -1478,6 +1480,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     (hooked / "more.txt").write_text("more\n", encoding="utf-8")
     refused = try_commit(hooked, "Copied from /" + "home/alice")
     answers.append((refused.returncode != 0, "commit message:1: user-profile-path" in refused.stdout + refused.stderr))
+    verdicts.record(hooked, "suite", "HEAD", True)  # every push needs it (work_tickets.acceptance)
     answers.append((git_door.run("push", "-q", "origin", "main:topic", root=hooked).returncode, ""))
     assert answers == [(0, ""), (True, True), (True, True), (0, "")]
 
@@ -1793,12 +1796,19 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     assert re.search(r"(?m)^on:\n  pull_request:\n.*\n  push:\n    branches: \[main\]$", workflow)
     # An edited report reruns, and so does a label change (the issue rule's housekeeping exemption).
     assert "types: [opened, synchronize, reopened, edited, labeled, unlabeled]" in workflow
-    # One job, every check the integration runs; the layouts before the suite, which rebuilds them.
-    steps = ["public_check.py --rev", "scripts/se_modules.py sync --frozen kern", "scripts/se_plugin.py check",
-             "scripts/work_tickets.py docs --check", "scripts/hygiene.py",
+    # One job, every check the integration runs: the checks of the tree that are no tests run
+    # in the suite (se.toml [tests.checks], the layouts first, before the suite rebuilds them),
+    # and the one acceptance reads the verdicts after it.
+    steps = ["public_check.py --rev", "scripts/se_modules.py sync --frozen kern",
              "scripts/work_tickets.py field-report --check", "scripts/se_templates.py check-files --changed",
-             "scripts/work_tickets.py suite --worktree ."]
+             "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
+    checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]
+    assert [" ".join(check["command"]) for check in checks.values()] == [
+        "uv run python scripts/se_plugin.py check", "uv run python scripts/work_tickets.py docs --check",
+        "uv run python scripts/hygiene.py", "go vet ./..."]
+    for command in ("se_plugin.py check", "docs --check", "hygiene.py", "go vet"):
+        assert command not in workflow, f"{command} has one declaration, se.toml [tests.checks]"
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", workflow)[1]
     assert "pytest" not in check, "the suite runs through work_tickets.py suite, within its budget"
     # The nightly run alone is full: it runs every suite beside, also one its paths skip.

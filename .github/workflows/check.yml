@@ -100,16 +100,6 @@ jobs:
       # First, as the command reference (kern's SDK) and the suite read it.
       - name: kern at the pin components/go.mod requires
         run: uv run python scripts/se_modules.py sync --frozen kern
-      # Before the suite, whose start regenerates the layout (tests/conftest.py).
-      - name: The generated layout matches src/
-        run: uv run python scripts/se_plugin.py check
-      - name: The command reference is up to date
-        run: uv run python scripts/work_tickets.py docs --check
-      # The checks of SE's own checkout, not of its code, through git's real door (scripts/hygiene.py,
-      # AGENTS.md "Tests"): tracked files, the git door, dangling references and the public check
-      # with SE's line of history; a trusted landing runs them too, as they take seconds.
-      - name: SE's checkout passes its hygiene checks
-        run: uv run python scripts/hygiene.py
       - name: The pull request's field report follows the template
         if: github.event_name == 'pull_request'
         env:
@@ -165,12 +155,6 @@ jobs:
         with:
           go-version-file: components/go.mod
           cache-dependency-path: components/go.sum
-      # SE's Go components (components/README.md "Tests"), on kern at its pin: vetted here; their
-      # tests run in the suite step below, as se.toml [tests.beside.go-components] declares.
-      - name: SE's Go components vet
-        if: needs.trust.outputs.suite == 'run'
-        working-directory: components
-        run: time go vet ./...
       # The budget's reference run (docs/tests.md "Test budget"): over a limit here, check fails. The
       # nightly run is full: it runs every suite beside, also one whose paths the change does not
       # touch.
@@ -185,6 +169,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OBS_LOCAL_FOLDER: ${{ github.workspace }}/.se/obs-local
         run: uv run python scripts/build_docs.py --install-html
+      # It runs se.toml [tests.checks] first: the layout before the suite's start regenerates it.
       - name: The complete suite and the suites beside it, within their budgets
         if: needs.trust.outputs.suite == 'run'
         env:
@@ -193,6 +178,13 @@ jobs:
           full=()
           if [ "$EVENT" = schedule ]; then full=(--full); fi
           uv run python scripts/work_tickets.py suite --worktree . "${full[@]}" --record-file-seconds "$RUNNER_TEMP/file-seconds.json" --keep-test-reports "$RUNNER_TEMP/test-reports"
+      # The one acceptance (work model "One acceptance"), as deliver, push and integrate read it: the
+      # suite's verdict, which covers the checks se.toml [tests.checks] declares, and the public
+      # check's, which the gate above recorded on this tree. A
+      # scheduled run gates nothing new, so it records no public check to read.
+      - name: The tree is acceptable on main
+        if: needs.trust.outputs.suite == 'run' && github.event_name != 'schedule'
+        run: uv run python scripts/work_tickets.py accept --worktree .
       # The seconds each test file took in this run, the PowerShell cases among them: the run's
       # artifact file-seconds, from which `work_tickets.py file-seconds` writes tests/file-seconds.json.
       - name: Keep the suite's file seconds

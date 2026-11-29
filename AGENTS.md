@@ -49,8 +49,8 @@
 |---|---|---|
 | Focused | `uv run pytest -q tests/<file>.py` (add `-k <name>` for one test) | the tests of what changed |
 | SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; their agreement test holds the Go fleet and retro-due components to the Python paths ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
-| Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`; `integrate` runs both against them, and `work_tickets.py suite --worktree <checkout>` runs them the same way ([docs/tests.md "Test budget"](docs/tests.md#test-budget)) |
-| Repository hygiene | `uv run python scripts/hygiene.py` | a step of the `check` job, not a test: it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
+| Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/SKILL.md#one-acceptance)) |
+| Repository hygiene | `uv run python scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
 | Dangling references | the same command | it fails where the agents, the skills (the rule book among them), README.md or AGENTS.md name what the repository lacks |
 
 - Focused, also run:
@@ -86,6 +86,9 @@
   - It fails on a tracked binary file, a tracked file over 200 KB, or a `TODO`/`FIXME` in
     `scripts/` or `tests/` naming no issue; a file that must break the first two goes in its allow
     list there, with its reason.
+  - It also fails on a tracked text file over 1,000 lines whose reason se.toml `[long_files]` does
+    not state (its check `long-files`, rule book des-007), and on an entry there that names no such
+    file; a generated file is left out, as its source states the reason.
   - It also fails on a git subprocess outside `scripts/git_door.py`, git's one door, in scripts,
     tests, kern and the components; a test that needs git uses the door's fake (`fake_git_door`
     fixture, `tests/fake_git.py`), which `tests/test_git_door.py` holds to real git. Its allow

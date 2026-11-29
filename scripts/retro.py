@@ -25,8 +25,13 @@ template's. Step 1, collect, holds
 - the field reports' answers to the standing questions (their Retro section, the block
   work_tickets.py `standing_questions` nests; `retro_entries`) by question, and their "Not
   delivered" items, the planning misses;
-- the rule checks (RULE_CHECKS), each broken one with what broke it; the `check` rule judges a
-  landing by its last `check` run completed before it merged (`gating_run`), not by a later one;
+- the rule checks (RULE_CHECKS), each broken one with what broke it, and each item a read of
+  its stopped early as unknown, never broken (`Unread`); the `check` rule judges a landing by its
+  last `check` run completed before it merged (`gating_run`), not by a later one, from every page
+  of the completed runs of `check` alone (`GhDoor.checks`); a pull request names each issue of its
+  first reference and of each line that opens with Fixes, Refs or Closes (`closing`), a landing
+  also those its work pull request names, and the work-issue rule skips release landings
+  (`is_release`) and authorized fixes that name no work issue;
 - the metrics of the window: the line each landing pull request's description ends in and the
   local metrics file's lines that started in the window, each run once (docs/running.md "Metrics");
 - the previous retro's sizes, where its block is found;
@@ -242,6 +247,11 @@ REPORT_IN = re.compile(r"<!-- se:field-report-in (\d+) -->")
 REFERENCE = re.compile(
     r"\b(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE)
+# A line of a description that opens with a closing reference: a pull request that takes several
+# issues closes each on one such line (`Closes #2003`).
+CLOSING_LINE = re.compile(
+    r"^[ \t]*(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
+    re.IGNORECASE | re.MULTILINE)
 # The rule checks, by name: what each holds.
 RULE_CHECKS = {
     "work-issue": "every landing pull request names a work issue that was open when it merged",
@@ -453,6 +463,24 @@ def pull_of(item: dict) -> Pull:
         merge_sha=str(first(item, "merge_commit_sha", "mergeCommitSha") or ""))
 
 
+@dataclass
+class Unread:
+    """A read that stopped early: what the rule it feeds reports as unknown, never as broken."""
+
+    reason: str
+
+
+def whole_runs(pages: list[object]) -> "list[dict] | Unread":
+    """The check runs of `pages`, the answers of one check-runs read; `Unread` where they hold
+    fewer runs than an answer's `total_count` says the read has."""
+    runs = listed(pages, "check_runs")
+    totals = [int(answer["total_count"]) for answer in pages
+              if isinstance(answer, dict) and isinstance(answer.get("total_count"), int)]
+    if totals and len(runs) < max(totals):
+        return Unread(f"{len(runs)} of {max(totals)} check runs read")
+    return runs
+
+
 class GhDoor:
     """The collect's GitHub reads through work_tickets.py's door: issues in `tracker`, pull
     requests and their check runs in `remote`; for the countdowns also the closed issues and
@@ -535,9 +563,24 @@ class GhDoor:
     def comments(self, number: int) -> list[dict]:
         return listed(self.issues_door.api(f"issues/{number}/comments?per_page=100"), "comments")
 
-    def checks(self, pull: Pull) -> list[dict]:
-        return listed(self.pulls_door.api(f"commits/{pull.head_sha}/check-runs?per_page=100"),
-                      "check_runs")
+    def checks(self, pull: Pull) -> "list[dict] | Unread":
+        """The completed runs of the check `check` on `pull`'s head, every page and every run of
+        each (`filter=all`; GitHub's default keeps the latest only); `Unread` where a page fails
+        or the pages hold fewer runs than GitHub counts."""
+        path = (f"commits/{pull.head_sha}/check-runs?check_name={work_tickets.CHECK_NAME}"
+                f"&status=completed&filter=all")
+        pages: list[object] = []
+        page = 1
+        while True:
+            try:
+                answer = self.pulls_door.api(f"{path}&per_page={self.PAGE}&page={page}")
+            except QueueError as error:
+                return Unread(f"page {page} failed: "
+                              f"{(str(error).strip().splitlines() or ['no answer'])[0]}")
+            pages.append(answer)
+            if len(listed(answer, "check_runs")) < self.PAGE:
+                return whole_runs(pages)
+            page += 1
 
     def pull_comments(self, number: int) -> list[dict]:
         return listed(self.pulls_door.api(f"issues/{number}/comments?per_page=100"), "comments")
@@ -598,12 +641,13 @@ class FileDoor:
             "issue_number": number, "perPage": 100},
             note=f"Save the answer as JSON to {self.directory / name}")), "comments")
 
-    def checks(self, pull: Pull) -> list[dict]:
+    def checks(self, pull: Pull) -> "list[dict] | Unread":
         name = f"checks-{pull.number}.json"
-        return listed(self.read(name, Step(name, "pull_request_read", {
+        return whole_runs([self.read(name, Step(name, "pull_request_read", {
             **work_tickets.owner_repo(self.remote), "method": "get_check_runs",
             "pullNumber": pull.number},
-            note=f"Save the answer as JSON to {self.directory / name}")), "check_runs")
+            note=f"Every page; save the answers of all pages as one JSON list to "
+                 f"{self.directory / name}"))])
 
     def pull_comments(self, number: int) -> list[dict]:
         name = f"pull-comments-{number}.json"
@@ -707,6 +751,28 @@ def reference(pull: Pull, tracker: str) -> int | None:
     return int(match[3]) if match[2].lower() == work_tickets.api_repo(tracker).lower() else None
 
 
+def closing(pull: Pull, tracker: str) -> list[int]:
+    """The issues in `tracker` that `pull`'s description names: the first reference
+    (`reference`), then each line that opens with Fixes, Refs or Closes, in order, once each."""
+    found = [] if (first_named := reference(pull, tracker)) is None else [first_named]
+    for match in CLOSING_LINE.finditer(pull.body):
+        if match[1]:
+            number = int(match[1])
+        elif match[2].lower() == work_tickets.api_repo(tracker).lower():
+            number = int(match[3])
+        else:
+            continue
+        if number not in found:
+            found.append(number)
+    return found
+
+
+def is_release(pull: Pull) -> bool:
+    """A release landing (`land/release-v<version>`): it lands no work issue, so the work-issue
+    rule skips it, as pr_issues.py does."""
+    return pull.head.startswith(work_tickets.RELEASE_LANDING)
+
+
 def section(report: str, heading: str) -> str:
     """The text under `## <heading>` in `report`, up to the next heading of that level."""
     match = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |\Z)", report,
@@ -791,10 +857,14 @@ class Closed:
 
 @dataclass
 class RuleCheck:
+    """A rule check of the window: how many items it `checked`, those that `broken` it and those
+    it could not judge, `unknown`, as a read of theirs stopped early: never a violation."""
+
     name: str
     rule: str
     checked: int
     broken: list[dict] = field(default_factory=list)
+    unknown: list[dict] = field(default_factory=list)
 
     @property
     def kept(self) -> bool:
@@ -1344,22 +1414,50 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     by_number = {issue.number: issue for issue in issues}
     pull_numbers = {pull.number: pull for pull in pulls}
     merged = [pull for pull in pulls if pull.merged_at]
-    references = {pull.number: reference(pull, tracker) for pull in pulls}
     landings = [pull for pull in merged if pull.base == branch and in_window(pull.merged_at)]
-    if windowed(door):
-        # Read server-side, the window holds no item from before it: what a landing or its field
-        # report marker names from there is read one by one, only where a check needs it.
+    cut = windowed(door)
+    if cut:
+        # Read server-side, the window holds no item from before it: the work pull request a
+        # landing's field report marker names is read one by one.
         for pull in landings:
-            named = references[pull.number]
+            marker = REPORT_IN.search(pull.body)
+            if marker and int(marker[1]) not in pull_numbers:
+                pull_numbers[int(marker[1])] = pull_of(door.pull(int(marker[1])))
+        if door.missing:
+            return None
+
+    def work_pull(pull: Pull) -> Pull | None:
+        """The work pull request `pull`'s field report marker names, where it is a landing."""
+        marker = REPORT_IN.search(pull.body)
+        return pull_numbers.get(int(marker[1])) if marker else None
+
+    def names(pull: Pull) -> list[int]:
+        """What `pull` names (`closing`), and for a landing what its work pull request names
+        too: a landing that names none of its own lands its work pull request's issues."""
+        found = closing(pull, tracker)
+        work = work_pull(pull)
+        return found + [number for number in (closing(work, tracker) if work else [])
+                        if number not in found]
+
+    def authorized_fix(pull: Pull) -> bool:
+        """Whether `pull`, or the work pull request it lands, is an authorized fix with no work
+        issue: its field report says `Work issue: none, authorized fix`."""
+        return any(report is not None and work_tickets.AUTHORIZED_FIX_PATTERN.search(report)
+                   for carrier in (pull, work_pull(pull)) if carrier is not None
+                   for report in (report_of(carrier.body),))
+
+    references = {pull.number: names(pull) for pull in pulls}
+    if cut:
+        # What a landing names from before the window is read one by one, only where the
+        # work-issue check needs it: its first issue.
+        for pull in landings:
+            named = (references[pull.number] or [None])[0]
             if named is not None and named not in by_number and named not in pull_numbers:
                 item = door.issue(named)
                 if "pull_request" in item:
                     pull_numbers[named] = pull_of(door.pull(named))
                 elif str(item.get("state") or "").lower() == "closed":
                     by_number[named] = issue_of(item)
-            marker = REPORT_IN.search(pull.body)
-            if marker and int(marker[1]) not in pull_numbers:
-                pull_numbers[int(marker[1])] = pull_of(door.pull(int(marker[1])))
         if door.missing:
             return None
 
@@ -1377,7 +1475,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
         for body in comments:
             found = SUITE_TIME.search(body) if body.lstrip().startswith(INTEGRATED) else None
             suite = float(found[1]) if found else suite
-        naming = [pull for pull in pulls if references[pull.number] == issue.number]
+        naming = [pull for pull in pulls if issue.number in references[pull.number]]
         landing = landing_of(issue, naming, branch)
         report_pull = None
         if landing is not None:
@@ -1407,9 +1505,8 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
 
     checks = {name: RuleCheck(name, rule, 0) for name, rule in RULE_CHECKS.items()}
     for pull in landings:
-        named = references[pull.number]
+        named = (references[pull.number] or [None])[0]
         target = by_number.get(named) if named is not None else None
-        checks["work-issue"].checked += 1
         problem = None
         if named is None:
             problem = "names no work issue (Fixes|Refs <issue url>)"
@@ -1419,10 +1516,18 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             problem = f"names #{named}, which is not labelled {WORK_LABEL}"
         elif target is not None and when(target.closed_at) < when(pull.merged_at):
             problem = f"names #{named}, closed before the pull request merged"
-        if problem:
-            checks["work-issue"].broken.append({"item": f"#{pull.number}", "what": problem})
+        if not is_release(pull) and not (named is None and authorized_fix(pull)):
+            checks["work-issue"].checked += 1
+            if problem:
+                checks["work-issue"].broken.append({"item": f"#{pull.number}", "what": problem})
+        runs = door.checks(pull)
+        if isinstance(runs, Unread):
+            checks["check"].unknown.append({
+                "item": f"#{pull.number}",
+                "what": f"its {work_tickets.CHECK_NAME} runs were not read whole ({runs.reason})"})
+            continue
         checks["check"].checked += 1
-        gate = gating_run(door.checks(pull), pull.merged_at)
+        gate = gating_run(runs, pull.merged_at)
         conclusion = str(gate.get("conclusion") or gate.get("status") or "") if gate else ""
         if conclusion != "success":
             checks["check"].broken.append({
@@ -1997,8 +2102,11 @@ def collect_lines(found: Collected) -> list[str]:
     for check in found.checks:
         state = (f"kept ({check.checked} checked)" if check.kept
                  else f"broken {len(check.broken)} of {check.checked}")
+        if check.unknown:
+            state += f"; unknown {len(check.unknown)}"
         lines.append(f"- **{check.name}**: {check.rule}: {state}")
         lines += [f"  - {item['item']}: {item['what']}" for item in check.broken]
+        lines += [f"  - {item['item']} unknown: {item['what']}" for item in check.unknown]
     lines += ["", "### Metrics", "",
               f"{len(found.runs)} runs: {found.run_sources.get('landings', 0)} from the landing "
               f"pull requests, {found.run_sources.get('local', 0)} from {metrics.path()}, each run "

@@ -28,6 +28,14 @@ sys.modules.setdefault("work_tickets", work_tickets)
 SPEC.loader.exec_module(work_tickets)
 
 
+
+@pytest.fixture
+def accepted(monkeypatch):
+    """The tree is acceptable on the integration branch: a test of what deliver and push do besides
+    the one acceptance, whose own tests are tests/test_push_guard.py."""
+    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+
 @pytest.fixture
 def worktree(tmp_path: Path) -> Path:
     # Nested Git repositories add over 100 characters below the case root; rooted in the
@@ -819,6 +827,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     assert capsys.readouterr().err.startswith(said)
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_and_its_check_run_the_landing_guard_before_any_push_or_pull_request(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -956,6 +965,7 @@ def stub_delivery_outside_git(monkeypatch: pytest.MonkeyPatch, pushed: list[str]
                         lambda root, arguments, body: "https://git.example/o/r/pull/9")
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_merges_current_main_first_so_a_stale_branch_passes_the_guard(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -1936,6 +1946,24 @@ def test_fleet_check_lists_a_fresh_in_progress_issue_as_starting_not_stray(tmp_p
     assert json.loads(work_tickets.fleet_report(starting, as_json=True))["healthy"] is True
 
 
+def test_fleet_check_lists_a_beating_issue_without_a_branch_as_working_not_stuck(tmp_path: Path) -> None:
+    """A claim pushes no branch and a worker's first push is its delivery, so an in-progress issue
+    past its lease with no branch is working while its beat is live, and stuck once it is stale."""
+    hours = work_tickets.timedelta(hours=1)
+    door = FakeFleet(
+        [{**fleet_issue(1, "feat/beating", "work", "in-progress"),
+          "body": work_tickets.with_beat("", NOW - 2 * hours)},
+         {**fleet_issue(2, "feat/stale", "work", "in-progress"),
+          "body": work_tickets.with_beat("", NOW - 13 * hours)}],
+        comments={1: [started_comment(5 * hours)], 2: [started_comment(14 * hours)]})
+    found = fleet_findings(door, tmp_path)
+    assert [(finding.kind, finding.issue) for finding in found] == [("no branch", 2), ("starting", 1)]
+    working = next(finding for finding in found if finding.issue == 1)
+    assert not working.stuck and working.what == (
+        "working, its last beat 120 minutes ago; origin has no branch feat/beating yet, as a claim "
+        "pushes none")
+
+
 def test_fleet_check_reads_a_blocker_it_did_not_list_through_the_door(tmp_path: Path) -> None:
     door = FakeFleet([fleet_issue(7, "feat/waits", "work", "ready", blocked_by=(6,))])
     door.issue_list.append(fleet_issue(6, "feat/old", "work", state="closed", reason="not_planned"))
@@ -2618,7 +2646,8 @@ def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
                         read.append(1) or [{"number": 5, "title": "feat/five"}])
     monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
     monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "claim", lambda root, number, repo, branch, commit, reuse=False: "origin")
+    monkeypatch.setattr(work_tickets, "claim",
+                        lambda root, number, repo, branch, commit, reuse=False: ("origin", "1"))
 
     code = work_tickets.main(["start", "5", "--cloud-agent", "bot", "--worktree", str(worktree),
                               "--repo", PAUSE_REPO])

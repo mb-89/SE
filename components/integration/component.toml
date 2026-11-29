@@ -100,16 +100,16 @@ mcp = "Shows the repository's and the machine-local settings in effect for a wor
 
 [commands."work_tickets.py start"]
 usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--issue-body FILE]\n                      [--blockers FILE] [--running FILE] [--delivered FILE]\n                      issue"
-summary = "start a ready work issue: claim its branch on the issue's remote, ..."
+summary = "start a ready work issue: claim it by its Started comment, pushing ..."
 group = "Integration"
-help = "start a ready work issue: claim its branch on the issue's remote, worktree from it, label in-progress; without gh, the label change and the Started comment as GitHub steps, or through kern's relay where it serves the checkout"
+help = "start a ready work issue: claim it by its Started comment, pushing nothing, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
 class = "batch"
 
 [commands."work_tickets.py claim"]
 usage = "work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE]\n                      [--delivered FILE]\n                      issue"
-summary = "claim a ready issue for a session-tool start: its branch at the ..."
+summary = "claim a ready issue for a session-tool start: its Started comment at ..."
 group = "Integration"
-help = "claim a ready issue for a session-tool start: its branch at the newest main on the issue's remote, or an unused claim there; refused where another start holds it or the landing queue is full"
+help = "claim a ready issue for a session-tool start: its Started comment at the newest main, pushing nothing; refused where another start holds it, its branch holds a worker's commits or the landing queue is full"
 class = "batch"
 
 [commands."work_tickets.py unclaim"]
@@ -175,6 +175,13 @@ help = "list every stuck or stray piece of work, each with its issue, pull reque
 class = "interactive"
 read-only = true
 mcp = "Lists every stuck or stray piece of work, each with its issue, pull request and remedy, or says healthy. Use it to see what needs attention across the fleet."
+
+[commands."work_tickets.py leftovers"]
+usage = "work_tickets.py leftovers [--worktree WORKTREE] [--repo REPO] [--sessions FILE]"
+summary = "list what finished work left behind, unchanged for a day: origin's ..."
+group = "Integration"
+help = "list what finished work left behind, unchanged for a day: origin's branches that no open pull request or in-progress issue holds, by kind (unmerged, of a closed pull request, merged, a session's), the checkout's integrated worktrees and, with --sessions, finished sessions not archived; each with its last commit and age, then the one ref-maintenance run that deletes every branch among them under its lease. 'No leftovers' and exit code 0 when there is none, exit code 1 otherwise. It only reads"
+class = "batch"
 
 [commands."work_tickets.py settings-check"]
 usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--ruleset FILE]\n                               [--scheduled-tasks FILE] [--environment FILE] [--strict]"
