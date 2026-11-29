@@ -25,12 +25,10 @@ harnesses.
   `SE runs without kern`, and so does SE in its first message.
 - **Every session costs the person**: each one is model calls they pay for, a worker's whole run
   among them (SE's `docs/copilot.md`, "What a session costs").
-  So a role under Copilot starts no session by itself: it prints the line that starts it (the
-  session tool's call, or the CLI line below), says what it is for, and ends the turn; the person
-  runs it if they choose.
-  - The greeting's `Copilot guards:` line names the setting: only where it reads
-    `[copilot] start_sessions = true` does the role start sessions itself, as the next two points say.
-  - Where the greeting names no guards (no greeting, or an older SE), the guard is on.
+  - A role under Copilot still starts each worker, integrator, reviewer and retro session itself,
+    as on every host: the person wants sessions, never a blocking sub-agent.
+  - Where the session cannot start one, it gives the person the line that starts it and ends the
+    turn.
 - **Starting a session, where the host has a session tool** (`create_session`): use it, as the
   catch-up skill says, titled by `session-title` and tagged `SE`
   ([Visible sessions](sessions.md#visible-sessions)), and `send_message` for the one message a role sends.

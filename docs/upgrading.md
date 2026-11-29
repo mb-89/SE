@@ -524,6 +524,17 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `uv run python <se>/scripts/retro.py due --json --worktree .` prints both
   countdowns, each with its `min_gap_days`.
 
+## SE 22
+
+### `[copilot] start_sessions` is gone
+
+- **Change:** SE starts every worker, integrator, reviewer and retro session itself under Copilot
+  too, and no setting turns that off: `se.toml` `[copilot] start_sessions` is read by nothing
+  ([docs/copilot.md "What a session costs"](copilot.md#what-a-session-costs)).
+- **Steps:** remove `start_sessions` from the project's `se.toml` `[copilot]` table, and the table
+  where it holds nothing else.
+- **Check:** `grep -c start_sessions se.toml` prints 0.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

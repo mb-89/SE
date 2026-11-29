@@ -5,14 +5,15 @@ How sessions message each other, and how every session is named, tagged and foun
 
 ## Session messages
 
-Before every message, inspect the receiving chat's current status, not just the parent session's.
-This applies upward and downward alike: worker delivery or completion to its integrator,
-integrator reports to SE, and orders sent to a running agent.
+Every message steers, never queues: upward and downward alike, worker delivery or completion to
+its integrator, integrator reports to SE, and orders sent to a running agent. A queued message
+waits unseen behind the recipient's running turn (the person, 24 Nov: "Why don't you just always
+send steer commands and never queues?").
 
-Under Copilot, `get_current_session` lists the current session's chats and their statuses;
-use the host's session metadata for a recipient outside that list. A running (`inProgress`)
-recipient takes `send_message` with `delivery: "steer"`; otherwise use `delivery: "queue"`.
-If steering returns `cannotSteer`, resend the identical message with `queue`.
+Under Copilot, `send_message` takes `delivery: "steer"`; only where the host refuses steering
+(`cannotSteer`) is the identical message resent with `queue`, and the sender says so in its turn.
+Under Claude Code, `send_message` takes `priority: "next"`, which joins the recipient's running
+turn without stopping it.
 
 After sending, verify once with `get_session_context` that the message is not pending.
 Pending means delivery is unconfirmed: report that blocker, rather than claiming receipt or

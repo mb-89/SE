@@ -1,7 +1,6 @@
-// Package agreement holds SE's fleet paths to one answer on the same GitHub
-// snapshot names, testdata/snapshot.json: the Go fleet component and the
-// Python fallback (scripts/work_tickets.py fleet_findings) must find the same;
-// and the greeting (the retro-due component), `retro.py due` and `retro.py
+// Package agreement holds SE's Go components to one GitHub snapshot,
+// testdata/snapshot.json: the Go fleet component, the fleet check's one path
+// (components/ports.toml), finds every kind on it; and the greeting (the retro-due component), `retro.py due` and `retro.py
 // collect` must give the same count from the same start, as all three ask SE's
 // one review trigger (components/review-due), Python through its real door
 // (scripts/review_door.py).
@@ -88,10 +87,6 @@ type countdown struct {
 
 // pythonPaths is what the Python paths answer on the fixture.
 type pythonPaths struct {
-	Fleet struct {
-		Healthy  bool            `json:"healthy"`
-		Findings []fleet.Finding `json:"findings"`
-	} `json:"fleet"`
 	Retro    countdown `json:"retro"`
 	Overhaul countdown `json:"overhaul"`
 	Collect  struct {
@@ -139,25 +134,21 @@ func countdownFixture(t *testing.T, openRetro bool) (string, fixture) {
 	return path, f
 }
 
-// runPython runs the Python paths on the fixture; with ages, the fleet check
-// runs with se.toml [fleet] ages on.
-func runPython(t *testing.T, ages ...bool) pythonPaths {
+// runPython runs the Python paths on the fixture.
+func runPython(t *testing.T) pythonPaths {
 	t.Helper()
 	path, _ := countdownFixture(t, true)
-	return runPythonOn(t, path, ages...)
+	return runPythonOn(t, path)
 }
 
 // runPythonOn runs the Python paths on the fixture at path.
-func runPythonOn(t *testing.T, path string, ages ...bool) pythonPaths {
+func runPythonOn(t *testing.T, path string) pythonPaths {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	args := []string{filepath.Join("testdata", "python_paths.py"), root, path}
-	if len(ages) > 0 && ages[0] {
-		args = append(args, "--ages")
-	}
 	cmd := exec.Command(python(t), args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -172,20 +163,16 @@ func runPythonOn(t *testing.T, path string, ages ...bool) pythonPaths {
 	return p
 }
 
-// The fleet component and the Python fleet check find the same on one
-// snapshot, finding for finding, word for word, with the setting ages off
-// and on; the fixture holds every kind.
-func TestTheFleetPathsAgree(t *testing.T) {
+// The fleet component finds every kind on one snapshot, with the setting ages
+// off and on: the person finding says its age only with ages on.
+func TestTheFleetOnTheSnapshot(t *testing.T) {
 	f := load(t)
 	var got fleet.Findings
 	for _, ages := range []bool{false, true} {
 		got = fleet.Check(fleet.In{Issues: f.Issues, Pulls: f.Pulls, Checks: f.Checks, Branches: f.Branches,
 			LeaseHours: f.LeaseHours, Repository: f.Repository, Base: f.Base, Ages: ages}, f.Now)
-		want := runPython(t, ages)
-		if got.Healthy != want.Fleet.Healthy || !reflect.DeepEqual(got.Findings, want.Fleet.Findings) {
-			g, _ := json.MarshalIndent(got.Findings, "", " ")
-			w, _ := json.MarshalIndent(want.Fleet.Findings, "", " ")
-			t.Fatalf("with ages %v the paths disagree:\nGo (healthy %v):\n%s\nPython (healthy %v):\n%s", ages, got.Healthy, g, want.Fleet.Healthy, w)
+		if got.Healthy {
+			t.Fatalf("with ages %v the snapshot's fleet is healthy, and holds every kind", ages)
 		}
 		person := ""
 		for _, finding := range got.Findings {
