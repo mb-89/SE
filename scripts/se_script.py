@@ -25,7 +25,9 @@ script holds only its own part. Standard library only; importing it costs no mor
 These are the helpers every script once copied; `se overhaul check` refuses a new copy.
 
 The uv entry is the script's first line, `#!/usr/bin/env -S uv run python`, which the
-python-script template holds; SE runs a script as `uv run python <se>/scripts/<name>.py`.
+python-script template holds. SE runs a script in its own environment, never the project's it runs
+from: RUN, as `command_line` writes it (`uv run --no-project python <se>/scripts/<name>.py`), syncs
+no project and writes nothing into the checkout, as SE's scripts need no package beyond Python's own.
 """
 
 from __future__ import annotations
@@ -54,6 +56,15 @@ LOG_HELP = (f"Logging: on stderr at {DEFAULT_LEVEL}; set {LEVEL_VARIABLE} to one
 _HANDLER_NAME = "se_script"
 #: The one lock of every script's `sibling` (`loader`), held by a reload (se_components `Code`) too.
 LOADING = threading.RLock()
+#: How an SE script is run, wherever it runs from: in no project's environment, so uv neither syncs
+#: the project of the working directory nor writes its lock file or `.venv` there.
+RUN = "uv run --no-project python"
+
+
+def command_line(script: Path | str, *words: object) -> str:
+    """The command line that runs `script`, one of SE's scripts, with `words`: RUN, then the path
+    and each word as given."""
+    return " ".join([RUN, str(script), *(str(word) for word in words)])
 
 
 def parser(**options: object) -> argparse.ArgumentParser:

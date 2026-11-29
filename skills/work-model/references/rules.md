@@ -5,7 +5,7 @@ Reader: whoever designs, reviews or judges a change to se or a project that uses
 place that cites a rule.
 
 Every rule lives here once, cited by its id. Other places name the id and link here; they never
-restate the rule. `uv run python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
+restate the rule. `uv run --no-project python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
 
 ## Ids
 
@@ -69,7 +69,7 @@ needs it, and agents keep only judgment.
   - se: the work model's [Mechanical first](../SKILL.md#rules-for-all-roles), the commands of
     [`<se>/scripts/work_tickets.py`](../../../scripts/work_tickets.py) with their tests.
   - se, ad hoc: an ad hoc solution stays untracked — a script, or a component
-    [`se component add`](../../../scripts/se_component.py) scaffolds under `.se/components/`,
+    [`se component add`](../../../docs/applications.md#ad-hoc-components) scaffolds under `.se/components/`,
     whose uses kern counts so [`retro.py collect`](../../../scripts/retro.py) names what to
     promote to a tracked `components/` (`docs/go-core.md` weighs Python against a port to Go).
   - Go line (frozen): the retro counted `by-hand` answers and the scripts in the Go line's

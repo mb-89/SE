@@ -134,7 +134,7 @@ def test_the_application_comes_from_kerns_template_at_the_pin_with_its_name_and_
     assert (kern / "template" / "README.md").read_text() == TEMPLATE["README.md"], "the pin, not the clone's later commit"
     assert (app / ".gitignore").read_text().splitlines()[-1] == ".se/modules/"
     assert git(app, "check-ignore", ".se/modules/kern") == ".se/modules/kern"
-    assert lines[1] == (f"kern 0.1.0 placed in {kern}, which git ignores; run uv run python "
+    assert lines[1] == (f"kern 0.1.0 placed in {kern}, which git ignores; run uv run --no-project python "
                         "<se>/scripts/se_modules.py sync kern there to keep it at the pin")
     tracked = git(app, "ls-files").splitlines()
     assert not [name for name in tracked if name.startswith(("kern/", ".se/"))], tracked

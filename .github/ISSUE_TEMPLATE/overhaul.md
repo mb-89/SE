@@ -36,7 +36,7 @@ None.
 ## Requirements
 
 1. `se overhaul coverage` measures the suite once per test, then
-   `uv run python <se>/scripts/retro.py overhaul-read <this issue> --out <draft>` writes the draft:
+   `uv run --no-project python <se>/scripts/retro.py overhaul-read <this issue> --out <draft>` writes the draft:
    every rule with what checks it, the retros since the last overhaul, the previous overhaul's
    findings with the state of the issues that took them, and the pruning facts, the helpers to
    make from duplicate blocks, the tests that repeat another's lines, the doors, the spawn marks,
@@ -46,7 +46,7 @@ None.
    of the overhaul's own (`templates/overhaul-questions.md`), what the outside world does and what
    we can learn from it among them, and fills its block: a verdict per rule, every `looked_at`
    part, the `findings` (each naming its rule, its place and its body) and `went_well`.
-3. `uv run python <se>/scripts/retro.py overhaul-file <this issue> --draft <draft>` checks the
+3. `uv run --no-project python <se>/scripts/retro.py overhaul-file <this issue> --draft <draft>` checks the
    judgment and the answers and posts the report here, filing no issue; the report is its
    blessing, so this issue holds no filing from then on.
 4. SE gives each finding an outcome, a `decision` finding after the owner decides: a work issue
@@ -60,6 +60,6 @@ None.
 ## Verification
 
 ```sh
-uv run python <se>/scripts/retro.py overhaul-read <this issue> --out <draft>
-uv run python <se>/scripts/retro.py overhaul-file <this issue> --draft <draft>
+uv run --no-project python <se>/scripts/retro.py overhaul-read <this issue> --out <draft>
+uv run --no-project python <se>/scripts/retro.py overhaul-file <this issue> --draft <draft>
 ```

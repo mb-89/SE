@@ -57,6 +57,20 @@ The field kinds, the rules with their severities, `extends` and the selection or
 from the TOML files the notes replaced, as they were; the engine's docstring owns them, and the
 front matter's YAML subset with them.
 
+### The engine's version
+
+Every template carries its `version`, and the catalog refuses one without (SE#1988). The engine
+is the `se` binary, and an older one may not load a newer checkout's templates: an action, a kind
+or a field key a later release added.
+
+- **At start**, where the session's binary is older than the one the checkout pins, the start's
+  battery asks it to load the checkout's templates ([The battery](boot.md#the-battery)). Where it
+  cannot, the report names the template it refused with its version, both binaries' versions and
+  the update (`EngineLine` in [components/start](../components/start/engine.go)).
+- **At each gate**, the door names the same and runs the checkout's own engine, or refuses where
+  the checkout has none to build; it never skips the check (`call` in
+  [scripts/go_door.py](../scripts/go_door.py)).
+
 ## The schema
 
 The engine generates each template's schema: a JSON Schema of its fields, the shape a strict tool
@@ -450,10 +464,10 @@ The agent asks each fill for its instructions first, then fills it with its fiel
 repository's root with `<se>` SE's checkout; `--root .` resolves the names there first:
 
 ```sh
-uv run python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material
-uv run python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material \
+uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material
+uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material \
   --fields-json '{"product": "...", "warnings": "...", "languages": "Not in input"}'
-uv run python <se>/scripts/templates.py fill test-plan --root . --out documents/test-plan-pump.md \
+uv run --no-project python <se>/scripts/templates.py fill test-plan --root . --out documents/test-plan-pump.md \
   --input material --fields-json '{"scope": "...", "cases": "..."}'
 ```
 
@@ -461,7 +475,7 @@ The material names no language, so that section holds `Not in input`. The check 
 documents and names the gap, which the agent reports to the person:
 
 ```sh
-uv run python <se>/scripts/templates.py documents --root . --path documents --input material
+uv run --no-project python <se>/scripts/templates.py documents --root . --path documents --input material
 ```
 
 ```text
@@ -505,6 +519,7 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/escalation.md` | `escalation`: an integrator's message to SE | interface | SE |
 | `templates/handover.md` | `handover`: the local file `.se/handover.md` | document | SE |
 | `templates/boot-report.md` | `boot-report`: SE's start report, a snippet | interface | SE |
+| `templates/boot-details.md` | `boot-details`: the details of SE's start, a snippet | interface | SE |
 | `templates/skills-page.md` | `skills-page`: the page `docs/skills.md`, a snippet | interface | SE |
 | `templates/rules-page.md` | `rules-page`: the page `docs/rules.md`, a snippet | interface | SE |
 | `templates/sub-agents-page.md` | `sub-agents-page`: the page `docs/sub-agents.md`, a snippet | interface | SE |

@@ -60,10 +60,12 @@ writes and files nothing, and nothing runs it.
 
 ## Ad hoc components
 
-`se.py component add` ([its usage](work-commands.md#scaffold)) scaffolds an ad hoc component in the checkout: a Python component over NATS under the ignored
-`.se/components/<name>/` (its `component.toml` and `__init__.py`), placed in the ad hoc wiring
-overlay `.se/wiring.toml` that the core reads after `wiring.toml`. Restart the core to run it, about
-30 ms; it is never tracked.
+`se component add <name> [--root <checkout>] [--se <se>]`, the se binary's verb, scaffolds an ad
+hoc component in the checkout: a Python component over NATS under the ignored
+`.se/components/<name>/` (its `component.toml` and `__init__.py`).
+
+It places it in the ad hoc wiring overlay `.se/wiring.toml` that the core reads after
+`wiring.toml`. Restart the core to run it, about 30 ms; it is never tracked.
 
 An ad hoc solution stays untracked until it earns its place
 ([gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first)).

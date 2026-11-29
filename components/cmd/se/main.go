@@ -35,6 +35,7 @@ func main() {
 	cli.Add(startHooksVerb)
 	cli.Add(startComponentsVerb)
 	cli.Add(startStatusVerb)
+	cli.Add(startCapabilityVerb)
 	cli.Add(startCheckVerb)
 	cli.Add(refreshVerb)
 	cli.Add(bootVerb)
@@ -48,6 +49,7 @@ func main() {
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
 	cli.Add(overhaul.Verb)
+	cli.Add(componentVerb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

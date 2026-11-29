@@ -577,7 +577,7 @@ def module_commands(markdown: str) -> list[str]:
 
 def spelled_one_way(commands: list[str]) -> bool:
     return bool(commands) and all(
-        line.startswith("uv run python <se>/scripts/se_modules.py ") for line in commands)
+        line.startswith("uv run --no-project python <se>/scripts/se_modules.py ") for line in commands)
 
 
 def test_readme_spells_the_module_command_one_way():
@@ -587,8 +587,8 @@ def test_readme_spells_the_module_command_one_way():
 
 def test_the_invocation_check_judges_commands_not_mentions():
     prose = ("Run the sync first; it is the\nse_modules.py sync of the pin, and `se_modules.py`\n"
-             "owns it.\n\n```sh\nuv run python <se>/scripts/se_modules.py sync\n```\n")
-    assert module_commands(prose) == ["uv run python <se>/scripts/se_modules.py sync"]
+             "owns it.\n\n```sh\nuv run --no-project python <se>/scripts/se_modules.py sync\n```\n")
+    assert module_commands(prose) == ["uv run --no-project python <se>/scripts/se_modules.py sync"]
     assert spelled_one_way(module_commands(prose))
     assert not spelled_one_way(module_commands("```sh\npython se_modules.py sync\n```\n"))
 
@@ -641,6 +641,16 @@ def test_a_range_resolves_to_the_highest_matching_tag_and_is_locked(released, ca
     assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
     assert f"({released.tags['v1.10.1'][:12]}, ^1.4 locked)" in out
     assert "version" in released.manifest.read_text() and "ref" not in released.manifest.read_text()
+
+
+def test_a_clones_releases_are_read_with_one_git_call_whatever_its_tag_count(released, door_fake):
+    """SE#1991: every start places SE's tree, and a git call per tag cost seconds on a clone with a
+    few hundred tags; the releases are one call, their commits as the tags name them."""
+    before = len(door_fake.calls)
+    releases = se_modules.clone_releases(released.upstream)
+    assert len(door_fake.calls) - before == 1
+    assert releases == {se_modules.parse_version(tag[1:]): sha for tag, sha in released.tags.items()
+                        if se_modules.parse_version(tag[1:]) is not None}
 
 
 def test_a_locked_range_stays_until_update_and_status_says_a_newer_tag_exists(released, capsys):

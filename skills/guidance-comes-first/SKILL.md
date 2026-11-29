@@ -10,6 +10,6 @@ folders nest from general to specific, and every folder name is a tag the notes 
 - Guidance prints general before specific. Where a specific note says otherwise than a general
   one, the specific note wins.
 - Before you work on a topic, ask for its guidance by tags:
-  `uv run python <se>/scripts/se_guidance.py collect --tags <tag>[,<tag>]`. It prints every note
+  `uv run --no-project python <se>/scripts/se_guidance.py collect --tags <tag>[,<tag>]`. It prints every note
   that carries all of them, with the general notes at the top of the tree.
 - A template's guidance comes with `collect --template <name>`.

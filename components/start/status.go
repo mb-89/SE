@@ -57,6 +57,7 @@ type World struct {
 	Live  func(ctx context.Context, root string) Object // the names the core holds, or nil
 	Env   func(string) string                           // the environment
 	Self  string                                        // the running se binary
+	Probe func() []Probe                                // the start's battery; nil: none
 }
 
 // Feed runs a program in dir as Run does, the file at stdin on its standard input.
@@ -70,6 +71,7 @@ type Object = map[string]any
 type StatusRequest struct {
 	SE, Root, Local, Cache       string
 	Greeting, Hook, Offline      bool
+	Full                         bool // with Greeting or Hook: the details below the report's header
 	Host                         string
 	Notes                        []string
 	KernBin, KernFailed, KernOff string
@@ -133,9 +135,10 @@ type Report struct {
 	Components     Object
 	Required       []Loaded
 	RequiredStates []State
-	Versions       []Part    // each part's version and its source (Versions)
-	Agreement      Agreement // the case the versions make
-	Hooks          *SelfTest // the hooks' self-test; nil where none ran
+	Versions       []Part       // each part's version and its source (Versions)
+	Agreement      Agreement    // the case the versions make
+	Hooks          *SelfTest    // the hooks' self-test; nil where none ran
+	Capabilities   []Capability // what the start's battery found (Battery)
 }
 
 // Errors are the reads that failed: the local ones and each item's check.

@@ -911,7 +911,7 @@ def test_check_files_checks_each_claimed_file_given_and_names_path_template_and_
     lines = out.splitlines()
     assert code == 1
     assert lines[0].startswith("book/m1/steps/empty.md (step-risks): Risks: empty")
-    assert lines[-1].startswith("The empty template of each: uv run python ")
+    assert lines[-1].startswith("The empty template of each: uv run --no-project python ")
     assert f"templates.py draft --path <file> --root {tmp_path.resolve()} --templates" in lines[-1]
 
 
@@ -1012,7 +1012,7 @@ def test_a_direct_write_of_a_work_issue_body_file_passes_where_it_parses_and_els
         judged("Edit", file_path=str(body), old_string="not in the file", new_string="x"),
     ]
     assert passing == ["", "", "", ""]
-    fill = (f"  {relative}: its fill: uv run python {ROOT / 'scripts' / 'templates.py'} fill work-file "
+    fill = (f"  {relative}: its fill: uv run --no-project python {ROOT / 'scripts' / 'templates.py'} fill work-file "
             f"--path {body} --root {root} --templates {(ROOT / 'templates').resolve()}")
     broken = denial(judged("Edit", file_path=str(body), old_string="## Requirements", new_string="## Wishes"))
     assert broken.splitlines() == [
@@ -1136,7 +1136,7 @@ def test_a_write_of_a_claimed_path_is_judged_by_the_file_it_leaves_never_by_the_
         assert reason.startswith(f"{tool} of {relative}: the file it leaves breaks the template that claims "
                                  "its path:"), name
         assert f"  {relative} (step-risks): Risks: " in reason, name
-        assert (f"  {relative}: its fill: uv run python {ROOT / 'scripts' / 'templates.py'} fill step-risks "
+        assert (f"  {relative}: its fill: uv run --no-project python {ROOT / 'scripts' / 'templates.py'} fill step-risks "
                 f"--path {tmp_path / relative} --root {tmp_path} --templates {(tmp_path / 'templates').resolve()}"
                 ) in reason, name
     free = [
@@ -1250,7 +1250,7 @@ def test_the_gate_denies_a_write_that_breaks_a_claimed_file_and_lets_its_fill_wr
     assert reason.startswith(
         "Write of book/m1/steps/s1.md: the file it leaves breaks the template that claims its path:")
     assert "  book/m1/steps/s1.md (step-risks): Risks: " in reason
-    assert f"  book/m1/steps/s1.md: its fill: uv run python " in reason
+    assert f"  book/m1/steps/s1.md: its fill: uv run --no-project python " in reason
     assert f"templates.py fill step-risks --path {step} --root {root}" in reason
     assert not step.exists()
     fill = ["fill", "step-risks", "--path", str(step), "--root", str(root), "--templates", str(root / "templates"),
@@ -1460,6 +1460,9 @@ def test_fill_is_a_writing_command_of_the_templates_component_with_its_request_p
 # through kern's GitHub component, answered here from the component's own expectations.
 
 KERN_TEMPLATES = ROOT / "components" / "templates"
+#: The given under which the expectations' template component fills a work template: one that
+#: fills from its raw input alone, which SE's wiring check sets up (components/cmd/se/shared_test.go).
+FILLS_FROM_RAW = "the template work fills from its raw input alone"
 #: The raw input the work example's fields come from.
 WORK_RAW = "\n".join(str(value) for value in FIELDS.values())
 
@@ -1472,14 +1475,18 @@ def filing_fake():
     se_components.sdk()
     from kern.fake import expecting
 
-    return expecting(se_components.attach("templates", "se_templates", KERN_TEMPLATES),
+    fake = expecting(se_components.attach("templates", "se_templates", KERN_TEMPLATES),
                      KERN_TEMPLATES / "expect.toml")
+    fake.given(FILLS_FROM_RAW)
+    return fake
 
 
-def made_by_fill() -> dict:
-    """The filled template the template component's fill answers in the expectations."""
+def made_by_fill(titled: bool = True) -> dict:
+    """The filled template the template component's fill answers in the expectations: of a fill
+    with a title, or of one without."""
     expectations = tomllib.loads((KERN_TEMPLATES / "expect.toml").read_text(encoding="utf-8"))["expect"]
-    return next(item["answer"] for item in expectations if item["request"] == "fill-template")
+    return next(item["answer"] for item in expectations
+                if item["request"] == "fill-template" and ("title" in item["ask"]) == titled)
 
 
 def checkout(tmp_path: Path) -> Path:
@@ -1497,14 +1504,14 @@ def test_a_fill_of_the_work_template_files_an_issue_through_kern_s_github_compon
     root = checkout(tmp_path)
     fake = filing_fake()
     out = fake.run("se_templates.py fill", se_components.CWD + str(root), "work", "--tree",
-                   "--worktree", str(root), "--repo", "alice/demo", "--label", "work",
+                   "--worktree", str(root), "--repo", "owner/repo", "--label", "work",
                    "--input-text", WORK_RAW, "--fields-json", json.dumps(FIELDS))
-    assert out == "passes\nfiled alice/demo#21: https://github.com/alice/demo/issues/21"
+    assert out == "passes\nfiled owner/repo#1: https://github.com/owner/repo/issues/1"
     fill, asked = fake.requests
     assert fill.port == "fill-template"
     assert fill.value == {"template": "work", "fields": FIELDS, "raw": WORK_RAW, "title": TITLE}
     assert asked.port == "file-issue"
-    assert asked.value == {"owner": "alice", "repo": "demo", "labels": ["work"],
+    assert asked.value == {"owner": "owner", "repo": "repo", "labels": ["work"],
                            "filled": made_by_fill()}
     assert not {"body", "title", "template", "fields"} & set(asked.value)
 
@@ -1532,18 +1539,18 @@ def test_a_comment_template_s_fill_comments_through_kern_after_its_quote_check(t
     test_templates.write_template(root, "work", test_templates.QUOTE_TEMPLATE.format(name="work").replace(
         'actions: ["file.write"]\n  paths: ["findings/*.md"]', 'actions: ["comment.create"]'))
     where = [se_components.CWD + str(root), "work", "--templates", str(root / "templates"),
-             "--worktree", str(root), "--repo", "alice/demo", "--number", "7",
+             "--worktree", str(root), "--repo", "owner/repo", "--number", "1",
              "--input-text", test_templates.RAW]
     fake = filing_fake()
     invented = {**test_templates.FILLED, "seen": '"The export crashes the server"'}
     out = fake.run("se_templates.py fill", *where, "--fields-json", json.dumps(invented))
     assert out.splitlines()[0] == "refused: 1 findings" and fake.requests == []
     out = fake.run("se_templates.py fill", *where, "--fields-json", json.dumps(test_templates.FILLED))
-    assert out == "passes\ncommented on alice/demo#7: https://github.com/alice/demo/issues/7#issuecomment-99"
+    assert out == "passes\ncommented on owner/repo#1: https://github.com/owner/repo/issues/1#issuecomment-1"
     fill, asked = fake.requests
     assert fill.port == "fill-template" and fill.value["fields"] == test_templates.FILLED
-    assert asked.port == "file-comment" and asked.value["number"] == 7
-    assert asked.value["filled"] == made_by_fill() and "fields" not in asked.value
+    assert asked.port == "file-comment" and asked.value["number"] == 1
+    assert asked.value["filled"] == made_by_fill(titled=False) and "fields" not in asked.value
 
 
 def test_a_fill_run_directly_files_nothing_and_names_kern(capsys, tmp_path):

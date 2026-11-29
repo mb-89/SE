@@ -114,7 +114,7 @@ def test_filing_is_refused_while_a_retro_is_open_naming_it_and_nothing_is_filed(
     for command in ("file", "backlog file"):
         with pytest.raises(work_tickets.ReviewDueError,
                            match=rf"^work_tickets.py {command}: the retro #40 is open and its report "
-                                 r"is not in; post it with `uv run python .*/scripts/retro.py file 40 "
+                                 r"is not in; post it with `uv run --no-project python .*/scripts/retro.py file 40 "
                                  rf".*`retro.py collect 40` writes\), then file its findings with "
                                  rf"`--finding 40:<k>`; {command} files no other issue until every "
                                  "finding has an outcome"):
@@ -195,7 +195,7 @@ def test_without_gh_or_relay_the_plan_names_the_check_first(tmp_path, monkeypatc
     monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: None)
     work_tickets.filing_check(tmp_path, REPO, "file")
     assert capsys.readouterr().out == (
-        f"Before filing: run `uv run python {work_tickets.SE_ROOT.as_posix()}/scripts/retro.py "
+        f"Before filing: run `uv run --no-project python {work_tickets.SE_ROOT.as_posix()}/scripts/retro.py "
         f"due --worktree {tmp_path.as_posix()}` and its plan; while it names a retro or an "
         "overhaul due or open, file nothing else (docs/fleet.md \"Retro due\")\n")
 

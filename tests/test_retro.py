@@ -23,7 +23,6 @@ import issue_kinds
 import retro_deck
 import template_door
 import templates
-import se_component
 import se_usage
 import work_tickets
 import git_door
@@ -2214,8 +2213,9 @@ def test_an_ad_hoc_component_used_in_enough_sessions_is_a_promotion_candidate(ch
     """The acceptance (issue #990): an ad hoc component scaffolded by `se component add`, used in
     PROMOTE_SESSIONS sessions in the window, is listed by retro.py collect as a candidate; one used
     in fewer is not."""
-    se_component.add(checkout, "probe")
-    se_component.add(checkout, "once")
+    for name in ("probe", "once"):  # as se component add scaffolds them
+        template_door.scaffold("python-component", f".se/components/{name}", f"An ad hoc component: say what {name} does.",
+                               into=checkout, name=name, **template_door.OWN)
     for session in range(se_usage.PROMOTE_SESSIONS):
         se_usage.record(checkout, "probe", session=f"s{session}", at="2026-11-05T00:00:00Z")
     se_usage.record(checkout, "once", session="s0", at="2026-11-05T00:00:00Z")
@@ -2343,7 +2343,7 @@ def test_collect_reads_the_window_s_transcripts_from_the_session_store_and_count
                                                               str(checkout.resolve()))
     store.mkdir(parents=True)
     transcript(store / "a.jsonl",
-               shell("uv run python /x/se/scripts/work_tickets.py sync --worktree .",
+               shell("uv run --no-project python /x/se/scripts/work_tickets.py sync --worktree .",
                      "2026-11-02T09:00:00Z"),
                shell("cd w && uv run python scripts/work_tickets.py sync && "
                      "uv run python scripts/retro.py collect 30", "2026-11-02T09:05:00Z"),

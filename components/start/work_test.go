@@ -35,15 +35,15 @@ func workLines(lines []string) []string { return filtered(lines, "Retro", "Overh
 const retroRun = "; the next issue SE files (work_tickets.py file) files it first, and a retro agent runs it in its own session: "
 
 func retroLine(se string) string {
-	return "Retro due: 12 came back since the last retro (due at 10)" + retroRun + "uv run python " + filepath.ToSlash(se) + "/scripts/retro.py collect <retro issue> --out <draft>"
+	return "Retro due: 12 came back since the last retro (due at 10)" + retroRun + "uv run --no-project python " + filepath.ToSlash(se) + "/scripts/retro.py collect <retro issue> --out <draft>"
 }
 
 func overhaulLine(se string) string {
-	return "Overhaul due: 3 retros closed since the last overhaul (due at 3)" + retroRun + "uv run python " + filepath.ToSlash(se) + "/scripts/retro.py overhaul-read <overhaul issue> --out <draft>"
+	return "Overhaul due: 3 retros closed since the last overhaul (due at 3)" + retroRun + "uv run --no-project python " + filepath.ToSlash(se) + "/scripts/retro.py overhaul-read <overhaul issue> --out <draft>"
 }
 
 func (f *fixture) fleetLine(head string) string {
-	return head + "; see each with its remedy: uv run python " + filepath.ToSlash(f.se) + "/scripts/work_tickets.py fleet-check --worktree " + filepath.ToSlash(f.project)
+	return head + "; see each with its remedy: uv run --no-project python " + filepath.ToSlash(f.se) + "/scripts/work_tickets.py fleet-check --worktree " + filepath.ToSlash(f.project)
 }
 
 func TestWithTheOverhaulCountdownOffTheGreetingIsUnchanged(t *testing.T) {
@@ -90,7 +90,7 @@ func TestThePartsKernHoldsLiveReplaceTheCachedOnesAndSaySo(t *testing.T) {
 	// An open run is named while it is open, due or not: it holds back SE's filing.
 	retro := f.live["retro"].(map[string]any)
 	retro["due"], retro["open"] = false, []any{num(41)}
-	equal(t, workLines(f.said())[0], "Retro open: #41, live from kern; SE files no new issue until the person has decided its findings in an SE session; a retro agent runs it in its own session: uv run python "+filepath.ToSlash(f.se)+"/scripts/retro.py collect <retro issue> --out <draft>")
+	equal(t, workLines(f.said())[0], "Retro open: #41, live from kern; SE files no new issue until the person has decided its findings in an SE session; a retro agent runs it in its own session: uv run --no-project python "+filepath.ToSlash(f.se)+"/scripts/retro.py collect <retro issue> --out <draft>")
 }
 
 func TestWithoutACoreTheLiveReadAnswersNoneAndTheCacheStands(t *testing.T) {
@@ -319,7 +319,7 @@ func TestTheLeftoversFromASeededCacheAreOneLineByKindWithTheCommandThatListsThem
 		map[string]any{"kind": "integrated worktree", "name": "/w/a"},
 		map[string]any{"kind": "unmerged branch", "name": "feat/z"}}}})
 	want := "Leftovers: 2 unmerged branches (feat/y, feat/z); 1 integrated worktree (/w/a); see each with its last " +
-		"commit and age, and the one ref-maintenance run that deletes the branches: uv run python " +
+		"commit and age, and the one ref-maintenance run that deletes the branches: uv run --no-project python " +
 		filepath.ToSlash(f.se) + "/scripts/work_tickets.py leftovers --worktree " + filepath.ToSlash(f.project)
 	equal(t, filtered(f.said(), "Leftovers"), []string{want})
 	f.seedWork(map[string]any{"leftovers": map[string]any{"error": "gh api failed: HTTP 502"}})

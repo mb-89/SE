@@ -36,7 +36,7 @@ None.
 
 ## Requirements
 
-1. **Collect**: `uv run python <se>/scripts/retro.py collect <this issue> --out <draft>` writes the
+1. **Collect**: `uv run --no-project python <se>/scripts/retro.py collect <this issue> --out <draft>` writes the
    window's counts, rule checks, metrics, repeated scripts, field-report answers, previous findings
    and classes, and breaking releases beyond the project's component pins.
 2. **Table of what happened**: the draft groups the timeline into chapters of about six hours and
@@ -49,7 +49,7 @@ None.
 5. **Anything else**: the retro deck ends with a bless chapter titled `Anything else?`, offering
    only the selectable default `Nothing else`, which the person may reject with a comment.
 6. **Report**: once the person blesses the answered report, which keeps the template version
-   and rules recorded at collection, `uv run python <se>/scripts/retro.py bless <this issue>`
+   and rules recorded at collection, `uv run --no-project python <se>/scripts/retro.py bless <this issue>`
    opens the gate, posts the report and closes this retro in one call, without a landing.
 7. **Outcomes**: SE records each accepted `work` finding with
    `work_tickets.py file --finding <this issue>:<finding>` and each declined or merged finding with
@@ -64,6 +64,6 @@ None.
 ## Verification
 
 ```sh
-uv run python <se>/scripts/retro.py collect <this issue> --out <draft>
-uv run python <se>/scripts/retro.py bless <this issue> --draft <draft>
+uv run --no-project python <se>/scripts/retro.py collect <this issue> --out <draft>
+uv run --no-project python <se>/scripts/retro.py bless <this issue> --draft <draft>
 ```

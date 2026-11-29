@@ -66,7 +66,7 @@ folder is outside your project. Claude Code asks you to allow this the first tim
 `--allowedTools Read Glob Grep Write Edit "Bash(uv run python:*)"`.
 
 Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
-([VS Code 1.110 release notes](https://code.visualstudio.com/updates/v1_110)), as the
+(a setting since VS Code 1.110), as the
 [public check](../AGENTS.md#public-safety) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs
@@ -126,7 +126,7 @@ watches, needs SE's scripts and files allowed in the repository's `.claude/setti
 `"permissions": {"allow": ["Bash(uv run python:*)", "Read(~/.claude/skills/se/**)"]}`.
 
 A release runs in such a session too, on SE's message alone: run
-`uv run python <se>/scripts/claude_settings.py allow --repo <repo>` once per repository and commit
+`uv run --no-project python <se>/scripts/claude_settings.py allow --repo <repo>` once per repository and commit
 `.claude/settings.json`. [scripts/claude_settings.py](../scripts/claude_settings.py) owns the rules,
 why no setup step runs it, and the rules SE starts each integrator with.
 
