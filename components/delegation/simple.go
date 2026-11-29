@@ -468,7 +468,14 @@ func block(ctx context.Context, door Door, repo Repo, number, blocker int) error
 	if _, err := target.write("POST", "issues/"+itoa(number)+"/dependencies/blocked_by", O("issue_id", id)); err != nil {
 		return err
 	}
-	blocked := section(markdownSections(issue.Body), "blocked by")
+	body := blockedBody(issue.Body, blocker)
+	_, err = target.write("PATCH", "issues/"+itoa(number), O("body", body))
+	return err
+}
+
+// blockedBody is body with blocker named in its Blocked by, added where it is missing.
+func blockedBody(body string, blocker int) string {
+	blocked := section(markdownSections(body), "blocked by")
 	var entries []string
 	for _, line := range strings.Split(blocked, "\n") {
 		if strings.TrimSpace(line) != "" {
@@ -476,26 +483,18 @@ func block(ctx context.Context, door Door, repo Repo, number, blocker int) error
 		}
 	}
 	reference := "#" + itoa(blocker)
-	has := false
-	for _, e := range entries {
-		has = has || e == reference
-	}
-	if !has {
+	if !contains(entries, reference) {
 		entries = append(entries, reference)
 	}
 	replacement := "## Blocked by\n\n" + strings.TrimRightFunc(strings.Join(entries, "\n"), isSpace) + "\n"
-	body := issue.Body
 	if loc := blockedBySection.FindStringIndex(body); loc != nil {
 		end := loc[1]
 		if strings.HasSuffix(body[loc[0]:end], "## ") {
 			end -= 3
 		}
-		body = body[:loc[0]] + replacement + "\n" + body[end:]
-	} else {
-		body = strings.TrimRightFunc(body, isSpace) + "\n\n" + replacement
+		return body[:loc[0]] + replacement + "\n" + body[end:]
 	}
-	_, err = target.write("PATCH", "issues/"+itoa(number), O("body", body))
-	return err
+	return strings.TrimRightFunc(body, isSpace) + "\n\n" + replacement
 }
 
 func runBacklogList(ctx context.Context, env Env, a Args) (int, error) {

@@ -106,7 +106,10 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
+        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+        # is no usage error)
+        older = (done.returncode == 2 and not (done.stdout or "").strip()) or (
+            done.returncode != 0 and older_than_tree(done.stderr or ""))
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():

@@ -33,6 +33,9 @@ type workFiling struct {
 	attach                  int
 	separate                string
 	hasSeparate             bool
+	// noGate and notReady file a run (a retro, an overhaul) as its own agent runs it: the filing
+	// check does not hold it back, as it is what that check files first, and it carries no ready.
+	noGate, notReady bool
 }
 
 func runFile(ctx context.Context, env Env, a Args) (int, error) {
@@ -44,7 +47,8 @@ func runFile(ctx context.Context, env Env, a Args) (int, error) {
 	}
 	line, err := fileWorkIssue(ctx, env, workFiling{title: a.Str("title"), bodyFile: a.Str("body-file"), fields: a.Str("fields"),
 		blockers: a.Ints("blocked-by"), explicit: a.Str("repo"), extra: a.All("label"), hold: a.On("hold"),
-		finding: a.Str("finding"), attach: a.Int("attach"), separate: a.Str("separate"), hasSeparate: a.Given("separate")})
+		finding: a.Str("finding"), attach: a.Int("attach"), separate: a.Str("separate"), hasSeparate: a.Given("separate"),
+		noGate: a.On("no-gate"), notReady: a.On("not-ready")})
 	if err != nil {
 		return 0, err
 	}
@@ -77,7 +81,11 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 		return "", err
 	}
 	var labels []string
-	labels = append(labels, workLabels(ctx, env.Root, w.explicit)...)
+	for _, l := range workLabels(ctx, env.Root, w.explicit) {
+		if !w.notReady || l != "ready" {
+			labels = append(labels, l)
+		}
+	}
 	for _, l := range w.extra {
 		if strings.TrimSpace(l) != "" {
 			labels = append(labels, l)
@@ -100,8 +108,10 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := filingCheck(ctx, env, repo, "file", w.finding, &body); err != nil {
-		return "", err
+	if !w.noGate || w.finding != "" {
+		if _, err := filingCheck(ctx, env, repo, "file", w.finding, &body); err != nil {
+			return "", err
+		}
 	}
 	var first []string
 	for _, l := range labels {
@@ -153,7 +163,7 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 				return "", err
 			}
 		}
-		if !outcome.held {
+		if !outcome.held && !w.notReady {
 			if err := g.editLabels(outcome.number, []string{"ready"}, nil); err != nil {
 				return "", err
 			}
