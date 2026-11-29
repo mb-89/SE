@@ -2108,7 +2108,7 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
         tmp_path: Path, monkeypatch, capsys) -> None:
     kern_names = work_tickets.sibling("kern_names")
     finding = {"kind": "conflict", "issue": 6, "pull": 106, "branch": "feat/f", "what": "feat/f conflicts",
-               "remedy": "a worker on feat/f syncs", "holds": []}
+               "remedy": "a worker on feat/f syncs", "holds": [], "role": "integrator"}
     live = {"at": "2026-11-13T12:00:00Z", "issues": 12, "pulls": 3, "complete": True,
             "since": "2026-11-13T11:50:00Z", "findings": [finding]}
     asked = []
@@ -2119,7 +2119,8 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
     assert capsys.readouterr().out.splitlines() == [
         "live from kern over the 12 issues and 3 pull requests it has read, complete since "
         "2026-11-13T11:50:00Z, 2026-11-13T12:00:00Z",
-        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs"]
+        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs",
+        "  work queue: Stuck for integrator"]
     assert work_tickets.main([*arguments, "--json"]) == 1
     assert json.loads(capsys.readouterr().out) == {"healthy": False, "findings": [finding]}
     assert asked == [["fleet/findings"]] * 2

@@ -11736,7 +11736,8 @@ FLEET_PAGES = 5
 @dataclass(frozen=True)
 class Finding:
     """One thing the fleet check found: its kind, its issue, its pull request and branch where
-    there are some, what is wrong, the remedy and the open issues it holds up."""
+    there are some, what is wrong, the remedy, the open issues it holds up and the role whose step
+    the remedy is, whose work queue lists it under Stuck ("" for none)."""
 
     kind: str
     issue: int
@@ -11745,6 +11746,7 @@ class Finding:
     pull: int | None = None
     branch: str | None = None
     holds: tuple[int, ...] = ()
+    role: str = ""
 
     @property
     def stuck(self) -> bool:
@@ -12043,7 +12045,7 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
         request["blockers"] = [issue(raw, str(raw.get("state") or "closed").lower())
                                for raw in map(door.issue, answer["unread"]) if raw]
     return [Finding(item["kind"], item["issue"], item["what"], item["remedy"], pull=item["pull"],
-                    branch=item["branch"], holds=tuple(item["holds"] or ()))
+                    branch=item["branch"], holds=tuple(item["holds"] or ()), role=item.get("role") or "")
             for item in answer["findings"]]
 
 
@@ -12053,12 +12055,14 @@ def fleet_report(found: list[Finding], as_json: bool) -> str:
     if as_json:
         return json.dumps({"healthy": not stuck, "findings": [
             {"kind": f.kind, "issue": f.issue, "pull": f.pull, "branch": f.branch, "what": f.what,
-             "remedy": f.remedy, "holds": list(f.holds)} for f in found]}, indent=2)
+             "remedy": f.remedy, "holds": list(f.holds), "role": f.role} for f in found]}, indent=2)
     lines = [] if stuck else ["healthy"]
     for finding in found:
         pull = f" PR #{finding.pull}" if finding.pull else ""
         lines += [f"{finding.kind} #{finding.issue}{pull}: {finding.what}",
                   f"  remedy: {finding.remedy}"]
+        if finding.role:
+            lines.append(f"  work queue: Stuck for {finding.role}")
     return "\n".join(lines)
 
 
@@ -14116,7 +14120,32 @@ def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str
         lambda: fleet_answer(Fleet(root, repo, base), go_door.clock(), fleet_lease(root),
                                repository_name(root), ages=fleet_ages(root)),
     )))
-    return dict(zip(names, answers))
+    parts = dict(zip(names, answers))
+    parts["queue"] = part(lambda: turn_start_queue(parts, repo))()
+    return parts
+
+
+def turn_start_queue(parts: dict[str, object], repo: str) -> dict[str, object]:
+    """The work queue of what the turn start read (`work_queue`): the escalations, the delivered
+    pull requests, the startable and the claimed work, the fleet's findings and the capacity; a
+    part not read leaves the queue partial, never read as empty."""
+    tracker = api_repo(repo)
+    read = {name: value for name, value in parts.items() if not isinstance(value, QueueError)}
+
+    def issue(item: dict, *labels: str) -> dict:
+        return {**item, "repo": tracker, "state": "open",
+                "labels": [{"name": name} for name in sorted(issue_labels(item) | set(labels))]}
+    startable, claimed = read.get("work") or ([], [])
+    issues = [*(issue(item, "escalated") for item in read.get("escalations") or []),
+              *(issue(item, *WORK_LABELS) for item in startable),
+              *(issue(item, IN_PROGRESS_LABEL) for item in claimed)]
+    pulls = [{**pull, "repo": tracker, "state": "open", "base": {"ref": ""}} for pull in read.get("delivered") or []]
+    findings = [{"kind": f.kind, "issue": f.issue, "pull": f.pull, "branch": f.branch, "what": f.what,
+                 "remedy": f.remedy, "holds": list(f.holds), "role": f.role} for f in read.get("fleet") or []]
+    slots = read.get("capacity")
+    return work_queue({"repositories": [tracker], "home": tracker, "base": "", "issues": issues, "pulls": pulls,
+                       "findings": findings, "complete": len(read) == len(parts),
+                       **({"capacity": slots} if isinstance(slots, int) else {})})
 
 
 def turn_start_lines(parts: dict[str, object], repo: str, timeout: timedelta,
@@ -14177,6 +14206,13 @@ def turn_start_lines(parts: dict[str, object], repo: str, timeout: timedelta,
         if fleet:
             lines.extend(f"  {line}" for line in fleet_report(fleet, False).splitlines()
                          if line != "healthy")
+    queue = parts.get("queue")
+    if isinstance(queue, QueueError):
+        lines.append(f"Next: not read: {queue}")
+    elif isinstance(queue, dict):
+        head = (queue_items(queue, "se") or [{}])[0]
+        where = f" #{head['number']}" if head.get("number") else ""
+        lines += [f"Next: {head.get('place')}:{where} {head.get('title')}", f"  step: {head.get('step')}"]
     return lines
 
 

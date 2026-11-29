@@ -303,6 +303,9 @@ def test_turn_start_prints_every_part_of_the_turn_s_start_from_one_call(
     assert "Outside issues: 1" in lines  # #14, above its cut-off; owner/other has none
     assert f"  {REPO}#14 issue 14 https://{HOST}/{SLUG}/issues/14" in lines
     assert any(line.startswith("Fleet: ") for line in lines)
+    # The work queue of those reads puts the escalation first for SE (components/work-queue).
+    assert lines[-2:] == ["Next: Escalations: #3 feature/stuck-20261106",
+                          "  step: present it to the person with the decision skill"]
     assert in_one_call(rest_gh, out, worktree)
 
 
