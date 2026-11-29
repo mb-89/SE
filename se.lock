@@ -2,16 +2,16 @@
 # The commits scripts/se_modules.py resolved for the version ranges and go.mod pins of the components se.toml lists, and of theirs; sync and update write it, commit it.
 
 [components.kern]
-version = "3.1.0"
-ref = "cd4645a1853daa696a41c9264785df4567c56cf0"
+version = "4.3.0"
+ref = "b89ed582267574adb92bd2cf255be45e80255bc7"
 
 [components.obs]
-version = "10.4.0"
-ref = "d6358a1c09548f77f9b67bfdb5bb16a4b484e81c"
+version = "10.6.1"
+ref = "2ea4b30d3f6afa52a976ecd53491a2ced1506291"
 
 [components.obs-html]
-version = "0.6.1"
-ref = "020b43519a6c9b40c4ea60bf848b81cd75a31cd2"
+version = "0.7.0"
+ref = "ae3154636d8adcee46f9a132bb9349d3a517de0c"
 
 [components.obs-html-style-generic]
 version = "1.0.0"
