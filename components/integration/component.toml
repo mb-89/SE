@@ -28,7 +28,7 @@ class = "batch"
 usage = "work_tickets.py release-trailer [--worktree WORKTREE] --issue-body ISSUE_BODY\n                                [--pr-description FILE] [--include-late REASON]\n                                branch"
 summary = "print the Release-kind trailer an integration merge of <branch> ..."
 group = "Integration"
-help = "print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind (a re-integration's from its Re-integration kind); push requires it"
+help = "print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind, a re-integration's too; push requires it"
 class = "batch"
 
 [commands."work_tickets.py refs request"]
