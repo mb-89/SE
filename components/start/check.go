@@ -32,6 +32,7 @@ const WorkTimeout = 300 * time.Second
 type Request struct {
 	SE, Root, Local, Cache string
 	Upgrade                bool
+	Pins                   bool // the update's --pins: the issue that owns a pin moves it
 }
 
 // command is how a remedy names a verb of the se binary on SE's root: `se` is the binary the start
