@@ -43,6 +43,18 @@ def test_a_binary_older_than_the_verb_hands_the_call_to_go_run_in_ses_components
     assert ran.cwd == template_door.ROOT / "components"
 
 
+def test_a_binary_older_than_the_checkouts_templates_hands_the_call_to_go_run(tmp_path, binary, fake_processes):
+    """A released binary that does not know an action the templates use, such as session.create,
+    cannot load them: the engine SE's components build can."""
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(1, "", "se template fill: templates/worker-prompt.md: action "
+                                                 "'session.create' is none of issue.create, message.send\n"))
+    fake_processes.on("go", lambda call: Answer(0, json.dumps({"document": "# Filled\n"})))
+    assert template_door.fill("retro-deck", {"title": "T"}, root=tmp_path) == "# Filled\n"
+    assert fake_processes.calls[-1].words[:3] == ["go", "run", "./cmd/se"]
+    assert not go_door.older_than_tree("se template fill: templates fill work: refused")
+
+
 def test_a_refusal_raises_with_the_engines_reason(tmp_path, binary, fake_processes):
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
                       lambda call: Answer(1, "", "se template fill: templates fill work: refused\n"))

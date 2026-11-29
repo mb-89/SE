@@ -1683,7 +1683,12 @@ def test_refs_request_posts_the_triples_runs_the_dry_run_and_escalates(refs_chec
     assert "##[group]" not in dry_run
     assert fake.labels == {"escalated"}
     assert line == ("escalated #5: apply the ref change (2 ref(s), dry run passed)? "
-                    "On yes: work_tickets.py refs apply 5")
+                    "On yes: work_tickets.py refs apply 5\n"
+                    "- (a) yes: SE runs the refs apply line in its own session\n"
+                    "- (b) no: the refs stay as they are\n"
+                    "Recommended: (a): the dry run passed\n"
+                    "The person decides; SE brings it to them.")
+    assert work_tickets.sibling("interfaces").read("escalation", line)["decides"] == "person"
     # Nothing moved: a dry run only shows the push.
     assert git(checkout, "ls-remote", "origin", "refs/heads/main").stdout.startswith(base)
 

@@ -41,8 +41,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
 
 - **Work issue (in)**: one GitHub issue per package from `work.md`, carrying only the task. Title
   = branch name, a name as [Issues](#issues) says, labelled as it says. Everything that
-  is the same for every package lives in the agent definitions and this skill, never in issues. A
-  session prompt names only the agent, the issue or authorized-fix request, and the worktree.
+  is the same for every package lives in the agent definitions and this skill, never in issues.
+  - A session prompt is its role's template filled (`templates/<role>-prompt.md`): the agent, the
+    issue or authorized-fix request, the repository, and the worktree or branch.
 - **Authorized fix (issue-free)**: only work explicitly authorized without filing an issue may use
   this path. Its field report says exactly `**Work issue:** none, authorized fix`.
   - The report remains the evidence record, is complete with `None` under "Not delivered", and the

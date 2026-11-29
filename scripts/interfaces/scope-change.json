@@ -1,0 +1,96 @@
+{
+  "template": "se/scope-change",
+  "version": "1.0.0",
+  "says": "A scope change of a filed work issue: the person's words with their date, the requirements added or replaced by number, and the acceptance added.",
+  "message": "Scope change (SE, {date}): {summary}\nThe person, {said}: \"{quote}\"\n{added}\n{replaced}\n{acceptance}",
+  "rows": {
+    "added": "Added requirement {number}: {text}",
+    "replaced": "Replaced requirement {number}: {text}",
+    "acceptance": "Added acceptance: {text}"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "date": {
+        "type": "string",
+        "description": "The day SE made the change, such as `29 Nov`."
+      },
+      "summary": {
+        "type": "string",
+        "description": "What changes, in one line."
+      },
+      "said": {
+        "type": "string",
+        "description": "When the person said it, such as `29 Nov`."
+      },
+      "quote": {
+        "type": "string",
+        "description": "The person's words the change carries out, word for word, in one line."
+      },
+      "added": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "number",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per requirement the change adds: its number, after the issue's last, and its statement."
+      },
+      "replaced": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "number",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per requirement the change replaces: its number and its new statement."
+      },
+      "acceptance": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per acceptance item the change adds, each one checkable line."
+      }
+    },
+    "required": [
+      "date",
+      "summary",
+      "said",
+      "quote"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "template": "se/planned-split",
+  "version": "1.0.0",
+  "says": "A planned split of a filed work issue: the pieces, each with its issue, its branch and what it takes, in the order they land.",
+  "message": "Planned split (SE, {date}): {summary}\n{pieces}",
+  "rows": {
+    "pieces": "Piece {order}: #{issue} on `{branch}`: {what}"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "date": {
+        "type": "string",
+        "description": "The day SE made the change, such as `29 Nov`."
+      },
+      "summary": {
+        "type": "string",
+        "description": "What changes, in one line."
+      },
+      "pieces": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "order": {
+              "type": "string"
+            },
+            "issue": {
+              "type": "string"
+            },
+            "branch": {
+              "type": "string"
+            },
+            "what": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "order",
+            "issue",
+            "branch",
+            "what"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per piece, in the order they land: its place, its issue number, its branch and what it takes."
+      }
+    },
+    "required": [
+      "date",
+      "summary",
+      "pieces"
+    ],
+    "additionalProperties": false
+  }
+}

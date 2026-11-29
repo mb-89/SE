@@ -133,7 +133,12 @@ its tools.
     was checked, the file and line read or the command run, as the
     [work template](../../templates/work.md)'s Approach says; `file` refuses one that names none.
   - Generic rules live in [worker.md](worker.md) and are never repeated in issues.
-  - Change a running package as the [catch-up skill](../skills/catch-up/SKILL.md#hard-rules) says.
+  - Acceptance holds only what the worker checks before delivery: never "main is green after the
+    merge", which the integrator checks after every landing, and never a step only the person
+    takes, which is an issue of its own labelled `se-person`; `file` refuses the first.
+  - Change a filed work issue only through a change template, a comment of `scope-change`,
+    `planned-split`, `re-scope` or `reopen`, as the
+    [catch-up skill](../skills/catch-up/SKILL.md#hard-rules) says.
 - **Backlog issues**: a far-out idea from the person that is not ready work is filed with
   `work_tickets.py backlog file` and found with `backlog list --search <text>`, as the work model's
   [Issues](../skills/work-model/SKILL.md#issues) says.
@@ -154,8 +159,9 @@ its tools.
     They see only the finished deck with its findings. The person, 29 Nov: "Always run the retros
     when they are due. Don't ask me. You run it, you present to me the findings."
   - Start one [retro agent](retro.md) session for it, titled `session-title retro <project> <its
-    name> --number <issue>` and tagged `SE`; its prompt names only that agent, the issue, the main checkout and your
-    session.
+    name> --number <issue>` and tagged `SE`; its prompt is the template `templates/retro-prompt.md`
+    filled, as `work_tickets.py message write retro-prompt --fields-json '<fields>'` prints it: the
+    run's issue, the repository, the main checkout and your session.
 
     It runs `retro.py collect`, judges and prepares the deck, then files the report with
     `retro.py file`.
@@ -173,9 +179,15 @@ its tools.
     scores it.
 - **Sessions**: one worker per work issue in its own fresh worktree from the newest `main` (the work
   model's [Worktrees](../skills/work-model/references/worktrees.md#worktrees)), started as an independent session
-  whose prompt names only the worker agent, the issue, the worktree and the integrator session.
-  Start exactly one integrator session for each repository you dispatch into; its prompt names the
-  main checkout and your session (for escalations).
+  whose prompt is the template `templates/worker-prompt.md` filled.
+  - Start exactly one integrator session for each repository you dispatch into; its prompt is
+    `templates/integrator-prompt.md` filled: the repository, the main checkout and your session
+    (for escalations).
+  - Every role's prompt is its template filled, as `work_tickets.py message write <role>-prompt
+    --fields-json '<fields>'` prints it; it refuses a prompt without its repository or its session
+    to report to, naming the field.
+  - The session gate refuses a `create_session` whose prompt is none, or whose `source_url` names
+    another repository.
   - Start no worker while more delivered pull requests wait than `[workers] queue_limit`,
     default 10: count those the turn-start check lists against it, as `start` and `claim`
     refuse beyond it ([docs/settings.md "Workers"](../../docs/settings.md#workers)).
@@ -216,14 +228,29 @@ its tools.
   for it, as an independent session on the model the workers run or a stronger one, never a weaker.
   - Its title is `session-title reviewer <project> <pr-branch-name> --number <pull request number>`, its tag `SE`
     ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
-  - Its prompt names only the reviewer agent, the pull request, its repository and your session
-    (in the cloud, the prompt the README's [Claude Code cloud](../../docs/install.md#claude-code-cloud)
-    names).
+  - Its prompt is the template `templates/reviewer-prompt.md` filled: the pull request, its
+    repository and your session.
   - It is advisory: the integrator's procedure does not wait for it.
   - Its one output is the review comment on the pull request. When its message arrives, read that
     comment and decide: while the pull request is open, its findings go back to its worker on its
     work issue, as the [catch-up skill](../skills/catch-up/SKILL.md#hard-rules) changes a running
     package; once it has landed, at most one bundled work issue, as the next bullet says.
+- **Research**: where a question needs reading before it can be decided, start one
+  [researcher](researcher.md) session for it, titled `session-title researcher <project> <topic>`
+  and tagged `SE`, its prompt the template `templates/researcher-prompt.md` filled: the question,
+  the repository and your session.
+  - Its report is a deck of `templates/research-report.md`: bring its recommendation to the person
+    as a decision, and file its drafted work issue on their yes.
+- **Fleet messages** are filled templates, reports, never questions:
+  - read a landing report's fields with `work_tickets.py message read landing-report --file
+    <message>` (the issue, the commit, the check, the suite, the release kind, the state, the
+    workers started and what is needed) and update the run's status from them, never from prose;
+    a stop report (`stop-report`) and a researcher's relay (`research-done`) the same way;
+  - your order to an integrator that changes what it runs is a scope order
+    (`templates/scope-order.md`): the order, the issues added and removed and the file ownership,
+    the person's words verbatim with their date, and how the person still reviews the change;
+  - a message that relays the person's instruction quotes them with the date and says they asked
+    for it; a decision that belongs to the person is never asked of another agent.
 - **Reports** (a review comment, a retro, an overhaul, a check) carry findings, never issues: you
   alone turn them into work, after reading the report. Bundle related findings into one work
   issue, and send rule or principle changes to the person's decision deck, never as separate
