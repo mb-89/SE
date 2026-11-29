@@ -1799,14 +1799,15 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # One job, every check the integration runs: the checks of the tree that are no tests run
     # in the suite (se.toml [tests.checks], the layouts first, before the suite rebuilds them),
     # and the one acceptance reads the verdicts after it.
-    steps = ["public_check.py --rev", "scripts/se_modules.py sync kern",
-             "scripts/work_tickets.py field-report --check", "scripts/se_templates.py check-files --changed",
+    steps = ["public_check.py --rev", "scripts/se_modules.py sync --frozen kern",
+             "scripts/work_tickets.py field-report --check", "scripts/api_surface.py check --base",
+             "scripts/se_templates.py check-files --changed",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]
     assert [" ".join(check["command"]) for check in checks.values()] == [
         "uv run python scripts/se_plugin.py check", "uv run python scripts/work_tickets.py docs --check",
-        "uv run python scripts/hygiene.py", "go vet ./..."]
+        "uv run python scripts/hygiene.py", "uv run python scripts/api_surface.py check", "go vet ./..."]
     for command in ("se_plugin.py check", "docs --check", "hygiene.py", "go vet"):
         assert command not in workflow, f"{command} has one declaration, se.toml [tests.checks]"
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", workflow)[1]

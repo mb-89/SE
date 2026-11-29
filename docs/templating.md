@@ -66,7 +66,7 @@ both.
 | `templates/reviewer-prompt.md` | A cold reviewer session's prompt: its agent file, the pull request, the repository, SE's session, and an optional scope. |
 | `templates/routed.md` | The routing block SE appends to an outside issue: where it came from and what it lacks. |
 | `templates/rules-page.md` | The page `docs/rules.md`. |
-| `templates/run-closed.md` | A retro's or an overhaul's hand-back: the run's kind and issue number and its report's link. |
+| `templates/run-closed.md` | A retro's or an overhaul's hand-back, a report: the run's kind and issue number, its report's link on the issue, and what it waits for. |
 | `templates/scope-change.md` | A scope change of a filed work issue: the person's words with their date, the requirements added or replaced by number, and the acceptance added. |
 | `templates/scope-order.md` | SE's scope order to an integrator: the order, the issues added and removed, the file ownership, the person's words with their date, and how the person still reviews the change. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |

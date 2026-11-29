@@ -11,7 +11,8 @@ import (
 )
 
 // Against the fake core: a retro is due once what came back after the newest
-// retro started weighs due-after.
+// retro started weighs due-after, past its min gap (2 days by default since
+// retro #1 started: the names give no creation, so its close).
 func TestARetroIsDueOnceEnoughWorkLanded(t *testing.T) {
 	retrodue.Now = func() time.Time { return time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC) }
 	defer func() { retrodue.Now = time.Now }()
@@ -144,9 +145,9 @@ func TestWhatComesBackMakesARetroDueAndItsStartResetsIt(t *testing.T) {
 
 // A partial landing, a work issue labelled escalated whose pull request merged
 // into the base, counts as a landing, never a failure; an escalated issue with
-// no landing is a failure; and an overhaul's start resets the retro count, as
-// retro.py retro_countdown (SE#2006).
-func TestAPartialLandingIsALandingAndAnOverhaulResetsTheCount(t *testing.T) {
+// no landing is a failure (SE#2006); and an overhaul's start leaves the retro's
+// count alone: each kind counts from its own newest run (components/review-due).
+func TestAPartialLandingIsALandingAndAnOverhaulLeavesTheRetroCount(t *testing.T) {
 	snap := func(n int, d map[string]any) github.Snapshot {
 		d["number"] = float64(n)
 		return github.Snapshot{Repo: "alice/demo", Number: n, Data: d}
@@ -166,7 +167,7 @@ func TestAPartialLandingIsALandingAndAnOverhaulResetsTheCount(t *testing.T) {
 		t.Fatalf("the partial landing and the escalation: %+v, and wants 1 landed, 1 failed, 6 since retro #1", got)
 	}
 	issues["alice.demo.4"] = snap(4, map[string]any{"title": "overhaul-20261102", "state": "open", "created_at": "2026-11-03T12:00:00Z"})
-	if got := retrodue.Count(in, now); got.Count != 0 || got.Retro != 4 {
-		t.Fatalf("after the overhaul started: %+v, and wants the count reset at overhaul #4", got)
+	if got := retrodue.Count(in, now); got.Count != 6 || got.Retro != 1 || got.Overhaul != 4 || len(got.OverhaulOpen) != 1 {
+		t.Fatalf("after the overhaul started: %+v, and wants 6 since retro #1 and overhaul #4 open", got)
 	}
 }

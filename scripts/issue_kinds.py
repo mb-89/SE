@@ -12,7 +12,8 @@ kind is refused before anything is written, naming the command that takes it.
   (`<!-- se:template se/<kind> ... -->`, which every issue SE files carries), then its title (an
   overhaul's `overhaul-<yyyymmdd>`, an old retro's `docs/retro-...`), then its labels; a discovery
   label without a work label is an overhaul's, as discovery work issues carry both. None where
-  nothing shows it.
+  nothing shows it. A run is filed through the work template (overhaul.py file_run), so where the
+  marker names work, a run's own sign, its title or a retro's label, names the run.
 - `check(issue, want, command)` refuses an issue of another kind, raising `error` with the remedy.
   An issue whose kind nothing shows (one filed before issues carried their template marker) is
   taken with one warning line naming `work_tickets.py stamp`, which marks it: the rule fires from
@@ -72,11 +73,22 @@ def labels_of(issue: dict) -> set[str]:
     return {str(label.get("name", "")) if isinstance(label, dict) else str(label) for label in labels}
 
 
+def run_sign(issue: dict) -> Kind | None:
+    """The run kind `issue`'s title shows (an overhaul's `overhaul-<yyyymmdd>`, an old retro's
+    `docs/retro-...`), else a retro's label; None for any other issue."""
+    title = str(issue.get("title") or "").strip()
+    for kind in KINDS.values():
+        if kind.title is not None and kind.title.match(title):
+            return kind
+    return RETRO if labels_of(issue) & set(RETRO.labels) else None
+
+
 def kind_of(issue: dict) -> Kind | None:
     """The kind `issue` shows (module docstring), None where nothing shows one."""
     marker = TEMPLATE_MARKER.search(str(issue.get("body") or ""))
     if marker and marker[1] in KINDS:
-        return KINDS[marker[1]]
+        kind = KINDS[marker[1]]
+        return (run_sign(issue) or kind) if kind is WORK else kind
     title = str(issue.get("title") or "").strip()
     for kind in KINDS.values():
         if kind.title is not None and kind.title.match(title):
