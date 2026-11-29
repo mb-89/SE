@@ -2,7 +2,7 @@
 
 # Rules
 
-The 78 rules in force: the rule book's 66 and 12 guidance notes, the notes after the book.
+The 79 rules in force: the rule book's 67 and 12 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -31,6 +31,7 @@ The 78 rules in force: the rule book's 66 and 12 guidance notes, the notes after
 | `des-017` | Time is an I/O module |
 | `des-018` | Every I/O module declares its forbid list |
 | `des-019` | Event-driven targeted observation |
+| `des-020` | Narrow each read, then read it whole |
 | `tst-001` | Fakes that behave |
 | `tst-002` | Fast tests |
 | `tst-003` | Measured performance, no blind waits |

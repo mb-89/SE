@@ -469,7 +469,24 @@ and justified in the report.
   - se: [Friction and observation](../SKILL.md#friction-and-observation), followed by every role;
     doors expose targeted, filtered or incremental reads where sensible, and callers prefer
     callbacks, subscriptions and notifications.
-- **Related:** des-004, des-017, tst-003, wrk-010
+- **Related:** des-004, des-017, des-020, tst-003, wrk-010
+
+### des-020 Narrow each read, then read it whole
+
+Every GitHub read narrows what it pulls with the query where that makes sense, reads every page
+of what is left, and reports a read that fails or stops early as unknown, never as a finding.
+
+- **Why:** an unfiltered read pulls far more than it uses, and its first page alone can lack the
+  one item the caller needs; a judgment on part of an answer is a guess.
+- **Without it:** a retro reports a checked landing as unchecked because its passing run sat on
+  page 2 of 138 (retro #1961), and every read costs more calls than it needs.
+- **Prevents:** false violations from truncated reads; unbounded reads where the API offers a
+  filter; a failed read taken for an empty answer.
+- **Implementations:**
+  - se: [`<se>/scripts/retro.py`](../../../scripts/retro.py) `GhDoor.checks` asks for the
+    completed runs of `check` alone and reads every page, and collect reports an incomplete read
+    as unknown (`Unread`); otherwise by judgment.
+- **Related:** des-004, des-019
 
 ## tst: testing and quality
 
