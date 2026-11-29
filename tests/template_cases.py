@@ -1125,6 +1125,8 @@ def _repository_sets() -> list[dict]:
         {"name": "bad-range", "files": app(pin='version = "latest"')},
         {"name": "bad-path", "files": app(pin=f'ref = "{SHA}"\npath = "../up"')},
         {"name": "renamed", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[modules.shared]\nref = "x"\n'}},
+        {"name": "se-pinned", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[components.se]\nversion = "^5.0"\n'}},
+        {"name": "se-pinned-old", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[modules.se]\nversion = "^5.0"\n'}},
         {"name": "overlay-in-repository", "files": {
             **app(), **{f"app/{key}": value for key, value in pinned.items()},
             f"app/{clone}/templates/plan.md": OVERLAID, f"app/{clone}/templates/plan.overlay.md": OVERLAY}, "heads": heads},

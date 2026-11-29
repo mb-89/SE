@@ -8,8 +8,8 @@ package retrodue
 import (
 	"time"
 
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/index"
 	reviewdue "se/components/review-due"
 	"se/components/snap"
 )

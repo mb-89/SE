@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 	sestart "se/components/start"
 )
 

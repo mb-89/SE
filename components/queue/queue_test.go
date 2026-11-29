@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // gitAnswers is a git door backend for the queue's git reads: each command's arguments, joined by

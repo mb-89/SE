@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/host"
+	"kern/v4/host"
 )
 
 // The door on managed files (work issue work-tickets-split-to-go, its comment of 29 Nov): a file

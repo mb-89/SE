@@ -116,3 +116,24 @@ def test_the_commit_hook_refuses_a_failing_check_by_name_and_lets_a_passing_one_
     passed = git_door.run("commit", "-q", "-m", "Add good work", root=root)
     assert passed.returncode == 0, passed.stdout + passed.stderr
     assert git(root, "log", "-1", "--format=%s") == "Add good work"
+
+
+ONE_PAGE = ("# tool\n\n```sh\ngit clone https://github.com/<owner>/<repository> tool && cd tool && "
+            "./RUNME.sh demo\n```\n\nThat line installs the tool and runs its demo. The [full "
+            "documentation](docs.md) holds the rest.\n\n## What it is\n\nTool makes a hard job one "
+            "command. It is for people who do the job by hand today.\n\n## Read on\n\n- [Install](docs/install.md)\n")
+
+
+def test_a_projects_check_names_ses_scripts_by_se_and_gets_ses_path(tmp_path, fake_git_door, fake_processes, capsys):
+    # SE#1768, from obs#913: a project's commit check runs SE's readme.py check by `<se>`, with no
+    # SE clone and no pin; the check runs in the staged tree's copy with SE's scripts on the path.
+    root = repository(tmp_path, '[commit_checks]\nreadme = ["uv", "run", "--no-project", "python", '
+                                '"<se>/scripts/readme.py", "check"]\n')
+    (root / "README.md").write_text(ONE_PAGE, encoding="utf-8")
+    git(root, "add", "-A")
+    assert commit_checks.run(root) == 0
+    readme_call, = (call for call in fake_processes.calls if call.script is not None)
+    assert readme_call.script == PROJECT / "scripts" / "readme.py"  # `<se>`, the SE that runs
+    assert readme_call.cwd != root  # the staged tree's copy
+    assert readme_call.env["PYTHONPATH"].split(commit_checks.os.pathsep)[0] == str(PROJECT / "scripts")
+    assert "commit check readme: passed" in capsys.readouterr().out
