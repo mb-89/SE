@@ -82,7 +82,7 @@ costs no model tokens. It reads from GitHub alone:
   whose issue or branch moved within the [fleet lease](#fleet-check).
 
 - Where startable work waits, no integrator runs, the [worker limit](settings.md#workers) leaves room and the
-  fleet is not [paused](../src/skills/work-model/SKILL.md#pause), `--fire`
+  fleet is not [paused](../src/skills/work-model/references/scheduling.md#pause), `--fire`
   fires the scheduled task whose session is a fresh integrator, once, and names its session;
   `--dry-run` prints that fire and makes none. Anything else fires nothing and says why.
 - The workflow [.github/workflows/dispatch.yml](../.github/workflows/dispatch.yml) runs it every four
@@ -110,7 +110,7 @@ on its own.
 ## Source parity
 
 The same tree may be held by more than one remote or checkout
-([More than one remote](../src/skills/work-model/SKILL.md#more-than-one-remote)).
+([More than one remote](../src/skills/work-model/references/other-repositories.md#more-than-one-remote)).
 `work_tickets.py parity` compares two commits' trees, such as `origin/main` and
 `mirror/main`, path by path, by mode and object id, and only reads (`git ls-tree`).
 

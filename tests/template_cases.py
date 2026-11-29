@@ -51,6 +51,8 @@ GENERATED = ("by tests/template_cases.py from scripts/templates.py (the Python e
 PROBES = (
     "",
     "TBD",
+    "N/A.",
+    "—",
     "None",
     "Not in input",
     "_No response_",

@@ -79,7 +79,7 @@ PLUGIN = "se"
 DESCRIPTION = ("SE, the agent a person talks to, with its integrator, worker and reviewer "
                "sub-agents and their skills.")
 # `|| true`: a step that needs the person is advice for the session, never a failed start.
-# `--hook`: it ends with SE's greeting (scripts/se_start.py status --hook).
+# `--hook`: it ends with SE's greeting (the se binary's `start-status --hook`, components/start).
 BOOTSTRAP = 'bash "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh" --hook || true'
 # Every other session event goes to kern, the core SE pins (docs/start.md "Kern"), through SE's hook
 # command; it fails open, and `|| true` holds a hook that cannot run to the same. The Stop hooks
@@ -133,7 +133,7 @@ HANDOFF_START = "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -
 
 LINK = re.compile(r"(\]\()([^)\s#]+)((?:#[^)\s]*)?\))")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
-# A script path not under `<se>`, the root the start hook names (scripts/se_start.py `root_line`):
+# A script path not under `<se>`, the root the start hook names (components/start `RootLine`):
 # bare `scripts/...`, relative to the working directory, or under another placeholder. Relative links
 # (`../../scripts/...`) and other folders' `scripts/` stay allowed.
 UNROOTED_SCRIPT = re.compile(r"(?<![\w./>}-])scripts/|<(?!se>)[^<>\n]*>/scripts/|\$\{?\w+\}?/scripts/")

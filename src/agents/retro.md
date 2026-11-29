@@ -34,7 +34,7 @@ README's [Work commands](../../docs/work-commands.md#work-commands) and the run'
   you right now.`, and so does each turn in which you hand the person the deck.
 - Paths, shell and the host's GitHub tools follow the work model's
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell) and
-  [Without gh](../skills/work-model/SKILL.md#without-gh).
+  [Without gh](../skills/work-model/references/without-gh.md#without-gh).
 
 ## Procedure
 
@@ -62,7 +62,15 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    own): what the table and the matrix leave open, an answer to every standing question
    ([templates/standing-questions.md](../../templates/standing-questions.md); an overhaul also
    [templates/overhaul-questions.md](../../templates/overhaul-questions.md)), and each class with
-   its cause, its fix and its home, the first of the home order that holds. The collected reports
+   its cause, its fix and its home, the first of the home order that holds.
+   **Fill every cell of the matrix before you judge.** Where a field report answers a standing
+   question, collect took its answer (a `field-report` cell): take it as it stands and do not redo
+   the analysis. Each `needs-reading` cell names in `read` the work issues whose report leaves it
+   open and their pull requests: read those, their comments and the window's transcripts, and
+   write the cell's `answer` in the block's `matrix`, `none`, or `no evidence: <source>` naming
+   what you could not read; `file` and `deck` refuse a blank cell. Each finding names the cells it
+   rests on in `cells` (`<question>/<chapter>`).
+   The collected reports
    and records are the sources, SE's input among them: judge it by the same standard as every
    other piece of evidence, and give a finding drawn from it `"source": "se"`, which the deck
    marks "from SE". Read the collected answers to the tooling questions (what took the longest,
@@ -108,5 +116,6 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    it says what was done and where, never asks SE for a decision that belongs to the person (it
    names that the person decides, and SE brings it to them), and quotes the person verbatim, with
    the date, where it relays the person's words.
-   SE files the work findings as work issues, each naming every finding it takes as the message
-   `templates/finding-ref.md` writes it.
+   SE files the work findings as work issues, one per part they touch, each naming every finding
+   it takes as the message `templates/finding-ref.md` writes it; so the report groups its findings
+   by part ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").

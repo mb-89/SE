@@ -32,6 +32,7 @@ func main() {
 	cli.Add(startRefreshVerb)
 	cli.Add(startHooksVerb)
 	cli.Add(startComponentsVerb)
+	cli.Add(startStatusVerb)
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
 	cli.Add(reviewDueVerb)

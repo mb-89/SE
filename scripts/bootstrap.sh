@@ -34,8 +34,8 @@
 #
 # --hook (the SessionStart hook of Claude Code's plugin and of Copilot's .github/hooks/se.json): when
 # everything is in place, end with SE's greeting as the hook's JSON for the host that wrote the
-# payload (scripts/se_start.py status --hook --host), carrying the lines said on the way and kern's
-# state. The hook's JSON on stdin is the session's start, which kern is handed.
+# payload (the se binary's `start-status --hook --host`, components/start), carrying the lines said
+# on the way and kern's state. The hook's JSON on stdin is the session's start, which kern is handed.
 set -u
 # uv's deprecated UV_NATIVE_TLS, which cloud environments set, becomes UV_SYSTEM_CERTS for all this
 # runs, the core and the components it places with `uv run` among them: core.log stays free of
@@ -99,18 +99,30 @@ uv_ps_url="https://astral.sh/uv/install.ps1"
 python_version="3.11"
 
 say() { notes+=("se bootstrap: $*"); }
-# The end: in --hook mode SE's greeting carrying the notes, where uv and Python can run it (R4 of the
-# start: the greeting appears even when a step failed); otherwise the notes as plain lines.
+# The end: in --hook mode SE's greeting carrying the notes, where the se binary is in place to run
+# it (R4 of the start: the greeting appears even when a step failed); otherwise the notes as plain
+# lines.
 finish() {
-  if $hook && command -v uv >/dev/null 2>&1; then
+  if $hook; then
+    [ -n "${bin:-}" ] || { command -v uv >/dev/null 2>&1 && kern_locate; } || bin=""
+  fi
+  if $hook && [ -n "${bin:-}" ] && [ -x "$bin" ]; then
     args=()
     [ "$se_payload_host" = copilot ] && args+=(--host copilot)
     for note in ${notes[@]+"${notes[@]}"}; do args+=(--note "$note"); done
     args+=(${kern_args[@]+"${kern_args[@]}"})
-    uv run --no-project --python ">=$python_version" python "$se_root/scripts/se_start.py" \
-      --root "$project" status --hook ${args[@]+"${args[@]}"} 2>/dev/null && exit "$1"
+    "$bin" start-status --se "$se_root" --root "$project" --hook ${args[@]+"${args[@]}"} 2>/dev/null && exit "$1"
   fi
   for note in ${notes[@]+"${notes[@]}"}; do printf '%s\n' "$note"; done
+  if $hook && { [ -z "${bin:-}" ] || [ ! -x "$bin" ]; }; then
+    local said="" next=false arg
+    for arg in ${kern_args[@]+"${kern_args[@]}"}; do
+      $next && said="$arg"
+      next=false
+      [ "$arg" = --kern-failed ] && next=true
+    done
+    printf '%s\n' "SE cannot start: the se binary${bin:+ $bin}, which writes the start report, is not in place${said:+: $said}; start the session again once it is, or run: bash $se_root/scripts/bootstrap.sh --binary"
+  fi
   exit "$1"
 }
 need() {
