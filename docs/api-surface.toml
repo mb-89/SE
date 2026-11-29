@@ -33,7 +33,9 @@
     "key",
 ]
 "ci_trust.py" = [
-    "--worktree (deprecated)",
+    "--commit",
+    "--owner",
+    "--worktree",
 ]
 "claude_settings.py" = [
     "--repo",

@@ -4458,14 +4458,6 @@ def delivered_pull_path(root: Path) -> Path:
     return root / ".se" / "work" / DELIVERED_PULL
 
 
-def late_push_mode(root: Path) -> str:
-    """se.toml `[deliver] late_push`: what a push after the delivery does (docs/fleet.md "Late push")."""
-    try:
-        return sibling("late_push").mode(se_table(root, "deliver"))
-    except ValueError as error:
-        raise QueueError(f"{root / 'se.toml'}: {error}") from error
-
-
 def record_delivered_tip(root: Path, branch: str, tip: str | None) -> dict[str, str] | None:
     """Record `tip` as the delivered commit of `branch` (late_push.py); the record it replaced."""
     if not tip:
@@ -12938,18 +12930,7 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
          arg("--run", action="store_true",
              help="first run each check whose verdict it misses on HEAD, as deliver does"))
 def run_accept(root: Path, args: argparse.Namespace) -> int:
-    if args.run:
-        if args.rev != "HEAD":
-            raise QueueError("accept: --run runs the checks on the checkout, so it judges HEAD; "
-                             "drop --rev or check that commit out")
-        run_acceptance(root)
-    elif refusals := acceptance(root, args.rev):
-        raise QueueError(f"Not accepted: {args.rev}'s tree is not acceptable on the integration "
-                         f"branch {integration_branch(root)}:\n"
-                         + "\n".join(f"  {refusal}" for refusal in refusals))
-    print(f"Accepted: {args.rev} carries the verdicts the integration branch "
-          f"{integration_branch(root)} needs")
-    return 0
+    return routed_to_go(args)
 
 
 # The file-seconds table (tests/conftest.py, "The order the workers take the test files in"): CI's
@@ -13351,38 +13332,7 @@ def run_push(root: Path, args: argparse.Namespace) -> int:
          arg("remote_ref", help="the pushed remote ref, for example refs/heads/main"),
          arg("commit", help="the pushed commit"))
 def run_verified(root: Path, args: argparse.Namespace) -> int:
-    late = sibling("late_push")
-    named = run_git(root, "rev-parse", "--verify", "--quiet", f"{args.commit}^{{commit}}")
-    said = late.verdict(late.load(root / ".se" / "work"), args.remote_ref,
-                        named.stdout.strip() if named.returncode == 0 and named.stdout.strip()
-                        else args.commit, late_push_mode(root))
-    if said is not None and said.refuse:
-        raise QueueError(said.line.removeprefix("error: "))
-    if said is not None:
-        print(said.line, file=sys.stderr)
-    if args.remote_ref == f"refs/heads/{integration_branch(root)}":
-        accepted = guard_integration_push(root, args.commit)
-        print(accepted or f"Verified: {args.commit[:12]} carries the verdicts the integration "
-                          "branch needs")
-    elif args.remote_ref.startswith("refs/heads/") and (held := integrated_at(root, args.commit)):
-        print(f"Verified: {args.commit[:12]} is on {held}, a claim's branch publishing no commit "
-              "of its own")
-    elif args.remote_ref.startswith("refs/heads/"):
-        guard_pushed_tree(root, args.commit)
-        print(f"Verified: {args.commit[:12]} carries the verdicts the integration branch needs")
-    return 0
-
-
-def integrated_at(root: Path, commit: str) -> str | None:
-    """The remote integration branch (`<remote>/<integration branch>`) that already holds `commit`,
-    None where none does: a branch pushed there, a claim (`claim`), publishes no commit that did
-    not pass its landing's acceptance."""
-    remotes = run_git(root, "remote")
-    for remote in remotes.stdout.split() if remotes.returncode == 0 else []:
-        tracked = f"refs/remotes/{remote}/{integration_branch(root)}"
-        if run_git(root, "merge-base", "--is-ancestor", commit, tracked).returncode == 0:
-            return f"{remote}/{integration_branch(root)}"
-    return None
+    return routed_to_go(args)
 
 
 @command("pr-body", "print the pull request description deliver writes: Fixes <issue> where the "
@@ -14931,7 +14881,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity"})
+IN_GO = frozenset({"identity", "verified", "accept"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

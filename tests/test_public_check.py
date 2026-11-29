@@ -26,7 +26,9 @@ from pathlib import Path
 
 import pytest
 import fake_git
+import fake_processes as fake_processes_module
 import git_door
+import process_door
 import hygiene
 import verdicts
 from child_environment import environment
@@ -1218,8 +1220,14 @@ def setup_hooks(kind: str, target: Path, copilot: bool = False) -> subprocess.Co
 
 def setup_in_process(target: Path, capsys: pytest.CaptureFixture[str],
                      copilot: bool = False) -> subprocess.CompletedProcess[str]:
-    """scripts/se_setup.py, which setup.sh and setup.ps1 hand every argument, run in this process."""
+    """scripts/se_setup.py, which setup.sh and setup.ps1 hand every argument, run in this process.
+    Its identity step is the Go delivery component's (`se delivery identity`), whose tests hold what
+    it sets; a test that asks what setup asks of it hands its own handler first, which wins."""
     import se_setup
+    if isinstance(process_door.BACKEND, fake_processes_module.FakeProcesses) and not any(
+            program is fake_processes_module.is_se_delivery for program, _ in process_door.BACKEND.handlers):
+        process_door.BACKEND.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+            {"identity": "Commit identity set\n"}))
     code = se_setup.main([str(target)] + (["--copilot"] if copilot else []))
     out = capsys.readouterr()
     return subprocess.CompletedProcess(["se_setup.py"], code, out.out, out.err)
@@ -1248,23 +1256,25 @@ def stopped_hooks(repo: Path, fake_processes, fake_shell) -> list[list[str]]:
 
 
 def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_identity(
-        repo: Path, stopped_hooks: list[list[str]], capsys) -> None:
+        repo: Path, stopped_hooks: list[list[str]], fake_processes, capsys) -> None:
     """Two preconditions that do not interfere share one repository and its two setup runs: an
     info/exclude without a trailing newline beside a .gitignore that ignores no local list, and the
     project's commit identity; each run names the checkout's own hooks before it moves
-    core.hooksPath. The local list goes to info/exclude, the checkout's local configuration, never to
-    the tracked .gitignore."""
+    core.hooksPath, and sets the commit identity through the Go delivery component's identity step
+    (`se delivery identity`, whose Go tests hold what it sets). The local list goes to info/exclude,
+    the checkout's local configuration, never to the tracked .gitignore."""
+    identity: list[list[str]] = []
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+        {"identity": lambda call: identity.append(call.words[1:]) or "Commit identity set\n"}))
     (repo / ".gitignore").write_text("build/", encoding="utf-8")
     exclude = repo / ".git" / "info" / "exclude"
     exclude.write_text("*.log", encoding="utf-8")
-    (repo / "se.toml").write_text('[project]\nidentity = "alice <alice>"\n', encoding="utf-8")
     result = setup_in_process(repo, capsys)
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
     assert lines.index(NAMED) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
     assert stopped_hooks == [["stopped-hooks", "--repo", repo.as_posix(), "--hooks", se_hooks_path()]]
-    assert git(repo, "config", "user.name").stdout.strip() == "alice"
-    assert git(repo, "config", "user.email").stdout.strip() == "alice"
+    assert identity == [["delivery", "identity", "--worktree", str(repo)]]
     again = setup_in_process(repo, capsys)
     assert again.returncode == 0, again.stdout + again.stderr
     assert f"{public_check.LOCAL_FILE} added to" not in again.stdout
@@ -1394,6 +1404,11 @@ def hooked(repo: Path, shared_fake_git: fake_git.StateFile) -> Path:
     state file, the fake that runs the hooks a commit or push runs; the process door's fake runs
     se's hooks in this process (tests/fake_processes.py `HOOKS`)."""
     git(repo, "config", "core.hooksPath", se_hooks_path())
+    if isinstance(process_door.BACKEND, fake_processes_module.FakeProcesses):
+        # The pre-push hook's guard is the Go delivery component's (`se delivery verified`), whose
+        # tests hold its verdicts; here it passes, for a test of what the public check gates.
+        process_door.BACKEND.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+            {"verified": "Verified: the hook's guard passes\n"}))
     return repo
 
 
@@ -1443,10 +1458,17 @@ def test_pre_push_hook_checks_pushed_commits(hooked: Path, tmp_path: Path) -> No
         "(tests/fake_processes.py HOOKS)")),
     "fake",
 ])
-def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, tmp_path: Path, door: str) -> None:
+def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, tmp_path: Path, door: str,
+                                                                 request: pytest.FixtureRequest) -> None:
     """One commit and push through se's real hooks, and the same through tests/fake_processes.py's
     HOOKS, which every other hook test runs: each hook lets the clean through and refuses its leak,
-    naming the label, alike under both."""
+    naming the label, alike under both. The push is of a tag, whose tree the pre-push hook's guard
+    (`se delivery verified`, the tree's own se binary for real) does not judge: what it judges of a
+    branch is its Go tests' (components/delivery/verified_test.go)."""
+    if door == "real":
+        placed = Path.home() / ".se" / "bin" / ("se.exe" if os.name == "nt" else "se")
+        placed.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(request.getfixturevalue("se_binary"), placed)
     remote = tmp_path / "remote.git"
     fake_git.init(remote, "--bare")
     git(hooked, "remote", "add", "origin", str(remote))
@@ -1459,8 +1481,8 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     (hooked / "more.txt").write_text("more\n", encoding="utf-8")
     refused = try_commit(hooked, "Copied from /" + "home/alice")
     answers.append((refused.returncode != 0, "commit message:1: user-profile-path" in refused.stdout + refused.stderr))
-    verdicts.record(hooked, "suite", "HEAD", True)  # every push needs it (work_tickets.acceptance)
-    answers.append((git_door.run("push", "-q", "origin", "main:topic", root=hooked).returncode, ""))
+    pushed = git_door.run("push", "-q", "origin", "main:refs/tags/checked", root=hooked)
+    answers.append((pushed.returncode, pushed.stdout + pushed.stderr if pushed.returncode else ""))
     assert answers == [(0, ""), (True, True), (True, True), (0, "")]
 
 

@@ -1,0 +1,204 @@
+package delivery
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"kern/v4/git"
+)
+
+// The one acceptance (work model "One acceptance"): whether a commit's tree is acceptable on the
+// integration branch. Each check needs a passing verdict recorded on exactly its tree: the suite
+// (`work_tickets.py suite`: se.toml `[tests] checks`, the complete suite and the suites beside it)
+// and the public check unless se.toml turns it off. `deliver`, every `push`, the pre-push hook
+// (`verified`), `integrate` and CI's `check` job (`accept`) ask it; nothing else decides it.
+
+// The checks whose verdicts acceptance reads, as scripts/verdicts.py records them.
+const (
+	SuiteVerdict       = "suite"
+	PublicCheckVerdict = "public-check"
+	verdictStore       = "se-verdicts"
+)
+
+// commitOf is the commit name names in root; refused where it names none.
+func commitOf(ctx context.Context, root, name string) (string, error) {
+	out, err := git.Run(ctx, root, "rev-parse", "--verify", "--quiet", name+"^{commit}")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return "", fmt.Errorf("git rev-parse --verify --quiet %s^{commit} failed in %s: %s", name, root, gitDetail(err))
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// treeOf is the tree of commit in root.
+func treeOf(ctx context.Context, root, commit string) (string, error) {
+	out, err := git.Run(ctx, root, "rev-parse", "--verify", "--quiet", commit+"^{tree}")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return "", fmt.Errorf("git rev-parse --verify --quiet %s^{tree} failed in %s: %s", commit, root, gitDetail(err))
+	}
+	return strings.TrimSpace(out), nil
+}
+
+// gitDetail is what a git error said, or that it said nothing.
+func gitDetail(err error) string {
+	if err == nil {
+		return "no output"
+	}
+	return failureDetail(err)
+}
+
+// verdictPath is where check's verdict on tree is recorded: the repository's common git
+// directory, so every worktree of it shares the verdicts.
+func verdictPath(ctx context.Context, root, check, tree string) (string, error) {
+	common, err := git.Run(ctx, root, "rev-parse", "--git-common-dir")
+	if err != nil {
+		return "", fmt.Errorf("git rev-parse --git-common-dir failed in %s: %s", root, gitDetail(err))
+	}
+	dir := strings.TrimSpace(common)
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(root, dir)
+	}
+	return filepath.Join(dir, verdictStore, check, tree+".json"), nil
+}
+
+// verdictRefusal is why commit may not be pushed for check, "" where a passing verdict is on its
+// tree (verdicts.py `refusal`).
+func verdictRefusal(ctx context.Context, root, check, commit, remedy string) (string, error) {
+	tree, err := treeOf(ctx, root, commit)
+	if err != nil {
+		return "", err
+	}
+	path, err := verdictPath(ctx, root, check, tree)
+	if err != nil {
+		return "", err
+	}
+	state := "no verdict is recorded"
+	if data, err := os.ReadFile(path); err == nil {
+		var found map[string]any
+		if json.Unmarshal(data, &found) == nil {
+			if found["passed"] == true {
+				return "", nil
+			}
+			state = "its recorded verdict is a failure"
+		}
+	}
+	return fmt.Sprintf("%s: %s for commit %s (tree %s); nothing is pushed without a passing %s on exactly that tree. Remedy: %s",
+		check, state, short(commit), short(tree), check, remedy), nil
+}
+
+// PublicCheckEnabled is se.toml `project.public_check`: whether pushes need se's check; on unless
+// set false.
+func PublicCheckEnabled(root string) (bool, error) {
+	project, err := seTable(root, "project")
+	if err != nil {
+		return false, err
+	}
+	value, has := project["public_check"]
+	if !has {
+		return true, nil
+	}
+	on, ok := value.(bool)
+	if !ok {
+		return false, refuse("project.public_check in %s must be true or false; fix it", filepath.Join(root, "se.toml"))
+	}
+	return on, nil
+}
+
+// Acceptance is the one decision whether commit's tree is acceptable on the integration branch:
+// why not, one line per check, or none.
+func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
+	sha, err := commitOf(ctx, root, commit)
+	if err != nil {
+		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", commit, err)}, nil
+	}
+	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver runs it), then push again; there is no other way past", short(sha))}}
+	public, err := PublicCheckEnabled(root)
+	if err != nil {
+		return nil, err
+	}
+	if public {
+		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run public_check.py --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
+	}
+	var refusals []string
+	for _, check := range checks {
+		why, err := verdictRefusal(ctx, root, check[0], sha, check[1])
+		if err != nil {
+			return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
+		}
+		if why != "" {
+			refusals = append(refusals, why)
+		}
+	}
+	return refusals, nil
+}
+
+// misses says whether acceptance's refusals name check.
+func misses(refusals []string, check string) bool {
+	for _, r := range refusals {
+		if strings.HasPrefix(r, check+":") {
+			return true
+		}
+	}
+	return false
+}
+
+// refusePush is the refusal of a push of commit whose tree is not acceptable.
+func refusePush(root, commit string, refusals []string) error {
+	branch, err := IntegrationBranch(root)
+	if err != nil {
+		return err
+	}
+	lines := make([]string, len(refusals))
+	for i, r := range refusals {
+		lines[i] = "  " + r
+	}
+	return refuse("Refusing to push %s: its tree is not acceptable on the integration branch %s; nothing was pushed:\n%s",
+		commit, branch, strings.Join(lines, "\n"))
+}
+
+// GuardPushedTree refuses a push of commit whose tree is not acceptable.
+func GuardPushedTree(ctx context.Context, root, commit string) error {
+	refusals, err := Acceptance(ctx, root, commit)
+	if err != nil {
+		return err
+	}
+	if len(refusals) > 0 {
+		return refusePush(root, commit, refusals)
+	}
+	return nil
+}
+
+// RunAcceptance runs each check acceptance misses on HEAD, so its verdict is recorded on HEAD's
+// tree, then refuses what still fails: `deliver` runs it after merging the newest integration
+// branch, whose merge makes a tree no check has seen yet. A check that passed on exactly this tree
+// runs no second time. The suite is `work_tickets.py suite`, the public check `public_check.py
+// --rev`, SE's Python, which record their verdicts; their output is the command's.
+func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stderr io.Writer) error {
+	head, err := commitOf(ctx, root, "HEAD")
+	if err != nil {
+		return refuse("%v", err)
+	}
+	missing, err := Acceptance(ctx, root, head)
+	if err != nil {
+		return err
+	}
+	if misses(missing, SuiteVerdict) {
+		out.Phase("acceptance: the suite on " + short(head))
+		done := runProgram(ctx, Program{Argv: script("work_tickets.py", "suite", "--worktree", root), Dir: root, Stdout: stdout, Stderr: stderr})
+		if done.Err != nil {
+			return refuse("acceptance: work_tickets.py suite did not start: %v", done.Err)
+		}
+	}
+	if misses(missing, PublicCheckVerdict) {
+		out.Phase("acceptance: the public check on " + short(head))
+		done := runProgram(ctx, Program{Argv: script("public_check.py", "--repo", root, "--rev", head), Dir: root, Stdout: stdout, Stderr: stderr})
+		if done.Err != nil {
+			return refuse("acceptance: public_check.py did not start: %v", done.Err)
+		}
+	}
+	return GuardPushedTree(ctx, root, head)
+}

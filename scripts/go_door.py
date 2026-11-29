@@ -141,13 +141,14 @@ def route(words: list[str], *, root: Path = ROOT) -> int:
     The binary is the session's where it knows the verb's lead (`knows`), else it is built from
     SE's own `components/` with `go run`, as `call` does."""
     chosen = binary(root)
+    env = {**os.environ, "SE_ROOT": str(ROOT)}  # the checkout whose scripts the verb calls out to
     if knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
         try:
-            return process_door.run([chosen, *words]).returncode
+            return process_door.run([chosen, *words], env=env).returncode
         except FileNotFoundError:
             raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no "
                               "components/ to build it from; install SE's binary (docs/install.md)") from None
-    return process_door.run(["go", "run", "./cmd/se", *words], cwd=ROOT / "components").returncode
+    return process_door.run(["go", "run", "./cmd/se", *words], cwd=ROOT / "components", env=env).returncode
 
 
 def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:

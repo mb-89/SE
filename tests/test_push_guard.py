@@ -98,6 +98,10 @@ def checkout(tmp_path: Path, monkeypatch, request: pytest.FixtureRequest, fake_p
     hooked = "shared_fake_git" in request.fixturenames or (callspec and callspec.params.get("pusher") == "hook")
     request.getfixturevalue("shared_fake_git" if hooked else "fake_git_door")
     fake_processes.on(INTERPRETER.name, suite_of_verdict)
+    # The pre-push hook's guard is the Go delivery component's (`se delivery verified`), whose tests
+    # hold its verdicts; a push through the hooks here passes it, for a test of what else it gates.
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+        {"verified": "Verified: the hook's guard passes\n"}))
     monkeypatch.setattr(work_tickets, "local_config_path", lambda: tmp_path / "no-local.toml")
     build_checkout(tmp_path)
     return tmp_path / "main"
@@ -129,17 +133,13 @@ def origin_main(root: Path) -> str:
     return git(root.parent / "origin.git", "rev-parse", "main")
 
 
-def push_with(pusher: str, root: Path, capfd) -> tuple[bool, str]:
-    """Push main with work_tickets.py push, or with a plain git push through se's hooks."""
-    if pusher == "push":
-        code = work_tickets.main(["push", "main", "--worktree", str(root)])
-        said = ""
-    else:
-        git(root, "config", "core.hooksPath", str(PROJECT / ".githooks"))
-        pushed = git_door.run("push", "-q", "origin", "main", root=root)
-        code, said = pushed.returncode, pushed.stdout + pushed.stderr
+def push_main(root: Path, capfd) -> tuple[bool, str]:
+    """Push main with work_tickets.py push: whether it pushed, and what it said. The pre-push hook's
+    guard, `se delivery verified`, is the Go delivery component's, whose tests hold its verdicts
+    (components/delivery/verified_test.go)."""
+    code = work_tickets.main(["push", "main", "--worktree", str(root)])
     captured = capfd.readouterr()
-    return code == 0, captured.out + captured.err + said
+    return code == 0, captured.out + captured.err
 
 
 CASES = {
@@ -154,13 +154,12 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize("pusher", ["push", "hook"])
 @pytest.mark.parametrize("case", CASES)
-def test_push_and_the_hook_agree_on_the_suite_verdict(checkout, capfd, pusher, case):
+def test_push_needs_a_passing_suite_verdict_on_the_tree_it_pushes(checkout, capfd, case):
     prepare, passes, refusal = CASES[case]
     prepare(checkout)
     before = origin_main(checkout)
-    pushed, output = push_with(pusher, checkout, capfd)
+    pushed, output = push_main(checkout, capfd)
     assert pushed is passes, output
     if passes:
         assert origin_main(checkout) == git(checkout, "rev-parse", "HEAD")
@@ -174,12 +173,11 @@ def test_push_and_the_hook_agree_on_the_suite_verdict(checkout, capfd, pusher, c
 GO_SUITE = '[tests.beside.go-components]\ncommand = ["go", "test", "./..."]\n'
 
 
-@HOOKS_RUN
 def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
         checkout, capfd, fake_processes):
     """The one acceptance (work_tickets.acceptance) holds a work branch as it holds the landing: its
-    complete suite passes but the suite beside it, the Go tests, fails, so `push` and the hook
-    refuse it and origin never sees it; once the Go suite passes on that tree, both let it go."""
+    complete suite passes but the suite beside it, the Go tests, fails, so `push` refuses it and
+    origin never sees it; once the Go suite passes on that tree, it lets it go."""
     (checkout / "se.toml").write_text(f"{IDENTITY}[tests]\ncommand = {SUITE}\n{GO_SUITE}",
                                       encoding="utf-8")
     go = {"code": 1}
@@ -194,8 +192,6 @@ def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
     capfd.readouterr()
 
     assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
-    git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
-    assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode != 0
 
     head = git(checkout, "rev-parse", "HEAD")
     output = "".join(capfd.readouterr())
@@ -239,32 +235,6 @@ def test_a_malformed_check_of_the_tree_is_refused_naming_its_table(checkout, tab
     (checkout / "se.toml").write_text(f"{IDENTITY}[tests]\ncommand = {SUITE}\n{table}", encoding="utf-8")
     with pytest.raises(work_tickets.QueueError, match=r"\[tests\.checks\.x\] in "):
         work_tickets.suite_budget(checkout)
-
-
-def test_accept_names_what_a_tree_misses_and_says_when_it_carries_all(checkout, capsys):
-    """`accept`, the step CI's check job runs after the suite, reads the same decision."""
-    head = commit(checkout)
-    assert work_tickets.main(["accept", "--worktree", str(checkout)]) == 1
-    error = capsys.readouterr().err
-    assert f"Not accepted: HEAD's tree is not acceptable on the integration branch main" in error
-    assert f"suite: no verdict is recorded for commit {head[:12]}" in error
-    assert "public-check: no verdict is recorded" in error
-    accept_head(checkout)
-    assert work_tickets.main(["accept", "--worktree", str(checkout)]) == 0
-    assert "Accepted: HEAD carries the verdicts the integration branch main needs" in capsys.readouterr().out
-
-
-def test_accept_run_runs_only_the_checks_the_tree_misses(checkout, capsys, fake_processes):
-    """`accept --run`, as deliver runs it after merging main: the suite runs where its verdict is
-    missing, and not again once it passed on exactly that tree."""
-    head = commit(checkout)
-    verdicts.record(checkout, "public-check", head, True)
-    ran = []
-    fake_processes.on(INTERPRETER.name, lambda call: (ran.append(call), suite_of_verdict(call))[1])
-    assert work_tickets.main(["accept", "--run", "--worktree", str(checkout)]) == 0
-    assert len(ran) == 1 and "Accepted: HEAD" in capsys.readouterr().out
-    assert work_tickets.main(["accept", "--run", "--worktree", str(checkout)]) == 0
-    assert len(ran) == 1
 
 
 @HOOKS_RUN
@@ -311,10 +281,6 @@ def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_on
     assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode != 0
     out = capfd.readouterr()
     assert "author: foreign-identity 'bob <bob>'" in out.out + out.err
-
-
-def verified(root: Path, ref: str = "refs/heads/main") -> int:
-    return work_tickets.main(["verified", ref, "HEAD", "--worktree", str(root)])
 
 
 def _cut_from_the_other_host(checkout: Path, tmp_path: Path, tagged: bool) -> None:
@@ -373,32 +339,6 @@ def test_push_refuses_anything_but_a_local_branch_even_without_a_public_check(ch
     assert git_door.run("rev-parse", "--verify", "--quiet", "refs/heads/topic", root=origin).returncode != 0
     assert git_door.run("rev-parse", "--verify", "--quiet", "refs/tags/v9.9.9", root=origin).returncode != 0
     assert git_door.run("rev-list", "--count", "main", root=origin).stdout.strip() == "1"
-
-
-@pytest.mark.parametrize(("public_check", "passes"), [
-    (None, False), (False, False), ("other tree", False), (True, True),
-])
-def test_the_guard_needs_a_passing_public_check_on_the_tree(checkout, capsys, public_check, passes):
-    """The hook's guard (`verified`), which push runs too, on each public-check verdict."""
-    head = commit(checkout)
-    verdicts.record(checkout, "suite", head, True)
-    if public_check == "other tree":
-        verdicts.record(checkout, "public-check", "HEAD~1", True)
-    elif public_check is not None:
-        verdicts.record(checkout, "public-check", head, public_check)
-    assert verified(checkout) == (0 if passes else 1)
-    error = capsys.readouterr().err
-    if not passes:
-        assert "public-check: " in error and f"commit {head[:12]}" in error
-        assert "public_check.py --repo <checkout> --rev" in error
-
-
-def test_without_a_public_check_the_guard_needs_the_suite_only(checkout):
-    (checkout / "se.toml").write_text(f"{IDENTITY}public_check = false\n[tests]\ncommand = {SUITE}\n",
-                                      encoding="utf-8")
-    verdicts.record(checkout, "suite", commit(checkout), True)
-    assert verified(checkout) == 0
-    assert verified(checkout, "refs/heads/topic") == 0
 
 
 def test_the_suite_records_pass_and_fail_on_the_tree_of_its_commit(checkout, capsys):
@@ -508,53 +448,6 @@ def delivered_work_branch(root: Path) -> str:
 
 
 @HOOKS_RUN
-def test_a_push_before_any_delivery_names_no_late_push(checkout, capfd):
-    git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    accepted(checkout, name="fix.txt")
-    code, said = hook_push(checkout)
-    output = said + "".join(capfd.readouterr())
-    assert code == 0, output
-    assert "late push" not in output
-
-
-@HOOKS_RUN
-def test_a_push_after_the_delivery_names_the_stale_delivery_and_goes_through(checkout, capfd):
-    tip = delivered_work_branch(checkout)
-    later = accepted(checkout, name="late.txt")
-    code, said = hook_push(checkout)
-    output = said + "".join(capfd.readouterr())
-    assert code == 0, output
-    assert git(checkout.parent / "origin.git", "rev-parse", WORK_BRANCH) == later
-    lines = [line for line in output.splitlines() if "late push" in line]
-    assert lines == [f"warning: late push: {WORK_BRANCH} was delivered at {tip[:12]} and this "
-                     f"push moves it to {later[:12]}: the delivery is now stale and the "
-                     "integrator will refuse it; run work_tickets.py deliver again after this "
-                     "push"]
-
-
-def test_a_push_of_the_delivered_tip_or_of_another_branch_names_no_late_push(checkout, capsys):
-    delivered_work_branch(checkout)
-    assert verified(checkout, f"refs/heads/{WORK_BRANCH}") == 0
-    accepted(checkout, name="late.txt")
-    assert verified(checkout, "refs/heads/other") == 0
-    assert "late push" not in "".join(capsys.readouterr())
-
-
-@HOOKS_RUN
-def test_with_the_setting_on_a_push_after_the_delivery_is_refused(checkout, capfd):
-    (checkout / "se.toml").write_text(
-        f'{IDENTITY}[deliver]\nlate_push = "refuse"\n[tests]\ncommand = {SUITE}\n', encoding="utf-8")
-    tip = delivered_work_branch(checkout)
-    commit(checkout, name="late.txt")
-    code, said = hook_push(checkout)
-    output = said + "".join(capfd.readouterr())
-    assert code != 0, output
-    assert git(checkout.parent / "origin.git", "rev-parse", WORK_BRANCH) == tip
-    assert f"error: late push: {WORK_BRANCH} was delivered at {tip[:12]}" in output
-    assert "work_tickets.py push --redeliver" in output
-
-
-@HOOKS_RUN
 def test_push_redeliver_records_its_tip_first_so_even_the_refusing_setting_lets_it_through(
         checkout, capfd):
     (checkout / "se.toml").write_text(
@@ -577,14 +470,6 @@ def test_a_failed_redelivery_push_puts_the_record_back(checkout, monkeypatch):
     monkeypatch.setattr(work_tickets, "push", refused)
     assert work_tickets.main(["push", "--redeliver", "--worktree", str(checkout)]) == 1
     assert late_push.load(checkout / ".se" / "work") == {"branch": WORK_BRANCH, "tip": tip}
-
-
-@pytest.mark.parametrize("value", ['"loud"', "true"])
-def test_an_unknown_late_push_setting_is_refused_naming_the_values(checkout, capsys, value):
-    (checkout / "se.toml").write_text(
-        f'{IDENTITY}[deliver]\nlate_push = {value}\n[tests]\ncommand = {SUITE}\n', encoding="utf-8")
-    assert verified(checkout, f"refs/heads/{WORK_BRANCH}") == 1
-    assert "deliver.late_push must be one of warn, refuse" in capsys.readouterr().err
 
 
 # Landing without CI (docs/tests.md "Landing without CI"): where se.toml on the pushed commit's parent sets
@@ -640,70 +525,13 @@ def without_ci(root: Path) -> str:
     return commit(root, name="later.txt")
 
 
-def test_without_ci_the_guard_accepts_the_integrators_status_on_the_pushed_commit(
-        checkout, host, capsys):
-    head = without_ci(checkout)
-    host.write(checkout, head)
-    assert verified(checkout) == 0
-    tree = git(checkout, "rev-parse", "HEAD^{tree}")
-    assert (f"Verified: HEAD carries the integrator alice's status {CONTEXT}: tree "
-            f"{tree[:12]} passed") in capsys.readouterr().out
-
-
-def test_without_ci_the_guard_accepts_the_status_on_the_landing_head_that_landed_it(
-        checkout, host, capsys):
-    head = without_ci(checkout)
-    landing = git(checkout, "commit-tree", "HEAD^{tree}", "-p", "HEAD~1", "-m", "Integrate it")
-    host.write(checkout, landing)  # the squash commit carries none; its landing head does
-    host.landed_by[head] = [landing]
-    assert verified(checkout) == 0
-    assert f"(on {landing[:12]})" in capsys.readouterr().out
-
-
 def test_without_ci_push_accepts_the_status_as_the_hook_does(checkout, host, capfd):
     head = without_ci(checkout)
     host.write(checkout, head)
-    pushed, output = push_with("push", checkout, capfd)
+    pushed, output = push_main(checkout, capfd)
     assert pushed, output
     assert origin_main(checkout) == git(checkout, "rev-parse", "HEAD")
     assert f"carries the integrator alice's status {CONTEXT}" in output
-
-
-@pytest.mark.parametrize(("status", "named"), [
-    ({}, "no status se integrator verdict"),
-    ({"tree": "d" * 40}, "is of tree dddddddddddd"),
-    ({"suite": "e" * 64}, "names suite eeeeeeeeeeee"),
-    ({"creator": "mallory"}, "written by mallory, not by the integrator alice"),
-    ({"state": "failure"}, "is failure, not success"),
-    ({"context": "ci/other"}, "no status se integrator verdict"),
-])
-def test_without_ci_the_guard_refuses_any_other_status(checkout, host, capsys, status, named):
-    head = without_ci(checkout)
-    if status:
-        host.write(checkout, head, **status)
-    assert verified(checkout) == 1
-    error = capsys.readouterr().err
-    assert "Refusing to push HEAD" in error and "suite: no verdict is recorded" in error
-    assert named in error
-
-
-@pytest.mark.distinct("asserts the refusal's text")
-def test_with_ci_the_guard_reads_no_status_and_refuses_as_before(checkout, host, capsys):
-    head = commit(checkout, name="later.txt")
-    host.write(checkout, head)  # a status that would pass where ci were off
-    assert verified(checkout) == 1
-    assert host.reads == []
-    error = capsys.readouterr().err
-    assert "Refusing to push HEAD: its tree is not acceptable on the integration branch main" in error
-    assert CONTEXT not in error
-
-
-def test_a_pushed_commit_cannot_turn_ci_off_for_itself(checkout, host, capsys):
-    (checkout / "se.toml").write_text(NO_CI, encoding="utf-8")
-    head = commit(checkout, name="later.txt")  # the setting arrives with the commit pushed
-    host.write(checkout, head)
-    assert verified(checkout) == 1
-    assert host.reads == []  # its parent keeps CI on: no status is read
 
 
 # Work publication (docs/fleet.md "Work publication"): a work branch goes only to the repository its
@@ -964,19 +792,3 @@ def test_push_brings_a_work_branch_onto_current_main_naming_the_merge(checkout, 
     assert git(tmp_path / "origin.git", "rev-parse", WORK_BRANCH) == git(checkout, "rev-parse", "HEAD")
 
 
-def test_the_hook_lets_a_claims_branch_through_and_nothing_with_a_commit_of_its_own(checkout, capsys):
-    """A claim pushes the issue's branch at a commit origin's main already holds: the pre-push
-    guard passes it without a verdict, as it publishes no commit of its own; a commit of the
-    branch's own still needs its verdicts."""
-    git(checkout, "fetch", "-q", "origin")
-    main_tip = git(checkout, "rev-parse", "origin/main")
-    assert verdicts.refusal(checkout, "suite", main_tip, "") is not None  # no verdict on it
-
-    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", main_tip,
-                              "--worktree", str(checkout)]) == 0
-    assert "a claim's branch publishing no commit of its own" in capsys.readouterr().out
-
-    own = commit(checkout, name="own.txt")
-    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", own,
-                              "--worktree", str(checkout)]) == 1
-    assert "suite: no verdict is recorded" in capsys.readouterr().err

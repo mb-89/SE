@@ -1,0 +1,275 @@
+package delivery_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"se/components/delivery"
+)
+
+const workBranch = "feature/worker"
+
+// Nothing is pushed, to any branch, without a passing suite and public check recorded on exactly
+// the tree pushed (the one acceptance): `accept`, the step CI's check job runs after the suite,
+// names each verdict a tree misses, and says when it carries all.
+func TestAcceptNamesWhatATreeMissesAndSaysWhenItCarriesAll(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	code, _, errs := f.run("accept", "--worktree", f.root)
+	if code != 1 {
+		t.Fatalf("accept of a tree without verdicts exits %d", code)
+	}
+	for _, want := range []string{"error: Not accepted: HEAD's tree is not acceptable on the integration branch main",
+		"suite: no verdict is recorded for commit " + head[:12], "public-check: no verdict is recorded"} {
+		if !strings.Contains(errs, want) {
+			t.Fatalf("accept says\n%s\nwithout %q", errs, want)
+		}
+	}
+	f.accepted(head)
+	code, out, _ := f.run("accept", "--worktree", f.root)
+	if code != 0 || out != "Accepted: HEAD carries the verdicts the integration branch main needs\n" {
+		t.Fatalf("accept of an accepted tree exits %d: %q", code, out)
+	}
+}
+
+// `accept --run`, as deliver runs it after merging main: the suite runs where its verdict is
+// missing, and not again once it passed on exactly that tree.
+func TestAcceptRunRunsOnlyTheChecksTheTreeMisses(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	f.record(delivery.PublicCheckVerdict, head, true)
+	f.runs.on(seScript("work_tickets.py", "suite"), func(p delivery.Program) delivery.Done {
+		f.record(delivery.SuiteVerdict, "HEAD", true)
+		return answered("Suite: 1 passed\n")
+	})
+	for round := 1; round <= 2; round++ {
+		code, out, errs := f.run("accept", "--run", "--worktree", f.root)
+		if code != 0 || !strings.Contains(out, "Accepted: HEAD") {
+			t.Fatalf("round %d: accept --run exits %d: %s%s", round, code, out, errs)
+		}
+	}
+	if suites := f.runs.ran(seScript("work_tickets.py", "suite")); len(suites) != 1 {
+		t.Fatalf("the suite ran %d times, want once", len(suites))
+	} else if got := suites[0].Argv[len(suites[0].Argv)-3:]; strings.Join(got, " ") != "suite --worktree "+f.root {
+		t.Fatalf("the suite ran as %v", suites[0].Argv)
+	}
+	if code, _, errs := f.run("accept", "--run", "--rev", "HEAD~1", "--worktree", f.root); code != 1 || !strings.Contains(errs, "--run runs the checks on the checkout, so it judges HEAD") {
+		t.Fatalf("accept --run of another commit exits %d: %s", code, errs)
+	}
+}
+
+func verified(f *fixture, ref string) (int, string, string) {
+	return f.run("verified", ref, "HEAD", "--worktree", f.root)
+}
+
+// The hook's guard (`verified`), which push runs too, needs a passing public check on exactly the
+// tree pushed: none, a failure and one on another tree are refused, naming the check and the
+// remedy; without the public check (`project.public_check = false`) the suite alone decides.
+func TestTheGuardNeedsAPassingPublicCheckOnTheTree(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		check  func(f *fixture, head string)
+		passes bool
+	}{
+		{"none", func(*fixture, string) {}, false},
+		{"failed", func(f *fixture, head string) { f.record(delivery.PublicCheckVerdict, head, false) }, false},
+		{"other tree", func(f *fixture, head string) { f.record(delivery.PublicCheckVerdict, "HEAD~1", true) }, false},
+		{"passed", func(f *fixture, head string) { f.record(delivery.PublicCheckVerdict, head, true) }, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t, "")
+			head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+			f.record(delivery.SuiteVerdict, head, true)
+			c.check(f, head)
+			code, out, errs := verified(f, "refs/heads/main")
+			if c.passes {
+				if code != 0 || out != "Verified: HEAD carries the verdicts the integration branch needs\n" {
+					t.Fatalf("verified exits %d: %s%s", code, out, errs)
+				}
+				return
+			}
+			if code != 1 || !strings.Contains(errs, "public-check: ") || !strings.Contains(errs, "commit "+head[:12]) ||
+				!strings.Contains(errs, "public_check.py --repo <checkout> --rev") {
+				t.Fatalf("verified exits %d: %s", code, errs)
+			}
+		})
+	}
+	f := newFixture(t, identityToml+"public_check = false\n")
+	f.record(delivery.SuiteVerdict, f.commit(map[string]string{"work.txt": "work"}, "Change"), true)
+	for _, ref := range []string{"refs/heads/main", "refs/heads/topic"} {
+		if code, _, errs := verified(f, ref); code != 0 {
+			t.Fatalf("without the public check a push to %s exits %d: %s", ref, code, errs)
+		}
+	}
+}
+
+// delivered is the work branch, delivered at its tip as deliver records it: its tip.
+func delivered(f *fixture) string {
+	f.git("checkout", "-b", workBranch)
+	tip := f.commit(map[string]string{"fix.txt": "fix"}, "Fix")
+	f.accepted(tip)
+	if _, err := delivery.RecordDelivered(filepath.Join(f.root, ".se", "work"), workBranch, tip); err != nil {
+		f.t.Fatal(err)
+	}
+	return tip
+}
+
+// A push of the delivered work branch at another commit makes the delivery stale: the guard says so
+// and lets it through; a push before any delivery, of the delivered tip or of another branch names
+// no late push.
+func TestALatePushNamesTheStaleDeliveryAndGoesThrough(t *testing.T) {
+	f := newFixture(t, "")
+	f.git("checkout", "-b", workBranch)
+	f.accepted(f.commit(map[string]string{"fix.txt": "fix"}, "Fix"))
+	if code, out, errs := verified(f, "refs/heads/"+workBranch); code != 0 || strings.Contains(out+errs, "late push") {
+		t.Fatalf("a push before any delivery exits %d: %s%s", code, out, errs)
+	}
+
+	f = newFixture(t, "")
+	tip := delivered(f)
+	if code, out, errs := verified(f, "refs/heads/"+workBranch); code != 0 || strings.Contains(out+errs, "late push") {
+		t.Fatalf("a push of the delivered tip exits %d: %s%s", code, out, errs)
+	}
+	later := f.commit(map[string]string{"late.txt": "late"}, "Late")
+	f.accepted(later)
+	if code, out, errs := verified(f, "refs/heads/other"); code != 0 || strings.Contains(out+errs, "late push") {
+		t.Fatalf("a push of another branch exits %d: %s%s", code, out, errs)
+	}
+	code, _, errs := verified(f, "refs/heads/"+workBranch)
+	want := fmt.Sprintf("warning: late push: %s was delivered at %s and this push moves it to %s: the delivery is now stale and the integrator will refuse it; run work_tickets.py deliver again after this push\n",
+		workBranch, tip[:12], later[:12])
+	if code != 0 || errs != want {
+		t.Fatalf("a late push exits %d and says\n%q\nwant\n%q", code, errs, want)
+	}
+}
+
+// With se.toml [deliver] late_push = "refuse" a push after the delivery is refused, naming the way
+// past; a setting that is neither warn nor refuse is refused, naming the values.
+func TestWithTheSettingOnALatePushIsRefused(t *testing.T) {
+	f := newFixture(t, identityToml+"[deliver]\nlate_push = \"refuse\"\n")
+	tip := delivered(f)
+	f.accepted(f.commit(map[string]string{"late.txt": "late"}, "Late"))
+	code, _, errs := verified(f, "refs/heads/"+workBranch)
+	if code != 1 || !strings.Contains(errs, "error: late push: "+workBranch+" was delivered at "+tip[:12]) ||
+		!strings.Contains(errs, "work_tickets.py push --redeliver") {
+		t.Fatalf("a refused late push exits %d: %s", code, errs)
+	}
+	for _, value := range []string{`"loud"`, "true"} {
+		f := newFixture(t, identityToml+"[deliver]\nlate_push = "+value+"\n")
+		if code, _, errs := verified(f, "refs/heads/"+workBranch); code != 1 || !strings.Contains(errs, "deliver.late_push must be one of warn, refuse") {
+			t.Fatalf("late_push = %s exits %d: %s", value, code, errs)
+		}
+	}
+}
+
+// The record: a record replaced is the one restored; restoring none removes it.
+func TestARecordedTipIsReplacedAndRestored(t *testing.T) {
+	dir := t.TempDir()
+	if before, err := delivery.RecordDelivered(dir, "b", "one"); before != nil || err != nil {
+		t.Fatalf("a first record replaced %v (%v)", before, err)
+	}
+	before, _ := delivery.RecordDelivered(dir, "b", "two")
+	if *before != (delivery.Delivered{Branch: "b", Tip: "one"}) || *delivery.LoadDelivered(dir) != (delivery.Delivered{Branch: "b", Tip: "two"}) {
+		t.Fatalf("the record holds %v after replacing %v", delivery.LoadDelivered(dir), before)
+	}
+	_ = delivery.RestoreDelivered(dir, before)
+	if got := delivery.LoadDelivered(dir); got == nil || got.Tip != "one" {
+		t.Fatalf("the restored record is %v", got)
+	}
+	_ = delivery.RestoreDelivered(dir, nil)
+	if got := delivery.LoadDelivered(dir); got != nil {
+		t.Fatalf("restoring none leaves %v", got)
+	}
+}
+
+// A claim pushes the issue's branch at a commit origin's main already holds: the guard passes it
+// without a verdict, as it publishes no commit of its own; a commit of the branch's own still needs
+// its verdicts.
+func TestTheGuardLetsAClaimsBranchThroughAndNothingWithACommitOfItsOwn(t *testing.T) {
+	f := newFixture(t, "")
+	f.git("fetch", "-q", "origin")
+	mainTip := f.git("rev-parse", "origin/main")
+	code, out, _ := f.run("verified", "refs/heads/"+workBranch, mainTip, "--worktree", f.root)
+	if code != 0 || !strings.Contains(out, "a claim's branch publishing no commit of its own") {
+		t.Fatalf("a claim's push exits %d: %s", code, out)
+	}
+	own := f.commit(map[string]string{"own.txt": "own"}, "Own")
+	if code, _, errs := f.run("verified", "refs/heads/"+workBranch, own, "--worktree", f.root); code != 1 || !strings.Contains(errs, "suite: no verdict is recorded") {
+		t.Fatalf("a commit of the branch's own exits %d: %s", code, errs)
+	}
+}
+
+// Landing without CI (docs/tests.md "Landing without CI"): where se.toml on the pushed commit's
+// parent sets [tests] ci = false, the integrator's commit status stands in for missing local
+// verdicts. The guard reads the statuses of the commit and of each pull request head that landed it
+// through gh, and ci_trust.py acceptss them, in that order.
+func TestWithoutCITheGuardAsksCiTrustOfTheStatusesOfEachHead(t *testing.T) {
+	f := newFixture(t, "")
+	f.git("config", "remote.origin.url", "https://git.example/o/origin.git")
+	f.commit(map[string]string{"se.toml": identityToml + "[tests]\nci = false\n"}, "Setting")
+	head := f.commit(map[string]string{"later.txt": "later"}, "Later")
+	landing := "ab" + strings.Repeat("c", 38)
+	f.signedIn()
+	f.runs.on(gh("api"), func(p delivery.Program) delivery.Done {
+		switch apiPath(p) {
+		case "repos/" + "o/origin/commits/" + head + "/pulls":
+			return answered(`[{"merged_at": "2026-11-29T00:00:00Z", "head": {"sha": "` + landing + `"}}]`)
+		case "repos/o/origin/commits/" + head + "/statuses?per_page=100":
+			return answered(`[{"id": 1, "context": "ci/other"}]`)
+		case "repos/o/origin/commits/" + landing + "/statuses?per_page=100":
+			return answered(`[{"id": 2, "context": "se integrator verdict"}]`)
+		}
+		return delivery.Done{Code: 1, Stderr: "no such path " + apiPath(p)}
+	})
+	var asked string
+	f.runs.on(seScript("ci_trust.py", "accepts"), func(p delivery.Program) delivery.Done {
+		asked = strings.Join(p.Argv[len(p.Argv)-7:], " ") + " < " + string(p.Stdin)
+		return answered(`{"accepted": true, "why": "the integrator alice's status se integrator verdict: tree x passed with suite y (on ` + landing[:12] + `)"}`)
+	})
+	code, out, errs := verified(f, "refs/heads/main")
+	if code != 0 || out != "Verified: HEAD carries the integrator alice's status se integrator verdict: tree x passed with suite y (on "+landing[:12]+")\n" {
+		t.Fatalf("verified without CI exits %d: %s%s", code, out, errs)
+	}
+	var heads map[string][]map[string]any
+	stdin := asked[strings.Index(asked, "< ")+2:]
+	if err := json.Unmarshal([]byte(stdin), &heads); err != nil || len(heads) != 2 || !strings.HasPrefix(stdin, `{"`+head+`"`) {
+		t.Fatalf("ci_trust.py accepts was asked %s (%v)", asked, err)
+	}
+	if want := "accepts --worktree " + f.root + " --commit " + head + " --owner o"; !strings.HasPrefix(asked, want) {
+		t.Fatalf("ci_trust.py was run as %q, want %q", asked, want)
+	}
+
+	f.runs.on(seScript("ci_trust.py", "accepts"), func(delivery.Program) delivery.Done {
+		return answered(`{"accepted": false, "why": "no accepted status se integrator verdict: ` + head[:12] + `: no status se integrator verdict"}`)
+	})
+	code, _, errs = verified(f, "refs/heads/main")
+	if code != 1 || !strings.Contains(errs, "Refusing to push HEAD") || !strings.Contains(errs, "suite: no verdict is recorded") ||
+		!strings.Contains(errs, "  no accepted status se integrator verdict: "+head[:12]+": no status se integrator verdict") {
+		t.Fatalf("a refused status exits %d: %s", code, errs)
+	}
+}
+
+// With CI the guard reads no status and refuses as before; nor can a pushed commit turn CI off for
+// itself, as the setting is read from its parent.
+func TestWithCITheGuardReadsNoStatus(t *testing.T) {
+	for name, setting := range map[string]func(f *fixture){
+		"ci on":           func(f *fixture) { f.commit(map[string]string{"later.txt": "later"}, "Later") },
+		"ci off with it": func(f *fixture) { f.commit(map[string]string{"se.toml": identityToml + "[tests]\nci = false\n"}, "Setting") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "")
+			setting(f)
+			code, _, errs := verified(f, "refs/heads/main")
+			if code != 1 || !strings.Contains(errs, "Refusing to push HEAD: its tree is not acceptable on the integration branch main") ||
+				strings.Contains(errs, "se integrator verdict") {
+				t.Fatalf("verified exits %d: %s", code, errs)
+			}
+			if calls := f.runs.ran(func(delivery.Program) bool { return true }); len(calls) != 0 {
+				t.Fatalf("the guard ran %v", calls[0].Argv)
+			}
+		})
+	}
+}

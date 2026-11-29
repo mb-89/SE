@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 import tomllib
 import urllib.error
@@ -183,14 +184,49 @@ def summary(environ: dict[str, str], text: str) -> None:
             handle.write(text + "\n")
 
 
+def status_accepts(root: Path, commit: str, owner: str, heads: dict[str, list[dict]]) -> tuple[bool, str]:
+    """Whether the integrator's status accepts `commit` for the integration branch, and why: the
+    newest status `se integrator verdict` of each of `heads` in order (the commit, then the heads
+    of the pull requests that landed it, each with its statuses), judged for exactly the commit's
+    tree and suite hash, written by `[tests] integrator` of its first parent (default `owner`)."""
+    integrator = trust_settings(root, f"{commit}^").integrator or owner
+    tree_hash, suite = tree(root, commit), suite_hash(root, commit)
+    reasons = []
+    for head, statuses in heads.items():
+        accepted, why = judge_status(newest_status(statuses), tree_hash=tree_hash, suite=suite,
+                                     integrator=integrator)
+        if accepted:
+            return True, f"{why} (on {head[:12]})"
+        reasons.append(f"{head[:12]}: {why}")
+    return False, f"no accepted status {STATUS_CONTEXT}: " + "; ".join(reasons)
+
+
 def main(argv: list[str] | None = None) -> int:
-    """The deprecated commands of trusted landings: each says it is gone and does nothing."""
+    """`accepts`, the integrator status's verdict on a pushed commit, which the pre-push guard asks
+    (components/delivery `verified`); the deprecated commands of trusted landings, each of which
+    says it is gone and does nothing."""
     parser = se_script.parser(prog="ci_trust.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", nargs="?", help="Deprecated: lookup, record, full-pass or finding")
-    parser.add_argument("--worktree", type=Path, default=Path("."), help="Deprecated: trusted landings are "
-                        "gone (docs/method.md \"What goes with the second run\"); removed in the next major")
-    parser.parse_args(argv)
-    print("ci_trust.py: trusted landings are gone; this command does nothing and goes in the next major")
+    parser.add_argument("command", nargs="?", help="accepts: read {head: [statuses]} as JSON on stdin and "
+                        "print whether the integrator's status accepts --commit, as JSON {accepted, why}; "
+                        "deprecated: lookup, record, full-pass or finding")
+    parser.add_argument("--worktree", type=Path, default=Path("."), help="the checkout (for the deprecated "
+                        "commands: trusted landings are gone, docs/method.md \"What goes with the second run\"; "
+                        "removed in the next major)")
+    parser.add_argument("--commit", help="accepts: the pushed commit")
+    parser.add_argument("--owner", help="accepts: origin's owner, the integrator where [tests] names none")
+    args = parser.parse_args(argv)
+    if args.command != "accepts":
+        print("ci_trust.py: trusted landings are gone; this command does nothing and goes in the next major")
+        return 0
+    if not args.commit or not args.owner:
+        parser.error("accepts needs --commit and --owner")
+    try:
+        heads = json.loads(sys.stdin.read() or "{}")
+        accepted, why = status_accepts(args.worktree.resolve(), args.commit, args.owner, heads)
+    except (TrustError, ValueError) as error:
+        print(f"ci_trust.py accepts: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps({"accepted": accepted, "why": why}))
     return 0
 
 

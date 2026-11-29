@@ -1730,10 +1730,10 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
 
 
 @pytest.mark.usefixtures("accepted")
-def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
-    pre-push hook's guard names no late push, after it a push at another commit is named."""
+def test_deliver_records_the_tip_it_delivers(worktree, gh, monkeypatch, capsys, scripted_git):
+    """docs/fleet.md "Late push": deliver records the delivered tip in the checkout, which the
+    pre-push hook's guard reads (`se delivery verified`, whose Go tests hold what a later push says,
+    components/delivery/verified_test.go)."""
     run(worktree, "intake", "--issue", "5")
     draft_complete_field_report(worktree)
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
@@ -1741,19 +1741,11 @@ def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_de
         work_tickets.process_door, "run",
         fake_programs.passing,
     )
-    later = "0123456789abcdef0123456789abcdef01234567"
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", later) == 0
-    assert "late push" not in capsys.readouterr().err
+    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") is None
 
     assert run(worktree, "deliver") == 0
     assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") == {
         "branch": BRANCH, "tip": TIP}
-    capsys.readouterr()
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", TIP) == 0
-    assert "late push" not in capsys.readouterr().err
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", later) == 0
-    assert (f"warning: late push: {BRANCH} was delivered at {TIP[:12]} and this push moves it to "
-            f"{later[:12]}: the delivery is now stale") in capsys.readouterr().err
 
 
 def test_a_deliver_that_fails_after_recording_puts_the_record_back(
