@@ -155,6 +155,7 @@
     "--history",
     "--message-file",
     "--no-history",
+    "--private-findings",
     "--push",
     "--range",
     "--remote",

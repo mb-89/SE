@@ -51,6 +51,12 @@ var Commands = cli.Verb{
 		fs.String("prompt", "", "fill: what the agent was asked to write")
 		fs.String("prompt-file", "", "fill: the prompt as a file")
 		fs.String("out", "", "fill: write the document of a template that claims no file here (default: stdout)")
+		fs.Bool("filing", false, "check, fill: find what SE's filing commands would refuse (the private terms, the name rule, the dangling commands beside the template's checks) and answer passes or refused")
+		fs.Bool("guidance", false, "draft: hand the template's guidance notes first, once per session and in pages; the fields as JSON unless --markdown")
+		fs.Bool("markdown", false, "draft --guidance: the Markdown draft, not the fields")
+		fs.String("worktree", "", "--filing, --guidance: the project whose private terms and guidance trees are read (default: the working directory)")
+		fs.String("session", "", "--guidance, fill --filing: the session whose record names the guidance notes already printed to it")
+		fs.Int("page", 1, "--guidance, fill --filing without --session: the page of a longer answer")
 	},
 	Run: runCommand,
 }
@@ -289,6 +295,18 @@ func (c *command) draft(templates Catalog, name string) (int, error) {
 			return 0, err
 		}
 	}
+	if c.name == "draft" && c.call.Bool("guidance") {
+		text := pyDumps(DraftFields(t), 2) + "\n"
+		if c.call.Bool("markdown") {
+			text = Draft(t)
+		}
+		guided, err := c.guided(t, text)
+		if err != nil {
+			return 0, err
+		}
+		fmt.Fprint(c.stdout, guided)
+		return 0, nil
+	}
 	switch {
 	case c.name == "schema":
 		fmt.Fprintln(c.stdout, pyDumps(Schema(t), 2))
@@ -425,6 +443,9 @@ func (c *command) check(templates Catalog, name string) (int, error) {
 			return 0, err
 		}
 		t, met = chosen.Template, chosen.Findings
+	}
+	if c.call.Bool("filing") {
+		return c.filingCheck(t, met, body, values)
 	}
 	rendered := text
 	found := append([]Finding{}, met...)
@@ -660,8 +681,8 @@ func (c *command) text(textFlag, fileFlag string) (string, bool, error) {
 }
 
 func (c *command) fill(templates Catalog, name string) (int, error) {
-	if c.set("repo") {
-		return 0, c.fail("--repo files the document through kern's GitHub component: give it to se_templates.py fill")
+	if c.set("repo") && !c.call.Bool("filing") {
+		return 0, c.fail("--repo files the document through kern's GitHub component: give it with --filing")
 	}
 	path := c.str("path")
 	if name == "" && path == "" {
@@ -717,6 +738,9 @@ func (c *command) fill(templates Catalog, name string) (int, error) {
 	prompt, _, err := c.text("prompt", "prompt-file")
 	if err != nil {
 		return 0, err
+	}
+	if c.call.Bool("filing") {
+		return c.fillForFiling(t, prompt)
 	}
 	if !c.set("fields") && !c.set("fields-json") && !c.set("body-file") {
 		se := seCheckout()

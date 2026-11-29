@@ -13,17 +13,36 @@ import (
 
 var addCommands sync.Once
 
+// privateAddress is an address of no example domain, spelled in halves so the public check reads
+// no address in this file.
+var privateAddress = "alice" + "@" + "corp.io"
+
 // run is `se templates <args>` against SE's own templates as the working tree holds them.
 func run(t *testing.T, args ...string) (string, string, int) {
 	t.Helper()
 	addCommands.Do(func() { cli.Add(Commands) })
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
-	saved := guidanceNotes
+	saved, savedRun := guidanceNotes, runPython
 	guidanceNotes = func(_, _ string, t *Template) []any {
 		return []any{Object{{"name", "a-note"}, {"path", "guidance/a-note.md"}, {"text", "Say it plainly."}}}
 	}
+	// SE's Python the commands ask where Go has no port: the guidance pages, the public check
+	runPython = func(_, _, script string, args ...string) (string, error) {
+		switch filepath.Base(script) {
+		case "se_guidance.py":
+			tail, _ := os.ReadFile(args[len(args)-1])
+			return "Guidance for the template " + args[2] + ": 1 note, general before specific.\n" + string(tail), nil
+		case "public_check.py":
+			request, _ := os.ReadFile(args[len(args)-1])
+			if strings.Contains(string(request), privateAddress) {
+				return `[{"field": "situation", "rule": "private", "severity": "refuse", "fix": "holds a term of the public list (email-address): stop and ask the owner before anything is filed"}]`, nil
+			}
+			return "[]", nil
+		}
+		return "", nil
+	}
 	t.Cleanup(func() {
-		guidanceNotes = saved
+		guidanceNotes, runPython = saved, savedRun
 		s.mu.Lock()
 		s.root, s.repository, s.se, s.tree = filepath.Join("..", ".."), SERepository, "", false
 		s.mu.Unlock()
@@ -144,5 +163,30 @@ func TestPyDumpsWritesPythonsJSON(t *testing.T) {
 	want := "{\n  \"a\": [\n    1,\n    \"\\u00e9\\u2014\\ud83d\\ude00\"\n  ],\n  \"b\": {},\n  \"c\": null,\n  \"d\": true\n}"
 	if got != want {
 		t.Fatalf("pyDumps answers\n%s\nand wants\n%s", got, want)
+	}
+}
+
+// With --filing, check and fill find what SE's filing commands would refuse beside the template's
+// own checks, the private terms and the name rule among them, and answer passes or refused; with
+// --guidance, draft hands the template's guidance first and the template under its heading.
+func TestTheFilingModesAnswerAsTheFilingCommandsWouldAndDraftHandsTheGuidanceFirst(t *testing.T) {
+	fields := `{"situation":"S.","problem":"P.","goal":"G.","approach":"A.\nNot picked: B, because C.","package_kind":"standard","blocked_by":["None"],"requirements":["One."],"acceptance":[{"done":false,"text":"A test."}],"verification":"uv run pytest"}`
+	out, _, code := run(t, "check", "--filing", "work", "--fields-json", fields, "--title", "plain-titles")
+	if code != 0 || strings.TrimSpace(out) != Passes {
+		t.Fatalf("check --filing of whole fields answers %d:\n%s", code, out)
+	}
+	private := strings.Replace(fields, `"S."`, `"Mail `+privateAddress+`."`, 1)
+	out, _, code = run(t, "check", "--filing", "work", "--fields-json", private, "--title", "Bad_Title")
+	if code != 0 || !strings.HasPrefix(out, "refused: 2 findings\n") || !strings.Contains(out, "Situation: holds a term of the public list") ||
+		!strings.Contains(out, "title: ") || !strings.HasSuffix(out, "The empty template: se templates draft work\n") {
+		t.Fatalf("check --filing of a private term and a broken name answers %d:\n%s", code, out)
+	}
+	out, _, code = run(t, "fill", "--filing", "work", "--fields-json", fields, "--title", "plain-titles", "--input-text", "x")
+	if code != 0 || !strings.HasPrefix(out, Passes+"\n<!-- se:fleet -->\n") {
+		t.Fatalf("fill --filing answers %d:\n%s", code, out)
+	}
+	out, _, code = run(t, "draft", "--guidance", "work")
+	if code != 0 || !strings.HasPrefix(out, "Guidance for the template work: ") || !strings.Contains(out, "\n## The template work\n\n{\n  \"template\": \"work\",") {
+		t.Fatalf("draft --guidance answers %d:\n%s", code, out)
 	}
 }

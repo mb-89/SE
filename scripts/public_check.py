@@ -1025,6 +1025,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     source.add_argument("--rev", help="scan the tree of this commit; history defaults to it")
     source.add_argument("--message-file", type=Path,
                         help="scan only this commit message and the current author and committer")
+    source.add_argument("--private-findings", type=Path, metavar="REQUEST",
+                        help="answer, as JSON on stdout, the private-term findings of one templated "
+                             "text: REQUEST is a JSON file of its title, body and the engine's parse "
+                             "spans (`private_findings`), checked by --repo's lists; no history, no "
+                             "verdict recorded (SE's Go template engine asks it, se templates)")
     source.add_argument("--built", type=Path,
                         help="scan a built page, or every file of a folder of them, with obs's "
                              "data island decoded, instead of the repository; no history, no "
@@ -1202,6 +1207,20 @@ def main(argv: list[str] | None = None) -> int:
     commit = se_commit()
     version = f"se {commit[:7] if commit else 'commit unknown'}"
     args = parse_args(argv)
+    if args.private_findings is not None:
+        try:
+            request = json.loads(args.private_findings.read_text(encoding="utf-8"))
+            found = private_findings(str(request.get("title") or ""), str(request.get("body") or ""),
+                                     Path(args.repo), request.get("spans"))
+        except (OSError, ValueError, AttributeError) as error:
+            print(f"public-check: error ({version}): --private-findings {args.private_findings}: {error}",
+                  file=sys.stderr)
+            return 2
+        except SetupError as error:
+            print(f"public-check: error ({version}): {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(found))
+        return 0
     try:
         report = check(args)
     except SetupError as error:
