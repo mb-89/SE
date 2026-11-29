@@ -259,8 +259,10 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem):
             shell_door.use(shell_backend(item)), \
             network_guard.running(item.nodeid), pytest.MonkeyPatch.context() as patch:
         patch.setenv(git_door.VARIABLE, door_variable(item))
-        patch.setattr(subprocess.Popen, "__init__", spawn_guard.keeping(subprocess.Popen.__init__, git_door.VARIABLE))
+        patch.setattr(subprocess.Popen, "__init__", spawn_guard.door_environment(
+            subprocess.Popen.__init__, git_door.VARIABLE, item.nodeid, "tests/child_environment.py `environment`"))
         yield
+
 
 
 
