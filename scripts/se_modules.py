@@ -549,7 +549,7 @@ def template_repositories(root: Path, local: LocalConfig | None = None) -> list[
     return found
 
 
-# What `kern-pin` and `app-binary` print for a download base origin names no home for: bootstrap.sh
+# What `kern-pin` and `app-binary` print for a download base origin names no home for: se_bootstrap.py
 # then builds the binary from its folder, as where no release matches.
 NO_BASE = "-"
 #: kern's release.toml in its clone: its release tag (`download`'s last part) and download base.
@@ -583,7 +583,7 @@ def _kern_download(root: Path) -> tuple[Path, str]:
 def kern_download(root: Path) -> str:
     """Where the release of the kern `root` pins is published: the pinned clone's `release.toml`
     `download`, its version filled in, under the home the clone's origin names (kern's own
-    repository), as bootstrap.sh fetches it; "" where that origin names none (`release_base`)."""
+    repository), as se_bootstrap.py fetches it; "" where that origin names none (`release_base`)."""
     version, _ = kern_pin(root)
     return release_base(kern_dir(root), _kern_download(root)[1], version)
 
@@ -602,7 +602,7 @@ def release_base(root: Path, download: str, version: str) -> str:
 
 @dataclass(frozen=True)
 class AppBinary:
-    """The binary bootstrap.sh fetches, builds and starts for a checkout: its name (`se` for SE,
+    """The binary se_bootstrap.py fetches, builds and starts for a checkout: its name (`se` for SE,
     `kern` for a bare application), its version, the download base its release is published under
     (`{version}` filled in), and the folder and package its source builds from."""
 
@@ -648,7 +648,7 @@ def app_binary(root: Path) -> AppBinary:
 
 
 def binary_version(path: Path, name: str) -> str | None:
-    """The version a placed binary's file name carries, `<name>-<version>[.exe]`, as bootstrap.sh
+    """The version a placed binary's file name carries, `<name>-<version>[.exe]`, as se_bootstrap.py
     places it; None for any other name, such as a binary built in place."""
     match = re.fullmatch(rf"{re.escape(name)}-(\d+\.\d+\.\d+)(\.exe)?", path.name)
     return match.group(1) if match else None
@@ -1741,7 +1741,7 @@ def build_parser() -> argparse.ArgumentParser:
     path.add_argument("name")
     commands.add_parser("kern-pin", help="print the version of the kern --root pins and where its release is "
                         "published, on one line (bootstrap.sh reads it)")
-    app = commands.add_parser("app-binary", help="print the application binary bootstrap.sh fetches, builds "
+    app = commands.add_parser("app-binary", help="print the application binary se_bootstrap.py fetches, builds "
                               "and starts: name, version, download base, build folder, package and the "
                               "checkout it was read from, on one line")
     app.add_argument("--project", type=Path, help="the session's project: where it is SE's own checkout, "

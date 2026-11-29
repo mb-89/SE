@@ -32,7 +32,7 @@ column in [The inventory](#the-inventory). hygiene's check `scripts` reads the c
 | `Python <component>` | it stays Python, as go-core.md's keep table says (it wraps Python itself, or renders a page or a deck), and moves under `components/<component>/` as a Python component on kern | its move lands |
 | `ad hoc` | a report run by hand that nothing calls: it leaves the tracked tree, kept by whoever runs it as an ad hoc script or component (`se component add`) | it is untracked |
 | `door` | the Python side of a door (git, processes, the shell, the Go components): it stays while a Python caller needs it and goes with its last one | its last Python caller goes |
-| `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
+| `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there, or the Python it hands over to that places the binary; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
 | `data` | a table a component reads; it moves with its reader's port into that component's folder | its reader's port lands |
 
 A fate of `Go`, `Python` or `ad hoc` is work still standing: hygiene's check `scripts-standing`
@@ -50,7 +50,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/agent_lint.py` | agent and skill files | findings | Go `checks`: the layout checks, beside `se_plugin.py check` |
 | `scripts/api_surface.py` | `scripts/*.py`, git tags | `docs/api-surface.toml` | Go `checks`: the release proof |
 | `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
-| `scripts/bootstrap.sh` | the release pin, the machine's tools | `~/.se/bin`, `.se/.runtime` | launcher: the session's start, which places the `se` binary |
+| `scripts/bootstrap.sh` | the machine's tools | uv and Python in the user's home | launcher: the session's start up to an interpreter, which hands over to `se_bootstrap.py` |
 | `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Python `render`: it renders a page |
 | `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
 | `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
@@ -115,6 +115,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/rule_book.py` | the rule book | its findings | Go `checks`: the rule book |
 | `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
 | `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
+| `scripts/se_bootstrap.py` | the release pin, the hook's payload, the release | `~/.se/bin`, `.se/.runtime` | launcher: the session's start after the shell, which places the `se` binary and runs the start's steps through its verbs |
 | `scripts/se_component.py` | | an ad hoc component's scaffold | Go `start`: `se component add` |
 | `scripts/se_components.py` | `components/*/component.toml`, the scripts' parsers | the Python components' runner | Python `components`: the runner of every Python component, kern's Python SDK beside it |
 | `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |

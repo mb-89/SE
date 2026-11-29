@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # The host table: the one place that names how SE tells which host and which cloud runs it, and how
-# each host's hook payload names its fields. The hook scripts source it (se_hook.sh, bootstrap.sh);
-# scripts/hosts.py reads the same lines as a pure module, environment in, host and cloud out. Each
-# table is one line `SE_<NAME>=(<entry> ...)`, so both can read it.
+# each host's hook payload names its fields. The hook scripts source it (se_hook.sh);
+# scripts/hosts.py reads the same lines as a pure module (se_bootstrap.py's), environment in, host
+# and cloud out. Each table is one line `SE_<NAME>=(<entry> ...)`, so both can read it.
 #
 # Where the project is, in this order: the first of these variables that is set, then the hook
 # payload's cwd, then the working directory. Copilot names no project variable that its docs hold to.

@@ -145,7 +145,7 @@ SE's start report, the boot and the one update command the report names are [doc
 
 Nobody starts the core by hand. SE builds its own binary, `se`: kern's core with SE's Go components,
 released as `se-v<version>` that `components/release.toml` owns. `scripts/se_modules.py app-binary`
-is bootstrap's one reader of the binary to run — SE's `se`, or the bare kern for an application with
+is the start's one reader of the binary to run — SE's `se`, or the bare kern for an application with
 no Go components. The plugin's hooks start the binary and post every session event to it:
 
 - **kern at its pin:** the `se` binary is built on the kern `se.toml` `[components.kern]` pins
@@ -155,10 +155,13 @@ no Go components. The plugin's hooks start the binary and post every session eve
     starts no process for it.
   - Where that fails, the start goes on to the binary and the greeting names the cause. A project
     that is SE's own checkout syncs it in the modules step.
-- **SessionStart**, [scripts/bootstrap.sh](../scripts/bootstrap.sh) `--hook`: for a project inside a
-  git checkout, where `~/.se/bin/<name>-<version>` is on the machine, it runs `<name> start` for the
-  project, which returns at once, and hands the core the session's start, which takes the session's
-  lease. It names the binary in `<project>/.se/.runtime/kern.path` for the later hooks.
+- **SessionStart**, [scripts/bootstrap.sh](../scripts/bootstrap.sh) `--hook`: the shell brings git,
+  uv and Python and hands over to [scripts/se_bootstrap.py](../scripts/se_bootstrap.py), which runs
+  every step below in-process.
+  - For a project inside a git checkout, where `~/.se/bin/<name>-<version>` is on the machine, it
+    runs `<name> start` for the project, which returns at once, and hands the core the session's
+    start, which takes the session's lease. It names the binary in
+    `<project>/.se/.runtime/kern.path` for the later hooks.
   - For a project inside no git checkout it runs one for SE's root, named in SE's own
     `.se/.runtime/kern.path` ([required components](boot.md#required-components)).
   - `~/.se/bin/<name>` links to the version in place (a copy where the file system makes no link),
@@ -172,8 +175,8 @@ no Go components. The plugin's hooks start the binary and post every session eve
   - The start waits for that background up to `SE_KERN_WAIT` seconds (45 by default); one that runs
     longer goes on, and the start stops naming kern and the remedy, a new start once it is in place
     ([required components](boot.md#required-components)).
-  - The background half runs in its own process (`setsid` where there is one), so the hook's end
-    does not end it.
+  - The background half runs in a process of its own (`se_bootstrap.py --place`, in a new session,
+    detached on Windows), so the hook's end does not end it.
 - **The hooks**, once the binary is in place: where the project's `core.hooksPath` is unset, the
   start points it at se's hooks with `se start-hooks` ([components/start](../components/start/hooks.go),
   the Go port of the step), as `setup.sh` does, so a fresh clone's first commit runs the public

@@ -4,7 +4,7 @@
 [[switch]]
 name = "SE_HOOK_CORE"
 kind = "environment"
-reader = "scripts/bootstrap.sh"
+reader = "scripts/se_bootstrap.py"
 default = "on"
 layers = ["environment", "local"]
 key = "hooks.core"

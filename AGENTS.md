@@ -315,7 +315,7 @@ pass it; they refuse:
     pushed and by CI's gate, so a push gates only its own.
   - They also set the clone's commit identity as `work_tickets.py sync` does
     (`work_tickets.py identity`), so its first commit already carries it.
-  - A session's start (`scripts/bootstrap.sh --hook`) sets `core.hooksPath` the same way where it
+  - A session's start (`scripts/bootstrap.sh --hook`, whose steps `scripts/se_bootstrap.py` runs) sets `core.hooksPath` the same way where it
     is unset, so a fresh clone's first commit already runs the check; a set one stays
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the

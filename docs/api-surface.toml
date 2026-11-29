@@ -221,6 +221,14 @@
     "component",
     "new",
 ]
+"se_bootstrap.py" = [
+    "--binary",
+    "--hook",
+    "--place",
+    "--release-binary",
+    "--said",
+    "--se",
+]
 "se_components.py" = [
     "--json",
     "--root",
