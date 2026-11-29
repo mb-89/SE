@@ -167,7 +167,7 @@ Components are found by name under the owners of the checkout's remotes
   - Where the repository SE lives in lacks the topic, `sync` names `marks no repository se as a
     component`: until its owner adds it, a machine sets `se = "<se>"` under `[paths]` in
     `~/.se/local.toml`.
-- **Check:** `uv run python <se>/scripts/se_start.py --root . start-components 2>&1 | grep -c 'SE cannot start'`
+- **Check:** `se start-components --se <se> --root . 2>&1 | grep -c 'SE cannot start'`
   prints `0`.
 
 ### Project prose
@@ -467,6 +467,24 @@ On main, released as 17.0.0 at the next release.
   field report before its next check. Answered retro drafts keep the block they were answered in.
 - **Check:** `uv run python <se>/scripts/work_tickets.py field-report --check <report.md>` passes
   for each open report.
+
+## SE 21
+
+### `[tests] over_limit` is gone
+
+- **Change:** no time budget refuses a suite: `se.toml` `[tests] over_limit` is read by nothing,
+  and a run over its target or its limit passes and prints a `Slow, recorded:` line
+  ([Test budget](tests.md#test-budget)).
+- **Steps:** remove `over_limit` from the project's `se.toml` `[tests]` table.
+- **Check:** `grep -c over_limit se.toml` prints 0.
+
+### `suite` and `suite-time` no longer exit with code 3
+
+- **Change:** `work_tickets.py suite` and `suite-time` exit 0 for a passing suite whatever its
+  time, and 1 for failed tests; exit code 3 is gone.
+- **Steps:** remove every handling of exit code 3 from the project's workflows and scripts, and
+  read a slow run from its `Slow, recorded:` line or its `::notice` annotation instead.
+- **Check:** `grep -rnE "exit code 3|== 3|-eq 3" .github` prints no line about the suite.
 
 ## obs 6
 
