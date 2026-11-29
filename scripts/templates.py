@@ -3683,7 +3683,9 @@ def _json_after(body: str, marker: str):
     try:
         return json.loads(blocks[-1][1])
     except json.JSONDecodeError as error:
-        raise _Refused(f"the {marker} block is not JSON: {error}") from error
+        # The parser's own words and position differ between Python versions (3.13 names a
+        # trailing comma where 3.12 names the token after it), so the finding names none.
+        raise _Refused(f"the {marker} block is not JSON") from error
 
 
 def _nodes(body: str) -> list[dict]:
