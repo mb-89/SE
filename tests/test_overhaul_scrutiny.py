@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 
-import hygiene
+import fake_processes as fake_programs
 import overhaul
 import overhaul_scrutiny
 from test_overhaul import APP, checkout, facts, git  # noqa: F401  (checkout: the fixture)
@@ -55,13 +55,19 @@ SCRUTINY = {
 
 
 def test_facts_scrutinize_the_long_files_the_doors_the_spawn_marks_and_the_slowest_files(
-        checkout, capsys, monkeypatch):
+        checkout, capsys, fake_processes):
+    """The long files and the doors are the Go checks' answers (`se long-files`, `se doors --json`),
+    which their Go tests hold (components/checks); here, what the facts make of them."""
     for name, text in SCRUTINY.items():
         (checkout / name).parent.mkdir(parents=True, exist_ok=True)
         (checkout / name).write_text(text, encoding="utf-8")
     git(checkout, "add", ".")
     git(checkout, "commit", "-q", "-m", "Scrutiny")
-    monkeypatch.setattr(hygiene, "LONG_LINES", 30)
+    reason = "the fixture's commands, one job each"
+    fake_processes.on(fake_programs.is_se_verb("long-files"), fake_programs.long_files(
+        {"scripts/app.py": {"lines": len(APP.splitlines()), "reason": reason}}, limit=30))
+    fake_processes.on(fake_programs.is_se_verb("doors"), fake_programs.doors(
+        [{"door": "clock", "level": "warn", "contract_tests": ["tests/test_clock.py"], "reaches": 1, "files": 1}]))
     found = facts(checkout, capsys)
     assert found["long_file_jobs"] == [{
         "at": "scripts/app.py", "lines": len(APP.splitlines()), "reason": "the fixture's commands, one job each",
@@ -81,8 +87,12 @@ def test_facts_scrutinize_the_long_files_the_doors_the_spawn_marks_and_the_slowe
             "component: app: ship, forgotten; lines per job: ship 10, forgotten 0, no command 15") in report
     assert "- clock (warn): 1 reaches in 1 files outside; contract tests: tests/test_clock.py" in report
     assert "- Which test files are slowest, and what makes them slow? slow\n" in report
-    (checkout / "se.toml").write_text('[project]\nauthored_content = ["README.md"]\n', encoding="utf-8")
+    fake_processes.on(fake_programs.is_se_verb("long-files"), fake_programs.long_files(
+        {"scripts/app.py": {"lines": len(APP.splitlines()), "reason": ""}}, limit=30))
     assert facts(checkout, capsys)["long_file_jobs"][0]["reason"] == ""
+    asked = [call.words[1:] for call in fake_processes.calls if fake_programs.is_se(call)]
+    assert ["long-files", "--repo", str(checkout)] in asked
+    assert ["doors", "--root", str(checkout), "--se", str(overhaul_scrutiny.go_door.ROOT), "--json"] in asked
 
 
 def test_facts_refuse_a_question_that_names_no_fact(checkout, capsys, monkeypatch):

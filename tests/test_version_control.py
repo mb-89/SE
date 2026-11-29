@@ -3,19 +3,19 @@ command layer that refuses each before it runs, naming the command that replaces
 
 One contract test per write path: git and gh typed in an agent's shell, the REST endpoints and the
 GraphQL mutations `gh api` writes, the GitHub tools, and, in code, git and gh started by Python or Go
-(scripts/door_report.py). The words that would make this file a reach of SE's own doors are spelled
-in halves, as tests/test_door_report.py spells them.
+(the door check, `se doors`, whose Go tests hold it). The words that would make this file a reach of
+SE's own doors are spelled in halves.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
-import door_report
 import version_control
 from version_control import Refused, entries, parse
 
@@ -45,7 +45,8 @@ def hook_array(name: str) -> list[str]:
 
 def test_the_block_list_is_collected_from_every_door_that_declares_one():
     doors = {entry.door for entry in BLOCK}
-    declared = {door.door for door in door_report.load_all(version_control.DOORS) if door.refused}
+    declarations = [tomllib.loads(path.read_text(encoding="utf-8")) for path in version_control.DOORS.glob("*.toml")]
+    declared = {data["door"] for data in declarations if data.get("refused")}
     assert doors == declared and {"git", "github"} <= doors
 
 
@@ -72,9 +73,10 @@ def test_a_bad_entry_is_refused_naming_its_number_and_key(table, said):
     assert str(error.value).startswith("refused #2: ")
 
 
-def test_door_report_refuses_a_declaration_whose_block_list_is_bad():
-    with pytest.raises(door_report.DeclarationError, match=r"x\.toml: refused #1: key 'use'"):
-        door_report.declaration("x.toml", {"door": "x", "level": "error", "refused": [{"shell": ["x"]}]})
+def test_the_block_list_refuses_a_declaration_whose_refused_entry_is_bad_naming_its_file(tmp_path):
+    (tmp_path / "x.toml").write_text('door = "x"\nlevel = "error"\n[[refused]]\nshell = ["x"]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=r"x\.toml: refused #1: key 'use'"):
+        version_control.entries(tmp_path)
 
 
 # The shell paths: one sample per entry, so every entry of the block list is held
@@ -191,22 +193,5 @@ def test_every_shell_entry_runs_git_or_gh_the_two_words_the_hook_reads():
 
 
 # The code paths: SE's own scripts and components start git and gh as child processes, which no
-# hook sees; the doors' declarations refuse them in code (scripts/door_report.py).
-
-
-def door(name: str) -> door_report.Declaration:
-    return next(door for door in door_report.load_all(version_control.DOORS) if door.door == name)
-
-
-@pytest.mark.parametrize("path, text, name", [
-    ("scripts/x.py", f"import subprocess\nsubprocess.run(['{GIT}', 'push'])\n", "git"),
-    ("components/x/x.go", f'package x\ncmd := exec.Command("{GIT}", "push")\n', "git"),
-    ("scripts/x.py", f"import subprocess\nsubprocess.run(['{GH}', 'pr', 'merge', '5'])\n", "github"),
-    ("scripts/x.py", f"import subprocess\nsubprocess.run(['{GH}', 'api', '-X', 'PUT', 'repos/o/r/pulls/5/merge'])\n",
-     "github"),
-    ("components/x/x.go", f'package x\ncmd := exec.CommandContext(ctx, "{GH}", "issue", "create")\n', "github"),
-    ("components/x/x.go", 'package x\nconst u = "https://api.git" + "hub.com/x"\nvar v = "https://api.git' + 'hub.com/repos"\n',
-     "github"),
-])
-def test_a_version_control_write_in_code_is_a_reach_of_its_door(path, text, name):
-    assert door_report.reaches(path, text, door(name)), f"{name} misses {text!r}"
+# hook sees; the doors' declarations refuse them in code (`se doors`): components/checks/doors_test.go
+# `TestAVersionControlWriteInCodeIsAReachOfItsDoor` holds them.

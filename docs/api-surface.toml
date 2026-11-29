@@ -40,9 +40,6 @@
     "allow",
     "rules",
 ]
-"cold_run.py" = [
-    "report",
-]
 "commit_checks.py" = [
     "--repo",
 ]
@@ -79,11 +76,6 @@
     "--shots",
     "look",
 ]
-"door_report.py" = [
-    "--doors",
-    "--list",
-    "--root",
-]
 "enums.py" = [
     "--root",
     "check",
@@ -110,9 +102,6 @@
     "--root",
     "--skips-pass",
     "--timeout",
-]
-"hygiene.py" = [
-    "--repo",
 ]
 "input_log.py" = [
     "--adapter",
@@ -149,6 +138,7 @@
     "--history",
     "--message-file",
     "--no-history",
+    "--own-line",
     "--push",
     "--range",
     "--remote",
@@ -156,12 +146,18 @@
     "--rev",
     "--staged",
 ]
+"python_syntax.py" = [
+    "--root",
+]
 "readme.py" = [
     "--branch",
     "--root",
     "--url",
     "check",
     "showcase",
+]
+"references.py" = [
+    "--root",
 ]
 "research_report.py" = [
     "--destination",
@@ -350,10 +346,6 @@
     "--source",
     "check",
     "write",
-]
-"session_cost.py" = [
-    "--json",
-    "--prices",
 ]
 "template_import.py" = [
     "--templates",

@@ -7,7 +7,7 @@
 # `<path>` (a whole file) or `<path>:<name>` (a function or class defined at the top of that
 # file), [] for a package that ports nothing; `why`, for [], what the package is instead.
 #
-# Read by scripts/hygiene.py: its check `ports` refuses a Go package declared nowhere here, and its
+# Read by `se hygiene` (checks/hygiene.go): its check `ports` refuses a Go package declared nowhere here, and its
 # check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
 # they go, "error" from the landing that retires the last).
 
@@ -57,3 +57,6 @@ original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/
 
 [ports.template]
 original = ["scripts/templates.py", "scripts/se_templates.py"]
+
+[ports.checks]
+original = ["scripts/hygiene.py", "scripts/door_report.py"]

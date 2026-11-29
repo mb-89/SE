@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"kern/cli"
+	"se/components/checks"
 	"se/components/fleet"
 	"se/components/queue"
 	"se/components/template"
@@ -44,6 +45,9 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(checks.HygieneVerb)
+	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.LongFilesVerb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

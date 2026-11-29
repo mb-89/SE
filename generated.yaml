@@ -67,6 +67,17 @@ generators:
       - components/template/testdata/cases/*.json
     held_by: tests/test_template_cases.py
     regenerate: ["uv", "run", "python", "tests/template_cases.py"]
+  - generator: tests/checks_cases.py
+    source: its FILES and PLANTED, and scripts/python_syntax.py
+    outputs:
+      - components/checks/testdata/fixture.json
+    held_by: tests/test_checks_cases.py
+    regenerate: ["uv", "run", "python", "tests/checks_cases.py"]
+  - generator: hygiene.py and door_report.py
+    source: the fixture of tests/checks_cases.py
+    outputs:
+      - components/checks/testdata/python-findings.json
+    unchecked: "what the Python originals found on the fixture, recorded once before the port deleted them: no run reproduces it"
   # Each component's answers_test.go holds its recording.
   - generator: tests/go_answers.py record
     source: components/

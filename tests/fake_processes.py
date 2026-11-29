@@ -36,6 +36,7 @@ import json
 import locale
 import os
 import subprocess
+import re
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -435,6 +436,37 @@ def is_queue_status(invocation: Invocation) -> bool:
     return is_se(invocation) and invocation.words[1:3] == ["queue", "status"]
 
 
+def is_se_verb(verb: str) -> Callable[[Invocation], bool]:
+    """Whether a call is the `se` binary's verb `verb` (scripts/go_door.py)."""
+    return lambda invocation: is_se(invocation) and invocation.words[1] == verb
+
+
+def go_long_lines() -> int:
+    """The long-files bound the Go checks hold (components/checks/hygiene.go `LongLines`), read from
+    its registry so no test holds a second copy of it."""
+    text = (ROOT / "components" / "checks" / "hygiene.go").read_text(encoding="utf-8")
+    return int(re.search(r"\bLongLines\s*=\s*([\d_]+)", text)[1].replace("_", ""))
+
+
+def long_files(files: dict[str, dict] | None = None, limit: int | None = None) -> Handler:
+    """A handler answering `se long-files` with `files` (each path's `lines` and `reason`) over the
+    bound `limit` (default: the Go checks'), for a test of what a Python caller does with the
+    long-files facts; what they hold is the Go checks' tests' (components/checks)."""
+    def answer(invocation: Invocation) -> Answer:
+        return Answer(0, json.dumps({"limit": go_long_lines() if limit is None else limit, "files": files or {}}))
+    return answer
+
+
+def doors(rows: list[dict] | None = None) -> Handler:
+    """A handler answering `se doors --json` with `rows`, each door with its level, contract tests
+    and reaches, for a test of what a Python caller does with them; what the door check finds is
+    its Go tests' (components/checks/doors_test.go)."""
+    def answer(invocation: Invocation) -> Answer:
+        assert "--json" in invocation.words, invocation.text()
+        return Answer(0, json.dumps(rows or []))
+    return answer
+
+
 #: The report `se queue status --json` prints for a complete queue in a worktree that may be removed.
 ELIGIBLE = {"initialized": True, "counts": {"todo": 0, "held": 0, "done": 0},
             "tickets": {"todo": [], "held": [], "done": []}, "notes": [],
@@ -493,6 +525,10 @@ class FakeProcesses:
             return se_review
         if is_queue_status(invocation):
             return queue_status()
+        if is_se_verb("long-files")(invocation):
+            return long_files()
+        if is_se_verb("doors")(invocation):
+            return doors()
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]

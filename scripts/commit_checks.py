@@ -106,8 +106,12 @@ def write_tree(entries: list[tuple[str, str, str]], contents: list[bytes], folde
             target.chmod(0o755)
 
 
-def environment() -> dict[str, str]:
-    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION}
+def environment(root: Path) -> dict[str, str]:
+    """The checks' environment: the repository's git variables removed, and SE_CHECKOUT naming the
+    committing checkout `root`, whose components scripts/go_door.py builds the `se` binary from where
+    the copy of the index holds no kern clone to build it."""
+    return {**{name: value for name, value in os.environ.items() if name not in GIT_LOCATION},
+            "SE_CHECKOUT": str(root)}
 
 
 def run(root: Path, out=None, err=None) -> int:
@@ -129,7 +133,7 @@ def run(root: Path, out=None, err=None) -> int:
         for name, command in named.items():
             shown = " ".join(command)
             try:
-                result = process_door.run(command, cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
+                result = process_door.run(command, cwd=folder, env=environment(root), stdin=subprocess.DEVNULL,
                                          capture_output=True, text=True, errors="replace", check=False)
             except OSError as error:
                 print(f"commit check {name}: error: `{shown}` cannot start: {error}; refusing the "

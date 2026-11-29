@@ -7,7 +7,8 @@ attribution trailers, the public check, the gates a pull request's checks run. A
 agent types bypasses them, so it is refused before it runs, naming the command that replaces it.
 
 The block list (`entries`): each door's declaration (`scripts/doors/<door>.toml`, read by
-scripts/door_report.py, whose docstring owns its other keys) may hold `[[refused]]` tables, one per
+the door check, `se doors` in components/checks/doors.go, whose documentation owns its other
+keys) may hold `[[refused]]` tables, one per
 raw write the door owns. One mechanism collects them from every declaration; `parse` reads one
 door's. Each table holds `use`, the command that replaces the write (required), and exactly one of:
 
@@ -32,7 +33,7 @@ part's prefixes dropped, and `sh -c`/`bash -c` read one level deep; the first re
 answer, naming the write, the command that replaces it and the declaration. A command it cannot
 split passes, as the template gate's does. SE's own scripts run git and gh as child processes,
 which no hook sees; the doors' `commands`, `calls` and `literals` hold them in code
-(door_report.py).
+(`se doors`).
 
 It reads files only: no git, no network, no subprocess.
 """
@@ -42,6 +43,7 @@ from __future__ import annotations
 import importlib
 import re
 import sys
+import tomllib
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -118,8 +120,20 @@ def parse(door: str, tables: object) -> tuple[Refused, ...]:
 
 
 def entries(folder: Path = DOORS) -> list[Refused]:
-    """The block list: every `[[refused]]` entry of every declaration in `folder`, by file name."""
-    return [entry for door in sibling("door_report").load_all(folder) for entry in door.refused]
+    """The block list: every `[[refused]]` entry of every declaration in `folder`, by file name;
+    ValueError naming the file where one cannot be read (the door check, `se doors`, owns the
+    declarations' other keys)."""
+    found: list[Refused] = []
+    for path in sorted(folder.glob("*.toml")):
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+            raise ValueError(f"{path.as_posix()}: not read ({error})") from error
+        try:
+            found += parse(str(data.get("door", path.stem)), data.get("refused", []))
+        except ValueError as error:
+            raise ValueError(f"{path.as_posix()}: {error}") from error
+    return found
 
 
 # The command layer
