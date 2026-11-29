@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 
 import pytest
 
@@ -49,3 +50,12 @@ def test_the_cases_cover_every_template_kind_rule_and_selection():
     assert files["load-errors.json"]["errors"]
     assert any(case["selected"] for name, data in files.items() if name.startswith("se-select-")
                for case in data["select"])
+
+
+def test_no_case_carries_a_parser_message_that_differs_between_python_versions():
+    """The cases are one answer on every runner: a finding that quoted Python's JSON parser (its
+    words and its "line L column C (char N)") differed between CPython 3.12 and 3.13, so the
+    committed cases drifted on a fresh 3.12 runner. No case answer may carry that text."""
+    parser_text = re.compile(r"line \d+ column \d+ \(char \d+\)")
+    carrying = sorted(name for name, text in built().items() if parser_text.search(text))
+    assert carrying == [], carrying
