@@ -18,7 +18,7 @@ entry-point test. A shell never starts this way: it runs through the shell door.
 
 The door adds nothing to what the program is asked: `run` takes `subprocess.run`'s arguments and
 answers its `CompletedProcess`, each caller keeping its own error type and message. Its
-declaration, `scripts/doors/process.toml`, makes every other start a reach `door_report.py` refuses.
+declaration, `scripts/doors/process.toml`, makes every other start a reach `se doors` refuses.
 """
 
 from __future__ import annotations

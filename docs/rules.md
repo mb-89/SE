@@ -2,7 +2,7 @@
 
 # Rules
 
-The 85 rules in force: the rule book's 71 and 14 guidance notes, the notes after the book.
+The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -38,6 +38,7 @@ The 85 rules in force: the rule book's 71 and 14 guidance notes, the notes after
 | `tst-004` | Every mechanical rule is a check |
 | `tst-005` | Counts are queries |
 | `tst-006` | A suite never mutates its checkout |
+| `tst-007` | No grandfathering |
 | `doc-001` | Talk only about what you own |
 | `doc-002` | Write for your reader |
 | `doc-003` | No inside baseball for readers |
@@ -56,6 +57,8 @@ The 85 rules in force: the rule book's 71 and 14 guidance notes, the notes after
 | `wrk-009` | Visible sessions |
 | `wrk-010` | Report all friction |
 | `wrk-011` | Small merge conflicts are the integrator's |
+| `wrk-012` | Fix small things where you find them |
+| `wrk-013` | Every mistake becomes a learning |
 | `dec-001` | Class or case |
 | `dec-002` | Is the problem real |
 | `dec-003` | Keep what we have |

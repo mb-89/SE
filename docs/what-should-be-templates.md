@@ -47,9 +47,9 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   `comment_authors.py`, `component_versions.py`, `decision_rows.py`, `deck.py`, `deck_look.py`,
   `dispatch.py`, `generated.py`, `input_log.py`, `interfaces.py`, `late_push.py`,
   `limit_restart.py`, `metrics.py`, `outside_text.py`, `overhaul.py`, `pr_issues.py`,
-  `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`, `se_component.py`,
+  `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`,
   `se_components.py`, `se_doctor.py`, `se_guidance.py`, `se_new.py`, `se_plugin.py`,
-  `se_start.py`, `se_templates.py`, `se_workflows.py`, `session_cost.py`, `story_check.py`,
+  `se_start.py`, `se_templates.py`, `se_workflows.py`, `session_cost.py` (gone), `story_check.py`,
   `suite_runs.py`, `template_import.py`, `templates.py`, `timeline.py`, `transcript_signals.py`,
   `upgrade_guide.py`, `agent_lint.py`, `work_tickets.py`, the deck's page scripts `deck_answers.js`
   and `deck_look.js`; and in `components/`,
@@ -62,9 +62,9 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   snapshots), `se_runtimes.py` (`RUNME.conf`), `se_modules.py` (`se.lock`), `gh_rest.py`
   (gh's own output shape), the history rewrite (a commit map).
 - **Searched, nothing written but lines to a terminal or exit codes:** `copilot_guards.py`,
-  `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py`,
-  `kern_names.py`, `fleet_settings.py`, `cold_run.py`, `commit_checks.py`,
-  `hygiene.py`, `public_check.py`, `se.py`, `se_home.py`, `git_door.py`, `process_door.py`,
+  `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py` (since `se doors`),
+  `kern_names.py`, `fleet_settings.py`, `cold_run.py` (gone), `commit_checks.py`,
+  `hygiene.py` (since `se hygiene`), `public_check.py`, `se.py`, `se_home.py`, `git_door.py`, `process_door.py`,
   `shell_door.py`, `spawn_guard.py`, and the shell scripts (`bootstrap.sh`, `setup.sh`,
   `setup.ps1`, `se_hook.sh`, `se_mcp.sh`, `se_mcp.ps1`, `hosts.sh`, `bash.ps1`,
   `copilot_smoke.sh`). Their findings lines are one-line messages; where one is shown to the
@@ -145,7 +145,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 | P3 | The rule book's documentation page and a note per rule | `rule_book.py:202-309`; `scripts/build_docs.py:279-312` | `rule-note` (document; front matter `title`, `kind`, `name`, `section`, `why`) | front matter values by `json.dumps`, `rule_book.py:218-220` | `test_rule_book.py:158-184`, `tests/test_docs.py:125-163` | No: C8, C4 (a fixed `base` fence). |
 | P4 | The upgrade guide `docs/upgrading.md`: `## <name> <version>` sections of `### <title>` changes, each `- **Change:**`, `- **Steps:**`, `- **Check:**` | `docs/upgrading.md:55-70,316-318`; `scripts/upgrade_guide.py:27-30,63-98` | `upgrade-guide` (document with a fixed head; a register of `upgrade-section` entries, each a register of `upgrade-change` entries; a switch for a minor release's section) | none | parse `docs/upgrading.md` and compare with `upgrade_guide.read`; `tests/test_upgrade_guide.py:56,68,84,103` | No: C5, C7, C4. A template's check would add findings today's code does not make (Change, Steps and Check are unchecked). |
 | P5 | The README's command reference: a `#### <group>` per component, a wrapped paragraph, a table of commands | `README.md:2094-2270` (since moved to `docs/work-commands.md`); `scripts/se_components.py:410-423` (`REFERENCE_WIDTH` at `:107`); spliced by `scripts/work_tickets.py:13032-13061,13151-13159` | `command-reference` (block; one entry per component) | the data is `component.toml`, read by kern's catalog | render SE's catalog and compare with the README block; `tests/test_work_tickets.py:1392-1407,491` | No: C5, C6, wrapping at 100 columns, and begin and end markers that are not `render`'s. |
-| P6 | Generated non-Markdown files: `components/*/component.toml`, the plugin's JSON manifests and hooks, `tests/guidance-pins.yaml`, the `se component add` scaffolds, workflow copies | `se_components.py:160-185,362-394`; `se_plugin.py:530-531,586-631`; `se_guidance.py:493-547`; `scripts/se_component.py:34-74`; `scripts/se_workflows.py:147-180` | none: their format is the reading program's | they are TOML, JSON or YAML | — | No: C13, which this survey recommends the engine leaves out. |
+| P6 | Generated non-Markdown files: `components/*/component.toml`, the plugin's JSON manifests and hooks, `tests/guidance-pins.yaml`, the `se component add` scaffolds, workflow copies | `se_components.py:160-185,362-394`; `se_plugin.py:530-531,586-631`; `se_guidance.py:493-547`; `components/start/adhoc.go`; `scripts/se_workflows.py:147-180` | none: their format is the reading program's | they are TOML, JSON or YAML | — | No: C13, which this survey recommends the engine leaves out. |
 | P7 | The generated-file marker, `Code generated by {generator} from {source}. DO NOT EDIT.` | `scripts/generated.py:56-66,112-160` (`WORDING`, `SYNTAXES`, `PATTERNS`) | interface `generated-marker` (message); the comment syntax stays `SYNTAXES`; reading keeps `PATTERNS`, stricter than `.+?` | none | `tests/test_generated.py:55` | **Writing, yes, T7.** |
 | P8 | Agent and skill front matter: `name`, `description`, `claude.`/`copilot.` keys, skills from se.toml, `disable-model-invocation` on drafts | `se_plugin.py:317-346,480-502`; `scripts/agent_lint.py:19-35,62-88` | `agent`, `skill` (documents) | none | the generated `agents/*.md` and `skills/*/SKILL.md` through it, comparing findings; `tests/test_se_plugin.py:362,371,388,411,867`, `tests/test_agent_lint.py:27-80` | No: C8, C2, C3 (each agent has its own sections), and the checker needs the file's path (C12). |
 | P9 | Guidance notes: front matter `name`, `description`, `tags`, `overrides`; `implements <path>` fences | `docs/guidance.md:29-60`; `scripts/se_guidance.py:7-24,117-121,229-360` | `guidance-note` (document) | `collect --json`, `se_guidance.py:803` | `tests/test_guidance.py:157,236,280` | No: C8, tags taken from folder names, checks across files (C12). |
@@ -379,9 +379,9 @@ survey's scratch prototype (the inventory's rows say how).
   1. `templates/generated-marker.md` and its schema.
   2. `generated.py` writes the words through it.
 - **Acceptance:**
-  - [ ] `tests/test_generated.py` passes unchanged, and `hygiene.py`'s generated check finds no
+  - [ ] `tests/test_generated.py` passes unchanged, and `se hygiene`'s generated check finds no
     drift.
-- **Verification:** `uv run pytest -q tests/test_generated.py && uv run python scripts/hygiene.py`
+- **Verification:** `uv run pytest -q tests/test_generated.py && uv run python scripts/go_door.py hygiene --repo .`
 
 #### T8: retro-judged-block-adapter
 

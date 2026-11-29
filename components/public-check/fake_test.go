@@ -496,6 +496,27 @@ func (r *fakeRepo) CommonDir() (string, error) { return filepath.Join(r.dir, ".g
 
 func (r *fakeRepo) OriginURL() string { return r.origin }
 
+func (r *fakeRepo) Parents() ([][]string, error) {
+	shas, err := r.walk([]string{"HEAD"})
+	if err != nil {
+		return nil, err
+	}
+	var commits [][]string
+	for _, sha := range shas {
+		commits = append(commits, append([]string{sha}, r.commits[sha].parents...))
+	}
+	return commits, nil
+}
+
+func (r *fakeRepo) Holds(rev, path string) bool {
+	sha, ok := r.resolve(rev)
+	if !ok {
+		return false
+	}
+	_, held := r.commits[sha].tree[path]
+	return held
+}
+
 // run is `se public-check --repo <repo> --se <se> <options>`: its printed text and exit code.
 func (r *fakeRepo) run(o Options) (string, int) {
 	r.t.Helper()

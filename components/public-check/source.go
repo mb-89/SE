@@ -53,6 +53,10 @@ type Repo interface {
 	CommonDir() (string, error)
 	// OriginURL is origin's URL, "" without one.
 	OriginURL() string
+	// Parents is each commit reachable from HEAD with its parents, in rev-list's order.
+	Parents() ([][]string, error)
+	// Holds is whether rev's tree holds path.
+	Holds(rev, path string) bool
 }
 
 // Git is a repository through kern's git door.
@@ -287,6 +291,25 @@ func (g Git) CommonDir() (string, error) {
 		dir = filepath.Join(g.Dir, dir)
 	}
 	return dir, nil
+}
+
+func (g Git) Parents() ([][]string, error) {
+	out, err := g.run("rev-list", "--parents", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	var commits [][]string
+	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+		if words := strings.Fields(line); len(words) > 0 {
+			commits = append(commits, words)
+		}
+	}
+	return commits, nil
+}
+
+func (g Git) Holds(rev, path string) bool {
+	_, err := g.run("cat-file", "-e", rev+":"+path)
+	return err == nil
 }
 
 func (g Git) OriginURL() string {

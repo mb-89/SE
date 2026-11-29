@@ -286,7 +286,7 @@ def test_only_the_retro_calls_the_module():
                if path.is_file() and path.suffix in (".py", ".go", ".md", ".sh", ".toml")
                and path.name != "transcript_signals.py"
                and "transcript_signals" in path.read_text(encoding="utf-8", errors="replace"))
-    assert callers == ["scripts/retro.py", "scripts/session_cost.py"]
+    assert callers == ["scripts/retro.py"]
 
 
 # The more signals (--more), the research list (--research) and their privacy.
@@ -557,7 +557,7 @@ def test_the_more_output_never_shows_error_text_context_queries_or_addresses(tmp
 
 
 @pytest.mark.parametrize("command, runs", [
-    ("uv run python /x/se/scripts/work_tickets.py sync --worktree .", ["work_tickets.py sync"]),
+    ("uv run --no-project python /x/se/scripts/work_tickets.py sync --worktree .", ["work_tickets.py sync"]),
     ("cd w && uv run python scripts/work_tickets.py sync && uv run python scripts/retro.py collect 3",
      ["work_tickets.py sync", "retro.py collect"]),
     ("bash scripts/setup.sh", ["setup.sh"]),

@@ -1,7 +1,7 @@
 # The git door (rule book des-004): every git command runs through scripts/git_door.py and its fake is
-# tests/fake_git.py, as scripts/hygiene.py's GIT_DOOR names them; kern's Go door is held in kern's own
+# tests/fake_git.py, as `se hygiene`'s GitDoor names them; kern's Go door is held in kern's own
 # repository.
-# Read by scripts/door_report.py, whose docstring owns the keys.
+# Read by `se doors` (components/checks/doors.go), whose documentation owns the keys.
 door = "git"
 level = "error"
 files = ["scripts/git_door.py", "tests/fake_git.py"]

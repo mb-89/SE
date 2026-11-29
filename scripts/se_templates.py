@@ -339,7 +339,7 @@ GITHUB_FILE_TOOLS = ("push_files", "create_or_update_file")
 #: The host's tool that starts a session (The session gate), of any server.
 SESSION_TOOLS = ("create_session",)
 #: How `message write` fills a session prompt, as the session gate's refusal names it.
-PROMPT_FILL = ("uv run python {se}/scripts/work_tickets.py message write {template} --fields-json "
+PROMPT_FILL = ("uv run --no-project python {se}/scripts/work_tickets.py message write {template} --fields-json "
                "'<fields>'")
 #: The file SE's start writes for the session hook (`gate --runtime`): there only where a template
 #: claims a path, its first line FILES_CLAIMED, then each glob a template owns (`templates.owned`).
@@ -1086,7 +1086,7 @@ def refusal(template, found: list, command: str = COMMAND) -> list[str]:
         return [f"  {item.field}: {item.fix}" for item in found if item.severity == templates.REFUSE]
     lines = templates.report(command, template, found, refused=True).splitlines()
     word = "fill" if command == FILL_COMMAND else "draft"
-    lines[-1] = f"The empty template: uv run python {HERE / 'se_templates.py'} {word} {template.name}"
+    lines[-1] = f"The empty template: {se_script.command_line(HERE / 'se_templates.py', word, template.name)}"
     return lines
 
 
@@ -1529,8 +1529,9 @@ def unmarked_refusal(write, guess, root: Path) -> str:
     docstring): it names the stamp, with `guess` the template a new document would get, and the fill."""
     target = (f"#{write.number}" if write.action == "issue.edit"
               else f"comment {getattr(write, 'comment', '')}")
-    stamp = (f"uv run python {HERE / 'work_tickets.py'} stamp {write.number} --worktree {root} "
-             f"--repo {write.repo} --template {guess.name}" if write.action == "issue.edit" else "")
+    stamp = (se_script.command_line(HERE / 'work_tickets.py', "stamp", write.number, "--worktree", root,
+                                    "--repo", write.repo, "--template", guess.name)
+             if write.action == "issue.edit" else "")
     lines = [f"{write.action} in {write.repo}: {target} names no template: its body carries no "
              "`<!-- se:template <repository>/<name> <version> <digest> -->` line, so SE does not know "
              "which template it derives from and judges the edit against none."]
@@ -1544,10 +1545,10 @@ def unmarked_refusal(write, guess, root: Path) -> str:
 
 def instead(write) -> str:
     if getattr(write, "files", False):
-        return f"write it with uv run python {HERE / 'templates.py'} fill <template> --path <file>"
+        return f"write it with {se_script.command_line(HERE / 'templates.py', 'fill <template> --path <file>')}"
     if write.action in sibling("templates").ISSUE_ACTIONS:
-        return (f"file it with uv run python {HERE / 'work_tickets.py'} file (backlog file for a "
-                "ticket)")
+        return (f"file it with {se_script.command_line(HERE / 'work_tickets.py', 'file')} (backlog file "
+                "for a ticket)")
     return "check it with the se server's templates tool (se_templates.py check) and send it again"
 
 
@@ -1867,7 +1868,7 @@ def judged_write(write: Write, what: str, repo: str, root: Path, catalog: dict,
                              f"{sibling('template_door').scaffold_call(name, relative, root)}")
             continue
         name = owners[0] if len(owners) == 1 else "<template>"
-        fill = f"uv run python {HERE / 'templates.py'} fill {name} --path {root / relative} --root {root}"
+        fill = se_script.command_line(HERE / 'templates.py', "fill", name, "--path", root / relative, "--root", root)
         if source is not None:
             fill += f" --templates {source}"
         lines.append(f"  {relative}: its fill: {fill}")
@@ -2060,7 +2061,7 @@ def text_lines(catalog: dict, root: Path, texts: list[tuple[str, str]], source: 
     room = CHECK_FILES_LINES - 1
     if len(refusing) > room:
         refusing = refusing[:room - 1] + [f"... and {len(refusing) - room + 1} more findings"]
-    draft = f"uv run python {HERE / 'templates.py'} draft --path <file> --root {root}"
+    draft = se_script.command_line(HERE / 'templates.py', "draft --path <file> --root", root)
     if source is not None:
         draft += f" --templates {source}"
     return [*refusing, f"The empty template of each: {draft}"], 1

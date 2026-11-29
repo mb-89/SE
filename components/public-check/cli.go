@@ -25,6 +25,7 @@ var Verb = cli.Verb{
 		fs.String("range", "", "git log revisions whose messages and identities are gated, split on spaces (for example 'A..B' or 'B --not --remotes')")
 		fs.String("history", "", "git log revisions whose messages and identities are checked as in a full check, without the gate of --range; default: HEAD")
 		fs.Bool("no-history", false, "skip commit messages and identities")
+		fs.Bool("own-line", false, "check the history of SE's own line only, as `se hygiene` does: every commit reachable from HEAD whose tree carries this check")
 		fs.String("push", "", "gate the commits a push of --rev to --branch brings, BEFORE its old tip (empty or all zeros where unknown)")
 		fs.Bool("digests", false, "print the digest of every public-label hit in a tracked file, for a '"+digestForm+"' entry in "+AllowFile)
 		fs.String("remote", "", "the remote a push goes to: the local list's 'remote:NAME <regex>' lines apply too, and without --range or --push the gate is the commits of --rev that remote does not hold yet")
@@ -50,7 +51,7 @@ var Verb = cli.Verb{
 		}
 		o := &Options{Repo: c.String("repo"), SE: c.String("se"), Staged: c.Bool("staged"), Rev: c.String("rev"),
 			MessageFile: c.String("message-file"), Built: c.String("built"), Range: c.String("range"),
-			History: c.String("history"), NoHistory: c.Bool("no-history"), Push: c.String("push"),
+			History: c.String("history"), NoHistory: c.Bool("no-history"), OwnLine: c.Bool("own-line"), Push: c.String("push"),
 			Digests: c.Bool("digests"), Remote: c.String("remote"), Branch: c.String("branch"),
 			DefaultBranch: c.String("default-branch")}
 		c.Flags.Visit(func(f *flag.Flag) { o.HasPush = o.HasPush || f.Name == "push" })
@@ -64,8 +65,8 @@ var Verb = cli.Verb{
 			fmt.Fprintln(c.Stdout, "public-check: error (se commit unknown): --staged, --rev, --message-file and --built exclude each other")
 			return 2
 		}
-		if o.History != "" && o.NoHistory {
-			fmt.Fprintln(c.Stdout, "public-check: error (se commit unknown): --history and --no-history exclude each other")
+		if (o.History != "" && o.NoHistory) || (o.OwnLine && (o.History != "" || o.NoHistory)) {
+			fmt.Fprintln(c.Stdout, "public-check: error (se commit unknown): --history, --no-history and --own-line exclude each other")
 			return 2
 		}
 		return Main(o, c.Stdout)

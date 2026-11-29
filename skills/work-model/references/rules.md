@@ -5,7 +5,7 @@ Reader: whoever designs, reviews or judges a change to se or a project that uses
 place that cites a rule.
 
 Every rule lives here once, cited by its id. Other places name the id and link here; they never
-restate the rule. `uv run python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
+restate the rule. `uv run --no-project python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
 
 ## Ids
 
@@ -69,7 +69,7 @@ needs it, and agents keep only judgment.
   - se: the work model's [Mechanical first](../SKILL.md#rules-for-all-roles), the commands of
     [`<se>/scripts/work_tickets.py`](../../../scripts/work_tickets.py) with their tests.
   - se, ad hoc: an ad hoc solution stays untracked — a script, or a component
-    [`se component add`](../../../scripts/se_component.py) scaffolds under `.se/components/`,
+    [`se component add`](../../../docs/applications.md#ad-hoc-components) scaffolds under `.se/components/`,
     whose uses kern counts so [`retro.py collect`](../../../scripts/retro.py) names what to
     promote to a tracked `components/` (`docs/go-core.md` weighs Python against a port to Go).
   - Go line (frozen): the retro counted `by-hand` answers and the scripts in the Go line's
@@ -90,8 +90,8 @@ or is generated from it.
     [`<se>/scripts/se_plugin.py`](../../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
     `tests/test_se_plugin.py` checks they match.
-  - se: [`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py)'s check `spot` refuses a
-    second computation of a known fact (`KNOWN_FACTS`, each with its owner function).
+  - se: `se hygiene`'s check `spot` (`<se>/components/checks`) refuses a
+    second computation of a known fact (`KnownFacts`, each with its owner function).
   - se: a newly declared fact warns first, while its second computations move to its owner;
     otherwise by judgment in review, which declares each fact it finds computed twice.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
@@ -229,10 +229,10 @@ door, and a run reads its inputs once, computes, then writes its outputs.
   times; one call per item where one batched read would do.
 - **Implementations:**
   - se: git only through [`<se>/scripts/git_door.py`](../../../scripts/git_door.py), which
-    [`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py) checks in CI's `check` job, with no
+    `se hygiene` (`<se>/components/checks`) checks in CI's `check` job, with no
     other git subprocess allowed.
     - Every door declares its block list in `<se>/scripts/doors/`, and
-      [`<se>/scripts/door_report.py`](../../../scripts/door_report.py) refuses each reach
+      `se doors` (`<se>/components/checks/doors.go`) refuses each reach
       outside one at its door's level in the `check` job and the commit hook.
     - A door is at `warn` from the day it is declared while its reaches move, then at `error`;
       there is no baseline.
@@ -257,7 +257,7 @@ once, while a shorter copy is better than a little dependency.
 - **Prevents:** duplicated and near-duplicated code; an abstraction with one real user.
 - **Implementations:**
   - se: [`<se>/scripts/overhaul.py check`](../../../scripts/overhaul.py) refuses a block of six
-    lines or more written twice in SE's scripts, in the commit hook and `<se>/scripts/hygiene.py`'s
+    lines or more written twice in SE's scripts, in the commit hook and `se hygiene`'s
     check `code`; the reviewer judges a near-duplicate for its change; an overhaul reads the helpers to
     make and the near-duplicate functions `overhaul.py facts` lists.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
@@ -288,7 +288,7 @@ changes state, not both.
   - se: by judgment, the reviewer for its change; an overhaul reads the longest functions, files
     and parameter lists [`<se>/scripts/overhaul.py facts`](../../../scripts/overhaul.py) lists,
     and asks of each file over 1,000 lines which jobs it does.
-  - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `hygiene.py`'s check
+  - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `se hygiene`'s check
     `long-files` refuses one without a reason ([AGENTS.md "Tests"](../../../AGENTS.md#tests)).
   - Go line (frozen): `se overhaul read` listed the longest functions and files.
 - **Related:** des-008, des-014
@@ -397,7 +397,7 @@ another place holds.
   - se: "No backwards compatibility unless asked" ([`AGENTS.md`](../../../AGENTS.md));
     [`<se>/scripts/overhaul.py check`](../../../scripts/overhaul.py) refuses a definition in
     SE's scripts that nothing reaches, not even a test, in the commit hook and
-    `<se>/scripts/hygiene.py`;
+    `se hygiene`;
     otherwise by judgment, from what `overhaul.py facts` finds only tests reach.
   - Go line (frozen): the battery's `deadcode -test`; `se overhaul read`'s pruning facts.
 - **Related:** des-006, gen-002
@@ -594,9 +594,9 @@ read from its source wherever a test or a check needs it, never written down as 
 - **Without it:** every addition fails a test that only counted, and another round fixes a number.
 - **Prevents:** a test pinned to a registry's current size; a count that drifts from its source.
 - **Implementations:**
-  - se: [`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py)'s check `fixed-count` refuses
+  - se: `se hygiene`'s check `fixed-count` (`<se>/components/checks`) refuses
     a comparison of a registry's length (`len(<UPPER_CASE constant>)`) with a whole-number literal
-    in scripts and tests; its checks are one registry, `CHECKS`, that its tests count.
+    in scripts and tests; its checks are one registry, `Checks`, that its tests count.
   - A count written in prose or in a string: by judgment.
 - **Related:** gen-002, tst-004
 
@@ -620,6 +620,29 @@ goes into version control or a check, except the record of the last suite run.
     whose lock `suite` and `integrate` hold for their whole run, so neither changes the tree the
     other reads; a test writes into its own temporary folder.
 - **Related:** tst-002, tst-004
+
+### tst-007 No grandfathering
+
+A new rule fires from the day it lands: as a warning while one agent fixes every existing
+violation, then as an error, with no baseline, no allow list of old cases and no shrink-only
+ratchet.
+
+- **Why:** a baseline keeps the old cases forever and teaches that a rule binds only new code;
+  a warning that ends in an error fixes the class, and once none is left there is nothing to
+  keep.
+- **Without it:** every rule carries a list of the cases it does not apply to, and a warning
+  level stays after its last case, so the next violation lands as a warning too.
+- **Prevents:** old violations kept by a baseline; a check left at its warning level after its
+  cases are fixed.
+- **Implementations:**
+  - se: [`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py) refuses a check of its own
+    left at "warn" with no finding, and a fact left at "warn" with no second computation, naming
+    the step to "error" (`warn_left_behind`).
+  - se: `<se>/scripts/door_report.py` refuses a door's `baseline` key and a door at warn with no
+    reach left; `<se>/scripts/rule_of_five.py` refuses a warn level with no crowded surface left.
+  - se: the spawn guard, `<se>/scripts/spawn_guard.py`, fails a complete run at warn with no
+    refused start left.
+- **Related:** tst-004, gen-003
 
 ## doc: documentation and surfaces
 
@@ -722,7 +745,7 @@ visible folders.
 - **Prevents:** a surface cluttered with tooling; a cluttered root that only grows.
 - **Implementations:**
   - se: [`<se>/scripts/rule_of_five.py`](../../../scripts/rule_of_five.py), run at commit
-    (`se.toml` `[commit_checks]`) and by `hygiene.py` (its check `rule-of-five`), at the level
+    (`se.toml` `[commit_checks]`) and by `se hygiene` (its check `rule-of-five`), at the level
     `se.toml` `[rule_of_five]` sets ([Rule of five](../../../docs/settings.md#rule-of-five)),
     with no baseline.
   - Go line (frozen): the battery's `rule-of-five` rule, configured in
@@ -741,7 +764,7 @@ moment is a reference file one level below it, read when the role reaches that m
 - **Prevents:** a skill too long to read in one answer; references nested so deep that a role never
   reaches them.
 - **Implementations:**
-  - se: `hygiene.py`'s check `skill-lines` ([`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py)),
+  - se: `se hygiene`'s check `skill-lines` (`<se>/components/checks`),
     with no baseline; the work model's core and its reference files
     ([Work model](../SKILL.md#work-model)).
 - **Related:** doc-006, des-015
@@ -879,7 +902,7 @@ written.
 - **Implementations:**
   - se: the owner's rule as landed, [Neutral by construction](other-repositories.md#neutral-by-construction),
     its workflows, [Neutral workflows](other-repositories.md#neutral-workflows), and a checkout with more
-    than one remote, [More than one remote](other-repositories.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
+    than one remote, [More than one remote](other-repositories.md#more-than-one-remote); `se hygiene`'s
     check `neutral-home` ([Neutral home](../../../AGENTS.md#neutral-home)).
 - **Related:** pub-001, pub-005, gen-001
 
@@ -931,6 +954,48 @@ worker.
   - se: the integrator resolves any other small conflict by hand, by judgment
     ([the integrator's procedure](../../../agents/integrator.md)).
 - **Related:** wrk-005, gen-002
+
+### wrk-012 Fix small things where you find them
+
+Any role that finds a small, obvious, uncontroversial fix (a doc or guidance line, a link, a
+config key, a typo, a stale generated file) makes it on the branch it is already working on and
+names it in its report, filing no issue and escalating nothing for it.
+
+- **Why:** a small fix costs a whole issue, a worker and a landing when it travels the normal way,
+  and waits days; made where it is found, it costs minutes.
+- **Without it:** obvious fixes pile up as issues and escalations, and stale lines stay until a
+  worker is started for each.
+- **Prevents:** an issue and a worker spent on a one-line fix; a known stale line left standing.
+- **Implementations:**
+  - se: the worker's box allows it and its field report's Learnings names it
+    ([worker](../../../agents/worker.md)); the integrator's landing carries one
+    ([integrator](../../../agents/integrator.md)); SE sends an uncontroversial process improvement
+    as an addition to a running worker's work issue, and a controversial one to the person's
+    decision deck ([SE](../../../agents/se.md)). By judgment.
+  - A large, risky or decision-bearing fix, or one in another repository, goes the normal way. A
+    small fix needs no issue at all, which [wrk-007](#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)
+    leaves untouched: a finding that is work still goes to SE.
+- **Related:** wrk-007, wrk-013, dec-011
+
+### wrk-013 Every mistake becomes a learning
+
+Before a role ends its run, everything that went wrong in it that teaches something becomes a
+learning in the repository it works in: a rule or a guidance note of at most three sentences,
+right against wrong.
+
+- **Why:** a mistake reported and left for a retro repeats in the runs that start before the
+  retro; turned into a learning while the run knows it, it is gone from the next.
+- **Without it:** one run needs three deliveries for what an earlier run's learning would have
+  prevented.
+- **Prevents:** the same mistake in consecutive runs; a lesson that lives only in a field report.
+- **Implementations:**
+  - se: the worker's step "Learn from the run" before delivery, and the field report's
+    Learnings section ([worker](../../../agents/worker.md),
+    [the pull request template](../../../.github/pull_request_template.md)); the integrator and
+    SE do the same for their side ([integrator](../../../agents/integrator.md),
+    [SE](../../../agents/se.md)). A learning for another repository goes under "Tickets for other
+    repositories". By judgment.
+- **Related:** wrk-010, wrk-012, gen-004
 
 ## dec: decisions
 

@@ -34,7 +34,7 @@ def allows(rules: list[str], command: str) -> bool:
 
 
 def test_each_rule_alone_allows_the_cloud_release() -> None:
-    cloud = "uv run python /root/.claude/skills/se/scripts/work_tickets.py release --worktree /home/user/obs"
+    cloud = "uv run --no-project python /root/.claude/skills/se/scripts/work_tickets.py release --worktree /home/user/obs"
     for rule in claude_settings.ALLOW:
         assert allows([rule], cloud), rule
         assert not allows([rule], cloud.replace(" release ", " integrate ")), rule
@@ -46,9 +46,9 @@ def test_rules_prints_the_rules_for_an_integrator_session(capsys) -> None:
 
 
 RELEASES = [
-    "uv run python /root/.claude/skills/se/scripts/work_tickets.py release --worktree /home/user/obs",
-    "uv run python ~/.claude/skills/se/scripts/work_tickets.py release --worktree . --read-back v10.4.0",
-    "uv run python .se/modules/se/scripts/work_tickets.py release --worktree /work/obs --repo alice/obs",
+    "uv run --no-project python /root/.claude/skills/se/scripts/work_tickets.py release --worktree /home/user/obs",
+    "uv run --no-project python ~/.claude/skills/se/scripts/work_tickets.py release --worktree . --read-back v10.4.0",
+    "uv run --no-project python .se/modules/se/scripts/work_tickets.py release --worktree /work/obs --repo alice/obs",
     "uv run python scripts/work_tickets.py release --worktree /home/user/SE",
 ]
 OTHERS = [

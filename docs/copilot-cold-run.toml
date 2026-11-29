@@ -1,7 +1,7 @@
 # The cold run's record: one entry per step of the Monday checklist in docs/copilot.md, filled
 # during the first Copilot run and pasted whole as the one comment on the person-step issue.
 # Name no person, machine, account or private repository in it: it is pasted where anyone reads.
-# Read it with: uv run python scripts/cold_run.py report docs/copilot-cold-run.toml
+# Read it by hand: each step's result, minutes and what was needed beyond it.
 
 [run]
 host = ""      # the Copilot host and its version, e.g. "Copilot CLI 1.0.112" or "VS Code 1.106"
@@ -86,7 +86,7 @@ tools = """
 manifest = ""
 
 [proof]
-# The last step: `uv run python <se>/scripts/se_doctor.py --probe --write` writes the doctor's
+# The last step: `uv run --no-project python <se>/scripts/se_doctor.py --probe --write` writes the doctor's
 # report to .se/doctor.txt; keep that report beside this record and name it here. The step
 # changes nothing on the machine: the doctor only reads, and --write writes no file but its report.
 doctor = ""

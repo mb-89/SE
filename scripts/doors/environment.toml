@@ -1,5 +1,5 @@
 # The environment: the process's variables, read or written. It has no door's code yet, so `files`
-# is empty and every reach counts. Read by scripts/door_report.py, whose docstring owns the keys. At
+# is empty and every reach counts. Read by `se doors` (components/checks/doors.go), whose documentation owns the keys. At
 # warn while the scripts that read variables themselves move behind one door.
 door = "environment"
 level = "warn"

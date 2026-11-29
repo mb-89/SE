@@ -40,7 +40,7 @@ parameter lists, the files untouched longest, each script command that no author
 what is slow: each recorded run over a time budget (the metrics lines, docs/running.md
 "Metrics") and the slowest test files (tests/file-seconds.json); no time budget refuses work, the
 overhaul collects the slow and turns the slowest into work (rule tst-003). Then every file over
-hygiene.py's LONG_LINES with its stated reason and its lines per job (`file_jobs`), and the
+the long-files bound (`se long-files`) with its stated reason and its lines per job (`file_jobs`), and the
 scrutiny facts of `scripts/overhaul_scrutiny.py`: the doors with their reaches outside and the
 tests' spawn marks by kind; each question of `templates/overhaul-questions.md` names the facts it
 is answered from, or why judgment alone answers it (its QUESTION_FACTS), and `facts` fails where
@@ -152,10 +152,12 @@ class Checkout:
     # SE's templates by path, whose `<script>:<name>` a script beside templates.py resolves.
     templates: dict[str, str] = field(default_factory=dict)
     levels: dict[str, str] = field(default_factory=lambda: dict(REPEAT_LEVELS))
-    # The files over hygiene.py's LONG_LINES by path, with their text and se.toml's reasons; each
+    # The files over the long-files bound (`long_limit`, `se long-files`) by path, with their text
+    # and se.toml's reasons; each
     # script's commands by component (components/*/component.toml); the doors with their reaches
     # outside.
     long: dict[str, str] = field(default_factory=dict)
+    long_limit: int = 0
     reasons: dict[str, str] = field(default_factory=dict)
     components: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     doors: list[dict] = field(default_factory=list)
@@ -191,10 +193,11 @@ class Facts:
     slow: list[str] = field(default_factory=list)
     # Tests that repeat another's lines (`repeats`); None where no measurement is kept.
     repeats: dict | None = None
-    # Every file over hygiene.py's LONG_LINES (`file_jobs`), the doors (`door_rows`), the spawn
+    # Every file over the long-files bound, `long_limit` (`file_jobs`), the doors (`door_rows`), the spawn
     # marks by kind, and the lines BROAD tests or more run by file (`broad_lines`; None where no
     # measurement is kept).
     long_file_jobs: list[dict] = field(default_factory=list)
+    long_limit: int = 0
     doors: list[dict] = field(default_factory=list)
     spawn_marks: list[dict] = field(default_factory=list)
     broad_lines: list[dict] | None = None
@@ -253,12 +256,8 @@ def read(root: Path, history: bool = True) -> Checkout:
         return (root / path).read_text(encoding="utf-8", errors="replace")
 
     present = [path for path in tracked if (root / path).is_file()]
-    hygiene = sibling("hygiene")
-    try:
-        long = hygiene.long_files(root) if history else {}
-        reasons = hygiene.long_reasons(root) if history else {}
-    except hygiene.HygieneError as error:
-        raise ValueError(str(error)) from error
+    limit, long_files = scrutiny.long_files(root) if history else (0, {})
+    reasons = {path: str(entry.get("reason", "")) for path, entry in long_files.items()}
     seconds = json.loads(text(FILE_SECONDS)) if FILE_SECONDS in present else {}
     return Checkout(
         scripts={path: text(path) for path in present
@@ -275,7 +274,8 @@ def read(root: Path, history: bool = True) -> Checkout:
         coverage=measurement(root / COVERAGE_DIR) if history else None,
         levels=repeat_levels(root) if history else dict(REPEAT_LEVELS),
         templates={path: text(path) for path in present if path.startswith(TEMPLATES)},
-        long={path: text(path) for path in long},
+        long={path: text(path) for path in long_files},
+        long_limit=limit,
         reasons=reasons,
         components=scrutiny.components_of(root) if history else {},
         doors=scrutiny.door_rows(root) if history else [],
@@ -893,10 +893,9 @@ def script_jobs(path: str, tree: ast.Module, components: dict[str, list[str]]) -
 
 
 def file_jobs(checkout: Checkout, trees: dict[str, ast.Module]) -> list[dict]:
-    """Every file over hygiene.py's LONG_LINES, the longest first, with its line count, the reason
-    se.toml `[long_files]` states, its commands by component and its lines per job: a script's by
-    what its commands reach, a Markdown file's by section."""
-    long_reason = sibling("hygiene").long_reason
+    """Every file over the long-files bound (`se long-files`), the longest first, with its line
+    count, the reason se.toml `[long_files]` states, its commands by component and its lines per
+    job: a script's by what its commands reach, a Markdown file's by section."""
     rows = []
     for path, text in checkout.long.items():
         components = checkout.components.get(path, {})
@@ -906,7 +905,7 @@ def file_jobs(checkout: Checkout, trees: dict[str, ast.Module]) -> list[dict]:
             jobs = scrutiny.markdown_jobs(text, TOP)
         else:
             jobs = []
-        rows.append({"at": path, "lines": len(text.splitlines()), "reason": long_reason(path, checkout.reasons),
+        rows.append({"at": path, "lines": len(text.splitlines()), "reason": checkout.reasons.get(path, ""),
                      "components": components, "jobs": jobs})
     return sorted(rows, key=lambda row: (-row["lines"], row["at"]))
 
@@ -943,6 +942,7 @@ def find(checkout: Checkout) -> Facts:
         repeats=(None if checkout.coverage is None else
                  {**repeats(checkout.coverage, marked_distinct(checkout.tests)), "levels": checkout.levels}),
         long_file_jobs=file_jobs(checkout, trees),
+        long_limit=checkout.long_limit,
         doors=checkout.doors,
         spawn_marks=scrutiny.spawn_marks(checkout.tests),
         broad_lines=(None if checkout.coverage is None else
@@ -1018,7 +1018,7 @@ def render(facts: Facts, questions: list[tuple[str, str]] | None = None) -> str:
     out.extend(repeat_sections(facts.repeats))
     out.extend(scrutiny.sections(
         facts.long_file_jobs, facts.doors, facts.spawn_marks, facts.broad_lines,
-        sibling("hygiene").LONG_LINES, NOT_MEASURED))
+        facts.long_limit, NOT_MEASURED))
     if questions:
         section("The questions and the facts behind them",
                 [f"{heading} {scrutiny.facts_behind(name)}" for name, heading in questions])
@@ -1101,8 +1101,8 @@ def template_body(template: Path = TEMPLATE) -> tuple[str, str]:
 
 
 def file_run(root: Path, repo: str | None, template: Path, label: str, scope: str = "") -> str:
-    """File a run (an overhaul, a retro) from its issue template through `work_tickets.py file`'s
-    filing path, once, labelled `label` and not ready, as its own agent runs it, not a worker
+    """File a run (an overhaul, a retro) from its issue template through `se issues file`'s filing
+    path (components/delegation), once, labelled `label` and not ready, as its own agent runs it, not a worker
     (docs/fleet.md "Retro due"); its title the template's with today's date (and `scope`). The filing
     check does not hold it back: it is what that check files first. Returns file's line."""
     work_tickets = sibling("work_tickets")
@@ -1111,8 +1111,7 @@ def file_run(root: Path, repo: str | None, template: Path, label: str, scope: st
     with work_tickets.tempfile.TemporaryDirectory() as directory:
         file = Path(directory) / "run.md"
         file.write_text(body, encoding="utf-8", newline="\n")
-        return work_tickets.file_work_issue(root, title, file, [], repo, (label,), gate=False,
-                                            ready=False)
+        return work_tickets.file_run_issue(root, title, file, repo, label)
 
 
 def file_new(root: Path, repo: str | None) -> str:
@@ -1890,7 +1889,7 @@ def make_parser() -> argparse.ArgumentParser:
     facts_command.set_defaults(run=run_facts)
     check_command = commands.add_parser(
         "check", help="refuse a duplicate block or dead code in a checkout's scripts",
-        description="Check the checkout's scripts/ as the commit hook and hygiene.py do: each block "
+        description="Check the checkout's scripts/ as the commit hook and `se hygiene` do: each block "
                     f"of {WINDOW} lines or more written twice (duplicate_blocks; imports and the "
                     "script entry aside) and each definition nothing reaches, not even a test "
                     "(dead_code), as facts lists them. Each class fails the check at its level "

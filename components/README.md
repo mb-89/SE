@@ -6,7 +6,8 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
   tickets, issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, SE's Go module
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, and the
+  issues group's commands (delegation, [The issues group in Go](#the-issues-group-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
   Beside them the binary carries kern's GitHub component and kern's clock, whose `clock/second`
@@ -62,7 +63,7 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 
 - **The rule.** hygiene's check `ports` refuses a Go package `ports.toml` does not declare, and
   its check `originals` names each original still standing, a warning until the last one goes
-  (`scripts/hygiene.py` `ORIGINALS_LEVEL`).
+  (`checks/hygiene.go` `OriginalsLevel`).
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template <verb>` ([The template engine in Go](#the-template-engine-in-go)) and
@@ -78,6 +79,29 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
   `tests/fake_processes.py` `queue_status`, and `init` with its `queue_init`, and the queue's Go
   tests own what each command does, its answers held to the Python original's
   (`queue/testdata/python-answers.json`).
+
+## The issues group in Go
+
+`delegation/` is SE's issues group in Go, `se issues <command>`: intake, refresh, comments-read,
+body-read, escalate, mark, file, file-drafts, route, backlog file and list, block, stamp, unhold
+and paused, a package the binary's verb calls, not a component on the bus. `work_tickets.py`
+keeps each command as a route to the verb (`issues_command`), so every prose caller's words still
+answer; `overhaul.py` and `retro.py` file their runs through `se issues file --no-gate
+--not-ready`.
+
+- **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
+  calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
+  alike and nothing reaches GraphQL. Without gh a command reads the files the session's GitHub
+  tools' answers were saved to and prints its writes as a plan (`plan.go`).
+- **What Go still asks Python.** The template gate (a filing's body and check, the template parts
+  of stamp and unhold, a routed body from fields) and the filing check and a finding's outcome,
+  whose owners' Go ports are the template engine's cut-over and retro.py's: `work_tickets.py
+  filing-gate <step>`, its request's JSON on stdin (`gate.go`).
+- **In tests.** `testdata/python-answers/` holds what the Python original printed, wrote and
+  asked GitHub and the gate, step by step on fixture checkouts, recorded once before it went;
+  `answers_python_test.go` holds every Go command to it word for word, and `difflib_test.go` the
+  port of Python's difflib that refresh's diff stands on. A Python test that stands on intake's
+  records answers `se issues intake`, `comments-read` and `body-read` with `tests/fake_processes.py`.
 
 ## The start in Go
 
@@ -193,7 +217,22 @@ Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and t
 fleet finds every kind on it, and the greeting, `retro.py due` and `retro.py collect` give the same
 count from the same start, Python asking the trigger through its real door. The fleet's recording
 (`fleet/testdata/answers.json`) holds the answers SE's Python tests stand on to the component
-([The ports](#the-ports)). `cmd/se` starts the real core
+([The ports](#the-ports)).
+
+The names SE's components share are held to their writers (the Expectations section of kern's
+docs/tests.md):
+
+- **What a reader states.** Each SE component the wiring has read a name or ask a verb of another
+  instance keeps `expect.toml` beside it, stating what it relies on; a writer's file claims the
+  names it writes. A Go reader's own test is answered from its file (`kerntest.Expecting`), the
+  templates group's by kern's Python fake.
+- **The check.** `cmd/se/shared_test.go` runs `kerntest.CheckShared` over the root `wiring.toml`
+  and every component it names, the readers and the shared names derived from them; kern's GitHub
+  module (kern's `githubtest`) and SE's origin and template modules meet each expectation under
+  its given. A name only a kern component reads is kern's own file's to state, and the check
+  fails once kern states it, so its filter goes.
+
+`cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`

@@ -18,7 +18,7 @@ import se_script
 _load = se_script.loader(__file__)
 #: Each option as `se public-check` takes it: valued, then on or off.
 VALUED = ("rev", "message_file", "built", "range", "history", "push", "remote", "branch", "default_branch")
-FLAGS = ("staged", "no_history", "digests")
+FLAGS = ("staged", "no_history", "own_line", "digests")
 
 
 def build_parser():
@@ -35,6 +35,7 @@ def build_parser():
     parser.add_argument("--default-branch", help="Deprecated: se public-check --default-branch")
     parser.add_argument("--staged", action="store_true", help="Deprecated: se public-check --staged")
     parser.add_argument("--no-history", action="store_true", help="Deprecated: se public-check --no-history")
+    parser.add_argument("--own-line", action="store_true", help="Deprecated: se public-check --own-line")
     parser.add_argument("--digests", action="store_true", help="Deprecated: se public-check --digests")
     return parser
 

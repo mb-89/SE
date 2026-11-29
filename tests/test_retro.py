@@ -22,7 +22,6 @@ import issue_kinds
 import retro_deck
 import template_door
 import templates
-import se_component
 import se_usage
 import work_tickets
 import git_door
@@ -669,6 +668,17 @@ def test_the_draft_ends_in_the_block_that_parses_back(checkout):
     assert block["version"] == retro.BLOCK_VERSION and block["sizes"]["landed"] == 2
     assert {check["name"]: check["kept"] for check in block["rule_checks"]} == {
         "work-issue": False, "check": False, "outside-pr": False, "field-report": False}
+
+
+def test_an_expectation_found_mid_work_is_counted_as_a_planning_miss():
+    """Requirement 6 of the expectations work: a "Not delivered" item that opens with
+    `Expectation:` is a need found mid-work from another module, counted as a planning miss."""
+    entries = [(11, "Expectation: numbers of counter, to total the tally"), (12, "The live run"),
+               (13, "Expectation: issue-close of github")]
+    assert retro.expectation_miss_lines(entries) == [
+        "", "Expectations found mid-work, each a planning miss: 2 (#11, #13); its design named no "
+        "interface the work needed (work model \"Expectations between modules\")."]
+    assert retro.expectation_miss_lines(entries[1:2]) == []
 
 
 def run_line(start: str, wall: float, issue: int) -> dict:
@@ -2213,8 +2223,9 @@ def test_an_ad_hoc_component_used_in_enough_sessions_is_a_promotion_candidate(ch
     """The acceptance (issue #990): an ad hoc component scaffolded by `se component add`, used in
     PROMOTE_SESSIONS sessions in the window, is listed by retro.py collect as a candidate; one used
     in fewer is not."""
-    se_component.add(checkout, "probe")
-    se_component.add(checkout, "once")
+    for name in ("probe", "once"):  # as se component add scaffolds them
+        template_door.scaffold("python-component", f".se/components/{name}", f"An ad hoc component: say what {name} does.",
+                               into=checkout, name=name, **template_door.OWN)
     for session in range(se_usage.PROMOTE_SESSIONS):
         se_usage.record(checkout, "probe", session=f"s{session}", at="2026-11-05T00:00:00Z")
     se_usage.record(checkout, "once", session="s0", at="2026-11-05T00:00:00Z")
@@ -2342,7 +2353,7 @@ def test_collect_reads_the_window_s_transcripts_from_the_session_store_and_count
                                                               str(checkout.resolve()))
     store.mkdir(parents=True)
     transcript(store / "a.jsonl",
-               shell("uv run python /x/se/scripts/work_tickets.py sync --worktree .",
+               shell("uv run --no-project python /x/se/scripts/work_tickets.py sync --worktree .",
                      "2026-11-02T09:00:00Z"),
                shell("cd w && uv run python scripts/work_tickets.py sync && "
                      "uv run python scripts/retro.py collect 30", "2026-11-02T09:05:00Z"),

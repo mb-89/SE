@@ -41,7 +41,7 @@
     "rules",
 ]
 "cold_run.py" = [
-    "report",
+    "report (deprecated)",
 ]
 "commit_checks.py" = [
     "--repo",
@@ -81,9 +81,9 @@
     "look",
 ]
 "door_report.py" = [
-    "--doors",
-    "--list",
-    "--root",
+    "--doors (deprecated)",
+    "--list (deprecated)",
+    "--root (deprecated)",
 ]
 "enums.py" = [
     "--root",
@@ -113,7 +113,7 @@
     "--timeout",
 ]
 "hygiene.py" = [
-    "--repo",
+    "--repo (deprecated)",
 ]
 "input_log.py" = [
     "--adapter",
@@ -150,6 +150,7 @@
     "--history (deprecated)",
     "--message-file (deprecated)",
     "--no-history (deprecated)",
+    "--own-line (deprecated)",
     "--push (deprecated)",
     "--range (deprecated)",
     "--remote (deprecated)",
@@ -157,12 +158,20 @@
     "--rev (deprecated)",
     "--staged (deprecated)",
 ]
+"python_syntax.py" = [
+    "--root",
+]
 "readme.py" = [
     "--branch",
     "--root",
     "--url",
     "check",
     "showcase",
+]
+"references.py" = [
+    "--root",
+    "check",
+    "sections",
 ]
 "research_report.py" = [
     "--destination",
@@ -216,10 +225,10 @@
 ]
 "se.py" = [
     "--path",
-    "--root",
-    "add",
+    "--root (deprecated)",
+    "add (deprecated)",
     "app",
-    "component",
+    "component (deprecated)",
     "new",
 ]
 "se_bootstrap.py" = [
@@ -364,8 +373,8 @@
     "write",
 ]
 "session_cost.py" = [
-    "--json",
-    "--prices",
+    "--json (deprecated)",
+    "--prices (deprecated)",
 ]
 "template_import.py" = [
     "--templates",

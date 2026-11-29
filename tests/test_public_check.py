@@ -7,7 +7,7 @@ its own process, behind a state file (`shared_fake_git`) for one whose setup scr
 as child processes, and for one whose commits and pushes run se's hooks, which only that fake runs
 (in this process, through the process door's fake, tests/fake_processes.py); the fake holds an se
 checkout at this one's root at SE_HEAD, so a verdict names that commit. SE's own checkout is
-checked by scripts/hygiene.py, a step of CI's `check` job."""
+checked by `se hygiene` (its check `public`, the component's own line), a step of CI's `check` job."""
 
 from __future__ import annotations
 
@@ -29,7 +29,6 @@ import pytest
 import fake_git
 import git_door
 import fake_processes as fake_processes_module
-import hygiene
 import shell_door
 import verdicts
 from child_environment import environment
@@ -554,54 +553,6 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
                      "--se --rev --remote --range --not --remotes=origin"], runs(home)
 
 
-# SE's own line of history, which scripts/hygiene.py's public check covers.
-
-def foreign_line(repo: Path) -> str:
-    """A line without the public check below SE's, as the Go line is; returns its tip."""
-    commit(repo, {"main.go": "package main\n"}, "Old line")
-    return head(repo)
-
-
-@pytest.mark.parametrize("marker", hygiene.SE_LINE_MARKERS)
-def test_se_line_leaves_a_foreign_line_below_it_alone(repo: Path, marker: str) -> None:
-    base = foreign_line(repo)
-    commit(repo, {marker: "# check\n"}, "Switch to se")
-    commit(repo, {"README.md": "clean\n"}, "Add readme")
-    assert hygiene.se_line(repo) == f"HEAD --not {base}"
-    assert len(git(repo, "rev-list", "HEAD", "--not", base).stdout.split()) == 2
-
-
-def test_se_line_reads_either_marker_as_the_same_line(repo: Path) -> None:
-    """The line runs on across the check's move to Go: the Python original's file, then the Go
-    check's public list."""
-    base = foreign_line(repo)
-    first, second = hygiene.SE_LINE_MARKERS
-    commit(repo, {first: "# check\n"}, "Switch to se")
-    git(repo, "rm", "-q", first)
-    commit(repo, {second: "# terms\n"}, "Port the check to Go")
-    assert hygiene.se_line(repo) == f"HEAD --not {base}"
-
-
-def test_se_line_includes_both_sides_of_a_merge_ref(repo: Path) -> None:
-    """GitHub's merge ref of a pull request into main: first parent the Go line's tip, second the
-    switch commits; both the merge and the switch commits are SE's line."""
-    base = foreign_line(repo)
-    commit(repo, {hygiene.SE_LINE_MARKERS[-1]: "# check\n"}, "Switch to se")
-    tip = head(repo)
-    git(repo, "checkout", "-q", "--detach", base)
-    git(repo, "merge", "-q", "--no-ff", "-m", "Merge", tip)
-    assert hygiene.se_line(repo) == f"HEAD --not {base}"
-
-
-def test_hygienes_public_check_runs_the_check_over_ses_own_line(repo: Path, checked: Path) -> None:
-    base = foreign_line(repo)
-    commit(repo, {hygiene.SE_LINE_MARKERS[-1]: "# check\n"}, "Switch to se")
-    assert hygiene.public_findings(repo) == []
-    assert runs(checked) == [f"--repo {repo} --se {SE_ROOT} --history HEAD --not {base}"]
-    refuse(checked, "commit 0123456789ab author: email-address")
-    assert "commit 0123456789ab author: email-address" in hygiene.public_findings(repo)
-
-
 CO_AUTHOR = "Co-Authored-By: Bot <bot" + AT + "example.com>"
 SESSION = "Claude-Session: https://session.example.com/s1"
 
@@ -690,8 +641,8 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]
     assert [" ".join(check["command"]) for check in checks.values()] == [
         "uv run python scripts/se_plugin.py check", "uv run python scripts/work_tickets.py docs --check",
-        "uv run python scripts/hygiene.py", "uv run python scripts/api_surface.py check", "go vet ./..."]
-    for command in ("se_plugin.py check", "docs --check", "hygiene.py", "go vet"):
+        "uv run python scripts/go_door.py hygiene --repo .", "uv run python scripts/api_surface.py check", "go vet ./..."]
+    for command in ("se_plugin.py check", "docs --check", "go_door.py hygiene", "go vet"):
         assert command not in workflow, f"{command} has one declaration, se.toml [tests.checks]"
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", workflow)[1]
     assert "pytest" not in check, "the suite runs through work_tickets.py suite, within its budget"

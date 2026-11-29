@@ -20,6 +20,7 @@ type Options struct {
 	Range         string
 	History       string
 	NoHistory     bool
+	OwnLine       bool // the history of SE's own line (OwnLine), as `se hygiene` checks SE's checkout
 	Push          string
 	HasPush       bool
 	Digests       bool
@@ -234,8 +235,13 @@ func Check(o *Options, out io.Writer) (*Report, error) {
 			report.Hits[i].Location = "commit " + commit[:min(12, len(commit))] + " " + report.Hits[i].Location
 		}
 	}
-	if o.Range != "" && o.History != "" {
+	if o.Range != "" && (o.History != "" || o.OwnLine) {
 		return nil, setup("--range and --history exclude each other: a gate or a full check")
+	}
+	if o.OwnLine {
+		if o.History, err = OwnLine(repo); err != nil {
+			return nil, err
+		}
 	}
 	revisions := o.Range
 	if revisions == "" {
@@ -346,6 +352,53 @@ func reportUnused(allow []*AllowEntry, full bool, off map[string]bool, report *R
 					"whether it is still used", AllowFile, entry.Line, entry.form(), LocalFile))
 		}
 	}
+}
+
+// LineMarkers is the files whose presence in a commit's tree marks SE's own line: the public
+// check's public list, and before its port to Go the Python check itself.
+var LineMarkers = []string{"components/public-check/terms.toml", "scripts/public_check.py"}
+
+// OwnLine is the history revisions of SE's own line: every commit reachable from HEAD whose tree
+// carries the public check (LineMarkers), stopping at the parents that do not.
+//
+// main keeps the old Go line below SE's switch commit, by the owner's decision. That line never
+// carried the public check, was published before it existed, and publishes an address this check
+// refuses; blessing it with an allow entry would bless a real address (pub-002). So SE's own check
+// covers SE's line only, and the CI gate on main checks every new commit. The rule is structural,
+// so it holds on GitHub's merge ref of a pull request into main and on main after a squash merge.
+func OwnLine(repo Repo) (string, error) {
+	commits, err := repo.Parents()
+	if err != nil {
+		return "", err
+	}
+	own := map[string]bool{}
+	for _, c := range commits {
+		for _, marker := range LineMarkers {
+			if repo.Holds(c[0], marker) {
+				own[c[0]] = true
+				break
+			}
+		}
+	}
+	tips := map[string]bool{}
+	for _, c := range commits {
+		if own[c[0]] {
+			for _, parent := range c[1:] {
+				if !own[parent] {
+					tips[parent] = true
+				}
+			}
+		}
+	}
+	if len(tips) == 0 {
+		return "HEAD", nil
+	}
+	var sorted []string
+	for tip := range tips {
+		sorted = append(sorted, tip)
+	}
+	sort.Strings(sorted)
+	return "HEAD --not " + strings.Join(sorted, " "), nil
 }
 
 // checkFetched refuses a range that reaches beyond a shallow clone's fetched history: a gate over

@@ -103,10 +103,17 @@ def checkout(tmp_path: Path, monkeypatch, request: pytest.FixtureRequest, fake_p
     return tmp_path / "main"
 
 
+def save_snapshot(root: Path, issue: dict) -> None:
+    """Record `issue` as intake's snapshot of the work issue (`se issues intake`, components/delegation)."""
+    work = root / ".se" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "issue.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def work_issue(root: Path, branch: str, *labels: str, repo: str = "git.example/o/origin") -> None:
     """Record the work issue titled `branch` in `root`, as intake does; by default it is for the
     repository origin names (origin.git), by its `repo:` label."""
-    work_tickets.save_snapshot(root, {
+    save_snapshot(root, {
         "repo": repo, "number": 7, "url": f"https://{repo}/issues/7", "title": branch,
         "body": "", "labels": [{"name": label} for label in (labels or ("repo:origin",))],
     })
@@ -754,7 +761,7 @@ def test_a_work_branch_is_published_where_its_work_issue_is_for(checkout, tmp_pa
         monkeypatch.setattr(work_tickets, "local_config_path", lambda: local)
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
     tip = accepted(checkout, name="fix.txt")
-    work_tickets.save_snapshot(checkout, {
+    save_snapshot(checkout, {
         "repo": repo, "number": 7, "title": WORK_BRANCH, "body": "",
         "labels": [{"name": label} for label in labels]})
 
