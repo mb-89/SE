@@ -486,6 +486,22 @@ On main, released as 17.0.0 at the next release.
   read a slow run from its `Slow, recorded:` line or its `::notice` annotation instead.
 - **Check:** `grep -rnE "exit code 3|== 3|-eq 3" .github` prints no line about the suite.
 
+### One review trigger, and the retro's hand-back names what it waits for
+
+- **Change:** SE's one review trigger, `components/review-due`, decides when a retro or an
+  overhaul is due; `retro.py due`, `retro.py collect`, `overhaul.py read` and the filing check ask
+  it through `scripts/review_door.py` (`se review-due`, else `go run` of its own command).
+  - Each kind counts from its own newest run's start, so an overhaul no longer resets the retro's
+    count, and `retro.py collect --retro <n>` starts where retro `<n>` started.
+  - A min gap holds a run back: `[retro]` and `[overhaul]` `budget`, 7 and 3 percent, together at
+    most 10, and `gap_from`.
+  - The hand-back message `run-closed` 1.1.0 adds the required `waiting`.
+- **Steps:** where the machine has neither an `se` binary with the verb `review-due` nor Go, install
+  Go or update the binary; a project whose `se.toml` sets `[retro]` or `[overhaul]` budgets keeps
+  them at 10 or less together. A retro agent's hand-back ends `; <what it waits for>`.
+- **Check:** `uv run python <se>/scripts/retro.py due --json --worktree .` prints both
+  countdowns, each with its `min_gap_days`.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
