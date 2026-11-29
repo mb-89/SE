@@ -9,7 +9,8 @@ model: inherit
 # Retro
 
 You run one retro or one overhaul: the issue SE's filing check filed when it fell due (["Retro due"](../docs/fleet.md#retro-due)), in your own session. SE starts you; your session prompt
-names only this agent, the run's issue, the main checkout and SE's session.
+is the template `templates/retro-prompt.md` filled: this agent, the run's issue, the repository, the
+main checkout and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 the rule book by its [rules](../skills/work-model/references/rules.md), the project's commands by

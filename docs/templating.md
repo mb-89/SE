@@ -24,47 +24,61 @@ both.
 | `templates/boot-report.md` | SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, and the one update command. |
 | `templates/claim-undone.md` | The answer to a Started comment whose claim was undone: that comment and the branch the next start takes. |
 | `templates/delivery-notice.md` | A worker's delivery: the pull request whose description is its field report, and its branch. |
-| `templates/escalation.md` | An escalation to SE: the escalated issue and its question in one line. |
+| `templates/escalation.md` | An escalation to SE: the escalated issue and its question, the options, the recommendation, and who decides: the person, whom SE brings it to, or SE. |
 | `templates/generated-marker.md` | A generated file's marker words. |
 | `templates/field-report.md` | A work pull request's description: the field report between its markers. |
 | `templates/finding-ref.md` | A finding's reference in a work issue: the run's kind and number and the finding's number in its report. |
 | `templates/go-module.md` | A Go module: its go.mod, its package with the entry Run, a test, and slots for its own content. |
 | `templates/handover.md` | Where the work stands for the next session on this machine: state, open work, branches, parked decisions, how to resume. |
 | `templates/housekeeping.md` | The owner's housekeeping pull request: no field report, only its release kind. |
+| `templates/integrator-prompt.md` | An integrator session's prompt: its agent file, the repository, the main checkout it owns, SE's session for escalations, and an optional scope. |
 | `templates/landing.md` | A landing pull request: it names the work issue, the work pull request and its report, and states its release kind. |
+| `templates/landing-report.md` | A landing's report to SE: the issue, the landing commit, the check, the suite, the release kind, the issue's state, the metrics line, what was started, and what is left for SE. |
 | `templates/limit-restart.md` | A restart after a usage limit: the worker session the integrator resumed. |
 | `templates/merge-message.md` | A merge into the integration branch: `Integrate <branch>` (a release's `Release v<version>`) and one Release-kind trailer. |
 | `templates/overhaul.md` | An overhaul's report: verdicts, both question blocks, the findings and the judged block the next one reads. |
 | `templates/overhaul-judgment.md` | An overhaul's judged block: a verdict on every rule, what it looked at, the findings and what went well, as JSON under its marker. |
 | `templates/overhaul-questions.md` | The questions an overhaul asks beside the standing questions, one section each. |
+| `templates/planned-split.md` | A planned split of a filed work issue: the pieces, each with its issue, its branch and what it takes, in the order they land. |
 | `templates/pugh.md` | A Pugh matrix in obs's `pugh` fence: weighted criteria and at least two options. |
 | `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
 | `templates/raid-entry.md` | One RAID entry: a risk, an assumption, an issue or a dependency, with its owner and status. |
 | `templates/raid-register.md` | A RAID register: its risks, assumptions, issues and dependencies, one raid-entry each. |
+| `templates/re-scope.md` | A re-scope of a work issue: what landed, what moved to which issue, and what is dropped and why. |
 | `templates/release-trailer.md` | An integration merge's release kind, its one trailer. |
+| `templates/reopen.md` | A reopened work issue: the one follow-up it is reopened for, and when it closes. |
 | `templates/requirement.md` | One requirement: one checkable statement, how it is checked and where it comes from. |
+| `templates/research-done.md` | A researcher's relay to SE: the question's topic, the report's link, and what SE brings to the person. |
+| `templates/research-report.md` | A research report: the question, the sources read, the findings, the recommendation as a decision note, and the drafted work issue where one follows. |
+| `templates/researcher-prompt.md` | A researcher session's prompt: its agent file, the one question, the repository, SE's session, and an optional scope. |
 | `templates/retro-judgment.md` | A retro's judged block: the findings, the classes and what went well, as JSON under its marker. |
 | `templates/retro-deck.md` | Every decision chapter is a decision note; a retro's deck ends with Anything else? and Nothing else as its single selectable default. |
 | `templates/retro-doc.md` | A retro report's link to its committed retro doc: the commit and the doc's path in the checkout. |
 | `templates/retro-due.md` | The retro and overhaul countdowns: per kind what it counted since where it starts, the days, and whether it is due or open. |
 | `templates/retro-part.md` | The label a part of a split retro report ends in: which part of how many, of which retro's report. |
+| `templates/retro-prompt.md` | A retro session's prompt, for a retro or an overhaul: its agent file, the run's issue, the repository, the main checkout, SE's session, and an optional scope. |
 | `templates/retro.md` | A retro's report and its draft: the five steps, the standing questions nested in step 3. |
 | `templates/review.md` | A cold review's one comment: what a person reads, then the JSON block the retro reads. |
 | `templates/review-declined.md` | A declined review's comment on the work issue: the pull request the review declined and its link. |
 | `templates/review-done.md` | A cold review's end: the reviewed pull request, the verdict and the review comment's link. |
+| `templates/reviewer-prompt.md` | A cold reviewer session's prompt: its agent file, the pull request, the repository, SE's session, and an optional scope. |
 | `templates/routed.md` | The routing block SE appends to an outside issue: where it came from and what it lacks. |
 | `templates/rules-page.md` | The page `docs/rules.md`. |
 | `templates/run-closed.md` | A retro's or an overhaul's hand-back: the run's kind and issue number and its report's link. |
+| `templates/scope-change.md` | A scope change of a filed work issue: the person's words with their date, the requirements added or replaced by number, and the acceptance added. |
+| `templates/scope-order.md` | SE's scope order to an integrator: the order, the issues added and removed, the file ownership, the person's words with their date, and how the person still reviews the change. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
 | `templates/started-comment.md` | A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from. |
+| `templates/stop-report.md` | A stop's report to SE: the issue, the step that stopped, the cause, what was undone, the next step and what is needed. |
 | `templates/sub-agents-page.md` | The page `docs/sub-agents.md`. |
 | `templates/terms.toml`, the term list and no template | Inside terms and the plain words to use instead. They only warn. |
 | `templates/ticket.md` | An issue the owner reads: what is, what is wrong, what should be, how, and how we know. |
 | `templates/work.md` | One package for one worker: the ticket's why, then numbered requirements and acceptance. |
 | `templates/work-file.md` | A work issue's body file, `.se/issues/<name>.md`. |
+| `templates/worker-prompt.md` | A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope. |
 
 Templates nest ([docs/templates.md "Nesting"](templates.md#nesting)):
 

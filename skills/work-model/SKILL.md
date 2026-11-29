@@ -22,8 +22,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
 
 - **Work issue (in)**: one GitHub issue per package from `work.md`, carrying only the task. Title
   = branch name, a name as [Issues](#issues) says, labelled as it says. Everything that
-  is the same for every package lives in the agent definitions and this skill, never in issues. A
-  session prompt names only the agent, the issue or authorized-fix request, and the worktree.
+  is the same for every package lives in the agent definitions and this skill, never in issues.
+  - A session prompt is its role's template filled (`templates/<role>-prompt.md`): the agent, the
+    issue or authorized-fix request, the repository, and the worktree or branch.
 - **Authorized fix (issue-free)**: only work explicitly authorized without filing an issue may use
   this path. Its field report says exactly `**Work issue:** none, authorized fix`.
   - The report remains the evidence record, is complete with `None` under "Not delivered", and the
@@ -135,6 +136,24 @@ If steering returns `cannotSteer`, resend the identical message with `queue`.
 After sending, verify once with `get_session_context` that the message is not pending.
 Pending means delivery is unconfirmed: report that blocker, rather than claiming receipt or
 polling repeatedly. A fallback resend remains the same logical notice, not an extra delivery.
+
+Every message between sessions is an interface template filled, written with `work_tickets.py
+message write <template>` and read with `message read <template>`
+([docs/templates.md "Map"](../../docs/templates.md#map)), so it is short, the same shape each
+time and read by its fields:
+
+- It is a report by default: what was done, where it is (an issue or pull request link) and what
+  the sender needs; the full report lives on the issue or the pull request.
+- It never asks another agent for a decision that belongs to the person: it names the decision as
+  the person's, and SE brings it to them.
+- A message that relays the person's instruction quotes them word for word with the date, and
+  says the person asked for it.
+- A message that changes process or review rules says how the person still reviews the change:
+  the field report that names it, the retro that collects it.
+
+The host's safety check between sessions refuses a message that asks another agent to decide what
+belongs to the person, or that changes how work reaches the person, unless the person's own words
+authorize it in the message, and lets reports through (the evidence of 27 to 29 Nov).
 
 ## Issues
 
@@ -1090,7 +1109,8 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
   `review-note`, `probe`, `sync`, `identity`, `suite`, `suite-shard`, `suite-time`, `guard`, `config`,
   `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
-  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title` and `field-report --check`.
+  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `message` and `field-report
+  --check`.
   - Where `[tests] ci = false` ([Land without CI](#land-without-ci)), `push` and `verified`
     read the integrator's status through gh alone; without it they accept none, and the
     local verdicts decide.
@@ -1186,17 +1206,13 @@ for example:
   description after those retries, open it with the closing line alone, then write the full
   description (`pr-body`'s output) by editing the pull request; the delivery notice names the pull
   request.
-- **The session prompt carries only** the agent, the work issue, the branch (the session's outcome
-  branch, which replaces the worktree) and the integrator session to notify, an explicit
-  authorized-fix request standing in for the work issue; everything else is in
-  the role files, this skill and the project's `AGENTS.md`:
-
-  ```text
-  Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the project's AGENTS.md).
-  Work issue: <issue URL>
-  Branch: <branch>
-  Integrator session to notify at delivery: <integrator session>
-  ```
+- **The session prompt carries only** the agent, the work issue, the repository, the branch (the
+  session's outcome branch, which replaces the worktree) and the integrator session to notify, an
+  explicit authorized-fix request standing in for the work issue; everything else is in the role
+  files, this skill and the project's `AGENTS.md`.
+  - It is the template `templates/worker-prompt.md` filled with `place` `branch`, as
+    `work_tickets.py message write worker-prompt --fields-json '<fields>'` prints it, and the
+    session starts with that repository as its `source_url`.
 
 #### Land
 

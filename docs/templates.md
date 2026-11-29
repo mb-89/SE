@@ -512,6 +512,20 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/release-trailer.md` | `release-trailer`: the one trailer of an integration merge, its release kind | interface | SE |
 | `templates/review-done.md` | `review-done`: a cold reviewer's end message to SE | interface | SE |
 | `templates/run-closed.md` | `run-closed`: a retro's or an overhaul's hand-back to SE | interface | SE |
+| `templates/worker-prompt.md` | `worker-prompt`: a worker session's prompt | interface | SE |
+| `templates/integrator-prompt.md` | `integrator-prompt`: an integrator session's prompt | interface | SE |
+| `templates/reviewer-prompt.md` | `reviewer-prompt`: a cold reviewer session's prompt | interface | SE |
+| `templates/retro-prompt.md` | `retro-prompt`: a retro or overhaul session's prompt | interface | SE |
+| `templates/researcher-prompt.md` | `researcher-prompt`: a researcher session's prompt | interface | SE |
+| `templates/landing-report.md` | `landing-report`: an integrator's report of a landing to SE | interface | SE |
+| `templates/stop-report.md` | `stop-report`: an integrator's report of a stopped step to SE | interface | SE |
+| `templates/scope-order.md` | `scope-order`: SE's order to an integrator that changes what it runs | interface | SE |
+| `templates/scope-change.md` | `scope-change`: SE's comment that changes a filed work issue's scope | interface | SE |
+| `templates/planned-split.md` | `planned-split`: SE's comment that splits a filed work issue | interface | SE |
+| `templates/re-scope.md` | `re-scope`: SE's comment that re-scopes a work issue | interface | SE |
+| `templates/reopen.md` | `reopen`: SE's comment that reopens a work issue for one follow-up | interface | SE |
+| `templates/research-done.md` | `research-done`: a researcher's relay to SE | interface | SE |
+| `templates/research-report.md` | `research-report`: a researcher's one report, built as a deck, its recommendation a decision note | document | SE |
 | `templates/terms.toml` | the term list, no template: guidance notes tagged with the rule's tag | guidance | SE |
 
 An adapter (`checker` and `adapter`) stays one: its template names the check its code already
@@ -525,6 +539,21 @@ outline is still to come.
 The fleet's fixed lines are too: the Started comment and its Claim-undone answer, a declined
 review's comment, the comment of a restart after a usage limit, every merge's `Release-kind:`
 trailer, and the reviewer's and the retro's end messages.
+
+So are the texts the fleet's sessions pass each other, each written with `work_tickets.py message
+write <template>` and read with `message read <template>`:
+
+- **Session prompts**: every session SE's roles start takes its prompt from its role's template,
+  `templates/<role>-prompt.md`, filled; a prompt without its repository or its session to report
+  to is refused at the fill, and the session gate refuses a `create_session` whose prompt is no
+  such template or whose `source_url` names another repository (scripts/se_templates.py, The
+  session gate). Their action is `session.create`.
+- **Fleet messages**: the landing report, the stop report, the escalation, SE's scope order and
+  the researcher's relay, each a report that names the person's decisions as the person's (the
+  work model's [Session messages](../src/skills/work-model/SKILL.md#session-messages)).
+- **Change comments**: SE changes a filed work issue only through a scope change, a planned
+  split, a re-scope or a reopen; `work_tickets.py refresh` reads each as fields
+  (`CHANGE_TEMPLATES`).
 
 Fixed text SE shows the person comes from a template, short snippets included (the person's
 decision of 23 Nov 2026). A snippet is a message of several lines: a `rows` field writes one line
