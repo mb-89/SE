@@ -12,7 +12,7 @@ import (
 	"kern/cli"
 )
 
-// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers>`: the request's JSON on
+// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers|scaffold>`: the request's JSON on
 // stdin, of the shape the verb of that name takes (FillShape, CheckShape), and its answer's JSON on
 // stdout, as the bus carries them. A caller in another language, such as SE's Python scripts
 // through scripts/template_door.py, asks the Go engine through it and keeps no engine of its own.
@@ -20,7 +20,7 @@ import (
 // fill is never another run's filled template.
 var Verb = cli.Verb{
 	Name: "template",
-	Args: "fill|check|parse|render|show|stamp|answers [--root DIR] [--repository NAME] [--se DIR] [--tree] [--at COMMIT] < request.json",
+	Args: "fill|check|parse|render|show|stamp|answers|scaffold [--root DIR] [--repository NAME] [--se DIR] [--tree] [--at COMMIT] < request.json",
 	Doc:  "ask SE's template engine one verb: the request's JSON on stdin, its answer's JSON on stdout",
 	Lead: true,
 	Exit: "0 answered, 1 refused or failed (the reason on stderr), 2 a usage error",
@@ -62,7 +62,7 @@ func runVerb(c *cli.Call) int {
 }
 
 // Verbs are the verbs the command line answers.
-var Verbs = []string{"fill", "check", "parse", "render", "show", "stamp", "answers"}
+var Verbs = []string{"fill", "check", "parse", "render", "show", "stamp", "answers", "scaffold"}
 
 type usageError string
 
@@ -103,6 +103,12 @@ func Ask(ctx context.Context, verb string, in io.Reader) (any, error) {
 			return nil, fmt.Errorf("the request is no %s: %v", ShowShape, err)
 		}
 		return showVerb(ctx, req)
+	case "scaffold":
+		var req ScaffoldRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.scaffold: %v", err)
+		}
+		return scaffoldVerb(ctx, req)
 	case "stamp", "answers":
 		var req StampRequest
 		if err := decoder.Decode(&req); err != nil {

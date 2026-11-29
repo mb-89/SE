@@ -245,11 +245,12 @@ everything, so code has templates of the same engine and no scaffolder of its ow
   `## <path>` heading and one fenced block. Placeholders `{{name}}`, `{{ident}}`, `{{package}}`,
   `{{says}}`, `{{template}}` and `{{version}}` fill its paths and texts; the rest is the slots the
   author fills.
-- **The scaffold.** `templates.py scaffold <template> --path <file or folder> --says <one line>`
-  writes a new script or module, its marker recording the template and version it derives from
-  (`# se:template se/python-script 1.0.0`, `// se:template se/go-module 1.0.0`), checks each file
-  against the template that claims it, and refuses a file that exists. A generator that emits code
-  renders it through a code template: `se component add` through `python-component`.
+- **The scaffold.** `se template scaffold`, its request on stdin (`{"template": "<template>",
+  "path": "<file or folder>", "says": "<one line>"}`), writes a new script or module, its marker
+  recording the template and version it derives from (`# se:template se/python-script 1.0.0`),
+  checks each file against the template that claims it, and refuses a file that exists. A
+  generator that emits code renders it through a code template: `se component add` through
+  `python-component`.
 - **The claim.** A code template claims what it shapes: `python-script` and `python-module`
   `scripts/*.py`, `go-module` every `go.mod`, `python-component` the ad hoc components under
   `.se/components/`. The gate of [Fill](#fill) therefore refuses a script or a `go.mod` written any
@@ -270,9 +271,8 @@ SE's code templates, each with what it shapes:
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
 
-The Go engine loads a code template and checks a claimed file by its lines as Python does, held to
-the same cases; it scaffolds nothing. The docstring of `scripts/code_templates.py` owns the
-format.
+The Go engine loads a code template, checks a claimed file by its lines as Python does, held to
+the same cases, and scaffolds: `components/template/scaffold.go` owns the format.
 
 ## The filled template is a type
 

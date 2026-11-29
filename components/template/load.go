@@ -162,6 +162,8 @@ type Template struct {
 	Message       string
 	// Manifest reports whether the template is a template manifest with its nodes, not a note.
 	Manifest bool
+	// Code is a code template's files, which Scaffold writes (scaffold.go).
+	Code []CodeFile
 }
 
 // MarkerLine is the template's marker, `<!-- se:template <repository>/<name> <version> <digest> -->`.
@@ -472,12 +474,16 @@ func noteData(text, where string) (Object, error) {
 		return interfaceData(data, list, body, where, first)
 	}
 	if data.Value("kind") == codeKind {
-		// A code template's body is the files scripts/templates.py's scaffold writes (its docstring:
-		// Code templates); the Go engine checks the files it claims by the adapter's lines and
-		// scaffolds none, so it keeps the body unread.
+		// A code template's body is the files Scaffold writes (scaffold.go); the engine checks the
+		// files it claims by the adapter's lines.
 		if len(list) > 0 {
 			return nil, fail("%s: a code template has no fields; its adapter's lines hold its shape", where)
 		}
+		files, err := codeFiles(body, where, first)
+		if err != nil {
+			return nil, err
+		}
+		data.Set(codeFilesKey, files)
 		return data, nil
 	}
 	sections, err := skeleton(body, where, first, level)
@@ -628,7 +634,7 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	where := str(data.Value("path"))
 	var unknown []string
 	for _, key := range data.Keys() {
-		if !templateKeys[key] && key != "path" && key != "manifest" {
+		if !templateKeys[key] && key != "path" && key != "manifest" && key != codeFilesKey {
 			unknown = append(unknown, key)
 		}
 	}
@@ -858,6 +864,9 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	}
 	for _, tag := range tagList {
 		t.Tags = append(t.Tags, tag.(string))
+	}
+	if files, ok := data.Value(codeFilesKey).([]CodeFile); ok {
+		t.Code = files
 	}
 	if parent != nil {
 		t.Says, t.Order, t.KeepUnknown, t.Actors, t.Labels = parent.Says, parent.Order, parent.KeepUnknown, parent.Actors, parent.Labels

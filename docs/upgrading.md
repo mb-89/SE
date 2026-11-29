@@ -351,8 +351,8 @@ On main, released as 15.0.0 at the next release.
 - **Steps:** bring each script and `go.mod` onto its template before it next changes.
   - Add the marker line; for a script also the uv first line, `import se_script` (on the script's
     path), the parser from `se_script.parser` and the entry through `se_script.run`.
-  - Write a new one with `uv run python <se>/scripts/templates.py scaffold <template> --path
-    <file> --says "<what it does>"`.
+  - Write a new one with `echo '{"template": "<template>", "path": "<file>", "says": "<what it
+    does>"}' | se template scaffold --root .`.
 - **Check:** `uv run python <se>/scripts/se_templates.py check-files $(git ls-files 'scripts/*.py' go.mod '**/go.mod')`
   passes.
 

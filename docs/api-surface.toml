@@ -357,7 +357,6 @@
     "--json",
     "--label",
     "--labels",
-    "--name",
     "--number",
     "--out",
     "--owned",
@@ -367,7 +366,6 @@
     "--render",
     "--repo",
     "--root",
-    "--says",
     "--templates",
     "--title",
     "--tree",
@@ -378,7 +376,6 @@
     "interfaces",
     "list",
     "renew",
-    "scaffold",
     "schema",
     "stale",
 ]

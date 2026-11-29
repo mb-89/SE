@@ -1,7 +1,7 @@
 ---
 # An ad hoc Python component over NATS, under the ignored .se/components/: what `se component add
 # <name>` scaffolds through this template (scripts/se_component.py), its component.toml and its
-# __init__.py. scripts/code_templates.py's docstring owns this note's format.
+# __init__.py. components/template/scaffold.go owns this note's format.
 name: python-component
 version: 1.0.0
 kind: code

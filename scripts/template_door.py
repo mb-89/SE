@@ -1,6 +1,6 @@
 # se:template se/python-module 1.0.0
 """The one door to SE's template engine, the Go one (`components/template`): a Python script asks it
-`fill`, `check`, `parse`, `render`, `show`, `stamp` or `answers` here and keeps no engine of its own (work issue "go-template-engine-only").
+`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers` or `scaffold` here and keeps no engine of its own (work issue "go-template-engine-only").
 
 Each call runs `se template <verb>` (`components/template/cli.go`) through SE's door to its Go
 components, scripts/go_door.py, which owns which binary runs; the request's JSON and the answer's
@@ -38,7 +38,7 @@ class TemplateDoorError(go_door.GoDoorError):
 
 
 def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None) -> dict:
-    """The engine's answer to `verb` (fill, check, parse, render, show, stamp or answers) of
+    """The engine's answer to `verb` (fill, check, parse, render, show, stamp, answers or scaffold) of
     `request`, for the templates of the checkout `root`: by default its own as origin's integration
     branch holds them, with `tree` as its working tree holds them (SE's commands read SE's own so,
     the templates of the se checkout they run from), with `at` as they stood at that commit;
@@ -158,3 +158,34 @@ def field(shown: dict, name: str) -> dict:
         if item["name"] == name:
             return item
     raise TemplateDoorError(f"templates: {shown['template']} has no field {name}")
+
+
+def scaffolded(template: str, path: str, says: str, *, name: str | None = None, **where) -> dict[str, str]:
+    """The files the code template `template` scaffolds at `path` (relative, `/`-separated),
+    opening with the line `says`, by path, each checked against the template that claims it: the
+    engine's dry run of `se template scaffold`, which writes nothing."""
+    request = {"template": template, "path": path, "says": says, "dry_run": True, **({"name": name} if name else {})}
+    return ask("scaffold", request, **where)["texts"]
+
+
+def scaffold(template: str, path: str, says: str, *, into: Path, name: str | None = None, **where) -> list[Path]:
+    """Write the files the code template `template` scaffolds at `path`, relative to the folder
+    `into`, opening with the line `says` (the engine's `se template scaffold`, its dry run: the
+    engine fills and checks the files against the templates that claim them, the door writes them);
+    the files written. Refused, writing nothing, where one exists."""
+    made = {into / relative: text for relative, text in scaffolded(template, path, says, name=name, **where).items()}
+    for file in made:
+        if file.exists():
+            raise TemplateDoorError(f"se template scaffold: {file} exists; a scaffold writes new files only, so "
+                                    "edit the one there")
+    for file, text in made.items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8", newline="\n")
+    return list(made)
+
+
+def scaffold_call(template: str, path: object, root: Path | None = None) -> str:
+    """The command that scaffolds `path` (relative to the checkout `root`, where given) from the
+    code template `template`, as a refusal names it."""
+    flag = f" --root {root}" if root is not None else ""
+    return f'se template scaffold{flag} < {{"template": "{template}", "path": "{path}", "says": "<one line>"}}'

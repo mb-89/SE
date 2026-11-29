@@ -1,8 +1,8 @@
 ---
 # A Python script: a file under scripts/ that runs as a command. Its shape is fixed (the uv entry,
 # argparse help, logging, all through the shared library scripts/se_script.py); the author fills
-# only the slots. `templates.py scaffold python-script --path <file> --says <line>` writes one, and
-# SE's hook refuses a write that leaves a script off this shape. scripts/code_templates.py's docstring
+# only the slots. `se template scaffold` (python-script) writes one, and
+# SE's hook refuses a write that leaves a script off this shape. components/template/scaffold.go
 # owns this note's format.
 name: python-script
 version: 1.0.0

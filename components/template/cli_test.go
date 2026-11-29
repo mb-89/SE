@@ -39,9 +39,7 @@ func TestAskFillsAndRefusesAsTheVerbDoes(t *testing.T) {
 // body rendered from fields parses back to the same fields, and a field with no nested template
 // is refused, naming it (verbs.go, scripts/template_door.py).
 func TestAskParsesRendersAndShowsATemplate(t *testing.T) {
-	s.mu.Lock()
-	s.root, s.repository, s.se = filepath.Join("..", ".."), SERepository, ""
-	s.mu.Unlock()
+	serving(t, filepath.Join("..", ".."), SERepository, "", false)
 	ask := func(verb, request string) map[string]any {
 		t.Helper()
 		answer, err := Ask(context.Background(), verb, strings.NewReader(request))
@@ -75,10 +73,7 @@ func TestAskParsesRendersAndShowsATemplate(t *testing.T) {
 // stamp marks a body as a document of its template, once, and answers reads a fielded template's
 // answered fields only: the standing questions answered `None` are left out (verbs.go).
 func TestAskStampsAndAnswers(t *testing.T) {
-	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree = filepath.Join("..", ".."), SERepository, "", true
-	s.mu.Unlock()
-	defer func() { s.mu.Lock(); s.tree = false; s.mu.Unlock() }()
+	serving(t, filepath.Join("..", ".."), SERepository, "", true)
 	answer, err := Ask(context.Background(), "stamp", strings.NewReader(`{"template": "retro", "body": "# Draft\n"}`))
 	if err != nil {
 		t.Fatalf("stamp answers %v", err)
@@ -114,4 +109,22 @@ func mustTemplate(t *testing.T, name string) *Template {
 		t.Fatal(err)
 	}
 	return templates[name]
+}
+
+// serving sets the engine's state for one test, as the command line's flags do, and restores the
+// state it found when the test ends.
+func serving(t *testing.T, root, repository, se string, tree bool) {
+	t.Helper()
+	s.mu.Lock()
+	before := struct {
+		root, repository, se, at string
+		tree                     bool
+	}{s.root, s.repository, s.se, s.at, s.tree}
+	s.root, s.repository, s.se, s.tree, s.at = root, repository, se, tree, ""
+	s.mu.Unlock()
+	t.Cleanup(func() {
+		s.mu.Lock()
+		s.root, s.repository, s.se, s.tree, s.at = before.root, before.repository, before.se, before.tree, before.at
+		s.mu.Unlock()
+	})
 }

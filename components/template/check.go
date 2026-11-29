@@ -1172,7 +1172,7 @@ func selectFile(templates Catalog, body string, title *string, path string) Sele
 		code = code && t.Kind == codeKind
 	}
 	if code {
-		refused = append(refused, Finding{"body", "template", Refuse, fmt.Sprintf("%s: no template takes this file; it carries no template marker: scaffold it, templates.py scaffold <template> --path %s --says <one line> (one of %s)", path, path, joinStrings(names))})
+		refused = append(refused, Finding{"body", "template", Refuse, fmt.Sprintf("%s: no template takes this file; it carries no template marker: scaffold it, %s < {\"template\": \"<template>\", \"path\": \"%s\", \"says\": \"<one line>\"} (one of %s)", path, ScaffoldCall, path, joinStrings(names))})
 	} else {
 		refused = append(refused, Finding{"body", "template", Refuse, fmt.Sprintf("%s: no template takes this file; name its template in the front matter, derived_from: {template: <name>, version: <version>} (one of %s)", path, joinStrings(names))})
 	}

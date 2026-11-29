@@ -19,7 +19,7 @@ import build_docs
 import deck
 import fake_git
 import git_door
-import code_templates
+import template_door
 import templates
 import template_cases
 import outside_text
@@ -342,9 +342,9 @@ def judged_block(marker: str, block: dict) -> str:
 
 def code_example(name: str) -> str:
     """The file a code template claims, as its scaffold writes it."""
-    made = code_templates.scaffold(templates.own(name), Path("x") / "thing", "Do it.", "thing")
+    made = template_door.scaffolded(name, "x/thing", "Do it.", name="thing", **template_door.OWN)
     return next(text for path, text in sorted(made.items())
-                if len(made) == 1 or path.name in ("go.mod", "__init__.py"))
+                if len(made) == 1 or Path(path).name in ("go.mod", "__init__.py"))
 
 
 @pytest.mark.parametrize("name", EVERY)
@@ -2019,7 +2019,7 @@ def overhaul_report() -> str:
         f"## {item.heading}\n\n" + "".join(
             f"### {question.heading}\n\n{'None.' if question.none_ok else 'The tests.'}\n\n"
             for question in item.nested.fields)
-        for item in (overhaul.overhaul_template().field(name) for name in overhaul.QUESTION_FIELDS))
+        for item in (templates.own(overhaul.TEMPLATE_NAME).field(name) for name in overhaul.QUESTION_FIELDS))
     text = marked_block(overhaul.BLOCK_MARKER, overhaul_block()).replace(
         "The facts.\n\n", "The facts.\n\n" + sections, 1)
     return overhaul.report(text, overhaul.judged(text, 50), 50)

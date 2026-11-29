@@ -1,8 +1,8 @@
 ---
 # A Python module: a file under scripts/ that other scripts import and that runs as no command (a
-# command is a python-script). `templates.py scaffold python-module --path <file> --says <line>`
+# command is a python-script). `se template scaffold` (python-module)
 # writes one, and SE's hook refuses a write that leaves a module without its marker or docstring.
-# scripts/code_templates.py's docstring owns this note's format.
+# components/template/scaffold.go owns this note's format.
 name: python-module
 version: 1.0.0
 kind: code

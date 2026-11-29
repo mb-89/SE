@@ -438,12 +438,12 @@ class FakeProcesses:
         for program, handler in self.handlers:
             if (executable_name(program) == name) if isinstance(program, str) else program(invocation):
                 return handler
+        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
+            return se_recorded
         if is_se_template(invocation):
             return se_template
         if is_se_review_due(invocation):
             return se_review_due
-        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
-            return se_recorded
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]
@@ -523,6 +523,8 @@ def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[
     depend on them."""
     def run(arguments, **options) -> subprocess.CompletedProcess:
         invocation = Invocation(arguments, dict(options))
+        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
+            return completed(invocation, se_recorded(invocation))
         if is_se_template(invocation):
             return completed(invocation, se_template(invocation))
         return other(arguments, **options)
