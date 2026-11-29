@@ -118,7 +118,7 @@ during your turn; on a host that queues it, read its inbox before a critical act
 order never drives a merge or a start.
 
 1. **Review** the field report in the pull request's description, the worker's queue
-   (`se queue status --worktree <its worktree>`: only `done/`, every acceptance item checked
+   (`work_tickets.py status --worktree <its worktree>`: only `done/`, every acceptance item checked
    with evidence) and `git diff <integration branch>...<branch>`.
    - Save the pull request's description and its work issue's body to files and run
      `work_tickets.py field-report --check <description file> --issue-body <issue file>`; refuse a

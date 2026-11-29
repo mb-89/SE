@@ -104,7 +104,7 @@ def test_the_report_gives_each_commit_and_age_and_one_ref_maintenance_run():
                          f"{sha(2)} {zero} refs/heads/landed {sha(3)} {zero} refs/heads/merged "
                          f"{sha(6)} {zero} refs/heads/ccr-abc")
     assert "ref-maintenance" in lines[-4] and "dry_run off" in lines[-4]
-    assert lines[-1].startswith("Remove each worktree: se queue close --remove")
+    assert lines[-1].startswith("Remove each worktree: work_tickets.py close --remove")
 
 
 def test_nothing_left_is_said_so():

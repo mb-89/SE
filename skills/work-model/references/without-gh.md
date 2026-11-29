@@ -63,9 +63,9 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
   - A command that still blocks that way is a defect: report it with the command and the step it
     waited for (a worker in its field report, an integrator in its report to SE), and set no
     `SE_KERN=off`.
-- **Commands that still run** (they need no GitHub): every command of `se queue` (the ticket
-  queue's), and `sync`, `identity`, `suite`, `guard`, `config`, `push`, `verified`, `accept`,
-  `comments-read`, `body-read --body-file`, `release-trailer`,
+- **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
+  `review-note`, `probe`, `sync`, `identity`, `suite`, `guard`, `config`,
+  `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
   `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `message` and `field-report
   --check`.
   - `field-report --draft` needs no GitHub either: it drafts from intake's snapshot.
@@ -126,7 +126,7 @@ for example:
 | `start` | start the worker session with the host's session tool, on an outcome branch named like the work issue and based on the integration branch, titled by `session-title` (the `title=` of `start`'s `Launch worker:` line) and tagged `SE` ([Visible sessions](sessions.md#visible-sessions)). |
 | `integrate`, `refs request` and `refs apply` | [Land](#land). |
 
-- `intake`: the first move out of `todo/` after it reads the issue again: `se queue move --issue-body
+- `intake`: the first move out of `todo/` after it reads the issue again: `move --issue-body
   <file>`, the issue as the tools answer it then. An `updated_at` later than intake's with a
   changed body refuses the move until `intake` has read the new answer; with the body unchanged it
   passes, naming the update. A body edited after the session started is caught before any work.

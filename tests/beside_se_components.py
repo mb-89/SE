@@ -77,12 +77,12 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
     queue = tmp_path / "queue"
     (queue / ".git").mkdir(parents=True)
     script = str(checkout / "scripts" / "work_tickets.py")
-    body = tmp_path / "issue.json"
-    body.write_text(json.dumps({"body": "## Requirements\n\n1. One.\n"}), encoding="utf-8")
-    command = [sys.executable, script, "body-read", "--body-file", str(body), "--worktree", str(queue)]
+    command = [sys.executable, script, "status", "--worktree", str(queue)]
+    assert run(sys.executable, script, "init", "--worktree", str(queue), cwd=checkout,
+               env={"SE_KERN": "off"}).returncode == 0
     direct = run(*command, cwd=checkout, env={"SE_KERN": "off"})
     refused = run(*command[:-1], str(tmp_path / "none"), cwd=checkout, env={"SE_KERN": "off"})
-    assert (direct.returncode, refused.returncode) == (0, 1) and "body" in direct.stdout
+    assert (direct.returncode, refused.returncode) == (0, 1) and "Initialized: yes" in direct.stdout
 
     started = run(str(kern), "start", "--root", str(checkout), cwd=checkout)
     assert started.returncode == 0, started.stderr
@@ -97,17 +97,17 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
         assert (through_refused.returncode, through_refused.stdout, through_refused.stderr) == (
             1, refused.stdout, refused.stderr)
         # The Go components run in process, so attached with the core; the calls above reached
-        # the issues component, whose attach kern's health names a moment later, as kern tells
+        # the tickets component, whose attach kern's health names a moment later, as kern tells
         # no attach as an event: its status is asked again, each answer the next ask's start.
         deadline = time.monotonic() + 30  # a failure bound
         while True:
             status = run(str(kern), "status", "--root", str(checkout), "--json", cwd=checkout)
             health = json.loads(status.stdout)["health"]
-            if {"issues", *GO} <= set(health["attached"] or []) or time.monotonic() > deadline:
+            if {"tickets", *GO} <= set(health["attached"] or []) or time.monotonic() > deadline:
                 break
         # The Python groups placed beside the Go components in the se binary.
         assert sorted(health["instances"]) == sorted(GROUPS + GO)
-        assert {"issues", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
+        assert {"tickets", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
         # The github instance names the backend it chose at start.
         assert health["backends"].get("github") in ("relay", "token")
     finally:

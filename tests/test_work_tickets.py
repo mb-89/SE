@@ -86,6 +86,23 @@ def command(worktree: Path, *args: str) -> list[str]:
     return [*args, "--worktree", str(worktree)]
 
 
+def initialize(worktree: Path) -> None:
+    result = run_helper(*command(worktree, "init"))
+    assert result.returncode == 0, result.stderr
+
+
+def create(worktree: Path, ticket_id: str = "T-1") -> Path:
+    result = run_helper(
+        *command(worktree, "create"), "--id", ticket_id, "--title", "Example ticket"
+    )
+    assert result.returncode == 0, result.stderr
+    return worktree / ".se" / "work" / "todo" / f"{ticket_id}.md"
+
+
+def move(worktree: Path, ticket_id: str, state: str) -> subprocess.CompletedProcess[str]:
+    return run_helper(*command(worktree, "move"), "--id", ticket_id, "--to", state)
+
+
 def git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return git_door.run(*args, root=cwd)
 
@@ -1129,6 +1146,299 @@ def test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes(
     assert "nothing was pushed" in str(refused.value) and "kern's GitHub relay" in str(refused.value)
     assert pushed == []
     assert not work_tickets.delivered_pull_path(repository).exists()
+
+
+def test_queue_lifecycle_requires_checklist_and_evidence(worktree: Path) -> None:
+    initialize(worktree)
+    initialize(worktree)
+    queue = worktree / ".se" / "work"
+    assert {path.name for path in queue.iterdir()} == {"todo", "held", "done", "notes"}
+
+    ticket = create(worktree)
+    body = ticket.read_text(encoding="utf-8")
+    assert all(f"## {heading}" in body for heading in (
+        "Design", "Scope", "Dependencies", "Acceptance", "Evidence"
+    ))
+    assert "- [ ]" in body
+
+    held = move(worktree, "T-1", "held")
+    assert held.returncode == 0, held.stderr
+    held_ticket = queue / "held" / "T-1.md"
+    assert held_ticket.exists() and not ticket.exists()
+    assert move(worktree, "T-1", "done").returncode != 0
+    assert "not found" in move(worktree, "missing", "held").stderr.lower()
+    returned = move(worktree, "T-1", "todo")
+    assert returned.returncode == 0, returned.stderr
+    assert ticket.exists() and not held_ticket.exists()
+    held = move(worktree, "T-1", "held")
+    assert held.returncode == 0, held.stderr
+    held_ticket = queue / "held" / "T-1.md"
+
+    body = held_ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+    held_ticket.write_text(body, encoding="utf-8", newline="\n")
+    assert move(worktree, "T-1", "done").returncode != 0
+    held_ticket.write_text(body + "\nEvidence: focused test passed.\n", encoding="utf-8", newline="\n")
+    completed = move(worktree, "T-1", "done")
+    assert completed.returncode == 0, completed.stderr
+
+    assert (queue / "done" / "T-1.md").is_file() and not held_ticket.exists()
+    assert move(worktree, "T-1", "todo").returncode != 0
+
+
+def test_done_validation_checks_every_acceptance_section(worktree: Path) -> None:
+    initialize(worktree)
+    ticket = create(worktree)
+    content = ticket.read_text(encoding="utf-8")
+    content = content.replace(
+        "## Evidence\n",
+        "## Acceptance: additional criteria\n\n"
+        "- [ ] Complete the additional criterion.\n\n"
+        "## Evidence\n",
+    ).replace("- [ ] Add a checkable acceptance criterion.", "- [x] Add a checkable acceptance criterion.")
+    ticket.write_text(content, encoding="utf-8", newline="\n")
+    held = move(worktree, "T-1", "held")
+    assert held.returncode == 0, held.stderr
+    held_ticket = worktree / ".se" / "work" / "held" / "T-1.md"
+    held_ticket.write_text(
+        held_ticket.read_text(encoding="utf-8") + "\nEvidence: focused test passed.\n",
+        encoding="utf-8",
+    )
+
+    incomplete = move(worktree, "T-1", "done")
+    assert incomplete.returncode != 0
+    assert "unchecked" in incomplete.stderr.lower()
+
+    held_ticket.write_text(
+        held_ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]"),
+        encoding="utf-8",
+    )
+    complete = move(worktree, "T-1", "done")
+    assert complete.returncode == 0, complete.stderr
+
+
+def test_done_validation_allows_tickets_without_checklists(worktree: Path) -> None:
+    initialize(worktree)
+    ticket = create(worktree)
+    ticket.write_text(
+        ticket.read_text(encoding="utf-8")
+        .replace("- [ ] Add a checkable acceptance criterion.", "No checklist needed.")
+        + "\nEvidence: focused test passed.\n",
+        encoding="utf-8",
+    )
+    held = move(worktree, "T-1", "held")
+    assert held.returncode == 0, held.stderr
+
+    completed = move(worktree, "T-1", "done")
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_create_acceptance_replaces_placeholder_and_finishes_without_editing(
+    worktree: Path,
+) -> None:
+    initialize(worktree)
+    created = run_helper(
+        *command(worktree, "create"), "--id", "T-1", "--title", "Example ticket",
+        "--acceptance", "Focused test passes.", "--acceptance", "Help names the option.",
+    )
+    assert created.returncode == 0, created.stderr
+    ticket = worktree / ".se" / "work" / "todo" / "T-1.md"
+    content = ticket.read_text(encoding="utf-8")
+    assert "Add a checkable acceptance criterion." not in content
+    assert "- [ ] Focused test passes.\n- [ ] Help names the option.\n" in content
+
+    assert move(worktree, "T-1", "held").returncode == 0
+    held_ticket = worktree / ".se" / "work" / "held" / "T-1.md"
+    held_ticket.write_text(
+        held_ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+        + "\nEvidence: focused test passed.\n",
+        encoding="utf-8",
+    )
+    completed = move(worktree, "T-1", "done")
+    assert completed.returncode == 0, completed.stderr
+
+
+def test_create_refuses_multiline_acceptance(worktree: Path) -> None:
+    initialize(worktree)
+    result = run_helper(
+        *command(worktree, "create"), "--id", "T-1", "--title", "Example ticket",
+        "--acceptance", "one\ntwo",
+    )
+    assert result.returncode != 0
+    assert "--acceptance" in result.stderr
+    assert not (worktree / ".se" / "work" / "todo" / "T-1.md").exists()
+
+
+def test_done_refusing_placeholder_names_file_line_and_remedy(worktree: Path) -> None:
+    initialize(worktree)
+    ticket = create(worktree)
+    ticket.write_text(
+        ticket.read_text(encoding="utf-8") + "\nEvidence: focused test passed.\n",
+        encoding="utf-8",
+    )
+    assert move(worktree, "T-1", "held").returncode == 0
+    held_ticket = worktree / ".se" / "work" / "held" / "T-1.md"
+    line = held_ticket.read_text(encoding="utf-8").splitlines().index(
+        "- [ ] Add a checkable acceptance criterion."
+    ) + 1
+
+    refused = move(worktree, "T-1", "done")
+    assert refused.returncode != 0
+    assert f".se/work/held/T-1.md:{line}" in refused.stderr
+    assert "Add a checkable acceptance criterion." in refused.stderr
+    assert "create --acceptance" in refused.stderr
+    assert f"edit line {line}" in refused.stderr
+
+
+def test_move_rejects_acceptance_override_flag(worktree: Path) -> None:
+    initialize(worktree)
+    result = run_helper(
+        *command(worktree, "move"),
+        "--id",
+        "T-1",
+        "--to",
+        "done",
+        "--force",
+    )
+    assert result.returncode != 0
+    assert "unrecognized arguments: --force" in result.stderr
+
+
+@pytest.mark.parametrize("ticket_id", ["../escape", "..", "bad/name", ""])
+def test_create_rejects_unsafe_ids(worktree: Path, ticket_id: str) -> None:
+    initialize(worktree)
+    result = run_helper(
+        *command(worktree, "create"), "--id", ticket_id, "--title", "Unsafe"
+    )
+    assert result.returncode != 0
+    assert not (worktree / "escape.md").exists()
+
+
+def test_create_and_move_never_overwrite_existing_ticket(worktree: Path) -> None:
+    initialize(worktree)
+    ticket = create(worktree)
+    original = ticket.read_text(encoding="utf-8")
+    duplicate = run_helper(
+        *command(worktree, "create"), "--id", "T-1", "--title", "Replacement"
+    )
+    assert duplicate.returncode != 0
+    assert ticket.read_text(encoding="utf-8") == original
+
+    collision = worktree / ".se" / "work" / "held" / "T-1.md"
+    collision.write_text("do not overwrite", encoding="utf-8", newline="\n")
+    result = move(worktree, "T-1", "held")
+    assert result.returncode != 0
+    assert collision.read_text(encoding="utf-8") == "do not overwrite"
+
+
+def test_duplicate_ids_are_reported_and_move_is_ambiguous(worktree: Path) -> None:
+    initialize(worktree)
+    ticket = create(worktree)
+    duplicate = worktree / ".se" / "work" / "held" / "copy.md"
+    duplicate.write_text(ticket.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+
+    moved = move(worktree, "T-1", "held")
+    assert moved.returncode != 0
+    assert "ambiguous" in moved.stderr.lower()
+
+
+def test_symlinked_state_directory_cannot_escape_worktree(worktree: Path) -> None:
+    initialize(worktree)
+    outside = worktree.parent / "outside"
+    outside.mkdir()
+    todo = worktree / ".se" / "work" / "todo"
+    todo.rmdir()
+    if os.name == "nt":  # a junction, as Windows without developer mode grants no directory symlink
+        import _winapi
+
+        try:
+            _winapi.CreateJunction(str(outside), str(todo))
+        except OSError as error:
+            pytest.skip(f"directory junctions are unavailable: {error}")
+    else:
+        try:
+            os.symlink(outside, todo, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            pytest.skip("directory symlinks are unavailable")
+
+    result = run_helper(
+        *command(worktree, "create"), "--id", "T-escape", "--title", "Escape"
+    )
+    assert result.returncode != 0
+    assert list(outside.iterdir()) == []
+
+
+def test_review_note_appends_local_disposition_without_leaking_text(worktree: Path) -> None:
+    initialize(worktree)
+    note = worktree / ".se" / "work" / "notes" / "private.txt"
+    private_text = "PRIVATE unfiltered finding: credentials and details"
+    note.write_text(private_text, encoding="utf-8", newline="\n")
+
+    reviewed = run_helper(
+        *command(worktree, "review-note"),
+        "--note", "private.txt",
+        "--disposition", "Resolved after owner review",
+        "--backlog-ref", "backlog/future.md",
+    )
+    assert reviewed.returncode == 0, reviewed.stderr
+    assert "Resolved after owner review" not in reviewed.stdout
+    assert private_text in note.read_text(encoding="utf-8")
+    assert "Disposition: Resolved after owner review" in note.read_text(encoding="utf-8")
+    assert "backlog-ref: backlog/future.md" in note.read_text(encoding="utf-8")
+
+
+def test_status_and_close_ask_the_go_queue(worktree: Path, fake_processes) -> None:
+    initialize(worktree)
+    fake_processes.on(fake_processes_module.is_queue_status, fake_processes_module.queue_status({**fake_processes_module.ELIGIBLE, "cleanup_eligible": False,
+                                                     "cleanup_reasons": ["Tickets remain in todo"]}))
+    result = run_helper(*command(worktree, "status"), "--json", "--integration-target", "main")
+    assert result.returncode == 0 and json.loads(result.stdout)["cleanup_reasons"] == ["Tickets remain in todo"]
+    asked = [call.words[1:] for call in fake_processes.calls if fake_processes_module.is_queue_status(call)]
+    assert asked == [["queue", "status", "--worktree", str(worktree), "--integration-target", "main", "--json"]]
+    closed = run_helper(*command(worktree, "close"), "--json")
+    assert closed.returncode == 1 and json.loads(closed.stdout)["removed"] is False
+
+
+def test_move_writes_evidence_and_checks_items(worktree: Path) -> None:
+    initialize(worktree)
+    run_helper(*command(worktree, "create"), "--id", "T-2", "--title", "Evidence",
+               "--acceptance", "first", "--acceptance", "second")
+    refused = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "3")
+    assert refused.returncode != 0 and "2 acceptance item(s)" in refused.stderr
+    partly = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "1",
+                        "--evidence", "`pytest` passed")
+    assert partly.returncode != 0 and "unchecked acceptance items: second" in partly.stderr
+    assert (worktree / ".se" / "work" / "todo" / "T-2.md").read_text(encoding="utf-8").count("- [ ]") == 2
+    moved = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "1",
+                       "--checked", "2", "--evidence", "`pytest` passed", "--evidence", "file.py:3 holds it")
+    assert moved.returncode == 0, moved.stderr
+    done = (worktree / ".se" / "work" / "done" / "T-2.md").read_text(encoding="utf-8")
+    assert "- [x] first\n- [x] second\n" in done
+    assert done.endswith("## Evidence\n\n- `pytest` passed\n- file.py:3 holds it\n")
+    assert not (worktree / ".se" / "work" / "todo" / "T-2.md").exists()
+
+
+def test_close_remove_requires_explicit_target_and_removes_normally(worktree: Path, fake_processes) -> None:
+    fake_processes.on(fake_processes_module.is_queue_status, fake_processes_module.queue_status(fake_processes_module.ELIGIBLE))
+    coordinator, worker = git_worktree(worktree.parent / "remove-case")
+    initialize(worker)
+    (worker / "change.txt").write_text("integrated\n", encoding="utf-8", newline="\n")
+    assert git(worker, "add", "change.txt").returncode == 0
+    assert git(worker, "commit", "-m", "worker work").returncode == 0
+    assert git(coordinator, "merge", "--no-ff", "worker", "-m", "integrate worker").returncode == 0
+
+    missing_target = run_helper(*command(worker, "close"), "--remove", "--json")
+    assert missing_target.returncode != 0
+    assert worker.exists()
+
+    removed = run_helper(
+        *command(worker, "close"),
+        "--remove",
+        "--integration-target", "coordinator",
+        "--json",
+    )
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert json.loads(removed.stdout)["removed"] is True
+    assert not worker.exists()
 
 
 @pytest.mark.distinct("asserts SE's own ignore rules")

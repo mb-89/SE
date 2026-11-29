@@ -687,18 +687,6 @@ On main, released as 17.0.0 at the next release.
   "says": "<line>"}' | se template scaffold --root <project>`.
 - **Check:** `git grep -n "templates.py scaffold"` prints nothing.
 
-### The ticket queue's commands are `se queue`
-
-- **Change:** the ticket queue is the Go component `queue` whole: `se queue init`, `create`,
-  `move`, `status`, `review-note`, `probe` and `close` ([components/README.md](../components/README.md)),
-  the same flags as before. `work_tickets.py` has none of them, and the Python component `tickets`
-  is gone from the wiring.
-- **Steps:** wherever the project's files name `work_tickets.py <command>` for one of those seven
-  (scripts, docs, `AGENTS.md`, prompts, permission rules), name `se queue <command>`; an se binary
-  older than SE 24's has only `status`, so update it first (a new session's start places it).
-- **Check:** `git grep -nE "work_tickets.py (init|create|move|status|review-note|probe|close)\b"`
-  prints nothing.
-
 ### An ad hoc component is scaffolded by `se component add`
 
 - **Change:** the se binary's `se component add <name> [--root <checkout>] [--se <se>]` scaffolds an

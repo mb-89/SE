@@ -79,10 +79,10 @@ report, and then we collect it in the retros."
   `uv run python <se>/scripts/se_guidance.py collect --template field-report` prints them all.
 - Load the test environment the project's `AGENTS.md` names, if any, in every shell that tests.
 - A missing tool is installed with the setup command the project's `AGENTS.md` names.
-- Where the host refuses the local ticket queue (`se queue init`, `create`, `move`,
+- Where the host refuses the local ticket queue (`work_tickets.py init`, `create`, `move`,
   `status`), it is optional: work without it and say so in the field report.
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
-  `se/queue` with `queue status`, which `se queue status` answers on the command line too; every other command, and each one whose tool answers
+  `se/queue` with `queue status`, which `work_tickets.py status` asks too; every other command, and each one whose tool answers
   `not-installed` or `failed`, runs as its script. The work model's
   [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) owns each step.
 
@@ -117,8 +117,8 @@ report, and then we collect it in the retros."
    Delivery refuses without that report. The same guard, public
    check, suite and review rules apply.
 
-   A ticket created by hand (`se queue create`) gets its acceptance items with
-   `--acceptance <text>`, one per item, so `se queue move --to done` needs no hand edit.
+   A ticket created by hand (`work_tickets.py create`) gets its acceptance items with
+   `--acceptance <text>`, one per item, so `move --to done` needs no hand edit.
 3. **Before each ticket**: check whether the issue changed, its `updated_at` and comment count
    against the values you last read
    ([Check before rereading](../skills/work-model/SKILL.md#issues)); reread it only when one
@@ -161,7 +161,7 @@ report, and then we collect it in the retros."
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
-     through the move: `se queue move --to done --checked <n> --evidence <line>`, each repeatable.
+     through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
    - Never edit a ticket by hand: the queue's guard warns about it and will refuse it. Then
      commit as the work model's
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the

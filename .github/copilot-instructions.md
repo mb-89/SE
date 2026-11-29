@@ -7,7 +7,7 @@
 - On Windows with `core.autocrlf=true`, inspect byte-comparison failures for CRLF-only differences before changing generated outputs; path-bearing expectations should use native path syntax instead of hard-coded `/`.
 - If `gofmt` is unavailable on Windows, use `go fmt`; restore the checkout's CRLF line endings afterward so unrelated package files do not appear changed.
 - If an open-ended template field can be answered `None.`, declare `none_ok` in its schema; a placeholder is still checked as an answer.
-- Move local tickets through their lifecycle: `se queue move` rejects a direct `todo` to `done` transition; move a worked ticket to `held` first.
+- Move local tickets through their lifecycle: `work_tickets.py move` rejects a direct `todo` to `done` transition; move a worked ticket to `held` first.
 - When changing session titles, follow every consumer, including retro cost attribution, not just
   fleet discovery. New sessions use the new scheme; historical evidence still needs to attribute
   sessions recorded under earlier titles.

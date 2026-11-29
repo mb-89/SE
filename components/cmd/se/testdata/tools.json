@@ -201,7 +201,7 @@
         "readOnlyHint": true,
         "title": "se queue"
       },
-      "description": "The worker's local ticket queue: its tickets, notes, discovery evidence and the worktree's close, and the door on direct writes to the files a command manages. Runs one of its read-only commands, named in `command`, with `args` as its usage shows; it changes nothing. Use it:\n- `queue status`: Reports the local ticket queue of a worker's worktree (--worktree): the tickets todo, held and done. Use it before and after each ticket to see what remains. Usage: `queue status --worktree WORKTREE [--json] [--integration-target REF]`",
+      "description": "The worker's local ticket queue: its status, and the door on direct writes to the files a command manages. Runs one of its read-only commands, named in `command`, with `args` as its usage shows; it changes nothing. Use it:\n- `queue status`: Reports the local ticket queue of a worker's worktree (--worktree): the tickets todo, held and done. Use it before and after each ticket to see what remains. Usage: `queue status --worktree WORKTREE [--json] [--integration-target REF]`",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

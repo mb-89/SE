@@ -4,7 +4,7 @@ SE's own components on kern (kern's README), the application's, not kern's:
 the rules they compute are SE's work model. Two kinds live here, one folder each:
 
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
-  issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
+  tickets, issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
 - **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
@@ -19,7 +19,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
 | `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
-| `queue` | at each call, the ticket queue under the worktree `--worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn`), `root` | the ticket queue, through its commands, `se queue <command>` on the command line: `init` its folders, `create` a ticket, `move` one between todo, held and done (with `--evidence` and `--checked`, the one way its evidence is written), `review-note` a note's disposition, `probe` the discovery index, `close` an integrated worktree; `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue`; its guard tells the agent after a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `error` refuses the write ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
+| `queue` | at each call, the ticket queue under the worktree `queue status --worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn`), `root` | nothing: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; its guard tells the agent after a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `error` refuses the write ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
@@ -48,7 +48,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   prints the help with no terminal, inside Claude Code or on a cloud box; `se help` lists every
   verb. `bootstrap.sh` builds or fetches
   it for SE's checkout (SE's [docs/go-core.md](../docs/go-core.md) "How the binary arrives"), so the
-  checkout's root `wiring.toml` names these components beside SE's Python command groups, and
+  checkout's root `wiring.toml` names these components beside SE's four Python command groups, and
   the core starts them. [`release.toml`](release.toml) owns the binary's version and its release,
   `se-v<version>`.
 
@@ -67,7 +67,7 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template <verb>` ([The template engine in Go](#the-template-engine-in-go)) and
   `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask, and
-  `se queue status` (`queue/component.go`), which a landing's
+  `se queue status` (`queue/component.go`), which `work_tickets.py status`, `close` and a landing's
   close-out ask, its flags on the command line and its report on stdout; the
   review trigger has its own door, `scripts/review_door.py` (`se review-due`).
 - **In tests.** No test starts the binary: the process door's fake answers a verb from the

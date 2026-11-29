@@ -69,7 +69,7 @@ closed pull request and the merged ones ([Workflows](running.md#workflows)).
 
 The report ends with the one run of the `ref-maintenance` workflow that deletes every branch it
 lists, each under its lease, which the person starts from the repository's Actions page with
-`dry_run` off. Worktrees go with `se queue close --remove`, sessions with `archive_session`.
+`dry_run` off. Worktrees go with `work_tickets.py close --remove`, sessions with `archive_session`.
 
 ## Dispatcher
 

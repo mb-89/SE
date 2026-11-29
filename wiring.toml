@@ -7,6 +7,10 @@
 # start served `se`.
 
 # SE's command groups, components/<name>/, each a placed Python process.
+[instances.tickets]
+component = "tickets"
+command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "tickets"]
+
 [instances.issues]
 component = "issues"
 command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "issues"]

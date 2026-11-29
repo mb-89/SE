@@ -161,7 +161,7 @@ run them today.
 
 | group | its commands | callers | Go component |
 |---|---|---|---|
-| `tickets` | ported: `components/queue` declares them | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close`; the Python component went |
+| `tickets` | `components/tickets/component.toml` | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close` |
 | `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation of #1838: it reaches GitHub only through kern's GitHub component |
 | `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
 | `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check` and `parity` to `fleet` |
@@ -184,13 +184,12 @@ declaration:
   implementation of their own; the script's subcommand stays a thin route until its callers name
   the verb, so no prose names a command that does not answer.
 
-The first port was `work_tickets.py status`, as `queue status` (`components/queue`): its report,
+The first port is `work_tickets.py status`, as `queue status` (`components/queue`): its report,
 the JSON keys and the text it printed, and the git it judges, through kern's git door. The
-command line `se queue status` and the tool `queue` of kern's MCP door answer one report, which
-`components/cmd/se/queue_test.go` holds against the built binary and the real core; a landing's
-close-out asks the same through `go_door.py`. The rest of `tickets` followed: `se queue init`,
-`create`, `move`, `review-note`, `probe` and `close`, and the Python component `tickets` went
-(`components/ports.toml` `[ports.queue]`).
+command line `se queue status`, the tool `queue` of kern's MCP door and `work_tickets.py status`
+(through `go_door.py`) answer one report, which `components/cmd/se/queue_test.go` holds against
+the built binary and the real core. `work_tickets.py close` and a landing's close-out ask the
+same; the Python original went (`components/ports.toml` `[ports.queue]`).
 
 ## The shared names
 
@@ -257,8 +256,8 @@ port whole with its tests and its callers moved, its original deleted:
    no port needs `gh_rest.py`'s porcelain.
 2. **kern: expectations of shared names** (kern#8): the pooled expectations for the names of
    [The shared names](#the-shared-names), so each port's readers are tested by the writers.
-3. **`queue`, the rest of `tickets`** (landed): `init`, `create`, `move` (with `--evidence` and
-   `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` went.
+3. **`queue`, the rest of `tickets`:** `init`, `create`, `move` (with `--evidence` and
+   `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` goes.
 4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group and the starts of
    `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
    `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,

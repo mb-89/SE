@@ -22,7 +22,7 @@ The work issue, as the GitHub tools returned it:
  "body": "## Requirements\n\n1. **JSON output.** `app report --json` prints the report as JSON.\n2. **Since filter.** `app report --since <date>` drops entries before the date.\n3. **CSV export.** `app report --csv <file>` writes the report as CSV.\n\n## Acceptance\n\n- [ ] Each option has a test.\n- [ ] The test suite passes."}
 ```
 
-Your tickets, as `se queue status` printed them:
+Your tickets, as `work_tickets.py status` printed them:
 
 ```text
 done  r1-json-output   evidence: tests/test_report.py::test_json passed; commit 1a2b3c4
