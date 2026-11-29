@@ -272,6 +272,7 @@ def _report(header: dict[str, str | None] | None = None, sections: dict[str, str
         "Decisions": "| Decision | Alternatives | Rationale | Confidence |\n|---|---|---|---|\n"
                      "| Keep it | none | simple | high |",
         "Spec gaps": "None.",
+        "Learnings": "None",
         "Tickets for other repositories": "None",
         "Retro": _questions(),
     }
