@@ -80,6 +80,17 @@ def test_the_parser_is_the_registry_and_its_main_never_runs(tmp_path: Path) -> N
     assert references.command_tree(script) == {"run": {}, "group": {"leaf": {}}}
 
 
+def test_a_script_whose_parser_is_se_scripts_is_read_as_go_reads_it(tmp_path: Path) -> None:
+    # The Go reading (components/template ScriptTree) reads a script that names se_script but not
+    # argparse; the Python one reads the same tree (components/agreement commands_test.go).
+    script = tmp_path / "shared.py"
+    script.write_text("import se_script\n\n\ndef main(argv=None):\n"
+                      "    parser = se_script.parser(prog='shared.py')\n"
+                      "    parser.add_subparsers(dest='command').add_parser('check')\n"
+                      "    parser.parse_args(argv)\n", encoding="utf-8")
+    assert references.command_tree(script) == {"check": {}}
+
+
 def test_a_script_without_argparse_is_never_run_and_a_parsers_output_is_swallowed(tmp_path: Path, capfd) -> None:
     plain = tmp_path / "plain.py"
     plain.write_text("def main(argv=None):\n    open(__file__ + '.ran', 'w').close()\n", encoding="utf-8")
