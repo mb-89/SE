@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -389,4 +390,65 @@ func fromCore(root string, wait time.Duration) (Queue, error) {
 		return q, remarshal(v.Value, &q)
 	}
 	return read()
+}
+
+// stamp is a time as GitHub and the queue write it, which a page shows as its day: obs refuses a
+// time of day in a page (its provenance check).
+var stamp = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})`)
+
+// dated is text with each time in it written as its day, `29 Nov 2026`.
+func dated(text string) string {
+	return stamp.ReplaceAllStringFunc(text, func(s string) string {
+		t, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			return s
+		}
+		return t.UTC().Format("2 Jan 2006")
+	})
+}
+
+func pageLine(e Item) string {
+	parts := []string{e.Place + ":"}
+	if e.Repo != "" && e.Number > 0 {
+		parts = append(parts, fmt.Sprintf("%s#%d", e.Repo, e.Number))
+	}
+	return strings.Join(append(parts, e.Title), " ")
+}
+
+// PageFields are the fields of the template work-queue for role's items of q: the head with its
+// step, link, guidance, templates and why; every later item one a line, or None; and the read.
+func PageFields(q Queue, role string) (head string, queue []string, read string) {
+	items := Of(q, role)
+	if len(items) == 0 {
+		items = []Item{{Place: Nothing, Title: "nothing to do", Step: "nothing to do", Why: "no item"}}
+	}
+	h := items[0]
+	parts := []string{pageLine(h) + ".", "Step: " + h.Step + "."}
+	if h.Link != "" {
+		parts = append(parts, "Link: <"+h.Link+">.")
+	}
+	if len(h.Guidance) > 0 {
+		parts = append(parts, "Guidance: "+strings.Join(h.Guidance, ", ")+".")
+	}
+	if len(h.Templates) > 0 {
+		parts = append(parts, "Templates: "+strings.Join(h.Templates, ", ")+".")
+	}
+	parts = append(parts, "Why: "+h.Why+".")
+	for _, e := range items[1:] {
+		queue = append(queue, dated(pageLine(e)))
+	}
+	if len(queue) == 0 {
+		queue = []string{"None"}
+	}
+	state := "Complete"
+	if !q.Complete {
+		state = "Partial"
+	}
+	where := strings.Join(q.Repositories, ", ")
+	if where == "" {
+		where = "no repository"
+	}
+	read = dated(fmt.Sprintf("%s: %d issues and %d pull requests open in %s, since %s.", state, q.Issues, q.Pulls,
+		where, q.Since.UTC().Format(time.RFC3339)))
+	return dated(strings.Join(parts, " ")), queue, read
 }

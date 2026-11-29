@@ -36,8 +36,11 @@ GENERATOR = "tests/go_answers.py"
 #: The verbs answered from a recording, each `(<verb>, <lead>)` with the flags its recording runs
 #: with, its component the folder `<verb>`: the template engine's scaffold of SE's own code
 #: templates (a dry run, which reads no file but the templates), as the working tree holds them.
-VERBS = {("fleet", "check"): (), ("work-queue", "answer"): (),
-         ("template", "scaffold"): ("--root", str(ROOT), "--tree")}
+VERBS = {("fleet", "check"): (), ("work-queue", "answer"): (), ("template", "scaffold"): ("--root", str(ROOT), "--tree"),
+         ("render", "finding-note"): ("--se", str(ROOT))}
+#: The verbs whose refusal of a request is recorded too, its exit code and what it said on stderr
+#: (`refused`), as a test asks for the refusal: a judged finding without what others do.
+REFUSING = {("render", "finding-note")}
 
 #: The requests the fake was asked and found no recording of, while SE_RECORD is set.
 pending: list[tuple[list[str], dict]] = []
@@ -90,12 +93,20 @@ def answer(words: list[str], stdin: bytes) -> tuple[int, str, str]:
     if found is not None:
         if os.environ.get(VARIABLE):
             used.add(key(words, request))
+        if "refused" in found:
+            return found["code"], "", found["refused"]
         return 0, json.dumps(found["answer"]) + "\n", ""
     if os.environ.get(VARIABLE):
         pending.append((words, request))
     return 1, "", (f"se {' '.join(words)}: no recorded answer of this request in "
                    f"{recording(words[0]).relative_to(ROOT).as_posix()}; record it with "
                    "`uv run python tests/go_answers.py record -- <this test>`\n")
+
+
+def ran(stderr: str) -> str:
+    """What the verb said on stderr, without the line `go run` adds for its exit code."""
+    lines = stderr.splitlines(keepends=True)
+    return "".join(lines[:-1] if lines and lines[-1].startswith("exit status ") else lines)
 
 
 def record(pytest_args: list[str]) -> int:
@@ -121,13 +132,15 @@ def record(pytest_args: list[str]) -> int:
         for words, request in asked.values():
             done = process_door.run(["go", "run", "./cmd/se", *words, *VERBS[tuple(words)]], input=json.dumps(request),
                                     capture_output=True, text=True, encoding="utf-8", cwd=COMPONENTS)
-            if done.returncode:
+            refused = done.returncode == 1 and tuple(words) in REFUSING
+            if done.returncode and not refused:
                 print(f"go_answers: se {' '.join(words)} refused: {done.stderr.strip()}", file=sys.stderr)
                 failed += 1
                 continue
             answers = read(words[0])
             answers[key(words, request)] = {"words": words, "request": request,
-                                            "answer": json.loads(done.stdout)}
+                                            **({"code": done.returncode, "refused": ran(done.stderr)} if refused
+                                               else {"answer": json.loads(done.stdout)})}
             write(words[0], answers)
             recorded_now += 1
         if failed:

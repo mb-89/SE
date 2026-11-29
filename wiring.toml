@@ -1,8 +1,8 @@
 # SE as an application on kern: the core the `se` binary serves in this checkout (bootstrap.sh
 # starts it, SE's docs/go-core.md "How the binary arrives") places and carries every one of SE's
 # components. SE's command groups are Python, placed in a process each (docs/start.md "Commands as
-# components"); SE's fleet, retro-due, origin and template are Go, compiled into the `se` binary with kern's
-# GitHub component (components/README.md), and the work queue. The `se` binary carries the Go ones, so this wiring may
+# components"); SE's fleet, retro-due, origin, template, queue, render and the work queue are Go, compiled into the `se` binary with kern's
+# GitHub component (components/README.md). The `se` binary carries the Go ones, so this wiring may
 # name them; the bare `kern` could not, which is why they lived in components/wiring.toml until SE's
 # start served `se`.
 
@@ -34,10 +34,6 @@ command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts
 [instances.overhaul]
 component = "overhaul"
 command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "overhaul"]
-
-[instances.render]
-component = "render"
-command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "render"]
 
 [instances.scaffold]
 component = "scaffold"
@@ -96,6 +92,11 @@ component = "template"
 [instances.queue]
 component = "queue"
 config = { level = "error" }
+
+# SE's pages and decks in Go (components/render): the documentation, decision decks and their
+# answers, the retro's and the research report's decks, story checks, a page's look and the Timeline.
+[instances.render]
+component = "render"
 
 [wires]
 "clock.second" = "clock/second"

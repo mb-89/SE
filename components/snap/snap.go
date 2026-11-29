@@ -152,7 +152,7 @@ func Pulls(family map[string]github.Snapshot) []Pull {
 			Number: number(d, s), Repo: s.Repo, Title: str(d, "title"), URL: str(d, "html_url", "url"),
 			CreatedAt: str(d, "created_at", "createdAt"), Labels: labels(d["labels"]),
 			State: strings.ToLower(str(d, "state")),
-			Head: or(str(head, "ref"), str(d, "headRefName")), HeadSHA: or(str(head, "sha"), str(d, "headRefOid")),
+			Head:  or(str(head, "ref"), str(d, "headRefName")), HeadSHA: or(str(head, "sha"), str(d, "headRefOid")),
 			Base: or(str(base, "ref"), str(d, "baseRefName")), Body: str(d, "body"),
 			Mergeable: strings.ToLower(str(d, "mergeable_state", "mergeStateStatus")),
 			MergedAt:  str(d, "merged_at", "mergedAt"),

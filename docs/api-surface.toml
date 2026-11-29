@@ -13,10 +13,10 @@
     "write",
 ]
 "build_docs.py" = [
-    "--destination",
-    "--document",
-    "--install-html",
-    "--source",
+    "--destination (deprecated)",
+    "--document (deprecated)",
+    "--install-html (deprecated)",
+    "--source (deprecated)",
 ]
 "ci_queue.py" = [
     "--jobs",
@@ -67,18 +67,18 @@
     "list",
 ]
 "deck.py" = [
-    "--answers",
-    "--destination",
-    "--host",
-    "--record",
-    "--state",
-    "answers",
-    "build",
+    "--answers (deprecated)",
+    "--destination (deprecated)",
+    "--host (deprecated)",
+    "--record (deprecated)",
+    "--state (deprecated)",
+    "answers (deprecated)",
+    "build (deprecated)",
 ]
 "deck_look.py" = [
-    "--capabilities",
-    "--shots",
-    "look",
+    "--capabilities (deprecated)",
+    "--shots (deprecated)",
+    "look (deprecated)",
 ]
 "door_report.py" = [
     "--doors (deprecated)",
@@ -99,6 +99,11 @@
     "check",
     "notice",
     "regenerate",
+]
+"go_door.py" = [
+    "--answers",
+    "--destination",
+    "--host",
 ]
 "host_size.py" = [
     "--json",
@@ -174,10 +179,10 @@
     "sections",
 ]
 "research_report.py" = [
-    "--destination",
-    "--fields",
-    "--host",
-    "build",
+    "--destination (deprecated)",
+    "--fields (deprecated)",
+    "--host (deprecated)",
+    "build (deprecated)",
 ]
 "retro.py" = [
     "--answers",
@@ -422,10 +427,10 @@
     "stale",
 ]
 "timeline.py" = [
-    "--config",
-    "--destination",
-    "--save-snapshot",
-    "--snapshot",
+    "--config (deprecated)",
+    "--destination (deprecated)",
+    "--save-snapshot (deprecated)",
+    "--snapshot (deprecated)",
 ]
 "transcript_signals.py" = [
     "--adapter",
@@ -442,7 +447,4 @@
     "--name",
     "--to",
     "show",
-]
-"work_queue_page.py" = [
-    "--folder",
 ]

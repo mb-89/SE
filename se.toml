@@ -187,7 +187,7 @@ version = "^10.4.0"
 [components.obs-html]
 version = "^0.6.0"
 
-# The repositories the Timeline page shows, one lane each (scripts/timeline.py): a bare name beside
+# The repositories the Timeline page shows, one lane each (`se render timeline`, components/render/timeline): a bare name beside
 # SE's home, which comes from origin (scripts/se_home.py).
 # At most this many working agents run at once (docs/settings.md "Workers"): 4 on a local device; the cloud
 # is left open.

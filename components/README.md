@@ -4,9 +4,9 @@ SE's own components on kern (kern's README), the application's, not kern's:
 the rules they compute are SE's work model. Two kinds live here, one folder each:
 
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
-  tickets, issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
+  tickets, issues, delivery, integration, review, retro, overhaul and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, and the
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue and render, and the
   issues group's commands (delegation, [The issues group in Go](#the-issues-group-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
@@ -23,6 +23,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | `work-root` | the host's folders (`CLAUDE_PROJECT_DIR`, `CLAUDE_ADDITIONAL_DIRECTORIES`, a cloud session's sources beside the project), the checkout's `se.toml` and its worktrees through kern's git door, at start and after SessionStart, UserPromptSubmit, Stop and SubagentStop; it asks no read of GitHub | `work-root/roots`: the work root with each source, the checkout's repository and the worker limit; `work-root/local`: each worktree's held and todo tickets and notes |
 | `work-queue` | `github/open-lists`, `github/issue-lists`, `github/pull-lists`, `github/issues`, `github/pulls`, `github/comments` whole; `fleet/findings`, `origin/branches`, `retro-due/due`, `work-root/roots`, `work-root/local`; config `base` | `work-queue/queue`, served as `se work-queue` and the door's tool `work_queue`: every role's items in order, each issue's Timeline lane and hold ([The work queue](#the-work-queue)) |
 | `queue` | at each call, the ticket queue under the worktree `--worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn` built in, `error` in SE's wiring), `root` | the ticket queue, by its commands only: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; `se queue init`, `create`, `move`, `review-note`, `probe` and `close` write the queue and close the worktree (`tickets.go`); its guard refuses a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `warn` tells the agent after it ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
+| `render` | at each call, the files and folders its command names, SE's checkout its `--se` names (templates, host table, lock, module finder), obs through its one door (`render/obs`), GitHub's GraphQL API (`timeline`) and Chromium (`look`) | the page or deck its command names, and nothing beside it: `se render docs`, `deck build`, `deck answers`, `research-report build`, `run-deck`, `finding-note`, `story-check`, `look` and `timeline` (components/render/render.go); SE's Python asks `run-deck` and `finding-note` through scripts/go_door.py |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
@@ -73,9 +74,10 @@ its live read both apply. `roots.go` derives the work root, `local.go` reads the
   JSON on stdin (`Request`); `only` narrows the answer to the lanes, their rules or the worker's
   items. `ready`, `start`, `turn-start` and the Timeline ask it; its recording is
   `work-queue/testdata/answers.json`.
-- **The person's page.** At a terminal, `se work-queue` for the person hands the queue to
-  `scripts/work_queue_page.py`, which fills the template `work-queue` and builds one page with
-  obs-html under the system's temporary folder; `--text` and `--json` write no page.
+- **The person's page.** At a terminal, `se work-queue` for the person fills the template
+  `work-queue` with the queue (`PageFields`) through the Go template engine and builds one page
+  with obs-html through render's obs door, as the Timeline does (`cmd/se/page.go`), under the
+  system's temporary folder; `--text` and `--json` write no page.
 - **No writes.** An ask writes nothing on GitHub, in git or in a file, claims nothing and opens no
   branch: the tests hold git to one `worktree list` and the checkout unchanged.
 

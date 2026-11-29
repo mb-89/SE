@@ -1,7 +1,7 @@
 ---
 # The person's one page of the work queue: the head item first, with its step and the guidance and
 # templates it names, then the ordered queue, then how much was read and since when. `se work-queue`
-# at a terminal fills it through scripts/work_queue_page.py and builds it with obs-html into one page
+# at a terminal fills it (components/cmd/se/page.go) and builds it with obs-html into one page
 # under the system's temporary folder (components/README.md "The work queue"). scripts/templates.py's
 # docstring owns this note's format.
 name: work-queue

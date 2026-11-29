@@ -10,16 +10,19 @@ origin; a project that publishes elsewhere sets `docs_url` in `se.toml` `[projec
 component (`[components.obs]` in `se.toml`, found beside SE's repository) builds it:
 
 ```sh
-uv run python scripts/build_docs.py --destination <file outside the repository>.html
+se render docs --se . --destination <file outside the repository>.html
 ```
 
 obs builds it, every decision deck and the Timeline with the adapter component `obs-html`, which
 it finds among the machine's installed components only. Each build installs it where it is missing
 (`obs-components install obs-html`) and fails, naming that command, where none can be installed.
 
-`build_docs.py --install-html` does only that; the setup scripts in se's checkout, the `check` job
+`se render docs --install-html` does only that; the setup scripts in se's checkout, the `check` job
 and the docs workflow run it before they build. A build fails on every warning obs prints, except
-obs-html's that it cannot name its own commit (`build_docs.py` `KNOWN_WARNINGS`).
+obs-html's that it cannot name its own commit (components/render/obs `KnownWarnings`).
+
+The `se` binary's render component (components/render) builds every page and deck, obs reached
+through its one door (components/render/obs).
 
 The build reads a copy of the repository in which no note asks for a verdict, so the worked
 decision note shows as a page to read, with no Send; the note itself still asks, for the decks
@@ -50,11 +53,12 @@ builds it (a bare name lies beside SE's home). The same workflow rebuilds it hou
 issue event.
 
 It is one obs table, a row per issue or release: its repository, place, date, number, title and
-status; each issue's place is the lane the [work queue](fleet.md#work-queue) gives it. It groups the rows by place (Today, Waiting for integrator, Needs you, Next, Backlog, Done),
-puts the newest first in each, and pages them; a backlog idea shows as waiting for your input.
+status; each issue's place is the lane the [work queue](fleet.md#work-queue) gives it. It groups
+the rows by place (Today, Waiting for integrator, Needs you, Next, Backlog, Done), puts the newest
+first in each, and pages them; a backlog idea shows as waiting for your input.
 
 When the page opens, it asks GitHub for what changed since the hourly snapshot and shows that where
 GitHub answers. An issue whose open pull request carries its field report waits for the integrator.
 
-[scripts/timeline.py](../scripts/timeline.py) owns what shows where, the live read, and how a
+[components/render/timeline](../components/render/timeline/timeline.go) owns what shows where, the live read, and how a
 repository the workflow's token cannot read shows as a named gap instead of failing the build.

@@ -269,3 +269,20 @@ func TestWholeListsMakeTheQueueComplete(t *testing.T) {
 		t.Fatalf("whole lists: %+v", q)
 	}
 }
+
+// The page's fields: the head with its step, link, templates and why, every later item one a line,
+// and the read; each time is written as its day, as obs refuses a time of day in a page.
+func TestThePageFieldsPutTheHeadFirst(t *testing.T) {
+	q := Queue{Since: time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC), Complete: true, Issues: 2, Repositories: []string{"alice/app"},
+		Entries: []Item{
+			{Role: SE, Place: Next, Repo: "alice/app", Number: 3, Title: "not the person's"},
+			{Role: Person, Place: NeedsYou, Repo: "alice/app", Number: 12, Title: "decide the layout", Link: "https://example.com/12",
+				Step: "decide it with SE", Templates: []string{"decision"}, Why: "created 2026-11-20T10:00:00Z"},
+			{Role: Person, Place: OwnerSteps, Repo: "alice/app", Number: 14, Title: "rotate the token"}}}
+	head, queue, read := PageFields(q, Person)
+	if head != "Needs you: alice/app#12 decide the layout. Step: decide it with SE. Link: <https://example.com/12>. Templates: decision. Why: created 20 Nov 2026." ||
+		strings.Join(queue, "|") != "Owner steps: alice/app#14 rotate the token" ||
+		read != "Complete: 2 issues and 0 pull requests open in alice/app, since 29 Nov 2026." {
+		t.Fatalf("head %q, queue %q, read %q", head, queue, read)
+	}
+}

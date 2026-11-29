@@ -98,7 +98,7 @@ func nameRefusal(name string) string {
 
 var fenceItem = regexp.MustCompile(`^([ \t]*)- `)
 
-// pughProblems is deck.py `pugh_problems`: what SE asks of a pugh fence.
+// pughProblems is the pugh block's checker `deck:pugh_problems` (scripts/templates.py `pugh_problems`): what SE asks of a pugh fence.
 func pughProblems(text string) []string {
 	start, end, ok := fenceSpan(text, "pugh")
 	if !ok {
@@ -127,7 +127,7 @@ func pughProblems(text string) []string {
 	return problems
 }
 
-// fenceItems is deck.py `_items`: how many items the top-level key of a fence's YAML lists.
+// fenceItems is scripts/templates.py `_pugh_items`: how many items the top-level key of a fence's YAML lists.
 func fenceItems(lines []string, key string) (int, bool) {
 	keyLine := regexp.MustCompile(`^` + regexp.QuoteMeta(key) + `[ \t]*:`)
 	start := -1

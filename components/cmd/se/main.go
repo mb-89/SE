@@ -14,6 +14,7 @@ import (
 	"se/components/fleet"
 	"se/components/origin"
 	"se/components/queue"
+	"se/components/render"
 	"se/components/template"
 	workqueue "se/components/work-queue"
 	// kern's shared components and SE's own, one blank import each.
@@ -53,6 +54,7 @@ func main() {
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
 	cli.Add(checks.LongFilesVerb)

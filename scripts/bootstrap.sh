@@ -15,7 +15,7 @@
 set -u
 # uv's deprecated UV_NATIVE_TLS, which cloud environments set, becomes UV_SYSTEM_CERTS for all this
 # runs, the core and the components it places with `uv run` among them: core.log stays free of
-# uv's deprecation notice (as scripts/build_docs.py does for the docs build).
+# uv's deprecation notice (as the render component's obs door does for the docs build, components/render/obs).
 if [ -n "${UV_NATIVE_TLS:-}" ]; then
   export UV_SYSTEM_CERTS="${UV_SYSTEM_CERTS:-$UV_NATIVE_TLS}"
   unset UV_NATIVE_TLS
