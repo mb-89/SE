@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,17 +21,11 @@ func envFlags(fs *flag.FlagSet) {
 
 // envOf is the Env a call names, its root the checkout the working directory is in where
 // --root names none.
-func envOf(c *cli.Call, session, cwd string) (Env, error) {
+func envOf(c *cli.Call) (Env, error) {
 	e := Env{Root: c.String("root"), Session: c.String("session"), Kind: c.String("kind"),
-		SE: c.String("se"), Out: c.Stdout}
-	if e.Session == "" {
-		e.Session = session
-	}
-	e = e.Defaults()
+		SE: c.String("se"), Out: c.Stdout}.Defaults()
 	if e.Root == "" {
-		if cwd == "" {
-			cwd, _ = os.Getwd()
-		}
+		cwd, _ := os.Getwd()
 		top, err := e.Git(context.Background(), cwd, "rev-parse", "--show-toplevel")
 		if err != nil {
 			return e, fmt.Errorf("%s is in no git checkout; pass --root", cwd)
@@ -63,7 +56,7 @@ var NoteVerb = cli.Verb{
 		fs.Bool("list", false, "print the session's notes, oldest first")
 	},
 	Run: func(c *cli.Call) int {
-		e, err := envOf(c, "", "")
+		e, err := envOf(c)
 		if err != nil {
 			return refuse(c, err)
 		}
@@ -101,7 +94,7 @@ var ReportVerb = cli.Verb{
 		fs.String("retro", "", "request: the retro's issue, its URL or #<n>")
 	},
 	Run: func(c *cli.Call) int {
-		e, err := envOf(c, "", "")
+		e, err := envOf(c)
 		if err != nil {
 			return refuse(c, err)
 		}
@@ -137,81 +130,33 @@ var ReportVerb = cli.Verb{
 	},
 }
 
-// hookPayload reads a hook's JSON on stdin; an empty or broken one is none.
-func hookPayload(in io.Reader) Payload {
-	var p Payload
-	if in != nil {
-		data, _ := io.ReadAll(in)
-		_ = json.Unmarshal(data, &p)
-	}
-	return p
-}
-
-// CleanupVerb is `se cleanup`, the session's destructor; the plugin's SessionEnd hook runs it
-// with --hook.
+// CleanupVerb is `se cleanup`, the session's destructor by hand; the session hook runs the same
+// at SessionEnd (HookEvent).
 var CleanupVerb = cli.Verb{
-	Name:     "cleanup",
-	Args:     "[--hook] [--issue N] [--repo OWNER/REPO] [--root DIR] [--session ID] [--kind KIND] [--se DIR]",
-	Doc:      "end the session cleanly: write its field report, then remove the merged branches and clean merged worktrees it left and its notes, naming each session it created to archive; --hook reads the SessionEnd hook's JSON on stdin and fails open",
-	FailOpen: true,
-	Exit:     "1 where the report is refused by hand, and nothing was removed",
+	Name: "cleanup",
+	Args: "[--issue N] [--repo OWNER/REPO] [--root DIR] [--session ID] [--kind KIND] [--se DIR]",
+	Doc:  "end the session cleanly: write its field report, then remove the merged branches and clean merged worktrees it left and its notes, naming each session it created to archive; the session hook runs it at SessionEnd",
+	Exit: "1 where the report is refused, and nothing was removed",
 	Flags: func(fs *flag.FlagSet) {
 		envFlags(fs)
-		fs.Bool("hook", false, "run as the SessionEnd hook: the session and checkout from its JSON on stdin; a refused report keeps the notes, and it exits 0")
 		fs.Int("issue", 0, "the issue the report goes on, in place of the one the session's record names")
 		fs.String("repo", "", "the issue's repository; default: origin's")
 	},
 	Run: func(c *cli.Call) int {
-		hook := c.Bool("hook")
-		p := Payload{}
-		if hook {
-			p = hookPayload(c.Stdin)
-		}
-		e, err := envOf(c, p.Session, p.Cwd)
-		if err == nil {
-			var done Cleaned
-			done, err = e.Cleanup(context.Background(), c.Int("issue"), c.String("repo"), hook)
-			for _, line := range done.Lines() {
-				if line != "" {
-					fmt.Fprintln(c.Stdout, line)
-				}
-			}
-		}
-		if err != nil && !hook {
+		e, err := envOf(c)
+		if err != nil {
 			return refuse(c, err)
 		}
+		done, err := e.Cleanup(context.Background(), c.Int("issue"), c.String("repo"), false)
 		if err != nil {
-			fmt.Fprintf(c.Stderr, "%s cleanup: %v\n", c.Name, err)
+			return refuse(c, err)
 		}
-		return 0
-	},
-}
-
-// HookVerb is `se wrapup-hook`, the plugin's PostToolUse hook: it records in the session's
-// record what the call did that the report and the cleanup read. It fails open and prints
-// nothing.
-var HookVerb = cli.Verb{
-	Name:     "wrapup-hook",
-	Args:     "[--root DIR]",
-	Doc:      "record what a tool call did that the session's report and cleanup read: the issues it closed, filed and commented on, the sessions it created (PostToolUse's JSON on stdin)",
-	Hosts:    true,
-	FailOpen: true,
-	Flags:    func(fs *flag.FlagSet) { fs.String("root", "", "the session's checkout") },
-	Run: func(c *cli.Call) int {
-		p := hookPayload(c.Stdin)
-		if p.Session == "" {
-			return 0
-		}
-		e := Env{Root: c.String("root"), Session: p.Session}.Defaults()
-		if e.Root == "" {
-			return 0
-		}
-		if err := Hear(e, p); err != nil {
-			fmt.Fprintf(c.Stderr, "%s wrapup-hook: %v\n", c.Name, err)
+		for _, line := range done.Lines() {
+			fmt.Fprintln(c.Stdout, line)
 		}
 		return 0
 	},
 }
 
 // Verbs are the package's verbs, each added to the se binary.
-var Verbs = []cli.Verb{NoteVerb, ReportVerb, CleanupVerb, HookVerb}
+var Verbs = []cli.Verb{NoteVerb, ReportVerb, CleanupVerb}

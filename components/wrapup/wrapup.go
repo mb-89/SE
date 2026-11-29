@@ -13,9 +13,9 @@
 //   - The cleanup (`se cleanup`) is the session's destructor: it writes the report, then removes
 //     what the session left (local branches merged into the integration branch, clean linked
 //     worktrees on such branches, its notes) and names each child session to archive. The
-//     plugin's SessionEnd hook runs it (`se cleanup --hook`); a session that ends without it,
+//     session hook (components/hook) runs it at SessionEnd, in-process (HookEvent); a session that ends without it,
 //     such as a reclaimed container, is left to the stale-claim sweep.
-//   - The record: the plugin's PostToolUse hook (`se wrapup-hook`) records, in the same folder,
+//   - The record: the session hook records at each PostToolUse (HookEvent), in the same folder,
 //     the issues a session closed, filed and commented on and the sessions it created, which the
 //     report and the cleanup read.
 //

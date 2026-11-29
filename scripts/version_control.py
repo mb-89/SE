@@ -23,9 +23,9 @@ door's. Each table holds `use`, the command that replaces the write (required), 
 - `tool`: a GitHub tool's call of that name (`mcp__<server>__<tool>`, `<server>/<tool>` or
   `<server>-<tool>`, its server part, or the payload's `mcp_server.name`, holding `github`).
 
-The command layer (`refusal`): SE's PreToolUse hook (scripts/se_hook.sh) hands it every shell call
-whose command names `git` with one of the words of its `GIT_WRITES`, or `gh`, as a word, and every
-GitHub tool call of its `VC_TOOLS`; `se_templates.py gate` asks it first, so the template layer
+The command layer (`refusal`): SE's PreToolUse hook (components/hook, its triggers.toml) hands it every shell call
+whose command names `git` with one of the words of its `git_writes`, or `gh`, as a word, and every
+GitHub tool call of its `vc_tools`; `se_templates.py gate` asks it first, so the template layer
 judges only a write the command layer lets pass (docs/templating.md "Templates"). A shell command
 is split as the template gate's shell reader splits it (se_templates.py, The shell reader), each
 part's prefixes dropped, and `sh -c`/`bash -c` read one level deep; the first refused part is the

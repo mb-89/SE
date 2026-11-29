@@ -15,6 +15,8 @@ from pathlib import Path
 import sys
 
 import pytest
+
+import child_environment
 import fake_git
 import fake_processes as fake_processes_module
 import git_door
@@ -287,10 +289,10 @@ def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_on
     origin = tmp_path / "origin.git"
     main = git(origin, "rev-parse", "refs/heads/main")
     squash = git_door.run("commit-tree", f"{main}^{{tree}}", "-p", main, "-m", "Integrate x",
-                          root=origin, env={**os.environ, "GIT_AUTHOR_NAME": "owner",
+                          root=origin, env=child_environment.environment({"GIT_AUTHOR_NAME": "owner",
                                             "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
                                             "GIT_COMMITTER_NAME": "GitHub",
-                                            "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
+                                            "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}))
     assert squash.returncode == 0, squash.stderr
     git(origin, "update-ref", "refs/heads/main", squash.stdout.strip(), main)
     git(checkout, "fetch", "-q", "origin")
@@ -305,7 +307,7 @@ def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_on
     (checkout / "foreign.txt").write_text("foreign", encoding="utf-8")
     git(checkout, "add", "foreign.txt")
     foreign = git_door.run("commit", "-q", "-m", "Add foreign.txt", root=checkout,
-                           env={**os.environ, "GIT_AUTHOR_NAME": "bob", "GIT_AUTHOR_EMAIL": "bob"})
+                           env=child_environment.environment({"GIT_AUTHOR_NAME": "bob", "GIT_AUTHOR_EMAIL": "bob"}))
     assert foreign.returncode == 0, foreign.stderr
     assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
     assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode != 0

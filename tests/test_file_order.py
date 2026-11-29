@@ -15,17 +15,63 @@ import sys
 from pathlib import Path
 
 import pytest
+from types import SimpleNamespace
 
+import child_environment
 import conftest
 import work_tickets
 
 ROOT = Path(__file__).resolve().parents[1]
 # The suite's own conftest cannot run nested in this run, as its spawn guard and its doors are this
 # process's: its runs start as processes.
-PARALLEL_RUN = ("tool: a pytest run of the suite's own conftest on pytest-xdist's worker processes, whose "
-                "controller orders and records the files; the conftest cannot nest in this run")
-REFUSED_RUN = ("tool: a pytest run of the suite's own conftest that its configure refuses; the conftest "
-               "cannot nest in this run")
+PARALLEL_RUN = ("contract: pytest-xdist, a real parallel run of the suite's own conftest records each file's "
+                "seconds in the cache and the next run collects by them; the conftest cannot nest in this run")
+
+
+class Cache:
+    """pytest's cache as FileSeconds reads and writes it."""
+
+    def __init__(self, values: dict | None = None) -> None:
+        self.values = dict(values or {})
+
+    def get(self, key, default):
+        return self.values.get(key, default)
+
+    def set(self, key, value) -> None:
+        self.values[key] = value
+
+
+class Plugins:
+    def __init__(self) -> None:
+        self.registered: dict[str, object] = {}
+
+    def register(self, plugin, name) -> None:
+        self.registered[name] = plugin
+
+
+def config(tmp_path: Path, table: Path | None = None, record: str | None = None, workers: int = 2,
+           keyword: str = "", recorded: dict | None = None, args=()) -> SimpleNamespace:
+    """A controller's pytest config as the suite's conftest reads it: the table `-o file_seconds`
+    names, `--record-file-seconds`, the workers, `-k`, the cache's recorded seconds and the args."""
+    ini = {"file_seconds": str(table) if table is not None else ""}
+    options = {"record_file_seconds": record}
+    return SimpleNamespace(getini=ini.__getitem__, getoption=options.__getitem__, rootpath=ROOT,
+                           option=SimpleNamespace(numprocesses=workers, dist="load" if workers else "no",
+                                                  keyword=keyword, markexpr="", loadscopereorder=True),
+                           args=list(args), stash={}, cache=Cache({conftest.FILE_SECONDS_KEY: recorded or {}}),
+                           pluginmanager=Plugins())
+
+
+def items(*files: str) -> list[SimpleNamespace]:
+    return [SimpleNamespace(nodeid=f"{name}::test_{index}") for name in files for index in range(2)]
+
+
+def ran(plugin, seconds: dict[str, float], failed: int = 0, exitstatus: int = 0) -> None:
+    """A run of the tests of `seconds`' files, each taking its file's seconds over its reports, ended."""
+    for name, total in seconds.items():
+        for when in ("setup", "call", "teardown"):
+            plugin.pytest_runtest_logreport(SimpleNamespace(nodeid=f"{name}::test", duration=total / 3))
+    plugin.pytest_sessionfinish(SimpleNamespace(testsfailed=failed), exitstatus)
 
 
 def test_recorded_seconds_order_the_files_heaviest_first():
@@ -50,7 +96,7 @@ def test_a_parallel_run_records_each_files_seconds_and_the_next_run_collects_by_
     files = ["tests/test_se_home.py", "tests/test_outside_text.py"]
     cache = ["-o", f"cache_dir={tmp_path / 'cache'}", "--rootdir", str(ROOT)]
     # The outer run's JUnit report (work_tickets.py suite) stays the outer run's.
-    env = {name: value for name, value in os.environ.items() if name != conftest.REPORTS_VARIABLE}
+    env = child_environment.environment(unset=[conftest.REPORTS_VARIABLE])
     ran = subprocess.run([sys.executable, "-m", "pytest", "-q", "-n", "2", *cache, *files],
                          cwd=ROOT, env=env, capture_output=True, text=True, check=False)
     assert ran.returncode == 0, ran.stdout + ran.stderr
@@ -67,13 +113,6 @@ def test_a_parallel_run_records_each_files_seconds_and_the_next_run_collects_by_
 
 
 QUICK = ["tests/test_se_home.py", "tests/test_outside_text.py"]
-
-
-def run_pytest(*args: str) -> subprocess.CompletedProcess:
-    """A pytest run of the suite's conftest at ROOT; the outer run's JUnit report stays the outer run's."""
-    env = {name: value for name, value in os.environ.items() if name != conftest.REPORTS_VARIABLE}
-    return subprocess.run([sys.executable, "-m", "pytest", "--rootdir", str(ROOT), *args],
-                          cwd=ROOT, env=env, capture_output=True, text=True, check=False)
 
 
 def table_problems(path: Path, root: Path) -> list[str]:
@@ -105,53 +144,57 @@ def test_the_cache_wins_the_table_fills_the_rest_and_a_file_in_neither_goes_by_t
     assert conftest.file_order({"a.py": 2, "b.py": 5, "c.py": 3}, merged) == ["b.py", "c.py", "a.py"]
 
 
-@pytest.mark.spawns(PARALLEL_RUN)
 def test_with_nothing_recorded_the_table_orders_the_files(tmp_path):
     table = tmp_path / "file-seconds.json"
     table.write_text(json.dumps({QUICK[0]: 0.1, QUICK[1]: 99.0}), encoding="utf-8")
-    seeded = ["-p", "no:cacheprovider", "-o", f"file_seconds={table}"]
-    listed = run_pytest("-q", "-n", "0", "--collect-only", *seeded, *QUICK)
-    assert listed.returncode == 0, listed.stdout + listed.stderr
-    order = [line.split("::")[0] for line in listed.stdout.splitlines() if "::" in line]
-    assert order and order[0] == QUICK[1] and set(order) == set(QUICK)
+    serial = config(tmp_path, table, workers=0)
+    conftest.order_by_file_seconds(serial)
+    collected = items(*QUICK)
+    serial.pluginmanager.registered["se-file-seconds"].pytest_collection_modifyitems(collected)
+    assert [conftest.file_of(item.nodeid) for item in collected][0] == QUICK[1]
 
-    ran = run_pytest("-n", "1", "-v", *seeded, *QUICK)
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    tests = [word.split("::")[0] for line in ran.stdout.splitlines() if "PASSED" in line
-             for word in line.split() if "::" in word]
-    assert tests and tests[0] == QUICK[1] and set(tests) == set(QUICK)
+    parallel = config(tmp_path, table)
+    conftest.order_by_file_seconds(parallel)
+    assert parallel.option.loadscopereorder is False, "the workers' collection order is the order"
+    node = SimpleNamespace(workerinput={})
+    parallel.pluginmanager.registered["se-file-seconds"].pytest_configure_node(node)
+    worker = SimpleNamespace(workerinput=node.workerinput, pluginmanager=Plugins())
+    conftest.order_by_file_seconds(worker)
+    collected = items(*QUICK)
+    worker.pluginmanager.registered["se-file-order"].pytest_collection_modifyitems(collected)
+    assert [conftest.file_of(item.nodeid) for item in collected] == [QUICK[1]] * 2 + [QUICK[0]] * 2
 
 
-@pytest.mark.spawns(PARALLEL_RUN)
 def test_record_file_seconds_writes_the_files_of_a_passing_parallel_run(tmp_path):
     table = tmp_path / "file-seconds.json"
-    ran = run_pytest("-q", "-n", "2", "-p", "no:cacheprovider", f"--record-file-seconds={table}", *QUICK)
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "file seconds: wrote" in ran.stdout
+    plugin = conftest.FileSeconds(config(tmp_path, record=str(table)))
+    ran(plugin, {QUICK[0]: 1.23, QUICK[1]: 0.4})
+    assert plugin.summary.startswith("file seconds: wrote")
     seconds = json.loads(table.read_text(encoding="utf-8"))
     assert list(seconds) == sorted(QUICK) and all(value == round(value, 1) >= 0 for value in seconds.values())
     assert table_problems(table, ROOT) == []
 
     table.write_text(json.dumps({"tests/test_gone.py": 3.0, "tests/test_docs.py": 7.5, QUICK[0]: 40.0}),
                      encoding="utf-8")
-    ran = run_pytest("-q", "-n", "2", "-p", "no:cacheprovider", f"--record-file-seconds={table}", *QUICK)
-    assert ran.returncode == 0, ran.stdout + ran.stderr
+    ran(conftest.FileSeconds(config(tmp_path, record=str(table))), {QUICK[0]: 1.23, QUICK[1]: 0.4})
     seconds = json.loads(table.read_text(encoding="utf-8"))
     assert list(seconds) == sorted([*QUICK, "tests/test_docs.py"]) and seconds["tests/test_docs.py"] == 7.5
     assert seconds[QUICK[0]] != 40.0  # this run's seconds, not the earlier table's
 
 
-@pytest.mark.spawns(PARALLEL_RUN)
 def test_record_file_seconds_writes_nothing_after_a_run_of_part_of_the_files_and_says_why(tmp_path):
     table = tmp_path / "file-seconds.json"
-    ran = run_pytest("-q", "-n", "2", "-p", "no:cacheprovider", "-k", "home",
-                     f"--record-file-seconds={table}", *QUICK)
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert not table.exists()
-    assert "file seconds: wrote nothing" in ran.stdout and "whole files" in ran.stdout
+    for named, reason in ((dict(keyword="home"), "whole files"), (dict(args=[QUICK[0] + "::test"]), "whole files"),
+                          (dict(workers=0), "not parallel")):
+        plugin = conftest.FileSeconds(config(tmp_path, record=str(table), **named))
+        ran(plugin, {QUICK[0]: 1.0})
+        assert not table.exists()
+        assert "file seconds: wrote nothing" in plugin.summary and reason in plugin.summary
+    plugin = conftest.FileSeconds(config(tmp_path, record=str(table)))
+    ran(plugin, {QUICK[0]: 1.0}, failed=1)
+    assert not table.exists() and "a test failed" in plugin.summary
 
 
-@pytest.mark.spawns(REFUSED_RUN)
 def test_a_table_that_is_not_files_to_non_negative_seconds_is_refused_naming_it(tmp_path):
     for number, text in enumerate(['["tests/a.py"]', '{"tests/a.py": -1}', '{"tests/a.py": "5"}', "{"]):
         table = tmp_path / f"bad-{number}.json"
@@ -159,9 +202,8 @@ def test_a_table_that_is_not_files_to_non_negative_seconds_is_refused_naming_it(
         with pytest.raises(pytest.UsageError, match=re.escape(str(table))):
             conftest.read_table(table)
         assert table_problems(table, ROOT) and str(table) in table_problems(table, ROOT)[0]
-    listed = run_pytest("-q", "-n", "0", "--collect-only", "-p", "no:cacheprovider",
-                        "-o", f"file_seconds={tmp_path / 'bad-1.json'}", *QUICK)
-    assert listed.returncode != 0 and str(tmp_path / "bad-1.json") in listed.stdout + listed.stderr
+    with pytest.raises(pytest.UsageError, match=re.escape(str(tmp_path / "bad-1.json"))):
+        conftest.order_by_file_seconds(config(tmp_path, tmp_path / "bad-1.json", workers=0))  # pytest_configure's part
     assert conftest.read_table(tmp_path / "missing.json") == {}  # a missing table is today's order
 
 
@@ -375,12 +417,11 @@ def test_test_seconds_refuses_a_run_without_the_artifact_in_one_line_naming_it(c
     assert len(error.splitlines()) == 1 and "--run" in error and "--report" in error
 
 
-@pytest.mark.spawns(REFUSED_RUN)
-def test_record_file_seconds_without_a_path_is_refused_naming_the_refresh_from_ci():
+def test_record_file_seconds_without_a_path_is_refused_naming_the_refresh_from_ci(tmp_path):
     before = conftest.FILE_SECONDS_TABLE.read_bytes()
-    ran = run_pytest("-q", "-n", "2", "-p", "no:cacheprovider", *QUICK, "--record-file-seconds")
-    assert ran.returncode == pytest.ExitCode.USAGE_ERROR, ran.stdout + ran.stderr
-    assert conftest.RECORD_COMMAND in ran.stdout + ran.stderr and "PowerShell" in ran.stdout + ran.stderr
+    with pytest.raises(pytest.UsageError) as refused:
+        conftest.order_by_file_seconds(config(tmp_path, record=""))
+    assert conftest.RECORD_COMMAND in str(refused.value) and "PowerShell" in str(refused.value)
     assert conftest.RECORD_COMMAND == "uv run python scripts/work_tickets.py file-seconds"
     assert conftest.FILE_SECONDS_TABLE.read_bytes() == before
 
@@ -396,31 +437,14 @@ def test_drift_names_a_file_more_than_5_s_and_more_than_half_over_the_table_and_
     assert conftest.drift_lines({"a.py": 1.0}, {"a.py": 1.0}) == []
 
 
-SLOWER = """\
-import pytest
-
-
-@pytest.hookimpl(tryfirst=True)
-def pytest_runtest_logreport(report):
-    if report.nodeid.startswith("tests/test_se_home.py"):
-        report.duration += 1.0  # the file takes over 5 s more than its table entry, slept nowhere
-"""
-
-
-@pytest.mark.spawns(PARALLEL_RUN)
 def test_a_run_that_writes_a_table_names_a_file_that_drifted_and_one_that_writes_none_names_none(tmp_path):
-    (tmp_path / "slower.py").write_text(SLOWER, encoding="utf-8")
     table = tmp_path / "table.json"
     table.write_text(json.dumps({QUICK[0]: 0.5, QUICK[1]: 60.0}), encoding="utf-8")
-    env = {name: value for name, value in os.environ.items() if name != conftest.REPORTS_VARIABLE}
-    env["PYTHONPATH"] = os.pathsep.join([str(tmp_path), env.get("PYTHONPATH", "")])
-    base = [sys.executable, "-m", "pytest", "--rootdir", str(ROOT), "-q", "-n", "2", "-p", "no:cacheprovider",
-            "-p", "slower", "-o", f"file_seconds={table}", *QUICK]
-    for record, named in ((["--record-file-seconds", str(tmp_path / "out.json")], True), ([], False)):
-        ran = subprocess.run([*base, *record], cwd=ROOT, env=env, capture_output=True, text=True, check=False)
-        assert ran.returncode == 0, ran.stdout + ran.stderr
-        lines = [line for line in ran.stdout.splitlines() if " took " in line]
-        assert len(lines) == int(named), ran.stdout
+    for record, named in ((str(tmp_path / "out.json"), True), (None, False)):
+        plugin = conftest.FileSeconds(config(tmp_path, table, record=record))
+        ran(plugin, {QUICK[0]: 6.0, QUICK[1]: 0.2})  # the first file 5.5 s over its entry
+        lines = [line for line in plugin.summary.splitlines() if " took " in line]
+        assert len(lines) == int(named), plugin.summary
         if named:
-            assert lines[0].startswith(f"file seconds: {QUICK[0]} took ")
-            assert lines[0].endswith(f"s here, the table says 0.5 s; refresh it with {conftest.RECORD_COMMAND}")
+            assert lines[0] == (f"file seconds: {QUICK[0]} took 6.0 s here, the table says 0.5 s; refresh it with "
+                                f"{conftest.RECORD_COMMAND}")

@@ -285,3 +285,20 @@ func TestNotesStayInTheIgnoredSessionFolder(t *testing.T) {
 		t.Fatal("an empty note is refused")
 	}
 }
+
+// The session hook's PostToolUse goes into the session's record, in-process; a payload with no
+// session, or one that did nothing the record keeps, writes nothing.
+func TestTheSessionHookRecordsAToolCallInTheSessionsRecord(t *testing.T) {
+	root := t.TempDir()
+	HookEvent("PostToolUse", root, seRoot, []byte(`{"session_id":"session_h1","tool_name":"Read","tool_input":{}}`))
+	HookEvent("PostToolUse", root, seRoot, []byte(`{"tool_name":"mcp__github__add_issue_comment","tool_input":{"issue_number":3}}`))
+	if _, err := os.Stat(filepath.Join(root, ".se")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("a call that did nothing the record keeps wrote: %v", err)
+	}
+	HookEvent("PostToolUse", root, seRoot, []byte(`{"session_id":"session_h1","tool_name":"mcp__github__add_issue_comment",`+
+		`"tool_input":{"owner":"alice","repo":"project","issue_number":3}}`))
+	r, err := Env{Root: root, Session: "session_h1"}.Load()
+	if err != nil || !slices.Equal(r.Events, []Event{{Commented, Ref{"alice/project", 3}}}) {
+		t.Fatalf("record %+v %v", r, err)
+	}
+}
