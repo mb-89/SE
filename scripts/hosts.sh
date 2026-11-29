@@ -18,7 +18,7 @@ SE_HOOK_HOSTS=(SE_HOOK_HOST claude copilot)
 # The clouds, each `<cloud>:<variable>` (set and not empty) or `<cloud>:<variable>=<value>` (that
 # value, in any case). `ci` is any GitHub Actions run, not a host.
 SE_CLOUD_MARKS=(claude:CLAUDE_CODE_REMOTE=true ci:GITHUB_ACTIONS=true)
-# The field se_hook.sh adds to a Stop payload it posts for Copilot, `"<field>":"copilot"`: kern hands the
+# The field the session hook (components/hook) adds to a Stop payload it posts for Copilot, `"<field>":"copilot"`: kern hands the
 # payload on as it is, so the delivery check knows the host in whichever process judges it.
 SE_PAYLOAD_HOST=(se_host)
 # Copilot's camelCase payload fields and the snake_case name Claude Code's payload, kern and

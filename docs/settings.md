@@ -159,7 +159,7 @@ below, a positive number of hours, default 12; other keys are refused.
   one line in the body, `<!-- se:beat <UTC time to the minute> -->`. `start` writes the first
   with the claim, and the close-out removes it.
   - The worker's `intake` records its due time in `.se/work/beat.yaml`. On every tool call the
-    plugin's hook (`scripts/se_hook.sh`) reads that file alone; once half the claim timeout has
+    session hook (`components/hook`) reads that file alone; once half the claim timeout has
     passed it starts `work_tickets.py beat` in the background, which sets the line to now.
   - A failed beat is due again 15 minutes later. Without gh, `beat` runs through kern's relay,
     so the session runs its read and write when the hook tells it. The write carries the issue's

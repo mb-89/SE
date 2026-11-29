@@ -147,7 +147,7 @@ What a cloud session meets, whatever state its container comes up in.
 - **A late checkout gets a core.** In a session without sources that clones a repository with an
   `se.toml` after its start, SessionStart ran before the clone existed. The first hook whose working
   directory is inside the clone starts its core in the background, as SessionStart would have, and
-  the hooks there then post to it ([scripts/se_hook.sh](../scripts/se_hook.sh)).
+  the hooks there then post to it (the session hook, [components/hook](../components/hook/hook.go)).
   - A session whose folder is inside no git checkout, as one started without sources is, starts
     the core for SE's root, as kern is one of SE's
     [required components](boot.md#required-components); its hooks find no binary named for that

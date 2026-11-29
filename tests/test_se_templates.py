@@ -852,7 +852,7 @@ def test_the_hold_is_read_from_the_label(capsys, monkeypatch, project, gh):
     assert gate(capsys, monkeypatch, held, "--gate", "refuse") == ""
 
 
-def test_the_gate_denies_a_gh_shell_write_and_lets_a_gh_read_pass(capsys, monkeypatch, tmp_path, home_repo):
+def test_the_gate_denies_a_gh_shell_write_and_lets_a_gh_read_pass(capsys, monkeypatch, tmp_path, home_repo, gh):
     """The hook hands the gate a shell call naming `gh` as a word (components/hook GHWord, its Go
     tests); the gate judges the write and lets the read pass, so kern's answer stands."""
     root = hook_project(tmp_path, "refuse")
