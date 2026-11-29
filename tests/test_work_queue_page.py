@@ -26,7 +26,7 @@ def test_the_head_comes_first_with_its_step_then_the_queue_then_the_read():
                               "Link: <https://example.com/alice/app/issues/12>. Templates: decision. "
                               "Why: labelled se-person.")
     assert fields["queue"] == ["Owner steps: alice/app#14 rotate the token"]
-    assert fields["read"] == "Complete: 2 issues and 0 pull requests open in alice/app, since 2026-11-29T12:00:00Z."
+    assert fields["read"] == "Complete: 2 issues and 0 pull requests open in alice/app, since 29 Nov 2026."
 
 
 def test_the_page_goes_under_the_folder_it_is_given_and_opens_nowhere_without_a_display(tmp_path, monkeypatch, capsys):

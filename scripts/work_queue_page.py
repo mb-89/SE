@@ -17,6 +17,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import webbrowser
@@ -31,6 +32,17 @@ TEMPLATE = "work-queue"
 FOLDER = "se-work-queue"
 
 sibling = se_script.loader(__file__)
+
+
+#: A time as GitHub and the queue write it, which a page shows as its day: obs refuses a time of
+#: day in a page (its provenance check).
+STAMP = re.compile(r"\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
+
+
+def dated(text: str) -> str:
+    """`text` with each time in it written as its day, `29 Nov 2026`."""
+    timeline = sibling("timeline")
+    return STAMP.sub(lambda match: timeline.short_date(timeline.day(match[0])), text)
 
 
 def line(item: dict) -> str:
@@ -55,7 +67,8 @@ def fields(queue: dict, role: str) -> dict:
     read = ("Complete" if queue.get("complete") else "Partial") + (
         f": {queue.get('issues', 0)} issues and {queue.get('pulls', 0)} pull requests open in "
         f"{', '.join(queue.get('repositories') or []) or 'no repository'}, since {queue.get('since')}.")
-    return {"head": " ".join(parts), "queue": [line(item) for item in rest] or ["None"], "read": read}
+    return {"head": dated(" ".join(parts)), "queue": [dated(line(item)) for item in rest] or ["None"],
+            "read": dated(read)}
 
 
 def page(queue: dict, role: str, folder: Path) -> Path:

@@ -16,9 +16,11 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 
 | component | reads | writes |
 |---|---|---|
-| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
+| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists`, `github/open-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy`; each finding names the `role` whose step its remedy is (`Remedier`) |
 | `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
+| `work-root` | the host's folders (`CLAUDE_PROJECT_DIR`, `CLAUDE_ADDITIONAL_DIRECTORIES`, a cloud session's sources beside the project), the checkout's `se.toml` and its worktrees through kern's git door, at start and after SessionStart, UserPromptSubmit, Stop and SubagentStop; its command `work-root read` asks `github.open-list` of each repository | `work-root/roots`: the work root with each source, the checkout's repository and the worker limit; `work-root/local`: each worktree's held and todo tickets and notes |
+| `work-queue` | `github/open-lists`, `github/issues`, `github/pulls`, `github/comments` whole; `fleet/findings`, `origin/branches`, `retro-due/due`, `work-root/roots`, `work-root/local`; config `base` | `work-queue/queue`, served as `se work-queue` and the door's tool `work_queue`: every role's items in order, each issue's Timeline lane and hold ([The work queue](#the-work-queue)) |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
@@ -50,6 +52,28 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   checkout's root `wiring.toml` names these components beside SE's four Python command groups, and
   the core starts them. [`release.toml`](release.toml) owns the binary's version and its release,
   `se-v<version>`.
+
+## The work queue
+
+`work-queue/` is the one answer to what is open and what each role does next (docs/fleet.md
+["Work queue"](../docs/fleet.md#work-queue)): `Build` over what was read, pure, with fixed keys and
+no weights. `places.go` is the table of places, each with its step, guidance and templates;
+`Hold` and `Blocked` are the eligibility; `LaneRules` the Timeline's lanes, which its build and
+its live read both apply. `roots.go` derives the work root, `local.go` reads the local work.
+
+- **On the core.** `work-root` reads the work root and the local work; `work-queue` builds the
+  queue again whenever a name it reads changes (`index.Reacts`) and commits its one served output.
+  `se work-queue` reads it, asking `work-root read` once where the queue is partial, so the core's
+  GitHub component holds each repository's open lists whole and refreshes them by their cheap check.
+- **For a script.** `se work-queue answer` builds the queue from what a caller read, its request's
+  JSON on stdin (`Request`); `only` narrows the answer to the lanes, their rules or the worker's
+  items. `ready`, `start`, `turn-start` and the Timeline ask it; its recording is
+  `work-queue/testdata/answers.json`.
+- **The person's page.** At a terminal, `se work-queue` for the person hands the queue to
+  `scripts/work_queue_page.py`, which fills the template `work-queue` and builds one page with
+  obs-html under the system's temporary folder; `--text` and `--json` write no page.
+- **No writes.** An ask writes nothing on GitHub, in git or in a file, claims nothing and opens no
+  branch: the tests hold git to one `worktree list` and the checkout unchanged.
 
 ## The ports
 

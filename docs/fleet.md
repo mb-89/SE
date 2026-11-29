@@ -48,6 +48,32 @@ sessions, so the check then reads the fleet itself.
 resume the session once the limit lifts and comment on its issue the line it quotes, which
 `templates/limit-restart.md` writes, at most once per issue. [scripts/limit_restart.py](../scripts/limit_restart.py) owns what counts.
 
+## Work queue
+
+`se work-queue` answers what each role does next, from what is open in the work root: one ordered
+queue per role, `--head` the one next item, with nothing written, claimed or branched. The
+component `work-queue` owns its places, their steps, guidance and templates, its eligibility and
+its order ([components/README.md](../components/README.md#the-work-queue)).
+
+- **The work root** is the repositories the host opened: under Claude Code the project and its
+  added folders, in a cloud session also the sources checked out beside it, each by its origin.
+  Where a host opens none, as on CI, `se.toml` `[work] repositories` names them. `--roots` prints
+  each with its source.
+- **Roles and places.** The worker: its held tickets, then Next. The integrator: Waiting for the
+  integrator, Stuck, Next. The reviewer: Review. SE: Escalations, Stuck, Due, Next where the
+  [worker limit](settings.md#workers) leaves room. The person, only with `--role person`: Needs
+  you, Owner steps. No agent role is offered what needs the person.
+- **Idle.** Once a role's places are empty its queue goes on with Clarify backlog, Open notes and
+  Not delivered; while the fleet is [paused](../src/skills/work-model/references/scheduling.md#pause)
+  every agent role's one item is Paused.
+- **Order.** Within a place: most open issues unblocked first, then the oldest, then the
+  repository's place in the work root, then the lowest number; each item's `why` names them.
+- **Reads.** A partial read says how much it read and since when, never "nothing to do". `--json`
+  is what the MCP tool `work_queue` answers; at a person's terminal it opens one page.
+
+`ready`, `start`, `dispatch`, `queue`, `turn-start`, `fleet-check`, the Timeline and the start
+greeting take their answers from it; a script asks `se work-queue answer` with what it read.
+
 ## Leftovers
 
 Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../src/skills/work-model/SKILL.md#done-work-leaves-nothing-behind)).
@@ -76,8 +102,8 @@ lists, each under its lease, which the person starts from the repository's Actio
 `work_tickets.py dispatch` starts a fleet that stopped, with no model: an hour with nothing to start
 costs no model tokens. It reads from GitHub alone:
 
-- the startable work issues, as `ready` lists them: labelled `work` and `ready`, not waiting on a
-  person (labelled `se-person` or `escalated`, or assigned to someone), with no open blocker;
+- the startable work issues, as `ready` lists them: the worker's Next of the
+  [work queue](#work-queue);
 - whether an integrator runs: an open landing pull request (`land/<branch>`), or in-progress work
   whose issue or branch moved within the [fleet lease](#fleet-check).
 

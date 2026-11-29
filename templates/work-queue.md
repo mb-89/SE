@@ -31,7 +31,7 @@ example:
     head: "Needs you: alice/app#12 decide the layout. Step: decide it with SE. Templates: decision."
     queue:
       - "Owner steps: alice/app#14 rotate the token"
-    read: "Complete: 2 repositories read whole, since 2026-11-29T12:00:00Z."
+    read: "Complete: 2 issues and 1 pull request open in alice/app, read whole."
 ---
 ## Next
 
