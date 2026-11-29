@@ -207,7 +207,7 @@
     "--repo",
 ]
 "rule_book.py" = [
-    "--book",
+    "--tree",
 ]
 "rule_of_five.py" = [
     "--root",

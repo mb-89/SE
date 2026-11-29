@@ -350,7 +350,7 @@ whose work pull request has no reviewer's `pass` or `pass with open points` of t
 (`review.py file`'s comment), before anything is pushed, naming the risks and this setting.
 
 `review_gate_risky` lists the kinds that count as risky, all four built in: a major release, a
-change to the rule book (AGENTS.md, the work model's rules.md), to an agent's role file
+change to the rule book (AGENTS.md, a rule's note under `guidance/rules/`), to an agent's role file
 (`src/agents/`), or one that rewrites history. [scripts/review_gate.py](../scripts/review_gate.py)
 owns each kind and the decision.
 

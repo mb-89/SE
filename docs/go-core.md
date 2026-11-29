@@ -75,12 +75,12 @@ The Go line's GitHub snapshot comes back as names the GitHub component writes
 ([GitHub in the cloud](#github-in-the-cloud)). Its I/O modules for the clock, the disk, processes
 and sessions come back as shared I/O components ([The core's repository](#the-cores-repository)),
 each of which declares the forbid list of what it replaces
-([des-018](../src/skills/work-model/references/rules.md#des-018-every-io-module-declares-its-forbid-list);
+([des-018](../guidance/rules/des/des-018.md);
 kern's README "Forbid lists"):
 
 - **The clock**, `kern/components/clock`: time as names, `time` since its start and the counters
   `second`, `minute` and `hour`, which a component reads instead of keeping a timer of its own
-  ([des-017](../src/skills/work-model/references/rules.md#des-017-time-is-an-io-module); kern's
+  ([des-017](../guidance/rules/des/des-017.md); kern's
   README "The host", "Time is an I/O module").
 - **The files module**, `kern/components/files`: the warm model, every managed folder held in
   memory as names, read and searched from the model and written by compare-and-swap, a watcher
@@ -504,7 +504,7 @@ without its end. Either way the start spawns a core, and the core that serves wr
 | SessionStart | the session id, the checkout, the agent | spawns the core detached where the standing file names none (v5's claim file keeps two hooks from starting two), takes the session's lease; the greeting gains live names: what is due, stuck or waiting |
 | SubagentStart | the agent id and type under the session | the sub-agent shares the session's core; the core knows its role, so a worker is handed its ticket queue and its work issue's freshness |
 | UserPromptSubmit | the prompt's id | context the core holds back for it: a work issue changed since it was read, an escalation pending |
-| PreToolUse | the tool and its input | guards the rules mechanically, as the cage did: a hand-typed `git push` (`work_tickets.py push` is the door), `--no-verify` ([pub-006](../src/skills/work-model/references/rules.md#pub-006-never-bypass-the-hooks)), a write outside the worker's box; each guard is a component, switched on per role. Today the raw version-control writes are refused before kern hears them, by the gate's command layer and the doors' block list ([templating.md "Templates"](templating.md#templates)) |
+| PreToolUse | the tool and its input | guards the rules mechanically, as the cage did: a hand-typed `git push` (`work_tickets.py push` is the door), `--no-verify` ([pub-006](../guidance/rules/pub/pub-006.md)), a write outside the worker's box; each guard is a component, switched on per role. Today the raw version-control writes are refused before kern hears them, by the gate's command layer and the doors' block list ([templating.md "Templates"](templating.md#templates)) |
 | PostToolUse | the tool, its input and its response | the GitHub component reads the session's GitHub tool answers ([GitHub in the cloud](#github-in-the-cloud)); a ticket move or a commit updates the delivery names |
 | Stop, SubagentStop | the stop | the delivery component's `stop-check` answers within the hook, in its warm process: 24 to 57 ms after the first, against 434 to 586 ms through `uv` (docs/fleet.md "Stop hook") |
 | SessionEnd | the end | returns the lease; the last one out stops the core after its grace |
@@ -627,7 +627,7 @@ system, it becomes a component and attaches through the core, in Go or in anothe
 | it moves into the core's repository: a shared component needs no Python on the application's machines | only this application uses it, and it meets its budgets |
 
 **The rule it changes.** The rule book's
-[gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first) and SE's AGENTS.md
+[gen-001](../guidance/rules/gen/gen-001.md) and SE's AGENTS.md
 now own it: an ad hoc solution stays in the scratch directory or `.se/components/`, never tracked;
 what is tracked under `components/` is a component, with its declaration and its tests. gen-001's
 "Go line (frozen)" note keeps citing that line's `src/scripts/`.

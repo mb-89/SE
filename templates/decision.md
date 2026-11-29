@@ -7,7 +7,7 @@ version: 2.0.0
 kind: document
 reader: owner
 says: "A decision note: the situation, the problem and what others do, then the options' pugh fence."
-tags: ["decision"]
+tags: ["decision", "rules", "dec"]
 applies:
   actions: ["deck.build"]
   marker_pattern: "(`{3,}|~{3,})[ \\t]*pugh[ \\t]*"

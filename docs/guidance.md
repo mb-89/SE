@@ -192,7 +192,7 @@ shrinks to a pointer. No backwards compatibility: links move with the text.
 
 - **One owner still.** A rule that several notes need lives in one note, at the depth where all
   of them sit; the others link to it, as SPOT asks
-  ([gen-002](../src/skills/work-model/references/rules.md#gen-002-single-point-of-truth)).
+  ([gen-002](../guidance/rules/gen/gen-002.md)).
 - **Size is the measure.** The work model's skill is 65 KB and the rule book 51 KB, each over the
   cap a single answer may hold; a note over a quarter page is split by topic until it fits.
 - **The skill references move too.** Every link to a rule's anchor becomes a link to its note;

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -30,8 +31,9 @@ import se_script
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "docs.md"
 MODULES = ROOT / "scripts" / "se_modules.py"
-# The rule book's place in the manifest's folder; the build shows it as one table of its rules.
-BOOK = Path("src", "skills", "work-model", "references", "rules.md")
+# The rules' notes in the manifest's folder; the build shows them as one table, on the page of the
+# note that opens them (rule_book.py HEAD).
+RULES = Path("guidance", "rules")
 # obs's core configuration for this build. Its lints run at obs's defaults; every obs warning,
 # long paragraphs, broken links and missing notes included, fails the build.
 CORE_CONFIG = {
@@ -333,11 +335,7 @@ def build(source: Path, destination: Path, document: Path | None = None) -> int:
     obs = obs_dir()
     with tempfile.TemporaryDirectory() as scratch:
         vault = reading_copy(folder, Path(scratch) / folder.name)
-        try:
-            rule_table(vault)
-        except FileExistsError as error:
-            print(f"build_docs: {error}", file=sys.stderr)
-            return 1
+        rule_table(vault)
         if runme(vault, folder):
             return 2
         config = Path(scratch) / "obs-config.json"
@@ -385,40 +383,40 @@ def reading_copy(folder: Path, copy: Path) -> Path:
     return copy
 
 
-# A Markdown link's target: its path and its anchor.
-LINK = re.compile(r"(\]\()([^)\s#]*rules\.md)#([^)\s]+)(\))")
-
-
 def rule_table(vault: Path) -> None:
-    """Show the copy's rule book as one table of its rules: its page and a note per rule beside it
-    (``rule_book.documentation``), and every link to a rule's heading pointed at that rule's note by
-    its path from the copy's root, the one form obs-html opens a note by. A vault without the book is
-    left as it is; a rule note that would overwrite a file raises ``FileExistsError``, naming it."""
-    book = vault / BOOK
-    if not book.is_file():
+    """Show the copy's rules as one table: the note that opens them (rule_book.py HEAD) becomes the
+    page of the book the notes make (``rule_book.documentation`` of ``rule_book.assemble``), and each
+    rule's note its documentation form, its frontmatter its name, section and Why, in its own place;
+    every link to a rule's note is pointed at it by its path from the copy's root, the one form
+    obs-html opens a note by. A vault without the rules' notes is left as it is."""
+    tree = vault / RULES
+    if not (tree / rule_book.HEAD).is_file():
         return
-    shown = rule_book.documentation(book.read_text(encoding="utf-8"))
-    for name in shown.notes:
-        if (book.parent / name).exists():
-            raise FileExistsError(f"the rule note {(BOOK.parent / name).as_posix()} would overwrite the file "
-                                  "of that name beside the rule book; rename that file")
-    book.write_text(shown.page, encoding="utf-8", newline="\n")
+    shown = rule_book.documentation(rule_book.assemble(rule_book.read_tree(tree))[0].text)
+    (tree / rule_book.HEAD).write_text(shown.page, encoding="utf-8", newline="\n")
+    rules = set()
     for name, text in shown.notes.items():
-        (book.parent / name).write_text(text, encoding="utf-8", newline="\n")
+        prefix = rule_book.prefix_of(name.removesuffix(".md"))
+        (tree / prefix / name).write_text(text, encoding="utf-8", newline="\n")
+        rules.add((RULES / prefix / name).as_posix())
 
-    def pointed(match: re.Match) -> str:
-        rule = shown.anchors.get(match[3])
-        if rule is None:
-            return match[0]
-        return f"{match[1]}{(BOOK.parent / f'{rule}.md').as_posix()}{match[4]}"
+    def pointed(note: Path):
+        def replace(match: re.Match) -> str:
+            target = posixpath.normpath(posixpath.join(note.parent.relative_to(vault).as_posix(), match[2]))
+            return f"{match[1]}{target}{match[3]}" if target in rules else match[0]
+        return replace
 
     for note in vault.rglob("*.md"):
         if note.is_symlink() or not note.is_file():
             continue
         text = note.read_text(encoding="utf-8")
-        changed = LINK.sub(pointed, text)
+        changed = LINK.sub(pointed(note), text)
         if changed != text:
             note.write_text(changed, encoding="utf-8", newline="\n")
+
+
+# A relative Markdown link to a note: its target, with no anchor.
+LINK = re.compile(r"(\]\()([^)\s#:]+\.md)(\))")
 
 
 def without_verdict(text: str) -> str:

@@ -165,7 +165,7 @@ order never drives a merge or a start.
      the reason is yours to state.
    - A merge conflict is reported with its files; a small one (mechanical, both sides kept, or
      a regenerated file) you resolve yourself at the landing, and the pull request is not sent
-     back ([wrk-011](../skills/work-model/references/rules.md#wrk-011-small-merge-conflicts-are-the-integrators)).
+     back ([wrk-011](../../guidance/rules/wrk/wrk-011.md)).
      Only a conflict that changes behaviour, or work that no longer fits, is escalated to the
      worker.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
@@ -341,7 +341,7 @@ person sets the version by hand in a pull request, which the next release tags a
   says; SE runs it.
 - When escalations or merge problems show a pattern, name it in your report to SE, with the
   agent definition, template or rule it would change; SE files the retro issue
-  ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+  ([wrk-007](../../guidance/rules/wrk/wrk-007.md)).
 - Your messages to SE are filled templates, each a report, never a question, as
   `work_tickets.py message write <template> --fields-json '<fields>'` prints it:
   - per integration, the landing report (`templates/landing-report.md`): the issue, the landing

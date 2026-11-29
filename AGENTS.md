@@ -1,13 +1,13 @@
 # Agent guide (se)
 
 - This repository is common and open source; it must stay publishable
-  ([pub-001](src/skills/work-model/references/rules.md#pub-001-publishable-at-any-time)); its check is owned by
+  ([pub-001](guidance/rules/pub/pub-001.md)); its check is owned by
   [Public safety](#public-safety).
 - SPOT everywhere: one owner per fact; everything else links to it
-  ([gen-002](src/skills/work-model/references/rules.md#gen-002-single-point-of-truth)).
+  ([gen-002](guidance/rules/gen/gen-002.md)).
 - No backwards compatibility unless asked.
 - Scripts are ad hoc, components are long-term
-  ([gen-001](src/skills/work-model/references/rules.md#gen-001-mechanize-first)): an ad hoc solution
+  ([gen-001](guidance/rules/gen/gen-001.md)): an ad hoc solution
   stays untracked, a script in the scratch directory or an ad hoc Python component `se component add`
   scaffolds under `.se/components/`; what the whole system keeps is a tracked component under
   `components/`, with its declaration and tests ([docs/go-core.md](docs/go-core.md)).
@@ -54,7 +54,7 @@
 | SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
 | Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/references/delivery.md#one-acceptance)) |
 | Repository hygiene | `uv run python scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
-| Dangling references | the same command | it fails where the agents, the skills (the rule book among them), README.md or AGENTS.md name what the repository lacks |
+| Dangling references | the same command | it fails where the agents, the skills, the guidance notes (the rules among them), README.md or AGENTS.md name what the repository lacks |
 
 - Focused, also run:
   - on a change to Markdown the docs build publishes (`docs.md` and every note it lists),
@@ -78,7 +78,7 @@
     the tests that still start processes are converted, and the landing that converts the last
     sets `error`.
 - Checkout: a suite never mutates its checkout
-  ([tst-006](src/skills/work-model/references/rules.md#tst-006-a-suite-never-mutates-its-checkout));
+  ([tst-006](guidance/rules/tst/tst-006.md));
   a test writes into its own temporary folder, and `work_tickets.py suite` refuses a run that
   changed the checkout, naming each file. The setup's writes (`tests/conftest.py`: the layout,
   kern, obs, the `se` binary) hold the checkout's lock, `scripts/checkout_lock.py`, which `suite`
@@ -146,14 +146,14 @@
     the last sets `error`.
   - It also fails where a skill, an agent or a guidance note holds more than 500 lines of body
     (its check `skill-lines`, rule book
-    [doc-007](src/skills/work-model/references/rules.md#doc-007-a-skill-fits-one-read)): the core
+    [doc-007](guidance/rules/doc/doc-007.md)): the core
     stays one read and each part read at one moment is a reference file one level below it.
   - It also fails where an enum under `templates/enums/` is off its templates' shape, or a front
     matter field named like an enum holds none of its entries (`scripts/enums.py`, its check
     `enums`).
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
-    [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it
+    [doc-006](guidance/rules/doc/doc-006.md)); at `warn` it
     prints one line per crowded surface; the commit hook runs the same check (`se.toml`
     `[commit_checks]`).
 - Dangling references:
@@ -196,12 +196,12 @@
 
 ## Public safety
 
-The rules are the rule book's [`pub` section](src/skills/work-model/references/rules.md#pub-publishing-and-security); this
+The rules are the rule book's [`pub` section](guidance/rules/pub/rules-pub.md); this
 section owns the check that enforces them.
 
-- Publishable at any time: [pub-001](src/skills/work-model/references/rules.md#pub-001-publishable-at-any-time). Use generic names
+- Publishable at any time: [pub-001](guidance/rules/pub/pub-001.md). Use generic names
   (`<name>`, `alice`, `example.com`).
-- A generic commit identity: [pub-002](src/skills/work-model/references/rules.md#pub-002-a-generic-commit-identity).
+- A generic commit identity: [pub-002](guidance/rules/pub/pub-002.md).
 
 `scripts/public_check.py` enforces the rule on tracked file names and contents (binary files as bytes),
 commit messages and author and committer identities. It prints locations and pattern labels, never the
@@ -212,10 +212,10 @@ pass it; they refuse:
 
 | Check | Rule | What it refuses | Remedy | History already pushed |
 |---|---|---|---|---|
-| Tracker references in commit messages | [pub-004](src/skills/work-model/references/rules.md#pub-004-no-tracker-references-in-commit-messages) | a tracker reference; as it names nothing private, the gate prints the reference | printed with the reference | a full check leaves it alone; a commit already published passes by its reasoned message entry in `.public-check-allow` |
-| Attribution trailers in commit messages | [pub-003](src/skills/work-model/references/rules.md#pub-003-no-attribution-trailers) | a `Co-Authored-By:` or `Claude-Session:` line in any case, naming the commit and the remedy | reword before pushing | a full check leaves it alone |
+| Tracker references in commit messages | [pub-004](guidance/rules/pub/pub-004.md) | a tracker reference; as it names nothing private, the gate prints the reference | printed with the reference | a full check leaves it alone; a commit already published passes by its reasoned message entry in `.public-check-allow` |
+| Attribution trailers in commit messages | [pub-003](guidance/rules/pub/pub-003.md) | a `Co-Authored-By:` or `Claude-Session:` line in any case, naming the commit and the remedy | reword before pushing | a full check leaves it alone |
 | E-mail addresses in commit messages | — | a message line that holds one, whatever the address (a service's `noreply`, `example.*` included), naming the commit and the line, never the address | reword before pushing | a full check leaves it alone |
-| The project identity, in the commit gates of a `--range` only | [pub-002](src/skills/work-model/references/rules.md#pub-002-a-generic-commit-identity) | where the project sets an `identity` (or the machine a `public_identity`, which wins), a commit whose author or committer differs, naming the commit, the identity found (redacted) and the remedy | named in the refusal | a full check leaves it alone; a commit already published passes by its reasoned commit entry in `.public-check-allow` |
+| The project identity, in the commit gates of a `--range` only | [pub-002](guidance/rules/pub/pub-002.md) | where the project sets an `identity` (or the machine a `public_identity`, which wins), a commit whose author or committer differs, naming the commit, the identity found (redacted) and the remedy | named in the refusal | a full check leaves it alone; a commit already published passes by its reasoned commit entry in `.public-check-allow` |
 
 - Attribution trailers: every author is refused, the owner included; a co-author line's hit also
   names the editor setting that writes it ([docs/install.md "Install"](docs/install.md#install)).
@@ -278,9 +278,9 @@ pass it; they refuse:
   - `off:<label>  # reason`, which switches the public entries of that label off for this source;
   - `allow:<path> local-term:<n>  # reason`, which allows this list's term of line `<n>` in that
     file, on any line, as no committed entry may say where a private term sits.
-  - It is never checked in ([pub-005](src/skills/work-model/references/rules.md#pub-005-private-terms-stay-local)): the check refuses to run while git tracks it, naming `git rm --cached`;
+  - It is never checked in ([pub-005](guidance/rules/pub/pub-005.md)): the check refuses to run while git tracks it, naming `git rm --cached`;
     `scripts/setup.sh` and `setup.ps1` add it to the source's `.gitignore`.
-- One se version per check ([pub-007](src/skills/work-model/references/rules.md#pub-007-one-se-version-per-check)): every verdict names the se commit that ran it, and a repository that
+- One se version per check ([pub-007](guidance/rules/pub/pub-007.md)): every verdict names the se commit that ran it, and a repository that
   pins se (`[components.se]` in its `se.toml`, [Modules](docs/modules.md#modules)) is refused with
   exit code 2 when the running se is not at that pin: another commit than its `ref`, or a version
   outside its `version` range or none readable, naming both; `scripts/se_modules.py sync` brings
@@ -313,4 +313,4 @@ pass it; they refuse:
   `scripts/rewrite_history.py --repo <clone>`, whose docstring owns what it changes; it pushes
   nothing.
 
-Never bypass the hooks: [pub-006](src/skills/work-model/references/rules.md#pub-006-never-bypass-the-hooks).
+Never bypass the hooks: [pub-006](guidance/rules/pub/pub-006.md).

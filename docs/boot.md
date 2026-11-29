@@ -41,8 +41,8 @@ Self-tests:
 - **Its shape is a template**, `templates/boot-report.md`: a snippet, a message of several lines
   that the template engine writes and checks like any other filled template ([Templates](templating.md#templates)). The `se` binary's `start-status` only fills its fields ([components/start](../components/start/report.go)).
 - **The counts** are what the plugin's layout loads, as the documentation's pages list them:
-  [Skills](skills.md), guidance notes aside; [Rules](rules.md), the rule book's and every guidance
-  note; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
+  [Skills](skills.md), guidance notes aside; [Rules](rules.md), every guidance note, the rule book's
+  rules among them; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
   from the layout it builds.
 - **The table** holds SE first, then SE's [required components](#required-components) as they
   answered, then every component of the project's tree that its `se.lock` holds, nested ones

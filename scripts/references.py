@@ -3,11 +3,12 @@
 
 One function, `dangling`, finds the references in a Markdown text and checks them; both places that
 refuse them call it: the repository check (`scripts/hygiene.py` references, over se's agents,
-skills, README.md, AGENTS.md and the rule book) and the issue-filing commands `work_tickets.py file`,
+skills, guidance notes (the rules among them), README.md and AGENTS.md) and the issue-filing commands `work_tickets.py file`,
 `backlog file` and `route` (over the issue body's commands).
 
 - Paths: a relative Markdown link, resolved from the text's own file, and a repository path in a
-  code span or a fenced block (`scripts/…`, `src/…`, `tests/…`, `.github/…`, also after `<se>/`),
+  code span or a fenced block (`scripts/…`, `src/…`, `tests/…`, `.github/…`, `guidance/…`, also
+  after `<se>/`),
   resolved from the repository root. A path holding a placeholder (`<name>`, `*`, `…`, `{a,b}`) or
   a variable names no one file and is not checked.
 - Commands: `<x>.py <subcommand> [<subcommand>]` in a code span or a fenced block, where
@@ -37,7 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-PATH_ROOTS = ("scripts/", "src/", "tests/", ".github/")
+PATH_ROOTS = ("scripts/", "src/", "tests/", ".github/", "guidance/")
 PLACEHOLDER = re.compile(r"[<>*…{}$?\[\]|]")
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
@@ -254,8 +255,8 @@ def dead_code(tokens: list[tuple[str, int]], root: Path, scripts: Path,
 
 
 def repository_path(token: str) -> str | None:
-    """The repository path a code token names, or None: `scripts/…`, `src/…`, `tests/…` or
-    `.github/…`, also after `<se>/` or `./`, without an anchor or a line number."""
+    """The repository path a code token names, or None: `scripts/…`, `src/…`, `tests/…`,
+    `.github/…` or `guidance/…`, also after `<se>/` or `./`, without an anchor or a line number."""
     for prefix in ("<se>/", "./"):
         token = token.removeprefix(prefix)
     if not token.startswith(PATH_ROOTS) or token in PATH_ROOTS:

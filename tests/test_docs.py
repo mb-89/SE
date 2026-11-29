@@ -20,10 +20,15 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_docs.py"
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
 WORKED_EXAMPLE = ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
-NOTES = "src/skills/work-model/references/"
-BOOK = ROOT / NOTES / "rules.md"
+RULES = "guidance/rules/"
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_docs  # noqa: E402
+import rule_book  # noqa: E402
+
+
+def book_text() -> str:
+    """The book se's rule notes make (rule_book.py `assemble`)."""
+    return rule_book.assemble(rule_book.read_tree(ROOT / RULES))[0].text
 from fake_processes import Answer, Invocation, completed, run_main  # noqa: E402
 # Every build syncs the obs module into the checkout; the fixture `obs` (conftest.py) prepares it first,
 # once at a time.
@@ -198,7 +203,7 @@ def test_documentation_builds_without_warnings(built):
     # It was the copy that changed: the worked example still asks, for the decks built from it.
     assert WORKED_EXAMPLE.read_text(encoding="utf-8").startswith("---\nobs: {bless: pending}\n---\n")
     # The rule book shows as one table of its rules, each rule its own note that rule links open.
-    text = BOOK.read_text(encoding="utf-8")
+    text = book_text()
     rules = re.findall(r"^### (\S+) (.+?)\s*$", text, re.MULTILINE)
     sections = re.findall(r"^## ([a-z0-9-]+: .+?)\s*$", text, re.MULTILINE)
     document = json.loads((tmp_path / "docs.json").read_text(encoding="utf-8"))
@@ -218,8 +223,9 @@ def test_documentation_builds_without_warnings(built):
     named = [link["href"] for link in document["links"]
              if re.search(r"rules\.md#[a-z0-9-]+-\d{3}|(?:^|/)[a-z0-9-]+-\d{3,}\.md$", link["href"])]
     assert named
-    assert [href for href in named if href.removeprefix(NOTES).removesuffix(".md") not in ids
-            or not href.startswith(NOTES)] == []
+    shape = re.compile(rf"{RULES}(?P<prefix>[a-z0-9-]+)/(?P<id>[a-z0-9-]+-\d{{3,}})\.md")
+    assert [href for href in named if not (found := shape.fullmatch(href)) or found["id"] not in ids
+            or rule_book.prefix_of(found["id"]) != found["prefix"]] == []
 
 
 def test_a_destination_inside_the_manifest_folder_is_refused_before_any_copy(tmp_path, capsys):
@@ -233,39 +239,33 @@ def test_a_destination_inside_the_manifest_folder_is_refused_before_any_copy(tmp
     assert sorted(path.name for path in vault.iterdir()) == ["docs.md"]
 
 
-def test_a_rule_note_that_would_overwrite_a_file_fails_the_build_naming_it(tmp_path, monkeypatch, capsys):
-    # The build refuses before obs runs: an obs folder that holds nothing, and the fake door fails any program.
-    monkeypatch.setenv(build_docs.OBS_VARIABLE, str(tmp_path / "no-obs"))
+def test_the_rule_notes_show_as_one_table_and_each_rule_note_in_its_place(tmp_path):
     vault = tmp_path / "vault"
-    references = vault / NOTES
-    references.mkdir(parents=True)
-    (references / "rules.md").write_text(
-        "# Rules\n\n## gen: everything\n\n### gen-001 A rule\n\nOne sentence.\n", encoding="utf-8")
-    (references / "gen-001.md").write_text("mine\n", encoding="utf-8")
-    (vault / "docs.md").write_text("---\ntitle: t\n---\n", encoding="utf-8")
-    before = {path: path.read_bytes() for path in vault.rglob("*") if path.is_file()}
-    result = built_in_process(capsys, "--source", str(vault / "docs.md"), "--destination",
-                              str(tmp_path / "out.html"))
-    assert result.returncode == 1, result.stderr + result.stdout
-    assert f"{NOTES}gen-001.md" in result.stderr
-    assert {path: path.read_bytes() for path in vault.rglob("*") if path.is_file()} == before
-
-
-def test_a_link_to_a_rule_heading_opens_the_rule_note_and_others_stay(tmp_path):
-    vault = tmp_path / "vault"
-    references = vault / NOTES
-    references.mkdir(parents=True)
-    (references / "rules.md").write_text(
-        "# Rules\n\n## gen: everything\n\nAbout it.\n\n### gen-001 A rule\n\nOne sentence.\n",
-        encoding="utf-8")
-    (vault / "README.md").write_text(
-        f"[a]({NOTES}rules.md#gen-001-a-rule) [b]({NOTES}rules.md#gen-everything) [c]({NOTES}rules.md)\n",
-        encoding="utf-8")
+    section = vault / RULES / "gen"
+    section.mkdir(parents=True)
+    (vault / RULES / "rule-ids.md").write_text("---\nname: rule-ids\ndescription: 'Ids.'\n---\n\n# Rules\n",
+                                               encoding="utf-8")
+    (section / "rules-gen.md").write_text(
+        "---\nname: rules-gen\ndescription: 'Gen.'\n---\n\n# gen: everything\n\nAbout it.\n", encoding="utf-8")
+    (section / "gen-001.md").write_text(
+        "---\nname: gen-001\ndescription: 'A rule.'\n---\n\n# gen-001 A rule\n\nOne sentence.\n", encoding="utf-8")
+    (vault / "README.md").write_text(f"[a]({RULES}gen/gen-001.md)\n", encoding="utf-8")
+    other = vault / "docs" / "other.md"
+    other.parent.mkdir()
+    other.write_text(f"[a](../{RULES}gen/gen-001.md) [b](../README.md)\n", encoding="utf-8")
     build_docs.rule_table(vault)
-    assert (vault / "README.md").read_text(encoding="utf-8") == (
-        f"[a]({NOTES}gen-001.md) [b]({NOTES}rules.md#gen-everything) [c]({NOTES}rules.md)\n")
-    assert (references / "gen-001.md").read_text(encoding="utf-8").endswith("\nOne sentence.\n")
-    assert "```base" in (references / "rules.md").read_text(encoding="utf-8")
+    assert (vault / "README.md").read_text(encoding="utf-8") == f"[a]({RULES}gen/gen-001.md)\n"
+    assert other.read_text(encoding="utf-8") == f"[a]({RULES}gen/gen-001.md) [b](../README.md)\n"
+    note = (section / "gen-001.md").read_text(encoding="utf-8")
+    assert note.endswith("\nOne sentence.\n") and "kind: rule" in note
+    page = (vault / RULES / "rule-ids.md").read_text(encoding="utf-8")
+    assert "```base" in page and "About it." in page
+
+
+def test_a_vault_without_rule_notes_is_left_as_it_is(tmp_path):
+    (tmp_path / "README.md").write_text("x\n", encoding="utf-8")
+    build_docs.rule_table(tmp_path)
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["README.md"]
 
 
 def test_no_note_of_the_copy_asks_for_a_verdict():
@@ -400,7 +400,7 @@ def test_each_rule_book_row_is_one_line_on_a_phone_in_both_views(built):
         pytest.skip("node with playwright is not installed")
     result, folder, _, _ = built
     assert result.returncode == 0, result.stderr + result.stdout
-    text = BOOK.read_text(encoding="utf-8")
+    text = book_text()
     rules = re.findall(r"^### (\S+) ", text, re.MULTILINE)
     sentence = " ".join(text.split("\n### gen-001 ", 1)[1].split("\n\n", 2)[1].split())
     shown = subprocess.run(["node", "-e", RULE_BOOK_AT_PHONE, str(folder / "index.html"), "Rule book", "gen-001",

@@ -205,7 +205,7 @@ surfaces = [".", "spec", "src"]
 ```
 
 `[rule_of_five]` sets the check of the rule of five
-([doc-006](../src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)).
+([doc-006](../guidance/rules/doc/doc-006.md)).
 `scripts/rule_of_five.py` owns what it counts and what each level does.
 
 - `level` is `error` where unset: a new project starts clean and stays so. A project whose

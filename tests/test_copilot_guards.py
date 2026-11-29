@@ -65,8 +65,7 @@ def test_an_unreadable_setting_keeps_every_guard_on_and_says_so(tmp_path, text):
 PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", "skills/catch-up/SKILL.md",
               "skills/work-model/SKILL.md", *sorted(
                   f"skills/work-model/references/{path.name}"
-                  for path in (ROOT / "src" / "skills" / "work-model" / "references").glob("*.md")
-                  if path.name != "rules.md"))
+                  for path in (ROOT / "src" / "skills" / "work-model" / "references").glob("*.md")))
 
 
 @pytest.mark.parametrize("name", PROCEDURES)

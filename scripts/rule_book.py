@@ -1,15 +1,19 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""Check se's rule book: every rule's id and shape.
+"""Check se's rules: every rule note's id and shape.
 
-The book's own header owns the id scheme and the shape of a rule
-(src/skills/work-model/references/rules.md, "Ids" and "The shape of a rule"); this script refuses a
-book that breaks them and lists, without failing, every rule followed only by judgment.
+Every rule is one guidance note under `guidance/rules/` (docs/guidance.md "Moving SE's guidance into
+notes"); its note guidance/rules/rule-ids.md owns the id scheme and the shape of a rule ("Ids" and
+"The shape of a rule"). There is no rule book file: `assemble` reads the notes into the book they
+make, in memory, the header note first, then each section folder's note `rules-<prefix>.md` and its
+rules in id order, the areas in AREAS order and the projects' sections after them. This script
+refuses notes that break the scheme and lists, without failing, every rule followed only by
+judgment.
 
-Exit code 0: the book passed; 1: it has problems (each printed as `<book>:<line>: <problem>`);
-2: setup error (the book is missing).
+Exit code 0: the rules passed; 1: they have problems (each printed as `<note>:<line>: <problem>`);
+2: setup error (the tree is missing).
 
-`documentation` makes the documentation's page of the book from the same parse: one table of its
+`documentation` makes the documentation's page of the rules from the same parse: one table of its
 rules and one note per rule (docs/documentation.md "Documentation").
 """
 
@@ -24,7 +28,9 @@ from pathlib import Path
 import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
-BOOK = ROOT / "src" / "skills" / "work-model" / "references" / "rules.md"
+TREE = ROOT / "guidance" / "rules"
+#: The note that opens the book: the id scheme and the shape of a rule.
+HEAD = "rule-ids.md"
 
 # The cross-cutting areas. A project's prefix is p-<project>, so no area may start with "p-".
 AREAS = ("gen", "des", "tst", "doc", "wrk", "dec", "pub")
@@ -56,6 +62,110 @@ class Rule:
         """Every live implementation is "by judgment"; a frozen line's implementations are not live."""
         live = [item for item in self.implementations if not FROZEN.match(item)]
         return bool(live) and all(JUDGMENT.search(item) and not LINK.search(item) for item in live)
+
+
+@dataclass
+class Book:
+    """The rules' notes as one text, and where each of its lines comes from."""
+
+    text: str
+    origin: list[tuple[str, int]]
+
+    def where(self, line: int) -> str:
+        """`<note>:<line>` of the book's line `line` (1-based); the tree itself for line 0."""
+        if 1 <= line <= len(self.origin):
+            path, number = self.origin[line - 1]
+            return f"{path}:{number}"
+        return "guidance/rules"
+
+
+def _body(text: str) -> tuple[str, list[str], int]:
+    """A note's name, its body's lines and the line the body starts at."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    name, start = "", 0
+    if lines and lines[0] == "---":
+        end = next((n for n in range(1, len(lines)) if lines[n] == "---"), None)
+        if end is not None:
+            for line in lines[1:end]:
+                key, _, value = line.partition(":")
+                if key.strip() == "name":
+                    name = value.strip().strip("'\"")
+            start = end + 1
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+    return name, lines[start:], start + 1
+
+
+def _section_key(prefix: str) -> tuple[int, str]:
+    return (AREAS.index(prefix), "") if prefix in AREAS else (len(AREAS), prefix)
+
+
+def read_tree(tree: Path) -> dict[str, str]:
+    """The notes under `tree`, each its path relative to `tree` (posix) and its text."""
+    return {path.relative_to(tree).as_posix(): path.read_text(encoding="utf-8")
+            for path in sorted(tree.rglob("*.md")) if path.is_file()}
+
+
+def assemble(notes: dict[str, str], where: str = "guidance/rules") -> tuple[Book, list[tuple[str, int, str]]]:
+    """The book the rules' notes make (each its path relative to the tree and its text, as
+    `read_tree` gives them), and the problems of their files (note, line, problem): a note whose
+    name is not its file's, a section folder without its note, a rule note whose heading is not
+    `# <id> <name>`, a note outside a section folder but the header. `where` names the tree."""
+    out: list[str] = []
+    origin: list[tuple[str, int]] = []
+    problems: list[tuple[str, int, str]] = []
+
+    def add(relative: str, lines: list[str], first: int) -> None:
+        while lines and not lines[-1].strip():
+            lines = lines[:-1]
+        for offset, line in enumerate(lines):
+            out.append(line)
+            origin.append((f"{where}/{relative}", first + offset))
+        out.append("")
+        origin.append((f"{where}/{relative}", first + len(lines)))
+
+    def read(relative: str) -> tuple[list[str], int]:
+        name, lines, first = _body(notes[relative])
+        stem = relative.rsplit("/", 1)[-1].removesuffix(".md")
+        if name != stem:
+            problems.append((f"{where}/{relative}", 1,
+                             f"the note's name {name!r} is not its file's {stem!r}; name it {stem}"))
+        return lines, first
+
+    folders: dict[str, list[str]] = {}
+    for relative in notes:
+        parts = relative.split("/")
+        if len(parts) == 2:
+            folders.setdefault(parts[0], []).append(relative)
+        elif relative != HEAD:
+            problems.append((f"{where}/{relative}", 0, "a rule note stands in its section's folder, "
+                             "guidance/rules/<prefix>/<id>.md"))
+    if HEAD in notes:
+        lines, first = read(HEAD)
+        add(HEAD, lines, first)
+    for prefix in sorted(folders, key=_section_key):
+        section = f"{prefix}/rules-{prefix}.md"
+        if section in notes:
+            lines, first = read(section)
+            if lines and lines[0].startswith("# "):
+                lines = ["#" + lines[0], *lines[1:]]
+            add(section, lines, first)
+        else:
+            problems.append((f"{where}/{prefix}", 0, f"the section {prefix!r} has no note "
+                             f"rules-{prefix}.md opening with '# {prefix}: <title>'"))
+            out.append(f"## {prefix}: (no title)")
+            origin.append((f"{where}/{prefix}", 0))
+        for relative in sorted(folders[prefix]):
+            if relative == section:
+                continue
+            lines, first = read(relative)
+            if lines and lines[0].startswith("# "):
+                lines = ["###" + lines[0][1:], *lines[1:]]
+            else:
+                problems.append((f"{where}/{relative}", first,
+                                 "a rule note opens with the heading '# <id> <name>'"))
+            add(relative, lines, first)
+    return Book("\n".join(out), origin), problems
 
 
 def area_problems() -> list[str]:
@@ -314,16 +424,19 @@ def documentation(text: str) -> Documentation:
 
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--book", type=Path, default=BOOK, help="the rule book (default: se's)")
+    parser.add_argument("--tree", type=Path, default=TREE,
+                        help="the rules' folder of notes, guidance/rules (default: se's)")
     args = parser.parse_args(argv)
-    try:
-        text = args.book.read_text(encoding="utf-8")
-    except OSError as error:
-        print(f"rule_book.py: cannot read the rule book {args.book}: {error}", file=sys.stderr)
+    if not args.tree.is_dir():
+        print(f"rule_book.py: there is no folder of rule notes at {args.tree}", file=sys.stderr)
         return 2
-    problems, judgment = check(text)
+    book, files = assemble(read_tree(args.tree), args.tree.as_posix())
+    problems, judgment = check(book.text)
+    for path, line, problem in files:
+        print(f"{path}:{line}: {problem}")
     for line, problem in problems:
-        print(f"{args.book}:{line}: {problem}")
+        print(f"{book.where(line)}: {problem}")
+    problems = [*files, *problems]
     for rule in judgment:
         print(f"by judgment only: {rule.id} {rule.name}")
     print(f"rule_book.py: {'failed, ' + str(len(problems)) + ' problem(s)' if problems else 'passed'}; "

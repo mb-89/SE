@@ -2,91 +2,100 @@
 
 # Rules
 
-The 84 rules in force: the rule book's 71 and 13 guidance notes, the notes after the book.
+The 93 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
-| `gen-001` | Mechanize first |
-| `gen-002` | Single point of truth |
-| `gen-003` | Fail open for advice, closed for enforcement |
-| `gen-004` | Blameless |
-| `gen-005` | Consistency |
-| `gen-006` | Frozen inputs |
-| `des-001` | Locality |
-| `des-002` | Modularity |
-| `des-003` | Thin adapters |
-| `des-004` | One door per outside thing |
-| `des-005` | Once and only once |
-| `des-006` | KISS and YAGNI |
-| `des-007` | Single responsibility |
-| `des-008` | Open for extension by registration |
-| `des-009` | Functional core, imperative shell |
-| `des-010` | Fail fast |
-| `des-011` | Clear is better than clever |
-| `des-012` | Reuse before you write |
-| `des-013` | Patterns where they fit |
-| `des-014` | Find the smells |
-| `des-015` | The less code, the less to maintain |
-| `des-016` | Every tool has a README and a RUNME |
-| `des-017` | Time is an I/O module |
-| `des-018` | Every I/O module declares its forbid list |
-| `des-019` | Event-driven targeted observation |
-| `des-020` | Narrow each read, then read it whole |
-| `tst-001` | Fakes that behave |
-| `tst-002` | Fast tests |
-| `tst-003` | Measured performance, no blind waits |
-| `tst-004` | Every mechanical rule is a check |
-| `tst-005` | Counts are queries |
-| `tst-006` | A suite never mutates its checkout |
-| `doc-001` | Talk only about what you own |
-| `doc-002` | Write for your reader |
-| `doc-003` | No inside baseball for readers |
-| `doc-004` | A table, not a long list |
-| `doc-005` | A tool's documentation opens with its README and its command line |
-| `doc-006` | The rule of five |
-| `doc-007` | A skill fits one read |
-| `wrk-001` | GitHub is the only shared state |
-| `wrk-002` | One work system |
-| `wrk-003` | Every session starts at the newest integration branch |
-| `wrk-004` | The fleet works, sessions discuss |
-| `wrk-005` | Steer before, check at the push |
-| `wrk-006` | Gates at the push are commands |
-| `wrk-007` | One piece of work, one issue; no command files issues on its own |
-| `wrk-008` | Neutral by construction |
-| `wrk-009` | Visible sessions |
-| `wrk-010` | Report all friction |
-| `wrk-011` | Small merge conflicts are the integrator's |
-| `dec-001` | Class or case |
-| `dec-002` | Is the problem real |
-| `dec-003` | Keep what we have |
-| `dec-004` | A named loser |
-| `dec-005` | Fair criteria |
-| `dec-006` | Right before cheap |
-| `dec-007` | What if |
-| `dec-008` | Undo cost |
-| `dec-009` | Consistency |
-| `dec-010` | A success criterion |
-| `dec-011` | Persons decide, agents execute |
-| `dec-012` | Only SE asks the person |
-| `pub-001` | Publishable at any time |
-| `pub-002` | A generic commit identity |
-| `pub-003` | No attribution trailers |
-| `pub-004` | No tracker references in commit messages |
-| `pub-005` | Private terms stay local |
-| `pub-006` | Never bypass the hooks |
-| `pub-007` | One se version per check |
-| `pub-008` | Roles, not personal names |
-| `p-go-001` | The rule of five |
+| `dec-001` | Class or case: Where a case is one instance of a general mechanism, decide the mechanism and let the case be its example. |
+| `dec-002` | Is the problem real: A decision names what shows its problem exists (a failure, a measurement or the person's words) and what at least two outside tools, products or conventions do about the same problem. |
+| `dec-003` | Keep what we have: Where something exists, keeping it is an option, and the datum every option is marked against is what exists today, never an option not yet built; only where nothing exists is it the strongest rival. |
+| `dec-004` | A named loser: Each losing option names the reason it lost. |
+| `dec-005` | Fair criteria: Criteria are weighted before any option is marked, each names the benefit it stands for, and none is counted twice. |
+| `dec-006` | Right before cheap: Being right and consistent outweighs effort: effort to build or move is a criterion only where it is exceptional, and effort never decides alone. |
+| `dec-007` | What if: For each other option, name the weights under which it wins, and give a world that could happen a tripwire and a fallback. |
+| `dec-008` | Undo cost: A one-way decision goes to the person. |
+| `dec-009` | Consistency: A decision names the rule or earlier decision it contradicts and the one it replaces. |
+| `dec-010` | A success criterion: Every option says what marks it successful once it is done. |
+| `dec-011` | Persons decide, agents execute: Anything controversial goes to a person, and everything else flows without one. |
+| `dec-012` | Only SE asks the person: Every question and approval for the person goes through SE or SE's retro agent, and no other role's procedure has a step that needs the person in its session. |
+| `des-001` | Locality: One change happens in one place, and the system picks it up everywhere by registration, never by hand-kept lists. |
+| `des-002` | Modularity: Behaviour lives in modules with a small contract, so a change to one module needs only that module and its contract. |
+| `des-003` | Thin adapters: The logic lives in one place, and each host adapter is thin and generated from it. |
+| `des-004` | One door per outside thing: Each outside thing (git, GitHub, processes, disk, the network, the clock) is reached through one door, and a run reads its inputs once, computes, then writes its outputs. |
+| `des-005` | Once and only once: Generalize repeated code into one helper each place calls: a block of six lines or more is written once, while a shorter copy is better than a little dependency. |
+| `des-006` | KISS and YAGNI: Build nothing for a second user or a case that does not exist yet. |
+| `des-007` | Single responsibility: Each function and module does one thing, keeps its concerns apart and either answers a question or changes state, not both. |
+| `des-008` | Open for extension by registration: New behaviour is added by registering it, I/O stays behind small interfaces, and an interface is as small as its users need. |
+| `des-009` | Functional core, imperative shell: The computing between reading inputs and writing outputs is pure and works on what was read. |
+| `des-010` | Fail fast: Wrong input is refused at the edge, with where it came from and the remedy. |
+| `des-011` | Clear is better than clever: Write the code a reader understands at first reading. |
+| `des-012` | Reuse before you write: Before building a check, a skill or an agent, look for one that exists and integrate it. |
+| `des-013` | Patterns where they fit: Use a known pattern where the code has its shape: strategy, table-driven code, template method, registry, adapter, command and state machine. |
+| `des-014` | Find the smells: Find and remove the known smells: shotgun surgery, divergent change, duplicated code, long function, large module, long parameter list, data clumps, primitive obsession, feature envy and switch on a kind. |
+| `des-015` | The less code, the less to maintain: Remove code nothing reaches, code for a state that no longer occurs and code that restates what another place holds. |
+| `des-016` | Every tool has a README and a RUNME: Every tool's root holds a README.md, which opens with what the tool is and whose first section, `## Getting it running`, says how to get it running, and the same RUNME.sh and RUNME.ps1 as every other tool, which install what the tool's RUNME.conf declares and then hand every argument to the tool, with no option, no help and no service of their own. |
+| `des-017` | Time is an I/O module: No module keeps a timer or reads the system time of its own: time is an I/O module, the clock, whose counters a module reads to act on time. |
+| `des-018` | Every I/O module declares its forbid list: Every I/O module declares a forbid list of what it replaces, the calls, imports, commands and hosts only its own code may use, and every other module that uses an entry is refused before it is committed. |
+| `des-019` | Event-driven targeted observation: Observation uses events wherever possible, and unavoidable polling is narrowly scoped, bounded and justified in the report. |
+| `des-020` | Narrow each read, then read it whole: Every GitHub read narrows what it pulls with the query where that makes sense, reads every page of what is left, and reports a read that fails or stops early as unknown, never as a finding. |
 | `discover-cheap-load-late` | Progressive disclosure and lazy loading: what a command or module is comes from its declaration alone, and its code loads on first use. Read it before you add, list or rewrite a command, a component or a module. |
+| `doc-001` | Talk only about what you own: Each element either owns content and talks only about itself, or is a generated map that points at owners. |
+| `doc-002` | Write for your reader: Before writing prose, name who reads it and what they need, put the bottom line first and give detail further down, only as far as that reader needs. |
+| `doc-003` | No inside baseball for readers: Text a person reads (a page, a deck, a timeline, an issue or message to the owner) says what that reader needs in their words and never how it was made or how the fleet works inside: no build or script notes, no setting or label names as explanations, no internal ids or field names. |
+| `doc-004` | A table, not a long list: Where a table makes sense, use a table, not a long list: items that share the same parts are its rows and those parts its columns, and each row stays one line where that is reasonably possible, its long text in the row's expansion where the table opens its rows and after its short columns where it cannot. |
+| `doc-005` | A tool's documentation opens with its README and its command line: Where a tool publishes documentation, it opens with its abstract, then its README as the first chapter, then its command line as the second, generated at each build from `RUNME --help`. |
+| `doc-006` | The rule of five: A surface a person sees (the root, `spec/` and `src/`) holds at most five visible files and five visible folders. |
+| `doc-007` | A skill fits one read: No skill, agent or guidance note holds more than 500 lines of body; what a role needs only at one moment is a reference file one level below it, read when the role reaches that moment. |
 | `enums-before-fields` | Reuse an enum before adding a front matter field, and make one where a field will be reused: its values are notes, never a list kept by hand. Read it before you add a front matter field, a value of one, or a template field with fixed values. |
 | `flake-at-base` | How to diagnose a failing test without excusing it: repeat the test at the integration branch, then fix the red check before delivery. |
+| `gen-001` | Mechanize first: Every step that can be a deterministic, tested command is one, written ad hoc as a script or an ad hoc component while it serves one agent and promoted to a tracked component once the whole system needs it, and agents keep only judgment. |
+| `gen-002` | Single point of truth: Every fact or decision has one owner that computes it, and everything else calls it, links to it or is generated from it. |
+| `gen-003` | Fail open for advice, closed for enforcement: Logging and help never block, and a check that guards something refuses when it cannot decide. |
+| `gen-004` | Blameless: Fix what produced a bad outcome (a rule, a tool, a prompt), never just the outcome. |
+| `gen-005` | Consistency: The system agrees with itself: every part fits the parts that rely on it, and no prose describes behaviour other than what the code does. |
+| `gen-006` | Frozen inputs: Every piece of work records its template version and effective rules during its input phase and is checked against them through processing and output until closure, adopting newer inputs only by explicit opt-in or on reopening. |
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |
+| `p-go-001` | The rule of five: A surface a person sees (the root, `spec/` and `src/`) holds at most five visible files and five visible folders. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
+| `pub-001` | Publishable at any time: Nothing in a public repository identifies an employer, a work project, a person, a machine, an account or an internal host. |
+| `pub-002` | A generic commit identity: Every commit carries the machine's `public_identity`, else the project's `identity` (`mb <mb>` for se), and never a real e-mail address. |
+| `pub-003` | No attribution trailers: Commit messages carry no `Co-Authored-By:` or `Claude-Session:` line and no e-mail address, whatever a host's attribution reminder says. |
+| `pub-004` | No tracker references in commit messages: Commit messages carry no tracker reference (`#<n>`, `<repo>#<n>`, `<owner>/<repo>#<n>`, `GH-<n>`, an issue or pull request URL). |
+| `pub-005` | Private terms stay local: The terms a source keeps private live in its untracked `.public-check.local`, never in a tracked file. |
+| `pub-006` | Never bypass the hooks: A finding is fixed by removing the content or by a reasoned allow entry, never by `--no-verify`. |
+| `pub-007` | One se version per check: A repository that pins se is checked only by se at that pin. |
+| `pub-008` | Roles, not personal names: Decision documents and all tracked or public output (commits, issues, pull requests, comments and decks) name people only by role, never by name, and personal names live only as private scan terms in the ignored, local-only `.public-check.local`, never in a tracked or public term list or other VCS content. |
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
 | `python-script-shape` | The one shape of a Python script or module in a repository: scaffolded from its code template, run through uv, with full help and logging from the shared script library, se_script. Read it before you write, scaffold or reshape a Python script. |
 | `readme-is-one-page` | A README is one A4 page: the one command that installs the software and runs its showcase first, then the documentation link, the pitch in five sentences and links. Read it before you write or change a README. |
+| `rule-ids` | How a rule of SE is written: its id, its section and its fields, and the old principle numbers. Read it before you add, change or retire a rule. |
+| `rules-dec` | The section dec of SE's rules: decisions. Each of its rules is a note beside this one. |
+| `rules-des` | The section des of SE's rules: software design. Each of its rules is a note beside this one. |
+| `rules-doc` | The section doc of SE's rules: documentation and surfaces. Each of its rules is a note beside this one. |
+| `rules-gen` | The section gen of SE's rules: everything we do. Each of its rules is a note beside this one. |
+| `rules-p-go` | The section p-go of SE's rules: the Go line on main (frozen). Each of its rules is a note beside this one. |
+| `rules-pub` | The section pub of SE's rules: publishing and security. Each of its rules is a note beside this one. |
+| `rules-tst` | The section tst of SE's rules: testing and quality. Each of its rules is a note beside this one. |
+| `rules-wrk` | The section wrk of SE's rules: work and fleet. Each of its rules is a note beside this one. |
 | `test-paths-on-windows` | How a new test builds and compares paths so the Windows leg of CI passes. Load it before writing a test that builds a path. |
 | `tests-spawn-no-processes` | Tests start no processes: code under test runs in-process, each door is real in one contract test only. Load it before writing or changing a test. |
+| `tst-001` | Fakes that behave: Each door has a fake held to one contract suite that runs against both the fake and the real thing, every other test uses the fake, and the real thing is called only in that suite and once for each affected command at delivery. |
+| `tst-002` | Fast tests: Test a behaviour once, at the outermost interface, on fakes, in parallel, with no wall clock and no sleeping: a test waits on an event, and a deadline stays only as the bound of a wait that fails. |
+| `tst-003` | Measured performance, no blind waits: Durations are measured against declared budgets and recorded, never refused, and anything a person waits on gives feedback within one second. |
+| `tst-004` | Every mechanical rule is a check: A rule that can be checked mechanically is a check in the suite, and nothing reaches the integration branch past a failing one. |
+| `tst-005` | Counts are queries: A count that is not fixed by its nature, such as how many checks, rules or commands there are, is read from its source wherever a test or a check needs it, never written down as a number. |
+| `tst-006` | A suite never mutates its checkout: A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included, goes into version control or a check, except the record of the last suite run. |
+| `wrk-001` | GitHub is the only shared state: What a later session needs lives on GitHub, never only in a session or on a machine. |
+| `wrk-002` | One work system: Work is a GitHub issue and an issue is always work, while reports, questions and findings travel in their own outputs. |
+| `wrk-003` | Every session starts at the newest integration branch: Both the code being worked on and the se that runs the session start at the newest integration branch, or at the pin the project sets. |
+| `wrk-004` | The fleet works, sessions discuss: An interactive session with a person is for deciding what to build and how, and clear work goes to the fleet as a work issue. |
+| `wrk-005` | Steer before, check at the push: What an agent gets is settled before it starts, and what must hold is checked when the work is pushed, with nothing steering it in between. |
+| `wrk-006` | Gates at the push are commands: Every push goes through a command that runs its gates, and a gate is never bypassed. |
+| `wrk-007` | One piece of work, one issue; no command files issues on its own: Each piece of work has exactly one issue, a review, retro, overhaul or check writes one report on the issue or pull request it concerns, and only the `se` role files new issues, after reading such a report. |
+| `wrk-008` | Neutral by construction: A change names no host, owner or path of the repository it lives in, and is neutral when it is written. |
+| `wrk-009` | Visible sessions: Work runs only in independent sessions the person can see in the host's session list, and the role that starts them never blocks on them. |
+| `wrk-010` | Report all friction: Every agent records all friction with its evidence, impact and outcome in its field report or equivalent final report, saying None only when there truly was none. |
+| `wrk-011` | Small merge conflicts are the integrator's: A small merge conflict at landing, one that is mechanical, keeps both sides or is in a regenerated file, is resolved by the integrator, and only a conflict that changes behaviour goes back to the worker. |

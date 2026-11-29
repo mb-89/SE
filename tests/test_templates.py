@@ -1812,7 +1812,7 @@ def overhaul_block(**changes: object) -> dict:
              "looked_at": {part: "Nothing to change." for part in overhaul.LOOKED_AT},
              "findings": [test_overhaul.finding(),
                           test_overhaul.finding(title="Name the speed of the suite as a rule",
-                                                rule="tst-002", place=overhaul.BOOK.as_posix())],
+                                                rule="tst-002", place="guidance/rules/tst/tst-002.md")],
              "went_well": ["The retros kept their blocks."]}
     return {**block, **changes}
 

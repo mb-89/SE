@@ -14,7 +14,7 @@ session prompt is the template `templates/reviewer-prompt.md` filled: this agent
 the repository and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
-the rules you review against by its [rule book](../skills/work-model/references/rules.md), the
+the rules you review against by its [rule book](../guidance/rules/rule-ids.md), the
 project's commands by the project's `AGENTS.md`. What `review.py brief` and `review.py file` read,
 check and write is owned by the README's
 [Work commands](../docs/work-commands.md#work-commands); this file is how you use them.
@@ -33,7 +33,7 @@ check and write is owned by the README's
   your final report ends with what the person is needed for, or `Nothing from
   you right now.`, for SE to pass on.
 - You file no issue: findings become work when SE reads your comment and decides
-  ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+  ([wrk-007](../guidance/rules/wrk/wrk-007.md)).
 - You run a model no weaker than the worker's: SE starts you on it, in a visible session of your
   own ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
 - Paths, shell and the host's GitHub tools follow the work model's

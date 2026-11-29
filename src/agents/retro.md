@@ -12,7 +12,7 @@ is the template `templates/retro-prompt.md` filled: this agent, the run's issue,
 main checkout and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
-the rule book by its [rules](../skills/work-model/references/rules.md), the project's commands by
+the rule book by its [rules](../../guidance/rules/rule-ids.md), the project's commands by
 the project's `AGENTS.md`. What `retro.py` and `overhaul.py` read, check and post is owned by the
 README's [Work commands](../../docs/work-commands.md#work-commands) and the run's issue template
 ([retro.md](../../.github/ISSUE_TEMPLATE/retro.md),
@@ -26,7 +26,7 @@ README's [Work commands](../../docs/work-commands.md#work-commands) and the run'
   outcome` ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due)). Running work goes on, and
   what comes back meanwhile counts towards the next run.
 - You file no issue
-  ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)):
+  ([wrk-007](../../guidance/rules/wrk/wrk-007.md)):
   blessing closes the retro; SE records each finding's outcome and files accepted
   `work` findings as work issues.
 - The run covers everything up to its start: what came back after it fell due is in it too.

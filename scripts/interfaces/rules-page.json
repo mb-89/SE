@@ -1,8 +1,8 @@
 {
   "template": "se/rules-page",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "says": "The page `docs/rules.md`.",
-  "message": "<!-- {notice} -->\n\n# Rules\n\nThe {count} rules in force: the rule book's {book} and {notes} guidance notes, the notes after the book.\n\n| Rule | What it says |\n|---|---|\n{rows}",
+  "message": "<!-- {notice} -->\n\n# Rules\n\nThe {count} rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.\n\n| Rule | What it says |\n|---|---|\n{rows}",
   "rows": {
     "rows": "| `{name}` | {text} |"
   },
@@ -16,15 +16,7 @@
       },
       "count": {
         "type": "string",
-        "description": "How many rules are in force: the rule book's and every guidance note."
-      },
-      "book": {
-        "type": "string",
-        "description": "How many rules the rule book holds."
-      },
-      "notes": {
-        "type": "string",
-        "description": "How many guidance notes the layout loads."
+        "description": "How many rules are in force: one per guidance note the layout loads, the rule book's among them."
       },
       "rows": {
         "type": "array",
@@ -44,14 +36,12 @@
           ],
           "additionalProperties": false
         },
-        "description": "The rules, the rule book's first, each its id and its name, then each guidance note, its name and its description. A `|` in a cell is written `\\|`."
+        "description": "The rules, each guidance note by its name and its description, in name order. A `|` in a cell is written `\\|`."
       }
     },
     "required": [
       "notice",
-      "count",
-      "book",
-      "notes"
+      "count"
     ],
     "additionalProperties": false
   }

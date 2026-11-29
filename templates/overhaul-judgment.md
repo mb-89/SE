@@ -8,7 +8,7 @@ version: 1.0.0
 kind: block
 reader: fleet
 says: "An overhaul's judged block: a verdict on every rule, what it looked at, the findings and what went well, as JSON under its marker."
-tags: ["overhaul"]
+tags: ["overhaul", "rules", "gen", "des", "tst", "doc", "wrk", "dec", "pub", "p-go"]
 checker: overhaul:judgment_problems
 adapter:
   json_after: <!-- se:overhaul-yaml -->

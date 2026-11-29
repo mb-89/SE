@@ -1803,7 +1803,7 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
     assert ("- **1. Refuse a landing whose work issue has no field report** (work, for SE to "
             "bundle; home `scripts/work_tickets.py`; check `field-report`)") in comment
     assert ("- **2. Make the field report a rule of the rule book** (decision, for the owner's "
-            "decision list: it changes a rule; home `src/skills/work-model/") in comment
+            "decision list: it changes a rule; home `guidance/rules") in comment
     assert "- The fake door kept the tests fast." in comment
     assert "The report is in; the retro stays open until every finding has an outcome." in comment
     assert "`retro #30 finding <k>`" in comment

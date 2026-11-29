@@ -28,7 +28,7 @@ follows it as a strong one does.
 - [Metrics, local settings and workflows](docs/running.md).
 - [Applications](docs/applications.md), the [command reference](docs/work-commands.md) and
   [templating](docs/templating.md).
-- [The work model](src/skills/work-model/SKILL.md) and [the rule book](src/skills/work-model/references/rules.md).
+- [The work model](src/skills/work-model/SKILL.md) and [the rule book](guidance/rules/rule-ids.md).
 - [Building the documentation](docs/documentation.md) and [upgrading](docs/upgrading.md).
 - [The agent guide](AGENTS.md): everything here stays publishable.
 

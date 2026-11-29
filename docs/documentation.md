@@ -26,7 +26,8 @@ decision note shows as a page to read, with no Send; the note itself still asks,
 built from it.
 
 In the same copy the rule book shows as one table of its rules, grouped by section, each row
-opening to its rule; `scripts/rule_book.py` makes the table and a note per rule from `rules.md`.
+opening to its rule; `scripts/rule_book.py` makes the table from the rules' notes under
+`guidance/rules/`, on the page of their note `rule-ids.md`.
 `--document <file>` also writes the obs Document the page was built from.
 
 The README is the first chapter and the command line the second: `docs/command-line.md` holds one

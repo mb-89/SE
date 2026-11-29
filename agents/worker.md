@@ -164,7 +164,7 @@ report, and then we collect it in the retros."
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
      environment's [`commit_trailer`](../skills/work-model/references/project.md#what-the-project-provides) if
      it sets one. Commits carry no attribution trailers
-     ([pub-003](../skills/work-model/references/rules.md#pub-003-no-attribution-trailers)).
+     ([pub-003](../guidance/rules/pub/pub-003.md)).
    - Commit each requirement as soon as it is done, while working; never reconstruct commits at
      the end. One commit per requirement, with two exceptions: requirements that change one
      function together share one commit, and where one requirement's behaviour cannot be separated

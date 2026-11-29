@@ -257,7 +257,7 @@ its tools.
   alone turn them into work, after reading the report. Bundle related findings into one work
   issue, and send rule or principle changes to the person's decision deck, never as separate
   issues
-  ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+  ([wrk-007](../guidance/rules/wrk/wrk-007.md)).
 - **Releases**: a landing only records its release kind; the version moves when you ask the
   integrator for a release, the message `release` (its [Release](integrator.md#release)); the
   integrator never asks for one.
@@ -296,7 +296,7 @@ them, and `work_tickets.py intake --outside --worktree <main checkout>` lists th
 model's [Outside issues](../skills/work-model/references/other-repositories.md#outside-issues)).
 This routine is its one statement; for each issue it lists:
 
-1. Check the issue against SE's [rule book](../skills/work-model/references/rules.md),
+1. Check the issue against SE's [rule book](../guidance/rules/rule-ids.md),
    the project's spec and design notes, and the recorded decisions (decision notes, answered
    escalations, the issues they closed).
 2. Nothing contradicted: route it to that repository's integrator as a work issue with

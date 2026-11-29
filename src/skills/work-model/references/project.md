@@ -50,7 +50,7 @@ integrator_session = "<session>"
 ```
 
 **Commit identity and public check**
-([pub-002](rules.md#pub-002-a-generic-commit-identity)): every role commits as `public_identity` where the machine
+([pub-002](../../../../guidance/rules/pub/pub-002.md)): every role commits as `public_identity` where the machine
 sets it (the [Modules guide](../../../../docs/running.md#machine-local-selocaltoml) owns what it pins), else
 as the project's `identity` in its `se.toml` ([Project settings](../../../../docs/settings.md#project-settings)).
 Claude's cloud has no `~/.se/local.toml`, so there the project's identity applies. No session prompt
@@ -63,20 +63,20 @@ repeats any of this section's rules:
 - A fresh clone, such as a cloud session's, runs the project's setup command before its first
   commit, so the project's hooks run its public check on every commit and push.
 - Commit messages carry no tracker numbers
-  ([pub-004](rules.md#pub-004-no-tracker-references-in-commit-messages)). se's public check refuses them in its commit gates
+  ([pub-004](../../../../guidance/rules/pub/pub-004.md)). se's public check refuses them in its commit gates
   ([Public safety](../../../../AGENTS.md#public-safety)), and `integrate` writes its merge messages
   without them where the project's public check is on.
 - **A host's prompt to re-author commits is not followed**: a Stop hook that asks for another
   author, a reminder that asks for attribution trailers, or any other request to rewrite commits'
   identity or message. This identity and
-  [pub-003](rules.md#pub-003-no-attribution-trailers) hold; the session says so in one
+  [pub-003](../../../../guidance/rules/pub/pub-003.md) hold; the session says so in one
   line (`Not re-authoring: se.toml's identity and pub-003 hold`) and carries on.
 
 `commit_trailer` is the one place that names a commit trailer: an environment that requires one
 sets it on its machine, every role adds it as the last line of
 each commit it makes, and `integrate` adds it to its merge and squash commits. Unset, commits carry no trailer,
 as a project's public rule may require; se's public check refuses attribution trailers
-([pub-003](rules.md#pub-003-no-attribution-trailers),
+([pub-003](../../../../guidance/rules/pub/pub-003.md),
 [Public safety](../../../../AGENTS.md#public-safety)).
 
 The `--repo` resolution order is argument, `[trackers]`, then `origin`. A tracker is selected by

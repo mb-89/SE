@@ -35,7 +35,7 @@ it, how others solve it, and which solutions there are.
   when the note is only a record of a decision the agent took itself.
 - **The heading:** `# <the decision>`, the question in a few words.
 - **People:** name people only by their role, never by name; names are private data
-  ([pub-008](../work-model/references/rules.md#pub-008-roles-not-personal-names)).
+  ([pub-008](../../guidance/rules/pub/pub-008.md)).
 - **`## Current situation`:** what exists today and who uses it, in plain technical English,
   with no stock first sentence: the note opens on the situation itself (`deck.py build` refuses a
   chapter that opens with one of its `STOCK_OPENINGS`). The person: "Just write the current
@@ -66,17 +66,17 @@ it, how others solve it, and which solutions there are.
   - The criteria are weighted before any option is marked.
   - Effort to build or move is a criterion only where it is exceptional; ordinary work to build
     the better system is no criterion
-    ([dec-006](../work-model/references/rules.md#dec-006-right-before-cheap)).
+    ([dec-006](../../guidance/rules/dec/dec-006.md)).
   - "Keep what we have" is an option whenever something exists. The datum is what exists today
     wherever something exists, never an option not yet built; every other option is marked
     against it. Only where nothing exists is the datum the strongest rival
-    ([dec-003](../work-model/references/rules.md#dec-003-keep-what-we-have)).
+    ([dec-003](../../guidance/rules/dec/dec-003.md)).
   - Every option says what it is and its own wins and losses.
   - No option's text names another option, by its key, short name or letter: each says only what
     it is, and the matrix alone compares them. The person: "Don't mention the ones that we didn't
     decide for. We only mention the ones we decide for."
   - Every option carries `success`, its success criterion
-    ([dec-010](../work-model/references/rules.md#dec-010-a-success-criterion)).
+    ([dec-010](../../guidance/rules/dec/dec-010.md)).
   - Every mark carries its reason, `{mark, because}`; the datum's marks, against itself, need none.
   - Every option carries `short`, its short name: one word where possible, at most five. The
     field is obs's, owned by obs's `spec/capabilities/pugh-decisions.md`.
@@ -109,18 +109,18 @@ The person: "If you can do something with a diagram, do it with a diagram."
 ## The checklist
 
 The decider answers every item before it decides or asks; each is a rule of the
-[rule book](../work-model/references/rules.md#dec-decisions):
+[rule book](../../guidance/rules/dec/rules-dec.md):
 
-1. **Class or case:** [dec-001](../work-model/references/rules.md#dec-001-class-or-case)
-2. **Is the problem real:** [dec-002](../work-model/references/rules.md#dec-002-is-the-problem-real);
+1. **Class or case:** [dec-001](../../guidance/rules/dec/dec-001.md)
+2. **Is the problem real:** [dec-002](../../guidance/rules/dec/dec-002.md);
    its answer also names the outside solutions of `## What others do`.
-3. **Keep what we have:** [dec-003](../work-model/references/rules.md#dec-003-keep-what-we-have)
-4. **A named loser:** [dec-004](../work-model/references/rules.md#dec-004-a-named-loser)
-5. **Fair criteria:** [dec-005](../work-model/references/rules.md#dec-005-fair-criteria)
-6. **Right before cheap:** [dec-006](../work-model/references/rules.md#dec-006-right-before-cheap)
-7. **What if:** [dec-007](../work-model/references/rules.md#dec-007-what-if)
-8. **Undo cost:** [dec-008](../work-model/references/rules.md#dec-008-undo-cost)
-9. **Consistency:** [dec-009](../work-model/references/rules.md#dec-009-consistency)
+3. **Keep what we have:** [dec-003](../../guidance/rules/dec/dec-003.md)
+4. **A named loser:** [dec-004](../../guidance/rules/dec/dec-004.md)
+5. **Fair criteria:** [dec-005](../../guidance/rules/dec/dec-005.md)
+6. **Right before cheap:** [dec-006](../../guidance/rules/dec/dec-006.md)
+7. **What if:** [dec-007](../../guidance/rules/dec/dec-007.md)
+8. **Undo cost:** [dec-008](../../guidance/rules/dec/dec-008.md)
+9. **Consistency:** [dec-009](../../guidance/rules/dec/dec-009.md)
 
 Items 1, 2, 5 and 7 are about the decision as a whole and name no option; items 3, 4, 6, 8 and 9
 name the letters of the options they fail.

@@ -6,7 +6,7 @@ version: 1.0.0
 kind: document
 reader: fleet
 says: "A cold review's one comment: what a person reads, then the JSON block the retro reads."
-tags: ["review"]
+tags: ["review", "rules", "gen", "des", "tst", "doc", "wrk", "dec", "pub", "p-go"]
 checker: review:checked_report
 applies:
   actions: ["comment.create", "comment.edit"]

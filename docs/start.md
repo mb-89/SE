@@ -33,7 +33,7 @@ guide (`upgrade_guide.py show --json`).
     branch, SE to its newest release across a major too, and the project's pins and locks to the
     newest releases.
   - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
-    refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
+    refuse `/se:update` (rule book [wrk-003](../guidance/rules/wrk/wrk-003.md)).
   - The binary is put in place for it first, as for the components step below; where it cannot
     be, the update fails open in one line.
   - Its lines go to the session, each opening `Update at start:`; where it hands over sections of

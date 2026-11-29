@@ -341,9 +341,9 @@ def git_door_findings(root: Path, allowed: dict[str, tuple[int, str]]) -> list[s
 
 
 def scanned_texts(root: Path) -> list[Path]:
-    """The texts the references check scans: agents, skills (the rule book among them), README.md
-    and AGENTS.md, those `root` has."""
-    sources = [path for folder in ("src/agents", "src/skills")
+    """The texts the references check scans: agents, skills, guidance notes (the rules among
+    them), README.md and AGENTS.md, those `root` has."""
+    sources = [path for folder in ("src/agents", "src/skills", "guidance")
                for path in sorted((root / folder).rglob("*.md"))]
     return [*sources, *(path for path in (root / "README.md", root / "AGENTS.md") if path.is_file())]
 

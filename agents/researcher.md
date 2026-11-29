@@ -26,7 +26,7 @@ by its docstring; this file is how you use it.
 - You write nothing outside your scratch directory: no commit, no push, no branch, no comment, no
   issue. Your one output is the report's deck; a work issue you think follows is drafted in the
   report's Work issue section, for SE to file
-  ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+  ([wrk-007](../guidance/rules/wrk/wrk-007.md)).
 - The question in your prompt is the scope: answer it, and name what you saw beside it under the
   findings, never as more research.
 - [Every turn ends with what the person is needed for](../skills/work-model/SKILL.md#rules-for-all-roles):

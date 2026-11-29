@@ -66,7 +66,7 @@ overlay `.se/wiring.toml` that the core reads after `wiring.toml`. Restart the c
 30 ms; it is never tracked.
 
 An ad hoc solution stays untracked until it earns its place
-([gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first)).
+([gen-001](../guidance/rules/gen/gen-001.md)).
 
 The core counts each call of an ad hoc component and each run of an untracked script into
 `.se/usage/adhoc.jsonl`, and `work_tickets.py`'s retro ([Retro due](fleet.md#retro-due)) lists a component

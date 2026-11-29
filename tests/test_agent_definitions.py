@@ -13,7 +13,8 @@ AGENTS = SOURCE / "agents"
 SKILL = SOURCE / "skills" / "catch-up" / "SKILL.md"
 WORK_MODEL = SOURCE / "skills" / "work-model" / "SKILL.md"
 DECISION = SOURCE / "skills" / "decision" / "SKILL.md"
-RULE_BOOK = SOURCE / "skills" / "work-model" / "references" / "rules.md"
+# The rule book is no file: each rule is a guidance note under guidance/rules.
+RULES = ROOT / "guidance" / "rules"
 ROLES = ("se", "worker", "integrator", "reviewer")
 # The authored prose: the agent and skill sources, the issue templates and the pull request template
 # (the generated layout excluded).
@@ -23,18 +24,27 @@ PROSE = sorted([*SOURCE.rglob("*.md"), *(GITHUB / "ISSUE_TEMPLATE").glob("*.md")
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
-# The work model: its core and the reference files one level below it (the rule book aside).
-WORK_MODEL_PARTS = [WORK_MODEL, *sorted(path for path in (WORK_MODEL.parent / "references").glob("*.md")
-                                        if path != RULE_BOOK)]
+# The work model: its core and the reference files one level below it.
+WORK_MODEL_PARTS = [WORK_MODEL, *sorted((WORK_MODEL.parent / "references").glob("*.md"))]
 
 
 def normalized(path: Path) -> str:
     return " ".join(path.read_text(encoding="utf-8").split())
 
 
+def rule(rule_id: str) -> str:
+    """The normalized text of the rule `rule_id`'s note."""
+    return normalized(RULES / rule_id.rsplit("-", 1)[0] / f"{rule_id}.md")
+
+
+def rules_text() -> str:
+    """Every rule note's normalized text, as one."""
+    return " ".join(normalized(path) for path in sorted(RULES.rglob("*.md")))
+
+
 def model_text(skill: Path = WORK_MODEL) -> str:
-    """The work model as written: the core `skill` and its reference files, the rule book aside."""
-    references = sorted(path for path in (skill.parent / "references").glob("*.md") if path.name != RULE_BOOK.name)
+    """The work model as written: the core `skill` and its reference files."""
+    references = sorted((skill.parent / "references").glob("*.md"))
     return "\n".join(path.read_text(encoding="utf-8") for path in (skill, *references))
 
 
@@ -324,12 +334,12 @@ def test_se_and_catch_up_link_to_the_shared_dispatch_rule():
 
 
 def test_outside_issue_routine_and_consistency_item_link_the_rule_book():
-    assert "SE's [rule book](../skills/work-model/references/rules.md)" in normalized(
+    assert "SE's [rule book](../../guidance/rules/rule-ids.md)" in normalized(
         AGENTS / "se.md")
-    assert ("**Consistency:** [dec-009](../work-model/references/rules.md#dec-009-consistency)"
+    assert ("**Consistency:** [dec-009](../../../guidance/rules/dec/dec-009.md)"
             in normalized(DECISION))
     assert "A decision names the rule or earlier decision it contradicts and the one it replaces." in (
-        normalized(RULE_BOOK))
+        rules_text())
 
 
 MARKDOWN = PROSE
@@ -480,11 +490,10 @@ def test_the_decision_skill_owns_the_shape_of_the_decision_note():
 
 
 def test_the_rule_book_puts_the_datum_on_what_exists_today():
-    rules = normalized(RULE_BOOK)
-    rule = rules.split("### dec-003 Keep what we have", 1)[1].split("###", 1)[0]
-    assert "the datum every option is marked against is what exists today" in rule
-    assert "never an option not yet built" in rule
-    assert "only where nothing exists is it the strongest rival" in rule
+    rule_text = rule("dec-003")
+    assert "the datum every option is marked against is what exists today" in rule_text
+    assert "never an option not yet built" in rule_text
+    assert "only where nothing exists is it the strongest rival" in rule_text
 
 
 def test_a_verdict_given_in_the_chat_answers_its_decision_in_an_open_deck():
@@ -495,8 +504,7 @@ def test_a_verdict_given_in_the_chat_answers_its_decision_in_an_open_deck():
 
 def test_effort_is_a_criterion_only_where_it_is_exceptional():
     assert "Effort to build or move is a criterion only where it is exceptional" in normalized(DECISION)
-    rule = normalized(RULE_BOOK).split("### dec-006 Right before cheap", 1)[1].split("###", 1)[0]
-    assert "effort to build or move is a criterion only where it is exceptional" in rule
+    assert "effort to build or move is a criterion only where it is exceptional" in rule("dec-006")
     note = (DECISION.parent / "references" / "decision-deck.md").read_text(encoding="utf-8")
     fence = note.split("```pugh\n", 1)[1].split("```", 1)[0]
     criteria = fence.split("criteria:\n", 1)[1].split("datum:", 1)[0]
@@ -668,14 +676,14 @@ def test_agents_md_names_the_focused_and_complete_test_commands():
 def test_the_work_model_owns_where_the_commit_identity_and_the_public_check_come_from():
     provides = model().split("## What the project provides", 1)[1]
     assert ("**Commit identity and public check** "
-            "([pub-002](rules.md#pub-002-a-generic-commit-identity)): every role commits as "
+            "([pub-002](../../../../guidance/rules/pub/pub-002.md)): every role commits as "
             "`public_identity`") in provides
     assert "else as the project's `identity` in its `se.toml`" in provides
     assert "`work_tickets.py sync`, which every role runs at the start, writes whichever applies" in provides
     assert "runs the project's setup command before its first commit" in provides
-    assert "else the project's `identity` (`mb <mb>` for se), and never a real e-mail address" in normalized(
-        RULE_BOOK)
-    assert "[pub-002](src/skills/work-model/references/rules.md#pub-002-a-generic-commit-identity)" in normalized(
+    assert "else the project's `identity` (`mb <mb>` for se), and never a real e-mail address" in rule(
+        "pub-002")
+    assert "[pub-002](guidance/rules/pub/pub-002.md)" in normalized(
         ROOT / "AGENTS.md")
     assert "[commit identity](../skills/work-model/references/project.md#what-the-project-provides)" in normalized(
         AGENTS / "worker.md")
@@ -1325,7 +1333,7 @@ def test_releases_follow_the_work_in_the_work_model_se_and_the_integrator():
     assert "never a release, which [follows the work](#roles-and-flow)" in steps
     assert "never ask the person whether to release" in normalized(AGENTS / "se.md")
     assert "never waiting for the person" in normalized(AGENTS / "integrator.md")
-    dec_011 = normalized(RULE_BOOK).split("### dec-011", 1)[1].split("### dec-012", 1)[0]
+    dec_011 = rule("dec-011")
     assert "the person's decision of 24 Nov 2026" in dec_011
 
 
@@ -1336,9 +1344,7 @@ def test_a_red_integration_branch_is_the_integrators_to_fix_or_file():
     integrator = normalized(BUILT["integrator"])
     assert "**A red integration branch is yours**" in integrator
     assert "too big" in integrator and "`work_tickets.py file`" in integrator
-    wrk_007 = normalized(ROOT / "skills" / "work-model" / "references" / "rules.md").split(
-        "### wrk-007", 1)[1].split("### wrk-008", 1)[0]
-    assert "a red integration branch" in wrk_007
+    assert "a red integration branch" in normalized(ROOT / "skills" / "wrk-007" / "SKILL.md")
 
 
 def test_no_worker_step_times_the_suite():

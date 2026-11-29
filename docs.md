@@ -40,6 +40,6 @@ document type: Documentation
 - [[src/skills/work-model/references/project|What the project provides]]
 - [[src/skills/work-model/references/without-gh|Without gh]]
 - [[src/skills/work-model/references/copilot|Host procedure under Copilot]]
-- [[src/skills/work-model/references/rules|Rule book]]
+- [[guidance/rules/rule-ids|Rule book]]
 
 se's documentation, built from its own prose: every chapter is one of its notes.

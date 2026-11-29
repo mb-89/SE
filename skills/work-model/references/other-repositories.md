@@ -76,7 +76,7 @@ The checks that hold it:
 | No issue or comment text names another remote | a filing's template check (`<se>/scripts/work_tickets.py` `template_findings`) refuses each private term in the title and body, at the filing commands and the template gate ([docs/templating.md "Templates"](../../../docs/templating.md#templates)) |
 | Trees compare equal apart from lock files | `<se>/scripts/work_tickets.py parity` names every path two commits' trees differ in apart from `se.lock` and `uv.lock` at any depth ([docs/fleet.md "Source parity"](../../../docs/fleet.md#source-parity), `tests/test_parity.py`) |
 | Every change lands through SE's landing step | with `[integrate] landing = "fast-forward"`, the public check's identity gate refuses a commit the host made, so a merge-button commit turns `check` red ([AGENTS.md "Public safety"](../../../AGENTS.md#public-safety)) |
-| A generic commit identity on every remote | the commit gates of the hooks and of `check` ([pub-002](rules.md#pub-002-a-generic-commit-identity)) |
+| A generic commit identity on every remote | the commit gates of the hooks and of `check` ([pub-002](../../../guidance/rules/pub/pub-002.md)) |
 
 Not picked: separate repositories merged by hand, the fallback if a guard ever misses.
 

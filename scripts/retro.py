@@ -231,8 +231,9 @@ INSIDE = ("OWNER", "MEMBER", "COLLABORATOR")
 FIRST_LINES = 3
 JUDGMENT = ("findings", "classes", "went_well")
 TITLE_WORDS = 5
-# A finding whose home is the rule book changes a rule: controversial.
-RULE_BOOK = "src/skills/work-model/references/rules.md"
+# A finding whose home is a rule's note (the rule book is the notes under it) changes a rule:
+# controversial.
+RULE_BOOK = "guidance/rules"
 WORK, DECISION = "work", "decision"
 BLOCK_VERSION = 1
 RETRO_LABEL = sibling("issue_kinds").RETRO.labels[0]
@@ -2589,7 +2590,7 @@ def judgment_problems(block: dict) -> list[str]:
         if check and check not in RULE_CHECKS:
             problems.append(f'{name} names the check "{check}", which is no rule check '
                             f"({', '.join(RULE_CHECKS)})")
-        if home == RULE_BOOK and controversial is not True:
+        if (home or "").startswith(RULE_BOOK) and controversial is not True:
             problems.append(f"{name} changes a rule (its home is the rule book), so it is "
                             "controversial, with its why")
         elif check and check in recurred and controversial is not True:

@@ -57,9 +57,9 @@ def _pages_before_templates(found) -> dict[PurePosixPath, bytes]:
         skills: page(skills, "Skills", f"The {len(found.skills)} skills SE loads, each by its name and when it "
                      "is used; each guidance note is a skill too, listed with the rules.",
                      ("Skill", "When it is used"), found.skills),
-        rules: page(rules, "Rules", f"The {found.rules} rules in force: the rule book's {len(found.book)} and "
-                    f"{len(found.notes)} guidance notes, the notes after the book.",
-                    ("Rule", "What it says"), [*found.book, *found.notes]),
+        rules: page(rules, "Rules", f"The {found.rules} rules in force, one per guidance note: each rule of "
+                    "the rule book (guidance/rules) and every other note.",
+                    ("Rule", "What it says"), found.notes),
         agents: page(agents, "Sub-agents", f"The {len(found.subagents)} sub-agents SE starts, every agent but "
                      "SE itself, each by its name and what it does.", ("Sub-agent", "What it does"),
                      found.subagents),
@@ -74,9 +74,9 @@ def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_by
     written = se_plugin.pages(found)
     before = _pages_before_templates(found)
     counts = {"skills-page": {"count": len(found.skills)},
-              "rules-page": {"count": found.rules, "book": len(found.book), "notes": len(found.notes)},
+              "rules-page": {"count": found.rules},
               "sub-agents-page": {"count": len(found.subagents)}}
-    rows = {"skills-page": found.skills, "rules-page": [*found.book, *found.notes],
+    rows = {"skills-page": found.skills, "rules-page": found.notes,
             "sub-agents-page": found.subagents}
     expected = se_plugin.expected(ROOT)
     assert sorted(se_plugin.PAGES.values()) == sorted(counts)
@@ -92,8 +92,7 @@ def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_by
 
 
 def test_a_layout_page_escapes_a_bar_and_folds_whitespace_in_its_cells_as_before():
-    found = se_plugin.Inventory(skills=(("a|b", "one  |\n two"),), book=(("gen-001", "Mechanize first"),),
-                                notes=(), subagents=())
+    found = se_plugin.Inventory(skills=(("a|b", "one  |\n two"),), notes=(("gen-001", "Mechanize first"),), subagents=())
     assert se_plugin.pages(found) == _pages_before_templates(found)
     assert b"| `a\\|b` | one \\| two |" in se_plugin.pages(found)[PurePosixPath("docs/skills.md")]
     assert se_plugin.pages(found)[PurePosixPath("docs/sub-agents.md")].endswith(b"|---|---|\n")

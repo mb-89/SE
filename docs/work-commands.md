@@ -227,7 +227,7 @@ the answers from files ([Without gh](../src/skills/work-model/references/without
 
 `review.py file` keeps a reviewer's findings out of the chat and out of the queue: it posts the
 review as one comment on the reviewed pull request and files no issue
-([wrk-007](../src/skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+([wrk-007](../guidance/rules/wrk/wrk-007.md)).
 It reads the review report as JSON:
 
 | Field | Meaning |
@@ -378,7 +378,7 @@ six-step template's field feedback first) is read in the current form: its field
 under Collect as a `### Field feedback` section, and `file` and `deck` say so.
 
 It files no issue
-([wrk-007](../src/skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)):
+([wrk-007](../guidance/rules/wrk/wrk-007.md)):
 it posts the report proper on the retro issue and leaves it open for the findings' outcomes.
 
 The report opens with `<!-- se:retro-report -->` and is a document of the retro template. Where
@@ -499,7 +499,7 @@ It refuses, writing nothing, an incomplete judgment: a rule without a verdict, a
 without a why, nothing that went well, a question of either block left unanswered.
 
 It files no issue
-([wrk-007](../src/skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)):
+([wrk-007](../guidance/rules/wrk/wrk-007.md)):
 it posts the report, opening with `<!-- se:overhaul-report -->`, on the overhaul issue, then its
 blessed state: the report is its blessing, the filing gate open.
 
@@ -517,7 +517,7 @@ finding is
 
 `overhaul.py facts` is an overhaul's pruning facts, read from the checkout (default: the current
 directory). It only reads, uses the standard library alone and judges nothing: each fact is a candidate the overhaul judges by the rule book's
-[des-015](../src/skills/work-model/references/rules.md#des-015-the-less-code-the-less-to-maintain)
+[des-015](../guidance/rules/des/des-015.md)
 and its neighbours. It lists:
 
 - the functions, classes and methods in `scripts/` that nothing but tests reaches, each marked with
@@ -566,7 +566,7 @@ and its neighbours. It lists:
 `overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,
 for that run only) and keeps the run in `.se/overhaul/coverage/`, which `facts` and `read` list;
 each overhaul measures and prunes from the list
-([tst-002](../src/skills/work-model/references/rules.md#tst-002-fast-tests)).
+([tst-002](../guidance/rules/tst/tst-002.md)).
 
 - A test is a test function, its parametrized cases together, and its lines are those its call
   runs in `scripts/` (`--source`).

@@ -64,7 +64,7 @@ The options the issue named, and why the decision fell as it did:
 
 Without a pin, the SE that works on a project is the SE that runs: the session's SE root.
 
-- The public check's rule [pub-007](../src/skills/work-model/references/rules.md#pub-007-one-se-version-per-check)
+- The public check's rule [pub-007](../guidance/rules/pub/pub-007.md)
   keeps its first half: every verdict names the SE commit that ran it. Its second half, refusing a
   running SE that is not at the project's pin, has no pin left to compare and goes.
 - A breaking change in SE's method reaches every project the next time SE works on it, with no
@@ -161,7 +161,7 @@ a project's CI stops running it; each project's package follows SE's release of 
    [Landing on main](settings.md#landing-on-main); `tests/test_work_tickets.py`.
 2. **se: no SE pin in a project** (`no-se-pin-in-projects`). `scripts/se_modules.py` refuses
    `[modules.se]` outside SE; `scripts/public_check.py` drops the pin comparison and keeps naming
-   its SE commit; rule pub-007 in `src/skills/work-model/references/rules.md`; [Modules](modules.md#modules) and [Project settings](settings.md#project-settings); the work
+   its SE commit; rule [pub-007](../guidance/rules/pub/pub-007.md); [Modules](modules.md#modules) and [Project settings](settings.md#project-settings); the work
    model's [What the project provides](../src/skills/work-model/references/project.md#what-the-project-provides).
 3. **se: workflows copied once** (`workflows-copied-once`). `scripts/se_workflows.py`: `write`
    copies a plain file without the generated header, `check` and the regeneration at `update se`

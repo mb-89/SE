@@ -11,6 +11,20 @@ claim-undone:
 decision:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
 delivery-notice:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -28,10 +42,27 @@ escalation:
 field-report:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
   - flake-at-base
   - platform-code-legs
   - test-paths-on-windows
   - tests-spawn-no-processes
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
 finding-ref:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -69,6 +100,86 @@ overhaul:
 overhaul-judgment:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
 overhaul-questions:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -132,6 +243,86 @@ retro-due:
 retro-judgment:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
 retro-part:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -141,6 +332,86 @@ retro-prompt:
 review:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
 review-declined:
   - discover-cheap-load-late
   - guidance-comes-first

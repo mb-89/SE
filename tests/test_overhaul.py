@@ -699,7 +699,7 @@ def judged_draft(checkout: Path, **changes: object) -> str:
             {"title": "Prune the three functions only tests reach", "body": "See the facts.",
              "rule": "des-015", "place": "scripts/overhaul.py", "controversial": False, "others": "Gerrit and GitHub both gate a merge on its checks."},
             {"title": "Name the speed of the suite as a rule", "body": "The suite grows.",
-             "rule": "tst-002", "place": overhaul.BOOK.as_posix(), "controversial": False, "others": "Gerrit and GitHub both gate a merge on its checks."},
+             "rule": "tst-002", "place": "guidance/rules/tst/tst-002.md", "controversial": False, "others": "Gerrit and GitHub both gate a merge on its checks."},
             {"title": "Add a rule that every overhaul compares itself", "body": "None compares.",
              "rule": "new", "place": "src/agents/se.md", "controversial": False,
              "sources": ["https://example.com/practice"], "others": "Gerrit and GitHub both gate a merge on its checks."}],
@@ -867,7 +867,7 @@ def test_file_marks_rule_changes_for_the_person_posts_the_report_and_files_nothi
             "des-015; place `scripts/overhaul.py`)") in comment
     assert ("- **2. Name the speed of the suite as a rule** (decision, for the owner's decision "
             "list: it changes a rule; a rule change; rule tst-002; place "
-            "`src/skills/work-model/references/rules.md`)") in comment
+            "`guidance/rules/tst/tst-002.md`)") in comment
     assert ("- **3. Add a rule that every overhaul compares itself** (decision, for the owner's "
             "decision list: it changes a rule; a rule change; rule new;") in comment
     assert "  - Source: https://example.com/practice" in comment

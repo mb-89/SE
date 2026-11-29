@@ -30,7 +30,7 @@ file one level below it, read when the role reaches that moment (the guidance no
   identity, checks or mirrors.
 - [Without gh](references/without-gh.md): where the host offers no `gh`.
 - [Host procedure under Copilot](references/copilot.md): under Copilot.
-- [The rule book](references/rules.md): the rule an id names.
+- [The rule book](../../guidance/rules/rule-ids.md): the rule an id names.
 
 No skill, agent or guidance file holds more than 500 lines of body, so none outgrows one read
 (the hygiene check `skill-lines`).
@@ -107,7 +107,7 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   `gh`, see [Without gh](references/without-gh.md#without-gh). Branches and the integration branch are pushed.
 - **Releases follow the work**: a release is SE's call to the integrator, the message `release`,
   made whenever landed work is needed in a released version; it is never a question to the
-  person ([dec-011](references/rules.md#dec-011-persons-decide-agents-execute)).
+  person ([dec-011](../../guidance/rules/dec/dec-011.md)).
 - Retros use `retro.md` and read the field reports in the pull request descriptions of the
   window's closed work issues; each improvement names the agent definition, template, skill or
   script it changes. The retro agent prepares the report and deck; SE presents them to the person.
@@ -132,7 +132,7 @@ delivery path below. The same rules apply to local sessions and cloud agents.
     without a landing or another session. Finding outcomes are tracked separately with
     `work_tickets.py file --finding` and `retro.py outcome`.
     SE files no issue by itself before then
-    ([wrk-007](references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+    ([wrk-007](../../guidance/rules/wrk/wrk-007.md)).
 - Retros and overhauls fall due by what comes back, never by what is opened, and are filed before
   any new issue: `work_tickets.py file` files a due one first.
 
@@ -142,7 +142,7 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   running work goes on.
 
   Each runs in a session of SE's [retro agent](../../agents/retro.md), which
-  [dec-012](references/rules.md#dec-012-only-se-asks-the-person) counts as SE
+  [dec-012](../../guidance/rules/dec/dec-012.md) counts as SE
   (["Retro due"](../../docs/fleet.md#retro-due)).
 
 ## Issues
@@ -170,7 +170,7 @@ pull request carries its field report.
 
 - **One piece of work, one issue**: no command files issues on its own; reviews, retros, overhauls
   and checks report on the issue or pull request they concern, and only SE files
-  ([wrk-007](references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+  ([wrk-007](../../guidance/rules/wrk/wrk-007.md)).
 
 - **Sizes**: tiny, small or medium. A topic bigger than medium becomes several issues, worked in
   order.
@@ -264,7 +264,7 @@ then person. Every level decides, and writes what it sends up, as the
 
 ### Steps only the person approves
 
-The person talks only to SE ([dec-012](references/rules.md#dec-012-only-se-asks-the-person)). A host
+The person talks only to SE ([dec-012](../../guidance/rules/dec/dec-012.md)). A host
 counts a person's approval only in the session it was given, so a step that needs one is run in
 SE's session, never in a worker's or an integrator's: those roles prepare it and escalate it, and
 no procedure but SE's sends the person to a session.
@@ -323,7 +323,7 @@ boundary.
 - Every error message names where it comes from (the command, file or input) and, where
   possible, the remedy.
 - Inputs are frozen at the start of work, including template versions, nested templates and rules
-  ([gen-006](references/rules.md#gen-006-frozen-inputs)). A reopen starts a new input phase;
+  ([gen-006](../../guidance/rules/gen/gen-006.md)). A reopen starts a new input phase;
   `templates.py renew <template> --body-file <file>` also explicitly opts into newer inputs.
 - Work follows the user's priority order; no new investigation starts while a top-priority bug is
   open.
@@ -361,14 +361,14 @@ boundary.
 Every agent reports all friction in its field report or equivalent final report, including
 waiting, polling, limited tooling, workarounds and retries. For each, record the evidence,
 impact and outcome; say `None` only when there truly was none
-([wrk-010](references/rules.md#wrk-010-report-all-friction)).
+([wrk-010](../../guidance/rules/wrk/wrk-010.md)).
 
 Field reports use the existing standing question "What goes badly, each with its moment in
 the log?", even when a workaround ultimately succeeded. Other final reports include the same
 account without needing a new report format. Existing reports keep their recorded inputs.
 
 Prefer callbacks, subscriptions and completion notifications to polling
-([des-019](references/rules.md#des-019-event-driven-targeted-observation)).
+([des-019](../../guidance/rules/des/des-019.md)).
 Unnecessary broad or repeated polling is prohibited. If no event interface exists, query only
 the specific object, with an explicit deadline and bounded attempts, and report why it was needed.
 
@@ -405,7 +405,7 @@ from `list_sessions` (`work_tickets.py leftovers --sessions`).
 ## Tests
 
 This section is the one statement of how tests are written
-([tst-002](references/rules.md#tst-002-fast-tests), fast tests); work
+([tst-002](../../guidance/rules/tst/tst-002.md), fast tests); work
 issues point here and never restate it. The project's suite and its time budget are `[tests]` in
 `se.toml` ([Test budget](../../docs/tests.md#test-budget)), which the integration gate enforces.
 
@@ -415,8 +415,8 @@ of the whole suite is judged against the shards times it; otherwise it is the wh
 - Test a behaviour once, at the outermost interface (the command a person or role runs), on fakes;
   real outside services appear only in their own contract tests.
 - Each outside thing has one door with a fake held to its contract
-  ([des-004](references/rules.md#des-004-one-door-per-outside-thing),
-  [tst-001](references/rules.md#tst-001-fakes-that-behave)): a test that needs git uses the git
+  ([des-004](../../guidance/rules/des/des-004.md),
+  [tst-001](../../guidance/rules/tst/tst-001.md)): a test that needs git uses the git
   door's fake, never real git in temporary repositories (the project's `AGENTS.md` names both).
 - No sleeping and no wall clock: time comes from an injected clock, waiting from an event.
 - Tests run in parallel and share no state; fixtures are built once and reused.
@@ -436,7 +436,7 @@ of the whole suite is judged against the shards times it; otherwise it is the wh
   - An authored-content file inside the folder is held the same way: each of its sentences the
     moved file holds there passes, and every other is named as `<path>: <sentence>`.
 - A suite never mutates its checkout
-  ([tst-006](references/rules.md#tst-006-a-suite-never-mutates-its-checkout)): a test writes into
+  ([tst-006](../../guidance/rules/tst/tst-006.md)): a test writes into
   its own temporary folder, and `suite` refuses a run that changed the checkout, naming each file.
 - Leave the worktree alone while the complete suite runs: tests that read the checkout (the
   generated layouts, the references, the public check) would see an edit made mid-run and fail or
