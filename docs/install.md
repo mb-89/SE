@@ -70,8 +70,9 @@ Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
 [public check](../AGENTS.md#public-safety) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs
-[scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home, Python 3.11 or
-newer through `uv`, and the project's [components](modules.md#modules); in a session it fetches and starts
+[scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home and Python 3.11
+or newer through `uv`, then hands over to [scripts/se_bootstrap.py](../scripts/se_bootstrap.py), which
+resolves the project's [components](modules.md#modules) and, in a session, fetches and starts
 [kern](start.md#kern). It is quiet when nothing is missing.
 
 Claude Code runs it at every session start from the plugin's hooks, Copilot from

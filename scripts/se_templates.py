@@ -180,7 +180,7 @@ version-control write the doors' block list refuses is denied before any templat
 (docs/templates.md "Fill"): the gate judges the file a file tool's call (FILE_TOOLS,
 GITHUB_FILE_TOOLS) leaves behind, never the edit text, and denies one that breaks its template.
 `scripts/se_hook.sh` runs it for one only
-where SE's start (`gate --runtime <project>`, scripts/bootstrap.sh) found a template that claims a
+where SE's start (`gate --runtime <project>`, scripts/se_bootstrap.py) found a template that claims a
 path and left the line `claimed` in `<project>/.se/.runtime/templates-files` (FILES_RUNTIME), then
 each glob the templates own, one a line, as `templates.py list --owned` lists them: the hook starts the gate
 for Claude Code's file tools only where the path, relative to the project, matches one of them as a
