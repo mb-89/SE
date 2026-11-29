@@ -64,6 +64,46 @@ points to another commit than `se.lock` records is refused, naming both commits 
 Another owner's components join by adding any one of that owner's repositories as a remote; a fork
 named like a component under such an owner stands in for it where the pin admits its release.
 
+#### Lock-only installs
+
+`se.lock` is the known-good set: the releases the tree was tested with. CI installs exactly it,
+so a component's release never changes a consumer's build without a change in the consumer.
+
+- `sync --frozen` places each range and `go.mod` pin at the release `se.lock` records and writes
+  no lock. It refuses, naming `se_modules.py update <name>`, a pin the lock records no admitted
+  release for, and, naming `sync`, an entry the tree no longer reaches.
+- SE's `check` and `docs` workflows sync so (`.github/workflows/check.yml`, `docs.yml`).
+- obs's adapter `obs-html` and the components it requires install at the versions `se.lock`
+  locks, requirements first, and an installed one at another version is replaced
+  (`scripts/build_docs.py` `locked_components`); a lock that lacks one refuses the build.
+- The set moves only through a machine: the start's update moves each lock to the newest release
+  its pin admits ([docs/boot.md](boot.md#the-update)), and the branch that commits it lands only
+  after CI passed on exactly that lock.
+
+#### Candidates before the tag
+
+A component's release proves its consumers still pass before it tags: for each consumer it runs,
+in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit> [-- <command>]`.
+
+- It places the component of the consumer's tree at the candidate, runs the command (default
+  `se.toml` `[tests] command`), and places it back at the commit `se.lock` locks.
+- `se.toml` and `se.lock` stay as they are; the exit code is the command's, and one line names
+  the consumer, the candidate, the verdict and the command.
+- A red consumer blocks a release that is not breaking; a breaking release instead files a
+  migration issue in each red consumer, beside its section of the upgrade guide.
+
+#### SE's own surface
+
+Other projects call SE's scripts at their se pin, so each script's commands and options are SE's
+public surface; `scripts/api_surface.py` owns how it is read and checked.
+
+- `docs/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
+  write`); an entry whose help starts with "Deprecated" is marked deprecated there.
+- Deprecate before removing: CI's field-report step diffs it against the pull request's base and
+  refuses a removed entry the base did not mark deprecated.
+- An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
+  which makes the release major ([Release kind](../src/skills/work-model/SKILL.md#release-kind)).
+
 #### The tree
 
 Resolving is recursive: each placed component's own `se.toml` `[components]`, read from its
