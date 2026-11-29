@@ -149,8 +149,8 @@ builds a deck of decisions and reads its answers.
 
 | Command | Usage | What it does |
 |---|---|---|
-| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] answers` | print what the answers ask the agent to act on |
-| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] folder` | build a folder of decision notes into one deck |
+| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] [--state {open,closed}] answers` | print what the answers ask the agent to act on |
+| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] [--state {open,closed}] [--answers ANSWERS] folder` | build a folder of decision notes into one deck |
 | `timeline.py` | `timeline.py --destination DESTINATION [--snapshot SNAPSHOT] [--save-snapshot SAVE_SNAPSHOT] [--config CONFIG]` | Build the Timeline: one obs table of the repositories in se.toml `[timeline]`, newest first. |
 
 #### Scaffold
