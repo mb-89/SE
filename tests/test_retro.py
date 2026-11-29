@@ -7,6 +7,7 @@ import dataclasses
 import json
 import os
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -248,6 +249,35 @@ def collected(checkout: Path, given: dict[str, object] | None = None, **window) 
     found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW, **window)
     assert found is not None
     return found
+
+
+class ParallelDoor(FakeDoor):
+    """A door that takes parallel reads: the comments of the first two work issues wait for each
+    other, so collect finishes only where it reads them at once."""
+
+    workers = 4
+
+    def __init__(self, given: dict[str, object]) -> None:
+        super().__init__(given)
+        self.both = threading.Barrier(2)
+
+    def comments(self, number):
+        if number in (11, 12):
+            self.both.wait(5)
+        return super().comments(number)
+
+
+def test_collect_reads_at_once_through_a_parallel_door_and_counts_each_read_past_its_budget(
+        checkout, monkeypatch):
+    lines: list[str] = []
+    monkeypatch.setitem(retro.feedback.PROGRESS, retro.COLLECT, 0)
+    monkeypatch.setattr(retro.feedback, "progress", lines.append)
+    door = ParallelDoor(answers(checkout))
+    found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW)
+    assert found.sizes == collected(checkout).sizes, "the same window as one by one"
+    assert "retro.py collect: the comments of the window's work issues: 4 of 4, 0 s" in lines
+    assert any(line.startswith("retro.py collect: the check runs of the landings: ")
+               for line in lines)
 
 
 def test_the_window_gives_the_sizes_and_the_per_issue_counts(checkout):

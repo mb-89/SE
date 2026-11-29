@@ -142,6 +142,7 @@ se_usage = sibling("se_usage")
 QueueError = work_tickets.QueueError
 Step, Plan = work_tickets.Step, work_tickets.Plan
 metrics = work_tickets.metrics
+feedback = work_tickets.feedback
 
 BLOCK_MARKER = "<!-- se:retro-yaml -->"
 REPORT_MARKER = "<!-- se:retro-report -->"
@@ -479,6 +480,7 @@ class GhDoor:
     (`recent_reads`)."""
 
     PAGE = 100
+    workers = feedback.READ_WORKERS  # its one-by-one reads run at once (`reads`)
 
     def __init__(self, root: Path, tracker: str, remote: str) -> None:
         self.issues_door = work_tickets.GitHub(root, tracker)
@@ -989,15 +991,26 @@ def windowed(door) -> bool:
     return all(hasattr(door, name) for name in WINDOW_READS)
 
 
+COLLECT = "retro.py collect"  # its progress budget's key (feedback.PROGRESS)
+
+
+def reads(door, what: str, items, call) -> list:
+    """`call(item)` for each of `items`, the results in their order: at once through a door that
+    takes parallel reads (its `workers`, GhDoor's), else one by one, each one done counted past
+    collect's progress budget (feedback.parallel)."""
+    return feedback.parallel(COLLECT, what, items, call, getattr(door, "workers", 1))
+
+
 def complete_closes(door, chosen: list[Issue]) -> bool:
     """Each of `chosen` with its close time and reason, read one by one where the list named
     none (the host's `list_issues`); False while the door still misses answers."""
-    for issue in chosen:
-        if not issue.closed_at:
-            read = issue_of(door.issue(issue.number))
-            issue.closed_at, issue.state_reason = read.closed_at, read.state_reason
-            issue.body = issue.body or read.body
-            issue.created_at = issue.created_at or read.created_at
+    unclosed = [issue for issue in chosen if not issue.closed_at]
+    for issue, item in zip(unclosed, reads(door, "close times", unclosed,
+                                           lambda issue: door.issue(issue.number))):
+        read = issue_of(item)
+        issue.closed_at, issue.state_reason = read.closed_at, read.state_reason
+        issue.body = issue.body or read.body
+        issue.created_at = issue.created_at or read.created_at
     return not door.missing
 
 
@@ -1408,10 +1421,11 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     if cut:
         # Read server-side, the window holds no item from before it: the work pull request a
         # landing's field report marker names is read one by one.
-        for pull in landings:
-            marker = REPORT_IN.search(pull.body)
-            if marker and int(marker[1]) not in pull_numbers:
-                pull_numbers[int(marker[1])] = pull_of(door.pull(int(marker[1])))
+        named = sorted({int(marker[1]) for pull in landings
+                        if (marker := REPORT_IN.search(pull.body))} - set(pull_numbers))
+        for number, item in zip(named, reads(door, "the landings' work pull requests", named,
+                                             door.pull)):
+            pull_numbers[number] = pull_of(item)
         if door.missing:
             return None
 
@@ -1439,14 +1453,20 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     if cut:
         # What a landing names from before the window is read one by one, only where the
         # work-issue check needs it: its first issue.
-        for pull in landings:
-            named = (references[pull.number] or [None])[0]
-            if named is not None and named not in by_number and named not in pull_numbers:
-                item = door.issue(named)
-                if "pull_request" in item:
-                    pull_numbers[named] = pull_of(door.pull(named))
-                elif str(item.get("state") or "").lower() == "closed":
-                    by_number[named] = issue_of(item)
+        firsts = sorted({named for pull in landings
+                         if (named := (references[pull.number] or [None])[0]) is not None
+                         and named not in by_number and named not in pull_numbers})
+
+        def named_item(number: int) -> tuple[dict, dict | None]:
+            item = door.issue(number)
+            return item, door.pull(number) if "pull_request" in item else None
+
+        for named, (item, as_pull) in zip(firsts, reads(door, "the issues the landings name",
+                                                         firsts, named_item)):
+            if as_pull is not None:
+                pull_numbers[named] = pull_of(as_pull)
+            elif str(item.get("state") or "").lower() == "closed":
+                by_number[named] = issue_of(item)
         if door.missing:
             return None
 
@@ -1454,9 +1474,12 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     # What collect reads of each work issue, for the earlier classes' patterns, and its comments,
     # for the refusals.
     issue_texts: dict[int, list[str]] = {}
-    read_comments: dict[int, list[dict]] = {}
+    read_comments = dict(zip((issue.number for issue in window), reads(
+        door, "the comments of the window's work issues", window,
+        lambda issue: door.comments(issue.number))))
+    landing_runs = dict(zip((pull.number for pull in landings), reads(
+        door, "the check runs of the landings", landings, door.checks)))
     for issue in window:
-        read_comments[issue.number] = door.comments(issue.number)
         comments = [str(item.get("body") or "") for item in read_comments[issue.number]]
         refused = sum(body.lstrip().startswith(REFUSED) for body in comments)
         escalations = refused or int(ESCALATED_LABEL in issue.labels)
@@ -1509,7 +1532,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             checks["work-issue"].checked += 1
             if problem:
                 checks["work-issue"].broken.append({"item": f"#{pull.number}", "what": problem})
-        runs = door.checks(pull)
+        runs = landing_runs[pull.number]
         if isinstance(runs, Unread):
             checks["check"].unknown.append({
                 "item": f"#{pull.number}",
