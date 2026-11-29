@@ -215,7 +215,10 @@
 ]
 "se.py" = [
     "--path",
+    "--root (deprecated)",
+    "add (deprecated)",
     "app",
+    "component (deprecated)",
     "new",
 ]
 "se_components.py" = [

@@ -12,16 +12,18 @@ import se_script
 
 
 _sibling = se_script.loader(__file__)
+#: SE's checkout, whose code template the deprecated component add renders.
+SE_ROOT = Path(__file__).resolve().parents[1]
 
 
 #: se.py's commands as one kern component (docs/start.md "Commands as components"); each command's usage
 #: and help come from make_parser.
 COMPONENTS = (_sibling("se_components").Group(
     "scaffold", "Scaffold",
-    "What SE scaffolds: a new application on kern; an ad hoc component is the se binary's se "
-    "component add.",
-    ("new app",)),)
-#: The commands that go through kern where it runs (se_components.routed): none, as new app writes.
+    "What SE scaffolds: a new application on kern, and an ad hoc component in a checkout (deprecated "
+    "here: the se binary's se component add).",
+    ("new app", "component add")),)
+#: The commands that go through kern where it runs (se_components.routed): none, as both write.
 INTERACTIVE_COMMANDS: frozenset[str] = frozenset()
 
 
@@ -32,6 +34,13 @@ def make_parser() -> argparse.ArgumentParser:
     app = new.add_parser("app", help="create an application on kern from kern's template at SE's kern pin")
     app.add_argument("name", help="the application's name: lower-case letters, digits and dashes")
     app.add_argument("--path", required=True, type=Path, help="the new or empty folder it is created in")
+    component = commands.add_parser("component", help="Deprecated: the se binary's se component add").add_subparsers(
+        dest="what", required=True)
+    add = component.add_parser("add", help="Deprecated: forwards to the se binary's se component add, and goes with "
+                                           "the next major release (docs/upgrading.md \"SE 24\")")
+    add.add_argument("name", help="the component's name: lower-case letters, digits and dashes")
+    add.add_argument("--root", type=Path, help="Deprecated: the checkout it is added to (default: the one holding "
+                                               "the working directory)")
     return top
 
 
@@ -41,6 +50,18 @@ def main(argv: list[str] | None = None) -> int:
     routed = se_script.route(__file__, words, argv, INTERACTIVE_COMMANDS)
     if routed is not None:
         return routed
+    if args.command == "component":
+        words = ["component", "add", args.name, "--se", str(SE_ROOT)]
+        if args.root is not None:
+            words += ["--root", str(args.root.resolve())]
+        go_door = _sibling("go_door")
+        try:
+            said = go_door.call(words)[1]
+        except go_door.GoDoorError as error:  # the verb's own reason, `se component add: ...`
+            print(error, file=sys.stderr)
+            return 1
+        print(said, end="")
+        return 0
     se_new = _sibling("se_new")
     try:
         lines = se_new.create(args.name, args.path.resolve())
