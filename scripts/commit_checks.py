@@ -109,6 +109,38 @@ def write_tree(entries: list[tuple[str, str, str]], contents: list[bytes], folde
             target.chmod(0o755)
 
 
+#: The modules SE's sync fetched into the checkout (scripts/se_modules.py), which git never carries:
+#: `components/go.mod` replaces kern from there, so a check's Go component built from the staged
+#: `components/` (scripts/go_door.py's `go run`) needs them.
+MODULES = Path(".se") / "modules"
+
+
+def link_modules(root: Path, folder: Path) -> Path | None:
+    """Link the checkout's fetched modules into the staged copy `folder`: a symbolic link, on
+    Windows a junction, which needs no privilege; the link made, None where `root` holds none."""
+    source, link = root / MODULES, folder / MODULES
+    if not source.is_dir() or link.exists():
+        return None
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(source), str(link))
+    else:
+        link.symlink_to(source, target_is_directory=True)
+    return link
+
+
+def unlink_modules(link: Path | None) -> None:
+    """Remove the link `link_modules` made, before its copy goes, so no removal reaches the modules."""
+    if link is None:
+        return
+    if os.name == "nt":
+        os.rmdir(link)  # a junction is removed as an empty folder, its target untouched
+    else:
+        link.unlink()
+
+
 SE_ROOT = Path(__file__).resolve().parents[1]
 SE_PLACEHOLDER = "<se>"  # in a check's argument: the SE that runs (docs/settings.md "Commit checks")
 
@@ -140,29 +172,39 @@ def run(root: Path, out=None, err=None) -> int:
         return 2
     if not named:
         return 0
-    failed = 0
     with tempfile.TemporaryDirectory(prefix="se-commit-checks-") as copy:
         folder = Path(copy)
         write_tree(entries, contents, folder)
-        for name, command in named.items():
-            shown = " ".join(command)
-            try:
-                result = process_door.run(resolved(command), cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
-                                         capture_output=True, text=True, errors="replace", check=False)
-            except OSError as error:
-                print(f"commit check {name}: error: `{shown}` cannot start: {error}; refusing the "
-                      f"commit (se.toml [{TABLE}] {name})", file=err)
-                failed = max(failed, 2)
-                continue
-            if result.returncode == 0:
-                print(f"commit check {name}: passed", file=out)
-                continue
-            print(f"commit check {name}: failed with exit code {result.returncode} (`{shown}`, "
-                  f"se.toml [{TABLE}] {name}); refusing the commit", file=err)
-            output = (result.stdout + result.stderr).rstrip()
-            if output:
-                print(output, file=err)
-            failed = max(failed, 1)
+        linked = link_modules(root, folder)
+        try:
+            failed = run_checks(named, folder, out, err)
+        finally:
+            unlink_modules(linked)
+    return failed
+
+
+def run_checks(named: dict[str, list[str]], folder: Path, out, err) -> int:
+    """Run each check of `named` in the staged copy `folder`; the exit code the module docstring names."""
+    failed = 0
+    for name, command in named.items():
+        shown = " ".join(command)
+        try:
+            result = process_door.run(resolved(command), cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
+                                     capture_output=True, text=True, errors="replace", check=False)
+        except OSError as error:
+            print(f"commit check {name}: error: `{shown}` cannot start: {error}; refusing the "
+                  f"commit (se.toml [{TABLE}] {name})", file=err)
+            failed = max(failed, 2)
+            continue
+        if result.returncode == 0:
+            print(f"commit check {name}: passed", file=out)
+            continue
+        print(f"commit check {name}: failed with exit code {result.returncode} (`{shown}`, "
+              f"se.toml [{TABLE}] {name}); refusing the commit", file=err)
+        output = (result.stdout + result.stderr).rstrip()
+        if output:
+            print(output, file=err)
+        failed = max(failed, 1)
     return failed
 
 
