@@ -366,7 +366,7 @@ def test_a_source_naming_a_script_without_ses_root_is_refused(checkout, capsys, 
 def test_a_script_under_ses_root_a_relative_link_and_another_folder_pass(checkout):
     source = checkout / "src" / "skills" / "update" / "SKILL.md"
     original = source.read_text(encoding="utf-8")
-    source.write_text(original + "\nRun `uv run python <se>/scripts/deck.py`, see "
+    source.write_text(original + "\nRun `uv run --no-project python <se>/scripts/deck.py`, see "
                       "[it](../../../scripts/deck.py) and `src/scripts/`.\n", encoding="utf-8", newline="\n")
     try:
         assert se_plugin.main(["build", "--root", str(checkout)]) == 0

@@ -24,6 +24,9 @@ then person. Every level decides, and writes what it sends up, as the
   with `work_tickets.py escalate` (label `escalated`, the decision note linked in the comment)
   and, at the top level, one message to SE. The answer comes back as an issue comment
   or a new request, never as a reply anyone waits for.
+- **A need from another module**: a worker that needs behaviour another module does not
+  provide yet stops at its box and reports it; the integrator passes it to SE, which owns the
+  designs ([Expectations between modules](../../guidance/work/scheduling/03-expectations-between-modules.md)).
 - **Marked for the person**: a level that is sure a person must decide (a one-way decision, a
   removed capability) may mark it "for the person"; it still goes up one rank, and the levels
   above pass it on without deciding it. That is allowed, not preferred.

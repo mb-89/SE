@@ -1,6 +1,7 @@
 """The request guards under Copilot (scripts/copilot_guards.py, docs/copilot.md "What a session
 costs"): stop refusal off by default, a project can override it, and each line names the behaviour
 its setting causes."""
+import re
 import sys
 from pathlib import Path
 
@@ -86,6 +87,17 @@ def test_the_built_procedures_start_sessions_by_default_and_always_steer(name):
         assert inverted not in text, (name, inverted)
 
 
-def test_the_messaging_rule_steers_always():
+FIXED_MODE = re.compile(r"steer(?:s)? always|always steer|never queue|steer, never|"
+                        r"every message steers", re.IGNORECASE)
+
+
+def test_the_messaging_rule_picks_the_mode_by_the_receiving_chat_s_status():
+    """#1862 requirement 5: idle is queued, running is steered, a refused steer is resent queued;
+    no role or skill names a fixed mode, each cites the rule."""
     rule = " ".join((ROOT / "guidance/work/sessions/01-session-messages.md").read_text(encoding="utf-8").split())
-    assert "Every message steers, never queues" in rule and 'delivery: "steer"' in rule
+    assert '**Idle:** queue it (`delivery: "queue"` under Copilot)' in rule
+    assert '**Running:** steer it (`delivery: "steer"`)' in rule
+    assert "a steer answered `cannotSteer` (the turn ended meanwhile) is resent, identical, with `queue`" in rule
+    prose = [*(ROOT / "src").rglob("*.md"), *(ROOT / "guidance").rglob("*.md")]
+    assert [str(path.relative_to(ROOT)) for path in prose
+            if FIXED_MODE.search(" ".join(path.read_text(encoding="utf-8").split()))] == []

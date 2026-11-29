@@ -40,5 +40,5 @@ by its docstring; this file is how you use it.
 Your procedure is guidance notes, the role's under
 [guidance/work/researcher/](../guidance/work/researcher/) (tags `work` and `researcher`), beside the work
 model's under [guidance/work/](../guidance/work/) and the rules. Before anything else, run
-`uv run python <se>/scripts/se_guidance.py collect --template researcher-prompt` and follow what it prints,
+`uv run --no-project python <se>/scripts/se_guidance.py collect --template researcher-prompt` and follow what it prints,
 page by page; this file holds only the box.

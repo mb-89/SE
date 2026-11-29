@@ -9,7 +9,7 @@ description: 'The work model''s without gh: How each step runs where the host of
 How each step runs where the host offers no `gh`. Part of the [work model](../../guidance/work/00-work-model.md).
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags work,without-gh`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags work,without-gh`:
 
 - [Without gh](../../guidance/work/without-gh/01-without-gh.md)
 - [02-without-gh](../../guidance/work/without-gh/02-without-gh.md)

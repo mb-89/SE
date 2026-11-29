@@ -600,8 +600,10 @@ outbox step as context on the hook that follows each tool call, and `<app> githu
 | a step done wrong | a file saved from a summary, a stale body | the core holds the tool's own answer |
 
 The gain is the retyped answers and the second run, not fewer GitHub calls. The same relay serves
-every command that hands off today: `intake`, `field-report --check`, `deliver`, `fleet-check`,
-`refs`, `route` and `file`.
+every command that hands off today: `field-report --check`, `deliver`, `fleet-check` and `refs`.
+The issues commands (`intake`, `route`, `file`: `se issues`, components/delegation) reach GitHub
+over REST through `gh api` themselves; without gh they read the tools' saved answers and print
+their writes as a plan.
 
 ## Scripts are ad hoc, components are long-term
 
@@ -811,7 +813,7 @@ Once the core runs, the skills, agents and specs read from it instead of restati
   dangling references) next to its prose, so a skill links the rule and the core says whether it
   holds now.
 - **Specs and notes:** their links and anchors resolved by a references component as files change,
-  so a dangling link shows during the edit, not first in `scripts/hygiene.py`'s references check.
+  so a dangling link shows during the edit, not first in `se hygiene`'s references check.
 - **In the cloud:** every GitHub answer the session read, readable by the next command, so no
   skill tells the agent to save a tool's answer to a file.
 

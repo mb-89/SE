@@ -62,7 +62,7 @@ description: 'The public check''s lists of terms, its false positives, its hooks
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the
   [work model](../work/delivery/01-integration-branch.md) names.
-- By hand: `uv run python <se>/scripts/public_check.py --repo <path>` (`--help` for the options).
+- By hand: `uv run --no-project python <se>/scripts/public_check.py --repo <path>` (`--help` for the options).
 - History already pushed that the commit gates refuse is rewritten once, on a fresh clone, by
   `<se>/scripts/rewrite_history.py --repo <clone>`, whose docstring owns what it changes; it pushes
   nothing.

@@ -13,7 +13,7 @@ description: 'How SE''s agents, skills and guidance notes are written once and b
     Code's agent format, and a second copy would list every agent twice in VS Code.
   - An agent has no `tools` list (Claude Code would read it as an allow-list and take tools from
     the agent); a key prefixed `claude.` loses its prefix, and one prefixed `copilot.` is refused.
-- `uv run python <se>/scripts/se_plugin.py build` generates everything else from it:
+- `uv run --no-project python <se>/scripts/se_plugin.py build` generates everything else from it:
   - the Claude Code plugin (`agents/`, `skills/`, `.claude-plugin/`), which Copilot's manifest
     names too;
   - Copilot's manifest with its own hooks (`.github/plugin/`, `.github/hooks/`,

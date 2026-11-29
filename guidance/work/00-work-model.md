@@ -35,7 +35,7 @@ No skill, agent or guidance file holds more than 500 lines of body, so none outg
 (the hygiene check `skill-lines`).
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags work`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags work`:
 
 - [Roles and flow](01-roles-and-flow.md)
 - [Issues](02-issues.md)

@@ -36,7 +36,8 @@ evidence and the worktree's close.
 #### Issues
 
 `components/issues`: Work issues and their comments as a role reads and files them: intake, refresh,
-escalation, filing, routing, the backlog, blockers and the fleet's pause.
+escalation, filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues
+(components/delegation), which asks filing-gate for the steps its Go port lacks.
 
 | Command | Usage | What it does |
 |---|---|---|
@@ -48,6 +49,7 @@ escalation, filing, routing, the backlog, blockers and the fleet's pause.
 | `work_tickets.py escalate` | `work_tickets.py escalate --worktree WORKTREE --issue ISSUE --file FILE --option OPTIONS --recommend RECOMMEND [--decides {person,se}] [--repo REPO]` | comment a question on an issue, label it escalated and print the escalation message to send SE: its question, options, recommendation and who decides (templates/escalation.md) |
 | `work_tickets.py file` | `work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE \| --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING] [--label LABEL] [--attach N \| --separate REASON] [--repo REPO]` | for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked |
 | `work_tickets.py file-drafts` | `work_tickets.py file-drafts --worktree WORKTREE [--repo REPO] drafts` | for SE: file a list of work issues as one operation: each as file files it, one line per issue as it goes, its labels read back, stopping at the first failure with its cause |
+| `work_tickets.py filing-gate` | `work_tickets.py filing-gate --worktree WORKTREE {body,check,due,outcome,stamp,unhold,routed}` | for the Go issues commands: one step of a filing whose owner's Go port is still missing, the template gate or the filing check, its request's JSON on stdin and its answer's JSON on stdout (components/delegation gate.go) |
 | `work_tickets.py intake` | `work_tickets.py intake --worktree WORKTREE (--issue ISSUE \| --issue-body FILE \| --outside) [--comments-file FILE] [--repo REPO] [--discovery] [--probe-root PROBE_ROOT]` | read the work issue with gh, or from the files your GitHub tools' answers were saved to, and write its tickets into todo; it lists the comments, each with its author, a line ending [not the repository owner] where the repository's owner account did not write it (scripts/comment_authors.py) |
 | `work_tickets.py mark` | `work_tickets.py mark --worktree WORKTREE --issue ISSUE --failure FAILURE --why WHY [--repo REPO]` | for the integrator: mark a work issue with a failure the retro counts, red-main where its landing's post-merge check on the integration branch failed, limit-stop where its worker stopped on a usage limit before delivering; labels it and comments the reason (docs/fleet.md "Retro due") |
 | `work_tickets.py paused` | `work_tickets.py paused [--worktree WORKTREE] [--repo REPO]` | whether the fleet is paused: exit code 1 and the issue while an issue labelled pause is open in the repository (the owner's switch; closing it resumes), exit code 0 while none is. queue, start, integrate and route refuse while paused. Without gh it prints the search as a plan for the session's GitHub tools, exit code 2 |
@@ -171,11 +173,11 @@ builds a deck of decisions and reads its answers.
 #### Scaffold
 
 `components/scaffold`: What SE scaffolds: a new application on kern, and an ad hoc component in a
-checkout.
+checkout (deprecated here: the se binary's se component add).
 
 | Command | Usage | What it does |
 |---|---|---|
-| `se.py component add` | `se.py component add [--root ROOT] name` | scaffold an ad hoc component under the ignored .se/components/ |
+| `se.py component add` | `se.py component add [--root ROOT] name` | Deprecated: forwards to the se binary's se component add, and goes with the next major release (docs/upgrading.md "SE 24") |
 | `se.py new app` | `se.py new app --path PATH name` | create an application on kern from kern's template at SE's kern pin |
 
 #### Templates
@@ -434,7 +436,7 @@ the templates, never from the judge.
 
 A time of day reads `22 Nov 20:16`, in UTC, as obs-html refuses an ISO timestamp in a page.
 
-`--host` names where the answers go back to, as [`deck.py build`](../guidance/decision/08-bringing-decisions-to-the-person.md)
+`--host` names where the answers go back to, as [`deck.py build`](../guidance/decision/09-bringing-decisions-to-the-person.md)
 takes it. It writes the one HTML file and nothing beside it, and never waits for the answers:
 the retro agent hands the deck over and ends its turn.
 
@@ -538,12 +540,12 @@ and its neighbours. It lists:
   one kept and the others to prune, and the tests whose lines another single test runs, by file;
   and the lines 200 tests or more run, by file, where an over-broad battery runs the same code again;
 - every file over 1,000 lines, with the reason `se.toml` `[long_files]` states for it
-  (`hygiene.py`'s check `long-files`) and its commands by component (`components/*/component.toml`);
+  (`se long-files`, `se hygiene`'s check `long-files`) and its commands by component (`components/*/component.toml`);
 - each such file's lines per job: a script's by what each component's commands reach (or each
   command's, where it has one component), then the lines several jobs share and those no command
   reaches; a Markdown file's by `## ` section;
 - each door `scripts/doors/*.toml` declares, with its level, its contract tests and its reaches
-  outside (`door_report.py`); the tests' spawn marks by kind (`contract`, `entry`, `shell`, ...);
+  outside (`se doors --json`); the tests' spawn marks by kind (`contract`, `entry`, `shell`, ...);
   and the ten slowest test files by CI's seconds (`tests/file-seconds.json`);
 - each question of the overhaul's own (`templates/overhaul-questions.md`) with the facts it is
   answered from, or why judgment alone answers it (`QUESTION_FACTS`); `facts` exits 2 where a
@@ -559,7 +561,7 @@ and its neighbours. It lists:
 - each class has its level in `se.toml` `[overhaul]`: `error`, built in, fails the check; `warn`
   names the cases and passes while they are fixed;
 - it reads the files, not git, so the commit hook runs it on its copy of the index (`se.toml`
-  `[commit_checks]`), and `scripts/hygiene.py` runs it as its check `code`.
+  `[commit_checks]`), and `se hygiene` runs it as its check `code`.
 
 `overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,
 for that run only) and keeps the run in `.se/overhaul/coverage/`, which `facts` and `read` list;

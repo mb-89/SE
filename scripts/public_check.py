@@ -1041,6 +1041,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                               "(for example 'HEAD --not A'); default: HEAD")
     history.add_argument("--no-history", action="store_true",
                          help="skip commit messages and identities")
+    history.add_argument("--own-line", action="store_true",
+                         help="check the history of SE's own line only, as `se hygiene` does: every "
+                              "commit reachable from HEAD whose tree carries this check (se_line)")
     parser.add_argument("--push", metavar="BEFORE",
                         help="gate the commits a push of --rev to --branch brings, BEFORE its "
                              "old tip (empty or all zeros where unknown); a work branch's range "
@@ -1103,9 +1106,10 @@ def check(args: argparse.Namespace) -> Report:
         tree = git(root, "rev-parse", "--verify", f"{args.rev}^{{commit}}").decode().strip()
         for hit in report.hits[found:]:
             hit.location = f"commit {tree[:12]} {hit.location}"
-    if args.revisions and args.history:
+    if args.revisions and (args.history or args.own_line):
         raise SetupError("--range and --history exclude each other: a gate or a full check")
-    revisions = args.revisions or args.history or ("" if args.staged else args.rev or "HEAD")
+    history = se_line(root) if args.own_line else args.history
+    revisions = args.revisions or history or ("" if args.staged else args.rev or "HEAD")
     if not args.no_history and revisions and (args.revisions or has_head(root)):
         if args.revisions:
             check_fetched(root, args.revisions)
@@ -1196,6 +1200,32 @@ def check_fetched(root: Path, revisions: str) -> None:
             f"{beyond[0][:12]}, whose parents are not fetched); run git fetch --unshallow and "
             "check again"
         )
+
+
+# The file whose presence in a commit's tree marks SE's own line (`se_line`).
+SE_LINE_MARKER = "scripts/public_check.py"
+
+
+def se_line(root: Path) -> str:
+    """The history revisions of SE's own line in `root`: every commit reachable from HEAD whose
+    tree carries the public check itself (SE_LINE_MARKER), stopping at the parents that do not.
+
+    main keeps the old Go line below SE's switch commit, by the owner's decision. That line never
+    carried the public check, was published before it existed, and publishes an address this
+    check refuses; blessing it with an allow entry would bless a real address (pub-002). So SE's
+    own check covers SE's line only, and the CI gate on main checks every new commit. The rule is
+    structural, so it holds on the rewritten se branch (no Go line), on GitHub's merge ref of a
+    pull request into main (a merge of the Go line's tip and the switch commits on top of it) and
+    on main after the squash merge (the Go line, then squash commits)."""
+    listed = git_door.run("rev-list", "--parents", "HEAD", root=root)
+    if listed.returncode != 0:
+        raise SetupError(f"git rev-list in {root}: {listed.stderr.strip()}")
+    parents = {line.split()[0]: line.split()[1:] for line in listed.stdout.splitlines()}
+    query = "".join(f"{sha}:{SE_LINE_MARKER}\n" for sha in parents)
+    found = git_door.run("cat-file", "--batch-check", root=root, stdin=query.encode()).stdout.splitlines()
+    own = {sha for sha, line in zip(parents, found) if not line.endswith(" missing")}
+    tips = sorted({parent for sha in own for parent in parents[sha] if parent not in own})
+    return " ".join(["HEAD", "--not", *tips]) if tips else "HEAD"
 
 
 def main(argv: list[str] | None = None) -> int:

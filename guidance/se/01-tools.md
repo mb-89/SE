@@ -32,7 +32,8 @@ description: 'se: Tools.'
   - Every session's start runs the update before you get control, whatever the agent and
     the machine ([docs/start.md](../../docs/start.md#start-and-refresh)): its lines open `Update
     at start:`. Follow the upgrade guide's sections it names, every step and then its check,
-    commit what moved, and report once what moved and what is left.
+    and report once what moved and what is left. It leaves every tracked file as it is: a pin it
+    names moves through the issue that owns it, `se update --pins`.
   - Follow the update skill by hand only where the start's lines say the update stopped or
     failed, once the cause is fixed, or on the person's `/se:update`.
   - An update that stops names why in its `Checkout:` line: pass that line on, and start no other
@@ -62,7 +63,7 @@ description: 'se: Tools.'
   that prints the pause state, the escalations, the delivered pull requests (field reports), the
   capacity, the startable and the claimed work, the outside issues and the fleet's findings; local
   sessions have no scheduled agent.
-  - While it says `Paused: yes` (exit code 1), do as [Pause](03-pause.md) says.
+  - While it says `Paused: yes` (exit code 1), do as [Pause](04-pause.md) says.
   - A part it could not read names its cause: read that part by hand, never take it for empty.
   - Without gh (exit code 2) it prints the queue's and the fleet check's plans instead: run them
     with your GitHub tools, and the outside issues by hand.
@@ -102,31 +103,3 @@ description: 'se: Tools.'
 - **Backlog issues**: a far-out idea from the person that is not ready work is filed with
   `work_tickets.py backlog file` and found with `backlog list --search <text>`, as the work model's
   [Issues](../work/02-issues.md) says.
-- **Retro issues** from [retro.md](../../.github/ISSUE_TEMPLATE/retro.md) over the work that came
-  back since the last one; each improvement names the agent definition, template or rule it
-  changes. The retro reads the field reports in the pull request descriptions of the window's
-  closed work issues (older ones, from before reports moved there, in their `field-report` issues).
-  - It falls due by what comes back ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due)): your next
-    `work_tickets.py file` files it first and refuses the issue you meant, naming it. While a
-    retro is running, file no issue; after its report, file only its findings with
-    `work_tickets.py file --finding <run>:<finding>`.
-
-    Record declined or merged outcomes with `retro.py outcome`; the retro closes when all findings
-    have an outcome, or at its blessing. An overhaul's report is its blessing; its findings are filed
-    the same way and its last outcome closes it ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due));
-    running work goes on.
-  - Start a due retro or overhaul at once, in any repository you serve, without asking the person.
-    They see only the finished deck with its findings. The person, 29 Nov: "Always run the retros
-    when they are due. Don't ask me. You run it, you present to me the findings."
-  - Start one [retro agent](../../src/agents/retro.md) session for it, titled `session-title retro <project> <its
-    name> --number <issue>` and tagged `SE`; its prompt is the template `templates/retro-prompt.md`
-    filled, as `work_tickets.py message write retro-prompt --fields-json '<fields>'` prints it: the
-    run's issue, the repository, the main checkout and your session.
-
-    It runs `retro.py collect`, judges and prepares the deck, then files the report with
-    `retro.py file`.
-
-    When the report is in, group the accepted work findings by the part they touch, one issue per
-    part, and file each with `work_tickets.py file --finding`;
-    record declined or merged findings with `retro.py outcome`. A work issue names each finding it takes as the message
-    `templates/finding-ref.md` writes it, so the next retro scores it.

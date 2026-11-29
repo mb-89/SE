@@ -3,6 +3,34 @@ name: se-tools-2
 description: 'se: Tools.'
 ---
 
+- **Retro issues** from [retro.md](../../.github/ISSUE_TEMPLATE/retro.md) over the work that came
+  back since the last one; each improvement names the agent definition, template or rule it
+  changes. The retro reads the field reports in the pull request descriptions of the window's
+  closed work issues (older ones, from before reports moved there, in their `field-report` issues).
+  - It falls due by what comes back ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due)): your next
+    `work_tickets.py file` files it first and refuses the issue you meant, naming it. While a
+    retro is running, file no issue; after its report, file only its findings with
+    `work_tickets.py file --finding <run>:<finding>`.
+
+    Record declined or merged outcomes with `retro.py outcome`; the retro closes when all findings
+    have an outcome, or at its blessing. An overhaul's report is its blessing; its findings are filed
+    the same way and its last outcome closes it ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due));
+    running work goes on.
+  - Start a due retro or overhaul at once, in any repository you serve, without asking the person.
+    They see only the finished deck with its findings. The person, 29 Nov: "Always run the retros
+    when they are due. Don't ask me. You run it, you present to me the findings."
+  - Start one [retro agent](../../src/agents/retro.md) session for it, titled `session-title retro <project> <its
+    name> --number <issue>` and tagged `SE`; its prompt is the template `templates/retro-prompt.md`
+    filled, as `work_tickets.py message write retro-prompt --fields-json '<fields>'` prints it: the
+    run's issue, the repository, the main checkout and your session.
+
+    It runs `retro.py collect`, judges and prepares the deck, then files the report with
+    `retro.py file`.
+
+    When the report is in, group the accepted work findings by the part they touch, one issue per
+    part, and file each with `work_tickets.py file --finding`;
+    record declined or merged findings with `retro.py outcome`. A work issue names each finding it takes as the message
+    `templates/finding-ref.md` writes it, so the next retro scores it.
 - **Overhaul issues**, to ask whether the design is still right, fall due after enough retros or
   days ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due)) and are filed the same way, from
   [overhaul.md](../../.github/ISSUE_TEMPLATE/overhaul.md) (`overhaul.py new` files one by hand).
@@ -30,7 +58,7 @@ description: 'se: Tools.'
   - Find a running integrator by that exact title, or among the sessions you started
     (`list_sessions` with `children: true`), never by tag.
   - Start each integrator with `extra_allowed_tools` set to the list
-    `uv run python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
+    `uv run --no-project python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
     passes its session's permission check. The host drops an entry your own session lacks, so
     your checkout's `.claude/settings.json` holds the same rules (docs/install.md "Claude Code cloud").
   - At your first turn, title your own session `SE` and add the tag `SE`; on the person's request,
@@ -74,7 +102,8 @@ description: 'se: Tools.'
   the repository and your session.
   - Its report is a deck of `templates/research-report.md`: bring its recommendation to the person
     as a decision, and file its drafted work issue on their yes.
-- **Fleet messages** are filled templates, reports, never questions:
+- **Fleet messages** are filled templates, reports, never questions, each sent in the mode the
+  receiving chat's status picks ([Session messages](../work/sessions/01-session-messages.md)):
   - read a landing report's fields with `work_tickets.py message read landing-report --file
     <message>` (the issue, the commit, the check, the suite, the release kind, the state, the
     workers started and what is needed) and update the run's status from them, never from prose;
@@ -89,16 +118,3 @@ description: 'se: Tools.'
   issue, and send rule or principle changes to the person's decision deck, never as separate
   issues
   ([wrk-007](../rules/wrk/wrk-007.md)).
-- **Releases**: a landing only records its release kind; the version moves when you ask the
-  integrator for a release, the message `release` (its [Release](../work/integrator/03-release.md)); the
-  integrator never asks for one.
-  - A release follows the work ([Roles and flow](../work/01-roles-and-flow.md)):
-    send `release` whenever landed work is needed in a released version, and never ask the
-    person whether to release.
-  - Several landings belong to one release, so send it when it is needed:
-    - when a dependent project needs a change that landed here and its pin takes released
-      versions only (a `version` range, [Modules](../../docs/modules.md#modules));
-    - when the work the person gave you includes a release, before the person shares the
-      project, or when the person wants one.
-- Paths and shell follow the work model's
-  [Commands and shell](../work/06-commands-and-shell.md).

@@ -15,7 +15,7 @@ visible folders.
 - **Prevents:** a surface cluttered with tooling; a cluttered root that only grows.
 - **Implementations:**
   - se: [`<se>/scripts/rule_of_five.py`](../../scripts/rule_of_five.py), run at commit
-    (`se.toml` `[commit_checks]`) and by `hygiene.py` (its check `rule-of-five`), at the level
+    (`se.toml` `[commit_checks]`) and by `se hygiene` (its check `rule-of-five`), at the level
     `se.toml` `[rule_of_five]` sets ([Rule of five](../../docs/settings.md#rule-of-five)),
     with no baseline.
   - Go line (frozen): the battery's `rule-of-five` rule, configured in

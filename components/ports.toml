@@ -7,7 +7,7 @@
 # `<path>` (a whole file) or `<path>:<name>` (a function or class defined at the top of that
 # file), [] for a package that ports nothing; `why`, for [], what the package is instead.
 #
-# Read by scripts/hygiene.py: its check `ports` refuses a Go package declared nowhere here, and its
+# Read by `se hygiene` (checks/hygiene.go): its check `ports` refuses a Go package declared nowhere here, and its
 # check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
 # they go, "error" from the landing that retires the last).
 
@@ -26,6 +26,19 @@ why = "the review trigger's own command, for an se binary older than its verb (s
 [ports."cmd/review-filing"]
 original = []
 why = "the review filing stage's own command, for an se binary older than its verb (scripts/review_door.py)"
+
+[ports.delegation]
+# The issues group (`se issues <command>`); work_tickets.py keeps each command as a route to it, its
+# words for every prose caller, and the template gate and filing check it asks (filing-gate), whose
+# owners' Go ports take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
+# other Python callers (the field-report check, retro.py, overhaul.py); delegation holds their Go ports.
+original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
+            "scripts/work_tickets.py:escalate", "scripts/work_tickets.py:mark_failure", "scripts/work_tickets.py:file_work_issue",
+            "scripts/work_tickets.py:file_drafts", "scripts/work_tickets.py:route_outside_issue",
+            "scripts/work_tickets.py:backlog_file", "scripts/work_tickets.py:backlog_list", "scripts/work_tickets.py:block",
+            "scripts/work_tickets.py:stamp", "scripts/work_tickets.py:unhold", "scripts/work_tickets.py:filed_once",
+            "scripts/work_tickets.py:planned_tickets",
+            "scripts/work_tickets.py:issue_changes", "scripts/work_tickets.py:same_part"]
 
 [ports.fleet]
 original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]
@@ -58,7 +71,7 @@ why = "the one reader of kern's GitHub snapshot names that the fleet and retro-d
 [ports.start]
 # scripts/se_start.py stands for one release as a deprecated forward to these verbs (docs/upgrading.md
 # "SE 23"); the originals are its implementation, each named here so none comes back.
-original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/se_start.py:refresh",
+original = ["scripts/se_component.py", "scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/se_start.py:refresh",
             "scripts/se_start.py:boot", "scripts/se_start.py:update", "scripts/se_start.py:Cache",
             "scripts/se_start.py:full", "scripts/se_start.py:work_check"]
 
@@ -72,3 +85,9 @@ why = "the session hook's decisions, ported from the shell of scripts/se_hook.sh
 [ports.hosts]
 original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
+
+[ports.checks]
+# scripts/hygiene.py and scripts/door_report.py stand for SE 24 as deprecated forwards to its verbs
+# (docs/upgrading.md "SE 24"); the originals are their implementation, each named so none comes back.
+original = ["scripts/hygiene.py:checks", "scripts/hygiene.py:HygieneError", "scripts/door_report.py:scan",
+            "scripts/door_report.py:Declaration"]

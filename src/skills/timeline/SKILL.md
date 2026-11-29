@@ -13,7 +13,7 @@ itself for what changed since, so it is current without anyone rebuilding it.
 ## Give the link
 
 1. Its address is the documentation's with `timeline.html` appended: the start report's
-   Documentation link, or what `uv run python <se>/scripts/se_home.py --repo <se> docs` prints.
+   Documentation link, or what `uv run --no-project python <se>/scripts/se_home.py --repo <se> docs` prints.
 2. Answer with that link first, in one line, and say that the page reads GitHub when it opens.
    It works on a phone as it is.
 3. Then, only where the person asked, name what the question needs from it, such as how many rows

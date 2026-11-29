@@ -90,53 +90,11 @@ description: 'worker: Procedure.'
      function together share one commit, and where one requirement's behaviour cannot be separated
      from another's code, its test may be a test-only commit. The field report names each such
      grouping.
-5. **Deliver**:
-   - Complete the field report in `.se/work/field-report.md`. This command writes it from the
-     template, between the markers the integration reads; without gh, add `--issue-body <file>`:
-
-     ```sh
-     work_tickets.py field-report --draft .se/work/field-report.md --worktree <worktree>
-     ```
-
-     For an authorized fix without a work issue, add `--authorized-fix`; do not pass an issue body.
-   - Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration
-     branch>` and quote its verdict line in the evidence table.
-   - Where the acceptance names the public check, run it on the branch's commits with
-     `public_check.py --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
-     the integration branch as `sync` fetched it, since a cloud clone's local integration branch
-     may be stale.
-   - Before delivering, walk every numbered requirement and every acceptance line of the work issue.
-     For each, add one evidence-table row with one quoted evidence line: command and output, file
-     and line, or measurement. A requirement the worker narrowed or did not meet is listed under
-     "Not delivered", never as a "decision". A worker may decide only what the issue leaves open.
-   - Check it with `work_tickets.py field-report --check .se/work/field-report.md` (add
-     `--issue-body <file>` without intake's snapshot; it also refuses comments and a body edit that
-     arrived on the work issue after step 3 last recorded them as read, naming the remedy) and fix
-     it until it passes.
-     - The check and `deliver` read the work issue again and check the report against its body
-       as it is now, not as intake saved it, naming each requirement added since intake.
-     - In the worktree the check, and `deliver` before it pushes, also runs `integrate`'s guard
-       against the branch: it refuses, as the landing would, a report whose "Removed behaviour,
-       deleted or weakened tests, and authored prose" does not name each test and authored
-       sentence the branch deletes or rewrites, and nothing is pushed or posted.
-     - A sentence that stands with the same words in another file the branch tracks, its link
-       targets aside, is no deletion: a section moved to another page needs no naming.
-     - Quote each replaced authored sentence contiguously as `<path>: <sentence>` under
-       "Removed behaviour, deleted or weakened tests, and authored prose"; do not split its words
-       across lines or replace them with a paraphrase.
-     - A folder the branch moves with its tests to another repository is named there once, as
-       the work model's [Tests](../05-tests.md) says (`Moved: <folder> to
-       <repository> at <commit>`), never test by test.
-   - **Platform code**: a branch that changes code Windows or macOS runs differently is
-     delivered as the guidance note
-     [`platform-code-legs`](../../pull-request/field-report/platform-code-legs.md) says,
-     after its own `kern-platforms` legs pass.
-   - Then run `work_tickets.py deliver`; it merges current main first, checks the report and runs
-     the guard again against the merge, pushes, creates or updates the pull request with the field
-     report as its description (as `work_tickets.py pr-body` prints it), files no issue, and prints
-     the integrator notification.
-     - A commit after delivery changes the Branch tip: check and deliver again, which updates the
-       description in place.
-     - Delivering on current main ([Integration branch](../delivery/01-integration-branch.md))
-       spares the landing a round: a merge it reports bringing commits gets the focused tests again;
-       a conflict stops it, naming the files, to resolve after `work_tickets.py sync`.
+5. **Learn from the run**, before delivering the last pull request
+   ([wrk-013](../../rules/wrk/wrk-013.md)):
+   - list everything that went wrong in the run: a review refusal, a failed gate, a wrong
+     assumption, a retried command, lost time;
+   - turn each one that teaches something into a learning on your branch, a rule or a guidance
+     note in this repository, at most three sentences, right against wrong; one for another
+     repository goes under "Tickets for other repositories";
+   - the field report's Learnings lists each learning added and each small fix made.

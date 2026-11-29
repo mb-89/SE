@@ -16,7 +16,7 @@ the agent may not take travels up to the person is the work model's
 SE's hard rules in [catch-up](../../guidance/se/catch-up/01-hard-rules.md).
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags decision`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags decision`:
 
 - [Ask only real choices](../../guidance/decision/01-ask-only-real-choices.md)
 - [The decision note](../../guidance/decision/02-the-decision-note.md)
@@ -24,6 +24,5 @@ Its parts are guidance notes beside this one, printed in this order by
 - [The checklist](../../guidance/decision/04-the-checklist.md)
 - [Your own decisions](../../guidance/decision/05-your-own-decisions.md)
 - [One level up](../../guidance/decision/06-one-level-up.md)
-- [Tasks for the person](../../guidance/decision/07-tasks-for-the-person.md)
-- [Bringing decisions to the person](../../guidance/decision/08-bringing-decisions-to-the-person.md)
-- [The record](../../guidance/decision/09-the-record.md)
+- [Interfaces](../../guidance/decision/07-interfaces.md)
+- [Bringing decisions to the person](../../guidance/decision/09-bringing-decisions-to-the-person.md)

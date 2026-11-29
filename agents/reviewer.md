@@ -50,5 +50,5 @@ check and write is owned by the README's
 Your procedure is guidance notes, the role's under
 [guidance/work/reviewer/](../guidance/work/reviewer/) (tags `work` and `reviewer`), beside the work
 model's under [guidance/work/](../guidance/work/) and the rules. Before anything else, run
-`uv run python <se>/scripts/se_guidance.py collect --template reviewer-prompt` and follow what it prints,
+`uv run --no-project python <se>/scripts/se_guidance.py collect --template reviewer-prompt` and follow what it prints,
 page by page; this file holds only the box.

@@ -35,7 +35,8 @@ but the browser door's contract (`contract: browser, <what it proves>`).
 The level (`--spawn-guard`, else the `spawn_guard` ini value, else `error`): under `error` a
 refused start fails its test; under `warn`, for a suite whose tests are still being converted, it
 is named in the test's report and the summary, and the test passes. There is no baseline: a
-suite converts every test and then sets `error`, so no new start comes back.
+suite converts every test and then sets `error`, so no new start comes back; a complete run at
+`warn` that refuses no start fails, naming that step (rule book tst-007).
 
 The run's terminal summary prints one line: the processes started, those in contract and
 entry-point tests, those refused and in how many tests, and the shells among them (`spawns: ...`),
@@ -475,10 +476,28 @@ class SpawnGuard:
             else:
                 self.kept += int(count)
 
+    def left_at_warn(self, config: pytest.Config) -> bool:
+        """Whether this run is a complete one at `warn` that refused no start: the level's step
+        to `error` is due (rule book tst-007). A run is complete where it names no path, so pytest
+        runs the ini's testpaths or the invocation folder, and selects by no keyword, mark or last
+        failure."""
+        option = config.option
+        selected = any(getattr(option, name, None) for name in ("keyword", "markexpr", "lf", "deselect"))
+        whole = config.args_source != pytest.Config.ArgsSource.ARGS
+        return self.level == WARN and bool(self.ran) and not self.refused and whole and not selected
+
+    def pytest_sessionfinish(self, session: pytest.Session, exitstatus) -> None:
+        if self.left_at_warn(session.config) and exitstatus == 0:
+            session.exitstatus = pytest.ExitCode.TESTS_FAILED
+
     def pytest_terminal_summary(self, terminalreporter) -> None:
         total = sum(self.ran.values())
         if not self.ran:
             return
+        if self.left_at_warn(terminalreporter.config):
+            terminalreporter.write_line(
+                f"spawns: no refused start left at level {WARN} in a complete run: set {INI} = "
+                f"\"{ERROR}\" (rule book tst-007)")
         verdict = "failed" if self.level == ERROR else "warned"
         terminalreporter.write_line(
             f"spawns: {total} processes started by {sum(1 for count in self.ran.values() if count)} of "

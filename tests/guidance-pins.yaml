@@ -21,6 +21,7 @@ decision:
   - decision-the-checklist
   - decision-your-own-decisions
   - decision-one-level-up
+  - decision-interfaces
   - decision-tasks-for-the-person
   - decision-bringing-decisions-to-the-person
   - decision-the-record
@@ -83,6 +84,7 @@ field-report:
   - tst-004
   - tst-005
   - tst-006
+  - tst-007
 finding-ref:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -98,6 +100,7 @@ handover:
   - guidance-comes-first
   - se-tools
   - se-tools-2
+  - se-tools-3
   - se-pause
   - se-outside-issues
   - catch-up
@@ -148,6 +151,8 @@ integrator-prompt:
   - work-scheduling
   - scheduling-pause
   - scheduling-freshness-dependencies-and-scheduling
+  - scheduling-expectations-between-modules
+  - scheduling-unblock-others-first
   - work-sessions
   - sessions-session-messages
   - sessions-visible-sessions
@@ -251,6 +256,7 @@ overhaul-judgment:
   - tst-004
   - tst-005
   - tst-006
+  - tst-007
   - rules-wrk
   - wrk-001
   - wrk-002
@@ -263,6 +269,8 @@ overhaul-judgment:
   - wrk-009
   - wrk-010
   - wrk-011
+  - wrk-012
+  - wrk-013
 overhaul-questions:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -279,6 +287,7 @@ pugh:
   - decision-the-checklist
   - decision-your-own-decisions
   - decision-one-level-up
+  - decision-interfaces
   - decision-tasks-for-the-person
   - decision-bringing-decisions-to-the-person
   - decision-the-record
@@ -325,6 +334,7 @@ research-report:
   - decision-the-checklist
   - decision-your-own-decisions
   - decision-one-level-up
+  - decision-interfaces
   - decision-tasks-for-the-person
   - decision-bringing-decisions-to-the-person
   - decision-the-record
@@ -426,6 +436,7 @@ retro-judgment:
   - tst-004
   - tst-005
   - tst-006
+  - tst-007
   - rules-wrk
   - wrk-001
   - wrk-002
@@ -438,6 +449,8 @@ retro-judgment:
   - wrk-009
   - wrk-010
   - wrk-011
+  - wrk-012
+  - wrk-013
 retro-part:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -534,6 +547,7 @@ review:
   - tst-004
   - tst-005
   - tst-006
+  - tst-007
   - rules-wrk
   - wrk-001
   - wrk-002
@@ -546,6 +560,8 @@ review:
   - wrk-009
   - wrk-010
   - wrk-011
+  - wrk-012
+  - wrk-013
 review-declined:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -616,6 +632,7 @@ work:
   - readme-is-one-page
   - se-tools
   - se-tools-2
+  - se-tools-3
   - se-pause
   - se-outside-issues
   - work-model
@@ -677,6 +694,8 @@ worker-prompt:
   - work-scheduling
   - scheduling-pause
   - scheduling-freshness-dependencies-and-scheduling
+  - scheduling-expectations-between-modules
+  - scheduling-unblock-others-first
   - work-sessions
   - sessions-session-messages
   - sessions-visible-sessions

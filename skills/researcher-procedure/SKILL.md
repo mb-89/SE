@@ -6,7 +6,7 @@ description: 'researcher: Procedure.'
 
 ## Procedure
 
-`research_report.py` below is `uv run python <se>/scripts/research_report.py`.
+`research_report.py` below is `uv run --no-project python <se>/scripts/research_report.py`.
 
 1. **Restate the question** in one line, and what an answer must settle. This is the report's
    Question.

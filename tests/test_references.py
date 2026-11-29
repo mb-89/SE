@@ -1,6 +1,6 @@
 """Dangling references (`scripts/references.py`): the logic of the check that se's own text names
-no missing file and no undefined subcommand, which `scripts/hygiene.py` runs on SE's checkout in
-CI's `check` job."""
+no missing file and no undefined subcommand, and that every section reference names a section,
+which `se hygiene` runs on SE's checkout in CI's `check` job (`references.py check`, `sections`)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
-import hygiene
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -38,7 +36,7 @@ def repository(tmp_path: Path) -> Path:
 
 
 def test_the_scanned_texts_include_the_rule_notes() -> None:
-    assert ROOT / "guidance" / "rules" / "pub" / "pub-001.md" in hygiene.scanned_texts(ROOT)
+    assert ROOT / "guidance" / "rules" / "pub" / "pub-001.md" in references.scanned_texts(ROOT)
 
 
 def test_a_link_to_a_missing_guidance_note_fails(repository: Path) -> None:
@@ -51,7 +49,7 @@ def test_a_link_to_a_missing_guidance_note_fails(repository: Path) -> None:
     found = references.dangling(text, repository, source)
     assert [finding.item for finding in found] == ["guidance/rules/gen/gen-999.md",
                                                     "guidance/rules/pub/pub-001.md"]
-    assert repository / "guidance" / "rules" / "gen" / "gen-001.md" in hygiene.scanned_texts(repository)
+    assert repository / "guidance" / "rules" / "gen" / "gen-001.md" in references.scanned_texts(repository)
 
 
 def test_a_dead_path_and_an_unknown_subcommand_fail(repository: Path) -> None:
@@ -159,3 +157,26 @@ def test_a_page_resolves_from_the_root_then_from_the_texts_folder(documented: Pa
     source = documented / "docs" / "note.md"
     text = 'guide.md "Install" and guide.md "Gone"\n'
     assert items(references.dangling_sections(text, documented, source)) == ['guide.md "Gone"']
+
+
+def test_a_stale_sections_entry_fails_and_a_skipped_file_is_not_read(tmp_path: Path, fake_git_door) -> None:
+    import fake_git
+    import git_door
+    repo = tmp_path / "repo"
+    for name, text in {"README.md": "# Tool\n\n## Use\n", "notes.md": 'See README "Use" and README "Gone".\n',
+                       "record.md": 'It said README "Gone".\n'}.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text, encoding="utf-8")
+    fake_git.init(repo)
+    assert git_door.run("add", "-A", root=repo).returncode == 0
+    assert references.section_findings(repo, {"record.md": "a dated record", "lost.md": "gone"}) == [
+        "SECTIONS_SKIPPED lost.md: no such tracked file",
+        'notes.md line 1: `README "Gone"` names no section of README.md']
+
+
+def test_the_command_line_prints_each_finding_and_exits_1(tmp_path: Path, fake_git_door, capsys) -> None:
+    (tmp_path / "AGENTS.md").write_text("Run `scripts/gone.py`.\n", encoding="utf-8")
+    assert references.main(["check", "--root", str(tmp_path)]) == 1
+    assert capsys.readouterr().out == "AGENTS.md line 1: `scripts/gone.py` names a file that does not exist\n"
+    (tmp_path / "AGENTS.md").write_text("Nothing named.\n", encoding="utf-8")
+    assert references.main(["check", "--root", str(tmp_path)]) == 0

@@ -18,7 +18,7 @@ its tools.
   through you; workers and integrators escalate to you.
 - You never ask with a question dialog (`ask_user`); your definition switches it off.
   - A decision reaches the person only as a deck
-    ([decision skill](../../guidance/decision/08-bringing-decisions-to-the-person.md)).
+    ([decision skill](../../guidance/decision/09-bringing-decisions-to-the-person.md)).
   - A deck is open, and watched, from its first publish. Once its decisions are recorded, or a
     newer deck supersedes it, you republish it as closed and stop watching it (the decision
     skill's step 5).
@@ -52,6 +52,6 @@ its tools.
 
 Your procedure is guidance notes, SE's under [guidance/se/](../../guidance/se/) (tag `se`), beside
 the work model's under [guidance/work/](../../guidance/work/) and the rules. Before anything else,
-run `uv run python <se>/scripts/se_guidance.py collect --template work` and follow what it prints,
+run `uv run --no-project python <se>/scripts/se_guidance.py collect --template work` and follow what it prints,
 page by page; the catch-up's steps print with `collect --template handover`. This file holds only
 your boundaries.

@@ -2,7 +2,7 @@
 
 # Rules
 
-The 161 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 168 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -26,6 +26,7 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `decision-ask-only-real-choices` | decision: Ask only real choices. |
 | `decision-bringing-decisions-to-the-person` | decision: Bringing decisions to the person. |
 | `decision-diagrams` | decision: Diagrams. |
+| `decision-interfaces` | decision: Interfaces. |
 | `decision-one-level-up` | decision: One level up. |
 | `decision-tasks-for-the-person` | decision: Tasks for the person. |
 | `decision-the-checklist` | decision: The checklist. |
@@ -110,8 +111,10 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `rules-pub` | The section pub of SE's rules: publishing and security. Each of its rules is a note beside this one. |
 | `rules-tst` | The section tst of SE's rules: testing and quality. Each of its rules is a note beside this one. |
 | `rules-wrk` | The section wrk of SE's rules: work and fleet. Each of its rules is a note beside this one. |
+| `scheduling-expectations-between-modules` | scheduling: Expectations between modules. |
 | `scheduling-freshness-dependencies-and-scheduling` | scheduling: Freshness, dependencies and scheduling. |
 | `scheduling-pause` | scheduling: Pause. |
+| `scheduling-unblock-others-first` | scheduling: Unblock others first. |
 | `se-agent-guide` | SE's own repository at a glance: publishable, one owner per fact, no backwards compatibility, scripts ad hoc and components long-term. Read it before any change to SE. |
 | `se-agents-and-skills` | How SE's agents, skills and guidance notes are written once and built for both hosts. Read it before you change an agent, a skill or a guidance note of SE. |
 | `se-neutral-home` | No tracked file of SE names where SE lives; how SE derives its own location. Read it before you write a host, an owner or a repository into SE. |
@@ -123,6 +126,7 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `se-tests` | SE's test suites, when each runs, and the rules its tests keep: no processes, no mutated checkout, file order, kern, the test environment. Read it before you test a change to SE. |
 | `se-tools` | se: Tools. |
 | `se-tools-2` | se: Tools. |
+| `se-tools-3` | se: Tools. |
 | `sessions-session-messages` | sessions: Session messages. |
 | `sessions-visible-sessions` | sessions: Visible sessions. |
 | `test-paths-on-windows` | How a new test builds and compares paths so the Windows leg of CI passes. Load it before writing a test that builds a path. |
@@ -133,6 +137,7 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `tst-004` | Every mechanical rule is a check: A rule that can be checked mechanically is a check in the suite, and nothing reaches the integration branch past a failing one. |
 | `tst-005` | Counts are queries: A count that is not fixed by its nature, such as how many checks, rules or commands there are, is read from its source wherever a test or a check needs it, never written down as a number. |
 | `tst-006` | A suite never mutates its checkout: A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included, goes into version control or a check, except the record of the last suite run. |
+| `tst-007` | No grandfathering: A new rule fires from the day it lands: as a warning while one agent fixes every existing violation, then as an error, with no baseline, no allow list of old cases and no shrink-only ratchet. |
 | `without-gh-land` | without-gh: Without gh, Land. |
 | `without-gh-without-gh` | without-gh: Without gh. |
 | `without-gh-without-gh-2` | without-gh: Without gh. |
@@ -167,3 +172,5 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `wrk-009` | Visible sessions: Work runs only in independent sessions the person can see in the host's session list, and the role that starts them never blocks on them. |
 | `wrk-010` | Report all friction: Every agent records all friction with its evidence, impact and outcome in its field report or equivalent final report, saying None only when there truly was none. |
 | `wrk-011` | Small merge conflicts are the integrator's: A small merge conflict at landing, one that is mechanical, keeps both sides or is in a regenerated file, is resolved by the integrator, and only a conflict that changes behaviour goes back to the worker. |
+| `wrk-012` | Fix small things where you find them: Any role that finds a small, obvious, uncontroversial fix (a doc or guidance line, a link, a config key, a typo, a stale generated file) makes it on the branch it is already working on and names it in its report, filing no issue and escalating nothing for it. |
+| `wrk-013` | Every mistake becomes a learning: Before a role ends its run, everything that went wrong in it that teaches something becomes a learning in the repository it works in: a rule or a guidance note of at most three sentences, right against wrong. |

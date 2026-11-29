@@ -28,4 +28,4 @@ own issues apart instead, and SE labels it once it routes it ([Issues](../../gui
     the numbered requirements there, named "Routing".
 - `work_tickets.py intake --outside` lists the open, unmarked, unhandled issues above each
   cut-off, read in one query. What SE does with each is its
-  [outside-issue routine](../../guidance/se/04-outside-issues.md).
+  [outside-issue routine](../../guidance/se/05-outside-issues.md).

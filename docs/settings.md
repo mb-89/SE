@@ -370,7 +370,7 @@ whose proxy does not answer REST), the hand-off needs neither a retyped file nor
   - Each step's line, `GitHub step through kern's relay: <tool>`, and every phase reach the caller
     as they are said, and the call waits as long as kern beats: a check run of many minutes fits
     ([docs/go-core.md "Progress and long calls"](go-core.md#progress-and-long-calls)).
-  - The step's line names `uv run python <se>/scripts/se_relay.py next --root <checkout>`, which
+  - The step's line names `uv run --no-project python <se>/scripts/se_relay.py next --root <checkout>`, which
     prints the tool calls the relay waits for, as the hook tells them on a prompt: the agent asks
     for the pending step whichever tool's PostToolUse ran last.
   - Each told step's note opens with its sequence number in the call, `step <n>` (`se_relay.py`

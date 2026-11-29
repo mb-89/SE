@@ -18,8 +18,8 @@ or is generated from it.
     [`<se>/scripts/se_plugin.py`](../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
     `tests/test_se_plugin.py` checks they match.
-  - se: [`<se>/scripts/hygiene.py`](../../scripts/hygiene.py)'s check `spot` refuses a
-    second computation of a known fact (`KNOWN_FACTS`, each with its owner function).
+  - se: `se hygiene`'s check `spot` (`<se>/components/checks`) refuses a
+    second computation of a known fact (`KnownFacts`, each with its owner function).
   - se: a newly declared fact warns first, while its second computations move to its owner;
     otherwise by judgment in review, which declares each fact it finds computed twice.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.

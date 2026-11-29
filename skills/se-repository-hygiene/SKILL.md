@@ -46,8 +46,8 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
     landing that moves the last caller sets its level to `error` (its check `template-engine`).
   - It also fails where SE's checkout fails its public check, with SE's own line of history
     ([Public safety](../../guidance/project/public-safety.md)).
-  - It also fails on a reach outside a declared door (`<se>/scripts/door_report.py`, whose docstring owns
-    what a reach and a level are; the declarations are `<se>/scripts/doors/*.toml`); the commit hook
+  - It also fails on a reach outside a declared door (`se doors`, `components/checks/doors.go`,
+    which owns what a reach and a level are; the declarations are `<se>/scripts/doors/*.toml`); the commit hook
     runs the same check (`se.toml` `[commit_checks]`).
     - A door at `error` refuses each reach; one at `warn` prints one warning line while its
       reaches move behind it, and is refused once none is left, naming the step to `error`.
@@ -72,6 +72,10 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
   - It also fails where an enum under `templates/enums/` is off its templates' shape, or a front
     matter field named like an enum holds none of its entries (`<se>/scripts/enums.py`, its check
     `enums`).
+  - It also fails where a tracked text runs one of SE's scripts by a path outside SE's root with
+    `uv run python`, which syncs the project of the working directory and writes its `uv.lock` and
+    `.venv` there: SE's scripts run as `uv run --no-project python <se>/scripts/<name>.py`, the
+    form `<se>/scripts/se_script.py` `RUN` owns (its check `run-form`).
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`<se>/scripts/rule_of_five.py`, rule book
     [doc-006](../../guidance/rules/doc/doc-006.md)); at `warn` it
@@ -84,7 +88,7 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
     `.github/…`), or a script subcommand its argument parser does not define.
   - `<se>/scripts/references.py` owns what counts; the issue-filing commands call it too
     ([Issues](../../guidance/work/02-issues.md)).
-- Fixes: `uv run python <se>/scripts/work_tickets.py format` writes what the `check` job's generated
+- Fixes: `uv run --no-project python <se>/scripts/work_tickets.py format` writes what the `check` job's generated
   checks refuse; SE runs no code formatter or linter, and its other checks have no fix to apply.
   - the layout (`se_plugin.py check`);
   - the interface templates' generated schemas (`templates.py interfaces --check`, held by

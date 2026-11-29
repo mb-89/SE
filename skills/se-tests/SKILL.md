@@ -10,9 +10,9 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
 | Suite | Command | When it runs |
 |---|---|---|
 | Focused | `uv run pytest -q tests/<file>.py` (add `-k <name>` for one test) | the tests of what changed |
-| SE's Go components under `components/` | `uv run python <se>/scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](../../components/README.md#tests)); kern's own tests run in kern's repository |
+| SE's Go components under `components/` | `uv run --no-project python <se>/scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](../../components/README.md#tests)); kern's own tests run in kern's repository |
 | Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](../../guidance/work/delivery/01-integration-branch.md#one-acceptance)) |
-| Repository hygiene | `uv run python <se>/scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
+| Repository hygiene | `uv run --no-project python <se>/scripts/go_door.py hygiene --repo .` (`se hygiene`, `components/checks`) | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is tested on a fixture, each check failing on it (`components/checks`, its Python checks in `tests/test_references.py` and beside them) |
 | Dangling references | the same command | it fails where the agents, the skills, the guidance notes (the rules among them), README.md or AGENTS.md name what the repository lacks |
 
 - Focused, also run:
@@ -48,7 +48,7 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
-  `uv run python <se>/scripts/work_tickets.py file-seconds`, and that run names each file that drifted.
+  `uv run --no-project python <se>/scripts/work_tickets.py file-seconds`, and that run names each file that drifted.
 - kern: the `check` job syncs kern at its pin and fails where the committed `se.lock` lags
   `components/go.mod`'s `require kern`; the job `kern-platforms` runs the tests of SE's start and
   hook scripts on Windows, with those of `setup.ps1` (`tests/test_public_check.py -k powershell`);

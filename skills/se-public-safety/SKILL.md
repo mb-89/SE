@@ -53,7 +53,7 @@ pass it; they refuse:
     those the integration branch holds, which are not gated again; otherwise as to the
     integration branch.
   - The same job runs every other check an integration runs: `se_plugin.py check`,
-    `work_tickets.py docs --check`, `hygiene.py`, `field-report --check` of a pull request's
+    `work_tickets.py docs --check`, `se hygiene`, `field-report --check` of a pull request's
     description against its work issue where it carries a report (a landing pull request's, from
     the work pull request it links, [Landing on main](../../docs/settings.md#landing-on-main)), and
     `work_tickets.py suite` in budget.

@@ -13,7 +13,7 @@ id. Other places name the id and link its note; they never restate the rule.
 
 There is no rule book file: the rule book is the query over these notes
 (`se_guidance.py collect --tags rules`), and the documentation renders it as one table.
-`uv run python <se>/scripts/rule_book.py` checks the notes, and the suite runs it.
+`uv run --no-project python <se>/scripts/rule_book.py` checks the notes, and the suite runs it.
 
 ## Ids
 

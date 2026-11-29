@@ -10,7 +10,7 @@ that's really not acceptable, so it needs to be quicker this time." So the repor
 the deck, the deck stays lean, and the run makes no extra investigation and no polish loop. A
 retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runners.
 
-`retro.py` and `overhaul.py` below run as `uv run python <se>/scripts/<name>.py` with `--worktree
+`retro.py` and `overhaul.py` below run as `uv run --no-project python <se>/scripts/<name>.py` with `--worktree
 <main checkout>`.
 
 1. **Collect.** A retro: `retro.py collect <issue>`, which writes the draft at its known path,
@@ -62,7 +62,7 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    fix a refusal in the judged block. Wrong: a second "Retro report" line on the cover, a free-form
    `### n. finding` chapter, or a deck written by hand.
 5. **Hand it over and end your turn.** Hand the deck to the person as the decision skill's
-   [Bringing decisions to the person](../../decision/08-bringing-decisions-to-the-person.md)
+   [Bringing decisions to the person](../../decision/09-bringing-decisions-to-the-person.md)
    says, step 2: locally, link the standalone HTML by its absolute filesystem path, never serve
    it. End your turn without waiting or polling. Their answers come back later in chat, in the
    Claude App artifact, or in a saved answers file the person provides.

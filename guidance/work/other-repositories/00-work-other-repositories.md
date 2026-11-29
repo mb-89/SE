@@ -8,7 +8,7 @@ description: 'The work model''s other repositories: Work for other repositories,
 Work for other repositories, and how SE stays neutral to where it lives. Part of the [work model](../00-work-model.md).
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags work,other-repositories`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags work,other-repositories`:
 
 - [Outside issues](01-outside-issues.md)
 - [Neutral by construction](02-neutral-by-construction.md)

@@ -21,5 +21,5 @@ GitHub app as well; no role sets, closes or works it.
   lists) the turn starts, lands, routes and dispatches nothing and ends, so a session a scheduled
   task fires does no work either.
 - On a pause SE lists the live sessions and interrupts the working ones, as its agent's
-  [Pause](../../guidance/se/03-pause.md) says.
+  [Pause](../../guidance/se/04-pause.md) says.
 - Resuming is closing the pause issue; nothing else is reset.

@@ -16,7 +16,7 @@ once, while a shorter copy is better than a little dependency.
 - **Prevents:** duplicated and near-duplicated code; an abstraction with one real user.
 - **Implementations:**
   - se: [`<se>/scripts/overhaul.py check`](../../scripts/overhaul.py) refuses a block of six
-    lines or more written twice in SE's scripts, in the commit hook and `<se>/scripts/hygiene.py`'s
+    lines or more written twice in SE's scripts, in the commit hook and `se hygiene`'s
     check `code`; the reviewer judges a near-duplicate for its change; an overhaul reads the helpers to
     make and the near-duplicate functions `overhaul.py facts` lists.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.

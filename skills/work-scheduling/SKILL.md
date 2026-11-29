@@ -9,7 +9,9 @@ description: 'The work model''s scheduling: When work is paused, and how freshne
 When work is paused, and how freshness and dependencies order it. Part of the [work model](../../guidance/work/00-work-model.md).
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags work,scheduling`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags work,scheduling`:
 
 - [Pause](../../guidance/work/scheduling/01-pause.md)
 - [Freshness, dependencies and scheduling](../../guidance/work/scheduling/02-freshness-dependencies-and-scheduling.md)
+- [Expectations between modules](../../guidance/work/scheduling/03-expectations-between-modules.md)
+- [Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)

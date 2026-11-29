@@ -87,5 +87,5 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
 Your procedure is guidance notes, the role's under
 [guidance/work/integrator/](../guidance/work/integrator/) (tags `work` and `integrator`), beside the work
 model's under [guidance/work/](../guidance/work/) and the rules. Before anything else, run
-`uv run python <se>/scripts/se_guidance.py collect --template integrator-prompt` and follow what it prints,
+`uv run --no-project python <se>/scripts/se_guidance.py collect --template integrator-prompt` and follow what it prints,
 page by page; this file holds only the box.

@@ -13,5 +13,5 @@ A decision names the rule or earlier decision it contradicts and the one it repl
 - **Prevents:** a decision that contradicts a rule unnoticed; two live answers to one question.
 - **Implementations:**
   - se: checklist item 9 of the [decision skill](../../guidance/decision/04-the-checklist.md); SE checks
-    every outside issue against this book ([SE](../../guidance/se/04-outside-issues.md)).
+    every outside issue against this book ([SE](../../guidance/se/05-outside-issues.md)).
 - **Related:** gen-005, dec-001

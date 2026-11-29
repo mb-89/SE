@@ -57,7 +57,7 @@ refuse_stop = false     # built in: the Stop hook never refuses under Copilot
 - **Where they show**: the greeting under Copilot ends with a `Copilot guards:` line naming each
   setting and the behaviour it causes, such as `[copilot] refuse_stop = false (built in): the Stop
   hook never refuses a stop; it says what is undelivered`, never a bare `on` or `off`;
-  `uv run python <se>/scripts/se_doctor.py` has a `copilot` row for each.
+  `uv run --no-project python <se>/scripts/se_doctor.py` has a `copilot` row for each.
 - **Invalid configuration**: an unreadable se.toml, a `copilot` value that is not a table or a
   non-boolean guard setting keeps every guard on and says so.
 - **To cap a session yourself**: `--max-ai-credits <n>` (at least 30) on a `copilot -p` line, or
@@ -320,7 +320,7 @@ the filled file is pasted as the comment on #1172, "Monday: the owner's first Co
    <se>/scripts/setup.sh <repo> --copilot`, then `copilot --agent se` in `<repo>`. Expect
    `copilot install: ...` lines and `se: pinned` from the sync, the greeting, and `se-status`
    naming `<repo>`; the open point otherwise, with its remedy [The door by hand](#the-door-by-hand).
-8. **On anything else**, at any step: `uv run python <se>/scripts/se_doctor.py`, and paste its whole
+8. **On anything else**, at any step: `uv run --no-project python <se>/scripts/se_doctor.py`, and paste its whole
    report with the step's number into SE's session.
 9. **Record the smoke test.** In SE's checkout, `COPILOT_GITHUB_TOKEN=<token> bash
    scripts/copilot_smoke.sh --record`. Expect `copilot smoke: passed: greeting ... and se tool status

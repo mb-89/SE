@@ -79,6 +79,8 @@ pull request carries its field report.
     `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
     which files it and records why it stands alone on it.
   - A retro or an overhaul groups its findings by part before filing.
+  - A new feature is never attached: issues are atomic, and a feature is its own issue
+    ([Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)).
   - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
     each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
     worker instead of a second one.

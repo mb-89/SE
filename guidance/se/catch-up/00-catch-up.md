@@ -13,7 +13,7 @@ each role's own rules by its agent definition: [SE](../../../src/agents/se.md),
 project's commands and hot files by the project's `AGENTS.md`.
 
 Its parts are guidance notes beside this one, printed in this order by
-`uv run python <se>/scripts/se_guidance.py collect --tags se,catch-up`:
+`uv run --no-project python <se>/scripts/se_guidance.py collect --tags se,catch-up`:
 
 - [Hard rules](01-hard-rules.md)
 - [Procedure](02-procedure.md)

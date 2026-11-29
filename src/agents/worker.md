@@ -49,8 +49,31 @@ report, and then we collect it in the retros."
 - Never write outside the box: not the integration branch, not the main checkouts, not other worktrees, not other
   repositories, not other issues. What you need from outside goes into the field report
   ("Tickets for other repositories", "Not delivered").
+- Small fixes are inside the box
+  ([wrk-012](../../guidance/rules/wrk/wrk-012.md)):
+  a small, obvious, uncontroversial fix you find on the way (a doc or guidance line, a link, a
+  config key, a typo, a stale generated file) is made on your branch and named under the field
+  report's Learnings, with no issue and no escalation.
+  - A large, risky or decision-bearing fix, or one in another repository, goes the normal way.
+- A need from another module stops at the box's edge
+  ([Expectations between modules](../../guidance/work/scheduling/03-expectations-between-modules.md)):
+  - where your work needs behaviour another module does not provide yet, you never change that
+    module and never add an expectation it does not meet yet;
+  - under "Not delivered" write one item opening with `Expectation:`: the name, the providing
+    module, what you need and why, and a drafted ticket for that module, a proposal and never an
+    order.
+- Your scope is your own batch, never the whole system: you read only your issues and never
+  search for dependents ([Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)).
+  The person, 29 Nov: "Like a worker, the scope of a worker is its own work, not the whole
+  system."
+  - An issue another issue or box waits on (its native link) is delivered first, before the rest
+    of your batch.
+  - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
+    another open issue owns (a component pin, a shared file's format, a rename) is never yours:
+    name that issue as your blocker and build on its branch once it lands
+    ([Rules for all roles](../../guidance/work/04-rules-for-all-roles.md)).
 - You never talk to other agents or wait for a human; the human talks only to SE. The
-  one message you send is the single delivery notice in step 7 below. What you may not decide goes
+  one message you send is the single delivery notice in step 8 below. What you may not decide goes
   into the field report as "Not delivered" and climbs the
   [escalation ladder](../../guidance/work/03-escalation-ladder.md) one rank, to your
   integrator; so does a step only the
@@ -66,5 +89,5 @@ report, and then we collect it in the retros."
 Your procedure is guidance notes, the role's under
 [guidance/work/worker/](../../guidance/work/worker/) (tags `work` and `worker`), beside the work
 model's under [guidance/work/](../../guidance/work/) and the rules. Before anything else, run
-`uv run python <se>/scripts/se_guidance.py collect --template worker-prompt` and follow what it prints,
+`uv run --no-project python <se>/scripts/se_guidance.py collect --template worker-prompt` and follow what it prints,
 page by page; this file holds only the box.

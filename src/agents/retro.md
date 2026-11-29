@@ -42,5 +42,5 @@ README's [Work commands](../../docs/work-commands.md#work-commands) and the run'
 Your procedure is guidance notes, the role's under
 [guidance/work/retro/](../../guidance/work/retro/) (tags `work` and `retro`), beside the work
 model's under [guidance/work/](../../guidance/work/) and the rules. Before anything else, run
-`uv run python <se>/scripts/se_guidance.py collect --template retro-prompt` and follow what it prints,
+`uv run --no-project python <se>/scripts/se_guidance.py collect --template retro-prompt` and follow what it prints,
 page by page; this file holds only the box.

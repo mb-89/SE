@@ -20,7 +20,7 @@ description: 'worker: Environment.'
 - Windows PowerShell 5.1 redirection `>` writes UTF-16. Create files as UTF-8 without a BOM with
   `[IO.File]::WriteAllText(<absolute path>, <text>, UTF8 without BOM)` or `Out-File -Encoding utf8`.
 - kern's and Go's rules for tests and delivery are guidance notes, named at their steps below;
-  `uv run python <se>/scripts/se_guidance.py collect --template field-report` prints them all.
+  `uv run --no-project python <se>/scripts/se_guidance.py collect --template field-report` prints them all.
 - Load the test environment the project's `AGENTS.md` names, if any, in every shell that tests.
 - A missing tool is installed with the setup command the project's `AGENTS.md` names.
 - Where the host refuses the local ticket queue (`work_tickets.py init`, `create`, `move`,

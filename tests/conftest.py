@@ -199,7 +199,7 @@ def local_machine() -> Iterator[None]:
 # Real git behind the door (scripts/git_door.py) only for the test files named here, with their
 # reason; every other test's git is refused unless it installs the fake (`fake_git_door`), so "only
 # the door's contract suite touches real git" is enforced, not counted. A git subprocess that does
-# not pass the door is scripts/hygiene.py's git-door check's to find. The list may only shrink.
+# not pass the door is `se hygiene`'s git-door check's to find. The list may only shrink.
 REAL_GIT: dict[str, str] = {
     "tests/test_git_door.py": "the door's contract, held against real git",
 }

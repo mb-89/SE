@@ -464,10 +464,10 @@ The agent asks each fill for its instructions first, then fills it with its fiel
 repository's root with `<se>` SE's checkout; `--root .` resolves the names there first:
 
 ```sh
-uv run python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material
-uv run python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material \
+uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material
+uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material \
   --fields-json '{"product": "...", "warnings": "...", "languages": "Not in input"}'
-uv run python <se>/scripts/templates.py fill test-plan --root . --out documents/test-plan-pump.md \
+uv run --no-project python <se>/scripts/templates.py fill test-plan --root . --out documents/test-plan-pump.md \
   --input material --fields-json '{"scope": "...", "cases": "..."}'
 ```
 
@@ -475,7 +475,7 @@ The material names no language, so that section holds `Not in input`. The check 
 documents and names the gap, which the agent reports to the person:
 
 ```sh
-uv run python <se>/scripts/templates.py documents --root . --path documents --input material
+uv run --no-project python <se>/scripts/templates.py documents --root . --path documents --input material
 ```
 
 ```text

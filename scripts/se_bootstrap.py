@@ -727,8 +727,9 @@ class Start:
         if not self.hook or self.compact or not self.manifest.is_file():
             return
         if self.script("work_tickets.py", "identity", "--worktree", str(self.project)) != 0:
-            self.say(f"setting the commit identity of {self.project.as_posix()} failed; run: uv run python "
-                     f"{self.se_root.as_posix()}/scripts/work_tickets.py identity --worktree {self.project.as_posix()}")
+            self.say(f"setting the commit identity of {self.project.as_posix()} failed; run: "
+                     + se_script.command_line(f"{self.se_root.as_posix()}/scripts/work_tickets.py", "identity",
+                                              "--worktree", self.project.as_posix()))
 
     def file_gate(self) -> None:
         """The file gate's line (docs/templating.md "Templates"): where a template claims a path, the line

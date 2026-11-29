@@ -10,7 +10,7 @@ builds standalone HTML and reads answers; its `--help` owns what each subcommand
 Never start a server or serve a deck.
 
 A deck may also carry record chapters, notes without a bless request and without a `pugh` fence, such as
-what was decided without the person and their [tasks](07-tasks-for-the-person.md), beside at least one decision.
+what was decided without the person and their [tasks](08-tasks-for-the-person.md), beside at least one decision.
 Every chapter with a bless request is a decision note: `deck.py build` refuses one without the note's
 sections and its `pugh` fence, so no deck brings the person a decision in prose.
 
@@ -20,7 +20,7 @@ page with a table of answers, which makes the person answer everything at once. 
 make sense only together, such as an option and the setting it needs, stay one note.
 
 1. Write the decision notes and their manifest into a scratch directory `<notes>`, then run
-   `uv run python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
+   `uv run --no-project python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
    - `<host>` selects the deck adapter: `claude-app`, `claude-code` or `copilot`
      (`local` for any other).
    - Its chapters and their versions are in `<deck>.document.json` beside it, the obs Document it
@@ -45,8 +45,8 @@ make sense only together, such as an option and the setting it needs, stay one n
        No server or listening process is needed.
      - If the person provides a saved `answers.json`, read that file on your next turn. Do not
        claim a local Send submits or saves answers unless that mechanism has been verified.
-3. Run `uv run python <se>/scripts/deck.py answers <answers.json>` and act on what it prints; add
-   `--record <notes> --destination <record>.html` for [the record](09-the-record.md).
+3. Run `uv run --no-project python <se>/scripts/deck.py answers <answers.json>` and act on what it prints; add
+   `--record <notes> --destination <record>.html` for [the record](10-the-record.md).
    - Any verdict may carry a comment, Bless included: act on the comment too.
    - A decision that reads `comment` has the person's comment and no verdict: it is still open, so
      answer the comment and ask again.

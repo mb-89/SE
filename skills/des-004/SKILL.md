@@ -17,10 +17,10 @@ door, and a run reads its inputs once, computes, then writes its outputs.
   times; one call per item where one batched read would do.
 - **Implementations:**
   - se: git only through [`<se>/scripts/git_door.py`](../../scripts/git_door.py), which
-    [`<se>/scripts/hygiene.py`](../../scripts/hygiene.py) checks in CI's `check` job, with no
+    `se hygiene` (`<se>/components/checks`) checks in CI's `check` job, with no
     other git subprocess allowed.
     - Every door declares its block list in `<se>/scripts/doors/`, and
-      [`<se>/scripts/door_report.py`](../../scripts/door_report.py) refuses each reach
+      `se doors` (`<se>/components/checks/doors.go`) refuses each reach
       outside one at its door's level in the `check` job and the commit hook.
     - A door is at `warn` from the day it is declared while its reaches move, then at `error`;
       there is no baseline.

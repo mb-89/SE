@@ -17,6 +17,5 @@ description: 'No tracked file of SE names where SE lives; how SE derives its own
     `home/testdata/origins.json`, from kern's clone at its pin (`.se/modules/kern`).
   - Go module paths name no host (`kern`, `se/components`), and a `release.toml` names its
     download as a path under the home (`releases/download/<tag>`).
-- `uv run python <se>/scripts/hygiene.py` enforces it (its check `neutral-home`, tested in
-  `tests/test_repository.py`): a tracked line that names origin's owner fails, naming file and
-  line; its `HOME_ALLOWED` is empty.
+- `se hygiene` enforces it (its check `neutral-home`, tested in `components/checks`): a tracked
+  line that names origin's owner fails, naming file and line; its `HomeAllowed` is empty.

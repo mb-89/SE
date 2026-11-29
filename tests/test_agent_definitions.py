@@ -451,9 +451,9 @@ def neutrality_problems(name: str, text: str) -> list[str]:
     return problems
 
 
-# The public check's own lists name the patterns it refuses (a profile path among them), as
-# AGENTS.md did before them: they are its rule, not a process file.
-PROCESS_FILES = [*(path for path in MARKDOWN if path != GUIDANCE / "project" / "public-check-lists.md"),
+# SE's own repository guidance, what its AGENTS.md held, names SE's own commands and the patterns
+# its public check refuses (a profile path among them), as AGENTS.md did: no process file.
+PROCESS_FILES = [*(path for path in MARKDOWN if path.parent != GUIDANCE / "project"),
                  ROOT / "scripts" / "work_tickets.py",
                  *sorted((ROOT / "tests").glob("test_work_ticket*.py")), Path(__file__).resolve()]
 
@@ -648,7 +648,13 @@ def commands_that_need_no_gh() -> set[str]:
     needs_gh: set[str] = set()
     for words, command in module.leaf_commands():
         commands.add(words[0])
-        if command.handler.__name__ in reaches_gh:
+        handler = functions.get(command.handler.__name__)
+        # A route to `se issues` (components/delegation) reaches GitHub in Go, but comments-read (and
+        # body-read with --body-file, which the work model names as such); the filing gate's step
+        # `due` reads it through retro.py's door.
+        routed = handler is not None and "issues_command" in called(handler)
+        if command.handler.__name__ in reaches_gh or words[0] == "filing-gate" or (
+                routed and words[0] != "comments-read"):
             needs_gh.add(words[0])
     return commands - needs_gh
 
@@ -929,7 +935,7 @@ def test_the_worker_names_slow_new_tests_without_timing_the_suite():
 
 
 def test_the_worker_delivery_measures_not_slower_with_one_command():
-    delivery = normalized(AGENTS / "worker.md").split("5. **Deliver", 1)[1].split("\n6. ", 1)[0]
+    delivery = normalized(AGENTS / "worker.md").split("6. **Deliver", 1)[1].split("\n7. ", 1)[0]
     assert ('Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration '
             'branch>` and quote its verdict line in the evidence table.') in delivery
     assert "interleav" not in delivery
@@ -998,14 +1004,14 @@ def test_the_outside_issue_routine_is_stated_once_in_the_se_agent():
     se = AGENTS / "se.md"
     owners = [path for path in PROSE if "<!-- se:handled -->" in path.read_text(encoding="utf-8")]
     # the routine, and the work model's definition of the mark
-    assert owners == [GUIDANCE / "se" / "04-outside-issues.md",
+    assert owners == [GUIDANCE / "se" / "05-outside-issues.md",
                       WORK_MODEL / "other-repositories" / "01-outside-issues.md"]
     routine = normalized(se).split("## Outside issues", 1)[1]
     assert "intake --outside" in routine and "decision note in the deck" in routine
     assert "never as an issue" in routine
     outside = normalized(WORK_MODEL / "other-repositories")
     outside = outside.split("## Outside issues", 1)[1].split("## ", 1)[0]
-    assert "(guidance/se/04-outside-issues.md)" in outside and "Something contradicted" not in outside
+    assert "(guidance/se/05-outside-issues.md)" in outside and "Something contradicted" not in outside
     assert sum("Something contradicted" in " ".join(path.read_text(encoding="utf-8").split())
                for path in PROSE) == 1
 
@@ -1104,7 +1110,7 @@ def test_se_lists_and_interrupts_the_live_sessions_on_a_pause_and_says_how_to_re
     turn_start = se[se.index("**Turn-start check**"):se.index("**Work issues**")]
     # One call reads the pause state with the rest; a pause is acted on before anything it lists.
     assert "run `work_tickets.py turn-start --worktree <main checkout>`, one call" in turn_start
-    assert turn_start.index("While it says `Paused: yes` (exit code 1), do as [Pause](guidance/se/03-pause.md) says") < \
+    assert turn_start.index("While it says `Paused: yes` (exit code 1), do as [Pause](guidance/se/04-pause.md) says") < \
         turn_start.index("Stale claims")
 
 
@@ -1465,3 +1471,53 @@ def test_every_agent_ends_its_turn_with_what_the_person_is_needed_for(agent):
     assert ("[Every turn ends with what the person is needed for]"
             "(guidance/work/04-rules-for-all-roles.md)") in text
     assert "`Nothing from you right now.`" in text
+
+
+BUILT_AGENTS = ROOT / "agents"
+BUILT_MODEL = ROOT / "skills" / "work-model"
+
+
+def test_the_built_plugin_carries_the_expectation_rules_for_worker_integrator_and_work_model():
+    """#1656 requirements 1 to 3, in the plugin the build writes: the work model's four rules, the
+    worker stopping at its box, the integrator escalating without deciding."""
+    model = normalized(WORK_MODEL / "scheduling")
+    section = model.split("## Expectations between modules", 1)[1]
+    for rule in ("**Planned:**", "**Gated:**", "**Found mid-work:**", "**Counted:**"):
+        assert rule in section
+    assert "(guidance/work/scheduling/03-expectations-between-modules.md)" in model_text()
+    worker = normalized(AGENTS / "worker.md")
+    assert "never add an expectation it does not meet yet" in worker
+    assert 'under "Not delivered" write one item opening with `Expectation:`' in worker
+    integrator = normalized(AGENTS / "integrator.md")
+    assert "A need from another module is escalated to SE, never decided by you" in integrator
+
+
+def test_the_worker_learns_from_its_run_before_delivering_and_may_fix_small_things():
+    """#1862 requirement 4: the learnings step comes before delivery, and the box allows small fixes."""
+    worker = normalized(AGENTS / "worker.md")
+    assert worker.index("5. **Learn from the run**") < worker.index("6. **Deliver**")
+    assert "Small fixes are inside the box" in worker.split("## Environment", 1)[0]
+    for role in ("worker", "integrator", "se"):
+        text = normalized(AGENTS / f"{role}.md")
+        assert "(guidance/rules/wrk/wrk-012.md)" in text
+        assert "(guidance/rules/wrk/wrk-013.md)" in text
+
+
+def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words():
+    """#1656's riders: quality before speed, fix before retry, what another issue owns, and
+    unblock others first with the split of scope; nothing names the withdrawn mechanisms."""
+    model = normalized(WORK_MODEL)
+    rules = model.split("## Rules for all roles", 1)[1].split("\n## ", 1)[0]
+    for rule in ("**Quality before speed**", "I'm more interested in quality than in speed",
+                 "**Analyze, fix, then retry**", "we always analyze, fix, and then retry",
+                 "a second identical failure stops the work", "**What another issue owns**",
+                 "**Unblock others first**"):
+        assert rule in rules, rule
+    unblock = normalized(WORK_MODEL / "scheduling").split(
+        "## Unblock others first", 1)[1]
+    assert "the scope of a worker is its own work, not the whole system" in unblock
+    assert "make sure you are not blocking anybody else" in unblock
+    for role in ("worker", "se"):
+        assert "(guidance/work/scheduling/04-unblock-others-first.md)" in normalized(AGENTS / f"{role}.md")
+    withdrawn = re.compile(r"Needed by|--part-of|`Part of|First, for #")
+    assert [path.relative_to(ROOT).as_posix() for path in PROSE if withdrawn.search(normalized(path))] == []
