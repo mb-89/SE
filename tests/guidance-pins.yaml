@@ -179,6 +179,7 @@ software-go-library:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+  - ports-run-end-to-end-first
 software-python-library:
   - discover-cheap-load-late
   - guidance-comes-first
