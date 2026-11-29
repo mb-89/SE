@@ -100,7 +100,7 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    says, step 2: locally, link the standalone HTML by its absolute filesystem path, never serve
    it. End your turn without waiting or polling. Their answers come back later in chat, in the
    Claude App artifact, or in a saved answers file the person provides.
-6. **Record outcomes.** Run `deck.py answers <answers.json>` for findings that need their
+6. **Record outcomes.** Run `se render deck answers --se <se> <answers.json>` for findings that need their
    decision; clear fixes are records, not approval requests. Record each answer in the finding
    and the decisions in the draft's last step; a finding the person declines leaves the block. A finding
    still open (a comment, no verdict) is answered and asked again in a new deck.
