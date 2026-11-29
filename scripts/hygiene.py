@@ -407,7 +407,7 @@ def door_findings(root: Path) -> list[str]:
 def code_findings(root: Path) -> list[str]:
     """What the code check refuses in `root` (overhaul.py `checked`); its warnings are printed."""
     try:
-        lines, refused = overhaul.checked(root)
+        lines, refused = overhaul.code_check(root)
     except (OSError, ValueError, SyntaxError) as error:
         raise HygieneError(f"code: {error}") from error
     for line in lines:
