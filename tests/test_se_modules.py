@@ -694,6 +694,14 @@ def test_a_range_declared_as_pyproject_declares_one_resolves_the_newest_release_
     assert locked(world)["lib"] == ("1.3.0", tags["v1.3.0"])
 
 
+def test_a_frozen_sync_is_a_deprecated_plain_sync(released, capsys):
+    """`--frozen` stays one release as a deprecated no-op (docs/modules.md "SE's own surface")."""
+    code, out = run(released, capsys, "sync", "--frozen")
+    assert code == 0, out
+    assert locked(released)["lib"] == ("1.10.1", released.tags["v1.10.1"])
+    assert "Deprecated" in se_modules.build_parser()._subparsers._group_actions[0].choices["sync"].format_help()
+
+
 @pytest.mark.parametrize("text, bounds", [(">=1.2,<2", ((1, 2, 0), (2, 0, 0))),
                                           (">=0.6.1, <0.7", ((0, 6, 1), (0, 7, 0)))])
 def test_pyproject_bounds_admit_from_the_lower_up_to_the_upper(text, bounds):

@@ -604,7 +604,8 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** `se.lock` and `uv.lock` are ignored local caches that every suite run resolves again
   ([docs/modules.md "The lock"](modules.md#the-lock)): the commit hook refuses a commit whose tree
-  holds either, `se_modules.py sync --frozen` is gone and `sync --fresh` takes its place, and
+  holds either, `se_modules.py sync --frozen` is a deprecated no-op until the next major and
+  `sync --fresh` takes its place, and
   `kern-at-pin` checks kern out at the tag the `go.mod` requires.
   - Third-party Python releases resolve once they are 7 days old (`[tool.uv] exclude-newer`).
   - The suite's verdict is keyed by the resolved versions beside the tree hash.

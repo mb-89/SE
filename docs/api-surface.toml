@@ -255,6 +255,7 @@
 "se_modules.py" = [
     "--all",
     "--fresh",
+    "--frozen (deprecated)",
     "--json",
     "--local",
     "--project",

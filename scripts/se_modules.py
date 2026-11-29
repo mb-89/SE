@@ -1706,6 +1706,8 @@ def build_parser() -> argparse.ArgumentParser:
     sync = commands.add_parser("sync", help="find the components and theirs by name, place each at its pin, "
                                "or use their local paths")
     sync.add_argument("names", nargs="*", help="components of the root's list; default: all")
+    sync.add_argument("--frozen", action="store_true", help="Deprecated: a no-op until the next major, as no "
+                      f"repository commits {LOCK} (docs/modules.md \"The lock\"); use --fresh")
     sync.add_argument("--fresh", action="store_true", help=f"resolve every range at the newest release it "
                       f"admits, whatever the local cache {LOCK} records, and cache that: every suite run "
                       "and CI (docs/modules.md \"The lock\")")
