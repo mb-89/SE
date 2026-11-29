@@ -161,6 +161,9 @@ func (r *startGits) Run(_ context.Context, c git.Command) (string, error) {
 	}
 	r.taken[found] = true
 	run := r.runs[found]
+	if len(c.Args) >= 5 && c.Args[0] == "worktree" && c.Args[1] == "add" && run.Code == 0 {
+		_ = os.MkdirAll(c.Args[4], 0o755) // what git leaves on disk: the new worktree's folder
+	}
 	if run.Code != 0 {
 		return r.fill(run.Stdout), &git.Error{Command: c, Code: run.Code, Stderr: r.fill(run.Stderr), Err: errors.New("exit status")}
 	}
@@ -315,12 +318,17 @@ func replayStarts(t *testing.T, scenario, se string) {
 				}
 			}
 			sort.Strings(differ)
+			if len(differ) == 0 {
+				t.Fatalf("step %d %q: answers differ:\n%#v\nPython answered\n%#v", n, step.Argv, got, want)
+			}
 			for _, key := range differ {
 				if files, ok := want[key].(map[string]string); ok {
 					gotFiles := got[key].(map[string]string)
 					for name := range union(files, gotFiles) {
-						if files[name] != gotFiles[name] {
-							t.Errorf("step %d %q: file %s is\n%q\nPython wrote\n%q", n, step.Argv, name, gotFiles[name], files[name])
+						mine, wrote := gotFiles[name]
+						theirs, python := files[name]
+						if mine != theirs || wrote != python {
+							t.Errorf("step %d %q: file %s is (%v)\n%q\nPython wrote (%v)\n%q", n, step.Argv, name, wrote, mine, python, theirs)
 						}
 					}
 					continue
@@ -330,7 +338,7 @@ func replayStarts(t *testing.T, scenario, se string) {
 			t.FailNow()
 		}
 		if t.Failed() {
-			t.FailNow()
+			t.Fatalf("step %d %q failed", n, step.Argv)
 		}
 	}
 }

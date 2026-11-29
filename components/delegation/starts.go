@@ -146,13 +146,22 @@ func (r ran) detail() string {
 	return "exit code " + itoa(r.code)
 }
 
+// ownGitEnvironment removes the variables that point git at another repository, so git reads the
+// one its folder names (work_tickets.py own_git_environment).
+var ownGitEnvironment = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"}
+
 // git runs one git command in dir through kern's git door, announcing those that read a remote.
 func (env Env) git(ctx context.Context, dir string, args ...string) ran {
+	return env.gitIn(ctx, dir, nil, args...)
+}
+
+// gitIn is git with variables laid over the environment, each NAME=value, a bare NAME removed.
+func (env Env) gitIn(ctx context.Context, dir string, vars []string, args ...string) ran {
 	switch args[0] {
 	case "fetch", "ls-remote", "pull":
 		env.reading("the remote", append([]string{"git"}, args...))
 	}
-	out, err := git.Run(ctx, dir, args...)
+	out, err := git.RunEnv(ctx, dir, vars, args...)
 	if err == nil {
 		return ran{out: out}
 	}
