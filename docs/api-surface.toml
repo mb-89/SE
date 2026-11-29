@@ -159,6 +159,8 @@
 ]
 "references.py" = [
     "--root",
+    "check",
+    "sections",
 ]
 "research_report.py" = [
     "--destination",
