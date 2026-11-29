@@ -39,7 +39,7 @@ help = "record a finding's issue, declined or merged outcome on its retro or ove
 class = "batch"
 
 [commands."retro.py due"]
-usage = "retro.py due [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO]"
+usage = "retro.py due [--json] [--file] [--answers DIR] [--worktree WORKTREE] [--repo REPO]"
 summary = "say whether a retro or an overhaul is due or open"
 group = "Retro"
 help = "say whether a retro or an overhaul is due or open"

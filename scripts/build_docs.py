@@ -17,10 +17,13 @@ import subprocess
 import tempfile
 import time
 import sys
+import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import process_door
 import rule_book
+import se_modules
 import shell_door
 import se_script
 
@@ -46,11 +49,12 @@ def obs_dir() -> Path:
     """Bring the obs module to its pin in se.toml and return the directory it is used from."""
     if os.environ.get(OBS_VARIABLE):
         return Path(os.environ[OBS_VARIABLE])
-    for command in ("sync", "path"):
-        result = process_door.run([sys.executable, str(MODULES), command, "obs"], cwd=ROOT,
+    # obs and its adapter with its own components, each at its pin and lock (locked_components).
+    for command in (["sync", "obs", ADAPTER], ["path", "obs"]):
+        result = process_door.run([sys.executable, str(MODULES), *command], cwd=ROOT,
                                 capture_output=True, text=True)
         if result.returncode:
-            print(f"se_modules.py {command} obs failed:\n{result.stderr}{result.stdout}", file=sys.stderr)
+            print(f"se_modules.py {' '.join(command)} failed:\n{result.stderr}{result.stdout}", file=sys.stderr)
             sys.exit(2)
     return Path(result.stdout.strip().splitlines()[-1])
 
@@ -148,16 +152,52 @@ ADAPTER_REMEDY = f"obs-components install {ADAPTER}"
 ADAPTER_INSTALL = tuple(ADAPTER_REMEDY.split())
 
 
+def locked_components(lock: dict[str, tuple[str, str]], manifest: Callable[[str], str | None],
+                      name: str = ADAPTER) -> list[tuple[str, str]]:
+    """``name`` and the components it requires, its se.toml's ``[components]`` but the optional ones and
+    theirs in turn, each at the version se.lock locks, requirements first: the set an install takes,
+    so a build never runs on a release SE's lock has not taken (docs/modules.md "Lock-only installs").
+    ``manifest`` answers a component's se.toml text, None where it has none. Raises ``ValueError``
+    naming the component se.lock locks no release of."""
+    order: list[tuple[str, str]] = []
+
+    def visit(component: str, chain: tuple[str, ...]) -> None:
+        if component in (seen for seen, _ in order) or component in chain:
+            return
+        text = manifest(component)
+        table = tomllib.loads(text).get("components", {}) if text else {}
+        for required, entry in table.items():
+            if not (isinstance(entry, dict) and entry.get("optional") is True):
+                visit(required.lower(), (*chain, component))
+        if component not in lock:
+            raise ValueError(f"se.lock locks no release of {' -> '.join((*chain, component))}: run "
+                             f"se_modules.py sync and commit se.lock")
+        order.append((component, lock[component][0]))
+
+    visit(name, ())
+    return order
+
+
+def lock_set() -> list[tuple[str, str]]:
+    """``locked_components`` of SE's own lock and clones (``.se/modules/<name>/se.toml``)."""
+    def manifest(name: str) -> str | None:
+        path = ROOT / ".se" / "modules" / name / "se.toml"
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
+    return locked_components(se_modules.read_lock(ROOT), manifest)
+
+
 def installed_adapter(obs: Path) -> tuple[dict | None, str]:
     """``ADAPTER`` as obs finds it among the machine's installed components: its manifest with the
-    folder its commands run from (``folder``) and the components it requires that are not installed
-    (``missing``, such as its default style), and ""; or None and obs's refusal, which names
-    ``ADAPTER_REMEDY``."""
+    folder its commands run from (``folder``), the components it requires that are not installed
+    (``missing``, such as its default style) and the version of each installed component
+    (``versions``), and ""; or None and obs's refusal, which names ``ADAPTER_REMEDY``."""
     code = ("import json; from obs.adapter import adapter_location, load_adapter; "
             "from obs.components import installed, requirements; "
             f"folder = adapter_location({ADAPTER!r}).folder; "
             f"print(json.dumps({{**load_adapter({ADAPTER!r}), 'folder': str(folder), "
-            f"'missing': sorted(set(requirements(folder, {ADAPTER!r})) - set(installed()))}}))")
+            f"'missing': sorted(set(requirements(folder, {ADAPTER!r})) - set(installed())), "
+            "'versions': {name: entry.get('version', '') for name, entry in installed().items()}}))")
     result = process_door.run(["uv", "run", "--quiet", "--project", str(obs), "python", "-c", code],
                             cwd=ROOT, capture_output=True, text=True, env=child_environment())
     said = result.stdout.strip().splitlines()
@@ -175,13 +215,29 @@ REFUSED = re.compile(r"\bHTTP (403|429)\b")
 sleep = time.sleep
 
 
-def install_adapter(obs: Path) -> tuple[int, str]:
-    """Run ``ADAPTER_REMEDY`` from ``obs``, which installs ``ADAPTER`` with the components it requires
-    (obs 10.3.2 or later): its exit code and the last line it said. Where obs warned that github.com
-    refused it (HTTP 403 or 429, a rate limit), the install is tried again after each of
-    ``INSTALL_WAITS``; a lasting refusal's last line names that HTTP answer."""
+def install_adapter(obs: Path, components: list[tuple[str, str]] | None = None) -> tuple[int, str]:
+    """Install ``components`` from ``obs`` in their order, each at its version
+    (``obs-components install <name> <version>``), default ``lock_set``: ``ADAPTER`` with the
+    components it requires at the versions se.lock locks. Its exit code and the last line obs said,
+    stopping at the first install that fails; a se.lock that locks one of them not is exit code 1."""
+    try:
+        components = lock_set() if components is None else components
+    except ValueError as error:
+        return 1, str(error)
+    code, last = 0, "nothing to install"
+    for name, version in components:
+        code, last = install_one(obs, ["obs-components", "install", name, version])
+        if code:
+            break
+    return code, last
+
+
+def install_one(obs: Path, command: list[str]) -> tuple[int, str]:
+    """Run one obs-components ``command`` from ``obs``: its exit code and the last line it said. Where
+    obs warned that github.com refused it (HTTP 403 or 429, a rate limit), it is tried again after
+    each of ``INSTALL_WAITS``; a lasting refusal's last line names that HTTP answer."""
     for attempt, wait in enumerate((*INSTALL_WAITS, None), start=1):
-        result = process_door.run(["uv", "run", "--quiet", "--project", str(obs), *ADAPTER_INSTALL], cwd=ROOT,
+        result = process_door.run(["uv", "run", "--quiet", "--project", str(obs), *command], cwd=ROOT,
                                   capture_output=True, text=True, env=child_environment())
         said = (result.stdout + result.stderr).strip().splitlines()
         last = said[-1] if said else f"exit code {result.returncode}"
@@ -192,7 +248,7 @@ def install_adapter(obs: Path) -> tuple[int, str]:
             last = f"{last}; github.com refused it: {refused[-1]}"
         if wait is None:
             return result.returncode, last
-        print(f"build_docs: `{ADAPTER_REMEDY}` failed, github.com refused it ({refused[-1]}); trying again "
+        print(f"build_docs: `{' '.join(command)}` failed, github.com refused it ({refused[-1]}); trying again "
               f"in {wait} s (attempt {attempt + 1} of {len(INSTALL_WAITS) + 1})", file=sys.stderr)
         sleep(wait)
     raise AssertionError("unreachable: the last attempt returns")
@@ -209,14 +265,21 @@ def ready_adapter(obs: Path) -> tuple[dict | None, str]:
     if obs in _READY:
         return _READY[obs], ""
     adapter, refusal = installed_adapter(obs)
-    if adapter is None or adapter.get("missing"):
-        _, said = install_adapter(obs)
+    try:
+        locked = lock_set()
+    except ValueError as error:
+        return None, str(error)
+    if adapter is None or adapter.get("missing") or off_lock(adapter, locked):
+        _, said = install_adapter(obs, locked)
         before = adapter
         adapter, refusal = installed_adapter(obs)
         if adapter is None:
             return None, (f"obs finds no adapter component {ADAPTER} ({refusal}), and `{ADAPTER_REMEDY}` "
                           f"from {obs} installed none ({said}). "
                           "Install it there, where obs's remotes reach a repository that offers it")
+        if moved := off_lock(adapter, locked):
+            return None, (f"obs finds {', '.join(moved)} after `obs-components install` of the versions se.lock "
+                          f"locks from {obs} ({said}). Run it there, where obs's remotes reach those releases")
         if adapter.get("missing"):
             missing = adapter["missing"]
             commands = ", ".join(f"`obs-components install {name}`" for name in missing)
@@ -225,11 +288,21 @@ def ready_adapter(obs: Path) -> tuple[dict | None, str]:
                           "where obs's remotes reach a repository that offers it")
         if before is None:
             print(f"build_docs: installed obs's adapter component {ADAPTER} at {adapter['folder']}", file=sys.stderr)
+        elif moved := off_lock(before, locked):
+            print(f"build_docs: installed the versions se.lock locks in place of {', '.join(moved)}", file=sys.stderr)
         else:
             print(f"build_docs: installed the components {ADAPTER} requires, {', '.join(before['missing'])}",
                   file=sys.stderr)
     _READY[obs] = adapter
     return adapter, ""
+
+
+def off_lock(adapter: dict, locked: list[tuple[str, str]]) -> list[str]:
+    """Each locked component the machine holds at another version than se.lock's, as
+    ``<name> <installed> (locked <version>)``; one not installed is ``missing``'s."""
+    versions = adapter.get("versions", {})
+    return [f"{name} {versions[name]} (locked {version})" for name, version in locked
+            if name in versions and versions[name] != version]
 
 
 def install_html(obs: Path) -> int:

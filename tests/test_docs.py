@@ -482,7 +482,7 @@ def fake_components(monkeypatch, listing: list[str], installs: list[str]) -> lis
         return {"name": "obs-html", "serve": ["serve"], "folder": "/components/obs-html",
                 "missing": [name for name in (STYLE,) if name not in listing]}, ""
 
-    def install(folder):
+    def install(folder, components=None):
         calls.append("install")
         listing.extend(name for name in installs if name not in listing)
         return (0, f"installed {', '.join(installs)}") if installs else (1, "no release offers obs-html")
@@ -538,6 +538,53 @@ def test_a_missing_default_style_fails_naming_its_install_before_any_build(obs, 
     assert calls == ["read", "install", "read", "read", "install", "read"]  # no build ran
 
 
+LOCKED = [(STYLE, "1.0.0"), ("obs-html", "0.6.1")]
+MANIFESTS = {"obs-html": f'[components.{STYLE}]\nversion = "^1.0"\n[components.extra]\noptional = true\n',
+             STYLE: None}
+LOCK = {"obs-html": ("0.6.1", "a" * 40), STYLE: ("1.0.0", "b" * 40), "kern": ("3.0.0", "c" * 40)}
+
+
+def test_the_locked_set_is_the_adapter_and_its_required_components_requirements_first():
+    assert build_docs.locked_components(LOCK, MANIFESTS.get) == LOCKED
+    with pytest.raises(ValueError, match=f"se.lock locks no release of obs-html -> {STYLE}: run se_modules.py sync"):
+        build_docs.locked_components({"obs-html": LOCK["obs-html"]}, MANIFESTS.get)
+
+
+def test_the_install_takes_each_locked_version_in_order_and_stops_at_the_first_failure(obs, fake_processes):
+    asked: list[list[str]] = []
+    fake_processes.on("uv", lambda call: asked.append(call.words[5:]) or Answer(0, f"installed {call.words[7]}\n"))
+    assert build_docs.install_adapter(obs, LOCKED) == (0, "installed obs-html")
+    assert asked == [["obs-components", "install", STYLE, "1.0.0"], ["obs-components", "install", "obs-html", "0.6.1"]]
+    asked.clear()
+    fake_processes.on("uv", lambda call: asked.append(call.words[5:]) or Answer(1, "", "no release 1.0.0\n"))
+    assert build_docs.install_adapter(obs, LOCKED) == (1, "no release 1.0.0") and len(asked) == 1
+
+
+def test_an_installed_component_at_another_version_than_the_lock_is_replaced(obs, monkeypatch, capsys):
+    versions = {"obs-html": "0.5.0", STYLE: "1.0.0"}
+    installs: list[list[tuple[str, str]]] = []
+
+    def installed(folder):
+        return {"name": "obs-html", "folder": "/components/obs-html", "missing": [], "versions": dict(versions)}, ""
+
+    def install(folder, components):
+        installs.append(components)
+        versions.update(components)
+        return 0, "installed"
+
+    monkeypatch.setattr(build_docs, "_READY", {})
+    monkeypatch.setattr(build_docs, "lock_set", lambda: LOCKED)
+    monkeypatch.setattr(build_docs, "installed_adapter", installed)
+    monkeypatch.setattr(build_docs, "install_adapter", install)
+    assert build_docs.ready_adapter(obs)[1] == "" and installs == [LOCKED]
+    assert "installed the versions se.lock locks in place of obs-html 0.5.0 (locked 0.6.1)" in capsys.readouterr().err
+    monkeypatch.setattr(build_docs, "_READY", {})
+    monkeypatch.setattr(build_docs, "install_adapter", lambda folder, components: (0, "installed"))
+    versions["obs-html"] = "0.5.0"
+    adapter, refusal = build_docs.ready_adapter(obs)
+    assert adapter is None and "obs finds obs-html 0.5.0 (locked 0.6.1) after `obs-components install`" in refusal
+
+
 REFUSAL = ("obs-components: warning: remote origin: host github.com cannot list owner alice: HTTP 403: "
            "API rate limit exceeded; reading its own repository only")
 
@@ -557,12 +604,12 @@ def test_an_install_github_com_refused_is_tried_again_then_names_the_http_answer
     waits: list[float] = []
     monkeypatch.setattr(build_docs, "sleep", waits.append)
     fake_processes.on("uv", uv)
-    assert build_docs.install_adapter(obs) == (0, "installed obs-html 0.6.1 (adapter)")
+    assert build_docs.install_adapter(obs, LOCKED[-1:]) == (0, "installed obs-html 0.6.1 (adapter)")
     assert len(asked) == 2 and waits == [build_docs.INSTALL_WAITS[0]]
     assert "github.com refused it (" in capsys.readouterr().err
     answers[:] = [Answer(1, "", f"{REFUSAL}\nobs-components: install: obs-html: no repository offers this component\n")]
     waits.clear()
-    code, said = build_docs.install_adapter(obs)
+    code, said = build_docs.install_adapter(obs, LOCKED[-1:])
     assert code == 1 and "no repository offers this component; github.com refused it: " in said
     assert "HTTP 403: API rate limit exceeded" in said
     assert waits == list(build_docs.INSTALL_WAITS)

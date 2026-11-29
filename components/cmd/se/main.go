@@ -34,6 +34,7 @@ func main() {
 	cli.Add(startComponentsVerb)
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
+	cli.Add(reviewDueVerb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

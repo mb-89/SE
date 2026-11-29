@@ -1163,35 +1163,10 @@ def is_overhaul(issue) -> bool:
 
 def countdown_on(root: Path) -> bool:
     """Whether the overhaul countdown is on: `[overhaul] due_after` or `days` above 0 (both
-    built in on, retro.py SETTINGS). Only then does an overhaul fall due, and the retro and the
+    built in on, by the review trigger, components/review-due). Only then does an overhaul fall due, and the retro and the
     overhaul list an earlier finding an open issue still takes as too early to score."""
     found = sibling("retro").settings(root, "overhaul")
     return bool(found["due_after"] or found["days"])
-
-
-def overhaul_countdown(closed: list, opened: list, settings: dict[str, int], now: datetime):
-    """The overhaul countdown, a pure function of the runs it is given (retro.py Issues): the
-    retros closed since the newest overhaul started (its creation: the counters reset when it
-    starts), else in the whole history; a retro closed as a duplicate or as not planned does not
-    count. Due at `due_after` retros, or `days` days after that start with a retro closed.
-    components/retro-due counts the same."""
-    retro = sibling("retro")
-    runs = [issue for issue in [*closed, *opened] if is_overhaul(issue)
-            and retro.counted_run(issue) and retro.run_start(issue)]
-    newest = max(runs, key=retro.run_start, default=None)
-    since = retro.run_start(newest) if newest else None
-    moments = [retro.when(issue.closed_at) for issue in closed
-               if retro.is_retro(issue) and retro.when(issue.closed_at)
-               and (since is None or retro.when(issue.closed_at) > since)
-               and retro.counted_run(issue)]
-    start = since or min(moments, default=None)
-    elapsed = (now - start).days if start else 0
-    reason = retro.due_reason("overhaul", len(moments), "retros closed", settings["due_after"],
-                              settings["days"], elapsed)
-    return retro.Countdown("overhaul", newest.created_at or newest.closed_at if newest else None,
-                           newest.number if newest else None, 0, 0, len(moments),
-                           settings["due_after"], settings["days"], elapsed, bool(reason), reason,
-                           sorted(issue.number for issue in opened if is_overhaul(issue)))
 
 
 def door_for(retro, work_tickets, args: argparse.Namespace, root: Path):
@@ -1292,34 +1267,29 @@ class Gathered:
                 "findings": [], "went_well": []}
 
 
-def last_overhaul(issues: list, number: int):
-    """The last closed overhaul among `issues` other than `number`; None where none closed."""
-    when = sibling("retro").when
-    overhauls = [issue for issue in issues if is_overhaul(issue) and issue.number != number
-                 and when(issue.closed_at)]
-    return max(overhauls, key=lambda issue: when(issue.closed_at), default=None)
-
-
 def gather(number: int, door, rules: list, facts: Facts, now: datetime,
-           show, too_early: bool = False) -> Gathered | None:
-    """Overhaul `number`'s draft data, read through `door`, each retro's block from the retro doc
-    its report links, read with `show(sha, path)` (retro.posted_block), earlier findings too early
-    to score set apart with `too_early` (the countdown on, `countdown_on`); None while the door is
-    still missing answers (`door.missing`)."""
+           show, too_early: bool = False, root: Path | None = None) -> Gathered | None:
+    """Overhaul `number`'s draft data, read through `door`: the retros its countdown counted, by
+    the review trigger at its start (retro.previous_run and the overhaul countdown's `counted`),
+    each retro's block from the retro doc its report links, read with `show(sha, path)`
+    (retro.posted_block), earlier findings too early to score set apart with `too_early` (the
+    countdown on, `countdown_on`); None while the door is still missing answers
+    (`door.missing`). `root` is the checkout whose se.toml the trigger reads."""
     retro = sibling("retro")
+    root = root or Path.cwd()
+    opened = [retro.issue_of(item) for item in door.open_issues()]
     if retro.windowed(door):
         # Server-side: the overhauls and retros by their labels, then only the closed issues
-        # updated since the last overhaul closed, as retro.read_window reads a retro's window.
+        # updated since the previous overhaul started, as retro.read_window reads a retro's window.
         def start(runs: list) -> str | None:
-            last = last_overhaul(runs, number)
-            return last.closed_at if last else None
+            last = retro.previous_run("overhaul", runs, number, root, now, door, opened)
+            return (last.created_at or last.closed_at) if last else None
 
         closed = retro.closed_since(door, (OVERHAUL_LABEL, retro.RETRO_LABEL), start)
         if closed is None:
             return None
     else:
         closed = [retro.issue_of(item) for item in door.closed_issues()]
-    opened = [retro.issue_of(item) for item in door.open_issues()]
     if door.missing:
         return None
     for issue in closed:
@@ -1329,11 +1299,14 @@ def gather(number: int, door, rules: list, facts: Facts, now: datetime,
             issue.body = issue.body or read.body
     if door.missing:
         return None
-    last = last_overhaul(closed, number)
-    since = retro.when(last.closed_at) if last else None
-    window = sorted((issue for issue in closed if retro.is_retro(issue)
-                     and retro.when(issue.closed_at)
-                     and (since is None or retro.when(issue.closed_at) > since)),
+    runs = [issue for issue in [*closed, *opened] if retro.run_kind_of(issue)]
+    numbers = {issue.number for issue in runs if issue.created_at or issue.closed_at}
+    countdown = retro.ask_due(retro.due_request(
+        [issue for issue in closed if retro.run_kind_of(issue)],
+        [issue for issue in opened if retro.run_kind_of(issue)], [], "", "", root, now,
+        number if number in numbers else 0))["overhaul"]
+    last = next((issue for issue in runs if issue.number == countdown.since_run), None)
+    window = sorted((issue for issue in closed if issue.number in countdown.counted),
                     key=lambda issue: retro.when(issue.closed_at))
 
     def texts(issue) -> list[str]:
@@ -1352,7 +1325,7 @@ def gather(number: int, door, rules: list, facts: Facts, now: datetime,
                     "findings": scored_findings(previous_block, last.number, closed, opened,
                                                 too_early)}
     return Gathered(
-        number, last.closed_at if last else None, last.number if last else None,
+        number, (last.created_at or last.closed_at) if last else None, last.number if last else None,
         now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         [{"id": rule.id, "name": rule.name, "statement": " ".join(rule.statement),
           "checked_by": checked_by(rule),
@@ -1372,10 +1345,10 @@ def draft(found: Gathered) -> str:
     review = sibling("review")
     lines = [f"# Overhaul draft for #{found.number}", ""]
     if found.since:
-        lines.append(f"Since overhaul #{found.since_overhaul} closed, {found.since}, up to "
+        lines.append(f"Since overhaul #{found.since_overhaul} started, {found.since}, up to "
                      f"{found.until}.")
     else:
-        lines.append(f"The whole history up to {found.until}; no overhaul issue has closed.")
+        lines.append(f"The whole history up to {found.until}; no overhaul has run.")
     kinds = Counter(kind for rule in found.rules for kind in rule["checked_by"])
     lines += ["", f"## The rule book ({len(found.rules)} rules)", "",
               "What checks each rule, from its live implementations: "
@@ -1733,7 +1706,7 @@ def run_read(args: argparse.Namespace) -> int:
     door = door_for(retro, work_tickets, args, root)
     checked(door, args.overhaul, "overhaul.py read")
     found = gather(args.overhaul, door, book_rules(root), find(read(root)),
-                   datetime.now(timezone.utc), retro.git_show(root), countdown_on(root))
+                   datetime.now(timezone.utc), retro.git_show(root), countdown_on(root), root)
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"overhaul.py read {args.overhaul} --answers {directory}"
