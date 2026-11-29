@@ -18,7 +18,7 @@ help = "create a ticket in todo"
 class = "batch"
 
 [commands."work_tickets.py move"]
-usage = "work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE]"
+usage = "work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE]\n                     [--evidence LINE] [--checked N]"
 summary = "move a ticket between states"
 group = "Tickets"
 help = "move a ticket between states; todo goes to held or straight to done"
@@ -26,12 +26,10 @@ class = "batch"
 
 [commands."work_tickets.py status"]
 usage = "work_tickets.py status --worktree WORKTREE [--json] [--integration-target INTEGRATION_TARGET]"
-summary = "report queue status"
+summary = "report queue status, as se queue status answers it (components/queue)"
 group = "Tickets"
-help = "report queue status"
-class = "interactive"
-read-only = true
-mcp = "Reports the local ticket queue of a worker's worktree (--worktree): the tickets todo, held and done. Use it before and after each ticket to see what remains."
+help = "report queue status, as se queue status answers it (components/queue)"
+class = "batch"
 
 [commands."work_tickets.py review-note"]
 usage = "work_tickets.py review-note --worktree WORKTREE --note NOTE --disposition DISPOSITION\n                            [--backlog-ref BACKLOG_REF]"

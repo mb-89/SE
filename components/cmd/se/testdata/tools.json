@@ -197,6 +197,46 @@
       "annotations": {
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "se queue"
+      },
+      "description": "The worker's local ticket queue: its status, and the door on direct writes to the files a command manages. Runs one of its read-only commands, named in `command`, with `args` as its usage shows; it changes nothing. Use it:\n- `queue status`: Reports the local ticket queue of a worker's worktree (--worktree): the tickets todo, held and done. Use it before and after each ticket to see what remains. Usage: `queue status --worktree WORKTREE [--json] [--integration-target REF]`",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "args": {
+            "description": "its arguments after its name, as its usage shows; none by default",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "command": {
+            "description": "the command to run, as the tool's description names it",
+            "enum": [
+              "queue status"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "description": "the page of an answer longer than 45000 bytes, which says how many it has; 1 by default",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "type": "object"
+      },
+      "name": "queue",
+      "title": "se queue"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
         "title": "se status"
@@ -291,46 +331,6 @@
       },
       "name": "templates_write",
       "title": "se templates (writes)"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": true,
-        "readOnlyHint": true,
-        "title": "se tickets"
-      },
-      "description": "The worker's local ticket queue under .se/work: tickets, notes, discovery evidence and the worktree's close. Runs one of its read-only commands, named in `command`, with `args` as its usage shows; it changes nothing. Use it:\n- `work_tickets.py status`: Reports the local ticket queue of a worker's worktree (--worktree): the tickets todo, held and done. Use it before and after each ticket to see what remains. Usage: `work_tickets.py status --worktree WORKTREE [--json] [--integration-target INTEGRATION_TARGET]`",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "args": {
-            "description": "its arguments after its name, as its usage shows; none by default",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "command": {
-            "description": "the command to run, as the tool's description names it",
-            "enum": [
-              "work_tickets.py status"
-            ],
-            "type": "string"
-          },
-          "page": {
-            "description": "the page of an answer longer than 45000 bytes, which says how many it has; 1 by default",
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "command"
-        ],
-        "type": "object"
-      },
-      "name": "tickets",
-      "title": "se tickets"
     }
   ]
 }
