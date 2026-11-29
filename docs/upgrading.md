@@ -195,7 +195,7 @@ Components are found by name under the owners of the checkout's remotes
 ### Only the fill writes a claimed path
 
 - **Change:** `[templates] files` is gone, and the file gate is always on: a path a template
-  claims (`applies.paths`) is written only by `templates.py fill`; a direct write of it is denied,
+  claims (`applies.paths`) is written only by `se templates fill`; a direct write of it is denied,
   naming the fill command.
 - **Steps:** delete the `files = ...` line from `[templates]`; write each claimed file through
   `uv run --no-project python <se>/scripts/templates.py fill <template> --path <file> --root .`; change any
@@ -276,7 +276,7 @@ Components are found by name under the owners of the checkout's remotes
   the line `## The template <name>`. The MCP door's `fill` moved from the tool `templates` to
   `templates_write` (`mcp__plugin_se_se__templates_write`).
 - **Steps:** a project script that reads `se_templates.py draft` as JSON calls
-  `templates.py draft <name> --json` instead; a `.claude/settings*.json` that allows the tool
+  `se templates draft <name> --json` instead; a `.claude/settings*.json` that allows the tool
   `templates` for fills also allows `templates_write`.
 - **Check:** `git grep -nE 'se_templates\.py (draft|fill).*\| *(jq|python)'` and
   `git grep -l 'plugin_se_se__templates\b' -- '.claude/*.json' | xargs -r grep -L templates_write`
@@ -287,7 +287,7 @@ Components are found by name under the owners of the checkout's remotes
 - **Change:** the door's `github_write` (`github issue-create`, `github issue-comment`) takes
   `--filled`, the answer of a template fill, in place of `--template` and `--fields`. SE builds on
   kern 2.1.0, written `require kern v2.1.0+incompatible`, which an SE before 12 cannot read.
-- **Steps:** replace each call with `--template`/`--fields` by `templates.py fill <template>
+- **Steps:** replace each call with `--template`/`--fields` by `se templates fill <template>
   --repo <owner>/<repository> ...`; remove `.se/templates/*.json`; then follow [kern 2](#kern-2)
   and [kern 2.1](#kern-21).
 - **Check:** `git grep -nE 'github (issue-create|issue-comment).*--(template|fields)\b'` prints
@@ -332,7 +332,7 @@ On main, released as 14.0.0 at the next release.
   ([docs/templates.md "The document"](templates.md#the-document)).
 - **Steps:** in every file a project template claims, replace the two lines `template: <name>` and
   `version: <version>` by the one line `derived_from: {template: <name>, version: "<version>"}`, or
-  fill the file again with `templates.py fill --path <file>`.
+  fill the file again with `se templates fill --path <file>`.
 - **Check:** `git grep -nE '^template: ' -- '*.md'` prints no file a project template claims.
 
 ## SE 15

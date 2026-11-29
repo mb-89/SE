@@ -22,8 +22,6 @@ import references  # noqa: E402
 
 HOLE = "{}"  # an f-string's hole, a placeholder like `<name>`
 ALLOWED = (
-    ("scripts/templates.py", "templates.py and",
-     "prose: \"a script beside scripts/templates.py and what it defines\", no command"),
     ("scripts/se_modules.py", "se_modules.py resolved",
      "prose: the lock file's header line says what wrote it, no command"),
     ("scripts/timeline.py", "deck.py builds",

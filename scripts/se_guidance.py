@@ -25,7 +25,7 @@ words of letters and digits joined by single dashes (TAG).
 
 **Templates.** Each template note `templates/<name>.md` of a source is the template `<name>`
 with the tags of its front matter's `tags` list (none where it sets none), read as
-`scripts/templates.py` reads the note (`templates.note_data`); a project's template replaces a
+the Go template engine reads the note (`se template notes`); a project's template replaces a
 module's of the same name.
 
 **Resolution.** A template gets every note whose tags it carries all of. A tag query
@@ -61,7 +61,7 @@ the generated ones (`pyproject.toml` beside `[tool.ruff]`).
   `se_guidance.py project`; for a `.toml` file, a projection that is no TOML.
 
 **Delivery** (`delivered`, which `collect` and the templates tool's `draft` and `fill` print
-through, scripts/se_templates.py):
+through, `se templates draft --guidance` and `fill --filing`):
 
 - *Once per session.* `--session ID` names the session (letters, digits, `.`, `_`, `-`); its
   record is the file `.se/.runtime/sessions/<ID>/guidance.yaml` under the project, one
@@ -886,7 +886,7 @@ def make_parser() -> argparse.ArgumentParser:
         description="Print the notes a template gets, or those that carry every asked tag with "
                     "the notes at depth 0, by depth, tag count, modules first, then path.")
     asked = collecting.add_mutually_exclusive_group(required=True)
-    asked.add_argument("--template", help="a template, as se_templates.py list names it")
+    asked.add_argument("--template", help="a template, as se templates list names it")
     asked.add_argument("--tags", help="the tags, comma-separated: notes that carry all of them")
     collecting.add_argument("--json", action="store_true",
                             help="print the notes as JSON: name, path, depth and tags")

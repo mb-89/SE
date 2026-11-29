@@ -90,7 +90,7 @@ func ReadCall(t Triggers, data map[string]any) Call {
 }
 
 // Claims is what SE's start left in <project>/.se/.runtime/templates-files: Claimed where its first
-// line is `claimed`, then each glob the templates own (`templates.py list --owned`).
+// line is `claimed`, then each glob the templates own (`se templates list --owned`).
 type Claims struct {
 	Claimed bool
 	Globs   []string

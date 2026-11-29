@@ -32,8 +32,8 @@ INPUTS_PATTERN = re.compile(r"^(?:<!-- se:inputs |se_inputs_)([\w-]+)(?: |: )(\{
                             re.MULTILINE)
 
 
-#: Where SE's commands read SE's own templates: the se checkout they run from, its working tree
-#: (templates.py `own`); pass as `**OWN`.
+#: Where SE's commands read SE's own templates: the se checkout they run from, its working tree;
+#: pass as `**OWN`.
 OWN = {"root": ROOT, "tree": True}
 
 
@@ -41,13 +41,17 @@ class TemplateDoorError(go_door.GoDoorError):
     """The engine refused the request or could not answer it: its reason, as it said it."""
 
 
-def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None) -> dict:
+def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None,
+        project: bool = False) -> dict:
     """The engine's answer to `verb` (one of `se template`'s, components/template/cli.go) of
     `request`, for the templates of the checkout `root`: by default its own as origin's integration
     branch holds them, with `tree` as its working tree holds them (SE's commands read SE's own so,
-    the templates of the se checkout they run from), with `at` as they stood at that commit;
+    the templates of the se checkout they run from), with `at` as they stood at that commit; with
+    `project`, `root` is a project of SE's, its own templates marked `project`, then each template
+    repository its se.toml lists, then those of the se checkout this door runs from;
     TemplateDoorError with the engine's reason where it refuses or fails."""
-    words = ["template", verb, "--root", str(root), *(["--tree"] if tree else []), *(["--at", at] if at else [])]
+    words = ["template", verb, "--root", str(root), *(["--tree"] if tree else []), *(["--at", at] if at else []),
+             *(["--repository", "project", "--se", str(ROOT)] if project else [])]
     try:
         return go_door.ask(words, request, root=root)
     except go_door.GoDoorError as error:

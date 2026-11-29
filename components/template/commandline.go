@@ -17,7 +17,7 @@ import (
 )
 
 // Commands is SE's templates on the command line, `se templates <command>` (work issue
-// "go-template-engine-only"): what scripts/templates.py's command line did, on the Go engine.
+// "go-template-engine-only").
 // list names the templates, draft prints a template's empty draft, schema its JSON Schema, check a
 // text's findings or the Markdown to file, fill a template's document from the raw input, renew a
 // document's new input phase, stale the documents an older template version made, and documents
@@ -616,18 +616,27 @@ var guidanceNotes = func(se, root string, t *Template) []any {
 	return kept
 }
 
-// runPython runs one of SE's Python scripts through uv, as SE's hooks do, in dir; its stdout, or
-// an error with its stderr.
-var runPython = func(se, dir, script string, args ...string) (string, error) {
-	argv := append([]string{"run", "--no-project", "python", script}, args...)
-	cmd := exec.Command("uv", argv...)
+// Program runs one program the engine starts, name with args in dir: its stdout, its stderr and
+// an error where it fails to start or exits other than 0. It is the engine's one door to other
+// programs (SE's Python scripts through uv, gh); SE's test library (cmd/libse) hands each one to
+// its caller, as it does git.
+var Program = func(dir, name string, args ...string) (string, string, error) {
+	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return stdout.String(), fmt.Errorf("%s: %v: %s", filepath.Base(script), err, strip(stderr.String()))
+	err := cmd.Run()
+	return stdout.String(), stderr.String(), err
+}
+
+// runPython runs one of SE's Python scripts through uv, as SE's hooks do, in dir; its stdout, or
+// an error with its stderr.
+var runPython = func(se, dir, script string, args ...string) (string, error) {
+	stdout, stderr, err := Program(dir, "uv", append([]string{"run", "--no-project", "python", script}, args...)...)
+	if err != nil {
+		return stdout, fmt.Errorf("%s: %v: %s", filepath.Base(script), err, strip(stderr))
 	}
-	return stdout.String(), nil
+	return stdout, nil
 }
 
 // ImportsFile lists the templates a templates/ folder imports from their source tools.

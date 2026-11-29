@@ -4,7 +4,7 @@
 generated from their interface templates (docs/templates.md "Nesting" and "The schema").
 
 **The generated files.** Every interface template with fields (`kind: interface` in
-`templates/<name>.md`, scripts/templates.py's docstring) has one generated file beside the code that
+`templates/<name>.md`, components/template's package doc) has one generated file beside the code that
 uses it, `scripts/interfaces/<name>.json` (GENERATED), which `interfaces.py write` writes and
 nothing writes by hand: the data the Go template engine answers for it (`se template interfaces`,
 components/template), from the working tree's `templates/`. It holds `template` (`se/<name>`),
@@ -16,9 +16,9 @@ check` fail where a file differs from its template, is missing or no template ma
 **A message.** A message interface declares `message`, the one line it is, its fields as
 `{<field>}`, each field once and every field of the template in it (`placeholders`). `line` writes
 the line from the fields, `fields_of` reads the fields back from a line that is one; a field's
-value is one line, and the text between two fields stands as it is written. scripts/templates.py
-reads and writes a message template's document through these two, so the engine and the code
-follow one format.
+value is one line, and the text between two fields stands as it is written. The Go
+engine reads and writes a message template's document in the same format (components/template
+snippet.go), so the engine and the code follow one format.
 
 **A snippet.** A message of several lines is a snippet, a short fixed text such as SE's start
 report (`templates/boot-report.md`). Beside `line` fields it may hold two kinds, which the generated
@@ -107,26 +107,6 @@ def text(message: str, values: dict[str, object], rows: dict[str, str] | None = 
         out.append(line(template_line, values))
     return "\n".join(out)
 
-
-def snippet_problem(message: str, fields: list[tuple[str, str, dict[str, str]]]) -> str:
-    """What is wrong with a snippet of `fields`, each (name, kind, cases), or "": each field named
-    once, in its lines or a case's; a rows field alone on its line; a field a case names a line;
-    every field a line, a choice, rows or a case."""
-    in_cases = {name for _, _, cases in fields for text in cases.values() for name in placeholders(text)}
-    named = placeholders(message) + sorted(in_cases)
-    names = [name for name, _, _ in fields]
-    if sorted(named) != sorted(names):
-        return (f"message names {', '.join(named) or 'no field'}; it names each field once, in its "
-                f"lines or a case's: {', '.join(names)}")
-    lines = [line.strip() for line in message.split("\n")]
-    for name, kind, _ in fields:
-        if kind not in ("line", "choice", "rows", "case"):
-            return f"field {name} of a snippet is a line, a choice, rows or a case"
-        if kind == "rows" and "{" + name + "}" not in lines:
-            return f"rows field {name} stands alone on its line, {{{name}}}"
-        if name in in_cases and kind != "line":
-            return f"field {name} named in a case is a line"
-    return ""
 
 
 def snippet_fields(message: str, written: str, rows: dict[str, str] | None = None,

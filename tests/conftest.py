@@ -492,6 +492,29 @@ def place_kern() -> None:
                   f"{result.stderr}{result.stdout}", file=sys.stderr)
 
 
+def place_template_engine() -> None:
+    """Build the template engine as a shared library of this tree where it is missing
+    (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
+    placement: the suite's setup, before any test collects, as modules ask the engine while they
+    are collected. The process door's fake loads it to answer `se template` in the test's own
+    process (tests/fake_processes.py `se_template`)."""
+    library = se_binary_build.library()
+    if library.is_file():
+        return
+    if shutil.which("go") is None:
+        raise pytest.UsageError("no go to build the template engine from components/ (scripts/setup.sh runs it)")
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+        except TimeoutError as error:
+            raise pytest.UsageError(str(error)) from None
+        if library.is_file():
+            return
+        with process_door.use(process_door.RealProcesses()):
+            if error := se_binary_build.build_library(library):
+                raise pytest.UsageError(error)
+
+
 @pytest.fixture(scope="session")
 def kern() -> Path:
     """kern's folder, its clone at the pin (`se_modules.kern_dir`), which pytest_configure placed."""
@@ -548,6 +571,8 @@ def pytest_configure(config: pytest.Config) -> None:
     if not hasattr(config, "workerinput"):
         build_plugin_layouts(config)
         place_kern()  # on the controller, before pytest-xdist starts the workers that collect
+        place_template_engine()  # built from components/, with kern at its pin
+    fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
     config.pluginmanager.register(GuardReports(), "se-guard-reports")
     order_by_file_seconds(config)
     reports = os.environ.get(REPORTS_VARIABLE)

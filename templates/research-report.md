@@ -4,7 +4,7 @@
 # fence (templates/decision.md), and the work issue drafted where one follows. Learning (the
 # research of 27 to 29 Nov): each report was right in substance, and none followed SE's document
 # or decision shapes. scripts/research_report.py fills it through the Go engine, lays it out as an
-# obs vault and builds it with scripts/deck.py. scripts/templates.py owns this note's format.
+# obs vault and builds it with scripts/deck.py. components/template's package doc owns this note's format.
 name: research-report
 version: 1.0.0
 kind: document

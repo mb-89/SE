@@ -2799,7 +2799,7 @@ def test_a_relay_landing_skips_cis_suite_time_and_says_so_once(worktree, monkeyp
 
 
 # Stop-check and push refuse a changed file a template claims that breaks it, wherever a template claims
-# a path (docs/templating.md "Templates", scripts/se_templates.py check-files).
+# a path (docs/templating.md "Templates", se templates check-files).
 
 NOTE_TEMPLATE = '''---
 name: note
@@ -2865,9 +2865,14 @@ def pushed(root: Path, monkeypatch) -> str:
 
 
 def check_files(root: Path, capsys) -> tuple[int, str]:
-    import se_templates
-    code = se_templates.main(["check-files", "--changed", "origin/main", "--root", str(root)])
-    return code, capsys.readouterr().out
+    """`se templates check-files --changed origin/main` of the checkout `root`: its exit code and
+    its lines, as the engine's verb files answers them."""
+    import template_door
+
+    answer = template_door.ask("files", {"changed": "origin/main", "se": str(PROJECT)}, root=root)
+    if not answer["carried"]:
+        return 0, "se templates check-files: no template claims a path outside .se/; nothing checked\n"
+    return answer["code"], "\n".join(answer["lines"]) + "\n"
 
 
 def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, monkeypatch, capsys):
@@ -2876,7 +2881,7 @@ def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, m
     assert answer["decision"] == "block"
     assert "(1 of 5 in a row)" in answer["reason"]
     assert "notes/a.md (note): Risks: empty" in answer["reason"]
-    assert "templates.py draft --path <file>" in answer["reason"]
+    assert "se templates draft --path <file>" in answer["reason"]
     advice = stop_hook(root, monkeypatch, capsys, se_host="copilot")
     assert "decision" not in advice
     assert advice["systemMessage"].startswith("se Stop hook, advice only under Copilot")
@@ -2893,7 +2898,7 @@ def test_claimed_files_on_template_let_stop_push_and_check_files_through(tmp_pat
     root = claimed_checkout(tmp_path, monkeypatch, ON_TEMPLATE_NOTE)
     assert stop_hook(root, monkeypatch, capsys) == {}
     assert pushed(root, monkeypatch) == "gated"
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: 1 claimed file passes its "
+    assert check_files(root, capsys) == (0, "se templates check-files: 1 claimed file passes its "
                                             "template\n")
 
 
@@ -2904,7 +2909,7 @@ def test_no_template_claiming_a_path_answers_stop_and_push_as_before(tmp_path, m
     assert pushed(root, monkeypatch) == "gated"
     # SE's own code templates claim scripts and every go.mod in every project, so check-files reads the
     # changes and finds no claimed file among them (docs/templates.md "Code templates")
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: no template claims a file "
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file "
                                             "checked\n")
 
 

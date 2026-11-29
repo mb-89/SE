@@ -544,13 +544,12 @@ def test_a_checkout_without_a_readme_fails_the_readme_check(tmp_path: Path) -> N
         "README.md: missing; every project opens with its one-page README"]
 
 
-def test_an_import_of_the_python_template_engine_fails_in_a_script_and_warns_in_a_test(
+def test_an_import_of_a_python_template_engine_fails_in_a_script_and_in_a_test(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # The checks template-engine and template-engine-tests (work issue go-template-engine-only):
-    # every import of the Python engine outside its own files is a finding from day one, with no
-    # baseline; in a script or a component it refuses, as every script asks the Go engine
-    # (scripts/template_door.py); in a test it warns while the tests move, and refuses once its
-    # level is error.
+    # every import of a Python engine, the deprecated forwards' own files included, is a finding
+    # from day one, with no baseline, and refuses in a script, a component and a test alike, as
+    # every caller asks the Go engine (scripts/template_door.py).
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "caller.py").write_text(
         "import json\nimport templates  # noqa: E402\nengine = sibling('templates')\nother = sibling('review')\n",
@@ -560,16 +559,18 @@ def test_an_import_of_the_python_template_engine_fails_in_a_script_and_warns_in_
     (tmp_path / "tests" / "test_x.py").write_text("from se_templates import main\nimport template_door\n",
                                                   encoding="utf-8")
     said = "imports the Python template engine; ask the Go engine through scripts/template_door.py"
-    assert hygiene.template_engine_findings(tmp_path) == [f"scripts/caller.py:2: {said}", f"scripts/caller.py:3: {said}"]
+    assert hygiene.template_engine_findings(tmp_path) == [
+        f"scripts/caller.py:2: {said}", f"scripts/caller.py:3: {said}", f"scripts/templates.py:1: {said}"]
     tests = hygiene.template_engine_findings(tmp_path, hygiene.TEMPLATE_TESTS_SCANNED)
     assert tests == [f"tests/test_x.py:1: {said}"]
     monkeypatch.setattr(hygiene, "home_skip", lambda root: "")
+    assert "template-engine" not in hygiene.LEVELS and "template-engine-tests" not in hygiene.LEVELS  # error
     monkeypatch.setattr(hygiene, "checks", lambda root: {"template-engine-tests": tests})
-    assert hygiene.main(["--repo", str(tmp_path)]) == 0
-    monkeypatch.setitem(hygiene.LEVELS, "template-engine-tests", "error")
     assert hygiene.main(["--repo", str(tmp_path)]) == 1
     monkeypatch.setattr(hygiene, "checks", lambda root: {"template-engine": hygiene.template_engine_findings(tmp_path)})
     assert hygiene.main(["--repo", str(tmp_path)]) == 1
+    monkeypatch.setattr(hygiene, "checks", lambda root: {"template-engine": []})
+    assert hygiene.main(["--repo", str(tmp_path)]) == 0
 
 
 def test_every_go_package_declares_its_port_and_a_standing_original_warns_and_at_the_level_error_fails(

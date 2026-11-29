@@ -313,9 +313,11 @@ def se_recorded(invocation: Invocation) -> Answer:
 
 
 def is_se_template(invocation: Invocation) -> bool:
-    """A call of the Go template engine's command line, `se template <verb>` (scripts/template_door.py)."""
+    """A call of the Go template engine's command line, `se template <verb>` (scripts/template_door.py)
+    or `se templates <command>` (scripts/go_door.py `forward`)."""
     words = invocation.words
-    return len(words) > 2 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == "template"
+    return (len(words) > 2 and Path(words[0]).name.split(".")[0].split("-")[0] == "se"
+            and words[1] in ("template", "templates"))
 
 
 def se_review_verb(invocation: Invocation) -> str | None:
@@ -341,198 +343,137 @@ def se_review(invocation: Invocation) -> Answer:
     return Answer(code, out, err)
 
 
-def se_template(invocation: Invocation) -> Answer:
-    """`se template fill|check` answered in-process. While SE's Python engine stands, it answers as
-    the Go engine does: tests/template_cases.py holds the two to one answer (work issue
-    "go-template-engine-only", whose cut-over moves its callers to the Go engine one by one)."""
-    import templates
-
-    words = invocation.words
-    verb, root = words[2], Path(words[words.index("--root") + 1]) if "--root" in words else Path(invocation.cwd or ".")
-    request = json.loads(invocation.stdin.decode("utf-8"))
-    if verb == "front":  # the YAML subset, no catalog read
-        try:
-            data = templates.front_data(request["text"], request["where"], request.get("first") or 1)
-        except templates.TemplateError as error:
-            return Answer(1, "", f"se template front: {error}\n")
-        return Answer(0, json.dumps({"data": data}) + "\n")
-    if verb in ("enforcement", "refusals"):  # se.toml's [templates], the session's counts: no catalog read
-        return template_filing(verb, root, request)
-    if verb == "files":  # the claimed files, against the templates that claim them
-        return claimed_files(root, request)
-    if verb == "notes":  # the notes of one folder, no catalog read
-        return Answer(0, json.dumps({"notes": template_notes(Path(request["folder"]), request["where"])}) + "\n")
-    if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
-        at = words[words.index("--at") + 1]
-        found = templates.own_at(request.get("template", ""), at)
-        if found is None:
-            return Answer(1, "", f"se template {verb}: templates: {root} holds no templates at {at}\n")
-        catalog = {found.name: found}
-    else:
-        catalog = templates.load(root, tree=True)
-    if verb == "interfaces":  # each interface template's generated file, as its data
-        return Answer(0, json.dumps({"interfaces": [
-            {"name": name.removesuffix(".json"), "data": json.loads(text)}
-            for name, text in templates.interface_files(catalog).items()]}) + "\n")
-    if verb == "fill":
-        template = catalog[request["template"]]
-        document, found, _ = templates.fill(template, request.get("fields") or {}, request.get("raw", ""),
-                                            title=request.get("title"))
-        refused = [str(finding) for finding in found if finding.severity == templates.REFUSE]
-        if refused:
-            return Answer(1, "", f"se template fill: templates fill {template.name}: refused, nothing was made; "
-                                 "fix every finding and fill again:\n" + "\n".join(refused) + "\n")
-        return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
-    if verb == "check":
-        template = catalog.get(request.get("template", "")) if request.get("template") else None
-        if template is None:
-            chosen, found = templates.verdict(catalog, request.get("action", ""), request["body"], request.get("title"),
-                                              **({"labels": request["labels"]} if request.get("labels") else {}))
-        else:
-            for name in request.get("nested") or []:
-                template = next(f for f in template.fields if f.name == name).nested
-            chosen, found = template, []
-            if request.get("recorded") is not None and not template.is_adapter:
-                try:
-                    found = templates.provenance(template, templates.parse(templates.inputs_for(
-                        template, request["body"]), request["recorded"], request.get("title")))
-                except templates.TemplateError as error:
-                    return Answer(1, "", f"se template check: {error}\n")
-            found += templates.check(template, templates.parse(template, request["body"], request.get("title")),
-                                     bare_scripts=request.get("bare_scripts", True))
-        answer = {"template": chosen.name if chosen else "", "findings": [
-            {"field": f.field, "rule": f.rule, "severity": f.severity, "fix": f.fix} for f in found]}
-        answer["refused"] = any(f.severity == templates.REFUSE for f in found)
-        return Answer(0, json.dumps(answer) + "\n")
-    if verb in ("parse", "render", "show", "stamp", "answers", "report"):
-        template = catalog.get(request.get("template", ""))
-        if template is None:
-            return Answer(1, "", f"se template {verb}: templates: no template {request.get('template')}\n")
-        if request.get("inputs"):
-            template = templates.inputs_for(template, request["inputs"])
-        walked = template.name
-        for name in request.get("nested") or []:
-            item = next((f for f in template.fields if f.name == name), None)
-            if item is None or item.nested is None:
-                return Answer(1, "", f"se template {verb}: templates: {walked} has no field {name} with a nested template\n")
-            template, walked = item.nested, f"{walked}/{name}"
-        if verb == "parse":
-            document = templates.parse(template, request["body"], request.get("title"))
-            spans, count = [], 1
-            for part in document.parts:
-                if part.kind in ("prefix", "gap", "suffix"):
-                    continue
-                text = part.heading + "\n" if part.kind == "scope" else (
-                    (part.heading + "\n" if part.heading else "") + (part.raw or ""))
-                spans.append({"field": part.name if part.kind == "field" else "body", "first": count,
-                              "lines": text.count("\n")})
-                count += text.count("\n")
-            return Answer(0, json.dumps({"template": template.name, "fields": document.fields,
-                                         **({"spans": spans} if spans else {})}) + "\n")
-        if verb in ("stamp", "answers"):
-            if verb == "stamp":
-                return Answer(0, json.dumps({"template": template.name,
-                                             "document": templates.stamped(template, request["body"])}) + "\n")
-            return Answer(0, json.dumps({"template": template.name,
-                                         "fields": templates.answers(template, request["body"])}) + "\n")
-        if verb == "report":
-            found = [templates.Finding(f["field"], f["rule"], f["severity"], f["fix"]) for f in request.get("findings") or []]
-            scripts = Path(request["scripts"]) if request.get("scripts") else templates.ROOT / "scripts"
-            return Answer(0, json.dumps({"template": template.name, "text": templates.report(
-                request["command"], template, found, refused=request.get("refused", False), hold=request.get("hold", ""),
-                gate=request.get("gate", False), scripts=scripts)}) + "\n")
-        if verb == "render" and request.get("body") is not None:
-            try:
-                document = templates.filled(template, body=request["body"], enforce=templates.REFUSE)
-            except templates.TemplateError as error:
-                return Answer(1, "", f"se template render: {error}\n")
-            return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
-        if verb == "render":
-            document = templates.render(template, request.get("fields") or {})
-            return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
-        level = request.get("level") or 2
-        return Answer(0, json.dumps({
-            "template": template.name, "version": template.version, "marker": template.marker_line,
-            "says": template.says, "actions": list(template.actions), "adapter": template.is_adapter,
-            "fields": [{"name": f.name, "kind": f.kind, "heading": f.heading, "says": f.says,
-                        "required": f.required, "none_ok": f.none_ok, "in_body": f.in_body, "nested": f.nested is not None}
-                       for f in template.fields],
-            "sections": templates.sections(template, level), "example": template.example or {}}) + "\n")
-    return Answer(2, "", f'se template {verb}: the verb is fill, check, parse, render, show, stamp or answers, not "{verb}"\n')
+#: The template engine's shared library of this tree, which tests/conftest.py builds and names here
+#: before any test collects (`place_template_engine`, tests/se_binary.py).
+TEMPLATE_ENGINE: Path | None = None
+_engine: Any = None
 
 
-def template_filing(verb: str, root: Path, request: dict) -> Answer:
-    """`se template enforcement` of the checkout `root` and `se template refusals`, the filing gate's
-    settings and the session's count of refusals, as the Go verbs answer them."""
-    import templates
+def template_engine() -> Any:
+    """The template engine loaded into this process (components/cmd/libse), once."""
+    global _engine
+    if _engine is None:
+        import ctypes
 
-    if verb == "enforcement":
-        try:
-            gate = templates.enforcement(root)
-        except templates.TemplateError as error:
-            return Answer(1, "", f"se template enforcement: {error}\n")
-        return Answer(0, json.dumps({"enforce": gate.enforce, "refusals": gate.refusals, "gate": gate.gate,
-                                     "where": gate.where}) + "\n")
-    key = templates.target(request["template"], request["repo"], request["action"], number=request.get("number"),
-                           title=request.get("title", ""))
-    count = templates.count_refusal(key) if request.get("count") else templates.refusals(key)
-    return Answer(0, json.dumps({"key": key, "count": count}) + "\n")
+        if TEMPLATE_ENGINE is None:
+            raise RuntimeError("se template: the template engine is not built; tests/conftest.py "
+                               "`place_template_engine` builds it before the tests collect")
+        library = ctypes.CDLL(str(TEMPLATE_ENGINE))
+        library.SERun.restype = ctypes.c_void_p
+        library.SERun.argtypes = [ctypes.c_char_p, TEMPLATE_GIT]
+        library.SEFree.argtypes = [ctypes.c_void_p]
+        _engine = library
+    return _engine
 
 
-def claimed_files(root: Path, request: dict) -> Answer:
-    """`se template files` of the checkout `root`: the claimed files given, or changed since a ref,
-    checked against the templates that claim them, as the Go verb answers."""
+def _template_git_answer(request: bytes) -> int:
+    """A git command the engine runs, answered through the test's git door (its fake), as the
+    engine's git function: `{"dir", "args", "env"}` in, `{"code", "stdout", "stderr"}` out, the
+    answer kept alive until the next one."""
     import git_door
-    import se_templates
-    import templates
+
+    asked = json.loads(request.decode("utf-8"))
+    if "program" in asked:
+        return _template_program_answer(asked)
+    arguments = asked["args"]
+    where = Path(arguments[1]) if arguments[:1] == ["-C"] and len(arguments) > 1 else Path(asked.get("dir") or ".")
+    env = None
+    if asked.get("env"):
+        env = {**os.environ, **dict(entry.split("=", 1) for entry in asked["env"])}
+    if where.resolve() == ROOT and OWN_GIT is not None and (own := OWN_GIT(arguments[2:])) is not None:
+        answer = {"code": own[0], "stdout": own[1], "stderr": "" if own[0] == 0 else "fatal: no such object"}
+    elif where.resolve() == ROOT and type(git_door.BACKEND).__name__ not in FAKE_GITS:
+        # SE's own checkout outside a test's fake repositories: no repository, so the engine reads
+        # its working tree, as a test cannot reach its origin
+        answer = {"code": 128, "stdout": "", "stderr": "fatal: not a git repository (SE's checkout in a test)"}
+    else:
+        try:
+            done = git_door.run(*arguments, cwd=Path(asked["dir"]) if asked.get("dir") else None, env=env)
+            answer = {"code": done.returncode, "stdout": done.stdout, "stderr": done.stderr}
+        except BaseException as error:  # the test's door refused it: raised again once the engine answers
+            _git_refused.append(error)
+            answer = {"code": 128, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
+    _git_answers[:] = [ctypes_text(json.dumps(answer))]
+    return _git_answers[0][1]
+
+
+def _template_program_answer(asked: dict) -> int:
+    """A program the engine starts (template.Program: SE's scripts through uv, gh), answered through
+    the test's process door, its fake: `{"program", "dir", "args"}` in, `{"code", "stdout",
+    "stderr"}` out; a refusal of the door is raised again once the engine answers."""
+    import process_door
 
     try:
-        folder = Path(request["templates"]) if request.get("templates") else None
-        catalog, source = se_templates.claim_templates(root, folder)
-        answer = {"carried": se_templates.claims_a_carried_path(catalog), "lines": [], "code": 0}
-        ref = request.get("changed")
-        if ref:
-            if not answer["carried"]:
-                return Answer(0, json.dumps(answer) + "\n")
-            base = git_door.run("merge-base", ref, "HEAD", root=root)
-            if base.returncode != 0 or not base.stdout.strip():
-                why = (base.stderr.strip().splitlines() or ["no merge base"])[0]
-                answer["unbased"] = (f"{se_templates.CHECK_FILES}: --changed {ref}: no merge base with HEAD in "
-                                     f"{root} ({why}); fetch {ref}, or name another ref")
-                return Answer(0, json.dumps(answer) + "\n")
-            paths = se_templates.changed_files(root, ref)
-        else:
-            paths = [Path(path) for path in request.get("paths") or []]
-        answer["lines"], answer["code"] = se_templates.file_lines(catalog, root, paths, source, claimed_only=bool(ref))
-    except templates.TemplateError as error:
-        return Answer(1, "", f"se template files: {error}\n")
-    return Answer(0, json.dumps(answer) + "\n")
+        done = process_door.run([asked["program"], *asked["args"]], cwd=asked.get("dir") or None,
+                                capture_output=True, text=True, encoding="utf-8")
+        answer = {"code": done.returncode, "stdout": done.stdout or "", "stderr": done.stderr or ""}
+    except BaseException as error:  # the door refused it: raised again once the engine answers
+        _git_refused.append(error)
+        answer = {"code": 127, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
+    _git_answers[:] = [ctypes_text(json.dumps(answer))]
+    return _git_answers[0][1]
 
 
-def template_notes(folder: Path, where: str) -> list[dict]:
-    """`se template notes` of `folder`: each `<name>.md` there but an overlay, with the name and
-    the tags its front matter gives (its overlay's added to a list), or why it does not read."""
-    import templates
+def ctypes_text(text: str) -> tuple[Any, int]:
+    import ctypes
 
-    found = []
-    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
-        if path.name.endswith(templates.OVERLAY_SUFFIX):
-            continue
-        note = {"file": path.name, "name": path.stem, "tags": []}
-        try:
-            data = templates.note_data(path.read_bytes().decode("utf-8"), where + path.name)
-            note["name"] = data["name"] if isinstance(data.get("name"), str) else path.stem
-            note["tags"] = data.get("tags", [])
-            overlay = path.with_name(path.stem + templates.OVERLAY_SUFFIX)
-            if overlay.is_file() and isinstance(note["tags"], list):
-                note["tags"] = [*note["tags"], *templates.overlay_tags(
-                    overlay.read_bytes().decode("utf-8"), where + overlay.name)]
-        except UnicodeDecodeError:
-            note["error"] = f"{where}{path.name}: not UTF-8; fix the template"
-        except templates.TemplateError as error:
-            note["error"] = str(error)
-        found.append(note)
-    return found
+    buffer = ctypes.create_string_buffer(text.encode("utf-8"))
+    return buffer, ctypes.addressof(buffer)
+
+
+def _template_git_type() -> Any:
+    import ctypes
+
+    return ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_char_p)
+
+
+TEMPLATE_GIT = _template_git_type()
+_template_git = TEMPLATE_GIT(_template_git_answer)
+_git_answers: list[tuple[Any, int]] = []
+_git_refused: list[BaseException] = []
+#: The git history of SE's own checkout a test gives the engine (a test sets it with monkeypatch):
+#: each command on that checkout, its words after `-C <root>`, answered as its exit code and output,
+#: or None to answer as below.
+OWN_GIT: Callable[[list[str]], tuple[int, str] | None] | None = None
+#: The git door's fakes (tests/fake_git.py), whose repositories a test builds: a command on SE's
+#: own checkout goes to one of them, never to the real git a module collects under.
+FAKE_GITS = ("FakeGit", "StateFile")
+
+
+@contextlib.contextmanager
+def at_collection() -> Iterator[None]:
+    """The process door's fake while a test module collects, before any test runs under it, for a
+    module that asks the engine (`se_template`) for a value of its own, such as a marker line."""
+    import process_door
+
+    with process_door.use(FakeProcesses()):
+        yield
+
+
+def se_template(invocation: Invocation) -> Answer:
+    """`se template <verb>` answered by the Go engine itself, loaded into this process
+    (`template_engine`, built by tests/se_binary.py): the same code the se binary runs, in the environment and the working
+    directory the call names, its git through the test's git door. SE's own checkout is read from
+    its working tree, as a test cannot reach its origin."""
+    import ctypes
+
+    words = invocation.words[1:]
+    root = Path(words[words.index("--root") + 1]) if "--root" in words else None
+    if root is not None and root.resolve() == ROOT and "--tree" not in words and "--at" not in words:
+        words = [*words, "--tree"]
+    call = {"args": words, "stdin": invocation.stdin.decode("utf-8"),
+            "env": dict(os.environ if invocation.env is None else invocation.env),
+            "cwd": str(invocation.cwd or Path.cwd())}
+    engine = template_engine()
+    _git_refused.clear()
+    answer = engine.SERun(json.dumps(call).encode("utf-8"), _template_git)
+    try:
+        done = json.loads(ctypes.cast(answer, ctypes.c_char_p).value.decode("utf-8"))
+    finally:
+        engine.SEFree(answer)
+    if _git_refused:
+        raise _git_refused[0]
+    return Answer(done["code"], done["stdout"], done["stderr"])
 
 
 def is_queue_status(invocation: Invocation) -> bool:

@@ -129,10 +129,10 @@
   - It also fails where README.md is not one page with its one command first (`scripts/readme.py`,
     the guidance note [readme-is-one-page](guidance/readme-is-one-page.md)); the commit hook runs the
     same check, and the `check` job's `showcase` runs that command on a fresh runner.
-  - It also fails on an import of the Python template engine (`templates`, `se_templates`) in a
-    script or a component outside the engine's own files: a script asks the Go engine through
-    `scripts/template_door.py` (its check `template-engine`); in a test it warns, and the landing
-    that moves the last test sets its level to `error` (its check `template-engine-tests`).
+  - It also fails on an import of a Python template engine (`templates`, `se_templates`, now
+    deprecated forwards to `se templates`) in a script or a component (its check
+    `template-engine`) or a test (its check `template-engine-tests`): the Go engine is the only
+    one, which a script asks through `scripts/template_door.py`.
   - It also fails where SE's checkout fails its public check, with SE's own line of history
     ([Public safety](#public-safety)).
   - It also fails on a reach outside a declared door (`scripts/door_report.py`, whose docstring owns

@@ -11,7 +11,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// The command layer of SE's PreToolUse hook, what scripts/version_control.py's `refusal` did: a raw
+// The command layer of SE's PreToolUse hook (the package doc, "The gate"): a raw
 // version-control write the doors declare refused (`[[refused]]` in scripts/doors/<door>.toml, whose
 // keys scripts/version_control.py's docstring owns and scripts/door_report.py checks) is refused
 // before it runs, naming the command that replaces it and the declaration. It comes before the
@@ -259,7 +259,7 @@ func commandRefusal(entries []RefusedWrite, command string, powershell bool, dep
 }
 
 func refusalReason(entry *RefusedWrite, typed string) string {
-	return fmt.Sprintf("`%s` is a raw version-control write, refused before it runs. Use instead: %s; it applies the repository's policy. The block list: scripts/doors/%s.toml [[refused]], read by scripts/version_control.py.", typed, entry.Use, entry.Door)
+	return fmt.Sprintf("`%s` is a raw version-control write, refused before it runs. Use instead: %s; it applies the repository's policy. The block list: scripts/doors/%s.toml [[refused]], whose format scripts/version_control.py owns.", typed, entry.Use, entry.Door)
 }
 
 // CommandRefusal is the command layer's answer for a tool call: the refusal's text, or "" where it

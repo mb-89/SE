@@ -11,7 +11,7 @@ import (
 	"kern/v4/git"
 )
 
-// caseGit is the git a repository case gives (tests/template_cases.py CaseGit): each clone's HEAD and
+// caseGit is the git a repository case gives (testdata/repositories.json): each clone's HEAD and
 // what origin's refs hold; any other command fails, as git without a repository does.
 type caseGit struct {
 	root string
@@ -69,18 +69,16 @@ func (g caseGit) Run(_ context.Context, cmd git.Command) (string, error) {
 	return refuse("fatal: Not a valid object name " + args[len(args)-1] + "\n")
 }
 
-// The Go component resolves a project's templates as templates.py `catalog` does: its own at
-// origin's integration branch or in its working tree, then each pinned template repository, then
-// SE's, and refuses each pin that does not resolve with the Python engine's words.
-func TestTemplateRepositoriesResolveAsThePythonEnginesCatalog(t *testing.T) {
-	set, ok := readCases(t)["repositories.json"]
-	if !ok {
-		t.Fatal("no repositories.json among the shared cases")
-	}
+// The catalog of a project resolves its templates (testdata/repositories.json): its own at origin's
+// integration branch or in its working tree, then each pinned template repository, then SE's, and
+// refuses each pin that does not resolve, saying why.
+func TestTemplateRepositoriesResolveInTheirOrder(t *testing.T) {
+	set := fixture(t, "repositories")
 	se, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
+	own := seTemplates(t)
 	c := &checker{t: t}
 	cases := set.Value("cases").([]any)
 	for _, item := range cases {
@@ -131,10 +129,19 @@ func TestTemplateRepositoriesResolveAsThePythonEnginesCatalog(t *testing.T) {
 			tmpl := catalog[key]
 			got = append(got, []any{tmpl.Name, tmpl.Repository, tmpl.Path, tmpl.Digest})
 		}
-		c.same(name, "templates", asJSON(got), asJSON(cs.Value("templates")))
+		want := []any{} // SE's own templates are read live: their digest is the one SE's folder gives
+		listed, _ := cs.Value("templates").([]any)
+		for _, entry := range listed {
+			row := append([]any{}, entry.([]any)...)
+			if live := own[str(row[0])]; row[1] == SERepository && live != nil {
+				row[3] = live.Digest
+			}
+			want = append(want, row)
+		}
+		c.same(name, "templates", asJSON(got), asJSON(want))
 	}
 	if c.failed > 0 {
-		t.Errorf("%d of %d resolutions differ from the Python engine's", c.failed, len(cases))
+		t.Errorf("%d of %d resolutions differ from the expected", c.failed, len(cases))
 	}
 }
 

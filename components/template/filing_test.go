@@ -13,9 +13,8 @@ import (
 	"kern/v4/git"
 )
 
-// The refusal's text a filing prints is the Python original's, word for word: the cases of
-// testdata/reports.json, each findings against SE's work template with its expected text
-// (scripts/templates.py `report`, as it stood at the port).
+// The refusal's text a filing prints, word for word: the cases of testdata/reports.json, each
+// findings against SE's work template with its expected text.
 func TestTheReportOfFindingsIsTheFilingCommandsRefusal(t *testing.T) {
 	s.mu.Lock()
 	s.root, s.repository, s.se = filepath.Join("..", ".."), SERepository, ""
@@ -248,8 +247,8 @@ func (g filesGit) Run(_ context.Context, cmd git.Command) (string, error) {
 
 // A file a template claims is checked against it, as given or as changed since a ref: off its
 // template it refuses, naming the file, the template and the finding; on it, it passes; a ref with
-// no merge base is answered as such, for the caller to refuse or let pass (scripts/se_templates.py
-// check-files, work_tickets.py push and stop-check).
+// no merge base is answered as such, for the caller to refuse or let pass (`se templates
+// check-files`, work_tickets.py push and stop-check).
 func TestAClaimedFileIsCheckedAgainstTheTemplateThatClaimsIt(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{"templates/note.md": noteTemplate,

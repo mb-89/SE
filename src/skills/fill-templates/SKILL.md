@@ -18,8 +18,7 @@ with its template nodes beside it. Written by hand or imported from any tool, th
 [docs/templates.md "Filling templates from material"](../../../docs/templates.md#filling-templates-from-material)
 holds the worked example this skill follows.
 
-`templates.py` below is `uv run --no-project python <se>/scripts/templates.py`, run from the new repository's
-root. Every call there passes `--root .`, so a name resolves in the new repository first; without
+`se templates` below is the se binary's template commands, run from the new repository's root. Every call there passes `--root .`, so a name resolves in the new repository first; without
 it, a name resolves in SE's own checkout.
 
 ## Steps
@@ -27,7 +26,7 @@ it, a name resolves in SE's own checkout.
 1. **Resolve each template.**
    - A path names the note, or the manifest's folder; take its overlay `<name>.overlay.md` beside
      it too, where there is one.
-   - A name resolves in the project the person works in: `templates.py list --root <project>`
+   - A name resolves in the project the person works in: `se templates list --root <project>`
      names what resolves there, from its own `templates/`, its template repositories, then SE's.
    - A name that resolves nowhere is reported to the person with the names that do; nothing is
      filled from a guess.
@@ -35,14 +34,14 @@ it, a name resolves in SE's own checkout.
    else a new folder named after the documents. In it:
    - `git init`;
    - `templates/`: each template copied as it stands, with its overlay and every template it
-     `extends`, never edited, as its digest is what each document records. `templates.py list
+     `extends`, never edited, as its digest is what each document records. `se templates list
      --root .` then names each, or the error that stops it loading, which goes to the person;
    - `material/`: the material copied as it stands, hidden folders such as `.git` left out. Of a
      repository, record its origin and `git -C <material> rev-parse HEAD`;
    - `documents/`, where the documents go.
 3. **Fill each template, section by section.**
    - A single note writes its document where its `applies.paths` claim one:
-     `templates.py fill <template> --root . --path documents/<name>.md --input material`. A manifest's
+     `se templates fill <template> --root . --path documents/<name>.md --input material`. A manifest's
      document goes to `--out documents/<name>.md`.
    - A single note that claims no file (`file.write`) records no `derived_from`: tell the person,
      with the two `applies` lines the worked example's `label-spec` carries, and fill it only once
@@ -59,7 +58,7 @@ it, a name resolves in SE's own checkout.
 5. **Never invent, never leave a slot.** A section the material cannot fill holds `Not in input`,
    alone; never a guess, an empty section or the fill slot `{{slot}}`.
 6. **Check every document until it passes**:
-   `templates.py documents --root . --path documents --input material`.
+   `se templates documents --root . --path documents --input material`.
    - It checks each document against the template its `derived_from` names, and the quotes against
      the material.
    - Exit 1 names each finding: fill that document again until it exits 0.

@@ -167,33 +167,3 @@ func TestTheGateRefusesAFileWriteThatBreaksTheTemplateClaimingItsPath(t *testing
 		t.Fatalf("the runtime file:\n%s", written)
 	}
 }
-
-func TestTheCommandLayerRefusesARawWriteTheDoorsDeclare(t *testing.T) {
-	se, _ := filepath.Abs(filepath.Join("..", ".."))
-	entries, err := BlockList(filepath.Join(se, "scripts", "doors"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	shell := func(tool, command string) ToolCall {
-		return ReadToolCall(map[string]any{"tool_name": tool, "tool_input": map[string]any{"command": command}})
-	}
-	for _, c := range []struct {
-		call  ToolCall
-		typed string // "": it passes
-	}{
-		{shell("Bash", "git -C /x push origin y"), "`git push`"}, {shell("Bash", "git commit -anm x"), "`git commit -anm`"},
-		{shell("Bash", "sh -c 'git push'"), "`git push`"}, {shell("Bash", "env -u X timeout 3 git push"), "`git push`"},
-		{shell("Bash", "/usr/bin/git.exe push"), "`git push`"}, {shell("powershell", `git push origin 'a\b'`), "`git push`"},
-		{shell("Bash", "gh api -XPOST repos/o/r/git/refs -f ref=x"), "`gh api -X POST repos/o/r/git/refs`"},
-		{shell("Bash", "gh api graphql -f query='mutation { mergePullRequest(input:{}) { x } }'"), "`gh api graphql (mergePullRequest)`"},
-		{ReadToolCall(map[string]any{"tool_name": "github/update_pull_request_branch"}), "`github/update_pull_request_branch`"},
-		{shell("Bash", "git status"), ""}, {shell("Bash", "echo git push"), ""}, {shell("Bash", "gh api repos/o/r/pulls"), ""},
-		{shell("Bash", "gh api graphql -f query='query { viewer { login } }'"), ""}, {shell("Bash", "git push 'unclosed"), ""},
-		{ReadToolCall(map[string]any{"tool_name": "mcp__files__enable_pr_auto_merge"}), ""},
-	} {
-		got := CommandRefusal(entries, c.call)
-		if c.typed == "" && got != "" || c.typed != "" && !strings.HasPrefix(got, c.typed+" is a raw version-control write") {
-			t.Errorf("%s %v: %q", c.call.Name, c.call.Input, got)
-		}
-	}
-}

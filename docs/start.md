@@ -344,7 +344,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 - **What the door does not cover.**
   - Where the `se` binary is not in place as the server starts (a fresh machine, or a cloud
     snapshot older than the pin), the door offers only `status` for that whole session; the way to
-    a template there is the command line, `templates.py draft <template> --json`.
+    a template there is the command line, `se templates draft <template> --json`.
   - In a claude.ai cloud session the plugin is the clone in `~/.claude/skills/se` (`se@skills-dir`,
     [Claude Code cloud](install.md#claude-code-cloud)); whether Claude Code starts that plugin's
     `mcpServers` is not measured.

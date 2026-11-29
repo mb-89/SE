@@ -68,7 +68,7 @@ func fitLines(head, lines, tail []string) []string {
 	return append(append(append([]string{}, head...), lines...), tail...)
 }
 
-// Report is the text a filing command prints for found against t (templates.py `report`): every
+// Report is the text a filing command prints for found against t: every
 // refused finding with its fix, the warnings after Also, the `draft` command and, with a hold
 // label, the `--hold` way out. It never counts tries.
 func Report(t *Template, command string, found []Finding, o ReportOptions) string {
@@ -93,11 +93,10 @@ func Report(t *Template, command string, found []Finding, o ReportOptions) strin
 		head = []string{fmt.Sprintf("%s: the %s template finds this ([templates] enforce = warn); filed anyway:", command, t.Name)}
 		lines = all
 	}
-	draft := filepath.Join(o.Scripts, "templates.py")
 	if o.Gate {
-		tail = append(tail, fmt.Sprintf("Get the template: the se server's templates tool, command \"se_templates.py draft\", args [\"%s\"] (or uv run --no-project python %s draft %s --json)", t.Name, draft, t.Name))
+		tail = append(tail, fmt.Sprintf("Get the template: the se server's templates tool, command \"templates draft\", args [\"%s\"] (or se templates draft %s --json)", t.Name, t.Name))
 	} else {
-		tail = append(tail, fmt.Sprintf("The empty template: uv run --no-project python %s draft %s", draft, t.Name))
+		tail = append(tail, fmt.Sprintf("The empty template: se templates draft %s", t.Name))
 	}
 	switch {
 	case o.Hold != "" && o.Gate:
@@ -230,7 +229,7 @@ type Refusals struct {
 	Count int    `json:"count"`
 }
 
-// RefusalKey is what one count of refusals is about (templates.py `target`).
+// RefusalKey is what one count of refusals is about.
 func RefusalKey(req RefusalsRequest) string {
 	what := joinWords(casefold(req.Title))
 	if req.Number != nil {

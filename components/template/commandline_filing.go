@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// The filing modes of `se templates` (commandline.go), what scripts/se_templates.py's commands did:
-// check --filing and fill --filing find everything SE's filing commands would refuse in a text (its
+// The filing modes of `se templates` (commandline.go), as the package doc's "SE's commands and
+// the gate" says: check --filing and fill --filing find everything SE's filing commands would refuse in a text (its
 // template's checks, the private terms of the public check, the name rule and the dangling
 // commands) and answer `passes` or `refused`; draft --guidance and fill --filing hand the template's
 // guidance notes first, once per session and in pages.
@@ -99,7 +99,7 @@ func filingRepository(root, given string) string {
 }
 
 // FilingFindings are every finding a filing command would refuse or warn of for title and body
-// against t, refusals first (scripts/se_templates.py `findings`): the private terms of root's
+// against t, refusals first: the private terms of root's
 // lists, the template's own check, the name rule where its title takes it, and the commands of SE
 // the body names that do not exist.
 func FilingFindings(t *Template, se, root, repo string, title *string, body string) ([]Finding, error) {

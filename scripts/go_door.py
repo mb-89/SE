@@ -130,11 +130,12 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
-    """The run of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary chosen for the
-    checkout `root`, built from SE's own `components/` where that binary is older than the call;
-    GoDoorError where no binary answers."""
-    data = "" if request is None else json.dumps(request)
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT,
+              stdin: str | None = None) -> subprocess.CompletedProcess:
+    """The run of `se <words>`, `request`'s JSON on its stdin (none: `stdin`, else empty), the binary
+    chosen for the checkout `root`, built from SE's own `components/` where that binary is older than
+    the call; GoDoorError where no binary answers."""
+    data = (stdin or "") if request is None else json.dumps(request)
     engine, too_old = binary(root), ""
     try:
         done = process_door.run([engine, *words], input=data,
@@ -157,6 +158,23 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
     return done
+
+
+def forward(words: list[str], *, root: Path = ROOT) -> int:
+    """A deprecated script's forward to `se <words>` (`completed`): this process's stdin handed on
+    where it is no terminal, the answer's stdout and stderr printed as they came; its exit code."""
+    try:
+        stdin = None if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    except (OSError, ValueError):  # a stdin that cannot be read, as under a test runner
+        stdin = None
+    try:
+        done = completed(words, root=root, stdin=stdin)
+    except GoDoorError as error:
+        print(error, file=sys.stderr)
+        return 2
+    sys.stdout.write(done.stdout or "")
+    sys.stderr.write(done.stderr or "")
+    return done.returncode
 
 
 def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)

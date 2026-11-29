@@ -52,13 +52,12 @@ each named with its check.
   folders (rule book doc-006, `scripts/rule_of_five.py`, which owns the surfaces and the level); at
   `warn` it prints one warning line per crowded surface and passes; the commit hook runs the same
   check (se.toml `[commit_checks]`).
-- template-engine: SE's template engine is the Go one (`components/template`), which a script asks
-  through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`),
-  or a load of it by name (`sibling("templates")`, TEMPLATE_LOADERS), in the scripts and the
-  components, outside the engine's own files, is a finding, with no baseline, at the level "error":
-  every script asks the Go engine. Its check template-engine-tests finds the same in the tests,
-  where it warns at TEMPLATE_ENGINE_TESTS_LEVEL "warn" while they move, and the landing that moves
-  the last one and deletes the Python engine sets "error".
+- template-engine: SE's template engine is the Go one (`components/template`), the only one, which a
+  script asks through `scripts/template_door.py`; an import of a Python engine (`templates`,
+  `se_templates`), or a load of one by name (`sibling("templates")`, TEMPLATE_LOADERS), in the
+  scripts and the components is a finding, with no baseline, at the level "error". Its check
+  template-engine-tests finds the same in the tests, also at "error": a test asks the Go engine in
+  its own process (tests/fake_processes.py `se_template`).
 - ports: every Go package of SE's components (a folder under `components/` holding Go, the module's
   root aside) is declared in PORTS, `components/ports.toml`, with the Python originals its port
   retires; a package declared nowhere, a declaration of no such package, and one that names no
@@ -147,8 +146,6 @@ BINARY_ALLOWED: dict[str, str] = {}
 
 # Tracked files over MAX_BYTES, each with the reason it is tracked.
 LARGE_ALLOWED: dict[str, str] = {
-    "scripts/templates.py": "the template engine, its two source forms one code path; its split is a "
-                            "package of its own",
     "scripts/work_tickets.py": "the work model's one command; its split is a package of its own",
     "tests/test_work_ticket_issues.py": "the issue tests of work_tickets.py, which follow its size",
 }
@@ -189,16 +186,12 @@ SECTIONS_SKIPPED: dict[str, str] = {
     "tests/test_repository.py": "plants dangling section references in fixture checkouts",
 }
 
-# The Python template engine's own files, which the check template-engine reads no import in.
-TEMPLATE_ENGINE = ("scripts/templates.py", "scripts/se_templates.py")
 TEMPLATE_MODULES = {"templates", "se_templates"}
 # The calls that load a sibling script by its name, as an import does: `sibling("templates")`.
 TEMPLATE_LOADERS = {"sibling", "_sibling", "_load", "import_module"}
 TEMPLATE_SCANNED = ("scripts", "components")
-# The tests, which check template-engine-tests reads, at its own level.
+# The tests, which check template-engine-tests reads.
 TEMPLATE_TESTS_SCANNED = ("tests",)
-# "warn" while the tests move to the Go engine; the landing that moves the last sets "error".
-TEMPLATE_ENGINE_TESTS_LEVEL = "warn"
 # The declaration of every Go package and the Python originals its port retires.
 PORTS = "components/ports.toml"
 # "warn" while the originals go; the landing that retires the last sets "error".
@@ -213,7 +206,7 @@ INVENTORY_ROW = re.compile(r"^\|\s*`(scripts/[^`]+)`\s*\|(?:[^|]*\|)*\s*([^|]*?)
 # "warn" while the ports land; the landing that moves the last standing script sets "error".
 SCRIPTS_STANDING_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
-LEVELS = {"template-engine-tests": TEMPLATE_ENGINE_TESTS_LEVEL, "originals": ORIGINALS_LEVEL,
+LEVELS = {"originals": ORIGINALS_LEVEL,
           "scripts-standing": SCRIPTS_STANDING_LEVEL}
 
 
@@ -743,13 +736,12 @@ def template_engine_lines(path: Path) -> list[int]:
 
 
 def template_engine_findings(root: Path, scanned: tuple[str, ...] = TEMPLATE_SCANNED) -> list[str]:
-    """Each import of the Python template engine in the folders `scanned` of `root`, outside the
-    engine's own files."""
+    """Each import of a Python template engine in the folders `scanned` of `root`."""
     found = []
     for folder in scanned:
         for path in sorted((root / folder).rglob("*.py")):
             name = path.relative_to(root).as_posix()
-            if name in TEMPLATE_ENGINE or {".venv", "testdata", "__pycache__"} & set(path.parts):
+            if {".venv", "testdata", "__pycache__"} & set(path.parts):
                 continue
             for line in template_engine_lines(path):
                 found.append(f"{name}:{line}: imports the Python template engine; ask the Go engine through "

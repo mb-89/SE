@@ -61,12 +61,6 @@ generators:
     outputs:
       - tests/recorded/*.txt
     held_by: tests/test_recorded_outputs.py
-  - generator: tests/template_cases.py
-    source: scripts/templates.py
-    outputs:
-      - components/template/testdata/cases/*.json
-    held_by: tests/test_template_cases.py
-    regenerate: ["uv", "run", "python", "tests/template_cases.py"]
   # Each component's answers_test.go holds its recording.
   - generator: tests/go_answers.py record
     source: components/

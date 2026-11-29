@@ -75,11 +75,11 @@ def test_file_route_and_ready_with_its_claims_run_over_rest(worktree, rest_gh, m
     assert run(worktree, "file", "--title", "feature/filed-20261106", "--body-file", str(body)) == 0
     assert capsys.readouterr().out == f"Filed work issue https://{HOST}/{SLUG}/issues/6\n"
     assert rest_gh.label_names(SLUG, 6) == ["work", "ready", "repo:repo"]
-    engine = work_tickets.sibling("templates")  # a body filed as given carries its template's marker
-    work = engine.load(work_tickets.SE_ROOT)["work"]
-    inputs = engine.input_line(work)
-    assert rest_gh.issues[SLUG][6]["body"] == (f"{work_tickets.FLEET_MARKER}\n{work.marker_line}\n"
-                                               f"{inputs}\n## Goal\n\nA filed package.\n")
+    door = work_tickets.sibling("template_door")  # a body filed as given carries its template's marker
+    stamped = door.stamp("work", "## Goal\n\nA filed package.\n", **door.OWN)
+    marker, inputs = door.show("work", **door.OWN)["marker"], door.INPUTS_PATTERN.search(stamped)[0]
+    assert rest_gh.issues[SLUG][6]["body"] == (f"{work_tickets.FLEET_MARKER}\n{marker}\n"
+                                               f"{inputs}## Goal\n\nA filed package.\n")
 
     assert run(worktree, "route", "1", "--title", "fix/routed-20261106", "--routing-file", str(routing)) == 0
     routed = rest_gh.issues[SLUG][1]

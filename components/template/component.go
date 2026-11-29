@@ -153,8 +153,8 @@ func seCheckout() string {
 	return componentFolder(root, "se")
 }
 
-// catalog reads the templates a name resolves to for the checkout the instance serves, as
-// templates.py `catalog` does (CatalogAt): its own templates/ at origin's integration branch, else
+// catalog reads the templates a name resolves to for the checkout the instance serves
+// (CatalogAt): its own templates/ at origin's integration branch, else
 // its working tree's, marked with the instance's repository; then each template repository its
 // se.toml lists; then SE's. It reads them at each call, so a template that changed counts at once.
 func catalog() (Catalog, error) {

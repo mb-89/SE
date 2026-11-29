@@ -14,12 +14,12 @@ import (
 
 // The claimed files (docs/templating.md "Templates"): a file a `file.write` template claims by its
 // paths is checked against that template, as given or as changed since a ref, the check SE's push,
-// the Stop hook and CI's check job run (the verb files; scripts/se_templates.py `check-files` is its
-// command line until it moves here).
+// the Stop hook and CI's check job run (the verb files; `se templates check-files` is its command
+// line, commandline_ci.go).
 
 const (
 	// CheckFiles names the check in its lines.
-	CheckFiles = "se_templates.py check-files"
+	CheckFiles = "se templates check-files"
 	// CheckFilesLines is how many lines its refusal takes at most.
 	CheckFilesLines = 10
 	// LocalState is SE's local state, which no project commits: a claim under it is the template
@@ -52,7 +52,7 @@ type FilesChecked struct {
 
 // claimCatalog is the templates the claimed files are checked against, and the folder the `draft`
 // line names (empty: SE's own): the folder's, else the root's own, else SE's where the root holds
-// no templates/ (scripts/se_templates.py `claim_templates`).
+// no templates/.
 func claimCatalog(root, folder, se string) (Catalog, string, error) {
 	if folder != "" {
 		templates, err := LoadFolder(folder, ProjectRepository)
@@ -286,7 +286,7 @@ func checkFileLines(templates Catalog, root string, paths []string, source, se s
 	if len(refusing) > room {
 		refusing = append(refusing[:room-1], fmt.Sprintf("... and %d more findings", len(refusing)-room+1))
 	}
-	draft := fmt.Sprintf("uv run --no-project python %s draft --path <file> --root %s", filepath.Join(se, "scripts", "templates.py"), root)
+	draft := fmt.Sprintf("se templates draft --path <file> --root %s", root)
 	if source != "" {
 		draft += " --templates " + source
 	}

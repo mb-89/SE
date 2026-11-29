@@ -59,7 +59,7 @@ type Document struct {
 	inputs   *Template // the template it was read with: its recorded inputs, else the one given
 	err      error     // why its recorded inputs cannot be read with; Check and Render give it
 	// foreignScripts: a bare `scripts/…` path in it may be its repository's own, not SE's, so the
-	// rule dangling checks only `<se>/scripts/…` (templates.py check's bare_scripts false).
+	// rule dangling checks only `<se>/scripts/…` (the verb check's bare_scripts false).
 	foreignScripts bool
 }
 
@@ -305,7 +305,7 @@ func ValueOf(item *Field, raw string) any {
 }
 
 // Parse reads body into the template's fields; title fills its title field where one is given. It
-// reads with the inputs the body records (templates.py "Version"), which Check and Render keep.
+// reads with the inputs the body records (the package doc, "Version"), which Check and Render keep.
 func Parse(t *Template, body string, title *string) *Document {
 	chosen, err := inputsFor(t, body)
 	if err != nil {
@@ -491,7 +491,7 @@ func parseFile(t *Template, body string) *Document {
 	return doc
 }
 
-// derivedFrom is templates.py `derived_from`: where front matter holds derived_from, from its key
+// derivedFrom is where front matter holds derived_from, from its key
 // to the end of its last line, and the template and version it names ("" for both where it is no
 // mapping of them); ok false where it holds none.
 func derivedFrom(front string) (start, end int, template, version string, ok bool) {
@@ -665,7 +665,7 @@ func fieldsOf(message, text string) Object {
 	return found
 }
 
-// itemText is templates.py `_item_text`: a nested list item's text, its first line, then its further
+// itemText is a nested list item's text, its first line, then its further
 // lines without the indentation they share, which only places them under the item's marker.
 func itemText(body string) string {
 	first, rest, found := strings.Cut(body, "\n")

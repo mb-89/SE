@@ -11,7 +11,7 @@ import (
 // The commands of `se templates` CI runs (commandline.go): check-files checks the files a
 // template claims, given or changed since a ref (CI's check job), and backstop plans the label
 // or the failure a GitHub event's off-template text gets (.github/workflows/templates.yml), as
-// scripts/se_templates.py's commands of those names did.
+// the package doc's "SE's commands and the gate" says.
 
 const (
 	// BackstopCommand names the backstop in its lines.
@@ -80,7 +80,7 @@ type GateWrite struct {
 
 // GateTemplate is the template that shapes the write (nil: free) and the refused markers selection
 // met: a template whose marker the body carries and whose action, labels and base it takes, else
-// the one the action selects (scripts/se_templates.py `gate_template`).
+// the one the action selects.
 func GateTemplate(templates Catalog, w GateWrite, root string) (*Template, []Finding, error) {
 	integration := integrationBranch(root)
 	if w.Labels == nil || w.Base == nil {

@@ -4274,7 +4274,7 @@ def copilot_advises(root: Path, event: dict[str, object]) -> bool:
 
 def claimed_files_problem(root: Path) -> str | None:
     """What the claimed files refuse in the checkout `root`, as the Go engine checks the files
-    changed since origin's integration branch (`se template files`, the lines of `se_templates.py
+    changed since origin's integration branch (`se template files`, the lines of `se templates
     check-files --changed origin/<integration branch>`); None where no template claims a path
     outside .se/, where that ref shares no merge base with HEAD (no such ref yet: a checkout with
     nothing published to compare with, whose pull request CI's check job checks against its base),
@@ -12354,7 +12354,7 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
          Exclusive((
              arg("--body-file", type=Path, help="the filled .github/ISSUE_TEMPLATE/work.md body"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the work template's fields (templates.py draft work --json), "
+                 help="instead: JSON with the work template's fields (se templates draft work --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -12503,7 +12503,7 @@ def read_drafts(listing: Path) -> list[dict]:
                  help="the work.md sections the issue lacks, completed, appended to its body under "
                       f"## {ROUTING_SECTION} with the handled marker"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the routed template's fields (templates.py draft routed --json), "
+                 help="instead: JSON with the routed template's fields (se templates draft routed --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -12538,7 +12538,7 @@ BACKLOG = command_group(
          Exclusive((
              arg("--body-file", type=Path, help="Markdown body"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the ticket template's fields (templates.py draft ticket --json), "
+                 help="instead: JSON with the ticket template's fields (se templates draft ticket --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -13097,7 +13097,7 @@ def run_deliver(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("push", "se_templates.py check-files --changed origin/<integration branch> first; "
+@command("push", "se templates check-files --changed origin/<integration branch> first; "
                  "a shallow clone fetches its whole history and a work branch merges current "
                  "origin/<integration branch> where it lags, each named; "
                  "public check's push gate; a work branch only where origin is the repository "
@@ -14392,7 +14392,7 @@ def run_beat(root: Path, args: argparse.Namespace) -> int:
                        "commands; at most [stop] refusals times in a row (se.toml, built in 5); "
                        "under Copilot it only says what is undelivered unless [copilot] "
                        "refuse_stop is true. It also refuses, in any checkout, while a changed file a template claims breaks it "
-                       "(se_templates.py check-files). "
+                       "(se templates check-files). "
                        "Anywhere else, for a sub-agent that is no worker, and where it cannot "
                        "judge (no gh and no recorded pull request) it lets the turn end. It reads "
                        "the hook's JSON on stdin and answers the hook's JSON on stdout",

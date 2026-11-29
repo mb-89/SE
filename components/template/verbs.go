@@ -54,7 +54,7 @@ type Span struct {
 	Lines int    `json:"lines"`
 }
 
-// Spans are the sections of a parsed body by line, as templates.py `_field_at` counts them.
+// Spans are the sections of a parsed body by line, as fieldAt counts them.
 func Spans(doc *Document) []Span {
 	spans := []Span{}
 	count := 1
@@ -83,7 +83,7 @@ func Spans(doc *Document) []Span {
 
 // RenderRequest is what the verb render asks: the document the fields fill, unchecked; or, with
 // Body, that body read with the template and written again, its unknown sections kept (an
-// adapter's body as it stands), as a filing renders the text it was given (templates.py `filled`).
+// adapter's body as it stands), as a filing renders the text it was given.
 type RenderRequest struct {
 	Address
 	Fields Object  `json:"fields"`
@@ -240,7 +240,7 @@ func Show(t *Template, level int) Shown {
 	return shown
 }
 
-// Stamp is templates.py `stamped`: body recording that it derives from the template, its marker
+// Stamp is body recording that it derives from the template, its marker
 // line where Render writes it and its inputs under it, every other byte kept. That is after the
 // fleet marker, which goes first where the body has none, or for a scoped template after its
 // scope's `after` line, refused where the body lacks that line. A body whose marker names the
@@ -288,7 +288,7 @@ func Stamp(t *Template, body string) (string, error) {
 	return recordInputs(t, FleetMarker+"\n"+t.MarkerLine()+"\n"+gap+body), nil
 }
 
-// Answers is templates.py `answers`: the fields of text, a document of a fielded template such as
+// Answers is the fields of text, a document of a fielded template such as
 // the standing questions, each answered one as its text without comments; a field left out, empty
 // or `None` is not in it.
 func Answers(t *Template, text string) (Object, error) {

@@ -9,6 +9,7 @@ import dataclasses
 import json
 import os
 import re
+import shutil
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,7 +22,6 @@ import retro
 import issue_kinds
 import retro_deck
 import template_door
-import templates
 import se_usage
 import work_tickets
 import git_door
@@ -2033,16 +2033,44 @@ def test_file_reads_a_draft_of_the_older_six_step_template_in_the_current_form(
     assert "follows an older retro template" in capsys.readouterr().out
 
 
+SE_TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
+
+
+def newer_se(tmp_path: Path, monkeypatch, heading: str) -> str:
+    """SE's templates as a checkout on the fake git whose one commit holds them as they are and whose
+    working tree's retro template is one version on, with a required field `later` under `heading`;
+    the door reads SE's own templates from it from now on (`template_door.OWN`). Its commit."""
+    se = tmp_path / "se"
+    shutil.copytree(SE_TEMPLATES, se / "templates")
+    fake_git.init(se, "-b", "main")
+    fake_git.git("-C", str(se), "add", "-A")
+    fake_git.git("-C", str(se), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "templates")
+    commit = git_door.run("-C", str(se), "rev-parse", "HEAD").stdout.strip()
+    path = se / "templates" / f"{retro.TEMPLATE_NAME}.md"
+    _, front, body = path.read_text(encoding="utf-8").split("---\n", 2)
+    front = re.sub(r"^version: .*$", "version: 99.0.0", front, count=1, flags=re.MULTILINE)
+    start = front.index("\nfields:\n") + len("\nfields:\n")
+    end = next((match.start() + 1 for match in re.finditer(r"\n(?=\S)", front) if match.start() >= start), len(front))
+    front = front[:end] + "  - name: later\n    kind: text\n    required: true\n" + front[end:]
+    path.write_text(f"---\n{front}---\n{body}\n## {heading}\n\n<!-- later: What came later. -->\n", encoding="utf-8")
+    monkeypatch.setattr(template_door, "OWN", {"root": se, "tree": True})
+    monkeypatch.setattr(template_door, "ROOT", se)
+    return commit
+
+
+def renewed(text: str) -> str:
+    """`text` adopting the newest inputs of its template (`se templates renew`): its marker and its
+    recorded inputs dropped and stamped anew."""
+    bare = template_door.TEMPLATE_MARKER_PATTERN.sub("", template_door.INPUTS_PATTERN.sub("", text))
+    return template_door.stamp(retro.TEMPLATE_NAME, bare, **template_door.OWN)
+
+
 def test_file_checks_the_template_inputs_recorded_at_collection_not_the_newest_form(
         checkout, tmp_path, monkeypatch):
     text = judged_draft(checkout)
-    engine = templates
-    old = engine.own("retro")
-    assert engine.marked_version(old, text) == old.version
-    latest = dataclasses.replace(old, version="99.0.0", fields=(*old.fields, engine.Field(
-        name="later", kind="text", heading="Added after the answers", required=True)))
-    load = engine.load
-    monkeypatch.setattr(engine, "load", lambda *a, **k: {**load(*a, **k), "retro": latest})
+    version = template_door.show(retro.TEMPLATE_NAME, **template_door.OWN)["version"]
+    assert template_door.marked_version(retro.TEMPLATE_NAME, text) == version
+    newer_se(tmp_path, monkeypatch, "Added after the answers")
     tracker = FakeTracker()
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
@@ -2052,30 +2080,23 @@ def test_file_checks_the_template_inputs_recorded_at_collection_not_the_newest_f
     assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
     report = tracker.calls[0][1]["body"]
-    assert engine.parse(latest, report).recorded == old.version
+    assert template_door.marked_version(retro.TEMPLATE_NAME, report) == version
     assert not retro.steps_problems(report)
-    renewed = engine.renew(latest, text)
-    assert any("Added after the answers" in problem for problem in retro.steps_problems(renewed))
+    assert any("Added after the answers" in problem for problem in retro.steps_problems(renewed(text)))
 
 
-def test_a_draft_that_records_no_version_is_judged_by_the_template_at_its_start(checkout, monkeypatch):
+def test_a_draft_that_records_no_version_is_judged_by_the_template_at_its_start(checkout, tmp_path, monkeypatch):
     """A draft collected before drafts recorded their inputs, then the standing questions grew: the
     deck refused it for the new questions. It is judged by the template of its window's end."""
-    engine = templates
-    old = engine.own("retro")
     text = judged_draft(checkout)
-    legacy = engine.TEMPLATE_MARKER_PATTERN.sub("", engine.INPUTS_PATTERN.sub("", text))
+    legacy = template_door.TEMPLATE_MARKER_PATTERN.sub("", template_door.INPUTS_PATTERN.sub("", text))
     assert not template_door.marked_version(retro.TEMPLATE_NAME, legacy)
-    latest = dataclasses.replace(old, version="99.0.0", fields=(*old.fields, engine.Field(
-        name="later", kind="text", heading="Added after the start", required=True)))
-    load = engine.load
-    monkeypatch.setattr(engine, "load", lambda *a, **k: {**load(*a, **k), "retro": latest})
+    commit = newer_se(tmp_path, monkeypatch, "Added after the start")
     asked = []
-    monkeypatch.setattr(retro, "template_revision_at", lambda when: asked.append(when) or "abc1234")
-    monkeypatch.setattr(engine, "own_at", lambda name, commit: old if (name, commit) == ("retro", "abc1234") else None)
+    monkeypatch.setattr(retro, "template_revision_at", lambda when: asked.append(when) or commit)
     assert not retro.steps_problems(legacy)
     assert asked and asked[0].startswith("20")
-    assert any("Added after the start" in problem for problem in retro.steps_problems(engine.renew(latest, text)))
+    assert any("Added after the start" in problem for problem in retro.steps_problems(renewed(text)))
 
 
 def test_file_reads_the_draft_at_its_known_path_and_names_collect_where_none_is(
@@ -2539,19 +2560,15 @@ def recurred_draft(checkout: Path) -> str:
         json.dumps(block) + "\n```\n"
 
 
-def test_the_judged_block_s_adapter_finds_what_judgment_problems_finds(checkout):
-    """templates/retro-judgment.md checks the block through judgment_problems: on the drafts of
-    the refusal tests, the complete judgment among them, its problems are the same."""
-    drafts = [judged_draft(checkout, **changes)
-              for changes in cases_of(test_file_refuses_an_incomplete_judgment_and_writes_nothing)]
-    drafts += [judged_draft(checkout, classes=[{**LOST_REPORTS, **keys}])
-               for keys in cases_of(test_a_class_s_optional_keys_are_checked)]
-    drafts += [judged_draft(checkout), recurred_draft(checkout)]
-    for draft in drafts:
-        assert retro.adapter_problems(retro.JUDGMENT_TEMPLATE, draft) == retro.judgment_problems(
-            retro.read_block(draft))
-    assert retro.adapter_problems(retro.JUDGMENT_TEMPLATE, drafts[-2]) == []
-    assert retro.adapter_problems(retro.JUDGMENT_TEMPLATE, drafts[-1]) != []
+def test_the_judged_block_s_adapter_passes_the_complete_judgment_and_refuses_a_recurred_check(checkout):
+    """templates/retro-judgment.md checks the block through the Go engine's checker
+    `retro:judgment_problems` (components/template judgment.go), whose refusals the refusal tests
+    above read: the complete judgment passes, and a finding naming a check that recurred after the
+    previous retro's fix is controversial."""
+    assert retro.adapter_problems(retro.JUDGMENT_TEMPLATE, judged_draft(checkout)) == []
+    assert retro.adapter_problems(retro.JUDGMENT_TEMPLATE, recurred_draft(checkout)) == [
+        'finding 1 ("Refuse a landing whose work issue has no field report") names the check "field-report", which '
+        "recurred after the previous retro's fix, so it is controversial, with its why"]
 
 
 def test_a_class_with_the_optional_keys_files_them_and_the_next_collect_measures_it_again(

@@ -13,7 +13,7 @@ import (
 )
 
 // The templates component: SE's templates commands as kern's MCP door serves them (docs/start.md
-// "Commands as components"), what scripts/se_templates.py's command group was. Its commands run the
+// "Commands as components"). Its commands run the
 // same code as `se templates` (commandline.go) in its filing modes: list names the templates,
 // draft hands a template's guidance and its fields, check finds everything SE's filing commands
 // would refuse, and fill fills a template from the raw input and, with --repo, files the document

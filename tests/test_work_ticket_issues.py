@@ -196,9 +196,11 @@ EVIDENCE_ROWS = """| Requirement 1 | complete | `abc1234` | `test`: passed |
 BEGIN, END = work_tickets.REPORT_BEGIN, work_tickets.REPORT_END
 # The standing questions as a field report answers them: the first and each that "None" cannot
 # answer, then "None" for the rest.
-ANSWERED_QUESTIONS = "\n".join(
-    f"### {item.heading}\n\n{'The tests.' if index == 0 or not item.none_ok else 'None.'}\n"
-    for index, item in enumerate(work_tickets.sibling("templates").own(work_tickets.STANDING_QUESTIONS).fields))
+DOOR = work_tickets.sibling("template_door")
+with fake_programs.at_collection():
+    ANSWERED_QUESTIONS = "\n".join(
+        f"### {item['heading']}\n\n{'The tests.' if index == 0 or not item['none_ok'] else 'None.'}\n"
+        for index, item in enumerate(DOOR.show(work_tickets.STANDING_QUESTIONS, **DOOR.OWN)["fields"]))
 COMPLETE_REPORT = BEGIN + """
 **Work issue:** #5  **Branch:** `feature/example-20261104`  **Result:** complete
 **Tested against `main`:** `abc1234`
@@ -349,17 +351,17 @@ class FakeGh:
 
 
 IDENTITY = '[project]\nidentity = "mb <mb>"\n'
-# The marker lines a filing stamps onto a body filed as given (templates.stamped).
-_SE_TEMPLATES = work_tickets.sibling("templates").load(work_tickets.SE_ROOT, tree=True)
-WORK_MARKER, TICKET_MARKER, ROUTED_MARKER = (_SE_TEMPLATES[name].marker_line
-                                             for name in ("work", "ticket", "routed"))
-#: The inputs line a body filed as given records under its marker (templates.py "Version").
-WORK_INPUTS, TICKET_INPUTS = (work_tickets.sibling("templates").input_line(_SE_TEMPLATES[name])
-                              for name in ("work", "ticket"))
+# The marker lines a filing stamps onto a body filed as given (the engine's verb stamp).
+with fake_programs.at_collection():
+    WORK_MARKER, TICKET_MARKER, ROUTED_MARKER = (DOOR.show(name, **DOOR.OWN)["marker"]
+                                                 for name in ("work", "ticket", "routed"))
+    #: The inputs line a body filed as given records under its marker (the package doc, "Version").
+    WORK_INPUTS, TICKET_INPUTS = (next(line for line in DOOR.stamp(name, "", **DOOR.OWN).splitlines()
+                                       if line.startswith("<!-- se:inputs ")) for name in ("work", "ticket"))
 
 
 def stamped(template: str, body: str) -> str:
-    return work_tickets.sibling("templates").stamped(_SE_TEMPLATES[template], body)
+    return DOOR.stamp(template, body, **DOOR.OWN)
 
 
 @pytest.fixture(autouse=True)
@@ -8986,11 +8988,15 @@ def test_switched_on_refresh_and_the_unread_refusal_mark_an_outside_comment(
 
 # The template check of the filing commands (docs/templating.md "Templates"): se.toml [templates] at the integration branch.
 
-TEMPLATES = work_tickets.sibling("templates")
-WORK_TEMPLATE = TEMPLATES.load(PROJECT, tree=True)["work"]
-WORK_TITLE = WORK_TEMPLATE.example["title"]
-WORK_FIELDS = dict(WORK_TEMPLATE.example["fields"])
-TICKET = TEMPLATES.load(PROJECT, tree=True)["ticket"]
+with fake_programs.at_collection():
+    WORK_EXAMPLE, TICKET_EXAMPLE = (DOOR.show(name, **DOOR.OWN)["example"] for name in ("work", "ticket"))
+WORK_TITLE = WORK_EXAMPLE["title"]
+WORK_FIELDS = dict(WORK_EXAMPLE["fields"])
+
+
+def render(template: str, fields: dict) -> str:
+    """The document `fields` fill SE's template `template` with, as the engine renders it."""
+    return DOOR.render(template, fields, **DOOR.OWN)
 
 
 @pytest.fixture
@@ -9014,7 +9020,7 @@ def enforce(worktree: Path, mode: str, refusals: int | None = None) -> None:
 def without_problem(worktree: Path) -> Path:
     path = worktree / "no-problem.md"
     fields = {key: value for key, value in WORK_FIELDS.items() if key != "problem"}
-    path.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    path.write_text(render("work", fields), encoding="utf-8")
     return path
 
 
@@ -9075,7 +9081,7 @@ def test_refuse_refuses_before_any_gh_call_relay_call_or_printed_plan(worktree, 
     assert gh.calls == [] and captured.out == ""
     refusal = captured.err.strip().splitlines()
     assert len(refusal) <= 10 and any("Problem: missing" in line for line in refusal)
-    assert f"{PROJECT / 'scripts' / 'templates.py'} draft work" in captured.err
+    assert "The empty template: se templates draft work" in captured.err
     assert not re.search(r"\b(tries|attempts?|left)\b", captured.err)
 
     relayed = []
@@ -9095,13 +9101,14 @@ def test_refuse_refuses_a_work_issue_whose_requirement_is_not_one_checkable_stat
     body = worktree / "two-statements.md"
     fields = {**WORK_FIELDS, "requirements": ["`file` writes the plain title.",
                                               "`route` keeps it. It also logs it."]}
-    body.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    body.write_text(render("work", fields), encoding="utf-8")
     assert run(worktree, "file", "--title", WORK_TITLE, "--body-file", str(body)) == 1
     captured = capsys.readouterr()
     assert gh.calls == [] and captured.out == ""
     assert "work > Requirements > requirement 2: statement holds more than one sentence" in captured.err
     assert "requirement 1" not in captured.err
-    assert TEMPLATES.REASONS["checkable"] in captured.err
+    checked = DOOR.check(body.read_text(encoding="utf-8"), template="work", title=WORK_TITLE, **DOOR.OWN)
+    assert next(finding["why"] for finding in checked["findings"] if finding["rule"] == "checkable") in captured.err
 
 
 def test_file_fields_without_gh_prints_the_rendered_body_that_the_template_passes(
@@ -9113,14 +9120,11 @@ def test_file_fields_without_gh_prints_the_rendered_body_that_the_template_passe
     fields.write_text(json.dumps(WORK_FIELDS), encoding="utf-8")
     assert run(worktree, "file", "--title", WORK_TITLE, "--fields", str(fields)) == 0
     out = capsys.readouterr().out
-    rendered = TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS)
+    rendered = render("work", WORK_FIELDS)
     create = next(line for line in out.splitlines() if '"method": "create"' in line)
     planned = json.loads(create.split(" ", 2)[2])["body"]
     assert planned == rendered
-    checked = tmp_path / "planned.md"
-    checked.write_text(planned, encoding="utf-8")
-    assert TEMPLATES.main(["check", "work", "--body-file", str(checked), "--title", WORK_TITLE,
-                       "--tree"]) == 0
+    assert not DOOR.check(planned, template="work", title=WORK_TITLE, **DOOR.OWN)["refused"]
 
 
 def test_file_blocked_by_without_gh_names_the_bodys_blocked_by_instead_of_a_link(
@@ -9251,10 +9255,10 @@ def test_unhold_refuses_an_unfixed_held_issue_and_lifts_the_hold_once_it_passes(
     assert run(worktree, "unhold", "2") == 1
     error = capsys.readouterr().err
     assert "unhold: the work template refuses" in error and "Problem" in error
-    assert "templates.py draft work" in error and "--hold" not in error
+    assert "se templates draft work" in error and "--hold" not in error
     assert edits(calls) == [] and github.issues[2]["labels"] == ["work", "repo:repo", "off-template"]
 
-    github.issues[2]["body"] = TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS)
+    github.issues[2]["body"] = render("work", WORK_FIELDS)
     enforce(worktree, "off")  # unhold checks whatever [templates] enforce says
     assert run(worktree, "unhold", "2") == 0
     assert capsys.readouterr().out == (
@@ -9262,7 +9266,7 @@ def test_unhold_refuses_an_unfixed_held_issue_and_lifts_the_hold_once_it_passes(
     assert github.issues[2]["labels"] == ["work", "repo:repo", "ready"]
     assert [call[3:5] for call in edits(calls)] == [["--add-label", "ready"],
                                                    ["--remove-label", "off-template"]]
-    assert github.issues[2]["body"] == TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS)
+    assert github.issues[2]["body"] == render("work", WORK_FIELDS)
     assert run(worktree, "ready") == 0
     assert "#2" in capsys.readouterr().out
 
@@ -9282,7 +9286,7 @@ def test_unhold_checks_a_work_body_naming_the_handled_marker_in_prose_against_wo
         worktree, monkeypatch, capsys, templates_home):
     github, calls = held_work_issue(worktree, monkeypatch, capsys)
     prose = dict(WORK_FIELDS, goal="Route writes `<!-- se:handled -->` before its section.")
-    github.issues[2]["body"] = TEMPLATES.render(WORK_TEMPLATE, prose)
+    github.issues[2]["body"] = render("work", prose)
     assert work_tickets.held_template(2, {**github.issues[2]}) == "work"
     assert run(worktree, "unhold", "2") == 0
     capsys.readouterr()
@@ -9292,7 +9296,7 @@ def test_unhold_checks_a_work_body_naming_the_handled_marker_in_prose_against_wo
 def test_unhold_refuses_a_private_term_in_the_fixed_text(worktree, monkeypatch, capsys, templates_home):
     github, calls = held_work_issue(worktree, monkeypatch, capsys)
     address = "alice" + "@" + "corp.test"  # a term of the public list, never written down whole
-    github.issues[2]["body"] = TEMPLATES.render(WORK_TEMPLATE, dict(WORK_FIELDS, goal=f"Mail {address}."))
+    github.issues[2]["body"] = render("work", dict(WORK_FIELDS, goal=f"Mail {address}."))
     assert run(worktree, "unhold", "2") == 1
     error = capsys.readouterr().err
     assert "Goal: holds a term of the public list" in error and "ask the owner" in error
@@ -9303,7 +9307,7 @@ def test_unhold_refuses_a_private_term_in_the_fixed_text(worktree, monkeypatch, 
 def test_unhold_gives_a_blocked_issue_ready_and_ready_still_skips_it(
         worktree, monkeypatch, capsys, templates_home):
     github, calls = held_work_issue(worktree, monkeypatch, capsys)
-    github.issues[2]["body"] = TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS)
+    github.issues[2]["body"] = render("work", WORK_FIELDS)
     github.blocked_by[2] = [3]
     assert run(worktree, "unhold", "2") == 0
     assert capsys.readouterr().out == (
@@ -9345,8 +9349,7 @@ def test_unhold_lifts_a_fixed_routed_and_backlog_issue(worktree, monkeypatch, ca
     capsys.readouterr()
     assert github.issues[1]["labels"] == ["work", "repo:repo", "ready"]
 
-    ticket = TEMPLATES.load(PROJECT, tree=True)["ticket"]
-    github.issues[2]["body"] = TEMPLATES.render(ticket, dict(ticket.example["fields"]))
+    github.issues[2]["body"] = render("ticket", dict(TICKET_EXAMPLE["fields"]))
     assert run(worktree, "unhold", "2") == 0
     assert capsys.readouterr().out == (
         "Unheld #2 https://git.example/owner/repo/issues/2: off-template removed\n")
@@ -9363,7 +9366,7 @@ def test_unhold_without_gh_reads_the_issue_file_and_prints_the_label_change(
     assert "--issue-body <file>" in capsys.readouterr().err
     answer = worktree / "issue.json"
     answer.write_text(json.dumps({
-        "number": 2, "title": WORK_TITLE, "body": TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS),
+        "number": 2, "title": WORK_TITLE, "body": render("work", WORK_FIELDS),
         "state": "open", "labels": ["work", "repo:repo", "off-template"],
         "html_url": "https://git.example/owner/repo/issues/2"}), encoding="utf-8")
     assert run(worktree, "unhold", "2", "--issue-body", str(answer)) == 0
@@ -9379,7 +9382,7 @@ def unmarked_issues(monkeypatch) -> tuple[LabelledGh, list[list[str]]]:
     """Issues filed over raw REST, without a template marker: #2 a work issue whose body passes
     the work template, #3 one whose body does not, #4 a backlog ticket, #5 labelled neither, #6
     labelled both."""
-    good = TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS).replace(WORK_TEMPLATE.marker_line + "\n", "")
+    good = render("work", WORK_FIELDS).replace(WORK_MARKER + "\n", "")
     url = "https://git.example/owner/repo/issues/{}"
     github = LabelledGh({
         2: {"number": 2, "title": WORK_TITLE, "body": good, "labels": ["work", "ready"], "url": url.format(2)},
@@ -9387,8 +9390,8 @@ def unmarked_issues(monkeypatch) -> tuple[LabelledGh, list[list[str]]]:
             "labels": ["work"], "url": url.format(3)},
         6: {"number": 6, "title": WORK_TITLE, "body": good, "labels": ["backlogged", "work"],
             "url": url.format(6)},
-        4: {"number": 4, "title": TICKET.example["title"], "body": TEMPLATES.render(
-            TICKET, dict(TICKET.example["fields"])).replace(TICKET.marker_line + "\n", ""),
+        4: {"number": 4, "title": TICKET_EXAMPLE["title"], "body": render(
+            "ticket", dict(TICKET_EXAMPLE["fields"])).replace(TICKET_MARKER + "\n", ""),
             "labels": ["backlogged"], "url": url.format(4)},
         5: {"number": 5, "title": "x", "body": "Something.\n", "labels": [], "url": url.format(5)}})
     calls: list[list[str]] = []
@@ -9406,19 +9409,19 @@ def test_stamp_adds_the_marker_to_an_issue_that_passes_its_template_and_changes_
     before = github.issues[2]["body"]
     assert run(worktree, "stamp", "2") == 0
     assert capsys.readouterr().out == (
-        f"Stamped #2 https://git.example/owner/repo/issues/2: {WORK_TEMPLATE.marker_line}\n")
-    assert github.issues[2]["body"] == TEMPLATES.stamped(WORK_TEMPLATE, before)
-    assert github.issues[2]["body"].replace(WORK_TEMPLATE.marker_line + "\n", "") == before
+        f"Stamped #2 https://git.example/owner/repo/issues/2: {WORK_MARKER}\n")
+    assert github.issues[2]["body"] == stamped("work", before)
+    assert github.issues[2]["body"].replace(WORK_MARKER + "\n", "") == before
     assert github.issues[2]["labels"] == ["work", "ready"] and github.issues[2]["title"] == WORK_TITLE
     calls.clear()
     assert run(worktree, "stamp", "2") == 0
     assert capsys.readouterr().out.startswith(
-        f"#2 names its template already, nothing stamped: {WORK_TEMPLATE.marker_line}")
+        f"#2 names its template already, nothing stamped: {WORK_MARKER}")
     assert edits(calls) == []
     assert run(worktree, "stamp", "4") == 0
-    assert f"Stamped #4 https://git.example/owner/repo/issues/4: {TICKET.marker_line}" in capsys.readouterr().out
+    assert f"Stamped #4 https://git.example/owner/repo/issues/4: {TICKET_MARKER}" in capsys.readouterr().out
     assert run(worktree, "stamp", "6") == 0  # labelled work and backlogged: the work template, as the gate names it
-    assert f"Stamped #6 https://git.example/owner/repo/issues/6: {WORK_TEMPLATE.marker_line}" in capsys.readouterr().out
+    assert f"Stamped #6 https://git.example/owner/repo/issues/6: {WORK_MARKER}" in capsys.readouterr().out
 
 
 def test_stamp_refuses_an_issue_its_template_refuses_and_writes_nothing(
@@ -9442,7 +9445,7 @@ def test_stamp_without_gh_reads_the_issue_file_and_prints_the_edit(
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     assert run(worktree, "stamp", "2") == 1
     assert "--issue-body <file>" in capsys.readouterr().err
-    body = TEMPLATES.render(WORK_TEMPLATE, WORK_FIELDS).replace(WORK_TEMPLATE.marker_line + "\n", "")
+    body = render("work", WORK_FIELDS).replace(WORK_MARKER + "\n", "")
     answer = worktree / "issue.json"
     answer.write_text(json.dumps({"number": 2, "title": WORK_TITLE, "body": body, "state": "open",
                                   "labels": ["work"]}), encoding="utf-8")
@@ -9451,7 +9454,7 @@ def test_stamp_without_gh_reads_the_issue_file_and_prints_the_edit(
     assert out[0] == "GitHub plan: stamp #2"
     step = json.loads(out[1].removeprefix("1. issue_write "))
     assert step == {"owner": "owner", "repo": "repo", "method": "update", "issue_number": 2,
-                    "body": TEMPLATES.stamped(WORK_TEMPLATE, body)}
+                    "body": stamped("work", body)}
     assert out[-1] == "Run the GitHub plan above to stamp #2"
 
 
@@ -9558,7 +9561,7 @@ def test_ses_own_settings_refuse_a_work_body_without_a_problem(worktree, gh, mon
     fake_git.git("-C", str(worktree), "-c", "user.name=t", "-c", "user.email=t@example.com",
                  "commit", "-q", "-m", "SE's own settings")
     fake_git.git("-C", str(worktree), "update-ref", "refs/remotes/origin/main", "HEAD")
-    assert TEMPLATES.enforcement(worktree).enforce == "refuse"
+    assert DOOR.enforcement(worktree)["enforce"] == "refuse"
     relayed = []
     monkeypatch.setattr(work_tickets, "relay_door", lambda root, repo: relayed.append(repo))
     body = without_problem(worktree)
@@ -9575,7 +9578,7 @@ def test_a_private_term_is_refused_held_never_and_never_printed(worktree, gh, ca
     enforce(worktree, "refuse", refusals=1)
     fields = dict(WORK_FIELDS, goal="Ship it for Quuxcorp before Friday.")
     body = worktree / "body.md"
-    body.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    body.write_text(render("work", fields), encoding="utf-8")
     command = ["file", "--title", WORK_TITLE, "--body-file", str(body)]
     for extra in ([], [], ["--hold"]):
         assert run(worktree, *command, *extra) == 1
@@ -9597,7 +9600,7 @@ def test_without_a_local_list_only_the_public_list_runs(worktree, gh, capsys, te
     enforce(worktree, "refuse")
     fields = dict(WORK_FIELDS, goal="Ship it for Quuxcorp; mail " + "alice" + "@corp.test.")
     body = worktree / "body.md"
-    body.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    body.write_text(render("work", fields), encoding="utf-8")
     assert run(worktree, "file", "--title", WORK_TITLE, "--body-file", str(body)) == 1
     error = capsys.readouterr().err
     assert "Goal: holds a term of the public list" in error and "local list" not in error
@@ -9999,6 +10002,22 @@ def without_new_questions(text: str) -> str:
     return text
 
 
+def at_commit(words: list[str], commit: str, changed: dict[str, str]) -> tuple[int, str] | None:
+    """SE's own templates as they stood at `commit`, for the engine's read of them (`--at`): the
+    working tree's, but for the files `changed` names with their text then; any other commit, no
+    such object."""
+    if words[:3] == ["ls-tree", "-r", "--name-only"]:
+        if words[3] != commit:
+            return 128, ""
+        return 0, "".join(f"templates/{path.name}\n" for path in sorted((PROJECT / "templates").glob("*.md")))
+    if words[:1] == ["show"] and ":" in words[1]:
+        ref, path = words[1].split(":", 1)
+        if ref != commit or not (PROJECT / path).is_file():
+            return 128, ""
+        return 0, changed.get(path, (PROJECT / path).read_text(encoding="utf-8"))
+    return None
+
+
 def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_path, monkeypatch):
     """SE#2006: a landing that changes the field-report template fails no report already queued.
     A report answering the standing questions as they stood at its Tested against commit passes
@@ -10008,9 +10027,8 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
     folder = tmp_path / "templates"
     folder.mkdir()
     (folder / "standing-questions.md").write_text(old_note, encoding="utf-8")
-    templates = work_tickets.sibling("templates")
-    old = templates.load(folder=folder)["standing-questions"]
-    assert [field.name for field in old.fields][-1] == "bad_output_cause"
+    old = [field["name"] for field in DOOR.show("standing-questions", root=tmp_path, tree=True)["fields"]]
+    assert old[-1] == "bad_output_cause"
     template = (PROJECT / work_tickets.FIELD_REPORT_TEMPLATE).read_text(encoding="utf-8")
 
     def git(root, *arguments, env=None):
@@ -10020,7 +10038,8 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
 
     monkeypatch.setattr(work_tickets, "run_git", git)
     monkeypatch.setattr(work_tickets, "_TEMPLATE_AT", {})
-    monkeypatch.setattr(templates, "own_at", lambda name, commit: old if commit == "abc1234" else None)
+    monkeypatch.setattr(fake_programs, "OWN_GIT", lambda words: at_commit(words, "abc1234", {
+        "templates/standing-questions.md": old_note}))
     report = COMPLETE_REPORT
     for item in work_tickets.standing_fields():
         if item["name"] in NEW_QUESTIONS:

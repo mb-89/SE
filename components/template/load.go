@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// The names and sets the format reads, each as scripts/templates.py declares it.
+// The names and sets the format reads (the package doc).
 const (
 	TemplatesFolder   = "templates"
 	TermsFile         = "terms.toml"
@@ -44,7 +44,7 @@ var (
 	refuseRules    = []string{"required", "choice", "not-picked", "duplicate", "dangling", "checkable", "after-merge"}
 	warnRules      = []string{"words", "first-sentence", "actor", "one-sentence", "bare-number", "board", "terms", "unnamed-entry", "title-shape"}
 	fieldKeys      = set("name", "kind", "heading", "required", "none_ok", "says", "exact_heading", "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers", "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape", "quote", "checkable", "before_delivery", "node", "entries", "items", "since", "carried", "fence", "row", "cases")
-	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message")
+	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message", "imported")
 	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths")
 	adapterKeys    = set("extract", "extract_with", "json_after", "sections", "drop", "missing", "text_as", "title_as", "with", "none", "when", "result", "refusal", "title_rule", "lines")
 	results        = []string{"problems", "raises", "truth"}
@@ -54,7 +54,7 @@ var (
 	instruction    = regexp.MustCompile(`^[ \t\r\n]*<!--[ \t\r\n]*([a-z_][a-z0-9_]*):[ \t\r\n]*((?s:.*?))[ \t\r\n]*-->[ \t\r\n]*$`)
 	fenceWord      = regexp.MustCompile(`^[\w-]+$`)
 	placeholderRef = regexp.MustCompile(`\{([a-z_][a-z0-9_]*)\}`)
-	// The template manifest's form (templates.py "Template manifests").
+	// The template manifest's form (the package doc, "Template manifests").
 	manifestVersion = regexp.MustCompile(`^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}$`)
 	tocLine         = regexp.MustCompile(`^[ \t]*[-*+][ \t]+\[\[([^\]|#]+)(?:\|([^\]]+))?\]\][ \t]*$`)
 	guidanceKeys    = []string{"contents", "motivation", "form", "sources", "gate"}
@@ -89,7 +89,7 @@ func (e *Error) Error() string { return e.Msg }
 
 func fail(format string, args ...any) error { return &Error{fmt.Sprintf(format, args...)} }
 
-// Field is one field of a template; scripts/templates.py's docstring ("Fields") owns each key.
+// Field is one field of a template; the package doc ("Fields") owns each key.
 type Field struct {
 	Name               string
 	Kind               string
@@ -241,7 +241,7 @@ type Layer struct {
 }
 
 // Load reads the templates of the layers, first first: a name, and the term list, are the first
-// layer's that holds it (scripts/templates.py `_loaded`).
+// layer's that holds it.
 func Load(layers ...Layer) (Catalog, error) {
 	raw := map[string]Object{}
 	texts := map[string]string{}
@@ -411,7 +411,7 @@ func readTerms(text, where string) ([]Term, error) {
 	return terms, nil
 }
 
-// noteParts is templates.py `_note_parts`: a note's front matter as data, its body, and the number
+// noteParts is a note's front matter as data, its body, and the number
 // of the body's first line.
 func noteParts(text, where string) (Object, string, int, error) {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
@@ -447,7 +447,7 @@ func noteData(text, where string) (Object, error) {
 		return nil, err
 	}
 	if data.Has("manifest") { // the mark of a template manifest's data, which no note writes
-		return nil, fail("%s: unknown keys manifest; the template file format is scripts/templates.py's docstring", where)
+		return nil, fail("%s: unknown keys manifest; the template file format is components/template's package doc", where)
 	}
 	fieldsValue, has := data.Get("fields")
 	if !has {
@@ -642,7 +642,7 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	}
 	if len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fail("%s: unknown keys %s; the template file format is scripts/templates.py's docstring", where, joinStrings(unknown))
+		return nil, fail("%s: unknown keys %s; the template file format is components/template's package doc", where, joinStrings(unknown))
 	}
 	var parent *Template
 	if data.Has("extends") {
@@ -1035,11 +1035,11 @@ func adapterOf(data Object, where string, fields []*Field, parent *Template) (Ob
 	}
 	if len(extra) > 0 {
 		sort.Strings(extra)
-		return nil, fail("%s: adapter has unknown keys %s; the keys are %s (scripts/templates.py's docstring)", where, joinStrings(extra), joinStrings(sortedKeys(adapterKeys)))
+		return nil, fail("%s: adapter has unknown keys %s; the keys are %s (components/template's package doc)", where, joinStrings(extra), joinStrings(sortedKeys(adapterKeys)))
 	}
 	for _, v := range []any{data.Value("checker"), adapter.Value("extract"), adapter.Value("when"), adapter.Value("title_rule")} {
 		if truthy(v) && !reference.MatchString(str(v)) {
-			return nil, fail("%s: %s is no \"<module>:<name>\" of a script beside scripts/templates.py", where, repr(v))
+			return nil, fail("%s: %s is no \"<module>:<name>\" the Go engine holds (checkers.go, judgment.go, references.go)", where, repr(v))
 		}
 	}
 	result := any("problems")
@@ -1115,7 +1115,7 @@ func makeField(entry Object, where string, sectioned bool) (*Field, error) {
 		if reference.MatchString(c) {
 			named, ok := References[c]
 			if !ok {
-				return nil, fail("%s: field %s choices: %s does not resolve (the Go engine holds no %s); name a script beside scripts/templates.py and what it defines", where, name, c, c)
+				return nil, fail("%s: field %s choices: %s does not resolve (the Go engine holds no %s); port it to components/template (references.go)", where, name, c, c)
 			}
 			list, isList := named.([]string)
 			if !isList {
@@ -1189,7 +1189,7 @@ func makeField(entry Object, where string, sectioned bool) (*Field, error) {
 	if reference.MatchString(f.Shape) {
 		rule, ok := References[f.Shape]
 		if !ok {
-			return nil, fail("%s: field %s shape: %s does not resolve (the Go engine holds no %s); name a script beside scripts/templates.py and what it defines", where, name, f.Shape, f.Shape)
+			return nil, fail("%s: field %s shape: %s does not resolve (the Go engine holds no %s); port it to components/template (references.go)", where, name, f.Shape, f.Shape)
 		}
 		switch rule.(type) {
 		case *regexp.Regexp, ShapeFunc:
@@ -1223,8 +1223,8 @@ func optionalString(entry Object, key string) string {
 	return ""
 }
 
-// nodeKeys are the keys that pin a field's nested template, each with the kind of field it makes
-// (templates.py NODE_KEYS), in their order.
+// nodeKeys are the keys that pin a field's nested template, each with the kind of field it makes,
+// in their order.
 var nodeKeys = [][2]string{{"node", "node"}, {"entries", "register"}, {"items", "list"}}
 
 func nodeEntry(entry Object, where, name string) (Object, error) {
@@ -1309,7 +1309,7 @@ func nodeEntry(entry Object, where, name string) (Object, error) {
 	return entry, nil
 }
 
-// nestWord is what a nesting field is called in a refusal (templates.py `_nest_word`).
+// nestWord is what a nesting field is called in a refusal.
 func nestWord(item *Field) string {
 	switch item.Kind {
 	case "register":

@@ -1,13 +1,12 @@
 """Code templates (docs/templates.md "Code templates"): templates of the one engine whose kind is
 `code`, an adapter whose lines hold the shape and whose body holds the files the Go engine's
-`se template scaffold` writes (components/template/scaffold.go, whose tests hold the body's format); the claimed scripts and modules are held to that shape by the check and by SE's gate."""
+`se template scaffold` writes (components/template/scaffold.go, whose tests hold the body's format); the claimed scripts and modules are held to that shape by the check and by SE's gate (components/template/gate_test.go)."""
 
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
-import io
-import json
 import logging
 import re
 import shutil
@@ -17,15 +16,25 @@ from pathlib import Path
 import pytest
 
 import se_script
-import se_templates
 import template_door
-import templates
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = templates.load(ROOT, tree=True)
-CODE = sorted(name for name, template in CATALOG.items() if template.kind == templates.CODE)
 
 pytestmark = pytest.mark.usefixtures("fake_git_door")
+
+
+@functools.cache
+def template_data(name: str) -> dict:
+    """SE's template `name` as its front matter declares it, read by the engine."""
+    text = (ROOT / "templates" / f"{name}.md").read_text(encoding="utf-8")
+    return template_door.front_data(text.split("---\n", 2)[1], f"templates/{name}.md", 2)
+
+
+@functools.cache
+def code_templates() -> list[str]:
+    """SE's code templates, by name."""
+    names = sorted(path.stem for path in (ROOT / "templates").glob("*.md") if not path.name.endswith(".overlay.md"))
+    return [name for name in names if template_data(name).get("kind") == "code"]
 
 
 def scaffolded(name: str, path: str, says: str = "Count the words it is given.") -> dict[str, str]:
@@ -33,18 +42,26 @@ def scaffolded(name: str, path: str, says: str = "Count the words it is given.")
     return template_door.scaffolded(name, path, says, **template_door.OWN)
 
 
-def findings(text: str, relative: str) -> list[str]:
-    """The refusing findings of `text` at `relative`, as the check and the gate read it."""
-    return se_templates.refusals(CATALOG, ROOT, relative, text)[1]
+def findings(text: str, relative: str, root: Path) -> list[str]:
+    """The refusing findings of `text` at `relative` in a project at `root` that holds no templates
+    of its own, as the check and the gate read it (`se template files`)."""
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    request = {"paths": [str(path)], "se": str(ROOT)}
+    if relative.startswith("templates/"):  # a root holding templates/ reads its own; these are SE's
+        request["templates"] = str(ROOT / "templates")
+    answer = template_door.ask("files", request, root=root)
+    return answer["lines"][:-1] if answer["code"] else []
 
 
 def test_se_ships_the_code_templates_each_an_adapter_whose_body_is_its_files():
-    assert CODE == ["enum", "enum-entry", "go-module", "python-component", "python-module", "python-script"]
-    for name in CODE:
-        template = CATALOG[name]
-        assert template.is_adapter and template.is_file and template.adapter["lines"]
+    assert code_templates() == ["enum", "enum-entry", "go-module", "python-component", "python-module", "python-script"]
+    for name in code_templates():
+        data = template_data(name)
+        assert "fields" not in data and data["applies"]["actions"] == ["file.write"] and data["adapter"]["lines"]
         assert scaffolded(name, "x/thing" if name in ("go-module", "python-component") else "x/thing.py")
-        assert "code" in template.tags
+        assert "code" in data["tags"]
 
 
 def test_a_scaffolded_python_script_runs_prints_its_help_and_logs_with_only_its_slot_to_fill(
@@ -56,7 +73,7 @@ def test_a_scaffolded_python_script_runs_prints_its_help_and_logs_with_only_its_
     assert written == "scripts/new_thing.py"
     assert text.splitlines()[:3] == ["#!/usr/bin/env -S uv run python", "# se:template se/python-script 1.0.0",
                                      '"""Count the words it is given.']
-    assert findings(text, "scripts/new_thing.py") == []
+    assert findings(text, "scripts/new_thing.py", tmp_path / "project") == []
     assert text.lower().count("slot") >= 4
     path.parent.mkdir()
     path.write_text(text, encoding="utf-8")
@@ -90,31 +107,30 @@ def test_a_scaffolded_go_module_names_its_files_by_the_module_and_its_go_mod_pas
     for text in made.values():
         assert text.startswith("// se:template se/go-module 1.0.0\n")
     go_mod = made["word-count/go.mod"]
-    assert "\nmodule wordcount\n" in go_mod and findings(go_mod, "word-count/go.mod") == []
+    assert "\nmodule wordcount\n" in go_mod and findings(go_mod, "word-count/go.mod", tmp_path) == []
     assert "package wordcount\n" in made["word-count/wordcount.go"]
-    assert findings(go_mod, "go.mod") == []
+    assert findings(go_mod, "go.mod", tmp_path) == []
 
 
 @pytest.mark.parametrize("name", ["python-script", "python-module"])
 def test_a_script_without_each_line_of_its_shape_is_refused_naming_that_line(name, tmp_path):
     """Requirement 7: the check refuses a script or module that lacks its marker or has lost a line
     of its shape (the uv entry, the library, the help, the entry through se_script.run)."""
-    template = CATALOG[name]
     [text] = scaffolded(name, "scripts/thing.py").values()
-    for line in template.adapter["lines"]:
+    for line in template_data(name)["adapter"]["lines"]:
         kept = "".join(item for item in text.splitlines(keepends=True)
                        if re.fullmatch(line["pattern"], item.strip()) is None)
-        found = findings(kept, "scripts/thing.py")
+        found = findings(kept, "scripts/thing.py", tmp_path)
         assert found, line["says"]
         if "marker" not in line["says"]:
             assert any(line["says"] in item for item in found), (line["says"], found)
-    unmarked = findings("#!/usr/bin/env python3\nprint(1)\n", "scripts/thing.py")
+    unmarked = findings("#!/usr/bin/env python3\nprint(1)\n", "scripts/thing.py", tmp_path)
     assert unmarked == ["scripts/thing.py (no template): body: scripts/thing.py: no template takes this file; "
                         "it carries no template marker: scaffold it, se template scaffold < {\"template\": "
                         "\"<template>\", \"path\": \"scripts/thing.py\", \"says\": \"<one line>\"} "
                         "(one of python-module, python-script)"]
     moved = text.replace(f"/{name} 1.0.0", f"/{name} 2.0.0")
-    assert any("template marker" in item for item in findings(moved, "scripts/thing.py"))
+    assert any("template marker" in item for item in findings(moved, "scripts/thing.py", tmp_path))
 
 
 def test_every_one_of_ses_scripts_and_its_go_module_carries_its_template_and_shape():
@@ -122,12 +138,11 @@ def test_every_one_of_ses_scripts_and_its_go_module_carries_its_template_and_sha
     claimed = [path for path in sorted((ROOT / "scripts").glob("*.py")) if path.is_file()]
     claimed.append(ROOT / "components" / "go.mod")
     assert len(claimed) > 70
-    refused = {path.relative_to(ROOT).as_posix(): found for path in claimed
-               if (found := findings(path.read_text(encoding="utf-8"), path.relative_to(ROOT).as_posix()))}
-    assert refused == {}
-    kinds = {path.name: templates.select(CATALOG, templates.FILE_ACTION, path.read_text(encoding="utf-8"),
-                                         path=path.relative_to(ROOT).as_posix()).template.name
-             for path in claimed}
+    answer = template_door.ask("files", {"paths": [str(path) for path in claimed], "se": str(ROOT)}, **template_door.OWN)
+    assert answer["code"] == 0, answer["lines"]
+    assert answer["lines"] == [f"se templates check-files: {len(claimed)} claimed files pass their templates"]
+    marker = re.compile(r"^(?://|#) se:template se/([\w-]+) ", re.MULTILINE)
+    kinds = {path.name: marker.search(path.read_text(encoding="utf-8"))[1] for path in claimed}
     assert kinds["work_tickets.py"] == "python-script" and kinds["se_script.py"] == "python-module"
     assert kinds["go.mod"] == "go-module"
 
@@ -143,54 +158,16 @@ def test_scaffold_writes_new_files_only_and_a_code_template_is_never_filled(tmp_
     with pytest.raises(template_door.TemplateDoorError, match="exists; a scaffold writes new files only"):
         template_door.scaffold("python-script", "scripts/new_thing.py", "Echo.", into=tmp_path, **template_door.OWN)
     assert path.read_text(encoding="utf-8") == first
-    with pytest.raises(templates.TemplateError, match="is a code template and has no fields to fill; its "
-                                                      "scaffold writes the file"):
-        templates.fill(CATALOG["python-script"], {}, "raw")
+    with pytest.raises(template_door.TemplateDoorError, match="is an adapter and has no fields to fill"):
+        template_door.fill("python-script", {}, "raw", **template_door.OWN)
 
 
-def gate(capsys, monkeypatch, root: Path, tool: str, **given) -> str:
-    text = json.dumps({"hook_event_name": "PreToolUse", "session_id": "s", "cwd": str(root),
-                       "tool_name": tool, "tool_input": given})
-    monkeypatch.setattr(sys, "stdin", io.StringIO(text))
-    assert se_templates.main(["gate", "--templates", str(ROOT / "templates"), "--root", str(root)]) == 0
-    return capsys.readouterr().out
-
-
-def test_a_plain_write_of_a_new_script_is_refused_naming_the_scaffold_and_the_scaffolded_one_passes(
-        capsys, monkeypatch, tmp_path):
-    """Acceptance 4 and requirement 6: a Write of scripts/new_thing.py that is no scaffold is denied,
-    naming both scaffold calls; the scaffolded file, and an edit that keeps its shape, pass; an
-    edit that drops its shape is denied naming the line."""
-    root = tmp_path / "project"
-    (root / ".git").mkdir(parents=True)
-    path = root / "scripts" / "new_thing.py"
-    denied = json.loads(gate(capsys, monkeypatch, root, "Write", file_path=str(path),
-                             content="#!/usr/bin/env python3\nprint('hi')\n"))["hookSpecificOutput"]
-    assert denied["permissionDecision"] == "deny"
-    reason = denied["permissionDecisionReason"]
-    for name in ("python-module", "python-script"):
-        assert f"  scripts/new_thing.py: its scaffold ({name}): {template_door.scaffold_call(name, 'scripts/new_thing.py', root)}" in reason
-    assert reason.endswith("or scaffold a new file: the scaffold writes it with its marker and shape, its "
-                           "slots for the rest, and an edit that keeps them passes")
-    [text] = scaffolded("python-script", "scripts/new_thing.py").values()
-    assert gate(capsys, monkeypatch, root, "Write", file_path=str(path), content=text) == ""
-    path.parent.mkdir()
-    path.write_text(text, encoding="utf-8")
-    assert gate(capsys, monkeypatch, root, "Edit", file_path=str(path), old_string="print(\" \".join(options.words))",
-                new_string="print(len(options.words))") == ""
-    dropped = gate(capsys, monkeypatch, root, "Edit", file_path=str(path),
-                   old_string="raise SystemExit(se_script.run(main))", new_string="main()")
-    assert "the entry: the `__main__` block ends" in json.loads(dropped)["hookSpecificOutput"][
-        "permissionDecisionReason"]
-
-
-def test_the_gate_s_owned_globs_name_the_code_templates_claims():
-    """SE's start hands se_hook.sh every owned glob; the code templates' are among them."""
-    owned = templates.owned(CATALOG)
+def test_the_start_s_owned_globs_name_the_code_templates_claims(tmp_path):
+    """SE's start hands se_hook.sh every owned glob (`se templates gate --runtime`); the code
+    templates' are among them, as their front matter claims them."""
     for glob, name in (("scripts/*.py", "python-script"), ("scripts/*.py", "python-module"), ("go.mod", "go-module"),
                        ("**/go.mod", "go-module"), (".se/components/*/__init__.py", "python-component")):
-        assert (glob, name) in owned
-    assert se_templates.claims_a_carried_path(CATALOG)
+        assert glob in template_data(name)["applies"]["paths"], (glob, name)
 
 
 def test_se_script_s_parser_adds_the_logging_help_after_the_epilog_and_its_level_reads_the_variable():
@@ -234,10 +211,11 @@ def test_stop_check_and_push_check_nothing_where_the_integration_branch_shares_n
     """SE's code templates claim carried paths in every project, so stop-check and push read the
     changes; a checkout with no origin/<integration branch> to compare with yet passes, and CI's
     check job holds its pull request to its base."""
+    import work_tickets
+
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "free.py").write_text("print(1)\n", encoding="utf-8")
-    assert se_templates.claims_a_carried_path(se_templates.claim_templates(tmp_path, None)[0])
-    assert se_templates.changed_refusal(tmp_path, "origin/main") is None
+    assert work_tickets.claimed_files_problem(tmp_path) is None
 
 
 def test_se_script_s_loader_loads_a_sibling_once_and_answers_the_running_script(tmp_path, monkeypatch):
@@ -307,42 +285,24 @@ def test_the_enum_templates_scaffold_notes_the_enum_check_passes_and_the_gate_ho
         for path, text in scaffolded(name, relative, says).items():
             (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
             (tmp_path / path).write_text(text, encoding="utf-8")
-            assert findings(text, relative) == [], relative
+            assert findings(text, relative, tmp_path / "check") == [], relative
     assert enums.findings(tmp_path) == [] and enums.entries("color", tmp_path) == ["red"]
     entry = (tmp_path / "templates/enums/color/red.md").read_text(encoding="utf-8")
     assert 'enum: "[[color]]"\ncolor: red\n' in entry
-    assert findings(entry.replace('enum: "[[color]]"\n', ""), "templates/enums/color/red.md")
+    assert findings(entry.replace('enum: "[[color]]"\n', ""), "templates/enums/color/red.md", tmp_path / "check")
 
 
 def test_a_choice_field_that_names_an_enum_refuses_a_value_outside_it():
     import enums
 
-    template = CATALOG["raid-entry"]
-    status = next(item for item in template.fields if item.name == "status")
-    assert list(status.choices) == enums.entries("status")
-    fields = {"type": "risk", "owner": "alice", "status": "done", "text": "The supplier may be late."}
-    refused = [finding.field for finding in templates.check(template, templates.parse(template, templates.render(template, fields)))
-               if finding.severity == templates.REFUSE]
-    assert refused == ["status"]
-    fields["status"] = "watched"
-    assert [finding for finding in templates.check(template, templates.parse(template, templates.render(template, fields)))
-            if finding.severity == templates.REFUSE] == []
+    status = next(item for item in template_data("raid-entry")["fields"] if item["name"] == "status")
+    assert status["choices"] == ["enums:status"]
 
+    def refused(value: str) -> list[str]:
+        fields = {"type": "risk", "owner": "alice", "status": value, "text": "The supplier may be late."}
+        body = template_door.render("raid-entry", fields, **template_door.OWN)
+        return [finding["field"] for finding in template_door.refusals(
+            template_door.check(body, template="raid-entry", **template_door.OWN))]
 
-def test_the_engines_template_kinds_and_readers_are_ses_kind_and_reader_enums():
-    import enums
-
-    assert sorted(templates.TEMPLATE_KINDS) == enums.entries("kind")
-    assert sorted(templates.READERS) == enums.entries("reader")
-
-
-def test_the_deprecated_scaffold_command_forwards_to_the_go_engine(tmp_path, capsys):
-    """`templates.py scaffold` stays one release as a forward to `se template scaffold`, saying so."""
-    (tmp_path / ".git").mkdir()
-    path = tmp_path / "scripts" / "new_thing.py"
-    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 0
-    captured = capsys.readouterr()
-    assert captured.out == f"wrote {path}\n" and "deprecated: use se template scaffold" in captured.err
-    assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env -S uv run python\n")
-    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 2
-    assert "exists; a scaffold writes new files only" in capsys.readouterr().err
+    assert refused("done") == ["status"]
+    assert enums.entries("status") and all(refused(entry) == [] for entry in enums.entries("status"))
