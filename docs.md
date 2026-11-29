@@ -32,6 +32,7 @@ document type: Documentation
 - [[src/skills/fill-templates/SKILL|Fill templates]]
 - [[src/skills/timeline/SKILL|Timeline]]
 - [[src/skills/decision/references/decision-deck|A decision note]]
+- [[src/skills/decision/references/deck-state|A second, independent decision note]]
 - [[src/skills/work-model/references/sessions|Sessions]]
 - [[src/skills/work-model/references/delivery|Delivery]]
 - [[src/skills/work-model/references/scheduling|Scheduling]]
