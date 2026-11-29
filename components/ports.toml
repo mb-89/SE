@@ -55,5 +55,9 @@ original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/
             "scripts/se_start.py:boot", "scripts/se_start.py:update", "scripts/se_start.py:Cache",
             "scripts/se_start.py:full", "scripts/se_start.py:work_check"]
 
+[ports.wrapup]
+original = []
+why = "every session's notes, field report and cleanup (se note, se report, se cleanup), new in Go, ported from nothing"
+
 [ports.template]
 original = ["scripts/templates.py", "scripts/se_templates.py"]

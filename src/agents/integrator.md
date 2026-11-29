@@ -213,7 +213,9 @@ order never drives a merge or a start.
      home in the description; integrate again then. The next retro counts each partial landing as
      a failure.
 6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
-   retained worktree explicitly.
+   retained worktree explicitly. Your own notes, field report and end are `se note`, `se report`
+   (on the last issue you closed) and `se cleanup`
+   ([Notes, reports and cleanup](../skills/work-model/SKILL.md#notes-reports-and-cleanup)).
 
    Follow the work model's
    [immediate cleanup rule](../skills/work-model/references/sessions.md#visible-sessions), including archiving
@@ -276,10 +278,12 @@ order never drives a merge or a start.
 
    Where you start the worker with `create_session` rather than `start` (the cloud flow), claim
    the issue first with `work_tickets.py claim <issue>`, adding `--branch <name>` where the
-   session's outcome branch is not the issue's title
+   session works on another branch than the issue's title
    ([the claim](../skills/work-model/references/worktrees.md#worktrees)); where it refuses, start nothing for
-   that issue. Group related issues on one branch at this start: a live worker is never moved
-   onto a new branch.
+   that issue.
+
+   Group related issues on one branch at this start: a live worker is never moved onto a new
+   branch.
 
    Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim, its
    branch, as its own, creates or reuses the worktree on the claimed branch (in a cloud session

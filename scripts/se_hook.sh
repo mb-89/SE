@@ -271,6 +271,17 @@ Stop | SubagentStop) ;;
     exit 0
   fi
   [ -n "$bin" ] && [ -x "$bin" ] || exit 0
+  # The session's own end (components/wrapup): a tool call that may close, file or comment on an
+  # issue or create a session goes into its record, and its end runs its cleanup; both quiet.
+  case "$event" in
+  PostToolUse)
+    if guarded "$payload" issue_write add_issue_comment create_pull_request || spawned "$payload" ||
+      [[ $payload == *"gh issue "* || $payload == *"work_tickets.py "* ]]; then
+      "$bin" wrapup-hook --root "$project" <<<"$payload" >/dev/null 2>&1
+    fi
+    ;;
+  SessionEnd) "$bin" cleanup --hook --root "$project" --se "$here/.." <<<"$payload" >/dev/null 2>&1 ;;
+  esac
   exec "$bin" hook "$event" --root "$project" 2>/dev/null <<<"$payload"
   ;;
 esac

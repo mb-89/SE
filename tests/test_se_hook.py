@@ -123,6 +123,29 @@ def test_without_kern_on_this_machine_the_hook_passes_silently(machine):
     assert not (home / "calls").exists()
 
 
+WRAPUP = shell("calls of the se binary's wrapup-hook and cleanup verbs, against a fake binary it runs")
+
+
+@WRAPUP
+def test_a_tool_call_on_an_issue_goes_to_the_sessions_record_and_its_end_to_its_cleanup(machine):
+    home, project = machine
+    install(home, project)
+    closed = ('{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"mcp__github__issue_write",'
+              '"tool_input":{"method":"update","state":"closed","issue_number":12}}')
+    read = '{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read","tool_input":{}}'
+    ended = '{"session_id":"s1","hook_event_name":"SessionEnd","cwd":"/w"}'
+    for event, payload in (("PostToolUse", closed), ("PostToolUse", read), ("SessionEnd", ended)):
+        result = hook(home, project, event, event=payload)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    calls = (home / "calls").read_text(encoding="utf-8").splitlines()
+    se = sh(SCRIPT.parent) + "/.."
+    assert calls == [f"wrapup-hook --root {sh(project)} <<{closed}",
+                     f"hook PostToolUse --root {sh(project)} <<{closed}",
+                     f"hook PostToolUse --root {sh(project)} <<{read}",
+                     f"cleanup --hook --root {sh(project)} --se {se} <<{ended}",
+                     f"hook SessionEnd --root {sh(project)} <<{ended}"]
+
+
 @STOPS
 def test_a_stop_kern_answers_is_its_output_and_runs_no_fallback(machine):
     home, project = machine

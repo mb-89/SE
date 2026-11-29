@@ -24,6 +24,8 @@ both.
 | `templates/boot-report.md` | SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, the one update command, each part's version with its source and whether they agree, and the self-tests of the hooks and kern. |
 | `templates/claim-undone.md` | The answer to a Started comment whose claim was undone: that comment and the branch the next start takes. |
 | `templates/delivery-notice.md` | A worker's delivery: the pull request whose description is its field report, and its branch. |
+| `templates/session-report.md` | A session's field report on an issue: its kind, its session, its date and what it brings to the retro, one row each. |
+| `templates/report-request.md` | A retro's request to a live session: write a field report now and keep working. |
 | `templates/enum.md` | An enum note: type enum, its name and description, and the query that lists its entry notes by referring to itself. |
 | `templates/enum-entry.md` | An enum's entry note: type enum-entry, the link to its enum, the enum's property set to its own name, and its description. |
 | `templates/escalation.md` | An escalation to SE: the escalated issue and its question, the options, the recommendation, and who decides: the person, whom SE brings it to, or SE. |

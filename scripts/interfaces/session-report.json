@@ -1,0 +1,49 @@
+{
+  "template": "se/session-report",
+  "version": "1.0.0",
+  "says": "A session's field report on an issue: its kind, its session, its date and what it brings to the retro, one row each.",
+  "message": "Field report of the {kind} session {session}, {date}:\n{notes}",
+  "rows": {
+    "notes": "- {note}"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "description": "The session's kind: integrator, se, retro or reviewer."
+      },
+      "session": {
+        "type": "string",
+        "description": "The session's id, as its host names it."
+      },
+      "date": {
+        "type": "string",
+        "description": "The day the report was written, YYYY-MM-DD."
+      },
+      "notes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per note the session wrote with `se note`, oldest first: what it brings to the retro."
+      }
+    },
+    "required": [
+      "kind",
+      "session",
+      "date"
+    ],
+    "additionalProperties": false
+  }
+}

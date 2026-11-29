@@ -12,6 +12,7 @@ import (
 	"se/components/fleet"
 	"se/components/queue"
 	"se/components/template"
+	"se/components/wrapup"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/components/clock"
 	_ "kern/components/github"
@@ -44,6 +45,9 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	for _, verb := range wrapup.Verbs {
+		cli.Add(verb)
+	}
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }
