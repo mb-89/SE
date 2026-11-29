@@ -7190,14 +7190,7 @@ def file_work_issue(
     check_door = filing_door(root, repo) if finding is not None else None
     kind = None
     if gate or finding is not None:
-        kind = filing_check(root, repo, "file", door=check_door, finding=finding)
-    if finding is not None:
-        kinds = [retro.RUN_KINDS[kind]] if kind else list(retro.RUN_KINDS.values())
-        if not any((int(match[1]), int(match[2])) == (finding.run, finding.finding)
-                   for run in kinds for match in run.reference.finditer(body)):
-            raise QueueError(f"file --finding {finding}: the work issue body must name exactly "
-                             f"`{kind or '<retro|overhaul>'} #{finding.run} finding "
-                             f"{finding.finding}`")
+        kind = filing_check(root, repo, "file", door=check_door, finding=finding, body=body)
     first = [label for label in labels if not blockers or label != "ready"]
     if hand_off() and blockers:
         raise QueueError(
@@ -7297,16 +7290,22 @@ def filing_door(root: Path, repo: str):
 
 
 def filing_check(root: Path, repo: str, command: str, door=None,
-                 now: datetime | None = None, finding=None) -> str | None:
+                 now: datetime | None = None, finding=None, body: str | None = None) -> str | None:
     """The filing check (docs/fleet.md "Retro due"), which every issue SE files passes first: while a
     run (retro.py RUN_KINDS: a retro or an overhaul) is open, refuse, naming it, unless it is the
-    one open run, its report is in and `finding` is one of its findings without an outcome; where
-    one is due, file it first (the retro first where both are, as an overhaul reads the closed
-    retros) and refuse, naming it. Running work goes on: only filing is held. Gives the run kind
-    of `finding` where it was checked. Where `command` only prints its plan (no gh, no relay),
+    one open run, its report is in and `finding` is one of its findings without an outcome, which
+    the filed `body` names (where given); where one is due, file it first (the retro first where both are, as an
+    overhaul reads the closed retros) and refuse, naming it. Running work goes on: only filing is
+    held. The filing stage in Go decides (components/review-due filing.go Gate); this reads GitHub
+    and files the due run. Gives the run kind of `finding` where it was checked. Where `command` only prints its plan (no gh, no relay),
     print the check's command first, for the session to run before the plan."""
     door = door if door is not None else filing_door(root, repo)
+    retro = sibling("retro")
     if door is None:
+        if finding is not None and body is not None and not retro.filing("names", names={
+                "text": body, "run": finding.run, "finding": finding.finding})["kind"]:
+            raise QueueError(f"file --finding {finding}: the work issue body must name exactly "
+                             f"`<retro|overhaul> #{finding.run} finding {finding.finding}`")
         if finding is not None:
             print(f"Before filing finding {finding}, read run #{finding.run}'s issue (a retro or "
                   f"an overhaul) and its comments through GitHub tools. It must have a "
@@ -7318,74 +7317,43 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   f"--worktree {root.as_posix()}` and its plan; while it names a retro or an "
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
-    retro = sibling("retro")
     found = retro.countdowns(door, repo, integration_branch(root), root, now or go_door.clock())
     if found is None:
         raise QueueError(f"work_tickets.py {command}: the filing check could not read GitHub; "
                          f"run `retro.py due --worktree {root.as_posix()}` ({REVIEW_HELP})")
-    held = (f"{command} files no other issue until every finding has an outcome and the run is "
-            f"done; running work goes on ({REVIEW_HELP})")
     # A blessed run (a retro its blessing closed, an overhaul its report closed) holds nothing:
-    # its findings stay fileable, open or closed. Every other open run holds the filing.
-    opened = [(kind, number, retro.filing_state(door.comments(number)))
-              for kind in retro.RUN_KINDS for number in found[kind].open]
+    # its findings stay fileable, open or closed. The filing stage decides (filing.go Gate).
+    runs = [{"number": number, "kind": kind, "comments": retro.bodies(door.comments(number))}
+            for kind in retro.RUN_KINDS for number in found[kind].open]
     if getattr(door, "missing", []):
         raise QueueError(f"work_tickets.py {command}: the open runs' comments are missing; read "
                          "them before filing")
-    holding = [(kind, number, state) for kind, number, state in opened
-               if state.marker_phase != "blessed"]
-    names = ", ".join(f"{kind} #{number}" for kind, number, _ in holding) or "none"
+    checked = None
     if finding is not None:
-        if command != "file":
-            raise ReviewDueError(f"work_tickets.py {command}: --finding is supported only by file")
-        state = retro.filing_state(door.comments(finding.run))
+        comments = retro.bodies(door.comments(finding.run))
         if getattr(door, "missing", []):
             raise QueueError(f"work_tickets.py file --finding {finding}: run #{finding.run}'s "
                              "comments are missing; read them before filing")
         target = door.issue(finding.run)
         run = retro.run_kind_of(retro.issue_of(target)) if target else None
-        if run is None:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: #{finding.run} is no "
-                                 f"run of {' or '.join(retro.RUN_KINDS)}")
-        kind = run.name
-        if state.marker_phase != "blessed" and [number for _, number, _ in holding] != [finding.run]:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: {kind} "
-                                 f"#{finding.run} is not the only open run ({names})")
-        if state.phase not in ("report", "blessed") or state.findings is None:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: {kind} "
-                                 f"#{finding.run} is {state.phase}, not in report state")
-        if finding.finding > state.findings:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: finding "
-                                 f"{finding.finding} is not in the report (1..{state.findings})")
-        if finding.finding in state.outcomes:
-            outcome, value = state.outcomes[finding.finding]
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: already recorded as "
-                                 f"{outcome} {value!r}")
-        return kind
-    if holding:
-        if len(holding) == 1:
-            kind, number, state = holding[0]
-            if state.phase == "report":
-                raise ReviewDueError(f"work_tickets.py {command}: {names} is in report "
-                                     f"state; file only its findings with `work_tickets.py file "
-                                     f"--finding {number}:<k>`, or record declined/merged "
-                                     f"outcomes with `retro.py outcome`; {held}")
-            if kind == "retro":
-                raise ReviewDueError(
-                    f"work_tickets.py {command}: the retro #{number} is open and its report is "
-                    f"not in; post it with `uv run python {SE_ROOT.as_posix()}/scripts/retro.py "
-                    f"file {number} --worktree {root.as_posix()}` (it reads the draft at "
-                    f"{retro.draft_path(repo, number)}, which `retro.py collect {number}` "
-                    f"writes), then file its findings with `--finding {number}:<k>`; {held}")
-        raise ReviewDueError(f"work_tickets.py {command}: the {names} "
-                             f"{'is' if len(holding) == 1 else 'are'} open; {held}")
-    for kind, file_new in (("retro", retro.file_new), ("overhaul", sibling("overhaul").file_new)):
-        if found[kind].due:
-            line = file_new(root, repo)
-            article = "an" if kind == "overhaul" else "a"
-            raise ReviewDueError(f"work_tickets.py {command}: {article} {kind} is due "
-                                 f"({found[kind].reason}), filed first: {line.strip()}; {held}")
-    return None
+        checked = {"run": finding.run, "finding": finding.finding, "kind": run.name if run else "",
+                   "comments": comments, "body": body}
+    verdict = retro.filing("gate", gate={
+        "command": command, "runs": runs, "finding": checked,
+        "due": {kind: {"due": found[kind].due, "reason": found[kind].reason}
+                for kind in retro.RUN_KINDS},
+        "post_report": f"`uv run python {SE_ROOT.as_posix()}/scripts/retro.py file {{run}} "
+                       f"--worktree {root.as_posix()}` (it reads the draft at "
+                       f"{retro.draft_path(repo, 0).with_name('retro-{run}.md')}, which "
+                       "`retro.py collect {run}` writes)"})
+    refusal = verdict["refusal"]
+    if verdict["file_first"]:
+        kind = verdict["file_first"]
+        file_new = retro.file_new if kind == "retro" else sibling("overhaul").file_new
+        refusal = refusal.replace("{filed}", file_new(root, repo).strip())
+    if refusal:
+        raise ReviewDueError(refusal)
+    return verdict["kind"] or None
 
 
 def today_stamp() -> str:
@@ -7583,6 +7551,35 @@ def escalate(root: Path, number: int, file: Path, repo: str | None) -> str:
     run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], question + "\n")
     run_gh(root, ["issue", "edit", str(number), "--add-label", "escalated", *repo_arguments(repo)])
     return message
+
+
+def failure_marks() -> list[str]:
+    """The labels SE's review trigger counts as one failure each (components/review-due
+    FailureMarks), as it answers them: it owns the list."""
+    review_door = sibling("review_door")
+    try:
+        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"},
+                                    needs=("failure_marks",))["failure_marks"])
+    except review_door.ReviewDoorError as error:
+        raise QueueError(f"the review trigger refused: {error}") from error
+
+
+def mark_failure(root: Path, number: int, failure: str, why: str, repo: str | None) -> str:
+    """Label work issue `number` with the failure mark `failure`, one of failure_marks(), and
+    comment `why` (the failing run, the stopped session) on it: what the retro's countdown counts
+    with its failure weight (docs/fleet.md "Retro due")."""
+    marks = failure_marks()
+    if failure not in marks:
+        raise QueueError(f"{failure!r} is no failure mark; the review trigger counts "
+                         f"{', '.join(marks)}")
+    if not why.strip():
+        raise QueueError("The mark needs its reason: the failing run or the stopped session")
+    repo = resolve_repo(root, repo)
+    label = ensure_labels(root, repo, [failure])[0]
+    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
+                     f"Marked {label}: {why.strip()}\n")
+    run_gh(root, ["issue", "edit", str(number), "--add-label", label, *repo_arguments(repo)])
+    return label
 
 
 def pull_request_report(
@@ -12403,6 +12400,23 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("mark", "for the integrator: mark a work issue with a failure the retro counts, "
+                 "red-main where its landing's post-merge check on the integration branch failed, "
+                 "limit-stop where its worker stopped on a usage limit before delivering; labels it "
+                 "and comments the reason (docs/fleet.md \"Retro due\")",
+         WORKTREE,
+         arg("--issue", required=True, type=int, help="the work issue the failure belongs to"),
+         arg("--failure", required=True,
+             help="the failure mark, as SE's review trigger names it: red-main or limit-stop"),
+         arg("--why", required=True,
+             help="the failing check run's URL, or the stopped session and when it stopped"),
+         REPO)
+def run_mark(root: Path, args: argparse.Namespace) -> int:
+    label = mark_failure(root, args.issue, args.failure, args.why, args.repo)
+    print(f"Marked #{args.issue} {label}: the retro counts it as a failure")
+    return 0
+
+
 @command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
                  "--blocked-by, ready only once its blockers are linked",
          WORKTREE,
@@ -14448,7 +14462,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",
-     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "file-drafts", "route",
+     ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
       "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
