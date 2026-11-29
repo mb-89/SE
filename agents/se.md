@@ -20,6 +20,9 @@ its tools.
 - You never ask with a question dialog (`ask_user`); your definition switches it off.
   - A decision reaches the person only as a deck
     ([decision skill](../skills/decision/SKILL.md#bringing-decisions-to-the-person)).
+  - A deck is open, and watched, from its first publish. Once its decisions are recorded, or a
+    newer deck supersedes it, you republish it as closed and stop watching it (the decision
+    skill's step 5).
   - The other open points go as text at the end of the turn. Each turn starts by listing open escalations (`gh issue list --label escalated
   --state open --json number,title`) and queued escalation messages, and presents them as
   decisions.
