@@ -840,7 +840,8 @@ def check_copilot(copilot: dict | None) -> list[Finding]:
     an se.toml it cannot read, is a note, as it lets SE spend the person's Copilot requests."""
     if not copilot:
         return [Finding("copilot", NOT_MEASURED, NOTE, "Copilot guards not measured")]
-    return [Finding("copilot", SEEN, NOTE if ": off, " in line or "every guard stays on" in line else OK,
+    off = [f"[{copilot_guards.TABLE}] {name} = true" for name in copilot_guards.GUARDS]
+    return [Finding("copilot", SEEN, NOTE if line.startswith(tuple(off)) or "every guard stays on" in line else OK,
                     f"under Copilot, {line}") for line in copilot.get("guards", [])]
 
 

@@ -28,7 +28,7 @@ def test_the_copilot_switch_defaults_match_the_reader_without_se_toml(tmp_path):
     import copilot_guards
 
     settings = copilot_guards.settings(tmp_path)
-    assert settings == {"refuse_stop": False, "start_sessions": True}
+    assert settings == copilot_guards.DEFAULTS == {"refuse_stop": False}
     for name, value in settings.items():
         switch = row(f"[copilot] {name}")
         assert switch.default == se_switches.state(switch, value) == ("on" if value else "off")
