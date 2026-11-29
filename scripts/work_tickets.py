@@ -3731,7 +3731,8 @@ def left_pieces(report: str) -> list[tuple[str, str]]:
 
 def piece_home(text: str, work_number: int | None) -> str | None:
     """The home a piece left names (PARTIAL_HOMES): `comment`, `person` or `issue`; None for
-    none. The work issue itself is no home."""
+    none. The work issue `work_number` is no home, as the landing closes it; None where it stays
+    open, which makes it one."""
     if COMMENT_HOME.search(text):
         return "comment"
     issues = [int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)]
@@ -10287,7 +10288,11 @@ def integrate(
         raise QueueError(f"Pull request #{pull_number} has no head branch")
     feedback.phase(f"guard {branch} against its field report")
     guard(root, branch, report)
-    unhomed = unhomed_pieces(report, work_number)
+    # A description that names the work issue only with Refs leaves it open (closed_by), so the
+    # issue itself is the home of what the delivery left; otherwise the landing closes it.
+    stays_open = work_number is not None and not closed_by(
+        str(pull.get("body") or ""), tracker, work_number)[1]
+    unhomed = unhomed_pieces(report, None if stays_open else work_number)
     if unhomed:
         reason = (f"pull request #{pull_number} is a partial delivery whose Not delivered gives "
                   f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, so each "

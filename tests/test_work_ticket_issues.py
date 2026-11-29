@@ -8229,6 +8229,26 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
     assert "Issue #5: CLOSED on GitHub after the merge" in capsys.readouterr().out
 
 
+def test_a_partial_whose_description_names_its_issue_only_with_refs_leaves_it_open_as_the_home(
+        main_checkout, monkeypatch):
+    """A landing closes exactly the issues it completes: one that names its work issue only with
+    Refs leaves it open, so what it left is homed there, and the issue stays in progress."""
+    head, calls = delivered_worker(main_checkout, monkeypatch)
+    report = partial_without_pieces(reported_at(head), "- Requirement 2: the port, which stays on #5.")
+    monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: {"body": BODY})
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
+        json.dumps({"headRefName": "feature/worker", "headRefOid": head,
+                    "body": f"Refs https://git.example/owner/tracker/issues/5\n\n{report}",
+                    "url": "https://git.example/owner/repo/pull/7"})
+        if args[:2] == ["pr", "view"] else ""))
+
+    commit = work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert squashed_onto_origin(main_checkout, commit)
+    assert not [call for call in calls if call[:2] == ["issue", "close"]]
+    assert not [call for call in calls if call[:2] == ["issue", "edit"] and "in-progress" in call]
+
+
 def test_each_piece_a_partial_leaves_names_one_of_three_homes():
     """A fix rides as a comment on a named next issue, a feature as a new work issue, and what
     needs the person as `se-person` on its issue; the work issue itself is no home."""
