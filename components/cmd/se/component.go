@@ -46,7 +46,7 @@ var componentVerb = cli.Verb{
 			se = ownSE(root)
 		}
 		if se == "" {
-			fmt.Fprintf(c.Stderr, "se component add: %s is no SE checkout and places no se component: name SE's checkout with --se <se>\n", root)
+			fmt.Fprintf(c.Stderr, "se component add: %s is no SE checkout: name SE's checkout with --se <se>, the SE root the start greeting names\n", root)
 			return 1
 		}
 		lines, err := sestart.AddComponent(context.Background(), se, root, name)
@@ -63,7 +63,7 @@ var componentVerb = cli.Verb{
 
 func componentFlags(fs *flag.FlagSet, root, se *string) {
 	fs.StringVar(root, "root", "", "the checkout it is added to; default: the one holding the working directory")
-	fs.StringVar(se, "se", "", "SE's checkout, whose code template it renders; default: the root where it is SE's, else its placed se component")
+	fs.StringVar(se, "se", "", "SE's checkout, whose code template it renders; default: the root where it is SE's")
 }
 
 // oneName reads the one name after the lead, with the flags that may follow it.
@@ -108,14 +108,12 @@ func checkoutOf(start string) string {
 	}
 }
 
-// ownSE is the SE whose code template a scaffold in root renders: root itself where it holds SE's
-// template, else the se component root places, "" for none.
+// ownSE is the SE whose code template a scaffold in root renders where no --se names it: root
+// itself where it holds SE's template, "" for none (a project pins no se, so it names SE's
+// checkout, the `<se>` its start greeting names).
 func ownSE(root string) string {
 	if _, err := os.Stat(filepath.Join(root, template.TemplatesFolder, sestart.AdhocTemplate+".md")); err == nil {
 		return root
-	}
-	if dir, ok, err := template.ComponentDir(root, "se"); err == nil && ok {
-		return dir
 	}
 	return ""
 }

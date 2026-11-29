@@ -336,6 +336,10 @@ boundary.
 
   No hard time boxes: workers deliver whole items, and a worker never
   ends its turn without delivering.
+
+  No work issue is too big for one pull request: a worker delivers its whole issue in one and
+  splits nothing off for size. The person, 29 Nov: "We don't have things that are too big for one
+  PR." Pushing the session's branch and opening its pull request are the worker's assigned job.
 - **Every turn ends with what the person is needed for.** An agent that talks to the person ends
   each turn with a last line saying what it needs from them: each decision or action with its
   link, or `Nothing from you right now.` An agent that reports to another agent (a worker, a retro

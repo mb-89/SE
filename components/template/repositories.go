@@ -231,6 +231,21 @@ var (
 
 const renamed = `[modules] is [components] since se 8: rename each [modules.<name>] to [components.<name>] and drop its url, as a component is found by its name (docs/modules.md "Modules")`
 
+// sePinRefusal is se_modules.py `se_pin_refusal`: why the se.toml at path may not stand, as it
+// pins SE as [components.se] or the old [modules.se], which no project does (docs/method.md "The
+// pin"); empty where it pins no SE.
+func sePinRefusal(path string, data map[string]any) string {
+	for _, table := range []string{"components", "modules"} {
+		entries, _ := data[table].(map[string]any)
+		for name := range entries {
+			if strings.ToLower(name) == "se" {
+				return fmt.Sprintf(`%s: [%s.se] pins SE, and a project holds no SE pin: SE works on every project at the SE version that runs; remove [%s.se] and its entry in se.lock, the project's own package of docs/method.md "The packages"`, path, table, table)
+			}
+		}
+	}
+	return ""
+}
+
 // localConfig is where the machine's settings are: ~/.se/local.toml.
 var localConfig = func() string {
 	home, err := os.UserHomeDir()
@@ -451,6 +466,9 @@ func loadManifest(root string) ([]component, error) {
 	data, err := readTOML(path)
 	if err != nil {
 		return nil, err
+	}
+	if refusal := sePinRefusal(path, data); refusal != "" {
+		return nil, moduleFail("%s", refusal)
 	}
 	if _, ok := data["modules"]; ok {
 		return nil, moduleFail("%s: %s", path, renamed)
@@ -714,27 +732,6 @@ func templateRepositories(root string) ([]templateRepository, error) {
 		found = append(found, templateRepository{c.name, folder})
 	}
 	return found, nil
-}
-
-// ComponentDir is where the component name that root's se.toml pins is used from on this
-// machine, its path applied, as se_modules.py `resolve` answers its `dir`: the machine's [paths]
-// checkout where it has one, else its pinned clone .se/modules/<name>. It answers false where
-// se.toml pins no such component, and se_modules.py's refusal where se.toml does not read.
-func ComponentDir(root, name string) (string, bool, error) {
-	found, err := loadManifest(root)
-	if err != nil {
-		return "", false, err
-	}
-	for _, c := range found {
-		if c.name == name {
-			dir := componentFolder(root, name)
-			if c.path != "" {
-				dir = filepath.Join(dir, filepath.FromSlash(c.path))
-			}
-			return dir, true, nil
-		}
-	}
-	return "", false, nil
 }
 
 // componentFolder is where the component name is used from for the checkout at root: the machine's

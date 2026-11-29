@@ -157,12 +157,12 @@ type Ahead struct {
 	Path    string // SE's root
 }
 
-// SEState is SE itself as the boot sees it: the version installed, the newest release, the newest
-// the project's pin of se admits (every release where it pins none), and why it does not move.
+// SEState is SE itself as the boot sees it: the version installed, the newest release, the one
+// due, and why it does not move. A project holds no se pin (docs/method.md "The pin"), so every
+// release counts.
 type SEState struct {
 	Item         Item
 	Newest, Due  *Version
-	Pin          string // the project's [components.se] version range
 	Stays, Error string
 	Ahead        *Ahead
 }
@@ -232,30 +232,12 @@ func seState(ctx context.Context, w World, se, root string, paths map[string]str
 	if item.URL == "" {
 		return SEState{Item: item, Stays: item.Note}
 	}
-	pinned := ""
-	if root != "" && isFile(filepath.Join(root, "se.toml")) {
-		modules, err := template.Components(root)
-		if err != nil {
-			return SEState{Item: item, Error: "the project's pin of se cannot be read: " + err.Error()}
-		}
-		for _, m := range modules {
-			if m.Name == "se" && m.Version != "" && m.Go == "" {
-				pinned = m.Version
-				break
-			}
-		}
-	}
 	versions, err := RemoteTags(ctx, se, item.URL)
 	if err != nil {
-		return SEState{Item: item, Pin: pinned, Error: "its releases could not be read: " + err.Error()}
+		return SEState{Item: item, Error: "its releases could not be read: " + err.Error()}
 	}
-	var fits []Version
-	for _, v := range versions {
-		if pinned == "" || admits("se", pinned, v) {
-			fits = append(fits, v)
-		}
-	}
-	newest, best := newestOf(versions), newestOf(fits)
+	newest := newestOf(versions)
+	best := newest
 	var due *Version
 	if best != nil && (version == nil || version.less(*best)) {
 		due = best
@@ -264,15 +246,12 @@ func seState(ctx context.Context, w World, se, root string, paths map[string]str
 	if due != nil && exists(filepath.Join(se, ".git")) && ((root != "" && same(root, se)) || Development(ctx, se)) {
 		stays = "a development checkout, the boot leaves it"
 	}
-	return SEState{Item: item, Newest: newest, Due: due, Pin: pinned, Stays: stays, Ahead: ahead(ctx, se, newest)}
+	return SEState{Item: item, Newest: newest, Due: due, Stays: stays, Ahead: ahead(ctx, se, newest)}
 }
 
 // seLine is the boot's line of SE, moved naming the move where the upgrade made one.
 func seLine(s SEState, moved string) string {
 	head := "SE: installed " + vtext(s.Item.Version)
-	if s.Pin != "" {
-		head += ", pinned " + s.Pin + " by the project"
-	}
 	if s.Error != "" {
 		return head + ": " + s.Error
 	}
@@ -293,10 +272,6 @@ func seLine(s SEState, moved string) string {
 		verdict = "the upgrade takes " + s.Due.String()
 	default:
 		verdict = "current"
-	}
-	if s.Pin != "" && !admits("se", s.Pin, *s.Newest) {
-		verdict += fmt.Sprintf(`; %s lies beyond the pin, not taken; to take it, set version = "^%d.%d" in [components.se] of the project's se.toml`,
-			s.Newest, s.Newest[0], s.Newest[1])
 	}
 	if s.Ahead != nil {
 		verdict += fmt.Sprintf("; but remote %s holds %s: origin is a mirror behind it, so sync origin from %s first, then run `%s`",
