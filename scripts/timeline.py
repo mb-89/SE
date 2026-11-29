@@ -643,7 +643,7 @@ def vault(snapshot: dict, ages: bool = False) -> dict[str, str]:
         + "```base\n" + json.dumps(base(names), indent=1) + "\n```\n")}
     for rank, row in enumerate(table):
         link = f"[Open {text(row['number'] if isinstance(row['number'], str) else '#' + str(row['number']))} on GitHub](<{row['url']}>)"
-        files[row["path"]] = (frontmatter({key: row[key] for key in (*COLUMNS, "state", "state_reason", "labels", "delivery")}
+        files[row["path"]] = (frontmatter({key: row[key] for key in (*COLUMNS, "state", "state_reason", "labels", "delivery", "url")}
                                           | {"rank": rank})
                               + "\n" + (text(row["goal"]) + "\n\n" if row["goal"] else "") + link + "\n")
     return files

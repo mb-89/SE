@@ -102,7 +102,8 @@ def test_a_run_that_speaks_at_once_gets_no_extra_line(monkeypatch, capsys):
 
 
 def test_refresh_announces_each_phase_as_it_starts(tmp_path, monkeypatch, capsys):
-    work_tickets.initialize(tmp_path)
+    for name in ("todo", "held", "done", "notes"):  # the queue `se queue init` makes
+        (tmp_path / ".se" / "work" / name).mkdir(parents=True)
     issue = {"repo": "owner/repo", "number": 5, "url": "https://github.com/owner/repo/issues/5",
              "title": "feat/x", "body": "## Requirements\n\n1. one\n", "updatedAt": "",
              "labels": [{"name": "work"}], "comments": []}

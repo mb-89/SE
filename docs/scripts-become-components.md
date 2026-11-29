@@ -116,7 +116,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
 | `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
 | `scripts/se_bootstrap.py` | the release pin, the hook's payload, the release | `~/.se/bin`, `.se/.runtime` | launcher: the session's start after the shell, which places the `se` binary and runs the start's steps through its verbs |
-| `scripts/se_component.py` | | an ad hoc component's scaffold | Go `start`: `se component add` |
 | `scripts/se_components.py` | `components/*/component.toml`, the scripts' parsers | the Python components' runner | Python `components`: the runner of every Python component, kern's Python SDK beside it |
 | `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |
 | `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
@@ -190,8 +189,14 @@ The first port is `work_tickets.py status`, as `queue status` (`components/queue
 the JSON keys and the text it printed, and the git it judges, through kern's git door. The
 command line `se queue status`, the tool `queue` of kern's MCP door and `work_tickets.py status`
 (through `go_door.py`) answer one report, which `components/cmd/se/queue_test.go` holds against
-the built binary and the real core. `work_tickets.py close` and a landing's close-out ask the
-same; the Python original went (`components/ports.toml` `[ports.queue]`).
+the built binary and the real core. The rest of `tickets` followed: `init`, `create`, `move`,
+`review-note`, `probe` and `close` are `se queue <command>` (`components/queue/tickets.go`,
+`commands.go`), held word for word to the Python original's answers on one fixture checkout,
+recorded before it went (`testdata/python-answers.json`, `answers_python_test.go`). intake asks
+`se queue init` and a landing's close-out `se queue close --remove`; `work_tickets.py`'s ticket
+commands are routes to the verbs through `go_door.py`, which builds the binary from `components/`
+where a session's is older, so every prose caller answers. The Python originals went
+(`components/ports.toml` `[ports.queue]`).
 
 ## The shared names
 
@@ -240,8 +245,8 @@ What keeps a tracked behaviour script from growing back:
   `originals`, as before.
 - **A managed file is written by its command.** The `queue` component's guard watches each tool
   call that writes a ticket, a queue record or a generated file and names the command that writes
-  it (components/README.md, `queue`): at `level = "warn"` in `wiring.toml` it tells the agent
-  after the write, and the landing that raises it to `error` refuses the write before it runs. A
+  it (components/README.md, `queue`): at `level = "error"` in `wiring.toml` it refuses the write
+  before it runs, since every ticket command runs in Go (`warn` would tell the agent after it). A
   filled template is the template gate's (docs/templating.md "Templates").
 - **Not picked:** making kern's script count read tracked scripts too. The count finds ad hoc
   scripts worth promoting; a tracked script is already in the inventory, whose check is cheaper
@@ -258,8 +263,9 @@ port whole with its tests and its callers moved, its original deleted:
    no port needs `gh_rest.py`'s porcelain.
 2. **kern: expectations of shared names** (kern#8): the pooled expectations for the names of
    [The shared names](#the-shared-names), so each port's readers are tested by the writers.
-3. **`queue`, the rest of `tickets`:** `init`, `create`, `move` (with `--evidence` and
-   `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` goes.
+3. **`queue`, the rest of `tickets`** (landed): `init`, `create`, `move` (with `--evidence` and
+   `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` holds routes to
+   the verbs only, and goes with the last prose caller that names them.
 4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group and the starts of
    `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
    `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
