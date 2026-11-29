@@ -7,9 +7,10 @@ never mutates its checkout).
 tree; a folder git does not manage keeps it in `<root>/.se/`. `work_tickets.py
 suite` and `integrate` hold it for their whole run, and the suite's setup (tests/conftest.py: the
 plugin layout, kern's clone, obs, the se binary) holds it while it writes; so a landing never
-switches the tree a suite reads, and two setups never write it at once. A holder names its lock to
-its children in `SE_CHECKOUT_LOCK`, so the suite a landing runs, and its pytest, do not wait for
-their own parent.
+switches the tree a suite reads, and two setups never write it at once. A holder adds its lock to the
+locks `SE_CHECKOUT_LOCK` names to its children (a path list), so the suite a landing runs, and its
+pytest, do not wait for their own parent, nor a suite a test runs in its own folder for the one
+that runs the test.
 
 `exclusive(path, seconds)` is the operating system's lock on a file (fcntl's on POSIX, LockFileEx
 on Windows): it wakes the next holder as the last one lets go, lets go by itself where its holder
@@ -26,7 +27,7 @@ from pathlib import Path
 
 #: The lock's file name, in the checkout's git directory.
 LOCK = "se-checkout.flock"
-#: The variable a holder names its lock in, for its children.
+#: The variable a holder names its locks in, for its children: a path list (os.pathsep).
 VARIABLE = "SE_CHECKOUT_LOCK"
 #: How long a holder waits for another's run, a landing's or a suite's: past either's budget.
 WAIT_SECONDS = 1800.0
@@ -141,16 +142,17 @@ def lock_path(root: Path) -> Path:
 
 @contextlib.contextmanager
 def held(root: Path, seconds: float | None = None) -> Iterator[None]:
-    """Hold the checkout's lock for the body, and name it to the children it starts; where this
-    process or a parent already holds it (`SE_CHECKOUT_LOCK` names it), the body runs at once.
-    Waits up to `seconds` (default WAIT_SECONDS) for another holder; past it raises `Locked`."""
+    """Hold the checkout's lock for the body, and name it, beside the locks held already, to the
+    children it starts; where this process or a parent already holds it (`SE_CHECKOUT_LOCK` names
+    it), the body runs at once. Waits up to `seconds` (default WAIT_SECONDS) for another holder;
+    past it raises `Locked`."""
     lock = str(lock_path(root))
-    if os.environ.get(VARIABLE) == lock:
+    earlier = os.environ.get(VARIABLE)
+    if lock in (earlier or "").split(os.pathsep):
         yield
         return
     with exclusive(Path(lock), WAIT_SECONDS if seconds is None else seconds):
-        earlier = os.environ.get(VARIABLE)
-        os.environ[VARIABLE] = lock
+        os.environ[VARIABLE] = os.pathsep.join(filter(None, (earlier, lock)))
         try:
             yield
         finally:

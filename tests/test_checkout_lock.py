@@ -35,6 +35,14 @@ def test_a_holder_passes_the_lock_on_and_another_waits_for_it(tmp_path: Path, mo
         assert os.environ[checkout_lock.VARIABLE] == str(lock)
         with checkout_lock.held(tmp_path, 0.01):  # passed on: no wait for itself
             pass
+        other = tmp_path / "other"
+        (other / ".git").mkdir(parents=True)
+        with checkout_lock.held(other):  # a suite a test runs in its own folder keeps the outer lock
+            assert os.environ[checkout_lock.VARIABLE].split(os.pathsep) == [
+                str(lock), str(checkout_lock.lock_path(other))]
+            with checkout_lock.held(tmp_path, 0.01):
+                pass
+        assert os.environ[checkout_lock.VARIABLE] == str(lock)
     assert checkout_lock.VARIABLE not in os.environ
 
     with checkout_lock.exclusive(lock, 1.0), pytest.raises(checkout_lock.Locked, match="still locked"):
