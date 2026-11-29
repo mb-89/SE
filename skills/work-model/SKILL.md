@@ -46,7 +46,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   - A session prompt is its role's template filled (`templates/<role>-prompt.md`): the agent, the
     issue or authorized-fix request, the repository, and the worktree or branch.
 - **Authorized fix (issue-free)**: only work explicitly authorized without filing an issue may use
-  this path. Its field report says exactly `**Work issue:** none, authorized fix`.
+  this path, its one landing path. Its field report says exactly `**Work issue:** none, authorized
+  fix`. Filing a work issue for authorized work at its delivery stays the default; this path is
+  for what the person explicitly takes without one.
   - The report remains the evidence record, is complete with `None` under "Not delivered", and the
     pull request still passes the public check, suite, review and landing gates.
   - No other missing or unrecorded issue is accepted; partial work needs a work issue.
@@ -62,8 +64,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   integrator closes the work issue once integrated, or closes only the pull request for an
   authorized issue-free fix.
   - A grouped delivery, one report for several issues, names each other issue it closes on a line
-    of its own, `Closes #<n>`. `integrate` closes exactly the issues the description names with
-    `Fixes` or `Closes`, all of them, and never one it names only with `Refs`.
+    of its own, `Closes #<n>`. `integrate` closes the work issue of every complete delivery,
+    whatever its description says about closing, and of the other issues exactly those the
+    description names with `Fixes` or `Closes`, never one it names only with `Refs`.
   - The report's one template is the pull request template,
     [`.github/pull_request_template.md`](../../.github/pull_request_template.md). The report
     sits between its `<!-- se:field-report -->` and `<!-- se:field-report:end -->` lines.
