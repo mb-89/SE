@@ -18,8 +18,11 @@ uv run python <se>/scripts/se_start.py update
   skills find SE's scripts; elsewhere SE's [instructions](../src/agents/se.md) run `status --greeting`
   first.
 - At the session's start, before the core starts, the hook moves an installed SE that is a git
-  checkout (the cloud's setup-script clone) to the latest release of its major, `se_start.py
-  start-refresh`: one read of the remote's tags and, where it is behind, one fetch of that tag.
+  checkout (the cloud's setup-script clone) to the latest release of its major, the `se` binary's
+  `se start-refresh` ([components/start](../components/start/refresh.go)): one read of the
+  remote's tags and, where it is behind, one fetch of that tag.
+  - The binary is put in place for it first, as for the components step below; where it cannot
+    be, the refresh fails open in one line.
   - The move is `refresh`'s, trial start included; the start then runs again from the moved tree,
     so the core starts from its pins, and the greeting names both versions.
   - It fails open: a remote that cannot be read, or a move that fails, starts the session with the

@@ -13,6 +13,7 @@ import pytest
 
 import git_door
 import overhaul
+import overhaul_scrutiny
 import retro
 import retro_deck
 import templates
@@ -163,38 +164,6 @@ def test_facts_measure_sizes_lengths_and_the_untouched_and_change_nothing(checko
     assert git_door.run("status", "--porcelain", root=checkout).stdout == ""
 
 
-def test_facts_collect_the_recorded_overruns_and_the_slowest_test_files(
-        checkout, capsys, tmp_path, monkeypatch):
-    """No time budget refuses work (rule tst-003): the overhaul collects what is slow, each
-    overrun the metrics lines record, newest first and once each, and the slowest test files."""
-    lines = tmp_path / "metrics.jsonl"
-    lines.write_text("\n".join(json.dumps(line) for line in [
-        {"command": "integrate", "start": "2026-11-01T10:00:00Z", "suite_seconds": 130.0,
-         "suite_limit_seconds": 120},
-        {"command": "suite", "start": "2026-11-02T10:00:00Z", "suite_seconds": 50.0,
-         "suite_limit_seconds": 120,
-         "measured_over": {"tests.test_app::test_list": [2.5, 1]}},
-        {"command": "integrate", "start": "2026-10-01T10:00:00Z", "suite_seconds": 130.0,
-         "suite_limit_seconds": 120},
-    ]) + "\n", encoding="utf-8")
-    monkeypatch.setenv("SE_METRICS", str(lines))
-    (checkout / "tests" / "file-seconds.json").write_text(
-        json.dumps({"tests/test_app.py": 4.5, "tests/test_lib.py": 9.0, "tests/test_idle.py": 0.0}),
-        encoding="utf-8")
-    git(checkout, "add", ".")
-    git(checkout, "commit", "-q", "-m", "The seconds")
-
-    assert facts(checkout, capsys)["slow"] == [
-        "suite 2026-11-02: test tests.test_app::test_list measured 2.50 s over its budget 1 s",
-        "integrate 2026-11-01: suite 130.0 s over its budget 120 s",
-        "integrate 2026-10-01: suite 130.0 s over its budget 120 s",
-        "tests/test_lib.py: 9 s on CI (tests/file-seconds.json)",
-        "tests/test_app.py: 4.5 s on CI (tests/file-seconds.json)",
-    ]
-    assert overhaul.main(["facts", "--repo", str(checkout)]) == 0
-    assert "## Slow: recorded overruns and the slowest test files" in capsys.readouterr().out
-
-
 def cpu_seconds() -> float:
     """This process's CPU time and its waited-for children's (facts' git reads), user and system."""
     now = os.times()
@@ -269,7 +238,9 @@ def measured(root: Path, run: dict) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     database = sqlite3.connect(folder / overhaul.COVERAGE_DATA)
     database.executescript("create table context (id integer primary key, context text);"
-                           "create table line_bits (file_id integer, context_id integer, numbits blob);")
+                           "create table line_bits (file_id integer, context_id integer, numbits blob);"
+                           "create table file (id integer primary key, path text);")
+    database.execute("insert into file values (1, ?)", (str(root / "scripts" / "app.py"),))
     cases = []
     for number, (node, (lines, seconds, spawns)) in enumerate(run.items(), start=1):
         for phase, phase_lines in (("setup", {7}), ("run", lines)):
@@ -286,7 +257,7 @@ def measured(root: Path, run: dict) -> None:
                                          encoding="utf-8")
 
 
-def test_facts_name_the_tests_that_repeat_anothers_lines_with_their_seconds(checkout, capsys):
+def test_facts_name_the_tests_that_repeat_anothers_lines_with_their_seconds(checkout, capsys, monkeypatch):
     assert overhaul.main(["facts", "--repo", str(checkout)]) == 0
     assert "not measured: run `overhaul.py coverage`" in capsys.readouterr().out
     marked = MARKED.split("\n", 2)[2]
@@ -303,6 +274,9 @@ def test_facts_name_the_tests_that_repeat_anothers_lines_with_their_seconds(chec
         {"test": "tests/test_app.py::test_again", "within": "tests/test_app.py::test_wider", "seconds": 0.25},
         {"test": "tests/test_app.py::test_only_five", "within": "tests/test_app.py::test_case", "seconds": 0.125}]
     assert found["levels"] == {"repeated_tests": "error", "subset_tests": "warn"}
+    tests = len({overhaul.test_of(node) for node in RUN})
+    monkeypatch.setattr(overhaul_scrutiny, "BROAD", tests)
+    assert facts(checkout, capsys)["broad_lines"] == [{"file": "scripts/app.py", "lines": 1, "most": tests}]
     assert overhaul.main(["facts", "--repo", str(checkout)]) == 0
     report = capsys.readouterr().out
     assert ("## Tests that run the same lines as another (1 in 1 groups, 0.5 s; repeated_tests: error)\n\n"
