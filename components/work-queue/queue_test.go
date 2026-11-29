@@ -11,16 +11,16 @@ import (
 
 var now = time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
-const home = "alice/app"
+const homeRepo = "alice/app"
 
 func issue(n int, title, created string, labels ...string) snap.Issue {
-	return snap.Issue{Number: n, Repo: home, Title: title, State: "open", Labels: labels, CreatedAt: created,
+	return snap.Issue{Number: n, Repo: homeRepo, Title: title, State: "open", Labels: labels, CreatedAt: created,
 		URL: "https://example.com/alice/app/issues/" + title}
 }
 
 func state(issues []snap.Issue, pulls []snap.Pull) State {
-	return State{Repositories: []string{home, "alice/lib"}, Issues: issues, Pulls: pulls, Complete: true,
-		Since: now.Add(-time.Minute), Home: home, Base: "main", Branches: map[string]time.Time{}, Capacity: -1,
+	return State{Repositories: []string{homeRepo, "alice/lib"}, Issues: issues, Pulls: pulls, Complete: true,
+		Since: now.Add(-time.Minute), Home: homeRepo, Base: "main", Branches: map[string]time.Time{}, Capacity: -1,
 		Reviewed: map[string]bool{}, Now: now}
 }
 
@@ -58,7 +58,7 @@ func TestEachRoleGetsItsPlacesInOrder(t *testing.T) {
 		blocked, held,
 		issue(5, "idea", "2026-10-01T00:00:00Z", Backlogged, PersonLabel),
 		issue(6, "plain", day, WorkLabel, ReadyLabel),
-	}, []snap.Pull{{Number: 7, Repo: home, Title: "delivered", State: "open", Head: "delivered", Base: "main",
+	}, []snap.Pull{{Number: 7, Repo: homeRepo, Title: "delivered", State: "open", Head: "delivered", Base: "main",
 		Body: "Work issue: #9\n" + ReportMarker, CreatedAt: day}})
 	s.Worktrees = []Worktree{{Path: "/w/app", Notes: []Note{{Name: "n.md", Title: "a note"}}}}
 	q := Build(s)
@@ -86,7 +86,7 @@ func TestEachRoleGetsItsPlacesInOrder(t *testing.T) {
 	if head := of(q, Worker)[0]; head.Number != 2 || !strings.Contains(head.Why, "unblocks 1") {
 		t.Errorf("the worker's head is %+v, want #2, which unblocks #3", head)
 	}
-	if q.Lanes[key(home, 5)] != "backlog" || q.Lanes[key(home, 2)] != "next" {
+	if q.Lanes[key(homeRepo, 5)] != "backlog" || q.Lanes[key(homeRepo, 2)] != "next" {
 		t.Errorf("lanes: %v", q.Lanes)
 	}
 }
@@ -183,7 +183,7 @@ func TestEligibility(t *testing.T) {
 // The fleet's findings stand in Stuck for the role whose remedy they are.
 func TestFindingsAreStuckForTheirRole(t *testing.T) {
 	pull := 30
-	s := state([]snap.Issue{issue(31, "w", "", WorkLabel)}, []snap.Pull{{Number: 30, Repo: home, State: "open", Base: "dev"}})
+	s := state([]snap.Issue{issue(31, "w", "", WorkLabel)}, []snap.Pull{{Number: 30, Repo: homeRepo, State: "open", Base: "dev"}})
 	s.Findings = []fleet.Finding{{Kind: "conflict", Issue: 31, Pull: &pull, Remedy: "sync it"},
 		{Kind: "block cycle", Issue: 31, Remedy: "SE decides"}, {Kind: "waiting on the person", Issue: 31}}
 	q := Build(s)
@@ -197,7 +197,7 @@ func TestFindingsAreStuckForTheirRole(t *testing.T) {
 
 // A worker's Open notes are only its own worktree's; Not delivered names what no open issue does.
 func TestIdlePlaces(t *testing.T) {
-	s := state(nil, []snap.Pull{{Number: 40, Repo: home, State: "closed", Body: ReportMarker +
+	s := state(nil, []snap.Pull{{Number: 40, Repo: homeRepo, State: "closed", Body: ReportMarker +
 		"\n## Not delivered\n\n- the second half\n- tracked in #41\n"}})
 	s.Issues = []snap.Issue{issue(41, "tracked", "", "work")}
 	s.Worktrees = []Worktree{{Path: "/w/own", Notes: []Note{{Name: "a.md", Title: "mine"}}},

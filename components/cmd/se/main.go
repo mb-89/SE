@@ -17,6 +17,7 @@ import (
 	_ "kern/v4/components/session"
 	_ "se/components/origin"
 	_ "se/components/retro-due"
+	_ "se/components/work-queue"
 )
 
 // Greeting is what the MCP door's greeting tool reads, the live part of SE's

@@ -2,7 +2,7 @@
 # starts it, SE's docs/go-core.md "How the binary arrives") places and carries every one of SE's
 # components. SE's command groups are Python, placed in a process each (docs/start.md "Commands as
 # components"); SE's fleet, retro-due, origin and template are Go, compiled into the `se` binary with kern's
-# GitHub component (components/README.md). The `se` binary carries the Go ones, so this wiring may
+# GitHub component (components/README.md), and the work queue. The `se` binary carries the Go ones, so this wiring may
 # name them; the bare `kern` could not, which is why they lived in components/wiring.toml until SE's
 # start served `se`.
 
@@ -74,6 +74,17 @@ config = { lease-hours = 3.0, repository = "SE", base = "main" }
 component = "retro-due"
 config = { base = "main" }
 
+# SE's work queue (components/README.md "The work queue"): work-root reads the work root and this
+# machine's local work, and asks the GitHub component to read each of its repositories whole;
+# work-queue builds every role's queue from the names, served as `se work-queue` and the door's tool
+# work_queue.
+[instances.work-root]
+component = "work-root"
+
+[instances.work-queue]
+component = "work-queue"
+config = { base = "main" }
+
 # SE's template engine in Go (components/README.md "The template engine in Go"): its verb fill makes
 # the filled template, the one value a templated target takes, from SE's templates/.
 [instances.template]
@@ -98,6 +109,17 @@ component = "template"
 "retro-due.issues" = "github/issues/<key>"
 "retro-due.pulls" = "github/pulls/<key>"
 "retro-due.tracker" = "origin/tracker"
+"github.open-lists" = "github/open-lists/<key>"
+"work-root.open-list" = "github.open-list"
+"work-queue.open-lists" = "github/open-lists/<key>"
+"work-queue.issues" = "github/issues/<key>"
+"work-queue.pulls" = "github/pulls/<key>"
+"work-queue.comments" = "github/comments/<key>"
+"work-queue.findings" = "fleet/findings"
+"work-queue.branches" = "origin/branches"
+"work-queue.due" = "retro-due/due"
+"work-queue.roots" = "work-root/roots"
+"work-queue.local" = "work-root/local"
 # The streamed commands' GitHub steps (docs/settings.md "Hand-offs through the relay").
 "integration.step" = "github.step"
 "issues.step" = "github.step"

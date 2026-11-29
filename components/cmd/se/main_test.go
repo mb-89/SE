@@ -19,6 +19,7 @@ import (
 	"se/components/origin"
 	retrodue "se/components/retro-due"
 	"se/components/template"
+	workqueue "se/components/work-queue"
 )
 
 // toolUse is a PostToolUse payload as a cloud session's hook hands it, with
@@ -67,13 +68,16 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 		return map[string]time.Time{"main": time.Now()}, nil
 	}
 	origin.Tracker = func(string) string { return "alice/SE" }
+	workqueue.Origin = func(string) string { return "alice/SE" }
+	workqueue.Worktrees = func(dir string) ([]string, error) { return []string{dir}, nil }
+	workqueue.Env = func(k string) string { return map[string]string{"CLAUDECODE": "1"}[k] }
 	// kern's zero Options reach nothing (kern 3): no token, proxy or cloud
 	// session, so the GitHub component takes the relay; and no clock, so
 	// the clock runs no loop, github.second stays unwritten and no refresh
 	// runs while a case reads the snapshots its tool answers land.
 	g := github.New(github.Options{})
 	c, err := host.Serve(host.Options{Root: t.TempDir(), Wiring: w,
-		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component}})
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, workqueue.RootComponent, workqueue.QueueComponent}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,6 +131,18 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 	if due.Issues != 3 || due.Landed != 0 || due.Due || due.DueAfter != 20 || due.OverhaulAfter != 3 {
 		t.Fatalf("retro-due/due is %+v, and wants 3 issues read, none landed, the built-in due after 20 and 3 retros", due)
 	}
+	// The work queue reads the same names: the host opened alice/SE alone, its lists were not read
+	// whole, so the queue is partial; #1's missing branch is SE's to remedy, #2 the person's.
+	var q workqueue.Queue
+	get(workqueue.Wired, &q)
+	byRole := map[string][]string{}
+	for _, e := range q.Entries {
+		byRole[e.Role] = append(byRole[e.Role], fmt.Sprintf("%s #%d", e.Place, e.Number))
+	}
+	if q.Complete || len(q.Repositories) != 1 || q.Repositories[0] != "alice/SE" ||
+		strings.Join(byRole["se"], ",") != "Stuck #1" || strings.Join(byRole["person"], ",") != "Needs you #2" {
+		t.Fatalf("work-queue/queue is %+v (%v), and wants alice/SE partly read, SE's no branch #1 and the person's #2", q, byRole)
+	}
 }
 
 // SE's tracked wiring places no instance of the session record, so the `se`
@@ -168,7 +184,7 @@ func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
 	g := github.New(github.Options{})
 	rec := session.New(session.Options{Dir: dir})
 	c, err := host.Serve(host.Options{Root: root, Wiring: w,
-		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, rec.Component}})
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, workqueue.RootComponent, workqueue.QueueComponent, rec.Component}})
 	if err != nil {
 		t.Fatal(err)
 	}
