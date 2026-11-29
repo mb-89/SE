@@ -84,6 +84,11 @@
     "--list",
     "--root",
 ]
+"enums.py" = [
+    "--root",
+    "check",
+    "list",
+]
 "generated.py" = [
     "--commit",
     "--merging",
@@ -157,6 +162,12 @@
     "--url",
     "check",
     "showcase",
+]
+"research_report.py" = [
+    "--destination",
+    "--fields",
+    "--host",
+    "build",
 ]
 "retro.py" = [
     "--answers",

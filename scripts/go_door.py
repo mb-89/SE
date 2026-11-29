@@ -5,11 +5,15 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
-`se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
+`se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
+`queue_status`, a command line whose answer is its stdout and exit code). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
-verb, or no such lead of it), or there is none, the door builds the binary from
-SE's own `components/` with `go run`, so a caller never falls back to a Python original.
+verb, or no such lead of it), or there is none, the door builds the binary from SE's own
+`components/` with `go run`, so a caller never falls back to a Python original. So it does
+where the binary is older than the checkout's templates: it refuses to load them over an action, a
+kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
+release that carries them reaches the session.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
@@ -17,7 +21,10 @@ Tests answer it through the process door's fake (`tests/fake_processes.py`).
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,6 +44,16 @@ def clock() -> datetime:
     return datetime.now(timezone.utc)
 
 
+#: What a binary older than the checkout's templates answers when it cannot load them: an action, a
+#: kind or a field key it does not know (components/template/load.go), each a load error.
+OLDER_THAN_TREE = ("' is none of ", " has unknown keys ", " has kind ")
+
+
+def older_than_tree(stderr: str) -> bool:
+    """Whether a refusal says the binary cannot load the checkout's templates, being older."""
+    return any(marker in stderr for marker in OLDER_THAN_TREE) and "templates/" in stderr
+
+
 def binary(root: Path = ROOT) -> str:
     """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
     try:
@@ -51,14 +68,46 @@ def binary(root: Path = ROOT) -> str:
     return shutil.which("se") or "se"
 
 
-def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
-    """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
-    GoDoorError with the component's reason where it refuses or fails."""
-    data = json.dumps(request)
+def release_binary(root: Path = ROOT) -> str | None:
+    """The `se` binary of `root`'s own release, the version its `components/release.toml` declares:
+    `~/.se/bin/se-<version>`, where bootstrap.sh places a release's binary. Where it is not placed,
+    `root`'s own `scripts/bootstrap.sh --release-binary` places it there (fetched from its release,
+    else built with go) and links nothing, so a trial start of a release never runs an older
+    installed binary that lacks a verb it needs, and never switches the machine's `~/.se/bin/se`
+    before the switch is decided. None where `root` declares no release or its binary cannot be
+    placed."""
+    try:
+        version = tomllib.loads((root / "components" / "release.toml").read_text(encoding="utf-8"))["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+    placed = Path.home() / ".se" / "bin" / f"se-{version}{'.exe' if os.name == 'nt' else ''}"
+    script = root / "scripts" / "bootstrap.sh"
+    if not placed.is_file() and script.is_file():
+        try:
+            process_door.run(["bash", str(script), "--release-binary"], cwd=root, capture_output=True,
+                             text=True, encoding="utf-8", timeout=300)
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return str(placed) if placed.is_file() else None
+
+
+def start_binary(root: Path = ROOT) -> str:
+    """The binary a start of `root` runs: its own release's (`release_binary`), else the session's or
+    the machine's (`binary`)."""
+    return release_binary(root) or binary(root)
+
+
+def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
+         ) -> tuple[int, str]:
+    """The exit code and stdout of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary
+    chosen for the checkout `root`; GoDoorError with the component's reason where it exits with a code
+    `answered` does not name, or no binary answers."""
+    data = "" if request is None else json.dumps(request)
     try:
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
-        older = done.returncode == 2  # a usage error: no such verb, or no such lead of it, as in an older binary
+        # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
+        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():
@@ -68,6 +117,12 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
     if done is None:
         raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
-    if done.returncode:
+    if done.returncode not in answered:
         raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
-    return json.loads(done.stdout)
+    return done.returncode, done.stdout
+
+
+def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:
+    """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
+    GoDoorError with the component's reason where it refuses or fails."""
+    return json.loads(call(words, request, root=root, answered=answered)[1])

@@ -78,12 +78,12 @@ func TestACodeTemplateWhoseBodyIsNotItsFilesDoesNotLoad(t *testing.T) {
 // A code template keeps a longer fence and the fences inside it, and Scaffold fills its
 // placeholders and checks its arguments, writing nothing.
 func TestACodeTemplateKeepsALongerFenceAndScaffoldChecksItsArguments(t *testing.T) {
-	templates, err := loadCode("## {{name}}.txt\n\n````text\n# thing\n```\ninner\n```\n{{says}}\n````\n")
+	templates, err := loadCode("## {{name}}.txt\n\n````text\n# thing\n```\ninner\n```\n{{says}} ({{folder}})\n````\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	made, err := Scaffold(templates["thing"], "probe.txt", "Says it.", "")
-	if err != nil || made["probe.txt"] != "# thing\n```\ninner\n```\nSays it.\n" {
+	made, err := Scaffold(templates["thing"], "probe.txt", "Says it.", "", "things")
+	if err != nil || made["probe.txt"] != "# thing\n```\ninner\n```\nSays it. (things)\n" {
 		t.Fatalf("scaffold answers %q (%v), and wants the file with its inner fences", made, err)
 	}
 	for _, c := range []struct{ name, says, want string }{
@@ -91,7 +91,7 @@ func TestACodeTemplateKeepsALongerFenceAndScaffoldChecksItsArguments(t *testing.
 		{"ok", "Echo `x`.", "says is the one line"},
 		{"ok", "  ", "says is the one line"},
 	} {
-		if _, err := Scaffold(templates["thing"], "x.txt", c.says, c.name); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := Scaffold(templates["thing"], "x.txt", c.says, c.name, "things"); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("scaffold of name %q, says %q answers %v, and wants %q", c.name, c.says, err, c.want)
 		}
 	}

@@ -17,11 +17,13 @@ import (
 //
 // The paths and texts take the placeholders `{{name}}` (the file's stem or the folder's name),
 // `{{ident}}` (it with `_` for each run of other characters), `{{package}}` (it without them),
+// `{{folder}}` (the name of the folder that holds the file or folder written, such as an enum
+// entry's enum),
 // `{{says}}`, `{{template}}` (`<repository>/<name>`) and `{{version}}` (CodePlaceholders); any
 // other is refused at load, as are fields, an unclosed fence and a file named twice.
 
 // CodePlaceholders are a code template's placeholders, `{{<name>}}`, in its paths and files.
-var CodePlaceholders = []string{"name", "ident", "package", "says", "template", "version"}
+var CodePlaceholders = []string{"name", "ident", "package", "folder", "says", "template", "version"}
 
 // ScaffoldCall is how a refusal names the scaffold: the se binary's verb.
 const ScaffoldCall = "se template scaffold"
@@ -128,8 +130,9 @@ func sortedStrings(list []string) []string {
 
 // Scaffold is the files the code template scaffolds at path, each its text with the placeholders
 // filled: a template of one file writes the file path, named by its stem; one of several writes
-// them into the folder path, named by it; name names either otherwise. It writes nothing.
-func Scaffold(t *Template, path, says, name string) (map[string]string, error) {
+// them into the folder path, named by it; name names either otherwise; folder is the name of the
+// folder that holds path. It writes nothing.
+func Scaffold(t *Template, path, says, name, folder string) (map[string]string, error) {
 	if t.Kind != codeKind {
 		return nil, fail("%s: %s is a %s template; only a code template scaffolds, a document is filled (se template fill)", ScaffoldCall, t.Name, t.Kind)
 	}
@@ -150,7 +153,7 @@ func Scaffold(t *Template, path, says, name string) (map[string]string, error) {
 	}
 	lower := strings.ToLower(name)
 	values := map[string]string{"name": name, "ident": strings.Trim(notIdent.ReplaceAllString(lower, "_"), "_"),
-		"package": notPackage.ReplaceAllString(lower, ""), "says": says,
+		"package": notPackage.ReplaceAllString(lower, ""), "folder": folder, "says": says,
 		"template": t.Repository + "/" + t.Name, "version": t.Version}
 	filled := func(text string) string {
 		return codePlaceholder.ReplaceAllStringFunc(text, func(m string) string { return values[m[2:len(m)-2]] })
@@ -202,17 +205,18 @@ func scaffoldVerb(_ context.Context, req ScaffoldRequest) (Scaffolded, error) {
 	s.mu.Lock()
 	root := s.root
 	s.mu.Unlock()
-	made, err := Scaffold(t, filepath.FromSlash(req.Path), req.Says, req.Name)
-	if err != nil {
-		return Scaffolded{}, err
-	}
-	paths := sortedKeys(made)
 	at := func(file string) string { // a relative path is the checkout's
 		if filepath.IsAbs(file) {
 			return file
 		}
 		return filepath.Join(root, file)
 	}
+	folder := filepath.Base(filepath.Dir(filepath.Clean(at(filepath.FromSlash(req.Path)))))
+	made, err := Scaffold(t, filepath.FromSlash(req.Path), req.Says, req.Name, folder)
+	if err != nil {
+		return Scaffolded{}, err
+	}
+	paths := sortedKeys(made)
 	for _, file := range paths {
 		if _, err := os.Stat(at(file)); err == nil && !req.DryRun {
 			return Scaffolded{}, fail("%s: %s exists; a scaffold writes new files only, so edit the one there", ScaffoldCall, at(file))

@@ -471,6 +471,17 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 				}
 			}
 		}
+		if item.BeforeDelivery {
+			for number, entry := range entryTexts(value) {
+				if problem := afterMerge(entry); problem != "" {
+					name := item.Heading
+					if name == "" {
+						name = item.Name
+					}
+					add("after-merge", item.Name, fmt.Sprintf("%s item %d %s", name, number+1, problem))
+				}
+			}
+		}
 		if item.Kind == "issue" {
 			for _, entry := range entryTexts(value) {
 				if bareIssue.MatchString(strip(entry)) {
@@ -695,6 +706,23 @@ func itemParts(t *Template, entry string) (string, string) {
 		}
 	}
 	return strings.Join(title, " "), strings.Join(lines[at:], "\n")
+}
+
+// afterMergeWords are the words of an item checked only after the merge (templates.py AFTER_MERGE).
+var afterMergeWords = []string{"after the merge", "after merging", "after the landing", "after landing", "once merged",
+	"once it lands", "once landed", "post-merge", "main is green", "main's check is green", "main's `check` is green"}
+
+// afterMerge is templates.py `after_merge`: why an acceptance item is checked only after the merge, else "".
+func afterMerge(text string) string {
+	plain := prose(comment.ReplaceAllString(text, ""))
+	for _, word := range afterMergeWords {
+		for _, at := range regexp.MustCompile(`(?i)`+regexp.QuoteMeta(word)).FindAllStringIndex(plain, -1) {
+			if boundedWord(plain, at[0], at[1]) {
+				return fmt.Sprintf("says %s, which only the merge can check: keep what the worker checks before delivery; the integrator checks the merge after every landing, and a step only the person takes is an issue labelled se-person", repr(word))
+			}
+		}
+	}
+	return ""
 }
 
 // vague are the words that make a statement uncheckable (templates.py VAGUE).

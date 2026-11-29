@@ -1,0 +1,66 @@
+{
+  "template": "se/landing-report",
+  "version": "1.0.0",
+  "says": "A landing's report to SE: the issue, the landing commit, the check, the suite, the release kind, the issue's state, the metrics line, what was started, and what is left for SE.",
+  "message": "landed #{issue}: {commit}\nCheck: {check}\nSuite: {suite}\nRelease kind: {kind}\nIssue: {state}\n{metrics}\nStarted: {started}\nNeeds: {needs}",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "issue": {
+        "type": "string",
+        "description": "The number of the work issue that landed, digits alone."
+      },
+      "commit": {
+        "type": "string",
+        "description": "The landing commit on the integration branch, its full sha."
+      },
+      "check": {
+        "type": "string",
+        "description": "The landing pull request's `check` run, its conclusion and its link, and the output check's verdict."
+      },
+      "suite": {
+        "type": "string",
+        "description": "The complete suite's verdict line at the landing commit."
+      },
+      "metrics": {
+        "type": "string",
+        "description": "The integration's own metrics line as `integrate` prints it last, `Metrics: {...}`."
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "patch",
+          "minor",
+          "major",
+          "Not in input"
+        ],
+        "description": "patch, minor or major: the release kind the landing's merge states."
+      },
+      "state": {
+        "type": "string",
+        "description": "The work issue's state after the landing: closed, or open with why."
+      },
+      "started": {
+        "type": "string",
+        "description": "The issues whose workers the integrator started after the landing, `#<n>` each, or None."
+      },
+      "needs": {
+        "type": "string",
+        "description": "What the integrator needs from SE, with the issue or pull request it is on, or None; a decision that belongs to the person is named as the person's, for SE to bring to them."
+      }
+    },
+    "required": [
+      "issue",
+      "commit",
+      "check",
+      "suite",
+      "metrics",
+      "kind",
+      "state",
+      "started",
+      "needs"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -10,6 +10,7 @@ import io
 import json
 import logging
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def findings(text: str, relative: str) -> list[str]:
 
 
 def test_se_ships_the_code_templates_each_an_adapter_whose_body_is_its_files():
-    assert CODE == ["go-module", "python-component", "python-module", "python-script"]
+    assert CODE == ["enum", "enum-entry", "go-module", "python-component", "python-module", "python-script"]
     for name in CODE:
         template = CATALOG[name]
         assert template.is_adapter and template.is_file and template.adapter["lines"]
@@ -308,3 +309,44 @@ def test_se_script_s_swapped_sets_a_value_for_the_block_and_restores_it_on_an_er
         assert (value, holder.BACKEND) == ("fake", "fake")
         raise RuntimeError
     assert holder.BACKEND == "real"
+
+
+# The enums (docs/templates.md "Enums"): two code templates scaffold an enum and its entries, the gate
+# holds them to their shape, and a choice field that names an enum takes its entries.
+
+def test_the_enum_templates_scaffold_notes_the_enum_check_passes_and_the_gate_holds(tmp_path):
+    import enums
+
+    shutil.copytree(ROOT / enums.ENUMS, tmp_path / enums.ENUMS)
+    for name, relative, says in (("enum", "templates/enums/color/color.md", "A note's color."),
+                                 ("enum-entry", "templates/enums/color/red.md", "Red: urgent.")):
+        for path, text in scaffolded(name, relative, says).items():
+            (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / path).write_text(text, encoding="utf-8")
+            assert findings(text, relative) == [], relative
+    assert enums.findings(tmp_path) == [] and enums.entries("color", tmp_path) == ["red"]
+    entry = (tmp_path / "templates/enums/color/red.md").read_text(encoding="utf-8")
+    assert 'enum: "[[color]]"\ncolor: red\n' in entry
+    assert findings(entry.replace('enum: "[[color]]"\n', ""), "templates/enums/color/red.md")
+
+
+def test_a_choice_field_that_names_an_enum_refuses_a_value_outside_it():
+    import enums
+
+    template = CATALOG["raid-entry"]
+    status = next(item for item in template.fields if item.name == "status")
+    assert list(status.choices) == enums.entries("status")
+    fields = {"type": "risk", "owner": "alice", "status": "done", "text": "The supplier may be late."}
+    refused = [finding.field for finding in templates.check(template, templates.parse(template, templates.render(template, fields)))
+               if finding.severity == templates.REFUSE]
+    assert refused == ["status"]
+    fields["status"] = "watched"
+    assert [finding for finding in templates.check(template, templates.parse(template, templates.render(template, fields)))
+            if finding.severity == templates.REFUSE] == []
+
+
+def test_the_engines_template_kinds_and_readers_are_ses_kind_and_reader_enums():
+    import enums
+
+    assert sorted(templates.TEMPLATE_KINDS) == enums.entries("kind")
+    assert sorted(templates.READERS) == enums.entries("reader")

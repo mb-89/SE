@@ -34,8 +34,10 @@ one, line by line; `line` and `fields_of` are its one-line case.
 required field missing or empty, a field the schema does not name, a value of another type, a
 choice outside its `enum`) and gives the line, or raises InterfaceError naming each problem and
 the template. `read(name, text)` gives the fields of the first line of `text` that is the message,
-else None. Both read only the generated file, never the template: the code that sends and reads a
-message needs no engine.
+else None; of a snippet, the fields where all of `text` is it. `find(name, text)` gives those of the
+first stretch of `text` that is the message, from a line its first line matches to a blank line or
+the end, so a comment's footer is no part of it. All three read only the generated file, never the
+template: the code that sends and reads a message needs no engine.
 """
 
 from __future__ import annotations
@@ -229,6 +231,27 @@ def write(name: str, values: dict[str, object], folder: Path = GENERATED) -> str
     if "\n" in message:
         return text(message, values, data.get("rows"), data.get("cases"))
     return line(message, values)
+
+
+def find(name: str, text: str, folder: Path = GENERATED) -> dict[str, object] | None:
+    """The fields of the first stretch of `text` that is interface `name`'s message, else None: it
+    starts at a line its first line matches and ends at a blank line or the text's end, so a
+    comment's footer or a message's surrounding lines are no part of it."""
+    data = generated(name, folder)
+    message = str(data.get("message") or "")
+    if "\n" not in message:
+        return read(name, text, folder)
+    lines = text.replace("\r\n", "\n").split("\n")
+    first = message.split("\n", 1)[0]
+    for start, candidate in enumerate(lines):
+        if fields_of(first, candidate) is None and candidate.strip() != first.strip():
+            continue
+        ends = [end for end in range(start + 1, len(lines)) if not lines[end].strip()] + [len(lines)]
+        for end in ends:
+            found = snippet_fields(message, "\n".join(lines[start:end]), data.get("rows"), data.get("cases"))
+            if found is not None:
+                return found
+    return None
 
 
 def read(name: str, text: str, folder: Path = GENERATED) -> dict[str, object] | None:

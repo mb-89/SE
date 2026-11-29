@@ -26,7 +26,8 @@ are refused until quoted. It declares:
   inherited;
 - `applies.actions`, the actions it shapes (ACTIONS: `issue.create`, `issue.edit`, `pr.create`,
   `pr.edit`, `pr.merge`, `comment.create`, `comment.edit`, `deck.build`, `file.write`,
-  `message.send`, a message one session sends another): required,
+  `message.send`, a message one session sends another, `session.create`, the prompt a role's
+  session starts with): required,
   so a template without it does not load, except that a block or an entry (PART_KINDS) that only
   a node checks leaves `applies` out and shapes no action of its own; `paths`, the globs of the files a `file.write` template claims,
   relative to the project root (`*` and `?` within a folder, `**` across folders), which goes only
@@ -123,8 +124,10 @@ fills it), `says` (what belongs there, the fix's wording and the draft's comment
 back as it stands). Besides: `source: title` (the field is the issue's title, never in the body),
 `label` (a `<label>: <value>` line before the first section), `choices` (kind `choice`),
 `numbered`, `continue_numbers` and `markers` (kind `list`), `lang` (kind `code`), `node`, `entries`,
-`items`, `since`, `carried` and `fence` (Nesting, below), `checkable` (rule `checkable`: each of the
-field's texts is one checkable statement, `uncheckable`: one sentence, and none of VAGUE's words
+`items`, `since`, `carried` and `fence` (Nesting, below), `before_delivery` (rule `after-merge`: no
+item is checked only after the merge, `after_merge`: none of AFTER_MERGE's words, as the worker
+checks every item before delivery and the integrator checks the merge itself), `checkable` (rule
+`checkable`: each of the field's texts is one checkable statement, `uncheckable`: one sentence, and none of VAGUE's words
 outside code), `max_words`,
 `first_sentence_chars` (rule `first-sentence`: the most characters the field's first sentence
 should have, 0 for none), `actor`, `one_sentence`, `not_picked`, `shape`, a title's (rule
@@ -480,8 +483,10 @@ PROJECT_REPOSITORY = "project"  # that of a project's own, or a --templates fold
 ISSUE_ACTIONS = ("issue.create", "issue.edit")
 FILE_ACTION = "file.write"
 MESSAGE_ACTION = "message.send"
+#: The prompt a role's session starts with (the host's create_session), which the gate judges.
+SESSION_ACTION = "session.create"
 ACTIONS = (*ISSUE_ACTIONS, "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit",
-           "deck.build", FILE_ACTION, MESSAGE_ACTION)
+           "deck.build", FILE_ACTION, MESSAGE_ACTION, SESSION_ACTION)
 READERS = ("owner", "fleet")
 KINDS = ("line", "text", "choice", "list", "object", "issue", "checklist", "code", "node", "register",
          "rows", "case")
@@ -511,15 +516,15 @@ SLOT_RULE = "slot"
 #: `>` lines.
 QUOTE_SPANS = re.compile(r'"([^"\n]+)"|“([^”\n]+)”')
 QUOTE_LINE = re.compile(r"^[ \t]*>[ \t]?(.*?)[ \t]*$")
-REFUSE_RULES = ("required", "choice", "not-picked", "duplicate", "dangling", "checkable")
+REFUSE_RULES = ("required", "choice", "not-picked", "duplicate", "dangling", "checkable", "after-merge")
 ADAPTER_RULES = ("checker", "line", "title", "template")  # always refuse; an adapter has no rules
 WARN_RULES = ("words", "first-sentence", "actor", "one-sentence", "bare-number", "board", "terms",
               "unnamed-entry", "title-shape")
 FIELD_KEYS = {"name", "kind", "heading", "required", "none_ok", "says", "exact_heading",
               "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers",
               "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape",
-              "quote", "checkable", "node", "entries", "items", "since", "carried", "fence", "row",
-              "cases"}
+              "quote", "checkable", "before_delivery", "node", "entries", "items", "since", "carried",
+              "fence", "row", "cases"}
 TEMPLATE_KEYS = {"name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown",
              "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message", "imported"}
 APPLIES_KEYS = {"actions", "order", "marker", "marker_pattern", "title", "labels", "base",
@@ -595,6 +600,8 @@ class Field:
     quote: bool = False
     #: Whether each of the field's texts is one checkable statement (rule `checkable`).
     checkable: bool = False
+    #: Whether no item of the field is checked only after the merge (rule `after-merge`).
+    before_delivery: bool = False
     #: A node's, a register's or a list's items' template and the version it pins (`node:`,
     #: `entries:`, `items:`).
     node: str = ""
@@ -759,6 +766,9 @@ REASONS = {
     "slot": "the fill slot marks where the text goes; a section that still holds it was never written",
     "private": "the repository is publishable at any time; a private term written there is published",
     "name": "the name is the branch too; one outside the name rule breaks the branch and the list",
+    "after-merge": "the worker checks every acceptance item before delivery, and the integrator checks after "
+                   "every landing that the merge worked and main is green; an item only the merge can "
+                   "check is one no worker can tick",
     "checkable": "a requirement is met or not by one test or one look; two statements in one, or a "
                  "word nobody can measure, cannot be checked off",
 }
@@ -780,6 +790,11 @@ class Finding:
     def __str__(self) -> str:
         return f"{self.severity}: {self.field} [{self.rule}]: {self.fix} (why: {self.why})"
 
+
+#: The words of an item checked only after the merge (rule `after-merge`), each matched as words.
+AFTER_MERGE = ("after the merge", "after merging", "after the landing", "after landing", "once merged",
+               "once it lands", "once landed", "post-merge", "main is green", "main's check is green",
+               "main's `check` is green")
 
 #: The words that make a statement uncheckable (rule `checkable`): each leaves open what is met.
 VAGUE = ("as needed", "as necessary", "as appropriate", "if possible", "where possible", "as far as possible",
@@ -2103,7 +2118,8 @@ def _node_entry(entry: dict, where: str) -> dict:
                             "document carries elsewhere, with `items:` alone")
     allowed = {"numbered", "continue_numbers", "markers"} if kind == "list" else set()
     extra = sorted(set(entry) & ({"choices", "numbered", "continue_numbers", "markers", "lang",
-                                  "verbatim", "quote", "shape", "label", "source", "checkable"}
+                                  "verbatim", "quote", "shape", "label", "source", "checkable",
+                                  "before_delivery"}
                                  - allowed))
     if extra:
         raise TemplateError(f"{where}: field {name} is a {kind}, checked by its template; take out "
@@ -3443,6 +3459,11 @@ def check(template: Template, document: Document, *, root: Path = ROOT,
                 if problem:
                     add("checkable", item.name, f"{item.heading or item.label or item.name}"
                         f"{f' item {number}' if isinstance(value, list) else ''} {problem}")
+        if item.before_delivery:
+            for number, entry in enumerate(_entries(value), 1):
+                problem = after_merge(entry)
+                if problem:
+                    add("after-merge", item.name, f"{item.heading or item.name} item {number} {problem}")
         if item.kind == "issue":
             for entry in _entries(value):
                 if BARE_ISSUE.match(entry.strip()):
@@ -3483,6 +3504,18 @@ def check(template: Template, document: Document, *, root: Path = ROOT,
     order = {item.name: index for index, item in enumerate(template.fields)}
     return sorted(found, key=lambda finding: (finding.severity != REFUSE,
                                               order.get(finding.field, len(order))))
+
+
+def after_merge(text: str) -> str:
+    """Why acceptance item `text` is checked only after the merge (rule `after-merge`), else ""."""
+    plain = _prose(COMMENT.sub("", text))
+    word = next((word for word in AFTER_MERGE if re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", plain,
+                                                           re.IGNORECASE)), "")
+    if word:
+        return (f"says {word!r}, which only the merge can check: keep what the worker checks before "
+                "delivery; the integrator checks the merge after every landing, and a step only the "
+                "person takes is an issue labelled se-person")
+    return ""
 
 
 def uncheckable(text: str) -> str:

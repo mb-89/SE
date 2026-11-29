@@ -111,6 +111,7 @@ func fieldData(f *Field) Object {
 	set("shape", f.Shape, f.Shape == "")
 	set("quote", f.Quote, !f.Quote)
 	set("checkable", f.Checkable, !f.Checkable)
+	set("before_delivery", f.BeforeDelivery, !f.BeforeDelivery)
 	set("node", f.Node, f.Node == "")
 	set("pin", f.Pin, f.Pin == "")
 	set("since", f.Since, f.Since == "")
@@ -347,6 +348,8 @@ func inputField(data any) (*Field, error) {
 			f.Quote = truthy(v)
 		case "checkable":
 			f.Checkable = truthy(v)
+		case "before_delivery":
+			f.BeforeDelivery = truthy(v)
 		case "node":
 			f.Node = str(v)
 		case "pin":

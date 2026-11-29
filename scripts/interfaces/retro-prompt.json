@@ -1,0 +1,76 @@
+{
+  "template": "se/retro-prompt",
+  "version": "1.0.0",
+  "says": "A retro session's prompt, for a retro or an overhaul: its agent file, the run's issue, the repository, the main checkout, SE's session, and an optional scope.",
+  "message": "Act as the retro agent defined in {se}/agents/retro.md (read it first, plus the project's AGENTS.md).\nRun issue: {issue}\nRepository: {repository}\nMain checkout: {checkout}\nSE session: {report_to}\n{scope}\n{notes}",
+  "rows": {
+    "scope": "Scope: {item}",
+    "notes": "Note: {note}"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "se": {
+        "type": "string",
+        "description": "The root of the SE checkout the agent file lives under, `<se>` in SE's texts; `work_tickets.py message write` fills it with its own SE's root where it is not given."
+      },
+      "issue": {
+        "type": "string",
+        "description": "The URL of the run's issue: the retro or the overhaul that fell due."
+      },
+      "repository": {
+        "type": "string",
+        "description": "The repository the session starts with, `<owner>/<repository>`: the create_session call's source_url names the same one, so the session never starts without its checkout."
+      },
+      "checkout": {
+        "type": "string",
+        "description": "The main checkout the run reads, its absolute path."
+      },
+      "report_to": {
+        "type": "string",
+        "description": "SE's session, which the run's input request and its hand-back go to."
+      },
+      "scope": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Optional: one row per issue, pull request or path the session's scope holds beyond what the lines above name, such as an issue grouped with the work issue."
+      },
+      "notes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Optional: one row per line the starter adds for this session alone, such as the person's words for it with their date; the agent file and the work model own every rule, so a note repeats none."
+      }
+    },
+    "required": [
+      "se",
+      "issue",
+      "repository",
+      "checkout",
+      "report_to"
+    ],
+    "additionalProperties": false
+  }
+}

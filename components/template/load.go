@@ -19,6 +19,7 @@ const (
 	ProjectRepository = "project"
 	FileAction        = "file.write"
 	MessageAction     = "message.send"
+	SessionAction     = "session.create"
 	interfaceKind     = "interface"
 	codeKind          = "code"
 	NotInInput        = "Not in input"
@@ -35,14 +36,14 @@ const (
 
 var (
 	// Actions are the writes a template shapes.
-	Actions        = []string{"issue.create", "issue.edit", "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit", "deck.build", FileAction, MessageAction}
+	Actions        = []string{"issue.create", "issue.edit", "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit", "deck.build", FileAction, MessageAction, SessionAction}
 	readers        = []string{"owner", "fleet"}
 	fieldKinds     = []string{"line", "text", "choice", "list", "object", "issue", "checklist", "code", "node", "register", "rows", "case"}
 	templateKinds  = []string{"document", "block", "entry", "interface", "code"}
 	partKinds      = []string{"block", "entry"}
-	refuseRules    = []string{"required", "choice", "not-picked", "duplicate", "dangling", "checkable"}
+	refuseRules    = []string{"required", "choice", "not-picked", "duplicate", "dangling", "checkable", "after-merge"}
 	warnRules      = []string{"words", "first-sentence", "actor", "one-sentence", "bare-number", "board", "terms", "unnamed-entry", "title-shape"}
-	fieldKeys      = set("name", "kind", "heading", "required", "none_ok", "says", "exact_heading", "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers", "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape", "quote", "checkable", "node", "entries", "items", "since", "carried", "fence", "row", "cases")
+	fieldKeys      = set("name", "kind", "heading", "required", "none_ok", "says", "exact_heading", "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers", "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape", "quote", "checkable", "before_delivery", "node", "entries", "items", "since", "carried", "fence", "row", "cases")
 	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message")
 	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths")
 	adapterKeys    = set("extract", "extract_with", "json_after", "sections", "drop", "missing", "text_as", "title_as", "with", "none", "when", "result", "refusal", "title_rule", "lines")
@@ -113,6 +114,7 @@ type Field struct {
 	Shape              string
 	Quote              bool
 	Checkable          bool // each of its texts is one checkable statement (rule checkable)
+	BeforeDelivery     bool // no item of it is checked only after the merge (rule after-merge)
 	Node               string
 	Pin                string
 	Since              string   // the first version of its template whose documents its nested parts are checked in
@@ -1170,6 +1172,7 @@ func makeField(entry Object, where string, sectioned bool) (*Field, error) {
 	f.NotPicked = truthy(entry.Value("not_picked"))
 	f.Quote = truthy(entry.Value("quote"))
 	f.Checkable = truthy(entry.Value("checkable"))
+	f.BeforeDelivery = truthy(entry.Value("before_delivery"))
 	f.Since = optionalString(entry, "since")
 	if carried, ok := entry.Value("carried").([]any); ok {
 		for _, part := range carried {
@@ -1291,7 +1294,7 @@ func nodeEntry(entry Object, where, name string) (Object, error) {
 		allowed = []string{"numbered", "continue_numbers", "markers"}
 	}
 	var extra []string
-	for _, k := range []string{"choices", "numbered", "continue_numbers", "markers", "lang", "verbatim", "quote", "shape", "label", "source", "checkable"} {
+	for _, k := range []string{"choices", "numbered", "continue_numbers", "markers", "lang", "verbatim", "quote", "shape", "label", "source", "checkable", "before_delivery"} {
 		if entry.Has(k) && !in(k, allowed) {
 			extra = append(extra, k)
 		}

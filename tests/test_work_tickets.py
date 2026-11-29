@@ -1090,11 +1090,6 @@ def test_queue_lifecycle_requires_checklist_and_evidence(worktree: Path) -> None
     initialize(worktree)
     queue = worktree / ".se" / "work"
     assert {path.name for path in queue.iterdir()} == {"todo", "held", "done", "notes"}
-    empty_status = run_helper(*command(worktree, "status"), "--json")
-    assert empty_status.returncode == 0
-    empty_report = json.loads(empty_status.stdout)
-    assert empty_report["initialized"] is True
-    assert empty_report["complete"] is True
 
     ticket = create(worktree)
     body = ticket.read_text(encoding="utf-8")
@@ -1107,8 +1102,6 @@ def test_queue_lifecycle_requires_checklist_and_evidence(worktree: Path) -> None
     assert held.returncode == 0, held.stderr
     held_ticket = queue / "held" / "T-1.md"
     assert held_ticket.exists() and not ticket.exists()
-    held_status = run_helper(*command(worktree, "status"), "--json")
-    assert json.loads(held_status.stdout)["complete"] is False
     assert move(worktree, "T-1", "done").returncode != 0
     assert "not found" in move(worktree, "missing", "held").stderr.lower()
     returned = move(worktree, "T-1", "todo")
@@ -1125,26 +1118,8 @@ def test_queue_lifecycle_requires_checklist_and_evidence(worktree: Path) -> None
     completed = move(worktree, "T-1", "done")
     assert completed.returncode == 0, completed.stderr
 
-    (queue / "notes" / "result.txt").write_text("validated", encoding="utf-8", newline="\n")
-    result = run_helper(*command(worktree, "status"), "--json")
-    assert result.returncode == 0, result.stderr
-    status = json.loads(result.stdout)
-    assert status["initialized"] is True
-    assert status["counts"] == {"todo": 0, "held": 0, "done": 1}
-    assert status["tickets"] == {"todo": [], "held": [], "done": ["T-1"]}
-    assert status["notes"] == ["result.txt"]
-    assert status["note_counts"] == {"resolved": 0, "unresolved": 1}
-    assert "validated" not in result.stdout
-    assert status["complete"] is False
-    assert "percent" not in result.stdout.lower()
+    assert (queue / "done" / "T-1.md").is_file() and not held_ticket.exists()
     assert move(worktree, "T-1", "todo").returncode != 0
-    reviewed = run_helper(
-        *command(worktree, "review-note"),
-        "--note", "result.txt", "--disposition", "Review complete",
-    )
-    assert reviewed.returncode == 0, reviewed.stderr
-    reviewed_status = run_helper(*command(worktree, "status"), "--json")
-    assert json.loads(reviewed_status.stdout)["complete"] is True
 
 
 def test_done_validation_checks_every_acceptance_section(worktree: Path) -> None:
@@ -1265,18 +1240,6 @@ def test_move_rejects_acceptance_override_flag(worktree: Path) -> None:
     assert "unrecognized arguments: --force" in result.stderr
 
 
-def test_status_uninitialized_does_not_create_queue(worktree: Path) -> None:
-    result = run_helper(*command(worktree, "status"), "--json")
-    assert result.returncode != 0
-    status = json.loads(result.stdout)
-    assert status["initialized"] is False
-    assert status["complete"] is False
-    assert status["cleanup_eligible"] is False
-    assert status["note_counts"] == {"resolved": 0, "unresolved": 0}
-    assert status["errors"]
-    assert not (worktree / ".se").exists()
-
-
 @pytest.mark.parametrize("ticket_id", ["../escape", "..", "bad/name", ""])
 def test_create_rejects_unsafe_ids(worktree: Path, ticket_id: str) -> None:
     initialize(worktree)
@@ -1310,27 +1273,9 @@ def test_duplicate_ids_are_reported_and_move_is_ambiguous(worktree: Path) -> Non
     duplicate = worktree / ".se" / "work" / "held" / "copy.md"
     duplicate.write_text(ticket.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
 
-    status = run_helper(*command(worktree, "status"), "--json")
-    assert status.returncode != 0
-    report = json.loads(status.stdout)
-    assert any("duplicate" in error.lower() for error in report["errors"])
-    assert report["complete"] is False
     moved = move(worktree, "T-1", "held")
     assert moved.returncode != 0
     assert "ambiguous" in moved.stderr.lower()
-
-
-def test_status_reports_malformed_state(worktree: Path) -> None:
-    initialize(worktree)
-    (worktree / ".se" / "work" / "todo" / "broken.md").write_text(
-        "not a ticket", encoding="utf-8"
-    , newline="\n")
-
-    result = run_helper(*command(worktree, "status"), "--json")
-    assert result.returncode != 0
-    report = json.loads(result.stdout)
-    assert any("malformed" in error.lower() for error in report["errors"])
-    assert report["complete"] is False
 
 
 def test_symlinked_state_directory_cannot_escape_worktree(worktree: Path) -> None:
@@ -1365,13 +1310,6 @@ def test_review_note_appends_local_disposition_without_leaking_text(worktree: Pa
     private_text = "PRIVATE unfiltered finding: credentials and details"
     note.write_text(private_text, encoding="utf-8", newline="\n")
 
-    before = run_helper(*command(worktree, "status"), "--json")
-    assert before.returncode == 0, before.stderr
-    report = json.loads(before.stdout)
-    assert report["note_counts"] == {"resolved": 0, "unresolved": 1}
-    assert report["complete"] is False
-    assert private_text not in before.stdout
-
     reviewed = run_helper(
         *command(worktree, "review-note"),
         "--note", "private.txt",
@@ -1384,104 +1322,40 @@ def test_review_note_appends_local_disposition_without_leaking_text(worktree: Pa
     assert "Disposition: Resolved after owner review" in note.read_text(encoding="utf-8")
     assert "backlog-ref: backlog/future.md" in note.read_text(encoding="utf-8")
 
-    after = run_helper(*command(worktree, "status"), "--json")
-    report = json.loads(after.stdout)
-    assert report["note_counts"] == {"resolved": 1, "unresolved": 0}
-    assert report["complete"] is True
-    assert report["notes"] == ["private.txt"]
-    assert private_text not in after.stdout
-    assert "Resolved after owner review" not in after.stdout
-    assert "backlog/future.md" not in after.stdout
 
-
-def test_close_refuses_active_queue_and_unresolved_notes(worktree: Path) -> None:
+def test_status_and_close_ask_the_go_queue(worktree: Path, fake_processes) -> None:
     initialize(worktree)
-    create(worktree)
-    unresolved = worktree / ".se" / "work" / "notes" / "question.txt"
-    unresolved.write_text("private question", encoding="utf-8", newline="\n")
-
-    result = run_helper(*command(worktree, "close"), "--json")
-    assert result.returncode != 0
-    report = json.loads(result.stdout)
-    assert report["cleanup_eligible"] is False
-    assert report["complete"] is False
-    assert "todo" in " ".join(report["cleanup_reasons"]).lower()
-    assert "unresolved" in " ".join(report["cleanup_reasons"]).lower()
-    assert unresolved.read_text(encoding="utf-8") == "private question"
+    fake_processes.on(fake_processes_module.is_queue_status, fake_processes_module.queue_status({**fake_processes_module.ELIGIBLE, "cleanup_eligible": False,
+                                                     "cleanup_reasons": ["Tickets remain in todo"]}))
+    result = run_helper(*command(worktree, "status"), "--json", "--integration-target", "main")
+    assert result.returncode == 0 and json.loads(result.stdout)["cleanup_reasons"] == ["Tickets remain in todo"]
+    asked = [call.words[1:] for call in fake_processes.calls if fake_processes_module.is_queue_status(call)]
+    assert asked == [["queue", "status", "--worktree", str(worktree), "--integration-target", "main", "--json"]]
+    closed = run_helper(*command(worktree, "close"), "--json")
+    assert closed.returncode == 1 and json.loads(closed.stdout)["removed"] is False
 
 
-def test_close_refuses_invalid_completed_ticket(worktree: Path) -> None:
+def test_move_writes_evidence_and_checks_items(worktree: Path) -> None:
     initialize(worktree)
-    create(worktree)
-    held = move(worktree, "T-1", "held")
-    assert held.returncode == 0
-    held_path = worktree / ".se" / "work" / "held" / "T-1.md"
-    body = held_path.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
-    held_path.write_text(body + "\nEvidence: present.\n", encoding="utf-8", newline="\n")
-    assert move(worktree, "T-1", "done").returncode == 0
-    done_path = worktree / ".se" / "work" / "done" / "T-1.md"
-    done_path.write_text(
-        done_path.read_text(encoding="utf-8").replace("- [x]", "- [ ]"),
-        encoding="utf-8",
-    )
-
-    result = run_helper(*command(worktree, "close"), "--json")
-    assert result.returncode != 0
-    report = json.loads(result.stdout)
-    assert any("invalid completed ticket" in error.lower() for error in report["errors"])
-    assert report["complete"] is False
-    assert report["cleanup_eligible"] is False
+    run_helper(*command(worktree, "create"), "--id", "T-2", "--title", "Evidence",
+               "--acceptance", "first", "--acceptance", "second")
+    refused = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "3")
+    assert refused.returncode != 0 and "2 acceptance item(s)" in refused.stderr
+    partly = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "1",
+                        "--evidence", "`pytest` passed")
+    assert partly.returncode != 0 and "unchecked acceptance items: second" in partly.stderr
+    assert (worktree / ".se" / "work" / "todo" / "T-2.md").read_text(encoding="utf-8").count("- [ ]") == 2
+    moved = run_helper(*command(worktree, "move"), "--id", "T-2", "--to", "done", "--checked", "1",
+                       "--checked", "2", "--evidence", "`pytest` passed", "--evidence", "file.py:3 holds it")
+    assert moved.returncode == 0, moved.stderr
+    done = (worktree / ".se" / "work" / "done" / "T-2.md").read_text(encoding="utf-8")
+    assert "- [x] first\n- [x] second\n" in done
+    assert done.endswith("## Evidence\n\n- `pytest` passed\n- file.py:3 holds it\n")
+    assert not (worktree / ".se" / "work" / "todo" / "T-2.md").exists()
 
 
-def test_close_checks_git_cleanliness_primary_and_integration(worktree: Path) -> None:
-    coordinator, worker = git_worktree(worktree.parent / "git-case")
-    initialize(worker)
-    (worker / "unintegrated.txt").write_text("not yet integrated\n", encoding="utf-8", newline="\n")
-    assert git(worker, "add", "unintegrated.txt").returncode == 0
-    assert git(worker, "commit", "-m", "unintegrated worker change").returncode == 0
-
-    not_integrated = run_helper(
-        *command(worker, "close"), "--integration-target", "coordinator", "--json"
-    )
-    assert not_integrated.returncode != 0
-    assert "integrat" in not_integrated.stdout.lower()
-
-    (worker / "change.txt").write_text("worker change\n", encoding="utf-8", newline="\n")
-    assert git(worker, "add", "change.txt").returncode == 0
-    assert git(worker, "commit", "-m", "worker change").returncode == 0
-    (worker / "dirty.txt").write_text("uncommitted\n", encoding="utf-8", newline="\n")
-    dirty = run_helper(
-        *command(worker, "close"), "--integration-target", "coordinator", "--json"
-    )
-    assert dirty.returncode != 0
-    assert "dirty" in dirty.stdout.lower()
-    (worker / "dirty.txt").unlink()
-
-    assert git(coordinator, "merge", "--no-ff", "worker", "-m", "integrate worker").returncode == 0
-    note = worker / ".se" / "work" / "notes" / "reviewed.txt"
-    note.write_text("short local reminder", encoding="utf-8", newline="\n")
-    reviewed_note = run_helper(
-        *command(worker, "review-note"),
-        "--note", note.name,
-        "--disposition", "No follow-up required",
-    )
-    assert reviewed_note.returncode == 0, reviewed_note.stderr
-    clean = run_helper(
-        *command(worker, "close"), "--integration-target", "coordinator", "--json"
-    )
-    assert clean.returncode == 0, clean.stdout + clean.stderr
-    clean_report = json.loads(clean.stdout)
-    assert clean_report["cleanup_eligible"] is True
-    assert clean_report["note_counts"] == {"resolved": 1, "unresolved": 0}
-
-    primary = run_helper(
-        *command(coordinator, "close"), "--integration-target", "coordinator", "--json"
-    )
-    assert primary.returncode != 0
-    assert "primary" in primary.stdout.lower()
-
-
-def test_close_remove_requires_explicit_target_and_removes_normally(worktree: Path) -> None:
+def test_close_remove_requires_explicit_target_and_removes_normally(worktree: Path, fake_processes) -> None:
+    fake_processes.on(fake_processes_module.is_queue_status, fake_processes_module.queue_status(fake_processes_module.ELIGIBLE))
     coordinator, worker = git_worktree(worktree.parent / "remove-case")
     initialize(worker)
     (worker / "change.txt").write_text("integrated\n", encoding="utf-8", newline="\n")
@@ -1683,7 +1557,12 @@ def test_refs_request_posts_the_triples_runs_the_dry_run_and_escalates(refs_chec
     assert "##[group]" not in dry_run
     assert fake.labels == {"escalated"}
     assert line == ("escalated #5: apply the ref change (2 ref(s), dry run passed)? "
-                    "On yes: work_tickets.py refs apply 5")
+                    "On yes: work_tickets.py refs apply 5\n"
+                    "- (a) yes: SE runs the refs apply line in its own session\n"
+                    "- (b) no: the refs stay as they are\n"
+                    "Recommended: (a): the dry run passed\n"
+                    "The person decides; SE brings it to them.")
+    assert work_tickets.sibling("interfaces").read("escalation", line)["decides"] == "person"
     # Nothing moved: a dry run only shows the push.
     assert git(checkout, "ls-remote", "origin", "refs/heads/main").stdout.startswith(base)
 
