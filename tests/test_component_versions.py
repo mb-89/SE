@@ -316,6 +316,28 @@ def test_the_suite_gives_the_release_guard_the_work_branch_s_stated_kinds(
     assert versions.ENVIRONMENT not in work_tickets.os.environ
 
 
+def test_deliver_s_suite_gives_the_release_guard_the_stated_kinds_too(
+        main_checkout, monkeypatch):
+    """`deliver` runs the suite through its acceptance (run_suite), not the `suite` command: the
+    release guard refused a branch whose field report stated `se patch`."""
+    monkeypatch.setenv(versions.ENVIRONMENT, "")  # restored, unset, after the test
+    monkeypatch.delenv(versions.ENVIRONMENT)
+    git_ok("-C", str(main_checkout), "switch", "-q", "-c", "fix/kinds")
+    report = main_checkout / ".se" / "work" / "field-report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("**Component kinds:** se patch\n", encoding="utf-8", newline="\n")
+
+    class Stop(Exception):
+        pass
+
+    def stop(root):
+        raise Stop(work_tickets.os.environ.get(versions.ENVIRONMENT))
+
+    monkeypatch.setattr(work_tickets, "suite_budget", stop)
+    with pytest.raises(Stop, match="se=patch"):
+        work_tickets.run_suite(main_checkout)
+
+
 def test_field_report_check_appends_the_guard_s_environment_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(work_tickets, "check_field_report", lambda *arguments: None)  # passes
     body = tmp_path / "body.md"

@@ -8425,6 +8425,7 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     push reads it before the integration branch is pushed. First refuses a checkout that still
     holds a moved folder's ignored output (refuse_leftover_folders)."""
     refuse_leftover_folders(root)
+    stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     if budget.setup:
