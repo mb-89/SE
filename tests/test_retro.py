@@ -759,8 +759,40 @@ def test_collect_reads_metrics_back_from_the_landings_and_counts_a_run_once(
     assert found.runs == [finished_a, landed_b, local_only]
     assert found.data()["metrics"] == {"landings": 2, "local": 2, "runs": 3}
     text = retro.draft(found)
-    assert f"3 runs: 2 from the landing pull requests, 2 from {local}, each run once." in text
+    assert "3 runs: 2 from the landing pull requests, 2 from $SE_METRICS, each run once." in text
     assert "work_tickets.py integrate: 2 runs, 145.0 s wall, 6 GitHub calls" in text
+
+
+def test_no_absolute_local_path_or_address_appears_in_a_collected_draft(checkout, tmp_path,
+                                                                        monkeypatch):
+    """retro #1810 finding 19: collect wrote the machine's metrics path into the draft; field
+    reports quote the paths and addresses of the machines they ran on. The draft names the
+    metrics file as `~/.se/metrics.jsonl` and shows every home folder as `~`."""
+    monkeypatch.delenv("SE_METRICS", raising=False)
+    home = str(Path.home())
+    other = "/".join(("", "Users", "alice", "x"))  # built here, as the public check refuses it
+    address = "@".join(("alice", "corp-mail.net"))
+    quoted = (f"Ran `{home}/SE/scripts/x.py`, then `/home/user/SE` and `{other}`; "
+              f"mailed {address}.")
+    given = answers(checkout)
+    given["pulls.json"][1]["body"] = report(answered(goes_badly=quoted, wished_tool=WISHED),
+                                            "None").replace(issue_url(0), issue_url(11))
+    window = collected(checkout, given)
+    monkeypatch.setattr(retro, "collect", lambda *arguments: window)
+    monkeypatch.setattr(retro, "breaking_releases", lambda root: None)
+    monkeypatch.setattr(retro.work_tickets, "resolve_repo", lambda root, repo: REPO)
+    monkeypatch.setattr(retro.work_tickets, "hand_off", lambda: True)
+    for flag in ([], ["--json"]):
+        out = tmp_path / f"draft{len(flag)}.md"
+        args = retro.make_parser().parse_args(["collect", "30", "--out", str(out), *flag])
+        args.worktree = str(checkout)
+        assert retro.run_collect(args) == 0
+        text = out.read_text(encoding="utf-8")
+        for local in (home, "/home/", "/Users/", "/root/", "alice@"):
+            assert local not in text, (flag, local)
+        assert "Ran `~/SE/scripts/x.py`, then `~/SE` and `~/x`" in text.replace("\\", "")
+    assert "from ~/.se/metrics.jsonl, each run once." in (tmp_path / "draft0.md").read_text(
+        encoding="utf-8")
 
 
 def test_a_block_that_is_not_json_is_refused():
@@ -1642,22 +1674,24 @@ def test_private_drafts_are_refused_before_writing_or_posting(
     text = judged_draft(checkout).replace("## 1. Collect", f"{private}\n\n## 1. Collect")
     path = tmp_path / "draft.md"
     if command == "collect":
+        # Collect masks what the public check refuses (`masked`): the draft is written without it.
         found = collected(checkout)
         monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
         monkeypatch.setattr(retro, "collect", lambda *args, **kwargs: found)
         monkeypatch.setattr(retro, "draft", lambda _: text)
-        options = ["--out", str(path)]
-    else:
-        path.write_text(text, encoding="utf-8")
-        options = ["--draft", str(path)]
+        assert retro.main([command, "30", "--out", str(path), "--repo", REPO,
+                           "--worktree", str(checkout)]) == 0
+        assert private not in path.read_text(encoding="utf-8")
+        assert "~\\private\\notes.txt" in path.read_text(encoding="utf-8")
+        return
+    path.write_text(text, encoding="utf-8")
+    options = ["--draft", str(path)]
     assert retro.main([command, "30", *options, "--repo", REPO,
                        "--worktree", str(checkout)]) == 1
     output = capsys.readouterr()
     assert "private material" in output.err
     assert private not in output.out + output.err
     assert not blessing.calls
-    if command == "collect":
-        assert not path.exists()
 
 
 def test_record_outcome_closes_only_after_last_finding(monkeypatch, capsys):

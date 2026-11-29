@@ -56,6 +56,10 @@ or OPEN). It ends in a JSON block under BLOCK_MARKER (JSON is YAML too), which `
 `went_well`; a class has CLASS_FIELDS, one cause and one fix, its home and the kind of home, the
 first of HOMES that holds.
 
+The draft names no path or address of a machine: the metrics file as `~/.se/metrics.jsonl` (or
+`$SE_METRICS`), every home folder a field report quotes as `~`, and each other term of the public
+check's lists as `<label>` (`masked`).
+
 Off by default, three additions leave that draft as it is without them:
 
 - `--signals FILE...` runs the pure functions of the transcript reader (transcript_signals.py, its
@@ -2121,7 +2125,7 @@ def collect_lines(found: Collected) -> list[str]:
         lines += [f"  - {item['item']} unknown: {item['what']}" for item in check.unknown]
     lines += ["", "### Metrics", "",
               f"{len(found.runs)} runs: {found.run_sources.get('landings', 0)} from the landing "
-              f"pull requests, {found.run_sources.get('local', 0)} from {metrics.path()}, each run "
+              f"pull requests, {found.run_sources.get('local', 0)} from {metrics.shown_path()}, each run "
               "once.", "", "```text", metrics.report(found.runs), "```"]
     lines += breaking_lines(found.breaking)
     lines += ["", "### Ad hoc components to promote", ""]
@@ -2862,6 +2866,32 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
     print(plan.then)
 
 
+PROFILE_PATH = "user-profile-path"  # the public list's label of a user's home folder
+
+
+def masked(root: Path, text: str) -> str:
+    """`text` as a draft may show it: the home folder and every user's home folder as `~`, and
+    each term of the public check's
+    lists (the public list, and the local list of `root` where it holds one) as `<label>`
+    (public_check.py `redact`). A field report quotes the paths and addresses of the machine it ran
+    on; the draft repeats none of them."""
+    home = str(Path.home())
+    if home.strip("/\\"):
+        text = re.sub(rf"{re.escape(home)}(?![\w.-])", "~", text)
+        text = re.sub(rf"{re.escape(json.dumps(home)[1:-1])}(?![\w.-])", "~", text)
+    check = sibling("public_check")
+    for pattern in check.GENERIC_PATTERNS:  # a generic one too, such as /home/user: still local
+        if pattern.label == PROFILE_PATH:
+            text = pattern.regex.sub("~", text)
+    try:
+        local = check.load_local(root)
+    except check.SetupError as error:
+        raise QueueError(f"retro.py: {error}") from error
+    patterns = [pattern for pattern in check.GENERIC_PATTERNS
+                if local is None or pattern.label not in local.off]
+    return check.redact(text, patterns + list(local.terms if local is not None else []))
+
+
 def public_draft(root: Path, text: str) -> None:
     found = templates().private_findings(retro_template(), "", text, root)
     if found:
@@ -3182,6 +3212,7 @@ def run_collect(args: argparse.Namespace) -> int:
     found.breaking = breaking_releases(root)
     output = (json.dumps({**found.data(), **found.extras()}, indent=2, ensure_ascii=False) + "\n"
               if args.json else draft(found))
+    output = masked(root, output)
     public_draft(root, output)
     out = args.out
     if out is None and not args.json:
