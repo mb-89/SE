@@ -116,3 +116,17 @@ def test_the_commit_hook_refuses_a_failing_check_by_name_and_lets_a_passing_one_
     passed = git_door.run("commit", "-q", "-m", "Add good work", root=root)
     assert passed.returncode == 0, passed.stdout + passed.stderr
     assert git(root, "log", "-1", "--format=%s") == "Add good work"
+
+
+@pytest.mark.parametrize("lock", ["se.lock", "uv.lock", "sub/app/uv.lock"])
+def test_a_commit_that_adds_a_dependency_lock_file_is_refused_naming_it(lock, tmp_path, fake_git_door, capsys):
+    root = repository(tmp_path, '[project]\nversion = "1.0.0"\n')
+    (root / lock).parent.mkdir(parents=True, exist_ok=True)
+    (root / lock).write_text("version = 1\n", encoding="utf-8")
+    git(root, "add", "-A", "-f")
+    assert commit_checks.run(root) == 1
+    err = capsys.readouterr().err
+    assert f"commit check lock-files: {lock}: a dependency lock file is an ignored local cache" in err
+    assert f"`git rm --cached {lock}`" in err
+    git(root, "rm", "--cached", lock)
+    assert commit_checks.run(root) == 0

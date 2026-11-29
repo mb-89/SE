@@ -10,6 +10,8 @@ each named with its check.
 
 - binary: no tracked binary file (a NUL byte in its first BINARY_PEEK bytes, git's own test) outside
   BINARY_ALLOWED;
+- lock-files: no tracked dependency lock file (`commit_checks.LOCK_FILES`, at any depth), the rule
+  the commit hook holds every repository to (docs/modules.md "The lock");
 - large: no tracked file over MAX_BYTES outside LARGE_ALLOWED and LARGE_REPORTS;
 - marker: no marker of unfinished work in `scripts/` or `tests/` that names no issue;
 - git-door: git runs only through its door (rule book des-004): `scripts/git_door.py` runs every git
@@ -104,6 +106,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+import commit_checks
 import door_report
 import enums
 import generated
@@ -262,6 +265,12 @@ def binary_findings(repo: Path, allowed: dict[str, str]) -> list[str]:
         f"{p}: allowed as binary but no tracked binary file; remove the entry"
         for p in sorted(set(allowed) - binaries)
     ]
+
+
+def lock_findings(repo: Path) -> list[str]:
+    """The tracked dependency lock files, as the commit hook refuses them (`commit_checks`)."""
+    locks = commit_checks.lock_files(tracked(repo))
+    return [commit_checks.lock_refusal(locks)] if locks else []
 
 
 def large_findings(repo: Path, allowed: dict[str, str], limit: int = MAX_BYTES,
@@ -856,6 +865,7 @@ def neutral_home_findings(root: Path) -> list[str]:
 # them is read from (rule book tst-005). Each looks its function and allow list up when it runs.
 CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "binary": lambda root: binary_findings(root, BINARY_ALLOWED),
+    "lock-files": lambda root: lock_findings(root),
     "large": lambda root: large_findings(root, LARGE_ALLOWED, MAX_BYTES),
     "marker": lambda root: marker_findings(root),
     "git-door": lambda root: git_door_findings(root, GIT_ALLOWED),

@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import commit_checks
 import git_door
 import fake_git
 import hygiene
@@ -51,6 +52,13 @@ def test_a_tracked_binary_file_fails_and_a_stale_entry_too(tmp_path: Path, fake_
         "tool: a tracked binary file; git rm --cached it and ignore it, or allow it with a reason",
         "gone.bin: allowed as binary but no tracked binary file; remove the entry",
     ]
+
+
+def test_a_tracked_dependency_lock_file_fails_naming_its_remedy(tmp_path: Path, fake_git_door) -> None:
+    repo = fixture_repo(tmp_path, {"se.lock": b"x\n", "app/uv.lock": b"x\n", "go.sum": b"x\n"})
+
+    assert hygiene.lock_findings(repo) == [commit_checks.lock_refusal(["app/uv.lock", "se.lock"])]
+    assert "`git rm --cached se.lock`" in hygiene.lock_findings(repo)[0]
 
 
 def test_a_tracked_file_over_the_bound_fails_and_a_stale_entry_too(tmp_path: Path, fake_git_door) -> None:

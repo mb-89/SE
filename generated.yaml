@@ -40,11 +40,6 @@ generators:
       - docs/api-surface.toml
     check: ["uv", "run", "python", "scripts/api_surface.py", "check"]
     regenerate: ["uv", "run", "python", "scripts/api_surface.py", "write"]
-  - generator: se_modules.py sync
-    source: se.toml
-    outputs:
-      - se.lock
-    held_by: .github/workflows/check.yml
   - generator: se_guidance.py pin
     source: guidance/ and templates/
     outputs:
