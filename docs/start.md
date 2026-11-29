@@ -190,6 +190,29 @@ no Go components. The plugin's hooks start the binary and post every session eve
 | `kern hook` alone, no core running; the core running | 6.0 to 6.6 ms; 7.0 to 7.8 ms |
 | for comparison, a Python start that does nothing: `python3 -c pass`; `uv run --no-project python -c pass` | 13 to 19 ms; 39 to 72 ms |
 
+### Clear and compact
+
+A clear or a compaction reloads SE's mechanical parts and guidance, so the session runs the SE
+installed now, as after an update ([The update](boot.md#the-update)); the greeting then comes again.
+
+- **Hooked on both hosts**: Claude Code fires `SessionStart` with the source `clear` or `compact`;
+  Copilot names no such source, so its hooks also register `PreCompact`, which runs the same start
+  as a compaction's (`scripts/se_plugin.py` `COPILOT_HOOKS`). Copilot's once-per-session claim is
+  per kind of start, so a clear or a compaction is not taken for the session's own start again.
+- **A compaction** skips the steps that already ran: the refresh, the components, the commit
+  identity, the hooks and the file gate. A clear runs every step, as a new start.
+- **The binary**: where the binary the last start named for the checkout (`kern.path`) is another
+  than this start's, as after an update moved its pin, its core is stopped and the new binary's
+  core starts, so no hook or MCP call reaches the old one; one line says so.
+  - The MCP door is the host's process: its calls reach the restarted core, and its tool list is
+    its own binary's until the host starts it again.
+- **The guidance**: each start records the SE it ran on for its session in
+  `~/.se/.runtime/sessions/<session id>`. Where a later start of that session runs on another SE,
+  a line asks the session to reread its agent file and every skill and guidance note it loaded.
+- **The greeting** is written again from the SE on disk, its versions the new ones. An installed
+  Claude Code plugin is the exception: its hooks run from the folder Claude Code loaded, so it
+  needs a restart of Claude Code, which the greeting's stale-plugin line names.
+
 ### Commands as components
 
 SE's script commands attach to kern as Python components ([docs/go-core.md

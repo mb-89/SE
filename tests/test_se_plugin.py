@@ -232,12 +232,13 @@ def copilot_hooks(checkout: Path) -> dict:
     return data["hooks"]
 
 
-# How each Copilot hook ends: SessionStart and PreToolUse fail open whatever their exit (a deny is the
+# How each Copilot hook ends: SessionStart, PreCompact (the reload at a compaction, docs/start.md
+# "Clear and compact") and PreToolUse fail open whatever their exit (a deny is the
 # hook's JSON answer); Stop passes Copilot's warning exit code 2 through, its advice under Copilot
 # (docs/copilot.md "What a session costs"), and fails open on every other.
-COMMANDS = {"SessionStart": "scripts/bootstrap.sh --hook", "Stop": "scripts/se_hook.sh Stop",
+COMMANDS = {"SessionStart": "scripts/bootstrap.sh --hook", "PreCompact": "scripts/bootstrap.sh --hook", "Stop": "scripts/se_hook.sh Stop",
             "PreToolUse": "scripts/se_hook.sh PreToolUse"}
-WARNS = {"SessionStart": (" || true", ""), "PreToolUse": (" || true", ""),
+WARNS = {"SessionStart": (" || true", ""), "PreCompact": (" || true", ""), "PreToolUse": (" || true", ""),
          "Stop": (" || [ $? -ne 2 ] || exit 2", "; if ($LASTEXITCODE -eq 2) { exit 2 }")}
 
 

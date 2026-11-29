@@ -74,14 +74,27 @@ se_payload "$payload"
 payload="$se_payload_text"
 se_project "$payload"
 project="$se_project"
-# Once per session under Copilot, which runs every hook source it finds together (a project's and a
-# plugin's): a second start of the same session within a minute ends here, quietly. Claude Code
-# starts a session again after every compaction (the payload's source "compact"); that start is not
-# ended here, as the session keeps <se> and its greeting only from a start's context, but it skips
-# the steps that already ran (see compact below).
+# What kind of start this is: "compact" after a compaction (Claude Code's SessionStart source
+# "compact", or Copilot's PreCompact event), "clear" after a clear (the source "clear"), else
+# "start" (startup, resume, or none).
+start_kind=start
+if $hook; then
+  if [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"compact\" ]] ||
+    [[ $payload =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"PreCompact\" ]]; then
+    start_kind=compact
+  elif [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"clear\" ]]; then
+    start_kind=clear
+  fi
+fi
+# Once per session and kind of start under Copilot, which runs every hook source it finds together
+# (a project's and a plugin's): a second start of the same session and kind within a minute ends
+# here, quietly; a clear or a compaction of that session is a start of its own. Claude Code starts
+# a session again after every clear and compaction; that start is not ended here, as the session
+# keeps <se> and its greeting only from a start's context, and it reloads SE (session_reload,
+# kern_reload), but a compaction skips the steps that already ran (see compact below).
 if $hook && [ "$se_payload_host" = copilot ] &&
   [[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"/\\]+)\" ]]; then
-  claim="$project/.se/.runtime/start-${BASH_REMATCH[1]}.claim"
+  claim="$project/.se/.runtime/start-${BASH_REMATCH[1]}-$start_kind.claim"
   mkdir -p "$project/.se/.runtime" 2>/dev/null
   if [ -e "$claim" ] && [ -n "$(find "$claim" -mmin -1 2>/dev/null)" ]; then
     exit 0
@@ -89,11 +102,11 @@ if $hook && [ "$se_payload_host" = copilot ] &&
   rm -f "$claim"
   (set -C && : >"$claim") 2>/dev/null || exit 0
 fi
-# A start after a compaction (Claude Code's payload source "compact") runs no release refresh, module
-# sync, commit identity or hooks again: they ran at the session's own start. Every other source
-# (startup, resume, clear, or none) runs every step.
+# A start after a compaction runs no release refresh, module sync, commit identity or hooks again:
+# they ran at the session's own start. Every other kind (startup, resume, clear, or none) runs every
+# step.
 compact=false
-if $hook && [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"compact\" ]]; then compact=true; fi
+[ "$start_kind" = compact ] && compact=true
 uv_url="https://astral.sh/uv/install.sh"
 uv_ps_url="https://astral.sh/uv/install.ps1"
 python_version="3.11"
@@ -102,7 +115,28 @@ say() { notes+=("se bootstrap: $*"); }
 # The end: in --hook mode SE's greeting carrying the notes, where the se binary is in place to run
 # it (R4 of the start: the greeting appears even when a step failed); otherwise the notes as plain
 # lines.
+# The session's reload (docs/start.md "Clear and compact"): each hook start records the SE it ran on
+# for its session in ~/.se/.runtime/sessions/<session id>; where a later start of the same session
+# (a clear, a compaction, a resume) runs on another SE, its note asks the session to reread what it
+# loaded, as those files changed under it.
+session_reload() {
+  [[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"/\\]+)\" ]] || return 0
+  local record="$HOME/.se/.runtime/sessions/${BASH_REMATCH[1]}" now="" before="" line
+  if [ -f "$se_root/.claude-plugin/plugin.json" ]; then
+    while IFS= read -r line; do
+      if [[ $line =~ \"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then now="${BASH_REMATCH[1]}"; break; fi
+    done <"$se_root/.claude-plugin/plugin.json"
+  fi
+  now="SE ${now:-of no version} at $se_root"
+  [ -f "$record" ] && IFS= read -r before <"$record"
+  if [ -n "$before" ] && [ "$before" != "$now" ]; then
+    notes+=("SE reloaded: this session ran $before and now runs $now; reread the agent file the hand-over names and every skill and guidance note loaded before this start, as their files changed")
+  fi
+  mkdir -p "${record%/*}" 2>/dev/null && printf '%s\n' "$now" >"$record" 2>/dev/null
+  return 0
+}
 finish() {
+  $hook && session_reload
   if $hook; then
     [ -n "${bin:-}" ] || { command -v uv >/dev/null 2>&1 && kern_locate; } || bin=""
   fi
@@ -276,6 +310,16 @@ kern_place() {
     notes+=("SE: placing kern for $se_root failed, so this start goes on without it: ${out##*$'\n'}")
   fi
 }
+# The core's reload: where the binary the last start named for this checkout (kern.path) is another
+# than this start's, as after an update moved its pin, that core is stopped, so the start runs the
+# new binary's core and no hook or MCP call is answered by the old one.
+kern_reload() { # <the binary the last start named>
+  [ -n "$1" ] && [ "${1%$'\r'}" != "$bin" ] && [ -x "${1%$'\r'}" ] || return 0
+  if "${1%$'\r'}" stop --root "$kern_root" >/dev/null 2>&1; then
+    notes+=("SE reloaded: the core of ${1##*/} stopped, and ${bin##*/} starts in its place")
+  fi
+  return 0
+}
 kern_step() {
   local start doing
   # kern is one of SE's required components (docs/boot.md "Required components"): it starts at every
@@ -291,12 +335,15 @@ kern_step() {
     return 0
   fi
   mkdir -p "$kern_root/.se/.runtime" 2>/dev/null
+  local before=""
+  [ -f "$kern_root/.se/.runtime/kern.path" ] && IFS= read -r before <"$kern_root/.se/.runtime/kern.path"
   # Where every later hook finds the binary (scripts/se_hook.sh), once it is in place; the
   # session's shells find it as `se` (kern_link).
   printf '%s\n' "$bin" >"$kern_root/.se/.runtime/kern.path"
   [ -n "${CLAUDE_ENV_FILE:-}" ] && printf 'export PATH="%s:$PATH"\n' "$HOME/.se/bin" >>"$CLAUDE_ENV_FILE"
   start="$kern_root/.se/.runtime/kern-session-start.json"
   printf '%s' "$payload" >"$start"
+  kern_reload "$before"
   if [ -x "$bin" ]; then
     kern_run "$bin" "$start" ||
       kern_args+=(--kern-failed "$name start: $(tail -n 1 "$kern_root/.se/.runtime/kern-start.err" 2>/dev/null)")

@@ -103,6 +103,10 @@ COPILOT_HOOKS = {
     # The greeting and kern's start, once per session; a first start installing uv and Python may
     # take longer, and the core starts detached.
     "SessionStart": ("scripts/bootstrap.sh --hook", 120),
+    # The reload at a compaction (docs/start.md "Clear and compact"): Copilot names no start source
+    # "compact" as Claude Code's SessionStart does, so its PreCompact runs the same start, which
+    # takes it as a compaction's.
+    "PreCompact": ("scripts/bootstrap.sh --hook", 120),
     # The delivery check (docs/fleet.md "Stop hook"): kern's answer within 10 s, else stop-check reading gh.
     # It also fires for the se agent; stop-check lets any checkout without a work issue end.
     "Stop": ("scripts/se_hook.sh Stop", 60),

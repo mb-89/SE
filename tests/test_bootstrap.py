@@ -596,6 +596,69 @@ def test_a_start_after_a_compaction_skips_the_refresh_modules_identity_and_hooks
     assert greeting_call(home)
 
 
+# The reload at a clear or a compaction (docs/start.md "Clear and compact"): SE's version from its
+# manifest, as session_reload reads it.
+SE_VERSION = __import__("json").loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+
+@HOOK_STEPS
+@pytest.mark.parametrize("source", ("compact", "clear"))
+def test_a_clear_or_compaction_after_an_update_reloads_the_core_and_the_guidance_and_greets_again(machine, source):
+    """After an update moved the binary's pin and SE under a running session, its next clear or
+    compaction stops the old binary's core, starts the new one, asks the session to reread what it
+    loaded, and the greeting runs again on the moved SE."""
+    home, project, base = machine
+    path = fake_bin(base)
+    uv_in_place(home)
+    old = home / ".se" / "bin" / f"{NAME}-0.0.1{'.exe' if WINDOWS else ''}"
+    old.write_text(FAKE_KERN, encoding="utf-8", newline="\n")
+    old.chmod(0o755)
+    (project / ".se" / ".runtime").mkdir(parents=True)
+    (project / ".se" / ".runtime" / "kern.path").write_text(f"{sh(old)}\n", encoding="utf-8", newline="\n")
+    record = home / ".se" / ".runtime" / "sessions" / "s1"
+    record.parent.mkdir(parents=True)
+    record.write_text("SE 0.0.1 at /old/se\n", encoding="utf-8", newline="\n")
+    result = run(home, path, project, "--hook", stdin=START.replace("}", f',"source":"{source}"}}'))
+    assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
+    kern = [line for line in calls(home) if line.startswith("kern ")]
+    assert kern[:2] == [f"kern stop --root {sh(project)}", f"kern start --root {sh(project)} --home {SE_ROOT}"]
+    greeting = greeting_call(home)
+    assert f"--note SE reloaded: the core of {old.name} stopped, and {kern_bin(home).name} starts in its place" in greeting
+    assert (f"--note SE reloaded: this session ran SE 0.0.1 at /old/se and now runs SE {SE_VERSION} at {SE_ROOT}; "
+            "reread the agent file the hand-over names") in greeting
+    assert greeting.endswith(f"--kern-bin {sh(kern_bin(home))}")
+    assert record.read_text(encoding="utf-8") == f"SE {SE_VERSION} at {SE_ROOT}\n"
+    assert (project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8") == f"{sh(kern_bin(home))}\n"
+
+
+@HOOK_STEPS
+def test_a_start_on_the_same_se_and_binary_reloads_nothing(machine):
+    home, project, base = machine
+    path = fake_bin(base)
+    uv_in_place(home)
+    for _ in range(2):
+        assert run(home, path, project, "--hook", stdin=START.replace("}", ',"source":"compact"}')).returncode == 0
+    assert not any(line.startswith("kern stop") for line in calls(home))
+    assert not any("SE reloaded" in line for line in calls(home))
+
+
+@COPILOT
+def test_copilots_pre_compact_is_a_compactions_start_of_its_own_past_the_sessions_claim(machine):
+    """Copilot names no start source "compact": its PreCompact runs the start, which takes it as a
+    compaction's, once, beside the session's own start."""
+    home, project, base = machine
+    path = fake_bin(base)
+    uv_in_place(home)
+    assert copilot_start(home, path, base, PASCAL_START % sh(project)).stdout == '{"greeting": 1}\n'
+    before = start_steps(home)
+    (home / "calls").unlink()
+    (home / "refreshes").unlink()
+    compact = (PASCAL_START % sh(project)).replace("SessionStart", "PreCompact")
+    first, second = (copilot_start(home, path, base, compact) for _ in range(2))
+    assert first.stdout == '{"greeting": 1}\n' and (second.returncode, second.stdout) == (0, ""), first.stderr
+    assert before["modules"] and start_steps(home) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), False)
+
+
 # The components at start (se_start.py start-components, docs/components.md "Required and optional
 # at start"): a required one missing stops the start, its message shown as it is.
 STOP = ("SE cannot start: the required component obs is missing (project -> obs).\n"
