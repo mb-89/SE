@@ -238,6 +238,13 @@ None
 
 None.
 
+## Learnings
+
+| Kind | What | Where |
+|---|---|---|
+| learning | A generated page is rebuilt with its source, in the same commit. | `guidance/generated.md` |
+| small fix | A stale link to the old settings page. | `docs/settings.md` |
+
 ## Tickets for other repositories
 
 None
@@ -5950,8 +5957,8 @@ def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push
 
     def suite(root, **_):
         checked.append(git_run(root, "rev-parse", "HEAD", check=True).stdout.strip())
-        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run python "
-                                      "scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
+        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run "
+                                      "python scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
 
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     before = origin_main(main_checkout)
@@ -6536,6 +6543,46 @@ def test_a_failing_suite_beside_refuses_with_its_output_after_a_passing_suite(
     assert "Complete suite passed (3 passed), but kern failed (2.0 s) running " in error
     assert "in kern ([tests.beside.kern] in se.toml); fix the failing tests:" in error
     assert "ok in kern" in error and "--- FAIL: TestTally" in error
+
+
+PENDING_REPORTER = (
+    "import json, os, pathlib\n"
+    "print('base', os.environ['KERN_EXPECT_BASE'])\n"
+    "if pathlib.Path('unmet').exists():\n"
+    "    for _ in range(2):  # the claimer's test and the reader's check report it alike\n"
+    "        with open(os.environ['KERN_PENDING'], 'a', encoding='utf-8') as report:\n"
+    "            report.write(json.dumps({'claimer': 'counter', 'name': 'numbers', 'n': 1,\n"
+    "                'file': str(pathlib.Path('tally.expect.toml').resolve()),\n"
+    "                'line': 'expect 6 (port numbers) waits on counter'}) + '\\n')\n"
+    "        with open(os.environ['KERN_PENDING'], 'a', encoding='utf-8') as report:\n"
+    "            report.write(json.dumps({'claimer': 'counter', 'name': 'own', 'n': 1,\n"
+    "                'file': '/elsewhere/a-test-s-own.expect.toml', 'line': 'not ours'}) + '\\n')\n"
+)
+
+
+def test_the_suite_refuses_a_pending_expectation_naming_its_claimer_and_passes_once_met(
+        worktree, monkeypatch, capsys):
+    """Requirement 4 of the expectations work (work model "Expectations between modules"): the
+    suite every landing runs reads the expectations against the integration branch and refuses one
+    its claimer does not meet yet, naming the claimer and the expectation; once met, it passes."""
+    beside_suite(worktree, monkeypatch, [5.0, 2.0])
+    before = os.environ.get(work_tickets.PENDING_VARIABLE)  # set where an outer suite runs this one
+    (worktree / "kern" / "kern.py").write_text(PENDING_REPORTER, encoding="utf-8")
+    (worktree / "kern" / "unmet").write_text("", encoding="utf-8")
+
+    assert run(worktree, "suite") == 1
+    error = capsys.readouterr().err
+    assert ("pending expectation: counter must meet kern/tally.expect.toml's expectation 1, name "
+            "'numbers': expect 6 (port numbers) waits on counter") in error
+    assert error.count("must meet") == 1 and "not ours" not in error
+    assert "Not delivered with a drafted ticket for the claimer's module" in error
+    assert os.environ.get(work_tickets.PENDING_VARIABLE) == before
+
+    (worktree / "kern" / "unmet").unlink()
+    readings = iter([0.0, 5.0, 100.0, 102.0])
+    monkeypatch.setattr(work_tickets, "clock", lambda: next(readings))
+    assert run(worktree, "suite") == 0
+    assert "pending expectation" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("reference", [False, True])

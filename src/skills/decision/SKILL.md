@@ -163,6 +163,17 @@ they settled.
 If no class exists, because the case is truly one of a kind, say so in `## Current situation`
 and decide the instance.
 
+## Interfaces
+
+A design that splits work between modules decides their interfaces before any work starts: for
+each module, the names it reads from another module and what it expects of each.
+
+The design package holds them in each work issue's `## Interfaces` (the work template's
+`interfaces`), the providing module's issue filed first and the reader's blocked by it through
+GitHub's native link (`file --blocked-by`, `block`).
+A need found later is a planning miss, decided by the owner of the provider's design, never by
+the reader ([Expectations between modules](../work-model/references/scheduling.md#expectations-between-modules)).
+
 ## Tasks for the person
 
 An open point that is not a choice, something only the person can do (grant access, change a
@@ -186,7 +197,7 @@ page with a table of answers, which makes the person answer everything at once. 
 make sense only together, such as an option and the setting it needs, stay one note.
 
 1. Write the decision notes and their manifest into a scratch directory `<notes>`, then run
-   `uv run python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
+   `uv run --no-project python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
    - `<host>` selects the deck adapter: `claude-app`, `claude-code` or `copilot`
      (`local` for any other).
    - Its chapters and their versions are in `<deck>.document.json` beside it, the obs Document it
@@ -211,7 +222,7 @@ make sense only together, such as an option and the setting it needs, stay one n
        No server or listening process is needed.
      - If the person provides a saved `answers.json`, read that file on your next turn. Do not
        claim a local Send submits or saves answers unless that mechanism has been verified.
-3. Run `uv run python <se>/scripts/deck.py answers <answers.json>` and act on what it prints; add
+3. Run `uv run --no-project python <se>/scripts/deck.py answers <answers.json>` and act on what it prints; add
    `--record <notes> --destination <record>.html` for [the record](#the-record).
    - Any verdict may carry a comment, Bless included: act on the comment too.
    - A decision that reads `comment` has the person's comment and no verdict: it is still open, so

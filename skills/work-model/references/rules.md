@@ -5,7 +5,7 @@ Reader: whoever designs, reviews or judges a change to se or a project that uses
 place that cites a rule.
 
 Every rule lives here once, cited by its id. Other places name the id and link here; they never
-restate the rule. `uv run python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
+restate the rule. `uv run --no-project python <se>/scripts/rule_book.py` checks the book, and the suite runs it.
 
 ## Ids
 
@@ -621,6 +621,29 @@ goes into version control or a check, except the record of the last suite run.
     other reads; a test writes into its own temporary folder.
 - **Related:** tst-002, tst-004
 
+### tst-007 No grandfathering
+
+A new rule fires from the day it lands: as a warning while one agent fixes every existing
+violation, then as an error, with no baseline, no allow list of old cases and no shrink-only
+ratchet.
+
+- **Why:** a baseline keeps the old cases forever and teaches that a rule binds only new code;
+  a warning that ends in an error fixes the class, and once none is left there is nothing to
+  keep.
+- **Without it:** every rule carries a list of the cases it does not apply to, and a warning
+  level stays after its last case, so the next violation lands as a warning too.
+- **Prevents:** old violations kept by a baseline; a check left at its warning level after its
+  cases are fixed.
+- **Implementations:**
+  - se: [`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py) refuses a check of its own
+    left at "warn" with no finding, and a fact left at "warn" with no second computation, naming
+    the step to "error" (`warn_left_behind`).
+  - se: `<se>/scripts/door_report.py` refuses a door's `baseline` key and a door at warn with no
+    reach left; `<se>/scripts/rule_of_five.py` refuses a warn level with no crowded surface left.
+  - se: the spawn guard, `<se>/scripts/spawn_guard.py`, fails a complete run at warn with no
+    refused start left.
+- **Related:** tst-004, gen-003
+
 ## doc: documentation and surfaces
 
 ### doc-001 Talk only about what you own
@@ -931,6 +954,48 @@ worker.
   - se: the integrator resolves any other small conflict by hand, by judgment
     ([the integrator's procedure](../../../agents/integrator.md)).
 - **Related:** wrk-005, gen-002
+
+### wrk-012 Fix small things where you find them
+
+Any role that finds a small, obvious, uncontroversial fix (a doc or guidance line, a link, a
+config key, a typo, a stale generated file) makes it on the branch it is already working on and
+names it in its report, filing no issue and escalating nothing for it.
+
+- **Why:** a small fix costs a whole issue, a worker and a landing when it travels the normal way,
+  and waits days; made where it is found, it costs minutes.
+- **Without it:** obvious fixes pile up as issues and escalations, and stale lines stay until a
+  worker is started for each.
+- **Prevents:** an issue and a worker spent on a one-line fix; a known stale line left standing.
+- **Implementations:**
+  - se: the worker's box allows it and its field report's Learnings names it
+    ([worker](../../../agents/worker.md)); the integrator's landing carries one
+    ([integrator](../../../agents/integrator.md)); SE sends an uncontroversial process improvement
+    as an addition to a running worker's work issue, and a controversial one to the person's
+    decision deck ([SE](../../../agents/se.md)). By judgment.
+  - A large, risky or decision-bearing fix, or one in another repository, goes the normal way. A
+    small fix needs no issue at all, which [wrk-007](#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)
+    leaves untouched: a finding that is work still goes to SE.
+- **Related:** wrk-007, wrk-013, dec-011
+
+### wrk-013 Every mistake becomes a learning
+
+Before a role ends its run, everything that went wrong in it that teaches something becomes a
+learning in the repository it works in: a rule or a guidance note of at most three sentences,
+right against wrong.
+
+- **Why:** a mistake reported and left for a retro repeats in the runs that start before the
+  retro; turned into a learning while the run knows it, it is gone from the next.
+- **Without it:** one run needs three deliveries for what an earlier run's learning would have
+  prevented.
+- **Prevents:** the same mistake in consecutive runs; a lesson that lives only in a field report.
+- **Implementations:**
+  - se: the worker's step "Learn from the run" before delivery, and the field report's
+    Learnings section ([worker](../../../agents/worker.md),
+    [the pull request template](../../../.github/pull_request_template.md)); the integrator and
+    SE do the same for their side ([integrator](../../../agents/integrator.md),
+    [SE](../../../agents/se.md)). A learning for another repository goes under "Tickets for other
+    repositories". By judgment.
+- **Related:** wrk-010, wrk-012, gen-004
 
 ## dec: decisions
 

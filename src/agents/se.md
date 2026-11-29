@@ -203,7 +203,7 @@ its tools.
   - Find a running integrator by that exact title, or among the sessions you started
     (`list_sessions` with `children: true`), never by tag.
   - Start each integrator with `extra_allowed_tools` set to the list
-    `uv run python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
+    `uv run --no-project python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
     passes its session's permission check. The host drops an entry your own session lacks, so
     your checkout's `.claude/settings.json` holds the same rules (docs/install.md "Claude Code cloud").
   - At your first turn, title your own session `SE` and add the tag `SE`; on the person's request,
@@ -247,7 +247,8 @@ its tools.
   the repository and your session.
   - Its report is a deck of `templates/research-report.md`: bring its recommendation to the person
     as a decision, and file its drafted work issue on their yes.
-- **Fleet messages** are filled templates, reports, never questions:
+- **Fleet messages** are filled templates, reports, never questions, each sent in the mode the
+  receiving chat's status picks ([Session messages](../skills/work-model/references/sessions.md#session-messages)):
   - read a landing report's fields with `work_tickets.py message read landing-report --file
     <message>` (the issue, the commit, the check, the suite, the release kind, the state, the
     workers started and what is needed) and update the run's status from them, never from prose;
@@ -262,6 +263,25 @@ its tools.
   issue, and send rule or principle changes to the person's decision deck, never as separate
   issues
   ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
+- **Small fixes and process improvements** ([wrk-012](../skills/work-model/references/rules.md#wrk-012-fix-small-things-where-you-find-them)):
+  an uncontroversial one (a guidance or rule wording, a doc line) rides on a worker already
+  running in that repository, sent as an addition to its work issue (a change comment), never its
+  own issue and worker; a controversial one goes to the person's decision deck.
+- **Learnings** ([wrk-013](../skills/work-model/references/rules.md#wrk-013-every-mistake-becomes-a-learning)):
+  each thing that went wrong on your side that teaches something becomes a learning, a rule or
+  guidance note of at most three sentences, riding on a running worker as above.
+- **Unblock others first** ([Unblock others first](../skills/work-model/references/scheduling.md#unblock-others-first)):
+  your scope is the whole system, a worker's its own batch, and you do not do the work.
+  - Issues are atomic: a new feature is its own issue; a bug fix rides as a comment on the next
+    related issue.
+  - You create every dependency link, GitHub's native one, meaning the whole issue, when you file
+    an issue or change one that others then depend on; no body text repeats it.
+  - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs
+    to be entered there."
+- **A need from another module**, escalated by an integrator: you own the designs and decide it
+  ([Expectations between modules](../skills/work-model/references/scheduling.md#expectations-between-modules)):
+  declined, re-scope the reader's issue; accepted, file the provider's work and block the
+  reader's issue by it; a design change goes to the person as a deck.
 - **Releases**: a landing only records its release kind; the version moves when you ask the
   integrator for a release, the message `release` (its [Release](integrator.md#release)); the
   integrator never asks for one.

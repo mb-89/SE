@@ -397,7 +397,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 
 ### Doctor
 
-When something half-works, `uv run python <se>/scripts/se_doctor.py` prints one report to paste
+When something half-works, `uv run --no-project python <se>/scripts/se_doctor.py` prints one report to paste
 whole, the most important finding first, each line "seen", "silent" (asked, no answer) or "not
 measured". `--json` prints the same as data, `--offline` skips `gh` and the network, `--strict`
 exits 1 on a problem; otherwise it exits 0.
@@ -424,7 +424,7 @@ exits 1 on a problem; otherwise it exits 0.
 
 ### Host sizes
 
-`uv run python <se>/scripts/host_size.py report [--root DIR] [--tools FILE] [--json]` measures
+`uv run --no-project python <se>/scripts/host_size.py report [--root DIR] [--tools FILE] [--json]` measures
 the generated layout (`AGENTS.md`, `agents/`, `skills/`) and,
 with `--tools`, the JSON of a `tools/list` answer, against what each agent host caps.
 

@@ -25,7 +25,7 @@ from conftest import (MACHINE_HOME, REAL_GIT, XDG_VARIABLES, RefusedGit, door_ba
                       machine_caches, runner_variables, use_machine_home)
 from hygiene import (binary_findings, git_door_findings, large_findings, long_findings, long_reasons,
                      skill_line_findings,
-                     marker_findings)
+                     marker_findings, run_form_findings)
 from test_public_check import commit, repo, se_checkout  # noqa: F401  (repo: the public check's fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +40,32 @@ def fixture_repo(tmp_path: Path, files: dict[str, bytes]) -> Path:
     fake_git.init(repo)
     assert git_door.run("add", "-A", root=repo).returncode == 0
     return repo
+
+
+def test_a_run_of_an_se_script_in_the_projects_environment_fails(tmp_path: Path, fake_git_door) -> None:
+    """Each way a text names SE's script after `uv run python` fails, by file and line; the run form
+    `uv run --no-project python`, a path relative to SE's root, a bare file name, a script's entry
+    line and a skipped record pass."""
+    old = "uv run " + "python"  # written split, so this file names no old form itself
+    repo = fixture_repo(tmp_path, {
+        "docs/a.md": (f"Run `{old} <se>/scripts/work_tickets.py sync`.\n"
+                      "Run `uv run --no-project python <se>/scripts/work_tickets.py sync`.\n"
+                      f"In SE: `{old} scripts/hygiene.py`, `{old} tests/go_answers.py record`.\n"
+                      f"A project's own: `{old} inspect.py`, `{old} -c 1`.\n").encode(),
+        "scripts/b.py": (f"#!/usr/bin/env -S {old}\n"
+                         f"LINE = f\"{old} {{HERE / 'x.py'}}\"\n"
+                         f"WRAPPED = (\"run: {old} \"\n").encode(),
+        "components/c.go": f'line := "{old} " + se + "/scripts/retro.py"\nfmt.Sprintf("{old} %s/scripts")\n'.encode(),
+        "tests/d.py": f'"{old} /x/se/scripts/work_tickets.py", "{old} ~/.claude/skills/se/scripts/x.py"\n'.encode(),
+        "docs/retro-2026-01-01.md": f"`{old} <se>/scripts/retro.py collect`\n".encode(),
+    })
+    remedy = ("`uv run python` runs SE's script in the project's environment, which it syncs and "
+              "writes into; write `uv run --no-project python` (scripts/se_script.py RUN)")
+    assert run_form_findings(repo, {"docs/retro-*.md": "a record"}) == [
+        f"components/c.go:1: {remedy}", f"components/c.go:2: {remedy}", f"docs/a.md:1: {remedy}",
+        f"scripts/b.py:2: {remedy}", f"scripts/b.py:3: {remedy}", f"tests/d.py:1: {remedy}",
+    ]
+    assert f"docs/retro-2026-01-01.md:1: {remedy}" in run_form_findings(repo, {})
 
 
 def test_a_tracked_binary_file_fails_and_a_stale_entry_too(tmp_path: Path, fake_git_door) -> None:
@@ -176,9 +202,28 @@ def test_spot_warns_first_for_a_fact_at_warn(tmp_path: Path, capsys) -> None:
 
 def test_spot_refuses_a_fact_whose_owner_is_gone(tmp_path: Path) -> None:
     repo = spot_repo(tmp_path, {"scripts/gate.py": "def other():\n    pass\n"})
-    assert hygiene.spot_findings(repo, spot_fact("warn")) == [
+    assert hygiene.spot_findings(repo, spot_fact("error")) == [
         "acceptance: its owner scripts/gate.py:acceptance is gone; name the function that computes "
         "it now in KNOWN_FACTS (scripts/hygiene.py)"]
+
+
+def test_spot_refuses_a_fact_left_at_warn_once_no_second_computation_stands(tmp_path: Path) -> None:
+    """No grandfathering (rule book tst-007): "warn" lasts while the cases are fixed, then the
+    level is "error"; a fact at warn with nothing left names that step."""
+    repo = spot_repo(tmp_path, {"scripts/gate.py": OWNER})
+    assert hygiene.spot_findings(repo, spot_fact("warn")) == [
+        "acceptance: no second computation left at level warn: set its level to \"error\" in "
+        "KNOWN_FACTS (scripts/hygiene.py; rule book tst-007)"]
+
+
+def test_a_check_left_at_warn_with_nothing_found_is_refused_naming_the_step_to_error() -> None:
+    """The class of #2025 in hygiene's own levels: a warning level is never a resting place."""
+    levels = {"moving": "warn", "moved": "warn", "strict": "error"}
+    found = {"moving": ["scripts/a.py: still the old way"], "moved": [], "strict": []}
+    assert hygiene.warn_left_behind(found, levels) == {
+        "moved": "no finding left at level warn: set its level to \"error\" in LEVELS "
+                 "(scripts/hygiene.py; rule book tst-007)"}
+    assert hygiene.warn_left_behind({name: ["x"] for name in hygiene.LEVELS}) == {}
 
 
 def test_ses_known_facts_have_one_computation_each() -> None:

@@ -875,7 +875,7 @@ def test_the_worker_names_slow_new_tests_without_timing_the_suite():
 
 
 def test_the_worker_delivery_measures_not_slower_with_one_command():
-    delivery = normalized(AGENTS / "worker.md").split("5. **Deliver", 1)[1].split("\n6. ", 1)[0]
+    delivery = normalized(AGENTS / "worker.md").split("6. **Deliver", 1)[1].split("\n7. ", 1)[0]
     assert ('Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration '
             'branch>` and quote its verdict line in the evidence table.') in delivery
     assert "interleav" not in delivery
@@ -1410,3 +1410,53 @@ def test_every_agent_ends_its_turn_with_what_the_person_is_needed_for(agent):
     assert ("[Every turn ends with what the person is needed for]"
             "(../skills/work-model/SKILL.md#rules-for-all-roles)") in text
     assert "`Nothing from you right now.`" in text
+
+
+BUILT_AGENTS = ROOT / "agents"
+BUILT_MODEL = ROOT / "skills" / "work-model"
+
+
+def test_the_built_plugin_carries_the_expectation_rules_for_worker_integrator_and_work_model():
+    """#1656 requirements 1 to 3, in the plugin the build writes: the work model's four rules, the
+    worker stopping at its box, the integrator escalating without deciding."""
+    model = normalized(BUILT_MODEL / "references" / "scheduling.md")
+    section = model.split("## Expectations between modules", 1)[1]
+    for rule in ("**Planned:**", "**Gated:**", "**Found mid-work:**", "**Counted:**"):
+        assert rule in section
+    assert "(references/scheduling.md#expectations-between-modules)" in normalized(BUILT_MODEL / "SKILL.md")
+    worker = normalized(BUILT_AGENTS / "worker.md")
+    assert "never add an expectation it does not meet yet" in worker
+    assert 'under "Not delivered" write one item opening with `Expectation:`' in worker
+    integrator = normalized(BUILT_AGENTS / "integrator.md")
+    assert "A need from another module is escalated to SE, never decided by you" in integrator
+
+
+def test_the_worker_learns_from_its_run_before_delivering_and_may_fix_small_things():
+    """#1862 requirement 4: the learnings step comes before delivery, and the box allows small fixes."""
+    worker = normalized(AGENTS / "worker.md")
+    assert worker.index("5. **Learn from the run**") < worker.index("6. **Deliver**")
+    assert "Small fixes are inside the box" in worker.split("## Environment", 1)[0]
+    for role in ("worker", "integrator", "se"):
+        text = normalized(AGENTS / f"{role}.md")
+        assert "#wrk-012-fix-small-things-where-you-find-them" in text
+        assert "#wrk-013-every-mistake-becomes-a-learning" in text
+
+
+def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words():
+    """#1656's riders: quality before speed, fix before retry, what another issue owns, and
+    unblock others first with the split of scope; nothing names the withdrawn mechanisms."""
+    model = normalized(WORK_MODEL)
+    rules = model.split("## Rules for all roles", 1)[1].split("\n## ", 1)[0]
+    for rule in ("**Quality before speed**", "I'm more interested in quality than in speed",
+                 "**Analyze, fix, then retry**", "we always analyze, fix, and then retry",
+                 "a second identical failure stops the work", "**What another issue owns**",
+                 "**Unblock others first**"):
+        assert rule in rules, rule
+    unblock = normalized(WORK_MODEL.parent / "references" / "scheduling.md").split(
+        "## Unblock others first", 1)[1]
+    assert "the scope of a worker is its own work, not the whole system" in unblock
+    assert "make sure you are not blocking anybody else" in unblock
+    for role in ("worker", "se"):
+        assert "#unblock-others-first" in normalized(AGENTS / f"{role}.md")
+    withdrawn = re.compile(r"Needed by|--part-of|`Part of|First, for #")
+    assert [path.relative_to(ROOT).as_posix() for path in PROSE if withdrawn.search(normalized(path))] == []

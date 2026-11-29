@@ -78,6 +78,14 @@ each named with its check.
   templates' shape, and every front matter field named like an enum holds one of its entries
   (`scripts/enums.py`, which owns the notes and the scope); it has no baseline.
 
+- run-form: every tracked text file that tells how to run one of SE's scripts by its path, SE's root
+  or a path computed in code before `/scripts/`, names the run form that runs it in SE's own
+  environment, `se_script.RUN` (`uv run --no-project python`): `uv run python` before such a path
+  (RUN_FORM) syncs the project of the working directory and writes its `uv.lock` and `.venv` into
+  that checkout. A script's own entry line and a path relative to SE's root (`scripts/`, `tests/`),
+  which runs in SE's own checkout, are not one; RUN_FORM_SKIPPED leaves out the records that keep
+  the commands as a run gave them. It has no baseline: it fails from the first.
+
 - scripts: every tracked entry directly under `scripts/` (a file, or a folder as `<name>/`) has its row
   in INVENTORY, `docs/scripts-become-components.md` "The inventory", whose last column starts with
   one of FATES; an entry without a row, a row of no tracked entry and a row of no fate are findings,
@@ -87,7 +95,8 @@ each named with its check.
   what it becomes. It warns at SCRIPTS_STANDING_LEVEL "warn" while the ports land, and the landing
   that moves the last sets "error".
 
-A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
+A check at the level "warn" (LEVELS) prints its findings as warnings and passes; one that finds
+nothing is refused, naming the step to "error" (`warn_left_behind`, rule book tst-007).
 
 An allow list's entry that no longer names such a file is refused, so the lists stay true.
 """
@@ -231,6 +240,15 @@ SPOT_SCANNED = ("scripts",)
 # The check fixed-count (rule book tst-005): a registry's length compared with a fixed number.
 REGISTRY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 FIXED_COUNT_SCANNED = ("scripts", "tests")
+
+# The check run-form: `uv run python` before a path that is not relative to SE's root, nor a bare file
+# name or an option: SE's root as a placeholder (`<se>`, `{se}`, `%s`), an absolute or home path, a
+# pattern, or a value a string literal ends before. A script's entry line (`env -S`) is not one.
+RUN_FORM = re.compile(r"""(?<!-S )uv run python (?=[<{%/~.*$"']|$)""", re.M)
+# The tracked files the check leaves out, by glob, each with its reason.
+RUN_FORM_SKIPPED: dict[str, str] = {
+    "docs/retro-*.md": "a retro's report records the commands as its run gave them",
+}
 
 # The file whose presence in a commit's tree marks SE's own line (`se_line`).
 SE_LINE_MARKER = "scripts/public_check.py"
@@ -628,9 +646,10 @@ def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
 
 def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]:
     """What the check spot refuses in `root`: each second computation of a fact at "error", and
-    each fact whose owner function is gone; the findings of a fact at "warn" are printed."""
+    each fact whose owner function is gone; the findings of a fact at "warn" are printed, and a
+    fact at "warn" with none left is refused, naming the step to "error" (rule book tst-007)."""
     facts = KNOWN_FACTS if facts is None else facts
-    refused, owners = [], set()
+    refused, owners, warned = [], set(), set()
     by_call = {call: name for name, fact in facts.items() for call in fact.computes}
     for folder in SPOT_SCANNED:
         for path in sorted((root / folder).rglob("*.py")):
@@ -649,9 +668,13 @@ def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]
                            f"({call}); call its owner {fact.owner} instead (rule book gen-002)")
                 if fact.level == "warn":
                     print(f"hygiene: spot: warning: {finding}")
+                    warned.add(fact_name)
                 else:
                     refused.append(finding)
     for fact_name, fact in facts.items():
+        if fact.level == "warn" and fact_name not in warned:
+            refused.append(f"{fact_name}: no second computation left at level warn: set its level "
+                           "to \"error\" in KNOWN_FACTS (scripts/hygiene.py; rule book tst-007)")
         if fact.owner not in owners:
             refused.append(f"{fact_name}: its owner {fact.owner} is gone; name the function that "
                            "computes it now in KNOWN_FACTS (scripts/hygiene.py)")
@@ -846,6 +869,23 @@ def standing_script_findings(root: Path) -> list[str]:
             for entry, column in sorted(rows.items()) if entry in entries and fate(column) in STANDING_FATES]
 
 
+def run_form_findings(root: Path, skipped: dict[str, str]) -> list[str]:
+    """Each line of a tracked text file outside `skipped` that runs one of SE's scripts in the
+    project's environment (RUN_FORM), by file and line, naming the form to write."""
+    found = []
+    for path in tracked(root):
+        if any(fnmatch.fnmatchcase(path, glob) for glob in skipped):
+            continue
+        data = (root / path).read_bytes()
+        if b"\0" in data[:BINARY_PEEK]:
+            continue
+        found += [f"{path}:{number}: `uv run python` runs SE's script in the project's environment, which "
+                  f"it syncs and writes into; write `{se_script.RUN}` (scripts/se_script.py RUN)"
+                  for number, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1)
+                  if RUN_FORM.search(line)]
+    return found
+
+
 def neutral_home_findings(root: Path) -> list[str]:
     """The check neutral-home, where the checkout's home can be known (home_skip says why not)."""
     home = se_home.find(root)
@@ -878,12 +918,23 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "scripts": lambda root: script_findings(root),
     "scripts-standing": lambda root: standing_script_findings(root),
     "enums": lambda root: enums.findings(root),
+    "run-form": lambda root: run_form_findings(root, RUN_FORM_SKIPPED),
 }
 
 
 def checks(root: Path) -> dict[str, list[str]]:
     """Each check's findings on `root`, in CHECKS' order."""
     return {name: check(root) for name, check in CHECKS.items()}
+
+
+def warn_left_behind(found: dict[str, list[str]], levels: dict[str, str] | None = None) -> dict[str, str]:
+    """Each check at the level "warn" that found nothing, with its refusal: a warning level is the
+    rule's day-one path while the cases are fixed, never a resting place (rule book tst-007), so
+    once none is left the step to "error" is due and named."""
+    levels = LEVELS if levels is None else levels
+    return {name: f"no finding left at level warn: set its level to \"error\" in LEVELS "
+                  "(scripts/hygiene.py; rule book tst-007)"
+            for name, level in levels.items() if level == "warn" and not found.get(name)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -905,7 +956,12 @@ def main(argv: list[str] | None = None) -> int:
     for name, findings in found.items():
         for finding in findings:
             print(f"hygiene: {name}: {'warning: ' if LEVELS.get(name) == 'warn' else ''}{finding}")
-    failed = [name for name, findings in found.items() if findings and LEVELS.get(name, "error") == "error"]
+    # The levels are SE's own migrations, so only SE's own checkout can have left one behind.
+    behind = warn_left_behind(found) if root == ROOT.resolve() else {}
+    for name, refusal in behind.items():
+        print(f"hygiene: {name}: {refusal}")
+    failed = [name for name, findings in found.items()
+              if (findings and LEVELS.get(name, "error") == "error") or name in behind]
     if failed:
         refused = sum(len(found[name]) for name in failed)
         print(f"hygiene: refused by {', '.join(failed)} ({refused} finding(s)) in {root}")
