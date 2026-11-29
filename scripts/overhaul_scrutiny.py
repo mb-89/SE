@@ -5,7 +5,7 @@
 from (templates/overhaul-questions.md): each door with its reaches outside (`door_rows`), the
 tests' spawn marks by kind (`spawn_marks`), the lines BROAD tests or more run (`broad_lines`), and,
 for each file over
-hygiene.py's LONG_LINES, its commands by component (`components_of`) and the roots each command's
+the long-files bound (`se long-files`, `long_files`), its commands by component (`components_of`) and the roots each command's
 lines are reached from (`command_roots`), or a Markdown file's lines per section
 (`markdown_jobs`). QUESTION_FACTS names, for every question of the overhaul's own, the facts it is
 answered from or why judgment alone answers it; `question_fact_problems` refuses a question with
@@ -15,12 +15,13 @@ neither. It only reads, and judges nothing.
 from __future__ import annotations
 
 import ast
+import json
 import re
 import tomllib
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import door_report
+import go_door
 
 # A line this many tests run or more is run by an over-broad battery (`broad_lines`).
 BROAD = 200
@@ -98,19 +99,27 @@ def components_of(root: Path) -> dict[str, dict[str, list[str]]]:
 
 def door_rows(root: Path) -> list[dict]:
     """Each door `scripts/doors/*.toml` declares, with its level, its contract tests and the
-    reaches outside it `door_report.py` finds; none where the checkout declares no door."""
+    reaches outside it the door check finds (`se doors --json`); none where the checkout declares
+    no door."""
     folder = root / "scripts" / "doors"
     if not any(folder.glob("*.toml")):
         return []
     try:
-        declarations = door_report.load_all(folder)
-    except door_report.DeclarationError as error:
+        code, out = go_door.call(["doors", "--root", str(root), "--se", str(go_door.ROOT), "--json"], root=root)
+    except go_door.GoDoorError as error:
         raise ValueError(f"doors: {error}") from error
-    texts, _ = door_report.read(root)
-    results, _ = door_report.scan(texts, declarations)
-    return [{"door": result.door.door, "level": result.door.level,
-             "contract_tests": list(result.door.contract_tests), "reaches": len(result.reaches),
-             "files": len({reach.path for reach in result.reaches})} for result in results]
+    return json.loads(out)
+
+
+def long_files(root: Path) -> tuple[int, dict[str, dict]]:
+    """The long-files bound and each tracked text file of `root` over it, with its line count and
+    the reason se.toml `[long_files]` states (`se long-files`)."""
+    try:
+        _, out = go_door.call(["long-files", "--repo", str(root)], root=root)
+    except go_door.GoDoorError as error:
+        raise ValueError(f"long-files: {error}") from error
+    answer = json.loads(out)
+    return int(answer["limit"]), dict(answer["files"])
 
 
 # The facts

@@ -538,12 +538,12 @@ and its neighbours. It lists:
   one kept and the others to prune, and the tests whose lines another single test runs, by file;
   and the lines 200 tests or more run, by file, where an over-broad battery runs the same code again;
 - every file over 1,000 lines, with the reason `se.toml` `[long_files]` states for it
-  (`hygiene.py`'s check `long-files`) and its commands by component (`components/*/component.toml`);
+  (`se long-files`, `se hygiene`'s check `long-files`) and its commands by component (`components/*/component.toml`);
 - each such file's lines per job: a script's by what each component's commands reach (or each
   command's, where it has one component), then the lines several jobs share and those no command
   reaches; a Markdown file's by `## ` section;
 - each door `scripts/doors/*.toml` declares, with its level, its contract tests and its reaches
-  outside (`door_report.py`); the tests' spawn marks by kind (`contract`, `entry`, `shell`, ...);
+  outside (`se doors --json`); the tests' spawn marks by kind (`contract`, `entry`, `shell`, ...);
   and the ten slowest test files by CI's seconds (`tests/file-seconds.json`);
 - each question of the overhaul's own (`templates/overhaul-questions.md`) with the facts it is
   answered from, or why judgment alone answers it (`QUESTION_FACTS`); `facts` exits 2 where a
@@ -559,7 +559,7 @@ and its neighbours. It lists:
 - each class has its level in `se.toml` `[overhaul]`: `error`, built in, fails the check; `warn`
   names the cases and passes while they are fixed;
 - it reads the files, not git, so the commit hook runs it on its copy of the index (`se.toml`
-  `[commit_checks]`), and `scripts/hygiene.py` runs it as its check `code`.
+  `[commit_checks]`), and `se hygiene` runs it as its check `code`.
 
 `overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,
 for that run only) and keeps the run in `.se/overhaul/coverage/`, which `facts` and `read` list;

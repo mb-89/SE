@@ -1,0 +1,176 @@
+{
+ "findings": {
+  "binary": {
+   "findings": [
+    "bin/data.bin: a tracked binary file; git rm --cached it and ignore it, or allow it with a reason",
+    "bin/gone.bin: allowed as binary but no tracked binary file; remove the entry"
+   ],
+   "printed": []
+  },
+  "door_report": {
+   "lines": [
+    "door_report: scripts/broken.py: not read (SyntaxError: invalid syntax (broken.py, line 1)), so no door can check it",
+    "door_report: warning: clock: 1 reach(es) in 1 file(s) outside the door, level warn while they move behind it (door_report.py --list names each)",
+    "door_report: environment: no reach left outside the door at level warn: set level = \"error\" in scripts/doors/environment.toml",
+    "door_report: components/alpha/alpha.go:5: command git outside the process door",
+    "door_report: scripts/tool.py:16: call subprocess.run outside the process door",
+    "door_report: scripts/tool.py:16: command git outside the process door",
+    "door_report: scripts/tool.py:17: call subprocess.run outside the process door",
+    "door_report: scripts/tool.py:17: command git outside the process door"
+   ],
+   "refused": [
+    "scripts/broken.py: not read (SyntaxError: invalid syntax (broken.py, line 1)), so no door can check it",
+    "environment: no reach left outside the door at level warn: set level = \"error\" in scripts/doors/environment.toml",
+    "components/alpha/alpha.go:5: command git outside the process door",
+    "scripts/tool.py:16: call subprocess.run outside the process door",
+    "scripts/tool.py:16: command git outside the process door",
+    "scripts/tool.py:17: call subprocess.run outside the process door",
+    "scripts/tool.py:17: command git outside the process door"
+   ]
+  },
+  "door_report --list": {
+   "lines": [
+    "door_report: scripts/broken.py: not read (SyntaxError: invalid syntax (broken.py, line 1)), so no door can check it",
+    "door_report: warning: clock: 1 reach(es) in 1 file(s) outside the door, level warn while they move behind it (door_report.py --list names each)",
+    "door_report: warning: scripts/tool.py:20: call time.time",
+    "door_report: environment: no reach left outside the door at level warn: set level = \"error\" in scripts/doors/environment.toml",
+    "door_report: components/alpha/alpha.go:5: command git outside the process door",
+    "door_report: scripts/tool.py:16: call subprocess.run outside the process door",
+    "door_report: scripts/tool.py:16: command git outside the process door",
+    "door_report: scripts/tool.py:17: call subprocess.run outside the process door",
+    "door_report: scripts/tool.py:17: command git outside the process door"
+   ],
+   "refused": [
+    "scripts/broken.py: not read (SyntaxError: invalid syntax (broken.py, line 1)), so no door can check it",
+    "environment: no reach left outside the door at level warn: set level = \"error\" in scripts/doors/environment.toml",
+    "components/alpha/alpha.go:5: command git outside the process door",
+    "scripts/tool.py:16: call subprocess.run outside the process door",
+    "scripts/tool.py:16: command git outside the process door",
+    "scripts/tool.py:17: call subprocess.run outside the process door",
+    "scripts/tool.py:17: command git outside the process door"
+   ]
+  },
+  "doors": {
+   "findings": [
+    "scripts/broken.py: not read (SyntaxError: invalid syntax (broken.py, line 1)), so no door can check it",
+    "environment: no reach left outside the door at level warn: set level = \"error\" in scripts/doors/environment.toml",
+    "components/alpha/alpha.go:5: command git outside the process door",
+    "scripts/tool.py:16: call subprocess.run outside the process door",
+    "scripts/tool.py:16: command git outside the process door",
+    "scripts/tool.py:17: call subprocess.run outside the process door",
+    "scripts/tool.py:17: command git outside the process door"
+   ],
+   "printed": [
+    "hygiene: doors: warning: clock: 1 reach(es) in 1 file(s) outside the door, level warn while they move behind it (door_report.py --list names each)"
+   ]
+  },
+  "fixed-count": {
+   "findings": [
+    "scripts/tool.py:23: compares the length of a registry with a fixed number; derive the count from the registry itself (rule book tst-005)",
+    "tests/test_tool.py:5: compares the length of a registry with a fixed number; derive the count from the registry itself (rule book tst-005)"
+   ],
+   "printed": []
+  },
+  "git-door": {
+   "findings": [
+    "scripts/door.py:2: 1 git subprocess(es) outside the door, 0 allowed; run git through scripts/git_door.py (tests: the fake_git_door fixture)",
+    "scripts/tool.py:16: 2 git subprocess(es) outside the door, 0 allowed; run git through scripts/git_door.py (tests: the fake_git_door fixture)",
+    "components/alpha/alpha.go:5: 1 git subprocess(es) outside the door, 0 allowed; run git through scripts/git_door.py (tests: the fake_git_door fixture)",
+    "scripts/stale.py: 0 git subprocess(es) outside the door, the allow list says 1; lower its entry (it may only shrink)"
+   ],
+   "printed": []
+  },
+  "large": {
+   "findings": [
+    "components/ports.toml: 222 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "docs/big.md: 151 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "docs/gen.md: 108 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "docs/scripts-become-components.md: 372 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "generated.yaml: 111 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "scripts/doors/process.toml: 107 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "scripts/tool.py: 529 bytes, over 100; git rm --cached it and ignore it, split it, or allow it with a reason",
+    "docs/gone.md: allowed as large but no tracked file over 100 bytes; remove the entry"
+   ],
+   "printed": []
+  },
+  "long-files": {
+   "findings": [
+    "components/ports.toml: 9 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"components/ports.toml\" = \"<its jobs and why they stay together>\")",
+    "docs/scripts-become-components.md: 15 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"docs/scripts-become-components.md\" = \"<its jobs and why they stay together>\")",
+    "docs/unreasoned.md: 9 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"docs/unreasoned.md\" = \"<its jobs and why they stay together>\")",
+    "generated.yaml: 6 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"generated.yaml\" = \"<its jobs and why they stay together>\")",
+    "scripts/tool.py: 32 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"scripts/tool.py\" = \"<its jobs and why they stay together>\")",
+    "src/skills/x/SKILL.md: 7 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"src/skills/x/SKILL.md\" = \"<its jobs and why they stay together>\")",
+    "tests/test_tool.py: 6 lines, over 5; split it by job, or state in se.toml [long_files] why it needs more (\"tests/test_tool.py\" = \"<its jobs and why they stay together>\")",
+    "se.toml [long_files] docs/none.md: names no tracked file over 5 lines; remove the entry"
+   ],
+   "printed": []
+  },
+  "marker": {
+   "findings": [
+    "scripts/tool.py:6: names no issue; write the issue that owns it, #<n>"
+   ],
+   "printed": []
+  },
+  "neutral-home": {
+   "findings": [
+    ".github/workflows/ci.yml:2: names the origin's owner; call SE's workflows and actions as local copies, uses: ./.github/... (scripts/se_workflows.py)",
+    "README.md:3: names the origin's owner; derive it from origin (scripts/se_home.py) or write a placeholder",
+    "gone/: allowed to name the origin's owner but names it nowhere; remove the entry"
+   ],
+   "printed": []
+  },
+  "originals": {
+   "findings": [
+    "scripts/tool.py:old_function: the Python original of components/alpha; route its callers through the Go port (scripts/go_door.py) and delete it, with no fallback",
+    "scripts/tool.py:Old: the Python original of components/alpha; route its callers through the Go port (scripts/go_door.py) and delete it, with no fallback",
+    "scripts/extra.py: the Python original of components/alpha; route its callers through the Go port (scripts/go_door.py) and delete it, with no fallback"
+   ],
+   "printed": []
+  },
+  "ports": {
+   "findings": [
+    "components/beta: a Go package components/ports.toml does not declare; add [ports.\"beta\"] with the Python originals its port retires, or original = [] and why",
+    "components/ports.toml [ports.\"delta\"]: names no original and says not why",
+    "components/ports.toml [ports.\"gamma\"]: components/gamma holds no Go package; remove it"
+   ],
+   "printed": []
+  },
+  "scripts": {
+   "findings": [
+    "scripts/extra.py: a tracked script docs/scripts-become-components.md \"The inventory\" does not list; add its row with what it reads and writes and what it becomes (Go, Python, ad hoc, door, launcher, data), or keep an ad hoc script untracked",
+    "docs/scripts-become-components.md: the row of scripts/gone.py names no tracked entry; remove it",
+    "docs/scripts-become-components.md: the row of scripts/broken.py names no fate; start its last column with one of Go, Python, ad hoc, door, launcher, data"
+   ],
+   "printed": []
+  },
+  "scripts-standing": {
+   "findings": [
+    "scripts/tool.py: still a script; it becomes Go `checks` (docs/scripts-become-components.md)"
+   ],
+   "printed": []
+  },
+  "skill-lines": {
+   "findings": [
+    "src/skills/x/SKILL.md: 4 lines of body, over 3; keep the core every role reads and move each part read at one moment to a reference file one level below it (the guidance note discover-cheap-load-late)"
+   ],
+   "printed": []
+  },
+  "spot": {
+   "findings": [
+    "scripts/tool.py:18: computes acceptance, a fixture's fact, a second time (verdicts.refusal); call its owner scripts/tool.py:owner instead (rule book gen-002)",
+    "scripts/tool.py:19: computes acceptance, a fixture's fact, a second time (verdicts.refusal); call its owner scripts/tool.py:owner instead (rule book gen-002)",
+    "tally: its owner scripts/tool.py:gone is gone; name the function that computes it now in KNOWN_FACTS (scripts/hygiene.py)"
+   ],
+   "printed": []
+  },
+  "template-engine": {
+   "findings": [
+    "scripts/tool.py:3: imports the Python template engine; ask the Go engine through scripts/template_door.py",
+    "scripts/tool.py:22: imports the Python template engine; ask the Go engine through scripts/template_door.py"
+   ],
+   "printed": []
+  }
+ },
+ "generated": "once by scripts/hygiene.py and scripts/door_report.py at a0983ff0fd3e, on the fixture of tests/checks_cases.py, before the port to components/checks deleted them; do not edit, no run reproduces it"
+}

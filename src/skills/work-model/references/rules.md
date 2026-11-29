@@ -89,8 +89,8 @@ or is generated from it.
     [`<se>/scripts/se_plugin.py`](../../../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
     `tests/test_se_plugin.py` checks they match.
-  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `spot` refuses a
-    second computation of a known fact (`KNOWN_FACTS`, each with its owner function).
+  - se: `se hygiene`'s check `spot` (`<se>/components/checks`) refuses a
+    second computation of a known fact (`KnownFacts`, each with its owner function).
   - se: a newly declared fact warns first, while its second computations move to its owner;
     otherwise by judgment in review, which declares each fact it finds computed twice.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
@@ -228,10 +228,10 @@ door, and a run reads its inputs once, computes, then writes its outputs.
   times; one call per item where one batched read would do.
 - **Implementations:**
   - se: git only through [`<se>/scripts/git_door.py`](../../../../scripts/git_door.py), which
-    [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py) checks in CI's `check` job, with no
+    `se hygiene` (`<se>/components/checks`) checks in CI's `check` job, with no
     other git subprocess allowed.
     - Every door declares its block list in `<se>/scripts/doors/`, and
-      [`<se>/scripts/door_report.py`](../../../../scripts/door_report.py) refuses each reach
+      `se doors` (`<se>/components/checks/doors.go`) refuses each reach
       outside one at its door's level in the `check` job and the commit hook.
     - A door is at `warn` from the day it is declared while its reaches move, then at `error`;
       there is no baseline.
@@ -256,7 +256,7 @@ once, while a shorter copy is better than a little dependency.
 - **Prevents:** duplicated and near-duplicated code; an abstraction with one real user.
 - **Implementations:**
   - se: [`<se>/scripts/overhaul.py check`](../../../../scripts/overhaul.py) refuses a block of six
-    lines or more written twice in SE's scripts, in the commit hook and `<se>/scripts/hygiene.py`'s
+    lines or more written twice in SE's scripts, in the commit hook and `se hygiene`'s
     check `code`; the reviewer judges a near-duplicate for its change; an overhaul reads the helpers to
     make and the near-duplicate functions `overhaul.py facts` lists.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
@@ -287,7 +287,7 @@ changes state, not both.
   - se: by judgment, the reviewer for its change; an overhaul reads the longest functions, files
     and parameter lists [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists,
     and asks of each file over 1,000 lines which jobs it does.
-  - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `hygiene.py`'s check
+  - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `se hygiene`'s check
     `long-files` refuses one without a reason ([AGENTS.md "Tests"](../../../../AGENTS.md#tests)).
   - Go line (frozen): `se overhaul read` listed the longest functions and files.
 - **Related:** des-008, des-014
@@ -396,7 +396,7 @@ another place holds.
   - se: "No backwards compatibility unless asked" ([`AGENTS.md`](../../../../AGENTS.md));
     [`<se>/scripts/overhaul.py check`](../../../../scripts/overhaul.py) refuses a definition in
     SE's scripts that nothing reaches, not even a test, in the commit hook and
-    `<se>/scripts/hygiene.py`;
+    `se hygiene`;
     otherwise by judgment, from what `overhaul.py facts` finds only tests reach.
   - Go line (frozen): the battery's `deadcode -test`; `se overhaul read`'s pruning facts.
 - **Related:** des-006, gen-002
@@ -593,9 +593,9 @@ read from its source wherever a test or a check needs it, never written down as 
 - **Without it:** every addition fails a test that only counted, and another round fixes a number.
 - **Prevents:** a test pinned to a registry's current size; a count that drifts from its source.
 - **Implementations:**
-  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `fixed-count` refuses
+  - se: `se hygiene`'s check `fixed-count` (`<se>/components/checks`) refuses
     a comparison of a registry's length (`len(<UPPER_CASE constant>)`) with a whole-number literal
-    in scripts and tests; its checks are one registry, `CHECKS`, that its tests count.
+    in scripts and tests; its checks are one registry, `Checks`, that its tests count.
   - A count written in prose or in a string: by judgment.
 - **Related:** gen-002, tst-004
 
@@ -744,7 +744,7 @@ visible folders.
 - **Prevents:** a surface cluttered with tooling; a cluttered root that only grows.
 - **Implementations:**
   - se: [`<se>/scripts/rule_of_five.py`](../../../../scripts/rule_of_five.py), run at commit
-    (`se.toml` `[commit_checks]`) and by `hygiene.py` (its check `rule-of-five`), at the level
+    (`se.toml` `[commit_checks]`) and by `se hygiene` (its check `rule-of-five`), at the level
     `se.toml` `[rule_of_five]` sets ([Rule of five](../../../../docs/settings.md#rule-of-five)),
     with no baseline.
   - Go line (frozen): the battery's `rule-of-five` rule, configured in
@@ -763,7 +763,7 @@ moment is a reference file one level below it, read when the role reaches that m
 - **Prevents:** a skill too long to read in one answer; references nested so deep that a role never
   reaches them.
 - **Implementations:**
-  - se: `hygiene.py`'s check `skill-lines` ([`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)),
+  - se: `se hygiene`'s check `skill-lines` (`<se>/components/checks`),
     with no baseline; the work model's core and its reference files
     ([Work model](../SKILL.md#work-model)).
 - **Related:** doc-006, des-015
@@ -901,7 +901,7 @@ written.
 - **Implementations:**
   - se: the owner's rule as landed, [Neutral by construction](other-repositories.md#neutral-by-construction),
     its workflows, [Neutral workflows](other-repositories.md#neutral-workflows), and a checkout with more
-    than one remote, [More than one remote](other-repositories.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
+    than one remote, [More than one remote](other-repositories.md#more-than-one-remote); `se hygiene`'s
     check `neutral-home` ([Neutral home](../../../../AGENTS.md#neutral-home)).
 - **Related:** pub-001, pub-005, gen-001
 

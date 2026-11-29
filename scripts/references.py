@@ -1,10 +1,13 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """Dangling references: text that names a file or a command that does not exist.
 
 One function, `dangling`, finds the references in a Markdown text and checks them; both places that
-refuse them call it: the repository check (`scripts/hygiene.py` references, over se's agents,
-skills, README.md, AGENTS.md and the rule book) and the issue-filing commands `work_tickets.py file`,
-`backlog file` and `route` (over the issue body's commands).
+refuse them call it: the repository check (`references.py check`, hygiene's check `references` in
+`se hygiene`, over se's agents, skills, README.md, AGENTS.md and the rule book, `scanned_texts`) and
+the issue-filing commands `work_tickets.py file`, `backlog file` and `route` (over the issue body's
+commands). `references.py sections` is hygiene's check `sections`, over every tracked text file
+outside SECTIONS_SKIPPED. Each prints its findings, by file: exit code 0 passed, 1 findings.
 
 - Paths: a relative Markdown link, resolved from the text's own file, and a repository path in a
   code span or a fenced block (`scripts/…`, `src/…`, `tests/…`, `.github/…`, also after `<se>/`),
@@ -35,6 +38,9 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+import git_door
+import se_script
+
 ROOT = Path(__file__).resolve().parents[1]
 
 PATH_ROOTS = ("scripts/", "src/", "tests/", ".github/")
@@ -47,6 +53,15 @@ REFERENCE_DEFINITION = re.compile(r"^[ \t]{0,3}\[[^\]]+\]:[ \t]+<?(\S+?)>?(?:[ \
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 SUBCOMMAND = re.compile(r"[a-z][a-z0-9-]*")
 TRAILING = ".,;:)'\""
+
+# Tracked files the sections check reads no reference in, each with why. An entry that names no
+# tracked file is refused.
+SECTIONS_SKIPPED: dict[str, str] = {
+    "docs/retro-2026-11-13-to-24.md": "a dated record: it quotes sections as they stood in its window",
+    "docs/retro-2026-11-24-to-25.md": "a dated record: it quotes sections as they stood in its window",
+    "tests/test_references.py": "plants dangling section references, the cases the check must find",
+    "tests/test_repository.py": "plants dangling section references in fixture checkouts",
+}
 
 
 @dataclass(frozen=True)
@@ -397,3 +412,71 @@ def relative(path: Path, root: Path) -> str:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+# The repository checks
+
+
+def scanned_texts(root: Path) -> list[Path]:
+    """The texts the references check scans: agents, skills (the rule book among them), README.md
+    and AGENTS.md, those `root` has."""
+    sources = [path for folder in ("src/agents", "src/skills")
+               for path in sorted((root / folder).rglob("*.md"))]
+    return [*sources, *(path for path in (root / "README.md", root / "AGENTS.md") if path.is_file())]
+
+
+def reference_findings(root: Path) -> list[str]:
+    """Each dangling reference of the scanned texts, named by its file."""
+    return [f"{path.relative_to(root).as_posix()} {finding}"
+            for path in scanned_texts(root)
+            for finding in dangling(path.read_text(encoding="utf-8"), root, path)]
+
+
+def tracked(root: Path) -> list[str]:
+    """The files git tracks in `root` that exist in its working tree."""
+    listed = git_door.run("ls-files", "-z", root=root)
+    if listed.returncode != 0:
+        raise OSError(f"git ls-files in {root}: {listed.stderr.strip()}")
+    return [name for name in listed.stdout.split("\0") if name and (root / name).is_file()]
+
+
+def section_findings(root: Path, skipped: dict[str, str] | None = None) -> list[str]:
+    """Each section reference of a tracked text file that names no section of its page."""
+    skipped = SECTIONS_SKIPPED if skipped is None else skipped
+    files = tracked(root)
+    found = [f"SECTIONS_SKIPPED {name}: no such tracked file" for name in skipped if name not in files]
+    for name in files:
+        if name in skipped:
+            continue
+        try:
+            text = (root / name).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        found += [f"{name} {finding}" for finding in dangling_sections(text, root, root / name)]
+    return found
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = se_script.parser(prog="references.py", description="Dangling references: text that "
+                              "names a file, a command or a section that does not exist.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="the agents, the skills, README.md and AGENTS.md name no "
+                                "missing file and no undefined subcommand")
+    sections = commands.add_parser("sections", help="every tracked text file's section references name a "
+                                   "section of their page")
+    for command in (check, sections):
+        command.add_argument("--root", type=Path, default=Path.cwd(), help="the checkout (default: here)")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    try:
+        found = reference_findings(root) if args.command == "check" else section_findings(root)
+    except OSError as error:
+        print(f"references.py {args.command}: {error}", file=sys.stderr)
+        return 2
+    for finding in found:
+        print(finding)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

@@ -286,7 +286,7 @@ def test_only_the_retro_calls_the_module():
                if path.is_file() and path.suffix in (".py", ".go", ".md", ".sh", ".toml")
                and path.name != "transcript_signals.py"
                and "transcript_signals" in path.read_text(encoding="utf-8", errors="replace"))
-    assert callers == ["scripts/retro.py", "scripts/session_cost.py"]
+    assert callers == ["scripts/retro.py"]
 
 
 # The more signals (--more), the research list (--research) and their privacy.

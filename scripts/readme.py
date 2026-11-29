@@ -17,7 +17,7 @@ A README is a landing page, the elevator pitch of its software, no manual:
 
 `readme.py check [--root ROOT]` checks `<root>/README.md`: exit code 0 where it has the shape, 1 with
 each finding on its own line, 2 where there is no README. SE runs it on its own checkout at commit
-(se.toml `[commit_checks]`) and in CI (`scripts/hygiene.py`, its check `readme`).
+(se.toml `[commit_checks]`) and in CI (`se hygiene`, its check `readme`).
 
 `readme.py showcase [--root ROOT] [--url URL] [--branch BRANCH]` prints the README's one command, for
 CI's fresh runner to run as a person would. `--url` puts the clone address in place of the first one
