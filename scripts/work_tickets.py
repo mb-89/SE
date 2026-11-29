@@ -10,7 +10,6 @@ import difflib
 import fnmatch
 import hashlib
 import io
-import importlib.util
 import json
 import queue as queues
 import os
@@ -32,37 +31,6 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
-
-import importlib.abc
-
-
-class ScriptSnapshot(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    """The scripts beside this one as they stood when the command started, served to every later
-    import of one of them. `integrate` merges a branch into this very checkout and then reads on:
-    a module first imported after the merge would come from the branch while the ones loaded
-    before stay main's, and a branch that changes a door's API together with its callers then
-    breaks the running command (a caller asks the old door for what only the new one has). The
-    whole landing runs main's code; the suites run the merged tree in their own processes."""
-
-    def __init__(self, folder: Path) -> None:
-        self.sources = {path.stem: (path, path.read_bytes()) for path in sorted(folder.glob("*.py"))}
-
-    def find_spec(self, name, path=None, target=None):
-        if path is not None or name not in self.sources:
-            return None
-        return importlib.util.spec_from_loader(name, self, origin=str(self.sources[name][0]))
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module) -> None:
-        location, source = self.sources[module.__name__]
-        module.__file__ = str(location)
-        exec(compile(source, str(location), "exec"), module.__dict__)
-
-
-SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
-sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
 import checkout_lock
