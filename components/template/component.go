@@ -294,4 +294,7 @@ var Component = index.Declare(Name, "SE's template engine in Go: fill makes a fi
 	}),
 )
 
-func init() { index.Register(Component) }
+func init() {
+	index.Register(Component)
+	index.Register(TemplatesComponent)
+}

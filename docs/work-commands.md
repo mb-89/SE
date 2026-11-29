@@ -178,23 +178,6 @@ checkout (deprecated here: the se binary's se component add).
 | `se.py component add` | `se.py component add [--root ROOT] name` | Deprecated: forwards to the se binary's se component add, and goes with the next major release (docs/upgrading.md "SE 24") |
 | `se.py new app` | `se.py new app --path PATH name` | create an application on kern from kern's template at SE's kern pin |
 
-#### Templates
-
-`components/templates`: SE's templates: list names them, draft gives a template's fields, their
-instructions and their shape, check finds everything SE's filing commands would refuse in a text, or
-gives the Markdown to file, and fill checks an agent's fields against the raw input and gives the
-document.
-
-| Command | Usage | What it does |
-|---|---|---|
-| `se_templates.py backstop` | `se_templates.py backstop --event-name EVENT_NAME --event EVENT [--backstop {off,on}] [--worktree WORKTREE]` | plan the label or failure a GitHub event's off-template text gets |
-| `se_templates.py check` | `se_templates.py check (--body-file BODY_FILE \| --fields FIELDS \| --body BODY \| --fields-json FIELDS_JSON) [--title TITLE] [--render] [--action ACTION] [--repo REPO] [--labels LABELS] [--base BASE] [--worktree WORKTREE] [--tree] [template]` | check a text against a template as SE's filing commands would |
-| `se_templates.py check-files` | `se_templates.py check-files [--changed REF] [--root ROOT] [--templates TEMPLATES] [PATH ...]` | check the files a template claims, given or changed since a ref |
-| `se_templates.py draft` | `se_templates.py draft [--markdown] [--worktree WORKTREE] [--tree] [--session SESSION] [--page PAGE] template` | print a template's fields, their instructions, their shape and its schema |
-| `se_templates.py fill` | `se_templates.py fill [--prompt PROMPT] [--input INPUT \| --input-text INPUT_TEXT] [--fields FIELDS \| --fields-json FIELDS_JSON \| --body-file BODY_FILE] [--title TITLE] [--repo OWNER/REPO] [--number NUMBER] [--label LABEL] [--worktree WORKTREE] [--templates TEMPLATES] [--tree] [--session SESSION] [--page PAGE] template` | fill a template from the raw input: the instructions, or the checked document |
-| `se_templates.py gate` | `se_templates.py gate [--gate {off,warn,refuse}] [--templates TEMPLATES] [--root ROOT] [--runtime ROOT]` | SE's hook: judge one GitHub write's body, or a claimed file's write, against its template |
-| `se_templates.py list` | `se_templates.py list [--tree]` | name every template with its actions |
-
 #### Guidance
 
 `components/guidance`: SE's guidance: collect resolves the guidance trees of the project and its

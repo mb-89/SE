@@ -58,6 +58,8 @@ var Commands = cli.Verb{
 		fs.String("worktree", "", "--filing, --guidance: the project whose private terms and guidance trees are read (default: the working directory)")
 		fs.String("session", "", "--guidance, fill --filing: the session whose record names the guidance notes already printed to it")
 		fs.Int("page", 1, "--guidance, fill --filing without --session: the page of a longer answer")
+		fs.Int("number", 0, "fill --filing --repo: comment on this issue or pull request")
+		fs.Var(&labelFlag{}, "label", "fill --filing --repo: a label the filed issue carries; repeatable")
 		fs.String("changed", "", "check-files: check the files changed since this ref, untracked ones too, not the files given")
 		fs.String("event-name", "", "backstop: the GitHub event's name, as GITHUB_EVENT_NAME gives it")
 		fs.String("event", "", "backstop: the event's JSON file, as GITHUB_EVENT_PATH names it")
@@ -65,6 +67,13 @@ var Commands = cli.Verb{
 	},
 	Run: runCommand,
 }
+
+// labelFlag is a repeatable flag's values.
+type labelFlag []string
+
+func (l *labelFlag) String() string     { return strings.Join(*l, ",") }
+func (l *labelFlag) Set(v string) error { *l = append(*l, v); return nil }
+func (l *labelFlag) Get() any           { return []string(*l) }
 
 // command is one call of Commands, its flags read once.
 type command struct {

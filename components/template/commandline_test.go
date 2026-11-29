@@ -2,6 +2,7 @@ package template
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -211,5 +212,41 @@ func TestTheCICommandsCheckClaimedFilesAndPlanTheBackstop(t *testing.T) {
 	out, _, _ = run(t, "backstop", "--event-name", "issues", "--event", event, "--backstop", "off", "--worktree", folder)
 	if !strings.Contains(out, `"summary": "",`) {
 		t.Fatalf("backstop switched off answers:\n%s", out)
+	}
+}
+
+// The templates component's fill files what it checked through its request ports: the template
+// component's fill first, then the GitHub component's issue write with the filled template it
+// answered, never a body; a text that does not pass asks nothing.
+func TestTheTemplatesComponentsFillFilesThroughItsRequestPorts(t *testing.T) {
+	run(t, "list") // the stubs and the catalog's state, as every command here sets them
+	se, _ := filepath.Abs(filepath.Join("..", ".."))
+	fields := `{"situation":"S.","problem":"P.","goal":"G.","approach":"A.\nNot picked: B, because C.","package_kind":"standard","blocked_by":["None"],"requirements":["One."],"acceptance":[{"done":false,"text":"A test."}],"verification":"uv run pytest"}`
+	args := []string{"--filing", "--se", se, "--tree", "work", "--fields-json", fields, "--title", "plain-titles", "--input-text", "x", "--repo", "owner/repo", "--label", "work"}
+	result, err := filingFill(args)
+	if err != nil || len(result.Requests) != 1 || result.Requests[0].Port != "fill-template" {
+		t.Fatalf("fill --repo answers %+v, %v, and wants the template component's fill asked", result, err)
+	}
+	asked := result.Requests[0].Value.(map[string]any)
+	if asked["template"] != "work" || asked["title"] != "plain-titles" || asked["raw"] != "x" {
+		t.Fatalf("fill asks %v", asked)
+	}
+	filed, err := result.Then([]any{"the-filled-template"})
+	if err != nil || len(filed.Requests) != 1 || filed.Requests[0].Port != "file-issue" {
+		t.Fatalf("after the fill, the component asks %+v, %v, and wants the issue write", filed, err)
+	}
+	write := filed.Requests[0].Value.(map[string]any)
+	if write["filled"] != "the-filled-template" || write["owner"] != "owner" || write["repo"] != "repo" || fmt.Sprint(write["labels"]) != "[work]" {
+		t.Fatalf("the issue write asks %v", write)
+	}
+	done, err := filed.Then([]any{map[string]any{"repo": "owner/repo", "number": 7, "url": "https://example.com/owner/repo/issues/7"}})
+	if err != nil || done.Text != "passes\nfiled owner/repo#7: https://example.com/owner/repo/issues/7\n" {
+		t.Fatalf("the filed answer is %q, %v", done.Text, err)
+	}
+	thin := append([]string{}, args...)
+	thin[6] = `{"situation":"S."}`
+	refused, err := filingFill(thin)
+	if err != nil || len(refused.Requests) != 0 || !strings.HasPrefix(refused.Text, "refused: ") {
+		t.Fatalf("a refused fill answers %+v, %v, and wants nothing asked", refused, err)
 	}
 }
