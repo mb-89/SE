@@ -4649,6 +4649,24 @@ def hook_event_of(text: str) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
+def with_blocker(body: str, blocker: int) -> str:
+    """`body` with `#<blocker>` in its "Blocked by" section, one reference per line: a section
+    that reads "None" becomes the blocker's line, an existing list gains it at its end once, and a
+    body without the section gets one."""
+    blocked = markdown_sections(body).get("blocked by", "")
+    entries = [line for line in blocked.splitlines()
+               if line.strip() and line.strip().rstrip(".").casefold() != "none"]
+    reference = f"#{blocker}"
+    if reference not in (entry.strip() for entry in entries):
+        entries.append(reference)
+    replacement = "## Blocked by\n\n" + "\n".join(entries).rstrip() + "\n"
+    pattern = r"^## Blocked by\s*\n.*?(?=^## |\Z)"
+    if re.search(pattern, body, flags=re.MULTILINE | re.DOTALL):
+        return re.sub(pattern, lambda match: replacement + ("\n" if match.end() < len(body) else ""),
+                      body, count=1, flags=re.MULTILINE | re.DOTALL)
+    return body.rstrip() + "\n\n" + replacement
+
+
 def block(root: Path, number: int, blocker: int, repo: str | None) -> None:
     issue = fetch_issue(root, number, resolve_repo(root, repo))
     target_repo = issue["repo"]
@@ -4672,19 +4690,7 @@ def block(root: Path, number: int, blocker: int, repo: str | None) -> None:
             *hostname_argument, "-F", f"issue_id={internal_blocker_id}",
         ],
     )
-    sections = markdown_sections(issue["body"])
-    blocked = sections.get("blocked by", "")
-    entries = [line for line in blocked.splitlines() if line.strip()]
-    reference = f"#{blocker}"
-    if reference not in entries:
-        entries.append(reference)
-    replacement = "## Blocked by\n\n" + "\n".join(entries).rstrip() + "\n"
-    body = issue["body"]
-    pattern = r"^## Blocked by\s*\n.*?(?=^## |\Z)"
-    if re.search(pattern, body, flags=re.MULTILINE | re.DOTALL):
-        body = re.sub(pattern, replacement + "\n", body, flags=re.MULTILINE | re.DOTALL)
-    else:
-        body = body.rstrip() + "\n\n" + replacement
+    body = with_blocker(issue["body"], blocker)
     run_gh_with_body(
         root, ["issue", "edit", str(number), *repo_arguments(target_repo)], body
     )

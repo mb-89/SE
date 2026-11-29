@@ -10239,3 +10239,29 @@ def test_integrate_never_closes_an_issue_the_description_names_only_with_refs():
                                       "Landed.", "Integrated.", [], close_work=False)
     steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
     assert ("comment_issue", 7) in steps and ("close_issue", 7) not in steps
+
+
+@pytest.mark.parametrize(("blocked", "expected"), [
+    ("None", "#35"),
+    ("None.", "#35"),
+    ("#12\n#20", "#12\n#20\n#35"),
+    ("#35", "#35"),
+])
+def test_block_writes_the_blocker_as_one_line_whatever_the_section_held(blocked, expected):
+    body = f"## Goal\n\nx\n\n## Blocked by\n\n{blocked}\n\n## Requirements\n\n1. It.\n"
+    written = work_tickets.with_blocker(body, 35)
+    assert work_tickets.markdown_sections(written)["blocked by"] == expected
+    assert written.startswith("## Goal\n\nx\n\n## Blocked by\n\n") and written.endswith(
+        "## Requirements\n\n1. It.\n")
+
+
+def test_block_on_an_issue_reading_none_edits_its_body_to_the_blocker_alone(main_checkout, monkeypatch):
+    calls, bodies = [], []
+    monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: {
+        "repo": "git.example/owner/repo", "body": "## Goal\n\nx\n\n## Blocked by\n\nNone\n"})
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args, **_: calls.append(args) or "4242")
+    monkeypatch.setattr(work_tickets, "run_gh_with_body",
+                        lambda root, args, body: bodies.append(body))
+    work_tickets.block(main_checkout, 7, 35, "git.example/owner/repo")
+    assert bodies == ["## Goal\n\nx\n\n## Blocked by\n\n#35\n"]
+    assert calls[1][1].endswith("issues/7/dependencies/blocked_by") and "issue_id=4242" in calls[1]
