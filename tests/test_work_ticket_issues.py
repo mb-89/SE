@@ -4473,7 +4473,8 @@ def test_a_fast_forward_landing_moves_main_to_the_tested_commit_written_as_the_p
 
     title = "Integrate feature/worker (work issue #5, PR #7)"
     assert [call[0] for call in github.calls] == [
-        "open_pull", "create_pull", "check_run", "pull", "comment", "close_pull"]  # no squash
+        "open_pull", "create_pull", "check_run", "check_runs_named", "pull", "comment",
+        "close_pull"]  # no squash
     commit = github.calls[2][1]  # the commit check passed on
     assert commit == origin_main(main_checkout) and commit.startswith(short)
     assert fast_forwarded_onto_origin(main_checkout, commit)
@@ -5040,7 +5041,8 @@ def test_without_ci_a_fast_forward_landing_lands_on_the_status_of_the_commit_it_
     work_tickets.integrate(main_checkout, 7, None, None)
 
     assert [call[0] for call in github.calls] == [
-        "create_status", "open_pull", "create_pull", "statuses", "pull", "comment", "close_pull"]
+        "create_status", "open_pull", "create_pull", "statuses", "check_runs_named", "pull",
+        "comment", "close_pull"]
     landed = github.calls[0][1]
     assert landed == origin_main(main_checkout)  # main is the very commit the status is on
     assert fast_forwarded_onto_origin(main_checkout, landed)
@@ -5898,7 +5900,8 @@ def test_integrate_landing_fast_forward_overrides_a_squash_se_toml_for_that_run(
     short = work_tickets.integrate(main_checkout, 7, None, None, landing_choice="fast-forward")
 
     assert [call[0] for call in github.calls] == [
-        "open_pull", "create_pull", "check_run", "pull", "comment", "close_pull"]  # no squash
+        "open_pull", "create_pull", "check_run", "check_runs_named", "pull", "comment",
+        "close_pull"]  # no squash
     commit = origin_main(main_checkout)
     assert commit.startswith(short) and fast_forwarded_onto_origin(main_checkout, commit)
     assert git_run(main_checkout, "rev-parse", f"{commit}^", check=True).stdout.strip() == base
