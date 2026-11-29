@@ -145,6 +145,7 @@ type fixture struct {
 	env                        map[string]string
 	origins                    origins
 	hooks                      map[string]string // each checkout's core.hooksPath
+	probes                     []start.Probe     // the battery's; none unless a test names them
 }
 
 func (f *fixture) world() start.World {
@@ -155,6 +156,7 @@ func (f *fixture) world() start.World {
 		Live:  func(context.Context, string) start.Object { return f.live },
 		Env:   func(name string) string { return f.env[name] },
 		Self:  "/bin/se",
+		Probe: func() []start.Probe { return f.probes },
 	}
 }
 
@@ -168,11 +170,13 @@ func plugin(t *testing.T, path, version string) {
 		write(t, filepath.Join(path, "skills", name, "SKILL.md"), "---\nname: "+name+"\n---\n")
 	}
 	write(t, filepath.Join(path, "skills", "decision", "example.md"), "not a skill\n")
-	report, err := os.ReadFile(filepath.Join("..", "..", "templates", "boot-report.md"))
-	if err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"boot-report.md", "boot-details.md"} {
+		report, err := os.ReadFile(filepath.Join("..", "..", "templates", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(path, "templates", name), string(report))
 	}
-	write(t, filepath.Join(path, "templates", "boot-report.md"), string(report))
 }
 
 // setup is the Python suite's fixture: SE 1.2.0 at its origin, a project with lib (^1.2, locked
@@ -238,10 +242,12 @@ func (f *fixture) checked() {
 func (f *fixture) request(mode string, args ...string) start.StatusRequest {
 	req := start.StatusRequest{SE: f.se, Root: f.project, Local: f.config, Cache: f.cache, Host: "claude", Offline: true}
 	switch mode {
-	case "greeting":
+	case "greeting": // with the details, which most tests read; brief is the report alone
+		req.Greeting, req.Full = true, true
+	case "brief":
 		req.Greeting = true
 	case "hook":
-		req.Hook = true
+		req.Hook, req.Full = true, true
 	}
 	for i := 0; i < len(args); i += 2 {
 		switch args[i] {
@@ -486,22 +492,28 @@ func manifest(t *testing.T, root, name string) {
 }
 
 func TestAPluginOlderThanTheSECheckoutItWorksOnIsNamedInOneLine(t *testing.T) {
-	// A cloud container restored from a cached snapshot runs an older plugin than the checkout.
+	// A cloud container restored from a cached snapshot runs an older plugin than the checkout;
+	// the start runs from the checkout (SE#1835) and says why the plugin can be older.
 	f := setup(t)
 	f.seed(current(), nil)
 	manifest(t, f.se, "se")
+	plugin(t, f.project, "1.4.0")
 	manifest(t, f.project, "se")
-	write(t, filepath.Join(f.project, "se.toml"), "[project]\nversion = \"1.4.0\"\n")
+	os.MkdirAll(filepath.Join(f.project, "scripts"), 0o755)
 	_, session := split(f.said())
-	equal(t, session, []string{`SE 1.2.0 runs, older than this checkout's SE 1.4.0: in the cloud, a container restored from a cached snapshot, which the environment rebuilds only when its setup script changes (docs/install.md "Cloud sessions")`})
-	// Current, or a checkout of another plugin: no line.
-	for _, c := range [][2]string{{"1.2.0", "se"}, {"1.4.0", "other"}} {
-		write(t, filepath.Join(f.project, "se.toml"), "[project]\nversion = \""+c[0]+"\"\n")
-		manifest(t, f.project, c[1])
-		if _, session := split(f.said()); session != nil {
-			t.Fatal(c, session)
-		}
+	equal(t, session, []string{`SE root: this checkout of SE (1.4.0), not the installed SE 1.2.0 the host loaded: every call of the start goes to the checkout, and SE's scripts run from it; the host's plugin is older: in the cloud, a container restored from a cached snapshot, which the environment rebuilds only when its setup script changes (docs/install.md "Cloud sessions")`})
+	// Current: the switch alone; a checkout of another plugin: no line.
+	plugin(t, f.project, "1.2.0")
+	lineWith(t, split2(f.said()), "SE root: this checkout of SE (1.2.0), not the installed SE 1.2.0 the host loaded: every call of the start goes to the checkout, and SE's scripts run from it")
+	manifest(t, f.project, "other")
+	if _, session := split(f.said()); session != nil {
+		t.Fatal(session)
 	}
+}
+
+func split2(lines []string) []string {
+	_, session := split(lines)
+	return session
 }
 
 func TestTheHandoverFileIsNamedForTheSessionWhereTheCheckoutHoldsOne(t *testing.T) {

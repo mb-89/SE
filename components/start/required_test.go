@@ -398,3 +398,37 @@ func TestAWarmStartRunsOnlyItsPlacementProbeAndAdapterHelpNeverAnInstall(t *test
 	}
 	equal(t, len(f.loaders.calls), 1+1+adapters) // the placement, obs's probe, each adapter's --help
 }
+
+func TestAStartInACheckoutOfSENewerThanTheInstalledOneMakesEveryCallToOneRoot(t *testing.T) {
+	// SE#1835's rider of 29 Nov: the checkout's start ran with the installed SE as its root, and
+	// called scripts the installed SE lacks. A start in a checkout of SE uses it for every call.
+	f := setup(t)
+	f.requiredSE()
+	write(t, filepath.Join(f.se, ".claude-plugin", "plugin.json"), `{"name": "se"}`)
+	checkout := filepath.Join(filepath.Dir(f.se), "checkout")
+	if err := os.CopyFS(checkout, os.DirFS(f.se)); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(checkout, "se.toml"))
+	write(t, filepath.Join(checkout, "se.toml"), strings.Replace(string(data), `version = "1.2.0"`, `version = "1.3.0"`, 1))
+	os.MkdirAll(filepath.Join(checkout, "scripts"), 0o755)
+	report, session := f.requiredStart(checkout)
+	equal(t, report[0], "SE 1.3.0 started")
+	lineWith(t, session, "SE root: this checkout of SE (1.3.0), not the installed SE 1.2.0 the host loaded")
+	if len(f.loaders.calls) == 0 {
+		t.Fatal("the start made no call")
+	}
+	for _, call := range f.loaders.calls {
+		for _, word := range call {
+			if strings.Contains(filepath.ToSlash(word), filepath.ToSlash(f.se)) {
+				t.Fatalf("%q goes to the installed SE", call)
+			}
+		}
+	}
+	equal(t, f.loaders.calls[0][6:9], []string{filepath.ToSlash(filepath.Join(checkout, "scripts", "se_modules.py")), "--root", checkout})
+	for _, asked := range f.loaders.asked {
+		if strings.Contains(asked[1], f.se) {
+			t.Fatalf("the core is asked for the installed SE: %q", asked)
+		}
+	}
+}
