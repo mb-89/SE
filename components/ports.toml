@@ -1,0 +1,47 @@
+# Every Go package of SE's components/ and the Python originals its port retires (work issue
+# "go-port-replaces-original", from overhaul #1993 finding 10). A port routes its callers through
+# Go, which calls out to Python only where its own implementation is still missing; the original
+# goes when the port takes over, with no parallel fallback (components/README.md "The ports").
+#
+# `[ports.<package>]`: the folder under components/; `original`, each Python original as
+# `<path>` (a whole file) or `<path>:<name>` (a function or class defined at the top of that
+# file), [] for a package that ports nothing; `why`, for [], what the package is instead.
+#
+# Read by scripts/hygiene.py: its check `ports` refuses a Go package declared nowhere here, and its
+# check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
+# they go, "error" from the landing that retires the last).
+
+[ports.agreement]
+original = []
+why = "the Go components' tests on one GitHub snapshot, and the Go reading of SE's scripts' commands held to Python's"
+
+[ports."cmd/se"]
+original = []
+why = "the se binary, which carries the components and their command-line verbs"
+
+[ports."cmd/review-due"]
+original = []
+why = "the review trigger's own command, for an se binary older than its verb (scripts/review_door.py)"
+
+[ports.fleet]
+original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]
+
+[ports.origin]
+original = ["scripts/work_tickets.py:fleet_branches"]
+
+[ports.retro-due]
+original = []
+why = "the greeting's live countdowns over the names, asking review-due"
+
+[ports.review-due]
+original = ["scripts/retro.py:retro_countdown", "scripts/overhaul.py:overhaul_countdown"]
+
+[ports.snap]
+original = []
+why = "the one reader of kern's GitHub snapshot names that the fleet and retro-due components share"
+
+[ports.start]
+original = ["scripts/se_start.py"]
+
+[ports.template]
+original = ["scripts/templates.py", "scripts/se_templates.py"]

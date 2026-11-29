@@ -1,0 +1,77 @@
+# se:template se/python-module 1.0.0
+"""The one door to SE's Go components (`components/`): a Python script asks a verb of the `se`
+binary here and keeps no implementation of its own (work issue "go-port-replaces-original";
+`components/ports.toml` names each port and the Python originals it retires).
+
+Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
+stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/template_door.py),
+`se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
+start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
+PATH. Where that binary is older than the verb, or there is none, the door builds the binary from
+SE's own `components/` with `go run`, so a caller never falls back to a Python original.
+
+Tests answer it through the process door's fake (`tests/fake_processes.py`).
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+
+import process_door
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class GoDoorError(RuntimeError):
+    """The component refused the request or could not answer it: its reason, as it said it."""
+
+
+def clock() -> datetime:
+    """The moment a request to a Go component counts to where its caller names none: now. Tests pin
+    it (tests/conftest.py `go_clock`), so the request a test sends is one the component's recording
+    holds (tests/go_answers.py)."""
+    return datetime.now(timezone.utc)
+
+
+def no_verb(verb: str) -> str:
+    """What a binary older than `verb` answers on stderr (kern's cli), with exit code 2."""
+    return f'no command "{verb}"'
+
+
+def binary(root: Path = ROOT) -> str:
+    """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+    try:
+        named = (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
+    except OSError:
+        named = ""
+    if named and Path(named).is_file():
+        return named
+    installed = Path.home() / ".se" / "bin" / "se"
+    if installed.is_file():
+        return str(installed)
+    return shutil.which("se") or "se"
+
+
+def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
+    """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
+    GoDoorError with the component's reason where it refuses or fails."""
+    data = json.dumps(request)
+    try:
+        done = process_door.run([binary(root), *words], input=data,
+                                capture_output=True, text=True, encoding="utf-8")
+        older = done.returncode == 2 and no_verb(words[0]) in (done.stderr or "")
+    except FileNotFoundError:
+        older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+    if older and (ROOT / "components" / "go.mod").is_file():
+        done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
+                                capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")
+    asked = " ".join(words[:2])
+    if done is None:
+        raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "
+                          "to build it from; install SE's binary (docs/install.md)")
+    if done.returncode:
+        raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
+    return json.loads(done.stdout)

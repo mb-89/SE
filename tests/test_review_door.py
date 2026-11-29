@@ -13,7 +13,7 @@ import pytest
 
 import process_door
 import review_door
-import template_door
+import go_door
 from fake_processes import Answer
 import fake_review_due
 
@@ -25,7 +25,7 @@ REQUEST = {"now": "2026-11-12T00:00:00Z", "issues": [], "pulls": []}
 def binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     named = tmp_path / "se-9.9.9"
     named.write_text("", encoding="utf-8")
-    monkeypatch.setattr(template_door, "binary", lambda root=template_door.ROOT: str(named))
+    monkeypatch.setattr(go_door, "binary", lambda root=go_door.ROOT: str(named))
     return named
 
 
