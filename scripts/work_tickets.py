@@ -8216,103 +8216,6 @@ def suite_notice(seconds: float, limit: float, detail: str = "") -> str:
             f"(limit {limit:g} s{detail})")
 
 
-# A sharded suite (docs/tests.md "Test budget"): each shard records its time, `check` judges the slowest.
-SHARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-
-
-@dataclass(frozen=True)
-class ShardTime:
-    """One shard's record: its name, its command's wall time and exit code."""
-
-    name: str
-    seconds: float
-    exit_code: int
-
-
-def record_shard(root: Path, name: str, directory: Path, command: list[str]) -> int:
-    """Run one shard's command in `root`, its output shown as it runs, time it and write its
-    record, `<directory>/<name>.json`, for suite_time_of_shards; returns the command's exit code."""
-    if not SHARD_NAME.fullmatch(name):
-        raise QueueError(f"suite-shard: the shard name {name!r} must be letters, digits, '.', '_' "
-                         "or '-', starting with a letter or digit; name it so")
-    if not command:
-        raise QueueError("suite-shard: no shard command; give it after --, for example "
-                         "suite-shard --worktree . --name one --record <dir> -- pytest -q tests/a")
-    feedback.phase(f"suite shard {name}: {' '.join(command)}")
-    started = clock()
-    try:
-        code = process_door.run(command, cwd=root, shell=False, check=False).returncode
-    except OSError as error:
-        raise QueueError(f"suite-shard: cannot run {command[0]}: {error}") from error
-    seconds = clock() - started
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{name}.json"
-    path.write_text(json.dumps({"shard": name, "seconds": round(seconds, 3), "exit_code": code}),
-                    encoding="utf-8", newline="\n")
-    print(f"Shard {name}: {seconds:.1f} s, exit code {code}; recorded in {path}")
-    return code
-
-
-def shard_times(directory: Path) -> list[ShardTime]:
-    """The shard records in `directory`, by name; refuses one it cannot read, naming the file."""
-    shards = []
-    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-            shard = ShardTime(str(record["shard"]), float(record["seconds"]),
-                              int(record["exit_code"]))
-        except (ValueError, KeyError, TypeError) as error:
-            raise QueueError(f"suite-time: {path} is no shard record suite-shard wrote ({error}); "
-                             "run the shard again") from error
-        shards.append(shard)
-    return shards
-
-
-def workflow_annotation(level: str, message: str) -> str:
-    """`message` as a GitHub workflow command `::<level>::` (error, warning), escaped so a line
-    break or `%` in it survives as text."""
-    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return f"::{level}::{escaped}"
-
-
-def suite_time_of_shards(root: Path, directory: Path, expect: int | None) -> str:
-    """CI's suite time of a sharded suite: the slowest shard's, as the shards run side by side.
-    Prints each shard, then holds the run to the budget as the reference run: refuses a missing
-    shard, and a failed one without printing a time, as a failed run's time is no suite time; prints
-    the notice ci_suite_time reads. A time over the target or the limit is recorded, never refused
-    (slow_line): a `::notice` annotation on stdout, in order with what it printed before it."""
-    budget = suite_budget(root)
-    shards = shard_times(directory)
-    if not shards:
-        raise QueueError(f"suite-time: no shard records in {directory}; each shard runs "
-                         "suite-shard --record <dir> and the check job collects them there")
-    if expect is not None and len(shards) != expect:
-        raise QueueError(f"suite-time: {len(shards)} shard records in {directory}, expected "
-                         f"{expect} ({', '.join(shard.name for shard in shards)}); a shard that "
-                         "did not record its time is missing; run it again")
-    print("Shards:\n" + "\n".join(f"  {shard.name}: {shard.seconds:.1f} s, exit code "
-                                   f"{shard.exit_code}" for shard in shards), flush=True)
-    failed = [shard for shard in shards if shard.exit_code != 0]
-    if failed:
-        raise QueueError(
-            f"suite-time: the run failed: shard {', '.join(shard.name for shard in failed)} failed "
-            f"(exit code {', '.join(str(shard.exit_code) for shard in failed)}), so it reports no "
-            "suite time; fix the failing tests its job names")
-    slowest = max(shards, key=lambda shard: shard.seconds)
-    seconds, limit = slowest.seconds, budget.limit_seconds
-    print(suite_notice(seconds, limit, f"; slowest of {len(shards)} shards: {seconds:.1f} s "
-                                       f"(shard {slowest.name})"), flush=True)
-    metrics.note(suite_seconds=round(seconds, 3), suite_limit_seconds=limit)
-    timing = (f"{seconds:.1f} s, the slowest of {len(shards)} shards (shard {slowest.name}) "
-              f"(target {budget.target_seconds:g} s, limit {limit:g} s)")
-    slow = slow_line("the sharded suite", seconds,
-                     (budget.target_seconds, "[tests] target_seconds in se.toml"),
-                     (limit, "[tests] limit_seconds in se.toml"))
-    if slow:
-        print(workflow_annotation("notice", slow), flush=True)
-    return timing
-
-
 def slow_line(what: str, seconds: float, target: tuple[float, str], limit: tuple[float, str]
               ) -> str:
     """The record of a passing run over its target or its limit, or "" under both. No time
@@ -9528,29 +9431,6 @@ def abandon_landing(root: Path, target: str, landing: str) -> None:
     run_git(root, "branch", "-D", landing)
 
 
-def record_steps(remote: str, landing: str, record: dict[str, str] | None) -> tuple[Step, ...]:
-    """Where se.toml [tests] trust_integrator is on, the integrator's record of its pass
-    (docs/tests.md "Trusted landings"): dispatch se-pass-record.yml on `landing` with `record`, wait for
-    its run, so the record is on the landing head before check starts; none where trust is off."""
-    if record is None:
-        return ()
-    where, workflow = owner_repo(remote), trust.RECORD_WORKFLOW
-    return (
-        Step("dispatch_record", "actions_run_trigger", {
-            **where, "method": "run_workflow", "workflow_id": workflow, "ref": landing,
-            "inputs": record},
-            note=f"First note the newest workflow_dispatch run of {workflow} (actions_list "
-                 "list_workflow_runs): the run this dispatch starts is the first one newer. Its "
-                 f"check run {trust.RECORD_CHECK} on {record['sha']} is the record check trusts"),
-        Step("wait_record", "actions_list", {
-            **where, "method": "list_workflow_runs", "resource_id": workflow,
-            "workflow_runs_filter": {"event": "workflow_dispatch"}},
-            note=f"Every {RUN_POLL_SECONDS} s, up to {RECORD_POLLS * RUN_POLL_SECONDS // 60} "
-                 "minutes, until that run completes; whatever its conclusion, go on: without a "
-                 "record check runs the full suite"),
-    )
-
-
 def landing_without_ci(root: Path, rev: str) -> bool:
     """Whether se.toml at `rev` (the integration branch a landing starts from) sets `[tests] ci =
     false`: the integrator's status is the verdict, not CI's check (docs/tests.md "Landing without CI")."""
@@ -9599,31 +9479,16 @@ def accept_status(door: GitHub, verdict: dict[str, str]) -> str:
     return verdict["url"]
 
 
-def integrator_record(root: Path, landed: str, tested: str) -> dict[str, str] | None:
-    """The record's inputs for the landing head `landed`, whose suite passed on `tested`, where
-    se.toml [tests] trust_integrator is on; None where it is off (docs/tests.md "Trusted landings")."""
-    try:
-        if not trust.trust_settings(root, landed).on:
-            return None
-        seconds = (metrics.snapshot() or {}).get("suite_seconds")
-        return trust.record_inputs(root, landed, tested,
-                                   float(seconds) if isinstance(seconds, (int, float)) else None)
-    except trust.TrustError as error:
-        raise QueueError(f"The integrator's record: {error}") from error
-
-
 def landing_plan(remote: str, landing: str, target: str, base: str, landed: str, title: str,
                  message: str, description: str, then: str, tracker: str,
-                 record: dict[str, str] | None = None, mode: str = SQUASH, *,
-                 verdict: dict[str, str] | None = None) -> Plan:
-    """The pause search on `tracker`, the integrator's record where trust is on, then open or
-    reuse the landing pull request, wait for `check` on `landed` and, for a squash landing,
+                 mode: str = SQUASH, *, verdict: dict[str, str] | None = None) -> Plan:
+    """The pause search on `tracker`, then open or reuse the landing pull request, wait for `check` on `landed` and, for a squash landing,
     squash-merge it there with exactly `title` and `message`: the GitHub steps of landing on
     `target`. A fast-forward landing ends at the check: the push that moves `target` to `landed`
     is git's, the command's that follows (fast_forward). Where `verdict` names the integrator's
     status (a landing without CI), that status is written first and read in place of `check`."""
     where = owner_repo(remote)
-    recording = (*record_steps(remote, landing, record), *status_steps(remote, verdict))
+    recording = status_steps(remote, verdict)
     number = Later("pull number", 2 + len(recording))
     waiting = Step("wait_check", "pull_request_read", {
         **where, "method": "get_check_runs", "pullNumber": number},
@@ -9740,22 +9605,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
             )
         return {"merge commit sha": merged}
 
-    def dispatch_record(arguments: dict[str, object], _: str) -> None:
-        seen["record before"] = str(door.newest_run(trust.RECORD_WORKFLOW))
-        door.dispatch(str(arguments["workflow_id"]), str(arguments["ref"]),
-                      dict(arguments["inputs"]))
-
-    def wait_record(arguments: dict[str, object], _: str) -> None:
-        try:
-            _, run = wait_for_run(door, trust.RECORD_WORKFLOW, int(seen["record before"]),
-                                  "the integrator's record", RECORD_POLLS)
-        except QueueError as error:  # a landing without its record runs check in full
-            print(f"No integrator record: {error}; check runs the full suite")
-            return
-        print(f"The integrator's record: {run.get('conclusion')} ({run.get('html_url')})")
-
-    return {"paused": paused, "dispatch_record": dispatch_record, "wait_record": wait_record,
-            "write_status": write_status, "open_pull": open_pull, "wait_check": check,
+    return {"paused": paused, "write_status": write_status, "open_pull": open_pull, "wait_check": check,
             "squash": squash}
 
 
@@ -10139,10 +9989,8 @@ def integrate(
             "landing_mode": mode, "took": took,
             **({"landing_once": True} if once else {}),
         }
-        record = integrator_record(root, landed, tested)
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
-        first = 2 + len(record_steps(remote, landing, record)) + len(  # the landing pull request's step
-            status_steps(remote, verdict))
+        first = 2 + len(status_steps(remote, verdict))  # the landing pull request's step
         last = first + (2 if mode == SQUASH else 1)  # the merge, or the check a push follows
         landing_desc = ("--landing-description <file: the landing pull request's description, as "
                         f"pull_request_read get reads it after step {last}> ")
@@ -10156,7 +10004,7 @@ def integrate(
             issue_url(tracker, work_number) if work_number is not None else None,
             state["release_kind"], metrics.snapshot())
         plan = landing_plan(remote, landing, target, base, landed, title, message, description,
-                            then, tracker, record, mode, verdict=verdict)
+                            then, tracker, mode, verdict=verdict)
         door = relay_door(root, remote) if handing_off else None
         if door is not None:  # one call through kern: each GitHub step is a github.step
             feedback.phase("landing plan through kern's relay: the landing pull request, its "
@@ -10452,7 +10300,6 @@ def record_fix(root: Path, branch: str) -> str:
             feedback.phase("public check")
             run_public_check(root, old)
         guard_pushed_tree(root, new)
-        record = integrator_record(root, new, new)
     finally:
         run_git(root, "switch", "-q", "--discard-changes", target)
     old_plan = state.get("plan") if isinstance(state.get("plan"), dict) else {}
@@ -10461,7 +10308,7 @@ def record_fix(root: Path, branch: str) -> str:
     plan = landing_plan(str(state["remote"]), landing, target, str(state["base"]), new,
                         str(opened.get("title") or ""), str(squashed.get("commit_message") or ""),
                         str(opened.get("body") or ""), str(old_plan.get("then") or ""),
-                        str(state["tracker"]), record, SQUASH)
+                        str(state["tracker"]), SQUASH)
     state.update(landed=new, suite=suite_result, plan=plan.data(),
                  fixes=[*(state.get("fixes") or []), *fixes])
     path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -10634,7 +10481,6 @@ def start_startable(root: Path, repo: str) -> tuple[int, int]:
 
 
 REF_WORKFLOW = "ref-maintenance.yml"
-RECORD_POLLS = 30  # five minutes: the record's job takes seconds once a runner picks it up
 REFS_REQUEST_MARKER = "<!-- se:refs-request -->"
 REFS_DRY_RUN_MARKER = "<!-- se:refs-dry-run -->"
 REFS_APPLIED_MARKER = "<!-- se:refs-applied -->"
@@ -12813,42 +12659,6 @@ def run_test_seconds(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("suite-shard", "on CI, run one shard of a sharded suite, the COMMAND after --, show its "
-                        "output, time it and write its record DIR/NAME.json for suite-time; exit "
-                        "code the command's (docs/tests.md \"Test budget\")",
-         WORKTREE,
-         arg("--name", required=True, help="the shard's name, unique among the shards"),
-         arg("--record", required=True, type=Path, metavar="DIR",
-             help="directory the record is written to, collected for suite-time"),
-         arg("shard_command", nargs=argparse.REMAINDER, metavar="-- COMMAND",
-             help="the shard's command and its arguments, run without a shell"))
-def run_suite_shard(root: Path, args: argparse.Namespace) -> int:
-    command = args.shard_command[1:] if args.shard_command[:1] == ["--"] else args.shard_command
-    return record_shard(root, args.name, args.record, command)
-
-
-@command("suite-time", "in CI's check job, judge a sharded suite: its time is its slowest "
-                       "shard's, from the records suite-shard wrote; prints it as the notice CI's "
-                       "suite time is read from, and no time when a shard failed; refusals are "
-                       "error annotations and a time over the target or limit a notice, never "
-                       "refused; exit code 1 when a shard failed or is missing "
-                       "(docs/tests.md \"Test budget\")",
-         WORKTREE,
-         arg("--shards", required=True, type=Path, metavar="DIR",
-             help="directory holding the shards' records"),
-         arg("--expect", type=positive_int, metavar="N",
-             help="how many shards run; fewer or more records refuse"))
-def run_suite_time(root: Path, args: argparse.Namespace) -> int:
-    # Its refusals are `::error` annotations on stdout, after the shards it listed.
-    try:
-        timing = suite_time_of_shards(root, args.shards, args.expect)
-    except QueueError as error:
-        print(workflow_annotation("error", str(error)), flush=True)
-        return 1
-    print(f"Suite time: {timing}", flush=True)
-    return 0
-
-
 def iso_day(text: str) -> str:
     """A `YYYY-MM-DD` date argument, as given."""
     try:
@@ -13297,7 +13107,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
              "remote": remote, "landing_mode": mode}
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
-                        release_description(tag, packages, kind), then, tracker, None, mode,
+                        release_description(tag, packages, kind), then, tracker, mode,
                         verdict=verdict)
     door = relay_door(root, remote) if handing_off else None
     if handing_off and door is None:
@@ -14169,8 +13979,8 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
-     ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite", "suite-shard",
-      "suite-time", "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+     ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
+      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs

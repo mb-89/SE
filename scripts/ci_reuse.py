@@ -18,9 +18,9 @@ net: on a pull request its head and the work pull request its landing descriptio
 the work pull requests they name. A run of the same reuse key checked out the same tree, so it ran
 the same workflow and the same tests: its result is the tree's.
 
-`key` writes the run's reuse key; the `trust` job names its decision step after it, so a later run
+`key` writes the run's reuse key; the `reuse` job names its decision step after it, so a later run
 reads each earlier run's key from that step's name in the jobs API. `decide` answers `suite`: `run`
-(this run runs them), `trusted` (the integrator's record, scripts/ci_trust.py) or `reused`, with
+(this run runs them) or `reused`, with
 the earlier run it took the result from and that result, `success` or `failure`. A scheduled run,
 a re-run attempt, a newest completed run of the head that was cancelled and a tree without such a
 run run everything; a failed earlier result is taken as failed. Standard library only: it runs
@@ -44,9 +44,9 @@ import component_versions
 import se_script
 
 REUSE_EVENTS = ("pull_request", "push")  # every event but the nightly safety net (schedule)
-DECIDE_STEP = "Reuse an earlier result of this tree"  # the trust job's step, named with the key
+DECIDE_STEP = "Reuse an earlier result of this tree"  # the reuse job's step, named with the key
 KEY_NAMED = re.compile(r"\(reuse key ([0-9a-f]{16})\)\s*$")
-CHECK_JOB, TRUST_JOB, PLATFORM_JOB, SHOWCASE_JOB = "check", "trust", "kern-platforms", "showcase"
+CHECK_JOB, REUSE_JOB, PLATFORM_JOB, SHOWCASE_JOB = "check", "reuse", "kern-platforms", "showcase"
 SUITE_STEP = "The complete suite and the suites beside it"
 REPORT_IN = re.compile(r"(?m)^<!-- se:field-report-in ([0-9]+) -->[ \t\r]*$")
 REPORT_MARK = "<!-- se:field-report -->"
@@ -108,7 +108,7 @@ class Event:
 
 @dataclass(frozen=True)
 class Decision:
-    suite: str  # run, trusted or reused
+    suite: str  # run or reused
     why: str
     source: str = ""  # the earlier run's URL, where reused
     result: str = ""  # its result, success or failure, where reused
@@ -134,8 +134,8 @@ def step(found: dict | None, prefix: str) -> dict | None:
 
 
 def key_of(jobs: list[dict]) -> str | None:
-    """The reuse key an earlier run's trust job named its decision step with; None before it."""
-    named = KEY_NAMED.search(str((step(job(jobs, TRUST_JOB), DECIDE_STEP) or {}).get("name") or ""))
+    """The reuse key an earlier run's reuse job named its decision step with; None before it."""
+    named = KEY_NAMED.search(str((step(job(jobs, REUSE_JOB), DECIDE_STEP) or {}).get("name") or ""))
     return named[1] if named else None
 
 
@@ -155,13 +155,10 @@ def results(jobs: list[dict]) -> dict[str, str]:
 
 
 def decide(event: Event, key: str, runs: list[dict], jobs_of: Callable[[dict], list[dict]],
-           trusted: bool = False, heads: tuple[str, ...] = ()) -> Decision:
+           heads: tuple[str, ...] = ()) -> Decision:
     """Whether this run takes the suite's result from one of `runs`, the runs of `check` for the
     heads of this landing's pull requests (`heads`, the event's head first), as the API lists
     them; `jobs_of` reads a run's jobs."""
-    if trusted:
-        return Decision("trusted", "the integrator's record of this tree is trusted "
-                                   "(scripts/ci_trust.py)")
     if event.name not in REUSE_EVENTS:
         return run_everything(f"a {event.name} {event.action}".rstrip() + " run checks its tree")
     if event.attempt > 1:
@@ -283,12 +280,11 @@ def api_of(env: dict[str, str]) -> Api:
                env["GITHUB_REPOSITORY"])
 
 
-def run_decide(root: Path, event: Event, trusted: bool, api: Api | None,
-               env: dict[str, str]) -> Decision:
-    """The decision step: trusted first, then the earlier runs, read only where they may count;
-    a key or a read that fails runs everything, with a warning."""
-    if trusted or not reads_earlier_runs(event):
-        return decide(event, "", [], lambda _: [], trusted)
+def run_decide(root: Path, event: Event, api: Api | None, env: dict[str, str]) -> Decision:
+    """The decision step: the earlier runs, read only where they may count; a key or a read
+    that fails runs everything, with a warning."""
+    if not reads_earlier_runs(event):
+        return decide(event, "", [], lambda _: [])
     try:
         key, of = checked_key(root, event)
         door = api or api_of(env)
@@ -316,8 +312,6 @@ def main(argv: list[str] | None = None, environ: dict[str, str] | None = None,
     for command in (key, decision):
         command.add_argument("--worktree", type=Path, default=Path("."),
                              help="the checkout (default .)")
-    decision.add_argument("--trusted", choices=("true", "false", ""), default="false",
-                          help="the trust job's lookup answer")
     args = parser.parse_args(argv)
     env = dict(os.environ if environ is None else environ)
     root = args.worktree.resolve()
@@ -331,7 +325,7 @@ def main(argv: list[str] | None = None, environ: dict[str, str] | None = None,
             ci_trust.output(env, key=value)
             print(f"Reuse key {value}: {of}")
             return 0
-        result = run_decide(root, event, args.trusted == "true", api, env)
+        result = run_decide(root, event, api, env)
     except ReuseError as error:
         print(f"::error title=se reused check::{args.command}: {error}")
         return 2

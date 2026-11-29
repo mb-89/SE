@@ -27,13 +27,9 @@
     "watch",
 ]
 "ci_reuse.py" = [
-    "--trusted",
     "--worktree",
     "decide",
     "key",
-]
-"ci_trust.py" = [
-    "--worktree",
 ]
 "claude_settings.py" = [
     "--repo",
@@ -51,7 +47,6 @@
     "--cli",
     "--exit-code",
     "--keep",
-    "--no-sync",
     "--repo",
     "install",
     "self-test",
@@ -329,11 +324,7 @@
     "list",
 ]
 "se_workflows.py" = [
-    "--ref",
-    "--repository",
     "--root",
-    "--source",
-    "check",
     "write",
 ]
 "session_cost.py" = [

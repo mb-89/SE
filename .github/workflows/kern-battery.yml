@@ -2,21 +2,15 @@
 # commit the application's se.lock locks (the action kern-at-pin), sets up the Go its go.mod pins
 # and uv, vets the Go code, and runs the application's tests, its Go and its Python tests,
 # as its se.toml [tests] command declares them, held to that table's one budget: over target_seconds
-# it warns, over limit_seconds or on a failed test it fails. An application calls the copy SE writes
-# into it at kern's pin (scripts/se_workflows.py, SE's docs/running.md "Workflows") with
+# it warns, over limit_seconds or on a failed test it fails. An application calls the plain copy
+# `se new app` made of it once, which is the application's own from then on
+# (scripts/se_workflows.py, SE's docs/running.md "Workflows"), with
 #
 #   jobs:
 #     check:
 #       uses: ./.github/workflows/kern-battery.yml
 #
-# Where the application's se.toml [tests] sets trust_integrator = true, the job trust passes it on
-# the integrator's record of exactly the tree checked out, and the battery's vet and tests do not
-# run (SE's docs/tests.md "Trusted landings"). Its action, integrator-pass, runs from the kern commit this
-# workflow runs at (job.workflow_sha), in an application's copy the pin it was written at. The default
-# is off: the battery runs in full, and the application grants nothing more than contents: read.
-#
-# SE keeps it, as an application's copy is written from SE (scripts/se_workflows.py); kern's own CI
-# runs in kern's repository.
+# SE keeps it, as an application copies it from SE; kern's own CI runs in kern's repository.
 name: kern-battery
 
 on:
@@ -27,68 +21,30 @@ on:
         type: string
         default: "."
 
-# No permissions of its own: the jobs take the caller's, contents: read where trust is off; where it
-# is on the application grants checks: write (the full pass's mark) and actions: read (the record's
-# run), as SE's docs/tests.md "Trusted landings" names.
+# No permissions of its own: the job takes the caller's, contents: read.
 
 jobs:
-  # Whether this run passes on the integrator's record of exactly this tree instead of running the
-  # battery (SE's docs/tests.md "Trusted landings"): only where the application's se.toml [tests]
-  # trust_integrator is on, never on the safety net's runs. Its full history counts the landings for
-  # se.toml [tests] full_every.
-  trust:
-    runs-on: ubuntu-26.04
-    outputs:
-      trusted: ${{ steps.lookup.outputs.trusted }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: kern at the tag the application pins
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .kern-battery
-          sparse-checkout: |
-            .github/actions
-            scripts
-      - name: The integrator's record of this tree
-        id: lookup
-        uses: ./.kern-battery/.github/actions/integrator-pass
-        with:
-          mode: lookup
-          worktree: ${{ inputs.directory }}
   battery:
-    needs: trust
     runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: ${{ inputs.directory }}
     steps:
       - uses: actions/checkout@v7
-      - name: The integrator's record of this tree is trusted
-        if: needs.trust.outputs.trusted == 'true'
-        run: echo "The battery did not run, as the integrator's record of this tree is trusted"
       # kern at the commit the application's se.lock locks, which its go.mod replaces kern by: the
-      # action's copy SE writes beside this workflow's (scripts/se_workflows.py).
+      # action's copy beside this workflow's (scripts/se_workflows.py).
       - name: kern at the pin
-        if: needs.trust.outputs.trusted != 'true'
         uses: ./.github/actions/kern-at-pin
         with:
           folder: ${{ inputs.directory }}
-      - if: needs.trust.outputs.trusted != 'true'
-        uses: actions/setup-go@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: ${{ inputs.directory }}/go.mod
           cache-dependency-path: ${{ inputs.directory }}/go.sum
-      - if: needs.trust.outputs.trusted != 'true'
-        uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v7
       - name: The Go code vets
-        if: needs.trust.outputs.trusted != 'true'
         run: go vet ./...
       - name: The tests, within their budget
-        if: needs.trust.outputs.trusted != 'true'
         shell: python3 {0}
         env:
           PYTHONUNBUFFERED: "1"
@@ -115,29 +71,3 @@ jobs:
                              f"{limit}: make the tests faster or raise the budget with its reason") or 1)
           if seconds > target:
               print(f"::warning::battery: {seconds:.1f} s is over se.toml [tests] target_seconds {target}")
-      # The safety net's bookkeeping, where trust_integrator is on (else they do nothing): a full
-      # pass marks its commit; a failed full run names the trusted records since the last one. Its
-      # action comes from the kern commit this workflow runs at, checked out after the tests, so
-      # the tests see the application's checkout alone.
-      - name: kern at the tag the application pins, for the safety net
-        if: ${{ !cancelled() && needs.trust.outputs.trusted != 'true' }}
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .kern-battery
-          sparse-checkout: |
-            .github/actions
-            scripts
-      - name: Mark the full pass
-        if: success() && needs.trust.outputs.trusted != 'true'
-        uses: ./.kern-battery/.github/actions/integrator-pass
-        with:
-          mode: full-pass
-          worktree: ${{ inputs.directory }}
-      - name: Name the trusted records the failure came through
-        if: failure() && needs.trust.outputs.trusted != 'true'
-        uses: ./.kern-battery/.github/actions/integrator-pass
-        with:
-          mode: finding
-          worktree: ${{ inputs.directory }}
