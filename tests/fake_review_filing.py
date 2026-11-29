@@ -50,12 +50,16 @@ def run_state(comments: list[str]) -> dict:
             "marker_phase": phase}
 
 
+def ref(value: str) -> str:
+    return value if "#" in value else f"#{value}"
+
+
 def state_marker(phase: str, findings: int) -> str:
     return f"<!-- se:retro-state {phase} findings={findings} -->"
 
 
 def outcome_marker(finding: int, kind: str, value: str) -> str:
-    detail = (f"Finding {finding}: filed as #{value}." if kind == "issue" else
+    detail = (f"Finding {finding}: filed as {ref(value)}." if kind == "issue" else
               f"Finding {finding}: declined — {value}." if kind == "declined" else
               f"Finding {finding}: merged into finding {value}.")
     return f"<!-- se:retro-outcome finding={finding} kind={kind} value={quote(value, safe='')} -->\n{detail}"
@@ -86,12 +90,13 @@ def outcome(req: dict) -> dict:
     if kind == "issue":
         issue = req.get("issue")
         if issue is None:
-            raise Refused(f"retro.py outcome: work issue #{value} does not exist")
+            raise Refused(f"retro.py outcome: work issue {ref(value)} does not exist")
+        texts = [issue.get("body") or "", *(issue.get("comments") or [])]
         if (str(issue.get("state")).lower() != "open"
                 or "work" not in {label.lower() for label in issue.get("labels") or []}
-                or not names(issue.get("body") or "", req["kind"], req["run"], finding)):
-            raise Refused(f"retro.py outcome: #{int(value)} must be an open work issue that names "
-                          f"`{run} finding {finding}`")
+                or not any(names(text, req["kind"], req["run"], finding) for text in texts)):
+            raise Refused(f"retro.py outcome: {ref(value)} must be an open work issue whose body or "
+                          f"a comment names `{run} finding {finding}`")
     elif kind == "merged":
         if int(value) == finding or int(value) > total:
             raise Refused(f"retro.py outcome: finding {finding} must merge into a different finding "

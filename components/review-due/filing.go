@@ -166,7 +166,7 @@ func OutcomeComment(finding int, kind, value string) string {
 	var detail string
 	switch kind {
 	case FiledAs:
-		detail = fmt.Sprintf("Finding %d: filed as #%s.", finding, value)
+		detail = fmt.Sprintf("Finding %d: filed as %s.", finding, IssueRef(value))
 	case Declined:
 		detail = fmt.Sprintf("Finding %d: declined — %s.", finding, value)
 	default:
@@ -199,11 +199,22 @@ func ReportSteps(number int, findings int, blesses bool) []Step {
 	return steps
 }
 
-// WorkIssue is a work issue as a filing decision reads it.
+// WorkIssue is a work issue as a filing decision reads it: its body and its comments, either of
+// which may name the finding it takes (a finding that rides along on an existing issue).
 type WorkIssue struct {
-	State  string   `json:"state"`
-	Labels []string `json:"labels"`
-	Body   string   `json:"body"`
+	State    string   `json:"state"`
+	Labels   []string `json:"labels"`
+	Body     string   `json:"body"`
+	Comments []string `json:"comments"`
+}
+
+// IssueRef is how an outcome names its issue: `#<n>` in the run's repository, or the value as
+// written, `<owner>/<repo>#<n>`, in another served repository.
+func IssueRef(value string) string {
+	if strings.Contains(value, "#") {
+		return value
+	}
+	return "#" + value
 }
 
 // OutcomeRequest is one finding's outcome to record: finding Finding of run Run, a run of Kind,
@@ -244,16 +255,20 @@ func RecordOutcome(req OutcomeRequest) (OutcomeAnswer, error) {
 	}
 	switch req.Outcome {
 	case FiledAs:
+		ref := IssueRef(req.Value)
 		if req.Issue == nil {
-			return OutcomeAnswer{}, fmt.Errorf("retro.py outcome: work issue #%s does not exist", req.Value)
+			return OutcomeAnswer{}, fmt.Errorf("retro.py outcome: work issue %s does not exist", ref)
 		}
 		work := false
 		for _, l := range req.Issue.Labels {
 			work = work || strings.EqualFold(l, Work)
 		}
-		n, _ := strconv.Atoi(req.Value)
-		if !strings.EqualFold(req.Issue.State, "open") || !work || !Names(req.Issue.Body, req.Kind, req.Run, req.Finding) {
-			return OutcomeAnswer{}, fmt.Errorf("retro.py outcome: #%d must be an open work issue that names `%s finding %d`", n, run, req.Finding)
+		named := Names(req.Issue.Body, req.Kind, req.Run, req.Finding)
+		for _, c := range req.Issue.Comments {
+			named = named || Names(c, req.Kind, req.Run, req.Finding)
+		}
+		if !strings.EqualFold(req.Issue.State, "open") || !work || !named {
+			return OutcomeAnswer{}, fmt.Errorf("retro.py outcome: %s must be an open work issue whose body or a comment names `%s finding %d`", ref, run, req.Finding)
 		}
 	case Merged:
 		target, _ := strconv.Atoi(req.Value)

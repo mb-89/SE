@@ -1915,7 +1915,7 @@ def scored_findings(previous: dict | None, retro: int, window: list[Issue],
         state = ("closed" if "completed" in reasons else TOO_EARLY if still
                  else reasons[0] if reasons else "none")
         kind, value = (outcomes or {}).get(number, ("", ""))
-        outcome = (f"issue #{value}" if kind == "issue" else
+        outcome = (f"issue {value if '#' in value else '#' + value}" if kind == "issue" else
                    f"declined: {value}" if kind == "declined" else
                    f"merged into finding {value}" if kind == "merged" else "not recorded")
         check = str(finding.get("check") or "")
@@ -2754,14 +2754,25 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
     if kind is None:
         raise QueueError(f"retro.py outcome: #{reference.run} is no run of "
                          f"{' or '.join(RUN_KINDS)}")
-    work = door.issue(int(value)) if outcome == "issue" else None
+    work, work_comments = None, []
+    if outcome == "issue":
+        other, _, number = value.rpartition("#")
+        issues = door
+        if other and other.lower() != "/".join(work_tickets.owner_repo(tracker).values()).lower():
+            issues = work_tickets.filing_door(root, other)  # a ride-along in another served repository
+            if issues is None:
+                raise QueueError(f"retro.py outcome: {value} is in another repository, which "
+                                 "needs a signed-in GitHub door to read")
+        work = issues.issue(int(number))
+        work_comments = bodies(issues.comments(int(number))) if work else []
     answer = filing("outcome", outcome={
         "run": reference.run, "kind": kind.name,
         "open": str(run_issue.get("state") or "").lower() == "open",
         "comments": bodies(comments), "finding": reference.finding, "outcome": outcome,
         "value": value,
         "issue": {"state": str(work.get("state") or ""), "labels": label_names(work),
-                  "body": str(work.get("body") or "")} if work else None})
+                  "body": str(work.get("body") or ""), "comments": work_comments}
+        if work else None})
     if not answer["steps"]:
         print(answer["then"])
         return
@@ -2897,6 +2908,22 @@ def run_bless(args: argparse.Namespace) -> int:
     except subprocess.TimeoutExpired:
         raise QueueError("bless reached its one-minute network budget; repeat the same command "
                          "to read back and resume safely; an existing blessing keeps the gate open") from None
+
+
+#: An outcome's issue in another repository: `<owner>/<repo>#<n>`, or its URL.
+OTHER_ISSUE = re.compile(r"(?:https://[^/\s]+/)?([\w.-]+/[\w.-]+)(?:#|/issues/)([1-9]\d*)")
+
+
+def outcome_issue(value: str) -> str:
+    """`retro.py outcome --issue`'s value as the outcome records it: `<n>`, or
+    `<owner>/<repo>#<n>` for an issue of another repository."""
+    if re.fullmatch(r"[1-9]\d*", value.strip()):
+        return value.strip()
+    match = OTHER_ISSUE.fullmatch(value.strip())
+    if match is None:
+        raise argparse.ArgumentTypeError(f"{value!r} is no issue: write <n>, <owner>/<repo>#<n> or "
+                                         "its URL")
+    return f"{match[1]}#{match[2]}"
 
 
 def run_outcome(args: argparse.Namespace) -> int:
@@ -3275,7 +3302,10 @@ def make_parser() -> argparse.ArgumentParser:
     outcome_command.add_argument("finding", type=FindingRef, metavar="RUN:FINDING",
                                  help="the run's issue and finding numbers")
     disposition = outcome_command.add_mutually_exclusive_group(required=True)
-    disposition.add_argument("--issue", type=int, help="the work issue filed for this finding")
+    disposition.add_argument("--issue", type=outcome_issue, metavar="ISSUE",
+                             help="the work issue that takes this finding: <n> in the run's "
+                                  "repository, or <owner>/<repo>#<n> or its URL in another served "
+                                  "repository; its body or one of its comments names the finding")
     disposition.add_argument("--declined", metavar="REASON",
                              help="decline the finding with a reason")
     disposition.add_argument("--merged-into", type=int, metavar="FINDING",

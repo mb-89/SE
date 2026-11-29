@@ -195,6 +195,9 @@ is due, unless its min gap holds it.
   - Once its report is in, `file --finding <run>:<finding>` may file only that finding's work issue,
     naming `<kind> #<run> finding <finding>`; every other filing is refused. A finding may instead
     be recorded as declined or merged into another finding with `retro.py outcome`.
+  - A finding that rides along on an existing open work issue, in this or another served
+    repository, is recorded as that issue: `retro.py outcome <run>:<k> --issue <owner>/<repo>#<n>`,
+    where the issue's body or one of its comments names the finding.
   - Running work goes on, and issues keep coming back; they count towards the next run.
 - **Blessing opens the gate.** The person checks the prefilled report and blesses it;
   `retro.py bless <issue>` records that approval, immediately releases this retro's gate, posts

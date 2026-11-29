@@ -3,6 +3,8 @@ answer files the session saved from the printed plans; the commits of main from 
 
 from __future__ import annotations
 
+import argparse
+
 import dataclasses
 import json
 import os
@@ -1713,6 +1715,44 @@ def test_the_finding_reference_is_the_finding_ref_message_that_collect_finds():
         "30", "2")
     assert retro.sibling("overhaul").FINDING_REFERENCE.search(
         retro.finding_reference("overhaul", 50, 1)).groups() == ("50", "1")
+
+
+def test_an_outcome_rides_along_on_an_issue_of_another_repository_named_in_a_comment(monkeypatch, capsys):
+    """obs retro #914: a finding taken by an existing issue elsewhere, named in a comment there, is
+    recorded as that issue, not as declined."""
+    run_comments = [{"body": fake_review_filing.state_marker("report", 1)}]
+    written = []
+
+    class Run(retro.GhDoor):
+        missing = []
+
+        def __init__(self):
+            pass
+
+        def comments(self, number):
+            return run_comments
+
+        def issue(self, number):
+            return {"number": 30, "state": "open", "labels": [{"name": "retro"}]} if number == 30 else {}
+
+    class Other(Run):
+        def comments(self, number):
+            return [{"body": "Rides along: retro #30 finding 1."}] if number == 12 else []
+
+        def issue(self, number):
+            return {"number": 12, "state": "open", "labels": [{"name": "work"}], "body": "Its own goal."}
+
+    asked = []
+    monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: asked.append(repo) or Other())
+    monkeypatch.setattr(retro, "issue_actions", lambda root, tracker, door: {
+        "comment_issue": lambda arguments, _: written.append(arguments["body"]),
+        "close_issue": lambda arguments, _: written.append("closed")})
+    assert retro.outcome_issue("https://git.example/owner/other/issues/12") == "owner/other#12"
+    retro.record_outcome(Path("."), REPO, retro.FindingRef("30:1"), "issue", "owner/other#12", Run())
+    assert asked == ["owner/other"]
+    assert written[0].endswith("Finding 1: filed as owner/other#12.") and written[-1] == "closed"
+    with pytest.raises(argparse.ArgumentTypeError, match="is no issue"):
+        retro.outcome_issue("owner#x")
 
 
 def test_filing_state_is_done_only_after_every_outcome_is_recorded():

@@ -151,6 +151,11 @@ def filing_cases() -> dict[str, dict]:
         "another outcome": {"ask": "outcome", "outcome": {**outcome, "outcome": "declined", "finding": 1, "value": "x"}},
         "a merge into itself": {"ask": "outcome", "outcome": {**outcome, "outcome": "merged", "value": "2"}},
         "an issue naming another finding": {"ask": "outcome", "outcome": {**outcome, "issue": {**work, "body": "retro #7 finding 3"}}},
+        "a ride-along in another repository, named in a comment": {"ask": "outcome", "outcome": {
+            **outcome, "value": "owner/other#12", "issue": {**work, "body": "Another goal.",
+                                                             "comments": ["Also takes retro #7 finding 2."]}}},
+        "a ride-along named nowhere": {"ask": "outcome", "outcome": {
+            **outcome, "value": "owner/other#12", "issue": {**work, "body": "Another goal.", "comments": ["no"]}}},
         "a missing issue": {"ask": "outcome", "outcome": {**outcome, "issue": None}},
         "a running run's outcome": {"ask": "outcome", "outcome": {**outcome, "comments": []}},
         "a blessed overhaul's last outcome": {"ask": "outcome", "outcome": {**outcome, "kind": "overhaul", "comments": [blessed, declined], "issue": {**work, "body": "overhaul #7 finding 2"}}},
