@@ -2320,6 +2320,46 @@ def test_signals_adds_one_block_of_counts_with_a_line_per_source(checkout, tmp_p
     assert retro.read_block(text) == retro.read_block(plain)
 
 
+def shell(command: str, time: str) -> dict:
+    """A Claude Code transcript line: the agent's shell call running `command` at `time`."""
+    return {"type": "assistant", "timestamp": time, "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": time, "name": "Bash", "input": {"command": command}}]}}
+
+
+def test_collect_reads_the_window_s_transcripts_from_the_session_store_and_counts_script_runs(
+        checkout, tmp_path, monkeypatch):
+    """retro #1810 findings 12 and 13: collect read no transcript, so it missed what happened in
+    sessions and could not count the scripts they ran. It reads the host's session store of the
+    checkout and counts each script and subcommand run in the window."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    store = retro.session_store(checkout)
+    assert store == tmp_path / "config" / "projects" / re.sub(r"[^A-Za-z0-9]", "-",
+                                                              str(checkout.resolve()))
+    store.mkdir(parents=True)
+    transcript(store / "a.jsonl",
+               shell("uv run python /x/se/scripts/work_tickets.py sync --worktree .",
+                     "2026-11-02T09:00:00Z"),
+               shell("cd w && uv run python scripts/work_tickets.py sync && "
+                     "uv run python scripts/retro.py collect 30", "2026-11-02T09:05:00Z"),
+               shell("uv run python scripts/work_tickets.py sync", "2026-10-30T09:00:00Z"))
+    transcript(store / "b.jsonl", shell("bash scripts/setup.sh", "2026-11-03T09:00:00Z"),
+               shell("uv run python scripts/work_tickets.py sync", "2026-11-03T09:01:00Z"))
+    transcript(store / "old.jsonl", shell("bash scripts/setup.sh", "2026-10-02T09:00:00Z"))
+    found = collected(checkout)
+    assert found.transcripts == {"files": ["a.jsonl", "b.jsonl"], "events": 4, "script_runs": [
+        {"script": "work_tickets.py sync", "runs": 3, "sessions": 2},
+        {"script": "retro.py collect", "runs": 1, "sessions": 1},
+        {"script": "setup.sh", "runs": 1, "sessions": 1}]}
+    text = retro.draft(found)
+    assert "2 transcripts read, 4 events in the window: `a.jsonl`, `b.jsonl`." in text
+    assert "| `work_tickets.py sync` | 3 | 2 |" in text
+    assert retro.read_block(text)["transcripts"]["files"] == ["a.jsonl", "b.jsonl"]
+
+
+def test_without_a_transcript_of_the_window_the_draft_says_so(checkout):
+    assert "No transcript of the window was read" in retro.draft(collected(checkout))
+
+
 def test_signals_with_no_file_read_says_so_and_counts_nothing(checkout, tmp_path):
     empty = transcript(tmp_path / "empty.jsonl")
     found = collected(checkout, signals=[empty])
@@ -2657,7 +2697,7 @@ def test_collect_reads_the_session_tools_answers_from_a_file(checkout, tmp_path,
                      encoding="utf-8")
     args = retro.make_parser().parse_args(["collect", "30", "--sessions", str(saved)])
     seen: dict = {}
-    monkeypatch.setattr(retro, "collect", lambda *arguments: seen.update(sessions=arguments[-1]))
+    monkeypatch.setattr(retro, "collect", lambda *arguments: seen.update(sessions=arguments[-2]))
     monkeypatch.setattr(retro.work_tickets, "resolve_repo", lambda root, repo: REPO)
     monkeypatch.setattr(retro.work_tickets, "hand_off", lambda: True)
     args.worktree = str(checkout)

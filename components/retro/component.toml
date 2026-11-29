@@ -4,7 +4,7 @@ contract = 1
 help = "A retro: collect writes its draft from the work since the last one, deck builds its one report, a deck, from the judged draft, bless opens filing and closes the retro in one call, file checks the judged draft and moves the retro issue to report state, outcome records each finding's disposition, and due says whether a retro or an overhaul is due or open."
 
 [commands."retro.py collect"]
-usage = "retro.py collect [--since DATE | --retro ISSUE] [--out FILE] [--json]\n                 [--signals FILE [FILE ...]] [--refusals] [--sessions FILE] [--answers DIR]\n                 [--worktree WORKTREE] [--repo REPO]\n                 retro"
+usage = "retro.py collect [--since DATE | --retro ISSUE] [--out FILE] [--json]\n                 [--signals FILE [FILE ...]] [--transcripts PATH [PATH ...]] [--refusals]\n                 [--sessions FILE] [--answers DIR] [--worktree WORKTREE] [--repo REPO]\n                 retro"
 summary = "read a retro's window from GitHub and write its draft"
 group = "Retro"
 help = "read a retro's window from GitHub and write its draft"

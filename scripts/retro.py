@@ -65,6 +65,10 @@ The draft names no path or address of a machine: the metrics file as `~/.se/metr
 `$SE_METRICS`), every home folder a field report quotes as `~`, and each other term of the public
 check's lists as `<label>` (`masked`).
 
+Collect reads the window's transcripts, from the host's session store of the checkout
+(`session_store`, Claude Code's `~/.claude/projects/<checkout>`) or the files `--transcripts`
+names, and lists the script runs they hold, by script and subcommand (`window_transcripts`).
+
 Off by default, three additions leave that draft as it is without them:
 
 - `--signals FILE...` runs the pure functions of the transcript reader (transcript_signals.py, its
@@ -131,6 +135,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -928,6 +933,8 @@ class Collected:
     # The breaking-release check of the project's component tree, which run_collect runs at every
     # retro (`breaking_releases`); None where it did not run.
     breaking: dict | None = None
+    # The window's transcripts and the script runs they hold (`window_transcripts`).
+    transcripts: dict = field(default_factory=dict)
 
     def extras(self) -> dict:
         """What the flags asked for, by name: `--json` adds it beside the block's data."""
@@ -951,7 +958,7 @@ class Collected:
                 "chapters": self.chapters(), "matrix": self.matrix(),
                 "rule_checks": [{**asdict(check), "kept": check.kept} for check in self.checks],
                 "metrics": {**self.run_sources, "runs": len(self.runs)},
-                "adhoc": self.adhoc, "scripts": self.scripts,
+                "adhoc": self.adhoc, "scripts": self.scripts, "transcripts": self.transcripts,
                 "previous": self.previous, **{name: [] for name in JUDGMENT}}
 
 
@@ -1524,12 +1531,14 @@ def due_after(root: Path, table: str = "retro") -> int:
 def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             now: datetime, since: str | None = None, retro: int | None = None,
             refusals: bool = False, signals: list[Path] | None = None,
-            sessions: list[dict] | None = None) -> Collected | None:
+            sessions: list[dict] | None = None,
+            transcripts: list[Path] | None = None) -> Collected | None:
     """The window of retro `number` read through `door`, starting at `since` or where retro
     `retro` closed where given (`read_window`); None where the door is still missing answers
     (`door.missing`). With `refusals`, the refused deliveries and declined reviews
     (`refusal_records`); with `signals`, the session signals of those files
-    (`session_signals`)."""
+    (`session_signals`). The window's transcripts are read from `transcripts`, the host's session
+    store of `root` where None (`session_store`, `window_transcripts`)."""
     read = read_window(door, number, since, retro, tracker, branch)
     if read is None:
         return None
@@ -1729,6 +1738,9 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     uses = se_usage.read(root)
     adhoc = se_usage.candidates(uses, read.in_window)
     scripts = se_usage.script_candidates(uses, read.in_window)
+    read_transcripts = window_transcripts(
+        transcripts if transcripts is not None else [session_store(root)], read.since,
+        read.in_window)
     return Collected(
         Window(number, read.since, read.since_retro,
                now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), read.start),
@@ -1737,7 +1749,8 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
          **({"classes": patterns} if patterns else {})}
         if previous else None, runs, {"landings": len(landed_runs), "local": len(local)}, adhoc,
         scripts, session_signals(signals, root) if signals is not None else None, records,
-        cloud_costs(sessions, closed) if sessions is not None else None)
+        cloud_costs(sessions, closed) if sessions is not None else None,
+        transcripts=read_transcripts)
 
 
 def breaking_releases(root: Path) -> dict:
@@ -1892,6 +1905,34 @@ def class_patterns(previous: dict | None, texts: dict[int, list[str]],
         row["tree"] = tree_state(root, given, matches) if root is not None else OPEN
         found.append(row)
     return found
+
+
+def session_store(root: Path) -> Path:
+    """The host's session store of the checkout `root`: the folder of Claude Code's transcripts
+    of the sessions that ran in it, `<config>/projects/<root's path, each character but a letter
+    or digit a dash>`, `<config>` $CLAUDE_CONFIG_DIR or `~/.claude`."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
+    return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root.resolve()))
+
+
+def window_transcripts(paths: list[Path], since: str | None, in_window) -> dict:
+    """The transcripts at `paths` (files or folders of them) read for the window: each file
+    written to since `since` whose events fall in it (`in_window`), by its label, their events'
+    count and the script runs they hold (transcript_signals.py `script_runs`)."""
+    signals = sibling("transcript_signals")
+    start = when(since)
+    events: list = []
+    files: list[str] = []
+    for path, label in signals.transcripts([path for path in paths if path.exists()]):
+        if not path.is_file() or (start and path.stat().st_mtime < start.timestamp()):
+            continue
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            found = [event for event in signals.read_events(handle, label)
+                     if event.time and in_window(event.time.isoformat())]
+        if found:
+            files.append(label)
+            events += found
+    return {"files": files, "events": len(events), "script_runs": signals.script_runs(events)}
 
 
 def session_signals(paths: list[Path], root: Path) -> dict:
@@ -2292,6 +2333,7 @@ def collect_lines(found: Collected) -> list[str]:
                   for s in found.scripts]
     else:
         lines.append("None.")
+    lines += transcript_lines(found.transcripts)
     lines += ["", *answer_lines(found)]
     lines += ["", "### Planning misses", "", "What the field reports did not deliver:", ""]
     entries = [(item.number, text) for item in found.issues for text in item.not_delivered]
@@ -2305,6 +2347,26 @@ def collect_lines(found: Collected) -> list[str]:
     if extra:
         lines += sibling("review").demoted("\n".join(extra), 1).split("\n")
     return lines
+
+
+def transcript_lines(transcripts: dict) -> list[str]:
+    """The window's transcripts (`window_transcripts`): how many were read, then the script runs
+    they hold, the most run first, at most se_usage's SCRIPTS_LISTED."""
+    lines = ["", "### Transcripts of the window", ""]
+    files = transcripts.get("files") or []
+    if not files:
+        return lines + ["No transcript of the window was read: the host's session store holds "
+                        "none of it (`--transcripts` names others). The needs-reading cells are "
+                        "read from the pull requests and their comments."]
+    runs = transcripts.get("script_runs") or []
+    lines += [f"{len(files)} transcripts read, {transcripts.get('events', 0)} events in the "
+              f"window: {', '.join(f'`{label}`' for label in files)}.", ""]
+    if not runs:
+        return lines + ["No script run."]
+    lines += [f"Script runs, the most run first (at most {se_usage.SCRIPTS_LISTED} of "
+              f"{len(runs)}):", "", "| script | runs | sessions |", "|---|---|---|"]
+    return lines + [f"| `{item['script']}` | {item['runs']} | {item['sessions']} |"
+                    for item in runs[:se_usage.SCRIPTS_LISTED]]
 
 
 def classes_lines(found: Collected) -> list[str]:
@@ -3350,7 +3412,8 @@ def run_collect(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return 1
     found = collect(root, args.retro, door, tracker, branch, ref, datetime.now(timezone.utc),
-                    since_of(args.since), args.since_retro, args.refusals, args.signals, sessions)
+                    since_of(args.since), args.since_retro, args.refusals, args.signals, sessions,
+                    args.transcripts)
     if found is None:
         directory = args.answers or Path("<dir>")
         window = (f" --since {args.since}" if args.since else "") + (
@@ -3479,6 +3542,10 @@ def make_parser() -> argparse.ArgumentParser:
     collect_command.add_argument("--signals", type=Path, nargs="+", metavar="FILE",
                                  help="add the counts of the transcript reader over these session "
                                       "records (files or directories), a line per source")
+    collect_command.add_argument("--transcripts", type=Path, nargs="+", metavar="PATH",
+                                 help="read the window's transcripts from these files or folders "
+                                      "(default: the host's session store of the checkout, "
+                                      "~/.claude/projects/<checkout>)")
     collect_command.add_argument("--refusals", action="store_true",
                                  help="add each refused delivery and declined review of the "
                                       "window with its link, its author's association and its "
