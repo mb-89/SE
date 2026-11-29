@@ -355,17 +355,28 @@ what landed.
 - A conflict stops it before any push, naming the conflicting files.
 - [Without gh](#without-gh) the same order holds: `sync`, the check, then `push`.
 
-Nothing reaches the integration branch without a passing complete suite and, unless `se.toml` sets
-`public_check = false`, a passing public check on exactly the tree pushed:
+### One acceptance
 
-- `work_tickets.py suite` (which `integrate` runs) records its verdict on the tree of the commit
-  it ran on, where the checkout holds exactly that commit; `public_check.py --rev <commit>` records
-  its verdict on that commit's tree. A failure records a failure; a suite over its
+One function decides whether a tree is acceptable on the integration branch: `acceptance` in
+`<se>/scripts/work_tickets.py`. `deliver`, every `push`, se's pre-push hook (`work_tickets.py
+verified`), `integrate` and CI's `check` job (`work_tickets.py accept`) call it unchanged, so a
+branch that would fail at landing fails before it leaves the machine, and its worker fixes it.
+
+- A tree is acceptable where a passing suite and, unless `se.toml` sets `public_check = false`,
+  a passing public check are recorded on exactly it.
+- The suite is `work_tickets.py suite`: the checks of the tree that are no tests (`se.toml`
+  `[tests.checks]`), then the complete suite and the suites beside it, the Go tests among them.
+  It records its verdict on the tree of the commit it ran on, where the checkout holds exactly
+  that commit; a failure records a failure, and a suite over its
   [budget](../../docs/tests.md#test-budget) passes, its time recorded.
-- `integrate` refuses to push a landing branch without both passing verdicts on its tree, and
-  reads the squash commit back only with that tree; `work_tickets.py push` and se's pre-push hook
-  (`work_tickets.py verified`) refuse a push of the integration branch itself the same way, naming
-  the commit and the remedy.
+- `public_check.py --rev <commit>` records its verdict on that commit's tree; `push` runs it.
+- Every branch is held to it: a work branch, a landing branch and the integration branch alike.
+  The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
+- `deliver` runs what the tree misses after it merges the newest integration branch
+  (`accept --run`): a check that passed on exactly that tree runs no second time.
+- `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
+  and reads the squash commit back only with that tree.
+- CI's `check` job runs the suite and then `accept` on the tree it checked: the safety net.
 - The release commit (only the version and what `release_build` regenerates) carries its parent's
   suite verdict.
 - There is no bypass: an emergency push runs `suite` like any other.
@@ -813,6 +824,10 @@ A worker splits its work issue into local tickets in its worktree:
 
 - `.se/` is ignored, worktree-local state and never merges. `work_tickets.py` moves the same
   ticket file between `todo/`, `held/` (in progress) and `done/`; there is no second task list.
+  A ticket goes from `todo/` to `done/` in one move, with the same checks; `held/` is optional.
+- `intake` names each ticket by its work issue's and requirement's number,
+  `<issue>-r<n>-<words>` and `<issue>-delivery`, so the tickets of several work issues taken by
+  one worker never collide.
 - A work issue labelled `discovery` is a read-only research package: its acceptance is evidence
   (findings, proposed tickets or probe results), not test-command wording. Its intake creates the
   ignored `.se/work/probe/evidence.md` index. `intake --discovery` also creates that index for an
@@ -1074,7 +1089,7 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
     `SE_KERN=off`.
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
   `review-note`, `probe`, `sync`, `identity`, `suite`, `suite-shard`, `suite-time`, `guard`, `config`,
-  `close`, `push`, `verified`, `comments-read`, `body-read --body-file`, `release-trailer`,
+  `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
   `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title` and `field-report --check`.
   - Where `[tests] ci = false` ([Land without CI](#land-without-ci)), `push` and `verified`
     read the integrator's status through gh alone; without it they accept none, and the
@@ -1130,9 +1145,9 @@ for example:
 | `start` | start the worker session with the host's session tool, on an outcome branch named like the work issue and based on the integration branch, titled by `session-title` (the `title=` of `start`'s `Launch worker:` line) and tagged `SE` ([Visible sessions](#visible-sessions)). |
 | `integrate`, `refs request` and `refs apply` | [Land](#land). |
 
-- `intake`: the first `move --to held` after it reads the issue again: `move --issue-body
+- `intake`: the first move out of `todo/` after it reads the issue again: `move --issue-body
   <file>`, the issue as the tools answer it then. An `updated_at` later than intake's with a
-  changed body refuses the hold until `intake` has read the new answer; with the body unchanged it
+  changed body refuses the move until `intake` has read the new answer; with the body unchanged it
   passes, naming the update. A body edited after the session started is caught before any work.
 - `deliver`:
   - Once the pull request is open or updated, `stop-check --pull <number> --pr-description

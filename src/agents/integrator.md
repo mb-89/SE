@@ -162,8 +162,11 @@ order never drives a merge or a start.
      worker to update the report in the pull request description, or include them with
      `--include-late <reason>` where
      the reason is yours to state.
-   - A merge conflict is reported with its files and left for you to resolve mechanically; a
-     semantic conflict or work that no longer fits is escalated to the worker.
+   - A merge conflict is reported with its files; a small one (mechanical, both sides kept, or
+     a regenerated file) you resolve yourself at the landing, and the pull request is not sent
+     back ([wrk-011](../skills/work-model/references/rules.md#wrk-011-small-merge-conflicts-are-the-integrators)).
+     Only a conflict that changes behaviour, or work that no longer fits, is escalated to the
+     worker.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
      not finished within the hour, or an integration branch that moved meanwhile, merges nothing:
      integrate again, which reuses the landing pull request.

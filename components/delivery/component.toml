@@ -47,9 +47,16 @@ class = "batch"
 
 [commands."work_tickets.py verified"]
 usage = "work_tickets.py verified [--worktree WORKTREE] remote_ref commit"
-summary = "the pre-push hook's guard: refuse a push of <commit> to <remote ref> ..."
+summary = "the pre-push hook's guard: refuse a push of <commit> to a branch ..."
 group = "Delivery"
-help = "the pre-push hook's guard: refuse a push of <commit> to <remote ref> where the ref is the integration branch and no passing suite and public check are recorded on its tree; push runs the same check. A push of the delivered work branch at another commit than its delivered tip prints the late-push line, or with se.toml [deliver] late_push = \"refuse\" is refused (docs/fleet.md \"Late push\")"
+help = "the pre-push hook's guard: refuse a push of <commit> to a branch <remote ref> where its tree is not acceptable on the integration branch, no passing suite and public check recorded on it (acceptance); push runs the same check. A push of the delivered work branch at another commit than its delivered tip prints the late-push line, or with se.toml [deliver] late_push = \"refuse\" is refused (docs/fleet.md \"Late push\")"
+class = "batch"
+
+[commands."work_tickets.py accept"]
+usage = "work_tickets.py accept --worktree WORKTREE [--rev REV] [--run]"
+summary = "say whether a commit's tree is acceptable on the integration branch, ..."
+group = "Delivery"
+help = "say whether a commit's tree is acceptable on the integration branch, the one decision deliver, push, the pre-push hook, integrate and CI's check job read (work model \"One acceptance\"): exit code 0 with one line, 1 naming each verdict it misses and its remedy"
 class = "batch"
 
 [commands."work_tickets.py pr-body"]

@@ -2,7 +2,8 @@
 # se:template se/python-script 1.0.0
 """SE's own checkout's hygiene: the checks of the repository, not of its code (AGENTS.md "Tests").
 
-They read SE's checkout through git's real door, so they are a step of CI's `check` job, not tests;
+They read SE's checkout through git's real door, so they are a check of the tree (se.toml
+`[tests.checks.hygiene]`, run before the suite wherever it runs), not tests;
 their logic is unit-tested on the door's fake (`tests/test_repository.py`, `tests/test_references.py`).
 `uv run python scripts/hygiene.py` runs them all on SE's checkout: exit code 0 passed, 1 findings,
 each named with its check.
@@ -52,6 +53,14 @@ each named with its check.
   in scripts, tests and the components, outside the engine's own files, is a finding, with no
   baseline. It warns at TEMPLATE_ENGINE_LEVEL "warn" while the callers move, and the landing that
   moves the last one and deletes the Python engine sets "error".
+- spot: every known fact or decision is computed in one place (rule book gen-002): a call that
+  computes a fact of KNOWN_FACTS outside its owner function, in scripts, is a finding naming the
+  owner to call instead. Each fact has its own level: one declared while a second computation
+  still stands starts at "warn" (a warning line, passing), and the landing that removes the last
+  sets "error"; a fact whose owner function is gone is refused, so the declarations stay true.
+- fixed-count: a count that is not fixed is a query (rule book tst-005): a comparison of
+  `len(<registry>)`, an UPPER_CASE constant, with a whole-number literal in scripts and tests is a
+  finding. Its landing found none, so it refuses from the first, with no baseline.
 
 A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
 
@@ -62,6 +71,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+from dataclasses import dataclass
+from typing import Callable
 import fnmatch
 import re
 import sys
@@ -144,6 +155,34 @@ TEMPLATE_SCANNED = ("scripts", "tests", "components")
 TEMPLATE_ENGINE_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
 LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL}
+
+
+
+@dataclass(frozen=True)
+class Fact:
+    """A fact or decision computed in one place (rule book gen-002): `owner` is
+    `<path>:<function>`, `computes` the calls that compute it (`<module>.<function>`, a module
+    read through `sibling("<module>")` counting as `<module>`), and `level` "warn" while a second
+    computation still stands, else "error"."""
+
+    owner: str
+    computes: tuple[str, ...]
+    level: str
+    what: str
+
+
+# The known facts, by name. A fact joins at "warn" where a second computation stands, and its
+# landing that removes the last sets "error".
+KNOWN_FACTS: dict[str, Fact] = {
+    "acceptance": Fact("scripts/work_tickets.py:acceptance", ("verdicts.refusal",), "error",
+                       "whether a tree is acceptable on the integration branch (work model "
+                       "\"One acceptance\")"),
+}
+SPOT_SCANNED = ("scripts",)
+
+# The check fixed-count (rule book tst-005): a registry's length compared with a fixed number.
+REGISTRY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+FIXED_COUNT_SCANNED = ("scripts", "tests")
 
 # The file whose presence in a commit's tree marks SE's own line (`se_line`).
 SE_LINE_MARKER = "scripts/public_check.py"
@@ -489,6 +528,113 @@ def five_findings(root: Path) -> list[str]:
     for line in warnings:
         print(f"hygiene: rule-of-five: {line}")
     return refused
+def dotted_call(call: ast.Call) -> str:
+    """A call's name as `<module>.<function>`: `verdicts.refusal(...)` and
+    `sibling("verdicts").refusal(...)` alike; a bare function is its name, anything else ""."""
+    function = call.func
+    if isinstance(function, ast.Name):
+        return function.id
+    if not isinstance(function, ast.Attribute):
+        return ""
+    receiver = function.value
+    if isinstance(receiver, ast.Name):
+        return f"{receiver.id}.{function.attr}"
+    if (isinstance(receiver, ast.Call) and called_name(receiver) == "sibling" and receiver.args
+            and isinstance(receiver.args[0], ast.Constant) and isinstance(receiver.args[0].value, str)):
+        return f"{receiver.args[0].value}.{function.attr}"
+    return ""
+
+
+def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
+    """Each call in `tree` as (its dotted name, its line, the outermost function that holds it,
+    "" at module level)."""
+    found = []
+
+    def visit(node: ast.AST, function: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            inner = function or (child.name if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                                 else "")
+            if isinstance(child, ast.Call) and (name := dotted_call(child)):
+                found.append((name, child.lineno, function))
+            visit(child, inner)
+
+    visit(tree, "")
+    return found
+
+
+def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]:
+    """What the check spot refuses in `root`: each second computation of a fact at "error", and
+    each fact whose owner function is gone; the findings of a fact at "warn" are printed."""
+    facts = KNOWN_FACTS if facts is None else facts
+    refused, owners = [], set()
+    by_call = {call: name for name, fact in facts.items() for call in fact.computes}
+    for folder in SPOT_SCANNED:
+        for path in sorted((root / folder).rglob("*.py")):
+            if {".venv", "testdata", "__pycache__"} & set(path.parts):
+                continue
+            name = path.relative_to(root).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            owners |= {f"{name}:{node.name}" for node in ast.walk(tree)
+                       if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            for call, line, function in calls_by_function(tree):
+                fact_name = by_call.get(call)
+                if fact_name is None or f"{name}:{function}" == facts[fact_name].owner:
+                    continue
+                fact = facts[fact_name]
+                finding = (f"{name}:{line}: computes {fact_name}, {fact.what}, a second time "
+                           f"({call}); call its owner {fact.owner} instead (rule book gen-002)")
+                if fact.level == "warn":
+                    print(f"hygiene: spot: warning: {finding}")
+                else:
+                    refused.append(finding)
+    for fact_name, fact in facts.items():
+        if fact.owner not in owners:
+            refused.append(f"{fact_name}: its owner {fact.owner} is gone; name the function that "
+                           "computes it now in KNOWN_FACTS (scripts/hygiene.py)")
+    return refused
+
+
+def registry_count_lines(path: Path) -> list[int]:
+    """The lines of the Python file `path` that compare `len(<registry>)` with a whole-number
+    literal: a registry is a module-level constant, an UPPER_CASE name or attribute
+    (`len(KNOWN_FACTS) == 1`, `14 == len(hygiene.CHECKS)`)."""
+    def registry_length(node: ast.AST) -> bool:
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "len" and len(node.args) == 1):
+            return False
+        argument = node.args[0]
+        name = (argument.id if isinstance(argument, ast.Name)
+                else argument.attr if isinstance(argument, ast.Attribute) else "")
+        return bool(REGISTRY_NAME.fullmatch(name))
+
+    def number(node: ast.AST) -> bool:
+        return (isinstance(node, ast.Constant) and isinstance(node.value, int)
+                and not isinstance(node.value, bool))
+
+    tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+    lines = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            sides = [node.left, *node.comparators]
+            if any(registry_length(side) for side in sides) and any(number(side) for side in sides):
+                lines.append(node.lineno)
+    return sorted(set(lines))
+
+
+def fixed_count_findings(root: Path) -> list[str]:
+    """Each comparison of a registry's length with a fixed number in scripts and tests."""
+    found = []
+    for folder in FIXED_COUNT_SCANNED:
+        for path in sorted((root / folder).rglob("*.py")):
+            if {".venv", "testdata", "__pycache__"} & set(path.parts):
+                continue
+            name = path.relative_to(root).as_posix()
+            for line in registry_count_lines(path):
+                found.append(f"{name}:{line}: compares the length of a registry with a fixed number; "
+                             "derive the count from the registry itself (rule book tst-005)")
+    return found
+
+
 def template_engine_lines(path: Path) -> list[int]:
     """The lines of the Python file `path` that import the Python template engine (TEMPLATE_MODULES)."""
     tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
@@ -515,26 +661,38 @@ def template_engine_findings(root: Path) -> list[str]:
     return found
 
 
+def neutral_home_findings(root: Path) -> list[str]:
+    """The check neutral-home, where the checkout's home can be known (home_skip says why not)."""
+    home = se_home.find(root)
+    return [] if home is None else home_findings(root, HOME_ALLOWED, home)
+
+
+# The checks by name, in the order the module's docstring names them: the one registry a count of
+# them is read from (rule book tst-005). Each looks its function and allow list up when it runs.
+CHECKS: dict[str, Callable[[Path], list[str]]] = {
+    "binary": lambda root: binary_findings(root, BINARY_ALLOWED),
+    "large": lambda root: large_findings(root, LARGE_ALLOWED, MAX_BYTES),
+    "marker": lambda root: marker_findings(root),
+    "git-door": lambda root: git_door_findings(root, GIT_ALLOWED),
+    "references": lambda root: reference_findings(root),
+    "public": lambda root: public_findings(root),
+    "neutral-home": lambda root: neutral_home_findings(root),
+    "generated": lambda root: generated_findings(root),
+    "sections": lambda root: section_findings(root, SECTIONS_SKIPPED),
+    "readme": lambda root: readme_findings(root),
+    "ported": lambda root: ported_findings(root),
+    "long-files": lambda root: long_findings(root, long_reasons(root)),
+    "doors": lambda root: door_findings(root),
+    "rule-of-five": lambda root: five_findings(root),
+    "template-engine": lambda root: template_engine_findings(root),
+    "spot": lambda root: spot_findings(root),
+    "fixed-count": lambda root: fixed_count_findings(root),
+}
+
+
 def checks(root: Path) -> dict[str, list[str]]:
-    """Each check's findings on `root`, in the order the module's docstring names them."""
-    return {
-        "binary": binary_findings(root, BINARY_ALLOWED),
-        "large": large_findings(root, LARGE_ALLOWED, MAX_BYTES),
-        "marker": marker_findings(root),
-        "git-door": git_door_findings(root, GIT_ALLOWED),
-        "references": reference_findings(root),
-        "public": public_findings(root),
-        "neutral-home": ([] if (home := se_home.find(root)) is None
-                         else home_findings(root, HOME_ALLOWED, home)),
-        "generated": generated_findings(root),
-        "sections": section_findings(root, SECTIONS_SKIPPED),
-        "readme": readme_findings(root),
-        "ported": ported_findings(root),
-        "long-files": long_findings(root, long_reasons(root)),
-        "doors": door_findings(root),
-        "rule-of-five": five_findings(root),
-        "template-engine": template_engine_findings(root),
-    }
+    """Each check's findings on `root`, in CHECKS' order."""
+    return {name: check(root) for name, check in CHECKS.items()}
 
 
 def main(argv: list[str] | None = None) -> int:
