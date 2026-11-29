@@ -587,10 +587,11 @@ On main, released as 17.0.0 at the next release.
 
 ### A code template is scaffolded by `se template scaffold`
 
-- **Change:** `templates.py scaffold` is gone; the se binary's `se template scaffold` writes a code
-  template's files from its request on stdin (`{"template", "path", "says"}`), and the hook's and
-  the check's refusal of a claimed file without its marker names that call
-  ([docs/templates.md "Code templates"](templates.md#code-templates)).
+- **Change:** the se binary's `se template scaffold` writes a code template's files from its
+  request on stdin (`{"template", "path", "says"}`), and the hook's and the check's refusal of a
+  claimed file without its marker names that call
+  ([docs/templates.md "Code templates"](templates.md#code-templates)). `templates.py scaffold` is
+  deprecated: it forwards to `se template scaffold` and goes with the next major release.
 - **Steps:** replace each `templates.py scaffold <template> --path <path> --says <line>` the
   project's scripts, notes or prompts run with `echo '{"template": "<template>", "path": "<path>",
   "says": "<line>"}' | se template scaffold --root <project>`.

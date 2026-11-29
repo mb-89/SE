@@ -4383,6 +4383,29 @@ def _template(templates: dict[str, Template], name: str) -> Template:
     return templates[name]
 
 
+def _scaffold_forward(options: argparse.Namespace) -> int:
+    """The deprecated `templates.py scaffold`: the Go engine's `se template scaffold` writes the files
+    (scripts/template_door.py `scaffold`), each named as it wrote it; a refusal is exit code 2."""
+    door = _sibling("template_door")
+    root = _root(options.path, options.root)
+    path = options.path.resolve()
+    print("templates.py scaffold is deprecated: use se template scaffold", file=sys.stderr)
+    try:
+        relative = path.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        print(f"templates.py scaffold: {options.path} is outside the project {root}", file=sys.stderr)
+        return 2
+    try:
+        written = door.scaffold(options.template, relative, options.says, into=root, name=options.name,
+                                root=root, tree=True)
+    except door.TemplateDoorError as error:
+        print(error, file=sys.stderr)
+        return 2
+    for file in written:
+        print(f"wrote {file}")
+    return 0
+
+
 def _root(path: Path, root: Path | None) -> Path:
     """The project root `path`'s globs are relative to: `--root`, else the git checkout holding
     the path, else the working directory."""
@@ -4814,6 +4837,17 @@ def main(arguments: list[str] | None = None) -> int:
     listing.add_argument("--owned", action="store_true", help="the paths the templates own")
     listing.add_argument("--root", type=Path, help="the project whose templates/ and template "
                          "repositories resolve a name before SE's (default: SE's own checkout)")
+    scaffolding = commands.add_parser(
+        "scaffold", help="Deprecated: use `se template scaffold`; this forwards to it",
+        description="Deprecated: use `se template scaffold`, the Go engine's scaffold (its request on "
+        "stdin). This command forwards to it for one release and goes with the next major.")
+    scaffolding.add_argument("template", help="the code template, such as python-script")
+    scaffolding.add_argument("--path", type=Path, required=True,
+                             help="the file, or for a template of several files their folder")
+    scaffolding.add_argument("--says", required=True, help="one line: what the script or module does")
+    scaffolding.add_argument("--name", help="its name (default: the file's stem, or the folder's name)")
+    scaffolding.add_argument("--root", type=Path, help="the project: the root of the templates' globs "
+                             "(default: the git checkout holding --path, else the working directory)")
     staling = commands.add_parser("stale", help="list the documents under a folder whose template has a "
                                   "newer version than the one they derive from")
     staling.add_argument("--path", type=Path, required=True, help="the folder of the documents")
@@ -4875,6 +4909,8 @@ def main(arguments: list[str] | None = None) -> int:
                                         options.fields_json)):
         checking.error("one of the arguments --body-file --fields --body --fields-json --path "
                        "is required")
+    if options.command == "scaffold":
+        return _scaffold_forward(options)
     try:
         if options.command == "interfaces":
             return _interfaces(load(ROOT, tree=True), options.check)

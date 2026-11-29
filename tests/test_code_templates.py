@@ -350,3 +350,15 @@ def test_the_engines_template_kinds_and_readers_are_ses_kind_and_reader_enums():
 
     assert sorted(templates.TEMPLATE_KINDS) == enums.entries("kind")
     assert sorted(templates.READERS) == enums.entries("reader")
+
+
+def test_the_deprecated_scaffold_command_forwards_to_the_go_engine(tmp_path, capsys):
+    """`templates.py scaffold` stays one release as a forward to `se template scaffold`, saying so."""
+    (tmp_path / ".git").mkdir()
+    path = tmp_path / "scripts" / "new_thing.py"
+    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"wrote {path}\n" and "deprecated: use se template scaffold" in captured.err
+    assert path.read_text(encoding="utf-8").startswith("#!/usr/bin/env -S uv run python\n")
+    assert templates.main(["scaffold", "python-script", "--path", str(path), "--says", "Echo."]) == 2
+    assert "exists; a scaffold writes new files only" in capsys.readouterr().err
