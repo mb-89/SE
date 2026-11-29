@@ -129,7 +129,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_relay.py` | kern's GitHub relay | the relayed steps | Go `delegation`: kern's GitHub component serves the steps itself |
 | `scripts/se_runtimes.py` | a component tree's runtimes, processes | the runtimes' verdict | Go `start`: the runtimes check |
 | `scripts/se_script.py` | | the scripts' help and logging | door: the shared part of every Python script, which goes with the last one |
-| `scripts/se_start.py` | git, the Go start, kern's names | the greeting, the refresh | Go `start`: the session start, its steps moving one by one (`components/start`) |
+| `scripts/se_start.py` | the se binary | the deprecated forward to the start's verbs, and the trial-start entrance (`status --offline`) every released SE runs | Go `start`: the steps are ported (`components/start`); the forward goes once no supported SE trial-starts through it |
 | `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
 | `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |

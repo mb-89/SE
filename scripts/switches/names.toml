@@ -73,7 +73,7 @@ why = "a path: the session's folder, set by the hooks and MCP config scripts/se_
 
 [[not_switch]]
 name = "SE_START_REFRESHED"
-why = "set by scripts/se_bootstrap.py for the one start a refresh runs again (its refresh step): the notes it carries over"
+why = "set by scripts/se_bootstrap.py for the one start it runs again after SE moved (its update step): the notes it carries over"
 
 [[not_switch]]
 name = "[components]"

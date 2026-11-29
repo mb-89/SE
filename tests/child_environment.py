@@ -19,13 +19,14 @@ def environment(changes: Mapping[str, Path | str] | None = None, *, home: Path |
                 path: Iterable[Path | str] | None = None, unset: Iterable[str] = (),
                 **variables: Path | str) -> dict[str, str]:
     """The test's environment for a child: `unset` removed, `home` as HOME (and USERPROFILE), `path`
-    as the whole PATH, in order, and each of `changes` and then `variables` set, as text."""
-    env = dict(os.environ)
+    as the whole PATH, in order, and each of `changes` and `variables` set, as text."""
+    env = dict(os.environ)  # the one copy of it a test makes
+    variables = {**(changes or {}), **variables}
     for name in unset:
         env.pop(name, None)
     if home is not None:
         env["HOME"] = env["USERPROFILE"] = str(home)
     if path is not None:
         env["PATH"] = os.pathsep.join(str(entry) for entry in path)
-    env.update({name: str(value) for name, value in {**(changes or {}), **variables}.items()})
+    env.update({name: str(value) for name, value in variables.items()})
     return env

@@ -14455,6 +14455,73 @@ def run_leftovers(root: Path, args: argparse.Namespace) -> int:
     return 1 if found else 0
 
 
+def countdown_part(found) -> dict:
+    """A countdown (retro.py Countdown) as the start's update check caches it."""
+    part = {"count": found.count, "due_after": found.due_after, "due": found.due,
+            "reason": found.reason, "open": list(found.open)}
+    if found.kind == "retro":
+        part.update(landed=found.landed, failed=found.failed)
+    return part
+
+
+def work_check(root: Path | None) -> dict | None:
+    """What is due in the work of the project at `root`, where gh reaches GitHub (signed in, or
+    over REST as in Claude Code's cloud, gh_backend): the retro and the overhaul countdowns
+    (retro.py countdowns; the overhaul's only where its countdown is on, overhaul.py
+    countdown_on), each with what it counted, whether it is due and why, and the runs of its kind
+    still open; the fleet check's stuck findings; and what finished work left behind
+    (find_leftovers), each part with its error instead where its read failed. None without gh or
+    without a project checkout. The se binary's `start-check` caches it (components/start)."""
+    if root is None or not (root / ".git").exists():
+        return None
+    if hand_off():
+        return None
+    retro = sibling("retro")
+    failures = (QueueError, OSError, ValueError, subprocess.SubprocessError)
+    work: dict[str, dict] = {}
+    now = go_door.clock()  # one reading for every part (pinned in tests, tests/conftest.py)
+    try:
+        repo = resolve_repo(root, None)
+        branch = integration_branch(root)
+    except failures as error:
+        return {"retro": {"error": str(error)}, "fleet": {"error": str(error)}}
+    overhaul_on = False
+    try:
+        overhaul_on = sibling("overhaul").countdown_on(root)
+        door = retro.GhDoor(root, repo, remote_repo(root) or repo)
+        found = retro.countdowns(door, repo, branch, root, now)
+        if found is None:
+            raise QueueError("the GitHub reads of the countdowns gave no answer")
+        work["retro"] = countdown_part(found["retro"])
+        if overhaul_on:  # only where the countdown is on: off, it names nothing
+            work["overhaul"] = countdown_part(found["overhaul"])
+    except failures as error:
+        work["retro"] = {"error": str(error)}
+        if overhaul_on:
+            work["overhaul"] = {"error": str(error)}
+    try:
+        found = fleet_answer(Fleet(root, repo, branch), now, fleet_lease(root), repository_name(root))
+        work["fleet"] = {"findings": [{"kind": f.kind, "issue": f.issue} for f in found if f.stuck]}
+    except failures as error:
+        work["fleet"] = {"error": str(error)}
+    try:
+        found = find_leftovers(LeftoverDoor(root, repo, branch), now)
+        work["leftovers"] = {"found": [{"kind": item.kind, "name": item.name} for item in found]}
+    except failures as error:
+        work["leftovers"] = {"error": str(error)}
+    return work
+
+
+@command("work-check", "print what is due in the work as JSON, for the se binary's start-check, "
+                       "which caches it for the start report: the retro and overhaul countdowns, "
+                       "the fleet check's stuck findings and the leftovers, each part with its "
+                       "error where its read failed; null without gh. It only reads",
+         OPTIONAL_WORKTREE)
+def run_work_check(root: Path, args: argparse.Namespace) -> int:
+    print(json.dumps(work_check(root)))
+    return 0
+
+
 def fleet_home(root: Path, explicit: str | None) -> str:
     """SE's home URL for the recorded setup script: the `--repo` given (`[host/]owner/repo`, host
     github.com by default), else the checkout's origin (se_home.py); "" where neither is known."""
@@ -14685,7 +14752,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite", "suite-shard",
       "suite-time", "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
-      "leftovers", "settings-check", "parity", "docs", "format")),
+      "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs
 #: (se_components.routed); every other command writes, or a hook, CI or a command runs it.

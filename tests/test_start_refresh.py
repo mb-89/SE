@@ -1,11 +1,11 @@
-"""The refresh at the session's start (docs/start.md "Start and refresh"): an installed SE one release behind
-moves to the latest release in the same start, and the core starts from the moved tree's pins; a
+"""The update at the session's start (docs/start.md "Start and refresh"): an installed SE one release behind
+moves to the newest release in the same start, and the core starts from the moved tree's pins; a
 remote that cannot be read starts the session with the SE it has, in one line.
 
 scripts/se_bootstrap.py in-process on git's fake in memory (`fake_git_door`): the se binary is the
-process door's fake, which logs its calls, moves SE as the Go refresh does and greets with the
+process door's fake, which logs its calls, moves SE as the Go update does and greets with the
 version of the SE it is given, as the Go greeting does (components/start, tested there); the start
-the refresh runs again from the moved tree is the shell door's fake, which runs it in-process.
+the update runs again from the moved tree is the shell door's fake, which runs it in-process.
 """
 from __future__ import annotations
 
@@ -59,14 +59,14 @@ def release(origin: Path, version: str, binary: str) -> None:
 
 
 def se_binary(home: Path, calls: list[str]):
-    """The se binary: it logs its calls; its `start-refresh` moves the installed SE (`--se`) to v5.0.1
-    as the Go refresh does, through the git door, and fails open where origin cannot be read; its
+    """The se binary: it logs its calls; its `start-update` moves the installed SE (`--se`) to v5.0.1
+    as the Go update does, through the git door, and fails open where origin cannot be read; its
     `start-status --hook` greets with the version of the SE it is given, the notes handed to the
     session."""
     def answer(invocation: fake_programs.Invocation):
         words = invocation.words
         args = words[1:]
-        if args[0] in ("start-status", "start-refresh"):
+        if args[0] in ("start-status", "start-update"):
             se = Path(args[args.index("--se") + 1])
         if args[0] == "start-status":
             notes = [args[i + 1] for i, word in enumerate(args) if word == "--note"]
@@ -74,15 +74,15 @@ def se_binary(home: Path, calls: list[str]):
             first = f"SE {version} started"
             context = "\n".join([first, "", "For the session, not part of the report:", *notes, ""])
             return json.dumps({"systemMessage": first, "hookSpecificOutput": {"additionalContext": context}}) + "\n"
-        if args[0] == "start-refresh":
+        if args[0] == "start-update":
             if git_door.run("fetch", "--quiet", "origin", "refs/tags/v5.0.1:refs/tags/v5.0.1", root=se).returncode:
                 url = git_door.run("remote", "get-url", "origin", root=se).stdout.strip()
-                return fake_programs.Answer(1, f"SE: no refresh at start, this session starts with SE 5.0.0: "
+                return fake_programs.Answer(1, f"Update at start: SE: "
                                                f"cannot reach {url}\n")
             if git_door.run("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", "v5.0.1",
                             root=se).returncode:
                 return 1
-            return f"SE: 5.0.0 -> 5.0.1, refreshed at this start ({se.as_posix()})\n"
+            return f"Update at start: SE: 5.0.0 -> v5.0.1 ({se.as_posix()})\n"
         name = Path(words[0]).name.removesuffix(".exe")
         calls.append(f"{name} {' '.join(args)}".split(" --root ")[0])
         return 0
@@ -166,7 +166,7 @@ def test_a_plugin_one_release_behind_moves_at_start_and_starts_the_core_from_the
     greeting = report(data)
     assert tag_at_head(plugin) == "v5.0.1"
     assert greeting[0] == "SE 5.0.1 started"
-    assert (f"\nSE: 5.0.0 -> 5.0.1, refreshed at this start ({plugin.resolve().as_posix()})\n"
+    assert (f"\nUpdate at start: SE: 5.0.0 -> v5.0.1 ({plugin.resolve().as_posix()})\n"
             in data["hookSpecificOutput"]["additionalContext"])
     hooks = f"start-hooks --se {plugin.resolve()}"
     assert calls == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
@@ -185,6 +185,6 @@ def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(
     data = start(plugin)
     assert tag_at_head(plugin) == "v5.0.0"
     assert report(data)[0] == "SE 5.0.0 started"
-    assert "\nSE: no refresh at start, this session starts with SE 5.0.0: cannot reach " in (
+    assert "\nUpdate at start: SE: cannot reach " in (
         data["hookSpecificOutput"]["additionalContext"])
     assert calls == ["se-0.1.0 start", "se-0.1.0 hook SessionStart", f"se-0.1.0 start-hooks --se {plugin.resolve()}"]

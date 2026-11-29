@@ -16,6 +16,8 @@ from xml.etree import ElementTree
 
 import git_door
 import pytest
+
+import child_environment
 import fake_git
 import fake_processes as fake_programs
 import interfaces
@@ -2493,9 +2495,9 @@ class FakeGitHub:
         pull = next(pull for pull in self.pulls if pull["number"] == number)
         assert self.git("rev-parse", f"refs/heads/{pull['head']}") == sha
         main = self.git("rev-parse", f"refs/heads/{pull['base']}")
-        env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+        env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
                "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-               "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+               "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
         commit = self.git("commit-tree", f"{sha}^{{tree}}", "-p", main, "-m", title, "-m", message,
                           env=env)
         self.git("update-ref", f"refs/heads/{pull['base']}", commit, main)
@@ -3818,9 +3820,9 @@ def test_the_public_mirror_guard_passes_github_s_squash_commit_only_while_landin
     monkeypatch.setattr(work_tickets, "landing_mode", lambda root: landing)
     (main_checkout / "landed.txt").write_text("landed\n", encoding="utf-8")
     git_ok("-C", str(main_checkout), "add", "landed.txt")
-    env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+    env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
            "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
     assert git_run(main_checkout, "commit", "-q", "-m", "Integrate x", env=env).returncode == 0
     mirrored = work_tickets.Mirror("mirror", "main", False, True)
 
@@ -4464,9 +4466,9 @@ def session_squash(checkout: Path, ref: str, tree_of: str | None = None) -> str:
     def git(*arguments: str, env: dict | None = None) -> str:
         return git_run(origin, *arguments, check=True, env=env).stdout.strip()
     main = git("rev-parse", "refs/heads/main")
-    env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+    env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
            "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
     commit = git("commit-tree", f"{tree_of or ref}^{{tree}}", "-p", main, "-m", "squash", env=env)
     git("update-ref", "refs/heads/main", commit, main)
     return commit

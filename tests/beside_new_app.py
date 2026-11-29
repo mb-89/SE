@@ -23,6 +23,8 @@ from pathlib import Path
 import fake_git
 import git_door
 import pytest
+
+import child_environment
 import se_modules
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,8 +82,8 @@ def run(*args: str, cwd: Path, timeout: float = 300) -> subprocess.CompletedProc
     the `.git` folder the fake leaves on disk."""
     goflags = " ".join(filter(None, [os.environ.get("GOFLAGS", ""), "-buildvcs=false"]))
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, timeout=timeout,
-                          env={**os.environ, "UV_SYSTEM_CERTS": "1", "GOFLAGS": goflags,
-                               git_door.VARIABLE: f"fake:{DOOR[0].path}"})
+                          env=child_environment.environment({"UV_SYSTEM_CERTS": "1", "GOFLAGS": goflags,
+                               git_door.VARIABLE: f"fake:{DOOR[0].path}"}))
 
 
 def fake_se(root: Path) -> Path:

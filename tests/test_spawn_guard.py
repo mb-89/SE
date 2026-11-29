@@ -7,6 +7,7 @@ these tests start no process themselves.
 from __future__ import annotations
 
 import json
+import re
 import os
 import subprocess
 import sys
@@ -365,3 +366,21 @@ def test_the_child_environment_is_the_tests_own_changed_as_named(monkeypatch, tm
     assert env["HOME"] == env["USERPROFILE"] == str(tmp_path)
     assert env["PATH"] == os.pathsep.join([str(tmp_path / "bin"), "/usr/bin"])
     assert env["CLAUDE_PROJECT_DIR"] == str(tmp_path / "project")
+
+
+# The suite's files that copy the test process's environment: the one builder, and the fakes that
+# save and restore it around an in-process run.
+ENVIRONMENT_COPIES = {"tests/child_environment.py": "the one builder of a child's environment",
+                      "tests/fake_git.py": "records the environment a call ran with",
+                      "tests/fake_processes.py": "saves and restores it around an in-process run"}
+COPY = re.compile(r"\{\*\*os\.environ\b|dict\(os\.environ\b|os\.environ\.copy\(\)|in os\.environ\.items\(\)")
+
+
+def test_no_test_builds_a_childs_environment_on_its_own():
+    """The person, 29 Nov: "There should be one helper that builds an environment that does
+    everything right." Every other copy of os.environ in the suite is refused, naming the file."""
+    found = sorted({path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").glob("*.py")
+                    if COPY.search(path.read_text(encoding="utf-8"))})
+    assert [name for name in found if name not in ENVIRONMENT_COPIES] == [], \
+        "build a child's environment with tests/child_environment.py `environment`"
+    assert set(ENVIRONMENT_COPIES) <= set(found), "an entry that copies nothing any more goes"

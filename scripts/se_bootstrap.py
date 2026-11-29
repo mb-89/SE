@@ -9,15 +9,17 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
 
 - `--hook` (the SessionStart hook of Claude Code's plugin and of Copilot's hook files): the hook's
   JSON on stdin is the session's start. Under Copilot, which runs every hook source it finds
-  together, a second start of the same session within a minute ends quietly (its claim in
-  `<project>/.se/.runtime`). A start after a compaction (the payload's source `compact`) runs only
-  the core and the greeting. Every other start runs, in order: the refresh (`se start-refresh`;
-  where it moved SE, the moved tree's `bootstrap.sh --hook` runs once more, carrying what this one
-  said in SE_START_REFRESHED), the components step (`se start-components`), the commit identity
+  together, a second start of the same session and kind within a minute ends quietly (its claim in
+  `<project>/.se/.runtime`). A start after a compaction (the payload's source `compact`, or
+  Copilot's PreCompact) runs only the core and the greeting. Every other start runs, in order: the
+  update (`se start-update`; where it moved SE, the moved tree's `bootstrap.sh --hook` runs once
+  more, carrying what this one said in SE_START_REFRESHED), the components step (`se start-components`), the commit identity
   (`work_tickets.py identity`), the file gate's line (`se_templates.py gate --runtime`), the core
   (`se start` and the session's start handed to it, unless SE_HOOK_CORE or `[hooks] core` of
   `~/.se/local.toml` is off), the hooks (`se start-hooks`), and SE's greeting (`se start-status
-  --hook`) carrying every line said on the way and the core's state.
+  --hook`) carrying every line said on the way and the core's state. Every hook start reloads
+  what changed under its session (docs/start.md "Clear and compact"): a core of another binary than
+  this start's is stopped, and a session that ran on another SE is asked to reread what it loaded.
 - no mode (SE's first start elsewhere): the components step alone; its lines as plain lines.
 - `--binary` (RUNME.conf's `get se` line): the binary SE's own checkout pins, placed in the
   foreground, linked as `~/.se/bin/<name>`, its version written to `<se>/.se/.runtime/runme-se`.
@@ -68,7 +70,7 @@ LOG = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 #: The prefix of a line this start says itself, as the shell's `say`.
 SAY = "se bootstrap: "
-#: The lines the start before a refresh said, carried into the start the refresh runs again.
+#: The lines the start before SE's move said, carried into the start the update runs again.
 REFRESHED_VARIABLE = "SE_START_REFRESHED"
 #: How long a start waits for its binary's placement, in seconds.
 WAIT_VARIABLE = "SE_KERN_WAIT"
@@ -414,8 +416,18 @@ class Start:
         return self.mode == "hook"
 
     @property
+    def kind(self) -> str:
+        """What kind of start this is: "compact" after a compaction (Claude Code's source "compact", or
+        Copilot's PreCompact event), "clear" after a clear (the source "clear"), else "start"."""
+        if not self.hook:
+            return "start"
+        if self.event.get("source") == "compact" or self.event.get("hook_event_name") == "PreCompact":
+            return "compact"
+        return "clear" if self.event.get("source") == "clear" else "start"
+
+    @property
     def compact(self) -> bool:
-        return self.hook and self.event.get("source") == "compact"
+        return self.kind == "compact"
 
     @property
     def home(self) -> Path:
@@ -449,6 +461,8 @@ class Start:
     # The end: in --hook mode SE's greeting carrying the notes, where the se binary is in place to run
     # it (the greeting appears even when a step failed); otherwise the notes as plain lines.
     def finish(self, code: int) -> None:
+        if self.hook:
+            self.session_reload()
         if self.hook and self.binary is None:
             self.locate()
         placed = self.binary is not None and executable(self.binary.path)
@@ -473,6 +487,47 @@ class Start:
                   f"place{': ' + failed if failed else ''}; start the session again once it is, or run: bash "
                   f"{self.se_root.as_posix()}/scripts/bootstrap.sh --binary")
         raise Finished(code)
+
+    def session_reload(self) -> None:
+        """The session's reload (docs/start.md "Clear and compact"): each hook start records the SE it
+        ran on for its session in ~/.se/.runtime/sessions/<session id>; where a later start of the same
+        session (a clear, a compaction, a resume) runs on another SE, its note asks the session to
+        reread what it loaded, as those files changed under it."""
+        session = self.event.get("session_id")
+        if not isinstance(session, str) or not SESSION_ID.fullmatch(session):
+            return
+        record = self.home / ".se" / ".runtime" / "sessions" / session
+        try:
+            manifest = json.loads((self.se_root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+            version = manifest.get("version") if isinstance(manifest, dict) else None
+        except (OSError, ValueError):
+            version = None
+        now = f"SE {version or 'of no version'} at {self.se_root.as_posix()}"
+        try:
+            before = record.read_text(encoding="utf-8").splitlines()[0] if record.is_file() else ""
+        except (OSError, IndexError):
+            before = ""
+        if before and before != now:
+            self.notes.append(f"SE reloaded: this session ran {before} and now runs {now}; reread the agent file the "
+                              "hand-over names and every skill and guidance note loaded before this start, as their "
+                              "files changed")
+        try:
+            record.parent.mkdir(parents=True, exist_ok=True)
+            record.write_text(f"{now}\n", encoding="utf-8")
+        except OSError as error:
+            LOG.info("no record of the session's SE: %s", error)
+
+    def kern_reload(self, before: str, binary: Binary, root: Path) -> None:
+        """The core's reload: where the binary the last start named for this checkout (kern.path) is
+        another than this start's, as after an update moved its pin, that core is stopped, so the start
+        runs the new binary's core and no hook or MCP call is answered by the old one."""
+        old = Path(before) if before else None
+        if old is None or old == binary.path or not executable(old):
+            return
+        stopped = process_door.run([str(old), "stop", "--root", str(root)], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, env=self.environment)
+        if stopped.returncode == 0:
+            self.notes.append(f"SE reloaded: the core of {old.name} stopped, and {binary.path.name} starts in its place")
 
     def locate(self) -> Binary | None:
         """The application binary this start places, once found (docs/start.md "Kern")."""
@@ -610,23 +665,26 @@ class Start:
 
     # The steps, in their order.
 
-    def refresh(self) -> None:
-        """SE itself (docs/start.md "Start and refresh"): where the installed SE moved to a newer release,
-        the start runs again from the moved tree, once, carrying what this one said. It fails open."""
+    def update(self) -> None:
+        """The update at start (docs/start.md "Start and refresh"): every session, whatever its agent,
+        starts current, as the hook runs before the agent gets control. The se binary runs it (`se
+        start-update`, components/start); where SE moved, the start runs again from the moved tree,
+        once, carrying what this one said. It fails open: an update that cannot reach a remote, stops
+        at the checkout or fails, or a binary not in place, says so in its lines and the start goes on
+        with what is in place."""
         if not self.hook or self.compact or self.environment.get(REFRESHED_VARIABLE):
             return
         if not self.binary_ready():
-            self.notes.append(f"SE: no refresh at start: the se binary{self.said_path()} is not in place: {self.cause}")
+            self.notes.append(f"SE: no update at start: the se binary{self.said_path()} is not in place: {self.cause}")
             return
-        moved = process_door.run([str(self.binary.path), "start-refresh", "--se", str(self.se_root), "--root",
+        moved = process_door.run([str(self.binary.path), "start-update", "--se", str(self.se_root), "--root",
                                   str(self.project)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                  encoding="utf-8", env=self.environment)
-        line = moved.stdout.rstrip("\n") if moved.stdout else ""
+        said = [line for line in (moved.stdout or "").splitlines() if line]
         if moved.returncode != 0:
-            if line:
-                self.notes.append(line)
+            self.notes += said
             return
-        carried = "".join(f"{note}\n" for note in self.notes) + line
+        carried = "".join(f"{note}\n" for note in self.notes) + "\n".join(said)
         again = shell_door.run(["bash", str(self.se_root / "scripts" / "bootstrap.sh"), "--hook"], input=self.raw,
                                capture_output=True, text=True, encoding="utf-8",
                                env={**self.environment, REFRESHED_VARIABLE: carried})
@@ -708,6 +766,10 @@ class Start:
             return
         runtime = root / ".se" / ".runtime"
         runtime.mkdir(parents=True, exist_ok=True)
+        try:
+            before = (runtime / "kern.path").read_text(encoding="utf-8").strip()
+        except OSError:
+            before = ""
         (runtime / "kern.path").write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
         env_file = self.environment.get("CLAUDE_ENV_FILE")
         if env_file:
@@ -715,6 +777,7 @@ class Start:
                 lines.write(f'export PATH="{bash_path(self.home)}/.se/bin:$PATH"\n')
         start = runtime / "kern-session-start.json"
         start.write_text(self.payload, encoding="utf-8", newline="")
+        self.kern_reload(before, binary, root)
         if executable(binary.path):
             if not run_core(binary.path, root, start, self.se_root):
                 error = runtime / "kern-start.err"
@@ -754,12 +817,13 @@ class Start:
 
     def claimed(self, now: float) -> bool:
         """Under Copilot, whether this start is the session's own and not a second source of it: the
-        claim `<project>/.se/.runtime/start-<session>.claim`, taken once a minute."""
+        claim `<project>/.se/.runtime/start-<session>-<kind>.claim`, taken once a minute; a clear or
+        a compaction of that session is a start of its own."""
         session = self.event.get("session_id")
         if self.host != "copilot" or not isinstance(session, str) or not SESSION_ID.fullmatch(session) \
                 or self.environment.get(REFRESHED_VARIABLE):
             return True
-        claim = self.runtime / f"start-{session}.claim"
+        claim = self.runtime / f"start-{session}-{self.kind}.claim"
         try:
             self.runtime.mkdir(parents=True, exist_ok=True)
             if claim.is_file() and now - claim.stat().st_mtime < CLAIM_SECONDS:
@@ -775,7 +839,7 @@ class Start:
         try:
             if self.hook and not self.claimed(now):
                 return 0
-            self.refresh()
+            self.update()
             if self.mode == "binary":
                 binary = self.binary_place()
                 link(binary.path)

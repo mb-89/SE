@@ -4,7 +4,7 @@ se binary and runs the start's steps through it, saying what it cannot do.
 One entry-point test runs the real bootstrap.sh under bash with a fake uv, curl and git on its PATH
 (the shell's whole part: git, uv, Python, the hand-over). Every other test calls
 scripts/se_bootstrap.py's `main` in-process: the se binary, go and SE's scripts are answered by the
-process door's fake (`fake_processes`), the start that runs again after a refresh by the shell
+process door's fake (`fake_processes`), the start that runs again after an update by the shell
 door's (`fake_shell`), the release by a fake `download`, and the detached placement by a fake
 `detach` that runs it in this process.
 """
@@ -213,6 +213,7 @@ class Machine:
     release: dict[str, bytes] = field(default_factory=dict)
     app: tuple[str, ...] | None = (NAME, APP_VERSION, APP_BASE, BUILD_DIR, PACKAGE)
     components_say: str = ""
+    update_says: str = ""
     held: list[se_bootstrap.Placement] = field(default_factory=list)
     locates: int = 0
 
@@ -244,7 +245,7 @@ class Machine:
 
 def se_binary(machine: Machine):
     """The se binary: each verb logged as the start's steps read it; `start-status` greets unless
-    `status-fails`, `start-refresh` moves SE where `refresh-moves`, `start-components` says
+    `status-fails`, `start-update` says `update_says` and moves SE where `refresh-moves`, `start-components` says
     `components_say` and stops where `components-stop`, `start` fails where `kern-fails`."""
     def answer(invocation: fake_programs.Invocation):
         words = invocation.words
@@ -255,11 +256,11 @@ def se_binary(machine: Machine):
         if verb == "start-status":
             machine.calls.append(f"greeting {said}")
             return 1 if "status-fails" in machine.flags else fake_programs.Answer(0, GREETING)
-        if verb == "start-refresh":
-            machine.refreshes.append("refresh")
+        if verb == "start-update":
+            machine.refreshes.append("update")
             if "refresh-moves" not in machine.flags:
-                return 1
-            return fake_programs.Answer(0, "SE: 1.0.0 -> 1.0.1, refreshed at this start\n")
+                return fake_programs.Answer(1, machine.update_says)
+            return fake_programs.Answer(0, machine.update_says + "SE: 1.0.0 -> 2.0.0, updated at this start\n")
         if verb == "start-components":
             machine.calls.append(f"components {said}")
             return fake_programs.Answer(1 if "components-stop" in machine.flags else 0, machine.components_say)
@@ -521,22 +522,35 @@ def test_a_start_that_moved_se_runs_once_more_carrying_what_it_said(machine):
     machine.flags.add("refresh-moves")
     result = run(machine, "--hook", stdin=START, said=INSTALLED)
     assert result.returncode == 0 and result.stdout == GREETING
-    assert machine.refreshes == ["refresh"]  # once: no loop
+    assert machine.refreshes == ["update"]  # once: no loop
     assert "again --hook" in machine.calls
     notes = greeting_call(machine).split(" --hook ")[1]
     assert notes.startswith("--note se bootstrap: installing uv into ")
     assert "--note se bootstrap: installing Python 3.11" in notes
-    assert notes.index("installing Python") < notes.index("--note SE: 1.0.0 -> 1.0.1, refreshed at this start")
+    assert notes.index("installing Python") < notes.index("--note SE: 1.0.0 -> 2.0.0, updated at this start")
 
 
-def test_a_refresh_whose_binary_cannot_be_placed_starts_with_the_se_in_place_in_one_line(machine):
-    """The se binary moves SE at start (components/start): where it cannot be placed, the refresh
+def test_every_start_runs_the_update_first_and_hands_its_lines_to_the_session(machine):
+    """The update at start (docs/start.md "Start and refresh"): whatever the agent, the start runs
+    the update before the components and the greeting, so no session starts on a stale checkout
+    or SE; what it says where SE did not move is the session's, line by line."""
+    machine.update_says = "Checkout: main fast-forwarded to 1234567\nkern: 3.0.0 -> 3.1.0\n"
+    result = run(machine, "--hook", stdin=START)
+    assert result.returncode == 0 and result.stdout == GREETING
+    assert machine.refreshes == ["update"]
+    assert "--note Checkout: main fast-forwarded to 1234567 --note kern: 3.0.0 -> 3.1.0" in greeting_call(machine)
+    order = [line.split()[0] for line in machine.calls if line.split()[0] in ("components", "greeting")]
+    assert order == ["components", "greeting"]
+
+
+def test_an_update_whose_binary_cannot_be_placed_starts_with_what_is_in_place_in_one_line(machine):
+    """The se binary updates at start (components/start): where it cannot be placed, the update
     fails open, naming why, and the start goes on."""
     machine.unplaced()
     result = run(machine, "--hook", stdin=START)
     assert result.returncode == 0
     assert not machine.refreshes
-    assert (f"SE: no refresh at start: the se binary {P(machine.bin)} is not in place: no {NAME} "
+    assert (f"SE: no update at start: the se binary {P(machine.bin)} is not in place: no {NAME} "
             f"{APP_VERSION} release at {APP_BASE}, and no go to build it from {P(ROOT)}/{BUILD_DIR}") in result.stdout.splitlines()
 
 
@@ -604,6 +618,60 @@ def test_a_start_after_a_compaction_skips_the_refresh_modules_identity_and_hooks
     assert result.returncode == 0 and result.stdout == GREETING
     assert start_steps(machine) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), False)
     assert greeting_call(machine)
+
+
+# The reload at a clear or a compaction (docs/start.md "Clear and compact"): SE's version from its
+# manifest, as session_reload reads it.
+SE_VERSION = __import__("json").loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+
+@pytest.mark.parametrize("source", ("compact", "clear"))
+def test_a_clear_or_compaction_after_an_update_reloads_the_core_and_the_guidance_and_greets_again(machine, source):
+    """After an update moved the binary's pin and SE under a running session, its next clear or
+    compaction stops the old binary's core, starts the new one, asks the session to reread what it
+    loaded, and the greeting runs again on the moved SE."""
+    old = machine.home / ".se" / "bin" / f"{NAME}-0.0.1{EXE}"
+    old.write_text("the old se binary\n", encoding="utf-8")
+    old.chmod(0o755)
+    runtime = machine.project / ".se" / ".runtime"
+    runtime.mkdir(parents=True)
+    (runtime / "kern.path").write_text(f"{P(old)}\n", encoding="utf-8", newline="\n")
+    record = machine.home / ".se" / ".runtime" / "sessions" / "s1"
+    record.parent.mkdir(parents=True)
+    record.write_text("SE 0.0.1 at /old/se\n", encoding="utf-8", newline="\n")
+    result = run(machine, "--hook", stdin=START.replace("}", f',"source":"{source}"}}'))
+    assert result.returncode == 0 and result.stdout == GREETING
+    assert kern_calls(machine)[:2] == [f"kern stop --root {machine.project}",
+                                       f"kern start --root {machine.project} --home {ROOT}"]
+    greeting = greeting_call(machine)
+    assert f"--note SE reloaded: the core of {old.name} stopped, and {machine.bin.name} starts in its place" in greeting
+    assert (f"--note SE reloaded: this session ran SE 0.0.1 at /old/se and now runs SE {SE_VERSION} at {P(ROOT)}; "
+            "reread the agent file the hand-over names") in greeting
+    assert greeting.endswith(f"--kern-bin {P(machine.bin)}")
+    assert record.read_text(encoding="utf-8") == f"SE {SE_VERSION} at {P(ROOT)}\n"
+    assert (runtime / "kern.path").read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
+
+
+def test_a_start_on_the_same_se_and_binary_reloads_nothing(machine):
+    for _ in range(2):
+        assert run(machine, "--hook", stdin=START.replace("}", ',"source":"compact"}')).returncode == 0
+    assert not any(line.startswith("kern stop") for line in machine.calls)
+    assert not any("SE reloaded" in line for line in machine.calls)
+
+
+def test_copilots_pre_compact_is_a_compactions_start_of_its_own_past_the_sessions_claim(machine, monkeypatch):
+    """Copilot names no start source "compact": its PreCompact runs the start, which takes it as a
+    compaction's, once, beside the session's own start."""
+    payload = PASCAL_START % json_path(machine.project)
+    assert copilot_start(machine, monkeypatch, payload).stdout == GREETING
+    before = start_steps(machine)
+    machine.calls.clear()
+    machine.refreshes.clear()
+    compact = payload.replace("SessionStart", "PreCompact")
+    first, second = (run(machine, "--hook", stdin=compact) for _ in range(2))
+    assert first.stdout == GREETING and (second.returncode, second.stdout) == (0, "")
+    assert before["modules"] and start_steps(machine) == dict.fromkeys(
+        ("refresh", "modules", "identity", "hooks", "file gate"), False)
 
 
 # The components at start (se start-components, docs/components.md "Required and optional at
@@ -777,7 +845,7 @@ def test_a_fetch_that_outlasts_the_wait_goes_on_and_the_start_names_kern_failed(
     assert result.stdout.splitlines()[-1] == not_in_place(machine, (
         f"fetching the {NAME} {APP_VERSION} release for {PLATFORM} took longer than 0 s and goes on "
         f"in the background; start the session again once {P(machine.bin)} is in place"))
-    # Two placements: the refresh's, which starts nothing, and the kern step's, which starts the core.
+    # Two placements: the update's, which starts nothing, and the kern step's, which starts the core.
     assert [bool(placement.root) for placement in machine.held] == [False, True]
     se_bootstrap.place(machine.held[-1])  # the background goes on
     assert f"kern start --root {machine.project} --home {ROOT}" in machine.calls, "the fetch went on"
