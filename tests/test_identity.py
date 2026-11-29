@@ -1,26 +1,32 @@
-"""The identity step (`work_tickets.py identity`, as setup, the session start and sync run it):
-the checkout's local config carries the project identity and commits unsigned, so a host's global
-`commit.gpgsign` signs nothing with a key that matches no project identity (docs/settings.md
-"Project settings")."""
+"""The identity step (`work_tickets.py identity`, as setup, the session start and sync run it) is
+the Go delivery component's `se delivery identity` (components/delivery/identity.go, whose tests
+hold what it sets): the script command routes to it with its arguments as given and answers its
+exit code and output (scripts/go_door.py `route`)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import fake_git
-import git_door
+import fake_processes as fake_programs
 import work_tickets
 
 
-def test_the_identity_step_sets_the_project_identity_and_turns_signing_off(fake_git_door, tmp_path: Path) -> None:
-    root = fake_git.init(tmp_path / "project", "-b", "main")
-    (root / "se.toml").write_text('[project]\nidentity = "alice <alice@example.com>"\n', encoding="utf-8")
-    git_door.run("config", "commit.gpgsign", "true", root=root)
+def test_the_identity_step_routes_to_the_go_delivery_command_with_its_arguments(
+        fake_processes, capsys, tmp_path: Path) -> None:
+    said = f"Commit identity of {tmp_path} set to alice from project.identity in {tmp_path / 'se.toml'}\n"
+    fake_processes.on(fake_programs.is_se_delivery,
+                      fake_programs.se_delivery({"identity": fake_programs.Answer(0, said)}))
 
-    assert work_tickets.main(["identity", "--worktree", str(root)]) == 0
+    assert work_tickets.main(["identity", "--worktree", str(tmp_path)]) == 0
 
-    def local(key: str) -> str:
-        return git_door.run("config", "--local", "--get", key, root=root).stdout.strip()
+    asked = [call.words[1:] for call in fake_processes.calls if fake_programs.is_se_delivery(call)]
+    assert asked == [["delivery", "identity", "--help"], ["delivery", "identity", "--worktree", str(tmp_path)]]
+    assert capsys.readouterr().out == said
 
-    assert (local("user.name"), local("user.email")) == ("alice", "alice@example.com")
-    assert local("commit.gpgsign") == "false"
+
+def test_a_refusal_of_the_go_command_is_the_script_command_s_exit_code(fake_processes, capsys, tmp_path: Path) -> None:
+    fake_processes.on(fake_programs.is_se_delivery, fake_programs.se_delivery(
+        {"identity": fake_programs.Answer(1, "", "error: project.identity must have the form\n")}))
+
+    assert work_tickets.main(["identity", "--worktree", str(tmp_path)]) == 1
+    assert capsys.readouterr().err == "error: project.identity must have the form\n"

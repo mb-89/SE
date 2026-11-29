@@ -65,3 +65,6 @@ why = "the session hook's decisions, ported from the shell of scripts/se_hook.sh
 [ports.hosts]
 original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
+
+[ports.delivery]
+original = ["scripts/work_tickets.py:set_commit_identity"]

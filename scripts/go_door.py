@@ -6,7 +6,9 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
-`queue_status`, a command line whose answer is its stdout and exit code). The binary is the session's: the one its
+`queue_status`, a command line whose answer is its stdout and exit code). A script command whose
+implementation is a component's routes to its verb with the caller's standard streams (`route`),
+such as `work_tickets.py identity` to `se delivery identity`. The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
@@ -120,6 +122,32 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
     if done.returncode not in answered:
         raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
     return done.returncode, done.stdout
+
+
+def knows(binary_: str, words: list[str]) -> bool:
+    """Whether `binary_` answers `se <words>` (a verb and its lead): its `<words> --help` exits 0,
+    where a binary older than the verb or the lead answers a usage error."""
+    try:
+        done = process_door.run([binary_, *words, "--help"], capture_output=True, text=True, encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    return done.returncode == 0
+
+
+def route(words: list[str], *, root: Path = ROOT) -> int:
+    """Run `se <words>` with this process's standard streams, as the script command it stands for
+    printed and read them, and answer its exit code: the route of a script command whose
+    implementation is the Go component's (`work_tickets.py identity` runs `se delivery identity`).
+    The binary is the session's where it knows the verb's lead (`knows`), else it is built from
+    SE's own `components/` with `go run`, as `call` does."""
+    chosen = binary(root)
+    if knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
+        try:
+            return process_door.run([chosen, *words]).returncode
+        except FileNotFoundError:
+            raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no "
+                              "components/ to build it from; install SE's binary (docs/install.md)") from None
+    return process_door.run(["go", "run", "./cmd/se", *words], cwd=ROOT / "components").returncode
 
 
 def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:

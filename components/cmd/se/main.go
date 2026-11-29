@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"kern/v4/cli"
+	"se/components/delivery"
 	"se/components/fleet"
 	"se/components/queue"
 	"se/components/template"
@@ -46,6 +47,10 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(delivery.Verb)
 	cli.Bare = bareVerb
+	if code, ok := delivery.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); ok {
+		os.Exit(code)
+	}
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

@@ -12868,12 +12868,7 @@ def run_sync(root: Path, args: argparse.Namespace) -> int:
                      "scripts/setup.sh, setup.ps1 and the session's start (bootstrap.sh --hook) run "
                      "it", WORKTREE)
 def run_identity(root: Path, args: argparse.Namespace) -> int:
-    identity = set_commit_identity(root, "identity")
-    if identity is None:
-        print(f"No commit identity configured for {root}; git's own user.name and user.email stay")
-    else:
-        print(f"Commit identity of {root} set to {identity[0]} from {identity[2]}")
-    return 0
+    return routed_to_go(args)
 
 
 def stated_component_kinds(root: Path) -> None:
@@ -14933,6 +14928,18 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
     return f"{before}{begin}\n{command_reference(root or CHECKOUT)}\n{end}{after}"
 
 
+#: The commands whose implementation is the Go delivery component (components/delivery,
+#: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
+#: `se delivery <command>` (go_door.route), which prints and exits as the command did.
+IN_GO = frozenset({"identity"})
+
+
+def routed_to_go(args: argparse.Namespace) -> int:
+    """The handler of a command IN_GO, which main routes before any handler runs."""
+    raise QueueError(f"work_tickets.py {args.command} runs as se delivery {args.command}, "
+                     "which main routes it to")
+
+
 def main(argv: list[str] | None = None) -> int:
     # Issue text may hold characters a legacy console code page cannot show.
     for stream in (sys.stdout, sys.stderr):
@@ -14940,6 +14947,9 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="replace")
     args = make_parser().parse_args(argv)
     words = command_words(args)
+    if " ".join(words) in IN_GO:
+        rest = list(sys.argv[1 + len(words):] if argv is None else argv[len(words):])
+        return go_door.route(["delivery", *words, *rest])
     routed = se_script.route(__file__, words, argv, INTERACTIVE_COMMANDS,
                              " ".join(words) in STREAMED_COMMANDS)
     if routed is not None:
