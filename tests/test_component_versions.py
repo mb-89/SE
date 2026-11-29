@@ -116,9 +116,11 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     if kinds:
         report = report.replace("**Release kind:**", f"**Component kinds:** {kinds}\n**Release kind:**", 1)
     integration_fakes(monkeypatch, head)
+    # The fixture's files carry no template marker; the claimed files' check has its own tests.
+    monkeypatch.setattr(work_tickets, "claimed_files_problem", lambda root: None)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": report,
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
     return work_tickets.integrate(checkout, number, None, None)
@@ -392,7 +394,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": report,
+        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     commit = work_tickets.integrate(main_checkout, 7, None, None)
@@ -462,7 +464,7 @@ def guard_repository(tmp_path: Path) -> Path:
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "se 0.2.9", root=repo, env=identity).returncode == 0
     git_ok("-C", str(repo), "tag", "se-v0.2.9")
-    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="4.1.0"), encoding="utf-8", newline="\n")
+    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="4.0.1"), encoding="utf-8", newline="\n")
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "kern 0.15.0", root=repo, env=identity).returncode == 0
     return repo
@@ -507,7 +509,8 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
         "generated.yaml": ("generators:\n  - generator: tests/template_cases.py\n    source: templates/\n"
                            f"    outputs:\n      - {CASES}/*.json\n    held_by: generated.yaml\n"
                            f"    regenerate: {json.dumps(command)}\n"),
-        ".gitattributes": f"/{CASES}/*.json linguist-generated merge=se-generated\n",
+        # Marked as SE's generated-files check, which integrate runs on a project's landing, wants it.
+        ".gitattributes": f"/{CASES}/*.json linguist-generated generated-by=tests/template_cases.py merge=se-generated\n",
         **{f"templates/{name}.md": text for name, text in base.items()}, **fresh_cases(base)}
     for name, text in files.items():
         (main_checkout / name).parent.mkdir(parents=True, exist_ok=True)
@@ -534,3 +537,30 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
     landed = {path: git_run(main_checkout, "show", f"origin/main:{path}", check=True).stdout
               for path in fresh_cases(merged)}
     assert landed == fresh_cases(merged)
+
+
+def test_the_merge_runs_the_suites_setup_before_its_generators(tmp_path, monkeypatch):
+    """A generator that builds the merged tree's components (SE's template cases build the se binary
+    on kern) sees them at the merge's pins: the suite's `[tests] setup` runs on the merge first."""
+    (tmp_path / "se.toml").write_text('[tests]\nsetup = ["setup-the-tree"]\ncommand = ["run"]\n', encoding="utf-8")
+    order = []
+    monkeypatch.setattr(work_tickets, "run_suite_setup", lambda root, setup: order.append(("setup", setup)))
+    monkeypatch.setattr(work_tickets, "release_build", lambda root: None)
+    monkeypatch.setattr(work_tickets.generated_files, "declared_commands", lambda root: [("gen", ("gen",))])
+    monkeypatch.setattr(work_tickets.generated_files, "regenerate",
+                        lambda root, commands: order.append(("generators", commands)) or [])
+    work_tickets.regenerate_merge(tmp_path, "main", "land/x", "x")
+    assert order == [("setup", ["setup-the-tree"]), ("generators", [("gen", ("gen",))])]
+
+
+def test_a_merge_whose_setup_fails_is_abandoned_naming_it(tmp_path, monkeypatch):
+    (tmp_path / "se.toml").write_text('[tests]\nsetup = ["setup-the-tree"]\ncommand = ["run"]\n', encoding="utf-8")
+    abandoned = []
+
+    def fails(root, setup):
+        raise work_tickets.QueueError("Suite setup failed (exit code 1)")
+    monkeypatch.setattr(work_tickets, "run_suite_setup", fails)
+    monkeypatch.setattr(work_tickets, "abandon_landing", lambda root, target, landing: abandoned.append(landing))
+    with pytest.raises(work_tickets.QueueError, match="the suite's setup failed on the merge; nothing was merged"):
+        work_tickets.regenerate_merge(tmp_path, "main", "land/x", "x")
+    assert abandoned == ["land/x"]

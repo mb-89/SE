@@ -15,7 +15,7 @@ and git's first commit on `main` as the [project identity](settings.md#project-s
     than the tag's, is refused, naming `se_modules.py sync kern`.
 - **kern beside it:** kern's module path names no host, so it cannot be fetched; the application
   pins it as SE does and carries no copy of it, only the template.
-  - Its `go.mod` requires `kern/v<major> v<version>` and replaces the module by `./.se/modules/kern`; its
+  - Its `go.mod` requires `kern v<version>` and replaces the module by `./.se/modules/kern`; its
     `se.lock` locks the commit SE's does; its `.gitignore` ignores `.se/modules/`.
   - Its `se.toml` pins kern as `[components.kern]` with `go = true`; a template that still writes
     `[modules.kern]` with its `url` gets that table in its place.

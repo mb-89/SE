@@ -31,10 +31,6 @@ each named with its check.
   of that page (`scripts/references.py` `dangling_sections`), outside SECTIONS_SKIPPED;
 - readme: README.md is one page with its one command first (`scripts/readme.py`, the guidance note
   readme-is-one-page); the commit hook runs the same check (se.toml `[commit_checks]`).
-- ported: no step of SE's start that the `se` binary runs in Go (a verb of PORTED_VERBS) is still a
-  subcommand of `scripts/se_start.py`: a step moves to Go whole, its Python and its callers with it,
-  with no parallel fallback (docs/start.md "Kern"). It has no baseline: it fails from the first
-  twin.
 - long-files: every tracked text file over LONG_LINES lines states why it needs more, in se.toml
   `[long_files]` (its path or a glob, then the reason; rule book des-007): a file does one job on one
   abstraction level, and past the bound the reason is asked for, not a cut enforced; a generated file
@@ -470,20 +466,6 @@ def readme_findings(root: Path) -> list[str]:
     return [f"README.md: {finding}" for finding in readme.findings(path.read_text(encoding="utf-8"))]
 
 
-PORTED_VERBS = "components/cmd/se/start.go"  # the start's steps the se binary runs in Go
-PORTED_FROM = "scripts/se_start.py"
-VERB_NAME = re.compile(r'^\s*Name:\s*"([^"]+)"', re.MULTILINE)
-
-
-def ported_findings(root: Path) -> list[str]:
-    """Each verb of the start's Go port (PORTED_VERBS) that `scripts/se_start.py` still defines as
-    a subcommand: a Python twin of a step the se binary runs."""
-    verbs, script = root / PORTED_VERBS, root / PORTED_FROM
-    if not verbs.is_file() or not script.is_file():
-        return []
-    twins = sorted(set(VERB_NAME.findall(verbs.read_text(encoding="utf-8"))) & set(references.command_tree(script)))
-    return [f"{PORTED_FROM} {name}: the se binary runs this step in Go ({PORTED_VERBS}); remove its Python "
-            f"and call `se {name}` where it is called" for name in twins]
 def long_files(root: Path, limit: int | None = None) -> dict[str, int]:
     """Each tracked text file of `root` over `limit` lines (default LONG_LINES) with its line
     count; the outputs `generated.yaml` declares are left out, as their source states the reason."""
@@ -744,7 +726,7 @@ def template_engine_findings(root: Path) -> list[str]:
                 continue
             for line in template_engine_lines(path):
                 found.append(f"{name}:{line}: imports the Python template engine; ask the Go engine through "
-                             "scripts/template_door.py (fill, check)")
+                             "scripts/template_door.py")
     return found
 
 
@@ -883,7 +865,6 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "generated": lambda root: generated_findings(root),
     "sections": lambda root: section_findings(root, SECTIONS_SKIPPED),
     "readme": lambda root: readme_findings(root),
-    "ported": lambda root: ported_findings(root),
     "long-files": lambda root: long_findings(root, long_reasons(root)),
     "skill-lines": lambda root: skill_line_findings(root),
     "doors": lambda root: door_findings(root),

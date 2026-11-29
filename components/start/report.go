@@ -504,20 +504,8 @@ func takeOutside(s State, root, se string) string {
 	if root != "" {
 		where = filepath.ToSlash(filepath.Join(root, "se.toml"))
 	}
-	remedy := fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: uv run python %s/scripts/se_modules.py update %s`,
+	return fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: uv run python %s/scripts/se_modules.py update %s`,
 		outside[0], outside[1], item.Name, where, filepath.ToSlash(se), item.Name)
-	if item.Name != "se" {
-		return remedy
-	}
-	low, _, ok := item.bounds()
-	if !ok {
-		return remedy
-	}
-	inUse := low
-	if item.Version != nil {
-		inUse = *item.Version
-	}
-	return remedy + ", " + upgradeSections(inUse[0], outside[0])
 }
 
 func rangeOf(item Item) string {
@@ -569,7 +557,7 @@ func Full(r Report, se string, env func(string) string) ([]string, error) {
 		lines = append(lines, item.Name+": in use "+use+"; latest "+vtext(s.Latest)+"; "+verdict)
 	}
 	if due {
-		lines = append(lines, "Refresh: uv run python "+filepath.ToSlash(se)+"/scripts/se_start.py refresh")
+		lines = append(lines, "Refresh: "+command(se, "refresh"))
 	}
 	lines = append(lines, checkLines(r, se)...)
 	lines = append(lines, componentLines(r, se)...)

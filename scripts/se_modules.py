@@ -235,24 +235,36 @@ def _check_subpath(name: str, value: object) -> str:
 
 
 GO_REQUIRE = re.compile(r"^(?:require\s+)?(?P<module>\S+)\s+v(?P<version>\S+?)"
-                        r"(?:\+incompatible)?(?:\s*//.*)?$")
+                        r"(?P<incompatible>\+incompatible)?(?:\s*//.*)?$")
+#: Go's mark on a require above major 1 of a module whose path has no /v<major>, as kern's is
+#: `kern` at every major: Go refuses `kern v2.1.0` and takes `kern v2.1.0+incompatible`.
+INCOMPATIBLE = "+incompatible"
 
 
-def go_module(name: str, version: str) -> str:
-    """The module path a go.mod requires `name` at `version` by: `name` up to major 1, else
-    `name/v<major>`, Go's major in the path (kern's docs/release.md "The major in the path")."""
+def go_version(version: str, path: str | None = None) -> str:
+    """`version` as a go.mod's require spells it: v<version>, with INCOMPATIBLE above major 1 for
+    a module path without /v<major>; a `path` that carries the major (`kern/v4`, kern from 4 on)
+    takes it plain."""
     parsed = parse_version(version)
-    return f"{name}/v{parsed[0]}" if parsed is not None and parsed[0] > 1 else name
+    if path is not None and major_suffix(path) is not None:
+        return f"v{version}"
+    return f"v{version}{INCOMPATIBLE if parsed is not None and parsed[0] > 1 else ''}"
 
 
-def go_version(version: str) -> str:
-    """`version` as a go.mod's require spells it: v<version>."""
-    return f"v{version}"
+#: A Go module path's major suffix, `/v<major>` (major 2 or more), as Go spells a major in the path.
+MAJOR_SUFFIX = re.compile(r"/v(?P<major>[2-9]|[1-9]\d+)$")
 
 
-def go_names(module: str, name: str) -> bool:
-    """Whether the module path `module` of a require is the component `name`'s, at any major."""
-    return re.fullmatch(rf"{re.escape(name)}(?:/v[2-9][0-9]*)?", module) is not None
+def major_suffix(path: str) -> int | None:
+    """The major a Go module path carries (`kern/v4`: 4), or None for a path without one."""
+    found = MAJOR_SUFFIX.search(path)
+    return int(found["major"]) if found else None
+
+
+def names_module(path: str, name: str) -> bool:
+    """Whether the Go module path `path` is the component `name`'s: `name` itself, or `name/v<major>`
+    where the module carries its major in the path."""
+    return path == name or (major_suffix(path) is not None and MAJOR_SUFFIX.sub("", path) == name)
 
 
 def go_require(root: Path, name: str, value: object) -> tuple[str, str]:
@@ -284,7 +296,7 @@ def go_require_in(read: Callable[[str], str | None], where: str, name: str, valu
         if not (block or bare.startswith("require ")):
             continue
         match = GO_REQUIRE.match(bare if not block else f"require {bare}")
-        if match and go_names(match["module"], name):
+        if match and names_module(match["module"], name):
             if parse_version(match["version"]) is None:
                 raise ModuleError(f"module {name}: {relative} requires {name} v{match['version']}, "
                                   "not vMAJOR.MINOR.PATCH")
@@ -296,12 +308,37 @@ RENAMED = (f"[modules] is [{COMPONENTS}] since se 8: rename each [modules.<name>
            f"[{COMPONENTS}.<name>] and drop its url, as a component is found by its name (docs/modules.md \"Modules\")")
 
 
+#: SE itself as a component: no project pins it, as SE works on every project at the SE that runs
+#: (docs/method.md "The pin").
+SE_NAME = "se"
+
+
+class SePinned(ModuleError):
+    """A project's se.toml pins SE, which no project does (docs/method.md "The pin")."""
+
+
+def se_pin_refusal(manifest: Path, data: dict) -> str | None:
+    """Why `data`, the se.toml at `manifest`, may not stand: it pins SE as `[components.se]` or the
+    old `[modules.se]`; None where it pins no SE."""
+    for table in (COMPONENTS, "modules"):
+        entries = data.get(table)
+        if isinstance(entries, dict) and any(name.lower() == SE_NAME for name in entries):
+            return (f"{manifest}: [{table}.{SE_NAME}] pins SE, and a project holds no SE pin: SE works on "
+                    f"every project at the SE version that runs; remove [{table}.{SE_NAME}] and its "
+                    f"entry in {LOCK}, the project's own package of docs/method.md \"The packages\"")
+    return None
+
+
 def load_manifest(root: Path) -> list[Module]:
-    """Read and validate the components `<root>/se.toml` lists, each range's lock applied."""
+    """Read and validate the components `<root>/se.toml` lists, each range's lock applied; an SE
+    pin is refused first (`SePinned`, `se_pin_refusal`)."""
     manifest = root / MANIFEST
     if not manifest.is_file():
         raise ModuleError(f"no {MANIFEST} in {root}")
     data = _read_toml(manifest)
+    refusal = se_pin_refusal(manifest, data)
+    if refusal:
+        raise SePinned(refusal)
     if "modules" in data:
         raise ModuleError(f"{manifest}: {RENAMED}")
     return parse_components(data, MANIFEST, lambda relative: _read_file(root / relative), read_lock(root))
@@ -1338,6 +1375,19 @@ class Breaking:
         return [f"no breaking release beyond a pin: {_plural(len(self.pins), 'pin')} checked"
                 + (f" ({', '.join(names)})" if names else "")]
 
+    def as_json(self) -> dict:
+        """Every pin with what the se binary's boot and update read of it, and the run's notes."""
+        def text(version: Version | None) -> str | None:
+            return version_text(version) if version else None
+
+        return {"pins": [{"path": list(pin.path), "name": pin.module.name, "version": pin.module.version,
+                          "go": pin.module.go, "ref": pin.module.ref, "base": text(pin.base),
+                          "newest": text(pin.newest), "admitted": text(pin.admitted),
+                          "reasons": list(pin.reasons), "beyond": pin.beyond, "breaking": pin.breaking,
+                          "pin": pin.pin_text(), "line": pin.line(),
+                          "arrow": _arrow(pin.path, pin.module.name)} for pin in self.pins],
+                "notes": self.notes}
+
     def error(self) -> str | None:
         """Why the listing failed: the components whose releases no offer named."""
         if not self.unread:
@@ -1518,19 +1568,6 @@ def set_pin(root: Path, name: str, sha: str) -> None:
         raise ModuleError(f"{manifest}: rewriting the pin of {name} failed")
 
 
-def regenerate_workflows(root: Path, module: Module, clone: Path, commit: str) -> list[str]:
-    """Regenerate the project's copies of SE's workflows and actions at SE's new pin `commit`
-    (scripts/se_workflows.py), so they run the version the pin names; one report line per file."""
-    import se_workflows
-    if module.name != se_workflows.MODULE or not se_workflows.held(root):
-        return []
-    try:
-        plan = se_workflows.plan(root, [], ref=commit, source=clone)
-        return [f"  {line}" for line in se_workflows.write(root, plan)]
-    except se_workflows.WorkflowError as error:
-        raise ModuleError(f"module {module.name}: {error}") from error
-
-
 def resolve_target(source: Source, to: str | None) -> str:
     clone = source.checkout
     candidates = [f"refs/remotes/origin/{TRACKED_BRANCH}"] if to is None else [f"refs/remotes/origin/{to}", f"refs/tags/{to}", to]
@@ -1546,8 +1583,7 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
                   finder: Finder | None = None) -> list[str]:
     """Find the component again, then move its pin to the newest `main` commit (or to `to`), or a
     range's lock to its highest admitted release the first owner offers; report the commits
-    between, regenerate SE's workflows in the project at the new pin (regenerate_workflows) and
-    sync."""
+    between and sync."""
     if module.go:
         raise ModuleError(
             f"module {module.name}: pinned by {module.go}'s require {module.name} v{module.version}; "
@@ -1601,7 +1637,6 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
             report.append(f"  previous pin {old[:7]} is not in {pinned.url}; range unknown")
         if module.version is None:
             set_pin(root, module.name, new)
-    report.extend(regenerate_workflows(root, module, pinned.checkout, new))
     moved = Module(module.name, new, module.path, module.version, module.go, module.optional)
     source = resolve(root, moved, local)
     report.append(sync_module(Source(moved, source.kind, source.checkout, pinned.url, source.note)))
@@ -1679,9 +1714,12 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument("--frozen", action="store_true", help=f"install exactly what {LOCK} records and write "
                       f"no lock: refuse a range or go.mod pin it records no admitted release for, or an entry "
                       "the tree no longer reaches (CI, docs/modules.md \"Lock-only installs\")")
+    sync.add_argument("--unlock", action="append", default=[], metavar="NAME", help="lock this "
+                      "component of the tree at the newest release its pin admits, whatever se.lock "
+                      "records; repeated (the se binary's boot --upgrade and update)")
     sync.add_argument("--quiet", action="store_true", help="print only what the run says besides each placed "
                       "component's line: the start's components step, which the se binary's start-components "
-                      "runs (components/start)")
+                      "runs (components/start); an SE pin it refuses is one line, and the start goes on")
     status = commands.add_parser("status", help="show the source of each component and its drift from the pin")
     status.add_argument("names", nargs="*", help="components; default: all")
     moved = commands.add_parser("breaking", help="list each pin of the component tree, nested ones "
@@ -1689,6 +1727,9 @@ def build_parser() -> argparse.ArgumentParser:
                                 "it; one line where none is")
     moved.add_argument("--all", action="store_true", help="list every pin with its newest release and "
                        "whether it breaks, and what the run says besides")
+    moved.add_argument("--json", action="store_true", help="every pin and what the run says besides as "
+                       "JSON, exit code 0 also where a component's releases could not be read: the se "
+                       "binary's boot and update read it (components/start)")
     update = commands.add_parser("update", help=f"find a component again, move its pin to the newest "
                                  f"{TRACKED_BRANCH} commit (a range's lock to its newest release) and sync")
     update.add_argument("name", nargs="?", help="component to update")
@@ -1702,6 +1743,12 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("to", help="tag, branch or commit of the candidate")
     candidate.add_argument("check", nargs=argparse.REMAINDER, help="-- and the command to run; default: se.toml "
                            "[tests] command")
+    lock = commands.add_parser("lock", help=f"set one component's entry of {LOCK} to a release and its "
+                               "commit, the others kept: the se binary's refresh, once that release passed "
+                               "its trial (components/start)")
+    lock.add_argument("name", help="component of the tree")
+    lock.add_argument("version", help="the release, MAJOR.MINOR.PATCH")
+    lock.add_argument("commit", help="the full commit its tag points to")
     path = commands.add_parser("path", help="print the directory a component is used from")
     path.add_argument("name")
     commands.add_parser("kern-pin", help="print the version of the kern --root pins and where its release is "
@@ -1741,8 +1788,19 @@ def main(argv: list[str] | None = None) -> int:
             b = app_binary(source)
             print(b.name, b.version, b.download or NO_BASE, b.build_dir, b.package, source.as_posix())
             return 0
+        if args.command == "lock":
+            if parse_version(args.version) is None or not SHA_RE.match(args.commit):
+                raise ModuleError(f"lock {args.name}: needs a version MAJOR.MINOR.PATCH and a full commit")
+            write_lock(root, {**read_lock(root), args.name: (args.version, args.commit.lower())})
+            return 0
         local = load_local(args.local or default_local_config())
-        modules = load_manifest(root)
+        try:
+            modules = load_manifest(root)
+        except SePinned as error:
+            if args.command == "sync" and args.quiet:  # the start goes on: its core starts all the same
+                print(f"SE: {error}")
+                return 0
+            raise
         if args.command == "path":
             print(resolve(root, select(modules, [args.name])[0], local).dir)
             return 0
@@ -1753,6 +1811,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if code else 0
         if args.command == "breaking":
             found = breaking(root, local)
+            if args.json:
+                print(json.dumps(found.as_json()))
+                return 0
             print("\n".join(found.lines(args.all)))
             failed = found.error()
             if failed:
@@ -1762,9 +1823,10 @@ def main(argv: list[str] | None = None) -> int:
         names = [args.name] if args.command == "update" and args.name else getattr(args, "names", [])
         if args.command == "sync":
             select(modules, names)
+            unlock = frozenset(args.unlock)
             if not args.quiet:
-                print("\n".join(sync_tree(root, local, names, frozen=args.frozen)))
-            elif said := place_tree(root, local, names, frozen=args.frozen)[1]:
+                print("\n".join(sync_tree(root, local, names, frozen=args.frozen, unlock=unlock)))
+            elif said := place_tree(root, local, names, frozen=args.frozen, unlock=unlock)[1]:
                 print("\n".join(said))
             return 0
         finder = Finder(root, local)

@@ -382,7 +382,20 @@ def se_template(invocation: Invocation) -> Answer:
     words = invocation.words
     verb, root = words[2], Path(words[words.index("--root") + 1]) if "--root" in words else Path(invocation.cwd or ".")
     request = json.loads(invocation.stdin.decode("utf-8"))
-    catalog = templates.load(root, tree=True)
+    if verb == "front":  # the YAML subset, no catalog read
+        try:
+            data = templates.front_data(request["text"], request["where"], request.get("first") or 1)
+        except templates.TemplateError as error:
+            return Answer(1, "", f"se template front: {error}\n")
+        return Answer(0, json.dumps({"data": data}) + "\n")
+    if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
+        at = words[words.index("--at") + 1]
+        found = templates.own_at(request.get("template", ""), at)
+        if found is None:
+            return Answer(1, "", f"se template {verb}: templates: {root} holds no templates at {at}\n")
+        catalog = {found.name: found}
+    else:
+        catalog = templates.load(root, tree=True)
     if verb == "fill":
         template = catalog[request["template"]]
         document, found, _ = templates.fill(template, request.get("fields") or {}, request.get("raw", ""),
@@ -397,12 +410,56 @@ def se_template(invocation: Invocation) -> Answer:
         if template is None:
             chosen, found = templates.verdict(catalog, request.get("action", ""), request["body"], request.get("title"))
         else:
+            for name in request.get("nested") or []:
+                template = next(f for f in template.fields if f.name == name).nested
             chosen, found = template, templates.check(template, templates.parse(template, request["body"], request.get("title")))
         answer = {"template": chosen.name if chosen else "", "findings": [
             {"field": f.field, "rule": f.rule, "severity": f.severity, "fix": f.fix} for f in found]}
         answer["refused"] = any(f.severity == templates.REFUSE for f in found)
         return Answer(0, json.dumps(answer) + "\n")
-    return Answer(2, "", f'se template {verb}: the verb is fill or check, not "{verb}"\n')
+    if verb in ("parse", "render", "show", "stamp", "answers"):
+        template = catalog.get(request.get("template", ""))
+        if template is None:
+            return Answer(1, "", f"se template {verb}: templates: no template {request.get('template')}\n")
+        if request.get("inputs"):
+            template = templates.inputs_for(template, request["inputs"])
+        walked = template.name
+        for name in request.get("nested") or []:
+            item = next((f for f in template.fields if f.name == name), None)
+            if item is None or item.nested is None:
+                return Answer(1, "", f"se template {verb}: templates: {walked} has no field {name} with a nested template\n")
+            template, walked = item.nested, f"{walked}/{name}"
+        if verb == "parse":
+            document = templates.parse(template, request["body"], request.get("title"))
+            spans, count = [], 1
+            for part in document.parts:
+                if part.kind in ("prefix", "gap", "suffix"):
+                    continue
+                text = part.heading + "\n" if part.kind == "scope" else (
+                    (part.heading + "\n" if part.heading else "") + (part.raw or ""))
+                spans.append({"field": part.name if part.kind == "field" else "body", "first": count,
+                              "lines": text.count("\n")})
+                count += text.count("\n")
+            return Answer(0, json.dumps({"template": template.name, "fields": document.fields,
+                                         **({"spans": spans} if spans else {})}) + "\n")
+        if verb in ("stamp", "answers"):
+            if verb == "stamp":
+                return Answer(0, json.dumps({"template": template.name,
+                                             "document": templates.stamped(template, request["body"])}) + "\n")
+            return Answer(0, json.dumps({"template": template.name,
+                                         "fields": templates.answers(template, request["body"])}) + "\n")
+        if verb == "render":
+            document = templates.render(template, request.get("fields") or {})
+            return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
+        level = request.get("level") or 2
+        return Answer(0, json.dumps({
+            "template": template.name, "version": template.version, "marker": template.marker_line,
+            "says": template.says, "actions": list(template.actions),
+            "fields": [{"name": f.name, "kind": f.kind, "heading": f.heading, "says": f.says,
+                        "required": f.required, "none_ok": f.none_ok, "in_body": f.in_body, "nested": f.nested is not None}
+                       for f in template.fields],
+            "sections": templates.sections(template, level), "example": template.example or {}}) + "\n")
+    return Answer(2, "", f'se template {verb}: the verb is fill, check, parse, render, show, stamp or answers, not "{verb}"\n')
 
 
 def is_queue_status(invocation: Invocation) -> bool:
@@ -460,6 +517,8 @@ class FakeProcesses:
         for program, handler in self.handlers:
             if (executable_name(program) == name) if isinstance(program, str) else program(invocation):
                 return handler
+        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
+            return se_recorded
         if is_se_template(invocation):
             return se_template
         if se_review_verb(invocation):
@@ -468,8 +527,6 @@ class FakeProcesses:
             return se_origin
         if is_queue_status(invocation):
             return queue_status()
-        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
-            return se_recorded
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]
@@ -540,3 +597,22 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
     if options.get("check") and answer.returncode:
         raise subprocess.CalledProcessError(answer.returncode, invocation.argv, stdout, stderr)
     return result
+
+
+
+def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[..., subprocess.CompletedProcess]:
+    """A stand-in for `process_door.run` that a test sets to answer its programs with `other`: the
+    Go template engine's calls still get its fake's answers (`se_template`), as a script's own reads
+    depend on them."""
+    def run(arguments, **options) -> subprocess.CompletedProcess:
+        invocation = Invocation(arguments, dict(options))
+        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
+            return completed(invocation, se_recorded(invocation))
+        if is_se_template(invocation):
+            return completed(invocation, se_template(invocation))
+        return other(arguments, **options)
+    return run
+
+
+#: `templates_or` where every other program passes with no output (the public check, a child process).
+passing = templates_or(lambda arguments, **_: subprocess.CompletedProcess(arguments, 0, "", ""))

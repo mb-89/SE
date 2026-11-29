@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import git_door  # noqa: E402
-import code_templates  # noqa: E402
+import template_door  # noqa: E402
 import templates  # noqa: E402
 
 OUT = ROOT / "components" / "template" / "testdata" / "cases"
@@ -422,8 +422,8 @@ def _adapter_bodies(template: templates.Template) -> list[tuple[str, str | None]
 def _code_bodies(template: templates.Template) -> list[str]:
     """A code template's bodies: each file it scaffolds as it writes it, then the claimed one
     without each line its shape needs in turn, with another major version, and a free text."""
-    made = [text for _, text in sorted(code_templates.scaffold(template, Path("x") / "thing",
-                                                                "Do the thing.", "thing").items())]
+    made = [text for _, text in sorted(template_door.scaffolded(template.name, "x/thing", "Do the thing.",
+                                                                name="thing", **template_door.OWN).items())]
     claimed = [text for text in made if any(re.fullmatch(template.marker_pattern, line.strip())
                                             for line in text.splitlines())]
     bodies = list(made)
@@ -1125,6 +1125,8 @@ def _repository_sets() -> list[dict]:
         {"name": "bad-range", "files": app(pin='version = "latest"')},
         {"name": "bad-path", "files": app(pin=f'ref = "{SHA}"\npath = "../up"')},
         {"name": "renamed", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[modules.shared]\nref = "x"\n'}},
+        {"name": "se-pinned", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[components.se]\nversion = "^5.0"\n'}},
+        {"name": "se-pinned-old", "files": {"app/se.toml": '[templates]\nrepositories = ["shared"]\n\n[modules.se]\nversion = "^5.0"\n'}},
         {"name": "overlay-in-repository", "files": {
             **app(), **{f"app/{key}": value for key, value in pinned.items()},
             f"app/{clone}/templates/plan.md": OVERLAID, f"app/{clone}/templates/plan.overlay.md": OVERLAY}, "heads": heads},

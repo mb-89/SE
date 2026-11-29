@@ -421,7 +421,7 @@ so each cloud session has its own core.
   SE's Python components therefore answer only from the code on disk. Before each call one
   compares SE's version and the digest of each script it imported with the files, and reloads
   them, saying so in one line. Where it cannot, it refuses, and the command runs directly
-  (`scripts/se_components.py` "Fresh"). `se_start.py update` restarts the core once it moves SE
+  (`scripts/se_components.py` "Fresh"). `se update` restarts the core once it moves SE
   ([The update](boot.md#the-update)).
 
 ### The start budget: feedback within 1 s
@@ -578,9 +578,9 @@ reaches GitHub itself and says so on stderr
 Every GitHub tool answer the session receives, a plan's or not, lands in the snapshot
 (`github/issues/<key>`, `github/pulls/<key>`, `github/checks/<key>`, `github/comments/<key>`) or
 the list (`github/issue-lists/<key>`, `github/pull-lists/<key>`, every page), with the time it was
-read, so the next command reads it from the core instead of asking for a file. The work queue asks
-each repository's open issues and pull requests whole (`github/open-lists/<key>`, its key
-`<owner>.<repo>`), which the refresh keeps current by one cheap check.
+read, so the next command reads it from the core instead of asking for a file. From kern 4 on,
+`github/open-lists/<key>` holds a repository's open issues and open pull requests together, its
+key `<owner>.<repo>`, with the time the cheap check last found them current.
 
 A snapshot's key is `<owner>.<repo>.<number>` and a list's `<owner>.<repo>.<state>`, then each
 label, all in lower case: SE's issue 1036, its owner `alice`, stands at
@@ -695,9 +695,11 @@ components.
 **Pinning it.** An application pins the core in `se.toml [components.kern]` with `go`, the `go.mod`
 that requires it ([Modules](modules.md#modules)): the version that `go.mod` requires of
 `kern` is the pin, resolved to the tag `v<version>` and locked in `se.lock`, so the pin has one
-owner. SE's is `components/go.mod`, which requires `kern/v<major> v<version>` and replaces it by
-`../.se/modules/kern`: above major 1 the module path carries the major, as kern's does since kern 4
-(`se_modules.go_module`), and the pin is the version. CI's `check` syncs kern and fails where the committed `se.lock` lags the
+owner. SE's is `components/go.mod`, which requires `kern/v4 v<version>` and replaces it by
+`../.se/modules/kern`: from kern 4 on, kern's module path carries its major (`kern/v<major>`), and
+every import names it (`kern/v4/<package>`). A kern 2 or 3 was required as `kern
+v<version>+incompatible`, as Go spells a major above 1 of a module path without `/v<major>`; either
+way the pin is the plain version (`se_modules.go_version`, `names_module`). CI's `check` syncs kern and fails where the committed `se.lock` lags the
 require. Every session hook runs `scripts/se_hook.sh <event>`, which execs the `se` binary: bash
 builtins up to one exec, not Python, whose interpreter start alone costs about twice kern's whole
 hook, and through `uv` six to ten times ([Kern](start.md#kern) owns the measurements).

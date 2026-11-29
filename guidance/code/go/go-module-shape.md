@@ -6,8 +6,8 @@ description: 'The one shape of a new Go module: scaffolded from the go-module te
 The person's requirement of 24 Nov: a Go module always starts from its template, and the author
 fills in only its own content.
 
-- **Scaffold the module.** `uv run python <se>/scripts/templates.py scaffold go-module --path
-  <folder> --says "<what it does>"` writes `go.mod`, the package `<name>.go` with its entry `Run(In) (Out, error)` and
+- **Scaffold the module.** `echo '{"template": "go-module", "path": "<folder>", "says": "<what it
+  does>"}' | se template scaffold --root .` writes `go.mod`, the package `<name>.go` with its entry `Run(In) (Out, error)` and
   `<name>_test.go`, each marked with the template and version; it builds and tests green as it
   stands. SE's gate refuses a `go.mod` written any other way and names the scaffold call.
 - **go.mod keeps its marker.** Its first line is `// se:template se/go-module <version>`, then the

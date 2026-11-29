@@ -52,20 +52,6 @@ group = "Integration"
 help = "run se.toml's complete suite and measure it against its [tests] time budget, as integrate does; exit code 1 when tests fail; a time over the budget is recorded, never refused (docs/tests.md \"Test budget\")"
 class = "batch"
 
-[commands."work_tickets.py suite-shard"]
-usage = "work_tickets.py suite-shard --worktree WORKTREE --name NAME --record DIR ..."
-summary = "on CI, run one shard of a sharded suite, the COMMAND after --, show ..."
-group = "Integration"
-help = "on CI, run one shard of a sharded suite, the COMMAND after --, show its output, time it and write its record DIR/NAME.json for suite-time; exit code the command's (docs/tests.md \"Test budget\")"
-class = "batch"
-
-[commands."work_tickets.py suite-time"]
-usage = "work_tickets.py suite-time --worktree WORKTREE --shards DIR [--expect N]"
-summary = "in CI's check job, judge a sharded suite: its time is its slowest ..."
-group = "Integration"
-help = "in CI's check job, judge a sharded suite: its time is its slowest shard's, from the records suite-shard wrote; prints it as the notice CI's suite time is read from, and no time when a shard failed; refusals are error annotations and a time over the target or limit a notice, never refused; exit code 1 when a shard failed or is missing (docs/tests.md \"Test budget\")"
-class = "batch"
-
 [commands."work_tickets.py file-seconds"]
 usage = "work_tickets.py file-seconds [--worktree WORKTREE] [--run ID] [--artifact FILE]"
 summary = "write tests/file-seconds.json, the order the suite's workers take ..."
@@ -195,6 +181,13 @@ usage = "work_tickets.py leftovers [--worktree WORKTREE] [--repo REPO] [--sessio
 summary = "list what finished work left behind, unchanged for a day: origin's ..."
 group = "Integration"
 help = "list what finished work left behind, unchanged for a day: origin's branches that no open pull request or in-progress issue holds, by kind (unmerged, of a closed pull request, merged, a session's), the checkout's integrated worktrees and, with --sessions, finished sessions not archived; each with its last commit and age, then the one ref-maintenance run that deletes every branch among them under its lease. 'No leftovers' and exit code 0 when there is none, exit code 1 otherwise. It only reads"
+class = "batch"
+
+[commands."work_tickets.py work-check"]
+usage = "work_tickets.py work-check [--worktree WORKTREE]"
+summary = "print what is due in the work as JSON, for the se binary's start- ..."
+group = "Integration"
+help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings and the leftovers, each part with its error where its read failed; null without gh. It only reads"
 class = "batch"
 
 [commands."work_tickets.py settings-check"]

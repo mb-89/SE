@@ -1,5 +1,5 @@
 # se:template se/python-module 1.0.0
-"""What each command costs: one JSON line per run of a `work_tickets.py` or `se_start.py`
+"""What each command costs: one JSON line per run of a `work_tickets.py`
 subcommand, and the report of its top spenders and overruns (docs/running.md "Metrics").
 
 A run's line holds its command, start, wall seconds, its GitHub calls through the door (count,

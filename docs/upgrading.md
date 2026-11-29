@@ -16,8 +16,9 @@ Placeholders, used throughout:
 
 ## Following the guide
 
-An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 to 4 by itself:
-`/se:update` ([docs/boot.md "The update"](boot.md#the-update)). An older one follows them by hand.
+An SE that has the update (`se update` from SE 24 on, `se_start.py update` from SE 13.1) runs
+steps 1 to 4 by itself: `/se:update` ([docs/boot.md "The update"](boot.md#the-update)). An older
+one follows them by hand.
 
 1. **Install the newest SE.** The start's refresh moves SE only within its major, so a newer major
    is an install again, as [Install](install.md#install) says: for a clone,
@@ -26,10 +27,10 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
    - Then run `bash <se>/scripts/setup.sh <project>` once, so the project's hooks are the new SE's.
    - Check: `grep -m1 '^version' <se>/se.toml` prints the newest version, and
      `git -C <project> config core.hooksPath` names `<se>/.githooks`.
-2. **Take what the pins admit, then list what lies beyond them.** `uv run python
-   <se>/scripts/se_start.py boot --upgrade` brings the checkout current and moves SE and every lock
-   to the newest release its pin admits ([docs/boot.md "The boot"](boot.md#the-boot)); its rows
-   name each release beyond a pin, `breaking` or `newer`, whose sections this guide holds.
+2. **Take what the pins admit, then list what lies beyond them.** `se boot --se <se> --upgrade`
+   (`se_start.py boot --upgrade` before SE 24) brings the checkout current and moves SE and every
+   lock to the newest release its pin admits ([docs/boot.md "The boot"](boot.md#the-boot)); its
+   rows name each release beyond a pin, `breaking` or `newer`, whose sections this guide holds.
    - A `se.toml` that still holds `[modules]` is refused from SE 8 on: there, run it after the
      [SE 8](#se-8) section.
 3. **List the sections to follow.** The start greeting names them on the line
@@ -43,7 +44,7 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
 5. **Finish.** Each of these prints what it names:
    - `uv run python <se>/scripts/se_modules.py sync` exits 0;
    - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
-   - `uv run python <se>/scripts/se_start.py boot; echo $?` prints no `Left:` line and `0` last;
+   - `se boot --se <se>; echo $?` prints no `Left:` line and `0` last;
    - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
    - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
@@ -351,8 +352,8 @@ On main, released as 15.0.0 at the next release.
 - **Steps:** bring each script and `go.mod` onto its template before it next changes.
   - Add the marker line; for a script also the uv first line, `import se_script` (on the script's
     path), the parser from `se_script.parser` and the entry through `se_script.run`.
-  - Write a new one with `uv run python <se>/scripts/templates.py scaffold <template> --path
-    <file> --says "<what it does>"`.
+  - Write a new one with `echo '{"template": "<template>", "path": "<file>", "says": "<what it
+    does>"}' | se template scaffold --root .`.
 - **Check:** `uv run python <se>/scripts/se_templates.py check-files $(git ls-files 'scripts/*.py' go.mod '**/go.mod')`
   passes.
 
@@ -595,15 +596,106 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
   `se work-queue --roots` prints each repository with its source.
 
-### SE builds on kern 4, `kern/v4`
+### A project holds no SE pin
 
-- **Change:** SE requires kern 4, whose module path carries its major (kern's upgrade guide,
-  "kern 4"); SE's readers and writers of a go pin take `kern/v<major>`.
-- **Steps:** in a project that pins kern by a `go.mod`, follow kern's "kern 4" section: require
-  `kern/v4 v4.0.0`, replace `kern/v4`, rewrite each import to `kern/v4/...`, `go mod tidy`, then
-  `uv run python <se>/scripts/se_modules.py sync kern` and commit `se.lock`.
-- **Check:** `grep -c incompatible <go.mod>` prints `0`, and `git grep -nE '"kern/[^v]' -- '*.go'`
+- **Change:** SE works on every project at the SE version that runs ([docs/method.md "The
+  pin"](method.md#the-pin)): `se_modules.py` refuses `[components.se]` and the old `[modules.se]`
+  in a project, naming their removal, and the start says so in one line and goes on.
+  - The public check compares no pin, `deliver` refuses no SE outside one, `sync` moves no
+    `.se/modules/se` clone, and `copilot.py install` pins none (its `--no-sync` is a deprecated no-op
+    until the next major).
+- **Steps:** remove `[components.se]` (or `[modules.se]`) from the project's `se.toml` and the
+  `se` entry from its `se.lock`, then `rm -rf .se/modules/se`; the project's own package of
+  [docs/method.md "The packages"](method.md#the-packages) does it.
+- **Check:** `grep -cE '^\[(components|modules)\.se\]' se.toml se.lock` prints `0` for each, and
+  `uv run python <se>/scripts/se_modules.py sync` exits 0.
+
+### Workflows are copied once, and SE ships no CI machinery
+
+- **Change:** `se_workflows.py write <path>...` copies a workflow into a project once, as a plain
+  file with no generated header, and leaves a file the project holds as it is
+  ([Workflows](running.md#workflows)).
+  - The regeneration at `se_modules.py update se` is gone; `se_workflows.py check`, its `--ref`,
+    `--repository` and `--source` are deprecated no-ops until the next major removes them.
+  - SE ships no `integrator-pass`, `suite-shard`, `suite-time` or `release-kind` action, and
+    `work_tickets.py suite-shard` and `suite-time` are gone.
+- **Steps:** in each copy of SE's workflows the project holds, delete the first line `# Code
+  generated by se_workflows.py write ...` (the line after `#!` in `RUNME.sh`), and the step or
+  job that checked out SE (`.se/ci/se`).
+  - Remove each call of `se_workflows.py check` and of the actions `suite-shard`, `suite-time`,
+    `release-kind` and `integrator-pass`, and those actions' folders, so the project's CI runs
+    its own tests its own way.
+- **Check:** `git grep -nE 'se_workflows.py (write|check)|suite-shard|suite-time|integrator-pass|release-kind|\.se/ci/se' -- .github RUNME.sh RUNME.ps1`
   prints nothing.
+
+### Trusted landings are gone
+
+- **Change:** a project's CI trusts no record of the integrator's: `se-pass-record.yml`, the
+  action `integrator-pass` and the battery's job `trust` are gone, `ci_trust.py`'s commands are
+  deprecated no-ops until the next major, and
+  `se.toml` `[tests] trust_integrator` and `full_every` are read by nothing.
+  - SE's own `check` names its decision job `reuse` (`ci_reuse.py decide`'s `--trusted` is a deprecated
+    no-op until the next major).
+- **Steps:** remove `trust_integrator` and `full_every` from the project's `se.toml` `[tests]`,
+  delete its `se-pass-record.yml`, and the `checks: write` and `actions: read` permissions its CI
+  granted only for them.
+- **Check:** `grep -cE 'trust_integrator|full_every' se.toml` prints 0, and `git ls-files
+  .github | grep -c se-pass-record` prints 0.
+
+### integrate runs the method's checks and writes their verdict line
+
+- **Change:** `integrate` runs CI's issue rule (`pr_issues.py`) and the field report's check on
+  the work pull request itself, and writes the line `SE checks: se <commit> on tree <tree>: ...`
+  into the landing description ([Landing on main](settings.md#landing-on-main)).
+  - `--read-back` refuses a landing description without it or naming another tree.
+  - The landing waits for the check `se.toml` `[integrate] check` names, `check` built in.
+- **Steps:** where the project's required check is not named `check`, set `check = "<its name>"`
+  under `[integrate]` in its `se.toml`; a landing handed off before this release is integrated
+  again, as its plan's body carries no verdict line.
+- **Check:** `uv run python <se>/scripts/work_tickets.py config --worktree .` exits 0, and an
+  `integrate` prints `Phase: the issue rule on the work pull request`.
+
+### The start's checks and moves are the `se` binary's verbs
+
+- **Change:** `scripts/se_start.py`'s `check`, `refresh`, `boot` and `update` are the `se`
+  binary's `start-check`, `refresh`, `boot` and `update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
+  - The script stands for this release as a deprecated forward to them and goes in the next
+    major. Each verb takes `--se <se>` with the `--root`, `--local` and `--cache` the script took.
+  - Its `status` stays, deprecated, while a released SE trial-starts a new release through it
+    (`se_start.py --cache <file> [--root <project>] status --offline`); the greeting is `se start-status`.
+- **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
+  replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
+  `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 24's has
+  none of them, so update it first (a new session's start places it).
+- **Check:** `git grep -n se_start.py` prints no line but the trial start's `status`, and
+  `se boot --se <se>; echo $?` prints `0` last.
+
+### Every start runs the update
+
+- **Change:** every session's start runs the update before its agent gets control, `se
+  start-update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)): the checkout
+  current, SE to its newest release across a major too, the pins and locks moved.
+  - Its lines open `Update at start:`, and the guide's sections are in
+    `.se/.runtime/start-update.md`.
+  - The refresh within a major, `se start-refresh`, is gone, and so is any step that asks an
+    agent to run `/se:update` first.
+- **Steps:** remove from the project's agent files, session prompts and instructions every step
+  that runs `/se:update` or `se_start.py update` at a session's start; keep `/se:update` for a
+  start whose lines say the update stopped or failed.
+- **Check:** `git grep -nE "se:update.{0,40}first|first.{0,40}se:update|start-refresh"` prints
+  nothing.
+
+### A code template is scaffolded by `se template scaffold`
+
+- **Change:** the se binary's `se template scaffold` writes a code template's files from its
+  request on stdin (`{"template", "path", "says"}`), and the hook's and the check's refusal of a
+  claimed file without its marker names that call
+  ([docs/templates.md "Code templates"](templates.md#code-templates)). `templates.py scaffold` is
+  deprecated: it forwards to `se template scaffold` and goes with the next major release.
+- **Steps:** replace each `templates.py scaffold <template> --path <path> --says <line>` the
+  project's scripts, notes or prompts run with `echo '{"template": "<template>", "path": "<path>",
+  "says": "<line>"}' | se template scaffold --root <project>`.
+- **Check:** `git grep -n "templates.py scaffold"` prints nothing.
 
 ## obs 6
 
@@ -810,3 +902,10 @@ commit `<go.mod>`, `go.sum` and `se.lock`.
   `issue-create`, in its declaration and its wire in `wiring.toml`.
 - **Check:** `<binary> lint --root . 2>&1 | grep -c 'of one name'` prints `0`, `<binary>` the
   application's core (`kern` for a bare application).
+
+## kern 4
+
+kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --guide <kern>/docs/upgrading.md
+--name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run python <se>/scripts/se_modules.py
+path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
+kern names `kern/v4/`.

@@ -29,7 +29,117 @@ func TestAskFillsAndRefusesAsTheVerbDoes(t *testing.T) {
 	if _, err := Ask(context.Background(), "fill", strings.NewReader(`{"template": "retro-deck", "raw": "", "fields": {"title": "T", "subtitle": "S", "decisions": "None."}}`)); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("a fill without the required steps answers %v, and wants its refusal", err)
 	}
-	if _, err := Ask(context.Background(), "accept", bytes.NewReader(nil)); err == nil || !strings.Contains(err.Error(), "fill or check") {
+	if _, err := Ask(context.Background(), "accept", bytes.NewReader(nil)); err == nil || !strings.Contains(err.Error(), "fill, check") {
 		t.Fatalf("an unknown verb answers %v, and wants the verbs it takes", err)
+	}
+}
+
+// The command line's parse, render and show answer as the engine reads, writes and describes a
+// template: the overhaul's nested questions are shown with their sections at the level asked, a
+// body rendered from fields parses back to the same fields, and a field with no nested template
+// is refused, naming it (verbs.go, scripts/template_door.py).
+func TestAskParsesRendersAndShowsATemplate(t *testing.T) {
+	serving(t, filepath.Join("..", ".."), SERepository, "", false)
+	ask := func(verb, request string) map[string]any {
+		t.Helper()
+		answer, err := Ask(context.Background(), verb, strings.NewReader(request))
+		if err != nil {
+			t.Fatalf("%s %s answers %v", verb, request, err)
+		}
+		out, _ := json.Marshal(answer)
+		var got map[string]any
+		_ = json.Unmarshal(out, &got)
+		return got
+	}
+	shown := ask("show", `{"template": "overhaul", "nested": ["questions"], "level": 3}`)
+	fields, _ := shown["fields"].([]any)
+	first, _ := fields[0].(map[string]any)
+	heading, _ := first["heading"].(string)
+	if sections, _ := shown["sections"].(string); len(fields) == 0 || !strings.HasPrefix(sections, "### "+heading+"\n\n<!-- ") {
+		t.Fatalf("show of overhaul/questions answers %v, and wants its fields and sections at level 3", shown)
+	}
+	rendered := ask("render", `{"template": "retro-deck", "fields": {"title": "Retro #12", "subtitle": "Retro report", "steps": "### Step\n\nIt ran.", "decisions": "None."}}`)
+	document, _ := rendered["document"].(string)
+	request, _ := json.Marshal(map[string]any{"template": "retro-deck", "body": document})
+	parsed := ask("parse", string(request))
+	if got, _ := parsed["fields"].(map[string]any); got["steps"] != "### Step\n\nIt ran." || got["decisions"] != "None." {
+		t.Fatalf("parse of the rendered deck answers %v, and wants its fields back", parsed)
+	}
+	if _, err := Ask(context.Background(), "show", strings.NewReader(`{"template": "retro-deck", "nested": ["steps"]}`)); err == nil || !strings.Contains(err.Error(), "no field steps with a nested template") {
+		t.Fatalf("show of a field without a nested template answers %v, and wants its refusal", err)
+	}
+}
+
+// stamp marks a body as a document of its template, once, and answers reads a fielded template's
+// answered fields only: the standing questions answered `None` are left out (verbs.go).
+func TestAskStampsAndAnswers(t *testing.T) {
+	serving(t, filepath.Join("..", ".."), SERepository, "", true)
+	answer, err := Ask(context.Background(), "stamp", strings.NewReader(`{"template": "retro", "body": "# Draft\n"}`))
+	if err != nil {
+		t.Fatalf("stamp answers %v", err)
+	}
+	stamped := answer.(Stamped).Document
+	if !strings.HasPrefix(stamped, FleetMarker+"\n<!-- se:template se/retro ") || !strings.HasSuffix(stamped, "\n# Draft\n") {
+		t.Fatalf("stamp answers %q, and wants the fleet marker, the retro's marker, then the body", stamped)
+	}
+	again, _ := Ask(context.Background(), "stamp", strings.NewReader(`{"template": "retro", "body": `+string(mustJSON(stamped))+`}`))
+	if again.(Stamped).Document != stamped {
+		t.Fatalf("a stamped body stamped again answers %q, and wants it unchanged", again.(Stamped).Document)
+	}
+	shown := Show(mustTemplate(t, "standing-questions"), 3)
+	body := "### " + shown.Fields[0].Heading + "\n\nThe tests.\n\n### " + shown.Fields[1].Heading + "\n\nNone.\n"
+	answered, err := Ask(context.Background(), "answers", strings.NewReader(`{"template": "standing-questions", "body": `+string(mustJSON(body))+`}`))
+	if err != nil {
+		t.Fatalf("answers answers %v", err)
+	}
+	if got := answered.(Parsed).Fields; len(got.Keys()) != 1 || got.Value(shown.Fields[0].Name) != "The tests." {
+		t.Fatalf("answers answers %v, and wants the one answered question", got)
+	}
+}
+
+func mustJSON(v any) []byte {
+	out, _ := json.Marshal(v)
+	return out
+}
+
+func mustTemplate(t *testing.T, name string) *Template {
+	t.Helper()
+	templates, err := catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return templates[name]
+}
+
+// serving sets the engine's state for one test, as the command line's flags do, and restores the
+// state it found when the test ends.
+func serving(t *testing.T, root, repository, se string, tree bool) {
+	t.Helper()
+	s.mu.Lock()
+	before := struct {
+		root, repository, se, at string
+		tree                     bool
+	}{s.root, s.repository, s.se, s.at, s.tree}
+	s.root, s.repository, s.se, s.tree, s.at = root, repository, se, tree, ""
+	s.mu.Unlock()
+	t.Cleanup(func() {
+		s.mu.Lock()
+		s.root, s.repository, s.se, s.tree, s.at = before.root, before.repository, before.se, before.tree, before.at
+		s.mu.Unlock()
+	})
+}
+
+// front reads a text in the YAML subset as data, and refuses one that is not, naming where.
+func TestAskReadsFrontData(t *testing.T) {
+	answer, err := Ask(context.Background(), "front", strings.NewReader(`{"text": "generators:\n  - generator: a\n", "where": "generated.yaml"}`))
+	if err != nil {
+		t.Fatalf("front answers %v", err)
+	}
+	entries, _ := answer.(Fronted).Data.Value("generators").([]any)
+	if len(entries) != 1 {
+		t.Fatalf("front answers %v, and wants one generator", answer)
+	}
+	if _, err := Ask(context.Background(), "front", strings.NewReader(`{"text": "a: [\n", "where": "x.yaml"}`)); err == nil || !strings.Contains(err.Error(), "x.yaml") {
+		t.Fatalf("front of a broken text answers %v, and wants its refusal naming where", err)
 	}
 }

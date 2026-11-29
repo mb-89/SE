@@ -162,27 +162,13 @@ func TestOwnReadsALinkedWorktreesHooksFromItsCommonFolder(t *testing.T) {
 	}
 }
 
-func TestSetHooksTakesTheHooksOfTheSEComponentAProjectPinsElseThisSEs(t *testing.T) {
+func TestSetHooksTakesThisSEsHooksForAProject(t *testing.T) {
 	clone, base := fresh(t)
 	plugin := filepath.Join(base, "plugin")
 	if line := start.SetHooks(ctx, plugin, clone); line != "" {
 		t.Fatalf("line %q", line)
 	}
-	if got, want := hooksPath(t, clone), filepath.ToSlash(filepath.Join(plugin, ".githooks")); got != want { // no se component: this SE's hooks
-		t.Fatalf("core.hooksPath %q, want %q", got, want)
-	}
-	pinning := filepath.Join(base, "pinning")
-	write(t, filepath.Join(pinning, "se.toml"), "[components.se]\nref = \""+strings.Repeat("0", 40)+"\"\n")
-	if _, err := git.Run(ctx, pinning, "init", "-q"); err != nil {
-		t.Fatal(err)
-	}
-	module := filepath.Join(base, "se-module")
-	write(t, filepath.Join(module, ".githooks", "se-script"), "#!/bin/sh\n")
-	write(t, filepath.Join(base, "home", ".se", "local.toml"), "[paths]\nse = \""+filepath.ToSlash(module)+"\"\n")
-	if line := start.SetHooks(ctx, plugin, pinning); line != "" {
-		t.Fatalf("line %q", line)
-	}
-	if got, want := hooksPath(t, pinning), filepath.ToSlash(filepath.Join(module, ".githooks")); got != want { // the pinned se's, as its setup.sh sets
+	if got, want := hooksPath(t, clone), filepath.ToSlash(filepath.Join(plugin, ".githooks")); got != want { // a project pins no se: this SE's hooks
 		t.Fatalf("core.hooksPath %q, want %q", got, want)
 	}
 }

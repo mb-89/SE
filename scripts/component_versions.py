@@ -32,7 +32,7 @@ KINDS = ("patch", "minor", "major")
 # The field report's header line; optional, as a branch that changes no component states none.
 KINDS_PATTERN = re.compile(r"\*\*Component kinds:\*\*[ \t]*([^\n<]*)")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)  # the template's own example is no statement
-# What kern's release guard reads on a work branch (kern/tools/release, KindsVariable).
+# What kern's release guard reads on a work branch (kern/v4/tools/release, KindsVariable).
 ENVIRONMENT = "SE_COMPONENT_KINDS"
 VERSION_LINE = re.compile(r"""^(\s*version\s*=\s*)(["'])[^"'\n]*\2""", re.MULTILINE)
 

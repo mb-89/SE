@@ -52,11 +52,11 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
 | `scripts/bootstrap.sh` | the release pin, the machine's tools | `~/.se/bin`, `.se/.runtime` | launcher: the session's start, which places the `se` binary |
 | `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Python `render`: it renders a page |
+| `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
 | `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
-| `scripts/code_templates.py` | a code template's files | the scaffold | Go `template`: code templates |
 | `scripts/cold_run.py` | a filled `docs/copilot-cold-run.toml` | a few lines | ad hoc: the cold run's reader, run by hand |
 | `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
@@ -127,7 +127,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_relay.py` | kern's GitHub relay | the relayed steps | Go `delegation`: kern's GitHub component serves the steps itself |
 | `scripts/se_runtimes.py` | a component tree's runtimes, processes | the runtimes' verdict | Go `start`: the runtimes check |
 | `scripts/se_script.py` | | the scripts' help and logging | door: the shared part of every Python script, which goes with the last one |
-| `scripts/se_start.py` | git, the Go start, kern's names | the greeting, the refresh | Go `start`: the session start, its steps moving one by one (`components/start`) |
+| `scripts/se_start.py` | the se binary | the deprecated forward to the start's verbs, and the trial-start entrance (`status --offline`) every released SE runs | Go `start`: the steps are ported (`components/start`); the forward goes once no supported SE trial-starts through it |
 | `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
 | `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |

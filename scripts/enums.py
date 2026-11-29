@@ -44,6 +44,13 @@ from pathlib import Path
 
 import se_script
 
+
+def scaffold_call(template: str, path: str) -> str:
+    """The Go engine's scaffold call of `template` at `path` (scripts/template_door.py)."""
+    import template_door  # asked only where a refusal names it
+
+    return template_door.scaffold_call(template, path)
+
 LOG = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 #: The folder of the enums, one folder per enum under it.
@@ -101,8 +108,8 @@ def enums(root: Path = ROOT) -> tuple[dict[str, Enum], list[str]]:
         name, where = folder.name, f"{ENUMS.as_posix()}/{folder.name}"
         note = folder / f"{name}.md"
         if not note.is_file():
-            problems.append(f"{where}: no enum note {name}.md; scaffold it with `templates.py scaffold enum "
-                            f"--path {where}/{name}.md --says <line>`")
+            problems.append(f"{where}: no enum note {name}.md; scaffold it with "
+                            f"`{scaffold_call('enum', f'{where}/{name}.md')}`")
             continue
         meta, text = _read(note)
         meta = meta or {}
@@ -127,8 +134,8 @@ def enums(root: Path = ROOT) -> tuple[dict[str, Enum], list[str]]:
                 continue
             enum.entries[path.stem] = entry["description"]
         if not enum.entries:
-            problems.append(f"{where}: the enum {name} has no entry; scaffold one with `templates.py scaffold "
-                            f"enum-entry --path {where}/<value>.md --says <line>`")
+            problems.append(f"{where}: the enum {name} has no entry; scaffold one with "
+                            f"`{scaffold_call('enum-entry', f'{where}/<value>.md')}`")
     return found, problems
 
 
@@ -174,7 +181,7 @@ def findings(root: Path = ROOT) -> list[str]:
                     problems.append(f"{path.relative_to(root).as_posix()}: {key} is {value!r}, none of the "
                                     f"{key} enum's entries: {', '.join(sorted(enum.entries))} "
                                     f"({ENUMS.as_posix()}/{key}/); use one, or add an entry with "
-                                    "`templates.py scaffold enum-entry`")
+                                    f"`{scaffold_call('enum-entry', f'{ENUMS.as_posix()}/{key}/<value>.md')}`")
     return problems
 
 

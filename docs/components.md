@@ -507,7 +507,7 @@ kern:
   there is the one named `kern`, the one `../kern.git` named. They differ only where origin's owner
   offers no marked `kern`: the relative address failed there, and the finder goes on to the next
   remote's owner.
-- **The same release**: the pin stays the `require kern/v<major> v<version>` of `components/go.mod`, resolved
+- **The same release**: the pin stays the `require kern v<version>` of `components/go.mod`, resolved
   to the tag `v<version>`, and `se.lock` keeps its commit. A kern found elsewhere is taken only where
   that tag points to the locked commit, so every place a kern comes from builds the same `se`.
 - **The same clone**: it is still placed in `.se/modules/kern`, which `components/go.mod` replaces
@@ -583,7 +583,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
    - `se.py component add` becomes `se components new`; `build_docs.py` adds the html adapter with
      `obs components add obs-html` at obs's new major; `RUNME.conf` declares `service github`.
    - docs/modules.md "Modules", "Start and refresh", "Ad hoc components" and "Project settings";
-     `tests/test_se_modules.py`, `tests/test_se_start.py`.
+     `tests/test_se_modules.py`, `tests/test_start_components.py`.
    - Removing `se_modules.py`'s commands and a setting breaks every project that calls them, so it
      lands as a major release of se.
 5. **se: every command through `se`** (se). SE's script commands, each declared by its component's

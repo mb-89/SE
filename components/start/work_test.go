@@ -144,7 +144,7 @@ func TestTheLinesAreAbsentWithoutGhWithoutACacheOrWithNothingDue(t *testing.T) {
 func TestAFailedReadNamesItsPartAndTheRemedy(t *testing.T) {
 	f := setup(t)
 	f.seedWork(map[string]any{"retro": map[string]any{"error": "gh api failed: HTTP 502"}, "fleet": map[string]any{"findings": []any{}}})
-	equal(t, workLines(f.said()), []string{"Retro check not done: gh api failed: HTTP 502; run it by hand to see the cause: uv run python " + filepath.ToSlash(f.se) + "/scripts/se_start.py check"})
+	equal(t, workLines(f.said()), []string{"Retro check not done: gh api failed: HTTP 502; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
 }
 
 // The project's components: its listing command, run by the check, reported by the greeting.
@@ -195,7 +195,7 @@ func TestAListingNotYetRunForTheProjectsCommandStartsTheCheck(t *testing.T) {
 	equal(t, len(f.spawned), 0)
 	f.withComponents()
 	lines := f.said("--online")
-	if len(f.spawned) != 1 || f.spawned[0][len(f.spawned[0])-1] != "check" {
+	if len(f.spawned) != 1 || f.spawned[0][1] != "start-check" {
 		t.Fatal(f.spawned)
 	}
 	equal(t, componentLines(lines), []string{"Component check not done: running in the background; the next start shows its result"})
@@ -208,7 +208,7 @@ func TestAFailedListingIsOneWarningLineAndTheGreetingStillAppears(t *testing.T) 
 	f.listing(map[string]any{"error": "obs-components failed"})
 	lines := f.said()
 	equal(t, lines[0], "SE 1.2.0 started")
-	equal(t, componentLines(lines), []string{"Component check not done: obs-components failed; run it by hand to see the cause: uv run python " + filepath.ToSlash(f.se) + "/scripts/se_start.py check"})
+	equal(t, componentLines(lines), []string{"Component check not done: obs-components failed; run it by hand to see the cause: se start-check --se " + filepath.ToSlash(f.se)})
 }
 
 func TestASettingThatIsNoArgumentArrayIsOneWarningLine(t *testing.T) {

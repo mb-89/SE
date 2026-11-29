@@ -16,9 +16,9 @@ The person's decision of 29 Nov, so metadata stops drifting:
   `templates/enums/<enum>/`: where one fits, name the field like it and use its entries.
   `uv run python <se>/scripts/enums.py list <enum>` prints them.
 - **Make an enum where a field will be reused.** A field with a fixed set of values that more than
-  one note or template will carry becomes an enum: `templates.py scaffold enum --path
-  templates/enums/<enum>/<enum>.md --says <line>`, then one `templates.py scaffold enum-entry --path
-  templates/enums/<enum>/<value>.md --says <line>` per value.
+  one note or template will carry becomes an enum: `se template scaffold` of `enum` at
+  `templates/enums/<enum>/<enum>.md`, then one of `enum-entry` at
+  `templates/enums/<enum>/<value>.md` per value (docs/templates.md "Code templates").
 - **Never list the values by hand.** The enum's note lists its entries by its query; a new value is
   a new entry note, with no other edit. `enums.py check` (hygiene's check `enums`) refuses a field
   named like an enum whose value is none of its entries, naming the ones it may take.

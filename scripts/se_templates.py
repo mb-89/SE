@@ -306,6 +306,8 @@ TEMPLATE_HEADING = "## The template {name}"
 GATE_SECONDS = 10.0
 #: The gate's log of the writes it let pass without judging, under the project.
 GATE_LOG = Path(".se") / ".runtime" / "templates-gate.log"
+#: Where GATE_LOG lies for a call that names no project: SE's own checkout.
+LOG_HOME = HERE.parent
 #: The machine's switch of the gate (docs/running.md "Machine-local `~/.se/local.toml`").
 GATE_SWITCH = "SE_TEMPLATES_GATE"
 #: The server part of a guarded tool's name holds this.
@@ -1333,8 +1335,8 @@ class Judged(Exception):
 
 
 def log_line(where: Path | None, error: BaseException | str) -> None:
-    """One line in GATE_LOG of `where` (else of SE's own checkout): the error, never the body."""
-    folder = where or HERE.parent
+    """One line in GATE_LOG of `where` (else of LOG_HOME): the error, never the body."""
+    folder = where or LOG_HOME
     if isinstance(error, BaseException):
         first = (str(error).splitlines() or [""])[0][:200]
         error = f"{type(error).__name__}: {first}"
@@ -1796,10 +1798,8 @@ def judged_write(write: Write, what: str, repo: str, root: Path, catalog: dict,
         if code:  # a code template's file is scaffolded, never filled (templates.py: Code templates)
             scaffolded = True
             for name in code:
-                call = (f"uv run python {HERE / 'templates.py'} scaffold {name} --path {root / relative} "
-                        f"--says <one line> --root {root}")
-                lines.append(f"  {relative}: its scaffold ({name}): {call}"
-                             + (f" --templates {source}" if source is not None else ""))
+                lines.append(f"  {relative}: its scaffold ({name}): "
+                             f"{sibling('template_door').scaffold_call(name, relative, root)}")
             continue
         name = owners[0] if len(owners) == 1 else "<template>"
         fill = f"uv run python {HERE / 'templates.py'} fill {name} --path {root / relative} --root {root}"

@@ -599,6 +599,27 @@ read from its source wherever a test or a check needs it, never written down as 
   - A count written in prose or in a string: by judgment.
 - **Related:** gen-002, tst-004
 
+### tst-006 A suite never mutates its checkout
+
+A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included,
+goes into version control or a check, except the record of the last suite run.
+
+- **Why:** a verdict holds for the tree the run started with; a run that changes it, or a landing
+  that changes it during the run, tests a tree nobody committed.
+- **Without it:** two runs in one checkout, or a run during a landing there, fail or pass on files
+  that change mid-run, and a run's leftovers reach the next commit.
+- **Prevents:** a flaky verdict from a tree that moved under the run; a test's output committed by
+  accident.
+- **Implementations:**
+  - se: `work_tickets.py suite` compares the checkout's `git status` and each changed file's
+    content before and after its run and refuses a run that changed it, naming each file; its
+    verdict is kept in git's directory, outside the tree.
+  - se: the setup's writes into the checkout (the plugin layout, kern's clone, obs, the `se`
+    binary) go through one door, [`<se>/scripts/checkout_lock.py`](../../../../scripts/checkout_lock.py),
+    whose lock `suite` and `integrate` hold for their whole run, so neither changes the tree the
+    other reads; a test writes into its own temporary folder.
+- **Related:** tst-002, tst-004
+
 ## doc: documentation and surfaces
 
 ### doc-001 Talk only about what you own
@@ -765,7 +786,10 @@ branch, or at the pin the project sets.
 - **Without it:** sessions act on stale code and stale rules, and their results conflict.
 - **Prevents:** work done on a stale base; a check run by another se version than the project pins.
 - **Implementations:**
-  - se: `work_tickets.py sync` merges the newest integration branch before intake and every ticket;
+  - se: every session's start runs the update before its agent gets control, the checkout brought
+    to the newest integration branch and SE to its newest release (`se start-update`,
+    [docs/start.md](../../../../docs/start.md#start-and-refresh));
+    `work_tickets.py sync` merges the newest integration branch before intake and every ticket;
     the public check refuses an se off the project's pin
     ([Public safety](../../../../AGENTS.md#public-safety)).
 - **Related:** pub-007, wrk-001
@@ -1188,16 +1212,18 @@ A finding is fixed by removing the content or by a reasoned allow entry, never b
 
 ### pub-007 One se version per check
 
-A repository that pins se is checked only by se at that pin.
+Every verdict names the se commit that ran it, and a project holds no se pin: the se that runs is
+the one that checks it.
 
-- **Why:** two se versions apply two sets of rules; a verdict must say which one it used.
+- **Why:** two se versions apply two sets of rules; a verdict must say which one it used, and a pin
+  would make the project choose the version of the method an agent works on it with.
 - **Without it:** a check passes under one se and fails under another, and nobody can tell which
-  is right.
-- **Prevents:** a change that passes locally and fails in CI because the se versions differ.
+  is right; a project pinned to an old se never meets a newer check.
+- **Prevents:** a verdict that names no version; a project drifting on an old major of se.
 - **Implementations:**
-  - se: the public check refuses an se off the pin with exit code 2 and names the se commit in every
-    verdict; `<se>/scripts/se_modules.py sync` brings the clone there
-    ([Public safety](../../../../AGENTS.md#public-safety)).
+  - se: the public check names the se commit in every verdict and compares no pin; `se_modules.py`
+    refuses `[components.se]` or `[modules.se]` in a project, naming its removal
+    ([Public safety](../../../../AGENTS.md#public-safety), docs/method.md "The pin").
 - **Related:** wrk-003, gen-003
 
 ### pub-008 Roles, not personal names
