@@ -1,8 +1,8 @@
 ---
 # One entry of a RAID register: its type, owner and status lines, then its text. The register
-# template's entries node names it. scripts/templates.py's docstring owns this note's format.
+# template's entries node names it. Its status is the status enum (scripts/enums.py). scripts/templates.py's docstring owns this note's format.
 name: raid-entry
-version: 1.0.0
+version: 1.1.0
 kind: entry
 reader: owner
 says: "One RAID entry: a risk, an assumption, an issue or a dependency, with its owner and status."
@@ -30,11 +30,9 @@ fields:
     kind: choice
     label: Status
     required: true
-    says: "open, watched or closed."
+    says: "Where the entry stands: one of the status enum's entries (templates/enums/status/)."
     choices:
-      - open
-      - watched
-      - closed
+      - enums:status
   - name: text
     kind: text
     required: true

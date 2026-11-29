@@ -2,7 +2,7 @@
 # A work issue: one package for one worker, its title a name under the name rule and its branch
 # that name. It extends the ticket template; scripts/templates.py's docstring owns this note's format.
 name: work
-version: 1.2.0
+version: 1.3.0
 kind: document
 reader: fleet
 says: "One package for one worker: the ticket's why, then numbered requirements and acceptance."
@@ -35,6 +35,7 @@ rules:
   terms: "off"
   bare-number: "off"
   first-sentence: warn
+  after-merge: refuse
 fields:
   - name: title
     kind: line
@@ -93,6 +94,7 @@ fields:
   - name: acceptance
     kind: checklist
     required: true
+    before_delivery: true
   - name: owner_step
     kind: list
   - name: verification
@@ -162,7 +164,7 @@ example:
 
 ## Acceptance
 
-<!-- acceptance: Checkable items with the evidence expected. -->
+<!-- acceptance: Checkable items with the evidence expected, each one the worker checks before delivery; never one only the merge can check, such as main's check after the merge, which the integrator checks after every landing, and never a step only the person takes, which is an issue labelled se-person. -->
 
 ## Owner step
 

@@ -34,7 +34,8 @@ UNLISTED = {
                               "so whether it joins them is the owner's call",
     "src/agents/retro.md": "the retro agent's role definition, as the reviewer's: whether it "
                            "joins the chapters is the owner's call",
-    "src/skills/catch-up/references/integrator-prompt.md": "a prompt template the catch-up skill fills",
+    "src/agents/researcher.md": "the researcher's role definition, as the reviewer's: whether it "
+                                "joins the chapters is the owner's call",
     "docs/copilot.md": "the owner's guide to installing SE into Copilot, linked from docs/install.md",
     "docs/components.md": "the design of finding components, linked from docs/go-core.md",
     "docs/go-core.md": "the Go core's design, linked from docs/start.md and AGENTS.md",
