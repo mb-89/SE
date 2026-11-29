@@ -3807,13 +3807,52 @@ def guard_work_publication(root: Path, branch: str) -> None:
             f"<url>), or correct the work issue's repo: label, then push again")
 
 
+def whole_and_current(root: Path, branch: str, work: bool) -> None:
+    """Before `push` gates `branch`: a shallow clone fetches its whole history from origin, so the
+    public check's range reaches every commit; a `work` branch checked out here merges the
+    integration branch as origin holds it now where it lags (`sync`'s merge, never a rebase of a
+    pushed branch), so it is pushed on current main. Each step it takes is named in one line; a
+    conflict aborts the merge, leaves the branch as it was and refuses, naming the files."""
+    if checked_git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        fetched = run_git(root, "fetch", "--unshallow", "origin")
+        if fetched.returncode != 0:
+            raise QueueError(f"push: cannot fetch the clone's whole history from origin "
+                             f"(git fetch --unshallow origin): {failure_detail(fetched)}; nothing "
+                             "was pushed")
+        print("push: fetched the clone's whole history from origin (git fetch --unshallow)")
+    if not work or current_branch(root) != branch \
+            or run_git(root, "remote", "get-url", "origin").returncode != 0:
+        return
+    base = f"origin/{integration_branch(root)}"
+    fetched = run_git(root, "fetch", "origin", integration_branch(root))
+    if fetched.returncode != 0:
+        raise QueueError(f"push: cannot fetch {base}: {failure_detail(fetched)}; nothing was pushed")
+    behind = run_git(root, "rev-list", "--count", f"HEAD..{base}")
+    count = int(behind.stdout.strip() or 0) if behind.returncode == 0 else 0
+    if not count:
+        return
+    merged = run_git(root, "merge", "--no-edit", base)
+    if merged.returncode != 0:
+        conflicted = run_git(root, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        run_git(root, "merge", "--abort")
+        raise QueueError(
+            f"push: merging {base} into {branch}, {count} commit(s) behind it, "
+            + (f"conflicts in {', '.join(conflicted)}" if conflicted
+               else f"fails: {failure_detail(merged)}")
+            + "; nothing was pushed. Run work_tickets.py sync, resolve them, commit the merge, "
+            "rerun the focused tests and push again")
+    print(f"push: merged {base} ({checked_git(root, 'rev-parse', '--short', base).strip()}) into "
+          f"{branch}, which was {count} commit(s) behind it")
+
+
 def push(root: Path, branch: str | None = None) -> None:
     """Gate `branch` (default: the current one), then push it to origin with its upstream set. It
     releases nothing: only `work_tickets.py release` raises the version (docs/settings.md "Project
     settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
     a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
     integration branch alike, so a push that would fail at landing fails here. A changed file a template claims that breaks it
-    refuses the push before anything else runs (claimed_files_problem). Any other branch is a work
+    refuses the push before anything else runs (claimed_files_problem); then the clone is made
+    whole and a work branch current (`whole_and_current`). Any other branch is a work
     branch, pushed only where its work issue belongs or its checked field report declares an
     authorized fix (guard_work_publication)."""
     required_identity(root, "push")
@@ -3826,6 +3865,7 @@ def push(root: Path, branch: str | None = None) -> None:
     if files is not None:
         raise QueueError(f"push: {files}")
     landing = branch.startswith(LANDING_PREFIX)
+    whole_and_current(root, branch, work=branch != target and not landing)
     push_gate(root, branch)
     if branch != target and not landing:
         guard_work_publication(root, branch)
@@ -13053,6 +13093,8 @@ def run_deliver(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("push", "se_templates.py check-files --changed origin/<integration branch> first; "
+                 "a shallow clone fetches its whole history and a work branch merges current "
+                 "origin/<integration branch> where it lags, each named; "
                  "public check's push gate; a work branch only where origin is the repository "
                  "its recorded work issue is for, or its checked field report declares an "
                  "authorized fix without one (docs/fleet.md \"Work publication\"); then git push -u origin <branch>; retries a "

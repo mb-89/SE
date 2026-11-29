@@ -964,6 +964,11 @@ def test_a_shallow_clone_names_its_boundary_and_lists_no_commit_below_it(door, t
     assert git(clone, "rev-list", "HEAD", "--").split() == [shas[3], shas[2]]
     assert git(clone, "rev-list", "HEAD", "--not", shas[2], "--").split() == [shas[3]]
     assert git(root, "rev-list", "HEAD", "--not", shas[1], "--").split() == [shas[3], shas[2]]
+    git(clone, "fetch", "-q", "--unshallow", "origin")  # a shallow clone made whole
+    assert git(clone, "rev-parse", "--is-shallow-repository") == "false"
+    assert git(clone, "rev-list", "HEAD", "--").split() == shas[::-1]
+    refused = git_door.run("fetch", "-q", "--unshallow", "origin", root=full)
+    assert refused.returncode != 0 and "--unshallow on a complete repository" in refused.stderr
     git(root, "branch", "side", shas[0])
     assert git(root, "rev-list", "--all", "--count") == "4"
     assert git(root, "log", "--format=%H", "HEAD^!", "--").split() == [shas[3]]
