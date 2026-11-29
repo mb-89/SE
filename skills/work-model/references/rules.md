@@ -78,7 +78,8 @@ needs it, and agents keep only judgment.
 
 ### gen-002 Single point of truth
 
-Every fact or decision has one owner that computes it, and everything else calls it, links to it or is generated from it.
+Every fact or decision has one owner that computes it, and everything else calls it, links to it
+or is generated from it.
 
 - **Why:** a fact written twice drifts, and nobody can tell which copy is right.
 - **Without it:** every change to a fact must find all its copies, and the ones it misses

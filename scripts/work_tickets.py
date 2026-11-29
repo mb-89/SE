@@ -7486,9 +7486,11 @@ def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
             except OSError as error:
                 code, output = 127, f"cannot run {command[0]}: {error}; install it"
             if code != 0:
+                said = "\n".join(line for line in output.splitlines()
+                                 if "warning:" not in line) or output  # the refusal, not its warnings
                 failed.append(f"check {check.name} failed: {' '.join(command)} in {check.directory} "
                               f"exited {code} ({check.where()}); work_tickets.py format writes what a "
-                              f"generated check refuses: {output_tail(output) or 'no output'}")
+                              f"generated check refuses: {output_tail(said) or 'no output'}")
                 break
         else:
             print(f"Check {check.name} passed ({' '.join(check.command)})")

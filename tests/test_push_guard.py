@@ -207,6 +207,38 @@ def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
     assert git(checkout.parent / "origin.git", "rev-parse", "topic") == head
 
 
+def test_a_failed_check_of_the_tree_fails_the_suite_before_its_tests_run(checkout, fake_processes):
+    """se.toml [tests.checks] run before the suite (work_tickets.TreeCheck): one that fails records
+    a failed verdict and refuses, naming it and its refusal rather than its warnings, and the
+    tests never run; so the one acceptance holds it wherever the suite runs."""
+    (checkout / "se.toml").write_text(
+        f'{IDENTITY}[tests]\ncommand = {SUITE}\n[tests.checks.layout]\ncommand = ["lint", "--check"]\n',
+        encoding="utf-8")
+    ran = []
+    fake_processes.on("lint", lambda call: fake_processes_module.Answer(
+        1, "lint: warning: an old habit\nlint: skills/x.md differs from its source\n"))
+    fake_processes.on(INTERPRETER.name, lambda call: (ran.append(call), suite_of_verdict(call))[1])
+    head = commit(checkout)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.run_suite(checkout)
+
+    assert ran == []
+    assert "check layout failed: lint --check in . exited 1 ([tests.checks.layout] in se.toml)" in str(refused.value)
+    assert "skills/x.md differs from its source" in str(refused.value)
+    assert "an old habit" not in str(refused.value)
+    assert verdicts.verdict(checkout, "suite", git(checkout, "rev-parse", f"{head}^{{tree}}"))["passed"] is False
+
+
+@pytest.mark.parametrize("table", ['[tests.checks.x]\ncommand = "lint"\n',
+                                   '[tests.checks.x]\ncommand = ["lint"]\ndirectory = "../up"\n',
+                                   '[tests.checks.x]\ncommand = ["lint"]\npaths = ["a/"]\n'])
+def test_a_malformed_check_of_the_tree_is_refused_naming_its_table(checkout, table):
+    (checkout / "se.toml").write_text(f"{IDENTITY}[tests]\ncommand = {SUITE}\n{table}", encoding="utf-8")
+    with pytest.raises(work_tickets.QueueError, match=r"\[tests\.checks\.x\] in "):
+        work_tickets.suite_budget(checkout)
+
+
 def test_accept_names_what_a_tree_misses_and_says_when_it_carries_all(checkout, capsys):
     """`accept`, the step CI's check job runs after the suite, reads the same decision."""
     head = commit(checkout)
