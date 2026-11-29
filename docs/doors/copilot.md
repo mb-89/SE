@@ -185,13 +185,13 @@ item links the file that assumes it.
 - **`PLUGIN_ROOT` in a plugin's server.** The CLI sets `PLUGIN_ROOT` in a plugin's stdio server's
   environment and expands `${PLUGIN_ROOT}` in its arguments, environment values and working
   directory. Source: https://docs.github.com/en/copilot/reference/cli-plugin-reference, read 2026-11-14. `documented`. SE acts on it in [scripts/se_plugin.py](../../scripts/se_plugin.py) and
-  [scripts/se_mcp.sh](../../scripts/se_mcp.sh).
+  [components/cmd/se/mcp_launch.go](../../components/cmd/se/mcp_launch.go).
 - **`PLUGIN_ROOT` in a plugin's hooks.** SE's plugin hook lines run only where `$PLUGIN_ROOT` is
   set in the hook's environment, which no hook page read says the CLI does. Assumed in
   [scripts/se_plugin.py](../../scripts/se_plugin.py). `assumed`.
 - **`COPILOT_SESSION_CWD`.** SE's plugin server entry expands it into `SE_SESSION_CWD`, and the
-  launcher reads either to find the session's repository; no page read names it, and no run has
-  shown its value. Assumed in [scripts/se_mcp.sh](../../scripts/se_mcp.sh) and
+  launch reads either to find the session's repository; no page read names it, and no run has
+  shown its value. Assumed in [components/cmd/se/mcp_launch.go](../../components/cmd/se/mcp_launch.go) and
   [scripts/se_plugin.py](../../scripts/se_plugin.py). `assumed`.
 - **`COPILOT_HOME`.** It overrides the CLI's configuration and state folder, `~/.copilot` where
   unset, its installed plugins among them. Source:

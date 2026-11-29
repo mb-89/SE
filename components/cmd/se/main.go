@@ -35,6 +35,7 @@ func main() {
 	cli.Add(startComponentsVerb)
 	cli.Add(startStatusVerb)
 	cli.Add(stoppedHooksVerb)
+	cli.Add(mcpLaunchVerb)
 	cli.Add(template.Verb)
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)

@@ -120,8 +120,8 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
 | `scripts/se_home.py` | origin through git | the home | Go `start`: kern's `kern/home` answers the same |
 | `scripts/se_hook.sh` | the host's hook JSON | kern's answer | launcher: every session hook |
-| `scripts/se_mcp.ps1` | the release pin | starts `se mcp` | launcher: the MCP door on Windows |
-| `scripts/se_mcp.sh` | the release pin | starts `se mcp` | launcher: the MCP door |
+| `scripts/se_mcp.ps1` | the release pin | starts `se mcp-launch` | launcher: the MCP door on Windows |
+| `scripts/se_mcp.sh` | the release pin | starts `se mcp-launch` | launcher: the MCP door |
 | `scripts/se_modules.py` | `se.toml`, `se.lock`, git, the network | the placed modules, the lock | Go `start`: finding and placing components, on the start's path |
 | `scripts/se_new.py` | kern's template | a new application | Go `start`: `se new app` |
 | `scripts/se_plugin.py` | `src/`, `guidance/` | the plugin's layout | Go `checks`: the plugin build and its check |

@@ -253,14 +253,20 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 
 - **What the host runs.** The launcher `scripts/se_mcp.sh --root <project>`, or its PowerShell
   twin `se_mcp.ps1`: standalone, it reads only the release pin (`components/release.toml`).
-  - It runs `~/.se/bin/se-<version>` ([Kern](#kern)), or the binary `SE_MCP_BIN` names, as
-    `se mcp --root <project> --home <this SE>`.
+  - It only finds the binary: the one `SE_MCP_BIN` names, else `~/.se/bin/se-<version>`
+    ([Kern](#kern)), else the version in place, `~/.se/bin/se`.
+  - It hands over to it as `se mcp-launch --se <this SE>` with the host's arguments and
+    environment; every choice below is the binary's
+    ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
+  - That serves `se mcp --root <project> --home <this SE>`.
   - Standard output carries MCP alone; the rest goes to `<project>/.se/.runtime/mcp.log`, or,
     for a plugin install's session folder with no `.git` in it or above it, `~/.se/.runtime/mcp.log`.
-- **Where the binary is missing** the launcher answers at once as a door of one tool, `status`,
+- **Where the pinned binary is missing** the door answers at once as a door of one tool, `status`,
   whose calls say `not-installed` and name the setup to run, SE's start (`scripts/bootstrap.sh`).
-  That fetches the binary and checks it against the release's `SHA256SUMS` in `~/.se/bin`; then
-  restart the server. The launcher fetches nothing itself, so no host waits on a download.
+  - That fetches the binary and checks it against the release's `SHA256SUMS` in `~/.se/bin`; then
+    restart the server. Nothing fetches on the way, so no host waits on a download.
+  - The version in place answers it, naming a release being fetched; where no binary is in place
+    at all, the launcher answers it itself.
 - **Declared per host, generated** by `scripts/se_plugin.py build`:
   - `.github/mcp.json` for Copilot in a checkout of SE;
   - the `mcpServers` entry of Copilot's plugin manifest `.github/plugin/plugin.json` for a plugin
@@ -271,10 +277,11 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
     `mcp__plugin_se_se__<tool>` (`mcp__plugin_se_se__templates`);
   - a root `.mcp.json` only where `se.toml` `[plugin] root_mcp` is on; it is off, as Claude Code
     reads that file in every checkout.
-- **A plugin install** runs the launcher in the plugin's folder with `--root .`; the launcher then
-  serves the session's repository. It reads `SE_SESSION_CWD`, else the host's session folder,
-  else, on Linux and macOS, its parent's working directory, and writes one line, `plugin <folder>:
-  root <root> from <source>`, to that root's `.se/.runtime/mcp.log` ([scripts/se_mcp.sh](../scripts/se_mcp.sh)).
+- **A plugin install** runs the launcher in the plugin's folder with `--root .`; the door then
+  serves the session's repository. `se mcp-launch` reads `SE_SESSION_CWD`, else the host's session
+  folder, else, under `se_mcp.sh` on Linux and macOS, the host's working directory. It writes one
+  line, `plugin <folder>: root <root> from <source>`, to that root's `.se/.runtime/mcp.log`
+  ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
   - Copilot's plugin root is `PLUGIN_ROOT`, its session folder `COPILOT_SESSION_CWD`; Claude
     Code's are `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PROJECT_DIR`, each read only under its own host.
   - Claude Code starts a plugin's server in the project itself, measured
