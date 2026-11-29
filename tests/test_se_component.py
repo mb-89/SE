@@ -30,6 +30,13 @@ def test_add_scaffolds_the_files_and_places_the_instance_in_the_overlay(tmp_path
     assert any("Scaffolded the ad hoc component probe" in line for line in lines)
 
 
+def test_add_scaffolds_an_empty_guidance_tree(tmp_path: Path):
+    lines = se_component.add(tmp_path, "probe")
+    guidance = tmp_path / ".se" / "components" / "probe" / "guidance"
+    assert guidance.is_dir() and list(guidance.iterdir()) == []
+    assert any(".se/components/probe/guidance/, empty" in line for line in lines)
+
+
 def test_add_appends_a_second_component_to_the_overlay(tmp_path: Path):
     se_component.add(tmp_path, "one")
     se_component.add(tmp_path, "two")

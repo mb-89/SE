@@ -5,7 +5,9 @@ components are long-term").
 An ad hoc component is a Python component over NATS that lives under the ignored `.se/components/`,
 so it is never tracked. `add` writes its `component.toml` and `__init__.py` through SE's code
 template `python-component` (`scaffold`, through the Go engine, docs/templates.md "Code templates"), places it in the ad hoc
-wiring overlay `.se/wiring.toml` that the core reads after `wiring.toml`, and prints the one step
+wiring overlay `.se/wiring.toml` that the core reads after `wiring.toml`, makes its empty
+`guidance/` folder, the place of its own guidance notes (GUIDANCE, docs/guidance.md "Notes in
+folders"), and prints the one step
 left: restart the core, which picks it up in about 30 ms. What keeps being used is promoted to a
 tracked component under `components/` (retro.py collect names the candidates).
 
@@ -38,6 +40,9 @@ class ComponentError(Exception):
     """Why an ad hoc component could not be scaffolded."""
 
 
+#: The component's own guidance tree, empty at first: its notes go there, never in a prose file.
+GUIDANCE = "guidance"
+
 #: The code template the scaffold renders, SE's own (templates/python-component.md).
 TEMPLATE = "python-component"
 
@@ -68,6 +73,7 @@ def add(root: Path, name: str) -> list[str]:
     if folder.exists():
         raise ComponentError(f"{folder} already exists: an ad hoc component {name} is already here")
     scaffold(root, name)
+    (folder / GUIDANCE).mkdir(parents=True, exist_ok=True)
 
     overlay = root / OVERLAY
     block = instance_block(name)
@@ -84,6 +90,7 @@ def add(root: Path, name: str) -> list[str]:
     return [f"Scaffolded the ad hoc component {name}:",
             f"  {(COMPONENTS / name / 'component.toml').as_posix()}",
             f"  {(COMPONENTS / name / '__init__.py').as_posix()}",
+            f"  {(COMPONENTS / name / GUIDANCE).as_posix()}/, empty: the component's own guidance notes go there",
             f"  placed in {OVERLAY.as_posix()}",
             "Restart the core to run it (it reads the overlay at start, about 30 ms): the next "
             "session hook does, or stop a running one with `kern stop`.",

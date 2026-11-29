@@ -34,6 +34,12 @@ and git's first commit on `main` as the [project identity](settings.md#project-s
   `kern-release.yml` with its folder — the way SE builds `se` (`components/release.toml`,
   `se-release.yml`).
   - It calls that workflow's copy, which `se_workflows.py write` adds ([Workflows](running.md#workflows)).
+- **Its guidance:** the application's guidance lives in its own `guidance/` tree, never in its
+  `AGENTS.md`, which keeps only the setup command and the line that the guidance command comes
+  first ([Moving SE's guidance into notes](guidance.md#moving-ses-guidance-into-notes)).
+  - What is its repository's own (its commands, its tests) goes in `guidance/project/`, which a
+    project that uses it as a module does not read.
+  - `se component add` makes an ad hoc component's empty `guidance/` too.
 - **GitHub stays the owner's:** the last line names the owner's step, creating the repository with
   its ruleset and the first push. The command does nothing on GitHub.
 
