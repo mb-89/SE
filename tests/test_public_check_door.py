@@ -46,6 +46,29 @@ def test_a_binary_older_than_the_verb_hands_the_check_to_go_run_in_ses_component
     assert built == [(["go", "run", "./cmd/se"], ROOT / "components")]
 
 
+def test_the_deprecated_script_hands_its_options_to_se_public_check(fake_processes, tmp_path, capsys):
+    import public_check
+
+    asked = []
+    fake_processes.on(lambda call: call.words[1:2] == ["public-check"],
+                      lambda call: asked.append(call.words[2:]) or Answer(1, "x.txt: user-profile-path\n"))
+    assert public_check.main(["--repo", str(tmp_path), "--rev", "HEAD", "--range", "A..B", "--no-history"]) == 1
+    assert asked == [["--repo", str(tmp_path), "--se", str(ROOT), "--rev", "HEAD", "--range", "A..B", "--no-history"]]
+    out, err = capsys.readouterr()
+    assert out == "x.txt: user-profile-path\n" and "public_check.py is deprecated" in err
+
+
+def test_the_deprecated_rewrite_hands_its_options_to_se_public_check_rewrite(fake_processes, tmp_path, capsys):
+    import rewrite_history
+
+    asked = []
+    fake_processes.on(lambda call: call.words[1:3] == ["public-check", "rewrite"],
+                      lambda call: asked.append(call.words[3:]) or Answer(0, "rewrite-history: done\n"))
+    assert rewrite_history.main(["--repo", str(tmp_path), "--identity", "mb <mb>"]) == 0
+    assert asked == [["--repo", str(tmp_path.resolve()), "--identity", "mb <mb>"]]
+    assert "rewrite_history.py is deprecated" in capsys.readouterr().err
+
+
 def test_the_local_list_is_the_sources_own_else_its_main_checkouts(tmp_path):
     main, linked = tmp_path / "main", tmp_path / "linked"
     (main / ".git" / "worktrees" / "linked").mkdir(parents=True)

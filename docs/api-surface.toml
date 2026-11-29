@@ -142,6 +142,21 @@
     "--repository",
     "--work-issue",
 ]
+"public_check.py" = [
+    "--branch (deprecated)",
+    "--built (deprecated)",
+    "--default-branch (deprecated)",
+    "--digests (deprecated)",
+    "--history (deprecated)",
+    "--message-file (deprecated)",
+    "--no-history (deprecated)",
+    "--push (deprecated)",
+    "--range (deprecated)",
+    "--remote (deprecated)",
+    "--repo (deprecated)",
+    "--rev (deprecated)",
+    "--staged (deprecated)",
+]
 "readme.py" = [
     "--branch",
     "--root",
@@ -187,6 +202,10 @@
     "--worktree",
     "brief",
     "file",
+]
+"rewrite_history.py" = [
+    "--identity (deprecated)",
+    "--repo (deprecated)",
 ]
 "rule_book.py" = [
     "--book",

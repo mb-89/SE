@@ -99,6 +99,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
+| `scripts/public_check.py` | the se binary | the deprecated forward to `se public-check` | Go `public-check`: the check is ported (`components/public-check`); the forward goes in the next major release |
 | `scripts/public_check_door.py` | the `se` binary's `public-check` | the public check's verdict and its text verbs' answers | door: the public check's, `components/public-check` |
 | `scripts/readme.py` | README.md | its verdict, its one command | Go `checks`: the one-page README |
 | `scripts/references.py` | the tree's text, the scripts' parsers | dangling references | Go `checks`: dangling references, which `template`'s rule `dangling` already ports |
@@ -108,6 +109,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/review.py` | a pull request, GitHub | the reviewer's brief, the review comment | Go `review`: brief and file |
 | `scripts/review_door.py` | the review trigger's binary | when a retro or an overhaul is due | door: the review trigger's |
 | `scripts/review_gate.py` | git, the review comments | whether a risky change lands | Go `review`: the review gate |
+| `scripts/rewrite_history.py` | the se binary | the deprecated forward to `se public-check rewrite` | Go `public-check`: the rewrite is ported (`components/public-check` rewrite.go); the forward goes in the next major release |
 | `scripts/rule_book.py` | the rule book | its findings | Go `checks`: the rule book |
 | `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
 | `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
@@ -262,7 +264,8 @@ port whole with its tests and its callers moved, its original deleted:
    `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.
 6. **`public-check`:** landed: `public_check.py` and `rewrite_history.py` are
    `components/public-check` (`se public-check`, `se public-check rewrite`), its public list
-   `terms.toml` with it; the hooks run it through `.githooks/se-check`.
+   `terms.toml` with it; the hooks run it through `.githooks/se-check`. Both scripts stand one
+   release as deprecated forwards.
 7. **`integration`:** the rest of the `integration` group, `ci_*.py`, `component_versions.py`,
    `metrics.py`, `suite_runs.py`, `verdicts.py`, `adapter_sync.py`; `work_tickets.py` is gone.
 8. **`fleet`:** `fleet-check`, `leftovers`, `settings-check`, `parity`, `fleet_settings.py`,
