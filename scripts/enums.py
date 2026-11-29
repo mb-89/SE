@@ -12,8 +12,8 @@ those values; no list of them is kept by hand.
 template `templates/enum-entry.md`), each scaffolded with `templates.py scaffold`.
 
 - An enum note's front matter holds `type: enum`, `name: <enum>`, its folder's name, and a
-  `description`; its body holds the query QUERY, which lists the entry notes that link the note
-  itself (`this.file.link`), so it names none of them.
+  `description`; its body holds a Bases query (core Obsidian, no Dataview) whose filter QUERY lists
+  the entry notes that link the note itself (`this.file`), so it names none of them.
 - An entry note's front matter holds `type: enum-entry`, `enum: "[[<enum>]]"`, `<enum>: <value>`,
   its own name, and a `description`. Carrying the enum's property with its own name, it is among
   the values Obsidian suggests for that property wherever it is filled (`suggested`).
@@ -50,8 +50,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ENUMS = Path("templates") / "enums"
 #: The folders whose notes' front matter fields named like an enum take its entries.
 SCOPE = ("templates", "guidance", "src", "docs")
-#: The query an enum note lists its entries by, referring to the note itself (templates/enum.md).
-QUERY = 'WHERE type = "enum-entry" AND enum = this.file.link'
+#: The filter of the Bases query an enum note lists its entries by, referring to the note itself
+#: (templates/enum.md): Obsidian's core Bases, no plugin (the person, 29 Nov).
+QUERY = "- file.hasLink(this.file)"
 ENUM_TYPE, ENTRY_TYPE = "enum", "enum-entry"
 FRONT_LINE = re.compile(r"^([A-Za-z_][\w.-]*):[ \t]*(.*?)[ \t]*$")
 LINK = re.compile(r'^"?\[\[([^\]|#]+)\]\]"?$')
@@ -138,7 +139,7 @@ def entries(name: str, root: Path = ROOT) -> list[str]:
 
 def listed(name: str, root: Path = ROOT) -> list[str]:
     """What enum `name`'s query lists: each note under ENUMS whose front matter says it is an entry
-    linking the enum's note, by its name, as Dataview runs QUERY."""
+    linking the enum's note, by its name, as Obsidian's Bases run QUERY."""
     names = []
     for path in sorted((root / ENUMS).rglob("*.md")):
         meta, _ = _read(path)

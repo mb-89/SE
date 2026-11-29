@@ -26,8 +26,10 @@ adapter:
       says: "the name: `name: <enum>`, the front matter field it defines, its folder's name"
     - pattern: "description: \\S.*"
       says: "the description: `description: <what the field says>`, one line"
-    - pattern: "WHERE type = \"enum-entry\" AND enum = this\\.file\\.link"
-      says: "the query: its entries are the notes that name this note, read by the query the template gives, never a list kept by hand"
+    - pattern: "```base"
+      says: "the query: an Obsidian Bases block, core Obsidian with no plugin, as the person asked on 29 Nov"
+    - pattern: "\\s*- file\\.hasLink\\(this\\.file\\)"
+      says: "its filter: the entry notes that link this note, so it names none of them and nobody keeps a list by hand"
 ---
 
 ## {{name}}.md
@@ -46,10 +48,16 @@ description: "{{says}}"
 Its values are the entry notes beside this one; a front matter field named `{{name}}` takes one of
 them (scripts/enums.py).
 
-```dataview
-TABLE description AS "What it means"
-FROM "templates/enums"
-WHERE type = "enum-entry" AND enum = this.file.link
-SORT file.name
+```base
+filters:
+  and:
+    - 'type == "enum-entry"'
+    - file.hasLink(this.file)
+views:
+  - type: table
+    name: Entries
+    order:
+      - file.name
+      - description
 ```
 ````

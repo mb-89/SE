@@ -61,9 +61,9 @@ def test_adding_an_entry_note_lists_it_in_its_enums_query_and_obsidians_suggesti
 def test_the_enum_note_lists_its_entries_by_the_query_that_refers_to_itself_never_by_hand(vault, capsys):
     path = vault / enums.ENUMS / "status" / "status.md"
     note = path.read_text(encoding="utf-8")
-    assert enums.QUERY in note and "this.file.link" in note
+    assert enums.QUERY in note and "```base" in note and "dataview" not in note
     for entry in enums.entries("status", vault):
-        assert not re.search(rf"\b{entry}\b", note.split("```dataview", 1)[0].split("---", 2)[2]), entry
+        assert not re.search(rf"\b{entry}\b", note.split("```base", 1)[0].split("---", 2)[2]), entry
     path.write_text(note.replace(enums.QUERY, "- open"), encoding="utf-8")
     assert any("by the template's query" in finding for finding in enums.findings(vault))
     assert enums.main(["--root", str(vault), "list", "status"]) == 0
