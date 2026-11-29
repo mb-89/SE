@@ -51,6 +51,7 @@ func main() {
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(componentVerb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

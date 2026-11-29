@@ -62,7 +62,7 @@ why = "the one reader of kern's GitHub snapshot names that the fleet and retro-d
 [ports.start]
 # scripts/se_start.py stands for one release as a deprecated forward to these verbs (docs/upgrading.md
 # "SE 23"); the originals are its implementation, each named here so none comes back.
-original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/se_start.py:refresh",
+original = ["scripts/se_component.py", "scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/se_start.py:refresh",
             "scripts/se_start.py:boot", "scripts/se_start.py:update", "scripts/se_start.py:Cache",
             "scripts/se_start.py:full", "scripts/se_start.py:work_check"]
 
