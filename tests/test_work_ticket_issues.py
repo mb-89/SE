@@ -236,6 +236,13 @@ None
 
 None.
 
+## Learnings
+
+| Kind | What | Where |
+|---|---|---|
+| learning | A generated page is rebuilt with its source, in the same commit. | `guidance/generated.md` |
+| small fix | A stale link to the old settings page. | `docs/settings.md` |
+
 ## Tickets for other repositories
 
 None

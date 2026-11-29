@@ -8673,8 +8673,8 @@ PENDING_VARIABLE = "KERN_PENDING"  # kern's kerntest.ReportVariable
 
 @contextmanager
 def expectation_base(root: Path):
-    """The suite's expectations read against the integration branch (kern's docs/tests.md "Pending
-    expectations", the work model's "Expectations between modules"): `KERN_EXPECT_BASE` names
+    """The suite's expectations read against the integration branch (kern's pending expectations,
+    in kern's own test documentation; the work model's "Expectations between modules"): `KERN_EXPECT_BASE` names
     `origin/<integration branch>` unless the caller set it, and `KERN_PENDING` a file of the run's
     own, where each claimer's test and each reader's check append a pending expectation. Yields
     that file; both variables are restored afterwards."""
