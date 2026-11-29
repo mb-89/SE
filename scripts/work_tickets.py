@@ -11830,10 +11830,12 @@ def blockers_of(issue: dict[str, object]) -> list[int]:
 
 
 def origin_branches(root: Path) -> dict[str, datetime]:
-    """Origin's branches, each with the committer time of its tip, fetched first: SE's Go origin
-    component's read (components/origin, asked `se origin branches` through scripts/go_door.py)."""
+    """Origin's branches, each with the committer time of its tip, fetched first through git's door:
+    SE's Go origin component's read (components/origin, asked `se origin branches` through
+    scripts/go_door.py)."""
+    checked_git(root, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
     try:
-        answer = go_door.ask(["origin", "branches"], {"dir": str(root), "fetch": True})
+        answer = go_door.ask(["origin", "branches"], {"dir": str(root)})
     except go_door.GoDoorError as error:
         raise QueueError(f"origin's branches: {error}") from None
     return {name: datetime.fromisoformat(when.replace("Z", "+00:00")) for name, when in answer.items()}
