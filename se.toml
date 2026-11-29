@@ -124,7 +124,7 @@ limit_seconds = 60
 # tag not fetched yet refuses nothing.
 [tests.beside.release-guard]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+command = ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
 directory = "components"
 target_seconds = 10
 limit_seconds = 30
@@ -182,7 +182,7 @@ go = "components/go.mod"
 version = "^10.4.0"
 
 [components.obs-html]
-version = "^0.6.0"
+version = "^0.7.0"
 
 # The repositories the Timeline page shows, one lane each (scripts/timeline.py): a bare name beside
 # SE's home, which comes from origin (scripts/se_home.py).

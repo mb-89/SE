@@ -996,6 +996,18 @@ def test_a_go_pin_above_major_1_reads_the_version_go_spells_as_incompatible(go_p
     assert [se_modules.go_version(v) for v in ("1.5.0", "2.1.0")] == ["v1.5.0", "v2.1.0+incompatible"]
 
 
+def test_a_go_pin_whose_path_carries_its_major_is_the_module(go_pinned):
+    """A module that carries its major in its path (kern/v4) is required as `<name>/v<major>`;
+    the pin is its version, and a longer path under the name is another module."""
+    go_pinned.gomod.write_text("module x\n\nrequire (\n\tlib/tools v1.0.0\n\tlib/v4 v4.3.0\n)\n")
+    assert se_modules.load_manifest(go_pinned.root)[0].version == "4.3.0"
+    assert [se_modules.go_module(path, "lib") for path in ("lib", "lib/v4", "lib/v12", "lib/v1", "lib/tools")] == [
+        True, True, True, False, False]
+    assert [se_modules.go_spelling(path, "lib", version) for path, version in (
+        ("lib/v4", "5.0.0"), ("lib/v4", "4.3.1"), ("lib", "4.3.1"), ("lib", "1.2.0"))] == [
+        "lib/v5 v5.0.0", "lib/v4 v4.3.1", "lib v4.3.1+incompatible", "lib v1.2.0"]
+
+
 @pytest.mark.parametrize(("gomod", "message"), [
     ("module x\n\nrequire other v1.0.0\n", "components/go.mod has no require lib v<version>; add one"),
     ("module x\n\nrequire lib v0.0.0-20260101000000-abcdefabcdef\n", "not vMAJOR.MINOR.PATCH"),

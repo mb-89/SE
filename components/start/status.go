@@ -14,8 +14,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/git"
-	"kern/home"
+	"kern/v4/git"
+	"kern/v4/home"
 	"se/components/template"
 )
 

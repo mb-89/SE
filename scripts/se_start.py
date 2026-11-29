@@ -1522,11 +1522,11 @@ def set_require(root: Path, module, version: Version) -> str:
     relative, old = se_modules.go_require(root, module.name, module.go)
     path = root / relative
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(rf"(?m)^(?P<head>\s*(?:require\s+)?{re.escape(module.name)}\s+)v\S+")
+    pattern = re.compile(rf"(?m)^(?P<head>\s*(?:require\s+)?)(?P<path>{re.escape(module.name)}(?:/v\d+)?)\s+v\S+")
     if not pattern.search(text):
         raise ModuleError(f"{path.as_posix()}: no require {module.name} to move")
-    path.write_text(pattern.sub(lambda m: m["head"] + se_modules.go_version(_v(version)), text, count=1),
-                    encoding="utf-8", newline="")
+    path.write_text(pattern.sub(lambda m: m["head"] + se_modules.go_spelling(m["path"], module.name, _v(version)),
+                                text, count=1), encoding="utf-8", newline="")
     return old
 
 

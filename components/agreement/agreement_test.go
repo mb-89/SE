@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"kern/components/github"
+	"kern/v4/components/github"
 	"se/components/fleet"
 	retrodue "se/components/retro-due"
 )

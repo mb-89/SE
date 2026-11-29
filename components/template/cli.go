@@ -8,7 +8,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // Verb is the command line's door to the engine, `se template <fill|check>`: the request's JSON on

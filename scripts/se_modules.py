@@ -236,9 +236,11 @@ def _check_subpath(name: str, value: object) -> str:
 
 GO_REQUIRE = re.compile(r"^(?:require\s+)?(?P<module>\S+)\s+v(?P<version>\S+?)"
                         r"(?P<incompatible>\+incompatible)?(?:\s*//.*)?$")
-#: Go's mark on a require above major 1 of a module whose path has no /v<major>, as kern's is
-#: `kern` at every major: Go refuses `kern v2.1.0` and takes `kern v2.1.0+incompatible`.
+#: Go's mark on a require above major 1 of a module whose path has no /v<major>: Go refuses
+#: `kern v2.1.0` and takes `kern v2.1.0+incompatible`.
 INCOMPATIBLE = "+incompatible"
+#: The major a module path carries above major 1 (`kern/v4`), Go's semantic import versioning.
+GO_MAJOR = re.compile(r"/v(?P<major>[2-9]|[1-9]\d+)$")
 
 
 def go_version(version: str) -> str:
@@ -246,6 +248,21 @@ def go_version(version: str) -> str:
     with INCOMPATIBLE above major 1."""
     parsed = parse_version(version)
     return f"v{version}{INCOMPATIBLE if parsed is not None and parsed[0] > 1 else ''}"
+
+
+def go_module(path: str, name: str) -> bool:
+    """Whether the module path `path` of a go.mod's require is the module `name`: `name` itself,
+    or `name/v<major>` where the module carries its major in its path."""
+    return path == name or path.startswith(name + "/") and bool(GO_MAJOR.fullmatch(path[len(name):]))
+
+
+def go_spelling(path: str, name: str, version: str) -> str:
+    """The require of `name` at `version` in the form its current `path` has: `name/v<major>
+    v<version>` where the path carries its major, else `name` and `go_version`."""
+    parsed = parse_version(version)
+    if path != name and parsed is not None:
+        return f"{name}/v{parsed[0]} v{version}" if parsed[0] > 1 else f"{name} v{version}"
+    return f"{name} {go_version(version)}"
 
 
 def go_require(root: Path, name: str, value: object) -> tuple[str, str]:
@@ -277,7 +294,7 @@ def go_require_in(read: Callable[[str], str | None], where: str, name: str, valu
         if not (block or bare.startswith("require ")):
             continue
         match = GO_REQUIRE.match(bare if not block else f"require {bare}")
-        if match and match["module"] == name:
+        if match and go_module(match["module"], name):
             if parse_version(match["version"]) is None:
                 raise ModuleError(f"module {name}: {relative} requires {name} v{match['version']}, "
                                   "not vMAJOR.MINOR.PATCH")

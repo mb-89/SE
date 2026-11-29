@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Template repositories (docs/templates.md "Template repositories") and the read at origin's
@@ -210,6 +210,7 @@ var (
 	shaPattern    = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 	versionText   = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	rangeText     = regexp.MustCompile(`^([\^~=]?)(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?$`)
+	goMajor       = regexp.MustCompile(`^/v([2-9]|[1-9][0-9]+)$`)
 	goRequire     = regexp.MustCompile(`^(?:require` + pyS + `+)?(` + pyNotS + `+)` + pyS + `+v(` + pyNotS + `+?)(\+incompatible)?(?:` + pyS + `*//.*)?$`)
 	tableHeader   = regexp.MustCompile(`(?m)^[ \t]*\[[ \t]*components[ \t]*\.[ \t]*("?)([^\]"\s]+)("?)[ \t]*\]`)
 	componentKeys = []string{"ref", "version", "path", "go", "optional"}
@@ -329,6 +330,12 @@ func subpath(name string, value any) (string, error) {
 
 // goRequireIn is se_modules.py `go_require_in`: the go.mod a `go` pin names and the exact version
 // it requires of the module.
+// goModule is se_modules.py `go_module`: whether a require's module path is the module name,
+// itself or name/v<major> where the module carries its major in its path.
+func goModule(path, name string) bool {
+	return path == name || strings.HasPrefix(path, name+"/") && goMajor.MatchString(path[len(name):])
+}
+
 func goRequireIn(root, where, name string, value any) (string, string, error) {
 	relative := ""
 	switch v := value.(type) {
@@ -369,7 +376,7 @@ func goRequireIn(root, where, name string, value any) (string, string, error) {
 		if block {
 			bare = "require " + bare
 		}
-		if m := goRequire.FindStringSubmatch(bare); m != nil && m[1] == name {
+		if m := goRequire.FindStringSubmatch(bare); m != nil && goModule(m[1], name) {
 			if _, ok := parseVersion(m[2]); !ok {
 				return "", "", moduleFail("module %s: %s requires %s v%s, not vMAJOR.MINOR.PATCH", name, relative, name, m[2])
 			}

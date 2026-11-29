@@ -9,6 +9,7 @@ import importlib.util
 import json
 import shutil
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -1414,3 +1415,15 @@ def test_the_deprecated_status_hands_its_options_to_the_se_binarys_start_status(
     assert calls == [[binary, "start-status", "--se", str(se_start.SE_ROOT), "--root", str(tmp_path),
                       "--kern-failed", "boom", "--hook", "--host", "copilot", "--note", "a note"]]
     assert out.err.startswith("se_start.py status is deprecated and goes in the next major release; run: ")
+
+
+@pytest.mark.parametrize(("require", "moved"), [
+    ("kern/v4 v4.3.0", "kern/v4 v4.4.0"), ("kern v3.0.0+incompatible", "kern v4.4.0+incompatible")])
+def test_the_update_moves_a_go_require_in_the_form_its_path_has(tmp_path, require, moved):
+    """A go pin moves in its go.mod as its path spells it: `kern/v4` keeps its major in the path,
+    a path without one keeps Go's +incompatible (se_modules.go_spelling)."""
+    (tmp_path / "go.mod").write_text(f"module se\n\nrequire (\n\tkern/tools v1.0.0\n\t{require}\n)\n", encoding="utf-8")
+    module = types.SimpleNamespace(name="kern", go=True)
+    assert se_start.set_require(tmp_path, module, (4, 4, 0)) == require.split(" v", 1)[1].removesuffix("+incompatible")
+    assert (tmp_path / "go.mod").read_text(encoding="utf-8") == (
+        f"module se\n\nrequire (\n\tkern/tools v1.0.0\n\t{moved}\n)\n")
