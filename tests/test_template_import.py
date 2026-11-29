@@ -135,7 +135,7 @@ def test_a_wrong_declaration_refuses_naming_the_entry_and_writes_nothing(tmp_pat
     folder = repository(tmp_path)
     path = folder / "imports.yaml"
     path.write_text(change(path.read_text(encoding="utf-8")), encoding="utf-8")
-    with pytest.raises(templates.TemplateError, match=re.escape(refusal)):
+    with pytest.raises(template_import.TemplateImportError, match=re.escape(refusal)):
         template_import.refresh(folder)
     assert not (folder / "meeting.md").exists()
 
@@ -147,7 +147,7 @@ def test_a_wrong_declaration_refuses_naming_the_entry_and_writes_nothing(tmp_pat
 ])
 def test_a_source_without_its_sections_refuses(tmp_path, source, refusal):
     folder = repository(tmp_path, source=source, overlay="")
-    with pytest.raises(templates.TemplateError, match=re.escape(refusal)):
+    with pytest.raises(template_import.TemplateImportError, match=re.escape(refusal)):
         template_import.refresh(folder)
 
 

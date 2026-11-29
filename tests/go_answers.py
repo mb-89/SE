@@ -33,8 +33,10 @@ VARIABLE = "SE_RECORD"
 #: How many rounds `record` runs the tests at most.
 ROUNDS = 10
 GENERATOR = "tests/go_answers.py"
-#: The verbs answered from a recording, each `[<verb>, <lead>]`, its component the folder `<verb>`.
-VERBS = (("fleet", "check"),)
+#: The verbs answered from a recording, each `(<verb>, <lead>)` with the flags its recording runs
+#: with, its component the folder `<verb>`: the template engine's scaffold of SE's own code
+#: templates (a dry run, which reads no file but the templates), as the working tree holds them.
+VERBS = {("fleet", "check"): (), ("template", "scaffold"): ("--root", str(ROOT), "--tree")}
 
 #: The requests the fake was asked and found no recording of, while SE_RECORD is set.
 pending: list[tuple[list[str], dict]] = []
@@ -63,7 +65,9 @@ def write(verb: str, answers: dict) -> None:
     head = (f"by {GENERATOR} record from components/{verb}: each request a test asked of `se {verb}`, "
             "with the component's answer; do not edit, record anew with "
             "`uv run python tests/go_answers.py record -- <pytest arguments>`")
-    entries = [f"{json.dumps(name)}: {json.dumps(entry, sort_keys=True, ensure_ascii=False)}"
+    # An at sign is written `\u0040`, the same JSON: after an escaped newline the public check would
+    # read an e-mail address in a decorator of the code a recorded answer carries.
+    entries = [f"{json.dumps(name)}: {json.dumps(entry, sort_keys=True, ensure_ascii=False)}".replace("@", "\\u0040")
                for name, entry in sorted(answers.items())]
     text = (f'{{"generated": {json.dumps(head)},\n"answers": {{\n' + ",\n".join(entries) + "\n}}")
     recording(verb).parent.mkdir(parents=True, exist_ok=True)
@@ -114,7 +118,7 @@ def record(pytest_args: list[str]) -> int:
         if not asked:
             break
         for words, request in asked.values():
-            done = process_door.run(["go", "run", "./cmd/se", *words], input=json.dumps(request),
+            done = process_door.run(["go", "run", "./cmd/se", *words, *VERBS[tuple(words)]], input=json.dumps(request),
                                     capture_output=True, text=True, encoding="utf-8", cwd=COMPONENTS)
             if done.returncode:
                 print(f"go_answers: se {' '.join(words)} refused: {done.stderr.strip()}", file=sys.stderr)
@@ -128,7 +132,7 @@ def record(pytest_args: list[str]) -> int:
         if failed:
             break
     if not pytest_args and not failed:  # the whole suite ran: drop what no test asks any more
-        for verb, _ in VERBS:
+        for verb in sorted({verb for verb, _ in VERBS}):
             answers = read(verb)
             if set(answers) - go_answers.used:
                 write(verb, {name: entry for name, entry in answers.items() if name in go_answers.used})

@@ -191,7 +191,7 @@ BEGIN, END = work_tickets.REPORT_BEGIN, work_tickets.REPORT_END
 # answer, then "None" for the rest.
 ANSWERED_QUESTIONS = "\n".join(
     f"### {item.heading}\n\n{'The tests.' if index == 0 or not item.none_ok else 'None.'}\n"
-    for index, item in enumerate(work_tickets.standing_questions().fields))
+    for index, item in enumerate(work_tickets.sibling("templates").own(work_tickets.STANDING_QUESTIONS).fields))
 COMPLETE_REPORT = BEGIN + """
 **Work issue:** #5  **Branch:** `feature/example-20261104`  **Result:** complete
 **Tested against `main`:** `abc1234`
@@ -252,7 +252,7 @@ def reported_at(tip: str) -> str:
 def answer_questions(report: str) -> str:
     """`report`, as field-report --draft writes it, with each standing question answered None, or
     "The tests." where None does not answer it."""
-    open_ended = {item.name for item in work_tickets.standing_questions().fields if not item.none_ok}
+    open_ended = {item["name"] for item in work_tickets.standing_fields() if not item["none_ok"]}
     return re.sub(r"^(### [^\n]+\n\n)<!-- (\w+): [^\n]*-->$",
                   lambda match: match[1] + ("The tests." if match[2] in open_ended else "None."),
                   report, flags=re.MULTILINE)
@@ -844,8 +844,8 @@ def test_field_report_draft_writes_the_template_between_its_markers_and_files_no
     delivered = draft.split("## Delivered", 1)[1].split("## Not delivered", 1)[0]
     assert "[Discovery evidence index](.se/work/probe/evidence.md)" in delivered
     assert "## Not delivered" in draft and "## Retro" in draft
-    assert all(f"### {item.heading}\n" in draft.split("## Retro", 1)[1]
-               for item in work_tickets.standing_questions().fields)
+    assert all(f"### {item['heading']}\n" in draft.split("## Retro", 1)[1]
+               for item in work_tickets.standing_fields())
     report.write_text(
         fill_evidence_rows(draft).replace(
             "**Result:** complete | partial", "**Result:** complete"
@@ -897,7 +897,7 @@ def test_an_authorized_fix_without_an_issue_cannot_leave_partial_work(
 
 def test_a_field_report_that_leaves_a_standing_question_out_is_refused(worktree, gh, capsys):
     run(worktree, "intake", "--issue", "5")
-    question = work_tickets.standing_questions().fields[4].heading
+    question = work_tickets.standing_fields()[4]["heading"]
     left_out = re.sub(rf"### {re.escape(question)}\n\nNone\.\n\n", "", COMPLETE_REPORT)
     assert left_out != COMPLETE_REPORT
     report = worktree / "report.md"
@@ -1659,7 +1659,7 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(  # the public check, a child process, passes
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
     local_config.parent.mkdir(parents=True)
     local_config.write_text('integrator_session = "ahp-session:/integrator"\n', encoding="utf-8")
@@ -1697,7 +1697,7 @@ def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_de
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
     later = "0123456789abcdef0123456789abcdef01234567"
     assert run(worktree, "verified", f"refs/heads/{BRANCH}", later) == 0
@@ -1744,7 +1744,7 @@ def test_deliver_uses_only_an_open_pull_request(
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
 
     assert run(worktree, "deliver") == 0
@@ -1767,7 +1767,7 @@ def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "source.example/owner/source")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
 
     assert run(worktree, "deliver") == 0
@@ -1796,7 +1796,7 @@ def test_deliver_publishes_an_authorized_fix_without_a_work_issue(
     monkeypatch.setattr(work_tickets, "push", lambda root, branch: pushed.append(branch))
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
 
     assert run(worktree, "deliver") == 0
@@ -1831,7 +1831,7 @@ def test_deliver_refuses_report_without_evidence(worktree, gh, monkeypatch, caps
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
 
     assert run(worktree, "deliver") == 1
@@ -1852,9 +1852,9 @@ def test_deliver_refuses_a_report_with_an_invalid_result(worktree, gh, monkeypat
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: (
+        fake_programs.templates_or(lambda arguments, **kwargs: (
             pushes.append(arguments) or subprocess.CompletedProcess(arguments, 0, "", "")
-        ),
+        )),
     )
 
     assert run(worktree, "deliver") == 1
@@ -6981,10 +6981,10 @@ def test_push_with_the_public_check_off_says_so_and_where_to_turn_it_on(
     (main_checkout / "se.toml").write_text(IDENTITY + "public_check = false\n", encoding="utf-8")
     checked = []
     real_run = subprocess.run
-    monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
+    monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.templates_or(lambda arguments, **kwargs: (
         checked.append(arguments) if str(work_tickets.PUBLIC_CHECK) in arguments
         else real_run(arguments, **kwargs)
-    ))
+    )))
     assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 0
     assert checked == [] and calls == [["-u", "origin", "topic"]]
     off = [line for line in capsys.readouterr().out.splitlines() if "Public check off" in line]
@@ -7740,7 +7740,7 @@ def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_accep
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(
         work_tickets.process_door, "run",
-        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""),
+        fake_programs.passing,
     )
 
     assert run(worktree, "deliver") == 0
@@ -7923,7 +7923,7 @@ def test_integrate_leaves_an_issue_with_open_points_of_the_landed_head_open(
 def test_the_check_refuses_a_report_that_leaves_a_tooling_question_empty_naming_it(name, answer):
     """The owner, 26 Nov: every role answers in every field report what took the longest, what tool it
     wished was present, and the tooling starfish; a report that leaves one empty is refused, naming it."""
-    heading = next(item.heading for item in work_tickets.standing_questions().fields if item.name == name)
+    heading = next(item["heading"] for item in work_tickets.standing_fields() if item["name"] == name)
     report = COMPLETE_REPORT.replace(f"### {heading}\n\nThe tests.\n", f"### {heading}\n\n{answer}\n")
     assert report != COMPLETE_REPORT
     assert work_tickets.field_report_problems(COMPLETE_REPORT, None) == []
@@ -8361,7 +8361,7 @@ def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
     draft_complete_field_report(worktree)
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets.process_door, "run",
-                        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""))
+                        fake_programs.passing)
     answered = gh.__call__
 
     def checks(root: Path, arguments: list[str]) -> str:
@@ -8390,7 +8390,7 @@ def test_deliver_warns_without_blocking_where_github_cannot_be_read(
     draft_complete_field_report(worktree)
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets.process_door, "run",
-                        lambda arguments, **kwargs: subprocess.CompletedProcess(arguments, 0, "", ""))
+                        fake_programs.passing)
     answered = gh.__call__
 
     def outage(root: Path, arguments: list[str]) -> str:
@@ -9952,9 +9952,9 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
     monkeypatch.setattr(work_tickets, "_TEMPLATE_AT", {})
     monkeypatch.setattr(templates, "own_at", lambda name, commit: old if commit == "abc1234" else None)
     report = COMPLETE_REPORT
-    for item in work_tickets.standing_questions().fields:
-        if item.name in NEW_QUESTIONS:
-            report = re.sub(rf"### {re.escape(item.heading)}\n\n.*?\n(?=\n###|\n<!--|\Z)", "",
+    for item in work_tickets.standing_fields():
+        if item["name"] in NEW_QUESTIONS:
+            report = re.sub(rf"### {re.escape(item['heading'])}\n\n.*?\n(?=\n###|\n<!--|\Z)", "",
                             report, flags=re.DOTALL)
     assert "### What took the longest" not in report and "**Tested against `main`:** `abc1234`" in report
     assert work_tickets.frozen_at(report) == "abc1234"

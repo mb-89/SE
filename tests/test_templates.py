@@ -19,7 +19,7 @@ import build_docs
 import deck
 import fake_git
 import git_door
-import code_templates
+import template_door
 import templates
 import template_cases
 import outside_text
@@ -345,9 +345,9 @@ def judged_block(marker: str, block: dict) -> str:
 
 def code_example(name: str) -> str:
     """The file a code template claims, as its scaffold writes it."""
-    made = code_templates.scaffold(templates.own(name), Path("x") / "thing", "Do it.", "thing")
+    made = template_door.scaffolded(name, "x/thing", "Do it.", name="thing", **template_door.OWN)
     return next(text for path, text in sorted(made.items())
-                if len(made) == 1 or path.name in ("go.mod", "__init__.py"))
+                if len(made) == 1 or Path(path).name in ("go.mod", "__init__.py"))
 
 
 @pytest.mark.parametrize("name", EVERY)
@@ -529,12 +529,12 @@ def test_the_field_report_check_refuses_a_standing_question_left_empty(answer):
     """retro #1810 finding 18: a field report whose standing-question answers are empty gives the
     retro nothing to take; the check refuses each such answer, "None" answering one that does
     not apply."""
-    block = retro.questions()
-    lines = [line for item in block.fields for line in (
-        f"### {item.heading}", "", answer if item is block.fields[0] else
-        ("None." if item.none_ok else "The suite."), "")]
+    fields = retro.work_tickets.standing_fields()
+    lines = [line for item in fields for line in (
+        f"### {item['heading']}", "", answer if item is fields[0] else
+        ("None." if item["none_ok"] else "The suite."), "")]
     problems = retro.work_tickets.question_problems(lines)
-    assert len(problems) == 1 and block.fields[0].heading in problems[0], problems
+    assert len(problems) == 1 and fields[0]["heading"] in problems[0], problems
     lines[2] = "None."
     assert retro.work_tickets.question_problems(lines) == []
 
@@ -2042,7 +2042,7 @@ def overhaul_report() -> str:
         f"## {item.heading}\n\n" + "".join(
             f"### {question.heading}\n\n{'None.' if question.none_ok else 'The tests.'}\n\n"
             for question in item.nested.fields)
-        for item in (overhaul.overhaul_template().field(name) for name in overhaul.QUESTION_FIELDS))
+        for item in (templates.own(overhaul.TEMPLATE_NAME).field(name) for name in overhaul.QUESTION_FIELDS))
     text = marked_block(overhaul.BLOCK_MARKER, overhaul_block()).replace(
         "The facts.\n\n", "The facts.\n\n" + sections, 1)
     return overhaul.report(text, overhaul.judged(text, 50), 50)

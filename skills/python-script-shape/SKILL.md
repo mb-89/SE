@@ -9,8 +9,8 @@ help and does some logging, and a library carries what is the same so the script
 own part.
 
 - **Scaffold, never write from nothing.** A new script in a repository starts as
-  `uv run python <se>/scripts/templates.py scaffold python-script --path <file> --says "<what it
-  does>"`; a module
+  `echo '{"template": "python-script", "path": "<file>", "says": "<what it
+  does>"}' | se template scaffold --root .`; a module
   other scripts import, as `python-module`. The scaffold writes the template marker, the
   template and version the file derives from, so SE's gate refuses any other way of creating one
   and names the scaffold call. Scratch work outside the repository is not claimed.

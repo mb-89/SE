@@ -14,7 +14,7 @@ import pytest
 import issue_kinds
 import retro_deck
 from fake_processes import Answer
-import templates
+import template_door
 from test_docs import obs_in_process
 
 STEPS = [("2. Table of what happened", "| chapter | steps |\n|---|---|\n| 1 | #11 |"),
@@ -113,9 +113,8 @@ def test_every_decision_page_has_the_same_sections_and_the_pugh_block(tmp_path):
 
 def test_the_deck_is_a_document_of_the_retro_deck_template_steps_first_decisions_last():
     text = deck_text()
-    template = retro_deck.template()
-    assert templates.select(templates.load(templates.ROOT, tree=True), "deck.build", text).template.name == "retro-deck"
-    fields = templates.parse(template, text).fields
+    assert template_door.check(text, action="deck.build")["template"] == "retro-deck"
+    fields = template_door.parse(retro_deck.TEMPLATE_NAME, text)
     assert (fields["title"], fields.get("subtitle") or "") == ("example: Retro #30", "")
     assert text.index("\n## Steps\n") < text.index("\n### 2. Table of what happened\n") < text.index(
         "\n#### Answers to the standing questions\n") < text.index("\n## Decisions\n") < text.index(
@@ -141,9 +140,9 @@ def test_a_refusal_of_the_go_engine_names_the_template_and_the_engines_reason(fa
 
 
 def test_the_chapters_read_back_as_the_parts_were_given():
-    fields = templates.parse(retro_deck.template(), deck_text()).fields
+    fields = template_door.parse(retro_deck.TEMPLATE_NAME, deck_text())
     assert retro_deck.chapters(fields["steps"]) == [(heading, body) for heading, body in STEPS]
-    assert retro_deck.chapters(fields["decisions"]) == [*DECISIONS, retro_deck.ANYTHING_ELSE]
+    assert retro_deck.chapters(fields["decisions"]) == [*DECISIONS, retro_deck.anything_else()]
 
 
 def test_a_run_without_a_step_or_with_an_empty_heading_is_refused():
@@ -179,7 +178,7 @@ def test_the_vault_has_the_title_page_every_step_and_each_decision_last_asking_a
 
 def test_a_run_without_findings_has_no_decision_chapter(tmp_path):
     text = retro_deck.text(OVERHAUL, "Overhaul #31", "", STEPS, [])
-    assert templates.parse(retro_deck.template(), text).fields["decisions"] == retro_deck.NONE
+    assert template_door.parse(retro_deck.TEMPLATE_NAME, text)["decisions"] == retro_deck.NONE
     assert retro_deck.vault(OVERHAUL, text, tmp_path) == []
     assert not list(tmp_path.glob("decision-*.md"))
 

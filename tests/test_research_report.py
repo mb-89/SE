@@ -35,7 +35,7 @@ def test_the_report_is_filled_by_the_go_engine_and_laid_out_one_chapter_a_sectio
     fields = example()
     document = research_report.document(fields)
     assert "## Recommendation\n\n### Current situation" in document
-    assert [call.words[1:3] for call in fake_processes.calls] == [["template", "fill"]]
+    assert [call.words[1:3] for call in fake_processes.calls] == [["template", "check"], ["template", "fill"]]
     research_report.vault(fields, tmp_path / "vault", home="~")
     manifest = (tmp_path / "vault" / "manifest.md").read_text(encoding="utf-8")
     assert f'document type: "{research_report.DOCUMENT_TYPE}"' in manifest
@@ -53,7 +53,8 @@ def test_the_report_is_filled_by_the_go_engine_and_laid_out_one_chapter_a_sectio
 def test_a_recommendation_that_is_no_decision_note_is_refused_naming_its_sections(fake_processes):
     with pytest.raises(research_report.ReportError, match="no note of the decision template.*Current situation"):
         research_report.document({**example(), "recommendation": "Use typed messages."})
-    assert fake_processes.calls == []  # refused before the engine is asked
+    # refused at the decision note's check, before the report is filled
+    assert [call.words[1:3] for call in fake_processes.calls] == [["template", "check"]]
 
 
 def test_the_command_refuses_fields_it_lacks_and_builds_through_the_deck(monkeypatch, tmp_path, capsys,

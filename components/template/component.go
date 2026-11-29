@@ -43,6 +43,7 @@ type CheckRequest struct {
 	Body     string   `json:"body"`
 	Title    *string  `json:"title,omitempty"`
 	Labels   []string `json:"labels,omitempty"`
+	Nested   []string `json:"nested,omitempty"`
 }
 
 // AcceptRequest is what the verb accept asks: the value a target was handed, and the template it
@@ -123,6 +124,8 @@ type state struct {
 	root       string
 	repository string
 	se         string
+	tree       bool   // the checkout's own templates from its working tree, not origin's branch
+	at         string // the checkout's own templates as they stood at this commit
 }
 
 var s = state{root: ".", repository: SERepository}
@@ -218,6 +221,9 @@ func checkVerb(_ context.Context, req CheckRequest) (Checked, error) {
 		return Checked{}, fail("templates check: give a template or an action, not both")
 	case req.Template != "":
 		if t, err = named(templates, req.Template); err != nil {
+			return Checked{}, err
+		}
+		if t, err = nestedOf(t, req.Nested); err != nil {
 			return Checked{}, err
 		}
 		if found, err = CheckText(t, Parse(t, req.Body, req.Title), nil); err != nil {
