@@ -86,8 +86,8 @@ RECORDINGS = {
 NEEDS_OBS = {"decision-deck"}
 # A recording obs builds runs obs-document, an outside program in obs's own environment (`uv run
 # --project <obs>`, scripts/build_docs.py), so its test starts processes.
-OBS_RUNS = pytest.mark.spawns("obs: the deck is obs-document's output, which runs in obs's own environment "
-                              "(scripts/build_docs.py), an outside program SE's process cannot import")
+OBS_RUNS = pytest.mark.spawns("contract: obs, obs-document builds each recorded deck as its recording holds it, "
+                              "in obs's own environment (scripts/build_docs.py)")
 
 
 @pytest.mark.parametrize("name", [name for name in RECORDINGS if name not in NEEDS_OBS])

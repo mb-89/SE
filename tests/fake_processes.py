@@ -481,8 +481,14 @@ def public_check(hits: list[str] | None = None, code: int | None = None) -> Hand
 
 
 def is_queue_status(invocation: Invocation) -> bool:
-    """A call of the Go ticket queue's status, `se queue status` (components/queue)."""
-    return is_se(invocation) and invocation.words[1:3] == ["queue", "status"]
+    """A call of the Go ticket queue's report, `se queue status` or `se queue close` (components/queue),
+    which answers the same report with whether it removed the worktree."""
+    return is_se(invocation) and invocation.words[1:2] == ["queue"] and invocation.words[2:3] in (["status"], ["close"])
+
+
+def is_queue_init(invocation: Invocation) -> bool:
+    """A call of the Go ticket queue's `se queue init` (components/queue), as intake asks it."""
+    return is_se(invocation) and invocation.words[1:3] == ["queue", "init"]
 
 
 #: The report `se queue status --json` prints for a complete queue in a worktree that may be removed.
@@ -498,21 +504,68 @@ UNINITIALIZED = {**ELIGIBLE, "initialized": False, "complete": False, "cleanup_e
                  "errors": [f"Missing or invalid queue directory: {name}" for name in ("done", "held", "notes", "todo")]}
 
 
+def removed_worktree(worktree: Path) -> str:
+    """Remove the linked worktree `worktree` as `se queue close --remove` does, its private queue and
+    then git's own removal from its primary checkout, through the test's git door; "" once removed,
+    else git's reason."""
+    import git_door
+
+    listing = git_door.run("worktree", "list", "--porcelain", root=worktree).stdout
+    primary = next((Path(line.removeprefix("worktree ")) for line in listing.splitlines()
+                    if line.startswith("worktree ")), None)
+    if primary is None:
+        return "Normal Git worktree removal failed"
+    import shutil
+
+    shutil.rmtree(worktree / ".se", ignore_errors=True)
+    done = git_door.run("worktree", "remove", str(worktree), root=primary)
+    return "" if done.returncode == 0 else (done.stderr.strip() or "Normal Git worktree removal failed")
+
+
 def queue_status(report: dict | None = None) -> Handler:
-    """A handler answering `se queue status --json` with `report`, for a test of what a Python caller
-    does with the queue's report; what the queue reports is its Go tests' (components/queue), so no
-    Python twin computes it.
+    """A handler answering `se queue status --json` and `se queue close --json` with `report`, for a
+    test of what a Python caller does with the queue's report; what the queue reports is its Go
+    tests' (components/queue), so no Python twin computes it.
     Without `report`, it answers ELIGIBLE where the worktree holds a queue folder and UNINITIALIZED
-    where it holds none: the two reports a landing's close-out stands on."""
+    where it holds none: the two reports a landing's close-out stands on. A close with --remove of an
+    eligible worktree removes it (`removed_worktree`)."""
     def answer(invocation: Invocation) -> Answer:
         assert "--json" in invocation.words, invocation.text()
         words = invocation.words
+        worktree = Path(words[words.index("--worktree") + 1])
         given = report
         if given is None:
-            queued = (Path(words[words.index("--worktree") + 1]) / ".se" / "work").is_dir()
-            given = ELIGIBLE if queued else UNINITIALIZED
-        return Answer(0 if given["initialized"] and not given["errors"] else 1, json.dumps(given))
+            given = ELIGIBLE if (worktree / ".se" / "work").is_dir() else UNINITIALIZED
+        if words[2] == "status":
+            return Answer(0 if given["initialized"] and not given["errors"] else 1, json.dumps(given))
+        closing = {**given, "removed": False}
+        if closing["cleanup_eligible"] and "--remove" in words:
+            why = removed_worktree(worktree)
+            if why:
+                closing.update(cleanup_eligible=False, cleanup_reasons=[why])
+            else:
+                closing["removed"] = True
+        return Answer(0 if closing["cleanup_eligible"] else 1, json.dumps(closing, indent=2, sort_keys=True))
     return answer
+
+
+def queue_init(invocation: Invocation) -> Answer:
+    """`se queue init`, answered by making the queue's folders, and with --discovery the discovery
+    evidence's index and its record, for a Python caller that writes beside them (intake); what init
+    writes is its Go tests' (components/queue)."""
+    words = invocation.words
+    root = Path(words[words.index("--worktree") + 1])
+    work = root / ".se" / "work"
+    for name in ("todo", "held", "done", "notes"):
+        (work / name).mkdir(parents=True, exist_ok=True)
+    if "--discovery" in words:
+        probe = words[words.index("--probe-root") + 1] if "--probe-root" in words else ".se/work/probe"
+        (root / probe).mkdir(parents=True, exist_ok=True)
+        index = root / probe / "evidence.md"
+        if not index.exists():
+            index.write_text("# Discovery evidence\n\n| Command | Output |\n|---|---|\n", encoding="utf-8", newline="\n")
+        (work / "discovery.json").write_text(json.dumps({"root": probe}, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return Answer(0, f"Initialized ticket queue in {work}\n")
 
 
 @dataclass
@@ -543,6 +596,8 @@ class FakeProcesses:
             return se_review
         if is_queue_status(invocation):
             return queue_status()
+        if is_queue_init(invocation):
+            return queue_init
         if is_public_check(invocation):
             return public_check()
         if is_se(invocation) and invocation.words[1:3] == ["public-check", "text"]:

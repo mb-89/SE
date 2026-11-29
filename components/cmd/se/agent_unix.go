@@ -15,7 +15,7 @@ import (
 // se's. It answers only where it cannot.
 func start(path string, args []string, stderr io.Writer) int {
 	err := syscall.Exec(path, append([]string{path}, args...), os.Environ())
-	fmt.Fprintf(stderr, "se agent: cannot start %s: %v\n", path, err)
+	fmt.Fprintf(stderr, "se: cannot start %s: %v\n", path, err)
 	return 1
 }
 

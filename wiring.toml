@@ -80,11 +80,11 @@ config = { base = "main" }
 component = "template"
 
 # The worker's ticket queue in Go (components/queue): its status, which kern's MCP door serves as the
-# tool `queue`, and the door on direct writes to the files a command manages, at `level` warn until
-# no caller writes past the commands, then error (docs/scripts-become-components.md "The rule").
+# tool `queue`, its ticket commands, and the door on direct writes to the files a command manages, at
+# `level` error since no caller writes past the commands (docs/scripts-become-components.md "The rule").
 [instances.queue]
 component = "queue"
-config = { level = "warn" }
+config = { level = "error" }
 
 [wires]
 "clock.second" = "clock/second"
@@ -119,7 +119,7 @@ config = { level = "warn" }
 "github.template-accept" = "template.accept"
 
 # The Stop hooks (docs/fleet.md "Stop hook"): the delivery component's stop-check answers them inside the
-# hook, in its own warm process; scripts/se_hook.sh falls back to running it directly.
+# hook, in its own warm process; the session hook (components/hook) falls back to running it directly.
 [hooks]
 Stop = "work_tickets.py stop-check"
 SubagentStop = "work_tickets.py stop-check"

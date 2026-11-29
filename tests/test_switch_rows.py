@@ -54,9 +54,10 @@ def test_release_by_workflow_is_off_without_se_toml(tmp_path):
     assert switch.default == "off" and se_switches.state(switch, "workflow") == "on"
 
 
-def test_the_mcp_plugin_project_follows_the_shell_launcher():
-    text = (ROOT / "scripts" / "se_mcp.sh").read_text(encoding="utf-8")
-    assert re.search(r'"\$\{SE_MCP_PLUGIN_PROJECT:-\}" != off\b', text)
+def test_the_mcp_plugin_project_follows_the_launch():
+    text = (ROOT / "components" / "cmd" / "se" / "mcp_launch.go").read_text(encoding="utf-8")
+    assert 'pluginProjectEnv = "SE_MCP_PLUGIN_PROJECT"' in text
+    assert re.search(r'l\.Env\[pluginProjectEnv\] != "off"', text)
     switch = row("SE_MCP_PLUGIN_PROJECT")
     assert switch.default == "on" and not switch.fold
     assert se_switches.state(switch, "off") == "off"

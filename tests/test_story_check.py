@@ -51,8 +51,8 @@ def _run(manifest: Path) -> list[str]:
                          for name in slides(manifest.read_text(encoding="utf-8"))}))
 
 
-@pytest.mark.spawns("tool: build_docs.py builds each vault with the real obs, obs-document in obs's own Python "
-                    "environment, whose warnings are the point; it runs only as a process")
+@pytest.mark.spawns("contract: obs, obs-document builds the story template's vault and its worked example "
+                    "through build_docs.py without a warning")
 def test_both_vaults_build_with_build_docs_without_a_warning(tmp_path, obs, capsys):
     for manifest in (TEMPLATE, EXAMPLE):
         destination = tmp_path / f"{manifest.parent.name}.html"

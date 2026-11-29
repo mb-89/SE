@@ -34,7 +34,7 @@ authored_content = [
 ]
 
 # SE builds its own binary, kern's core plus SE's Go components (components/README.md). This names
-# where that binary's release.toml lives; bootstrap.sh fetches, builds and starts it instead of the
+# where that binary's release.toml lives; se_bootstrap.py fetches, builds and starts it instead of the
 # bare kern (SE's docs/go-core.md "How the binary arrives"). An application with no Go components
 # sets no [binary] and keeps running the bare kern.
 [binary]
@@ -264,5 +264,5 @@ subset_tests = "warn"
 "tests/fake_git.py" = "git's one fake, every git command SE runs answered in memory, held to real git by tests/test_git_door.py"
 "tests/test_git_door.py" = "the git door's contract suite: each command the fake answers, held to real git"
 "tests/test_agent_definitions.py" = "the checks of every role's agent definition and its links; split by role if it grows"
-"tests/test_bootstrap.py" = "the tests of scripts/bootstrap.sh's start in an empty home, one job; split by step if it grows"
+"tests/test_bootstrap.py" = "the tests of the session's start, bootstrap.sh's entry and se_bootstrap.py's steps, one job; split by step if it grows"
 "tests/test_releases.py" = "the tests of the landing's release kind and of work_tickets.py release; they split with work_tickets.py"

@@ -40,6 +40,8 @@ func main() {
 	cli.Add(bootVerb)
 	cli.Add(updateVerb)
 	cli.Add(stoppedHooksVerb)
+	cli.Add(mcpLaunchVerb)
+	cli.Add(sessionHookVerb)
 	cli.Add(template.Verb)
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)

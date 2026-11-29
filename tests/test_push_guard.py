@@ -15,6 +15,8 @@ from pathlib import Path
 import sys
 
 import pytest
+
+import child_environment
 import fake_git
 import fake_processes as fake_processes_module
 import git_door

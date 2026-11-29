@@ -5,8 +5,8 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
-`se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
-`queue_status`, a command line whose answer is its stdout and exit code). The binary is the session's: the one its
+`se retro-due count` (scripts/retro.py `countdowns`), `se queue <command>` (scripts/work_tickets.py
+`queue_status` and `queue_command`, a command line whose answer is its stdout, stderr and exit code). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
@@ -102,11 +102,10 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
-         ) -> tuple[int, str]:
-    """The exit code and stdout of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary
-    chosen for the checkout `root`; GoDoorError with the component's reason where it exits with a code
-    `answered` does not name, or no binary answers."""
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
+    """The run of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary chosen for the
+    checkout `root`, built from SE's own `components/` where that binary is older than the call;
+    GoDoorError where no binary answers."""
     data = "" if request is None else json.dumps(request)
     older, done = True, None
     for placed in binaries(root):  # the next placed binary where one is older than the call
@@ -122,12 +121,19 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
     if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")
-    asked = " ".join(words[:2])
     if done is None:
-        raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "
+        raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
+    return done
+
+
+def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
+         ) -> tuple[int, str]:
+    """The exit code and stdout of `se <words>` (`completed`); GoDoorError with the component's reason
+    where it exits with a code `answered` does not name, or no binary answers."""
+    done = completed(words, request, root=root)
     if done.returncode not in answered:
-        raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
+        raise GoDoorError((done.stderr or done.stdout or f"se {' '.join(words[:2])} failed").strip())
     return done.returncode, done.stdout
 
 

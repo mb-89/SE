@@ -72,11 +72,14 @@
     starts through `scripts/shell_door.py`, to which the process door hands a shell command; a
     test's code reaches its fake (`fake_shell` fixture). Only the shell door's contract,
     `tests/test_shell_door.py`, and a shell script's one entry-point test start a real one.
+  - A real tool (obs, a browser, Go's toolchain, pytest-xdist) is a door too: it runs only in its
+    contract test, and a browser Playwright launches counts as a start (`contract: browser`).
+  - A test that hands a child a changed environment builds it with `tests/child_environment.py`,
+    the one builder, from the test's own; `tests/conftest.py` refuses an environment built by hand
+    (one without the git door's variable), naming it.
   - The spawn guard, `scripts/spawn_guard.py`, refuses a start outside a door's contract
     (`@pytest.mark.spawns("contract: <door>")`) or a script's one entry-point test (`entry:
-    <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `warn` while
-    the tests that still start processes are converted, and the landing that converts the last
-    sets `error`.
+    <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `error`.
 - Checkout: a suite never mutates its checkout
   ([tst-006](src/skills/work-model/references/rules.md#tst-006-a-suite-never-mutates-its-checkout));
   a test writes into its own temporary folder, and `work_tickets.py suite` refuses a run that
@@ -102,8 +105,14 @@
     tests, kern and the components; a test that needs git uses the door's fake (`fake_git_door`
     fixture, `tests/fake_git.py`), which `tests/test_git_door.py` holds to real git. Its allow
     list of other git subprocesses is empty.
-  - A shell script runs git through the door as a command, `git_door.py <git arguments>`: the
-    hooks, `scripts/setup.sh`, `setup.ps1` and the `check` job's gate. The check reads no shell.
+  - A shell script runs git through the door as a command, `git_door.py <git arguments>`, such as
+    the hooks. The check reads no shell.
+  - A shell script and a workflow step stay as lean as they can: `scripts/setup.sh` and
+    `setup.ps1` hand every argument to `scripts/se_setup.py`, and each step of the `check` job is
+    one line of `scripts/ci_steps.py`, both tested in-process.
+  - Each shell script keeps its one entry-point test (`@pytest.mark.spawns("entry: <script>")`).
+    RUNME's logic stays shell, as it runs before Python is there
+    ([docs/running.md "Workflows"](docs/running.md#workflows)).
   - A test whose scripts or kern binaries run as child processes takes `shared_fake_git`: the
     fake behind a state file that `SE_GIT_DOOR=fake:<file>` names to both doors
     (`scripts/git_door.py`, kern's Go door `kern/git` in kern's repository).
@@ -296,6 +305,7 @@ pass it; they refuse:
   `.githooks`: pre-commit checks the staged content and then runs the project's own
   [commit checks](docs/settings.md#commit-checks) on the staged tree, commit-msg the message and
   identity, pre-push every pushed commit the destination remote does not hold yet.
+  - Each hands its steps to `scripts/se_setup.py`, whose docstring owns them.
   - They also set the merge driver of generated files, and post-merge regenerates them after a
     merge (the guidance note generated-files-are-marked, "The merge").
   - A project SE works on runs `scripts/setup.ps1 -Repo <path>` (or `scripts/setup.sh <path>`)
@@ -305,7 +315,7 @@ pass it; they refuse:
     pushed and by CI's gate, so a push gates only its own.
   - They also set the clone's commit identity as `work_tickets.py sync` does
     (`work_tickets.py identity`), so its first commit already carries it.
-  - A session's start (`scripts/bootstrap.sh --hook`) sets `core.hooksPath` the same way where it
+  - A session's start (`scripts/bootstrap.sh --hook`, whose steps `scripts/se_bootstrap.py` runs) sets `core.hooksPath` the same way where it
     is unset, so a fresh clone's first commit already runs the check; a set one stays
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the
