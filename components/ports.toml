@@ -74,5 +74,11 @@ original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
 
 [ports.delivery]
-original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets.py:integrated_at",
-            "scripts/work_tickets.py:late_push_mode", "scripts/work_tickets.py:wait_for_checks"]
+# Standing while Python's sync, push, deliver and integrate still call them (the field report of
+# delivery-to-go names why each waits): set_commit_identity, acceptance, guard_pushed_tree,
+# guard_integration_push, status_on_pushed and late_push.py's record.
+original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets.py:acceptance",
+            "scripts/work_tickets.py:guard_pushed_tree", "scripts/work_tickets.py:guard_integration_push",
+            "scripts/work_tickets.py:status_on_pushed", "scripts/late_push.py",
+            "scripts/work_tickets.py:integrated_at", "scripts/work_tickets.py:late_push_mode",
+            "scripts/work_tickets.py:wait_for_checks"]
