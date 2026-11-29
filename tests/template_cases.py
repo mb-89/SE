@@ -225,7 +225,7 @@ DANGLING = (
     "Run ``review.py nope`` and `` `review.py` ``.\n",
     "A span over two lines: `review.py\nnope`.\n",
     "An unclosed `review.py nope\n\nAnd ``review.py nope` too.\n",
-    "```sh\nuv run python <se>/scripts/review.py nope\nreview.py brief\n```\n",
+    "```sh\nuv run --no-project python <se>/scripts/review.py nope\nreview.py brief\n```\n",
     "~~~\nse_plugin.py nope\n```\nreview.py nope\n~~~\nreview.py `nope`\n",
     "````\nreview.py nope\n```\nreview.py gone\n````\n",
     "Run `review.py nope`.\n\n## Requirements\n\n1. Add the new `review.py nope`.\n",
@@ -271,6 +271,7 @@ def _report(header: dict[str, str | None] | None = None, sections: dict[str, str
         "Decisions": "| Decision | Alternatives | Rationale | Confidence |\n|---|---|---|---|\n"
                      "| Keep it | none | simple | high |",
         "Spec gaps": "None.",
+        "Learnings": "None",
         "Tickets for other repositories": "None",
         "Retro": _questions(),
     }

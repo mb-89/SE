@@ -2,7 +2,7 @@
 # se:template se/python-script 1.0.0
 """SE's own surface and its release proof: what sessions and tools call at the se that runs, diffed.
 
-Sessions and tools run SE's scripts as `uv run python <se>/scripts/<name>.py <command> [--option]`
+Sessions and tools run SE's scripts as `uv run --no-project python <se>/scripts/<name>.py <command> [--option]`
 on every project at the se that runs (docs/modules.md "Modules"), so each script's subcommands and
 options are SE's public surface.
 

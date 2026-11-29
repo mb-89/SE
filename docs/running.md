@@ -124,12 +124,12 @@ One invocation on every platform; a project copies it as it is into its `AGENTS.
 the path where se lives in the project (`.` in se itself):
 
 ```sh
-uv run python <se>/scripts/se_modules.py sync [<name>...]
-uv run python <se>/scripts/se_modules.py status [<name>...]
-uv run python <se>/scripts/se_modules.py breaking [--all]
-uv run python <se>/scripts/se_modules.py update <name> [--to <ref>]
-uv run python <se>/scripts/se_modules.py update --all
-uv run python <se>/scripts/se_modules.py path <name>
+uv run --no-project python <se>/scripts/se_modules.py sync [<name>...]
+uv run --no-project python <se>/scripts/se_modules.py status [<name>...]
+uv run --no-project python <se>/scripts/se_modules.py breaking [--all]
+uv run --no-project python <se>/scripts/se_modules.py update <name> [--to <ref>]
+uv run --no-project python <se>/scripts/se_modules.py update --all
+uv run --no-project python <se>/scripts/se_modules.py path <name>
 ```
 
 | Command | What it does |
@@ -160,7 +160,7 @@ SE's home, which differs on each remote
 project to SE's version.
 
 ```sh
-uv run python <se>/scripts/se_workflows.py write <path>...
+uv run --no-project python <se>/scripts/se_workflows.py write <path>...
 ```
 
 - What SE ships: `.github/workflows/` `branch-cleanup.yml`, `kern-battery.yml`, `kern-release.yml`,

@@ -73,3 +73,53 @@ Pull requests built on an old `main` cause most integration trouble.
   unless set ([docs/settings.md "Workers"](../../../docs/settings.md#workers)); a local device also counts its CPU
   cores and memory. File clashes and the serial merge queue apply everywhere.
 - Accepted work follows [Visible sessions](sessions.md#visible-sessions)' immediate cleanup rule.
+
+## Expectations between modules
+
+A module that reads a name another module provides states what it expects of it
+in kern's expectation files: the expectations pool by name, and the modules loaded together claim
+and meet them. The reader does not own the provider, so its
+need is an input to the provider's design, never an order: the person's decision of 22 Nov,
+after Pact's pending pacts.
+
+- **Planned:** SE's design package names, for each module, the names it reads and what it expects
+  of them ([decision skill](../../decision/SKILL.md), "Interfaces"). The providing module's work
+  is filed first, and the reader's work issue is blocked by it through GitHub's native link
+  (`file --blocked-by`, `block`).
+- **Gated:** the suite every landing runs reads the expectations against the integration branch,
+  so `integrate` refuses a branch whose own expectation is still pending, naming the claimer that
+  must meet it and the expectation, as it refuses a failing test; once the claimer's own work
+  meets it, the branch lands.
+- **Found mid-work:** a worker that needs behaviour another module does not provide yet stops at
+  its box's edge.
+  - It adds no expectation the provider does not meet yet, and it never changes the provider.
+  - Under "Not delivered" it writes one item opening with `Expectation:`, naming the name, the
+    providing module, what it needs and why, with a drafted ticket for that module: a proposal,
+    never an order.
+  - The integrator escalates it to SE and does not decide it. SE owns the designs and decides:
+    declined, the reader's issue is re-scoped; accepted, SE files the provider's work and blocks
+    the reader's issue by it; a design change goes to the person as a deck.
+- **Counted:** `retro.py collect` counts each `Expectation:` item as a planning miss, since the
+  design should have named the interface before the work started.
+
+## Unblock others first
+
+Issues are atomic, a box runs a batch of them, and what others wait on lands first. The person,
+29 Nov: "first of all, make sure you are not blocking anybody else. That's the first thing you
+should do. And then you can do stuff that doesn't block anybody."
+
+- **Issues are atomic:** a new feature is its own issue; a bug fix still rides as a comment on
+  the next related issue.
+- **Dependencies are GitHub's native links**, each meaning the whole issue: as issues are atomic,
+  no link needs a note, and no body text repeats it. The person: "I feel like issues in GitHub
+  have a way of being, like there is metadata that you can use to see if they are blocked by
+  something else, right?"
+- **Unblock others first:** a box delivers the issue another issue or box waits on before the
+  rest of its batch.
+- **The split of scope:** a worker's scope is its own batch, SE's is the whole system, and SE
+  does not do the work. The person: "Like a worker, the scope of a worker is its own work, not
+  the whole system. The scope of SE is the whole system, but it doesn't do the work."
+  - SE creates every dependency link when it files an issue, or when it changes one that others
+    then depend on.
+  - A worker reads only its issues and never searches for dependents; a dependency it finds
+    during work goes to SE.

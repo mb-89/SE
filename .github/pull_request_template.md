@@ -66,6 +66,16 @@ requirements they share, and why (one function changed together, or a test-only 
 
 <!-- Where the design notes were silent or contradictory, and what was recorded where. -->
 
+## Learnings
+
+<!-- What the run taught and the small fixes it made on the way (rule book wrk-012, wrk-013):
+     each learning added on this branch, a rule or guidance note of at most three sentences,
+     right against wrong, and each small, obvious fix outside the work issue. A learning for
+     another repository goes under "Tickets for other repositories". "None" otherwise. -->
+
+| Kind | What | Where |
+|---|---|---|
+
 ## Tickets for other repositories
 
 <!-- One block per ticket, ready for SE to file as a work issue there:

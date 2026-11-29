@@ -4238,14 +4238,40 @@ def delivered_pull(root: Path, branch: str) -> tuple[int, str] | None:
     return int(recorded["number"]), str(recorded.get("body") or "")
 
 
+def landed_pull(root: Path, branch: str) -> tuple[int, str] | None:
+    """The branch's pull request to the integration branch that landed, with its head: merged
+    itself, or closed by the merged landing pull request of `land/<branch>` whose description
+    names it (FIELD_REPORT_IN, `landing_description`); the newest such, None where none landed
+    or gh is not usable (without gh the answer file stays the judge, `delivered_pull`)."""
+    remote = remote_repo(root) if stop_gh_usable() else None
+    if remote is None:
+        return None
+    def pulls(head: str, fields: str) -> list[dict[str, object]]:
+        return json.loads(run_gh(root, [
+            "pr", "list", "--head", head, "--base", integration_branch(root), "--state", "all",
+            "--json", fields, *repo_arguments(remote)]) or "[]")
+    closed = [pull for pull in pulls(branch, "number,state,headRefOid")
+              if pull.get("state") in ("MERGED", "CLOSED")]
+    landings = [] if all(pull["state"] == "MERGED" for pull in closed) else [
+        str(pull.get("body") or "") for pull in pulls(f"{LANDING_PREFIX}{branch}", "state,body")
+        if pull.get("state") == "MERGED"]
+    for pull in sorted(closed, key=lambda pull: -int(pull["number"])):
+        number = int(pull["number"])
+        if pull["state"] == "MERGED" or any(FIELD_REPORT_IN.format(number=number) in body
+                                            for body in landings):
+            return number, str(pull.get("headRefOid") or "")
+    return None
+
+
 def script_command(root: Path, words: str) -> str:
     """`words` as the command line that runs this script on the checkout `root`."""
-    return f"uv run python {Path(__file__).resolve()} {words} --worktree {root}"
+    return se_script.command_line(Path(__file__).resolve(), words, "--worktree", root)
 
 
 def delivery_problem(root: Path, branch: str) -> str | None:
     """What keeps the branch from being delivered, with the commands that deliver it; None where an
-    open pull request carries a field report that passes field-report --check at the branch tip."""
+    open pull request carries a field report that passes field-report --check at the branch tip, or
+    where none is open and one landed at the branch tip (`landed_pull`): a landed box is done."""
     report_file = root / ".se" / "work" / "field-report.md"
     check = script_command(root, f"field-report --check {report_file}")
     deliver_line = (
@@ -4256,6 +4282,14 @@ def delivery_problem(root: Path, branch: str) -> str | None:
     )
     pull = delivered_pull(root, branch)
     if pull is None:
+        landed = landed_pull(root, branch)
+        tip = branch_tip(root) if landed is not None else None
+        if landed is not None and tip is not None and git_door.same_commit(landed[1], tip):
+            return None
+        if landed is not None:
+            return (f"Pull request #{landed[0]} of branch {branch} landed at {landed[1][:12]}; the "
+                    f"branch is at {(tip or '')[:12]}, and its commits after it are not delivered. "
+                    f"Complete {report_file}, {deliver_line}.")
         return (f"Branch {branch} has no open pull request to {integration_branch(root)}: the work "
                 f"issue is not delivered. Complete {report_file}, {deliver_line}.")
     number, body = pull
@@ -7097,7 +7131,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   "with this finding in range and no outcome marker for it; after the work issue "
                   f"is created, run `retro.py outcome {finding} --issue <number>`.")
         else:
-            print(f"Before filing: run `uv run python {SE_ROOT.as_posix()}/scripts/retro.py due "
+            print(f"Before filing: run `{se_script.command_line(f'{SE_ROOT.as_posix()}/scripts/retro.py', 'due')} "
                   f"--worktree {root.as_posix()}` and its plan; while it names a retro or an "
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
@@ -7126,7 +7160,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
         "command": command, "runs": runs, "finding": checked,
         "due": {kind: {"due": found[kind].due, "reason": found[kind].reason}
                 for kind in retro.RUN_KINDS},
-        "post_report": f"`uv run python {SE_ROOT.as_posix()}/scripts/retro.py file {{run}} "
+        "post_report": f"`{se_script.command_line(f'{SE_ROOT.as_posix()}/scripts/retro.py', 'file')} {{run}} "
                        f"--worktree {root.as_posix()}` (it reads the draft at "
                        f"{retro.draft_path(repo, 0).with_name('retro-{run}.md')}, which "
                        "`retro.py collect {run}` writes)"})
@@ -8379,7 +8413,10 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders)."""
+    holds a moved folder's ignored output (refuse_leftover_folders).
+    The checks, the suite and the suites beside read the expectations against the integration
+    branch (expectation_base), and a pending expectation of the checkout's own refuses the run,
+    naming its claimer and itself (pending_expectations): `integrate` refuses its landing so."""
     refuse_leftover_folders(root)
     stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
@@ -8388,6 +8425,78 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
         feedback.phase(f"suite setup: {' '.join(budget.setup)}")
         run_suite_setup(root, budget.setup)
     commit = clean_commit(root)
+    with expectation_base(root) as pending_file:
+        return suite_against_base(root, budget, tier_of, commit, pending_file, slowest_count,
+                                  read_ci, full, ci_skipped, record_file_seconds, keep_reports)
+
+
+EXPECT_BASE_VARIABLE = "KERN_EXPECT_BASE"  # kern's kerntest.BaseVariable
+PENDING_VARIABLE = "KERN_PENDING"  # kern's kerntest.ReportVariable
+
+
+@contextmanager
+def expectation_base(root: Path):
+    """The suite's expectations read against the integration branch (kern's pending expectations,
+    in kern's own test documentation; the work model's "Expectations between modules"): `KERN_EXPECT_BASE` names
+    `origin/<integration branch>` unless the caller set it, and `KERN_PENDING` a file of the run's
+    own, where each claimer's test and each reader's check append a pending expectation. Yields
+    that file; both variables are restored afterwards."""
+    saved = {name: os.environ.get(name) for name in (EXPECT_BASE_VARIABLE, PENDING_VARIABLE)}
+    with tempfile.TemporaryDirectory(prefix="se-pending-") as directory:
+        pending = Path(directory) / "pending.jsonl"
+        if not saved[EXPECT_BASE_VARIABLE]:
+            os.environ[EXPECT_BASE_VARIABLE] = integration_ref(root)
+        os.environ[PENDING_VARIABLE] = str(pending)
+        try:
+            yield pending
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+
+
+def pending_expectations(root: Path, pending: Path) -> list[str]:
+    """One refusal per pending expectation of this checkout's own readers in `pending` (kern's
+    `kerntest.Report` lines, each once), naming the claimer that must meet it and the expectation;
+    a reader's file outside the checkout is a test's own and is left out, as kern's `expect
+    pending` leaves it out."""
+    try:
+        lines = pending.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    top, seen, refusals = root.resolve(), set(), []
+    for line in filter(str.strip, lines):
+        report = json.loads(line)
+        path = Path(report.get("file", ""))
+        try:
+            reader = (path if path.is_absolute() else top / path).resolve().relative_to(top).as_posix()
+        except ValueError:
+            continue
+        key = (report.get("claimer"), reader, report.get("n"))
+        if key in seen:
+            continue
+        seen.add(key)
+        refusals.append(
+            f"pending expectation: {report.get('claimer')} must meet {reader}'s expectation "
+            f"{report.get('n')}, name {report.get('name')!r}: {report.get('line')}")
+    return refusals
+
+
+PENDING_REMEDY = (
+    "A reader's expectation its claimer does not meet yet lands only after the claimer's "
+    "own work meets it; the reader never changes the claimer (work model \"Expectations between "
+    "modules\"): report it under Not delivered with a drafted ticket for the claimer's module")
+
+
+def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str | None,
+                       pending_file: Path, slowest_count: int, read_ci: bool, full: bool,
+                       ci_skipped: str, record_file_seconds: Path | None,
+                       keep_reports: Path | None) -> str:
+    """`measured_suite`'s checks, suite and suites beside, run with the expectations read against
+    the integration branch (expectation_base); a pending expectation of the checkout's own refuses
+    the run, its verdict recorded as failed, naming each (pending_expectations)."""
     if checks_failed := run_tree_checks(root, budget.checks):
         record_suite_verdict(root, commit, False, 0.0)
         raise QueueError("The suite did not run: " + "\n".join(checks_failed))
@@ -8420,7 +8529,12 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
                                               for run in beside}} if beside else {}),
                  **({"measured_over": measured_over} if measured_over else {}))
     beside_failed = [run for run in beside if run.refusal()]
-    record_suite_verdict(root, commit, result.returncode == 0 and not beside_failed, seconds)
+    pending = pending_expectations(root, pending_file)
+    record_suite_verdict(root, commit, result.returncode == 0 and not beside_failed
+                         and not pending, seconds)
+    if pending:
+        raise QueueError("The suite refuses a pending expectation:\n" + "\n".join(pending)
+                         + f"\n{PENDING_REMEDY}")
     slowest = slowest_tests(output, parts, slowest_count)
     summary = result.refuse_failed(budget)
     if beside_failed and reference:

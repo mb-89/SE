@@ -341,9 +341,22 @@ person sets the version by hand in a pull request, which the next release tags a
   - At the top level, then send SE's session the escalation `escalate` prints after `Send SE:`
     (the interface template `templates/escalation.md`: the question, the options, the
     recommendation and who decides), as it stands, following
-    [Session messages](../skills/work-model/references/sessions.md#session-messages): steer always,
-    never queue, and verify once.
+    [Session messages](../skills/work-model/references/sessions.md#session-messages): the receiving
+    chat's status picks the mode, and verify once.
   - Do not wait for the answer; continue with the next integration.
+- A need from another module is escalated to SE, never decided by you
+  ([Expectations between modules](../skills/work-model/references/scheduling.md#expectations-between-modules)):
+  - it is a field report's "Not delivered" item opening with `Expectation:`, or a landing
+    `integrate` refuses for a pending expectation, naming its claimer;
+  - send it with `escalate --decides se` and its drafted ticket: SE owns the designs and declines
+    it, files the provider's work or brings a design change to the person.
+- Your side of [wrk-012](../skills/work-model/references/rules.md#wrk-012-fix-small-things-where-you-find-them)
+  and [wrk-013](../skills/work-model/references/rules.md#wrk-013-every-mistake-becomes-a-learning):
+  - a small, obvious fix you find while landing (a doc line, a link, a stale generated file)
+    rides on the landing and is named in its landing report;
+  - before your session ends, each thing that went wrong in your run that teaches something
+    becomes a learning, a rule or guidance note of at most three sentences, delivered as an
+    authorized fix or named in your report to SE.
 - A step only the person may approve (a one-way ref change through `work_tickets.py refs
   request`, a setting, a permission) is prepared and escalated as the work model's
   [Steps only the person approves](../skills/work-model/SKILL.md#steps-only-the-person-approves)

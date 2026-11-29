@@ -222,6 +222,8 @@ pull request carries its field report.
     `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
     which files it and records why it stands alone on it.
   - A retro or an overhaul groups its findings by part before filing.
+  - A new feature is never attached: issues are atomic, and a feature is its own issue
+    ([Unblock others first](references/scheduling.md#unblock-others-first)).
   - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
     each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
     worker instead of a second one.
@@ -256,6 +258,9 @@ then person. Every level decides, and writes what it sends up, as the
   with `work_tickets.py escalate` (label `escalated`, the decision note linked in the comment)
   and, at the top level, one message to SE. The answer comes back as an issue comment
   or a new request, never as a reply anyone waits for.
+- **A need from another module**: a worker that needs behaviour another module does not
+  provide yet stops at its box and reports it; the integrator passes it to SE, which owns the
+  designs ([Expectations between modules](references/scheduling.md#expectations-between-modules)).
 - **Marked for the person**: a level that is sure a person must decide (a one-way decision, a
   removed capability) may mark it "for the person"; it still goes up one rank, and the levels
   above pass it on without deciding it. That is allowed, not preferred.
@@ -343,6 +348,21 @@ boundary.
   No work issue is too big for one pull request: a worker delivers its whole issue in one and
   splits nothing off for size. The person, 29 Nov: "We don't have things that are too big for one
   PR." Pushing the session's branch and opening its pull request are the worker's assigned job.
+- **Quality before speed**: no role hurries or cuts a step to finish sooner. The person, 29 Nov:
+  "I'm more interested in quality than in speed. I'm just saying 5 iterations means that our
+  process doesn't work. It's not about the time. It's about failing repeatedly and not learning
+  from it."
+- **Analyze, fix, then retry**: every role analyzes a failure and fixes its cause before it
+  retries; a second identical failure stops the work until the cause is fixed, as a repeated
+  failure is the process's. The person, 29 Nov: "retrying without fixing the cause, that's
+  insane. [...] we always analyze, fix, and then retry."
+- **What another issue owns**: a worker never makes a change another open issue owns, such as a
+  component pin, a shared file's format or a rename. It names that issue as its blocker, says so
+  to the integrator, and builds on that issue's branch once it lands.
+- **Unblock others first**: issues are atomic, a dependency is GitHub's native link meaning the
+  whole issue, a box delivers what another waits on before the rest of its batch, and SE, whose
+  scope is the whole system, creates every link; a worker reads only its issues
+  ([Unblock others first](references/scheduling.md#unblock-others-first)).
 - **Every turn ends with what the person is needed for.** An agent that talks to the person ends
   each turn with a last line saying what it needs from them: each decision or action with its
   link, or `Nothing from you right now.` An agent that reports to another agent (a worker, a retro
