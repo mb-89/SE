@@ -4198,6 +4198,31 @@ def delivered_pull(root: Path, branch: str) -> tuple[int, str] | None:
     return int(recorded["number"]), str(recorded.get("body") or "")
 
 
+def landed_pull(root: Path, branch: str) -> tuple[int, str] | None:
+    """The branch's pull request to the integration branch that landed, with its head: merged
+    itself, or closed by the merged landing pull request of `land/<branch>` whose description
+    names it (FIELD_REPORT_IN, `landing_description`); the newest such, None where none landed
+    or gh is not usable (without gh the answer file stays the judge, `delivered_pull`)."""
+    remote = remote_repo(root) if stop_gh_usable() else None
+    if remote is None:
+        return None
+    def pulls(head: str, fields: str) -> list[dict[str, object]]:
+        return json.loads(run_gh(root, [
+            "pr", "list", "--head", head, "--base", integration_branch(root), "--state", "all",
+            "--json", fields, *repo_arguments(remote)]) or "[]")
+    closed = [pull for pull in pulls(branch, "number,state,headRefOid")
+              if pull.get("state") in ("MERGED", "CLOSED")]
+    landings = [] if all(pull["state"] == "MERGED" for pull in closed) else [
+        str(pull.get("body") or "") for pull in pulls(f"{LANDING_PREFIX}{branch}", "state,body")
+        if pull.get("state") == "MERGED"]
+    for pull in sorted(closed, key=lambda pull: -int(pull["number"])):
+        number = int(pull["number"])
+        if pull["state"] == "MERGED" or any(FIELD_REPORT_IN.format(number=number) in body
+                                            for body in landings):
+            return number, str(pull.get("headRefOid") or "")
+    return None
+
+
 def script_command(root: Path, words: str) -> str:
     """`words` as the command line that runs this script on the checkout `root`."""
     return se_script.command_line(Path(__file__).resolve(), words, "--worktree", root)
@@ -4205,7 +4230,8 @@ def script_command(root: Path, words: str) -> str:
 
 def delivery_problem(root: Path, branch: str) -> str | None:
     """What keeps the branch from being delivered, with the commands that deliver it; None where an
-    open pull request carries a field report that passes field-report --check at the branch tip."""
+    open pull request carries a field report that passes field-report --check at the branch tip, or
+    where none is open and one landed at the branch tip (`landed_pull`): a landed box is done."""
     report_file = root / ".se" / "work" / "field-report.md"
     check = script_command(root, f"field-report --check {report_file}")
     deliver_line = (
@@ -4216,6 +4242,14 @@ def delivery_problem(root: Path, branch: str) -> str | None:
     )
     pull = delivered_pull(root, branch)
     if pull is None:
+        landed = landed_pull(root, branch)
+        tip = branch_tip(root) if landed is not None else None
+        if landed is not None and tip is not None and git_door.same_commit(landed[1], tip):
+            return None
+        if landed is not None:
+            return (f"Pull request #{landed[0]} of branch {branch} landed at {landed[1][:12]}; the "
+                    f"branch is at {(tip or '')[:12]}, and its commits after it are not delivered. "
+                    f"Complete {report_file}, {deliver_line}.")
         return (f"Branch {branch} has no open pull request to {integration_branch(root)}: the work "
                 f"issue is not delivered. Complete {report_file}, {deliver_line}.")
     number, body = pull
