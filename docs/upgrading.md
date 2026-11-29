@@ -936,7 +936,8 @@ kern names `kern/v4/`.
   `se public-check rewrite` (components/public-check, [AGENTS.md "Public
   safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
   - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
-    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
+    them until the next major removes them; `scripts/public-check-terms.toml` stands as a copy of
+    the binary's list for one release.
   - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
     `components/` where no placed binary carries the verb.
 - **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
