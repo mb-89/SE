@@ -289,6 +289,8 @@ TEMPLATE_HEADING = "## The template {name}"
 GATE_SECONDS = 10.0
 #: The gate's log of the writes it let pass without judging, under the project.
 GATE_LOG = Path(".se") / ".runtime" / "templates-gate.log"
+#: Where GATE_LOG lies for a call that names no project: SE's own checkout.
+LOG_HOME = HERE.parent
 #: The machine's switch of the gate (docs/running.md "Machine-local `~/.se/local.toml`").
 GATE_SWITCH = "SE_TEMPLATES_GATE"
 #: The server part of a guarded tool's name holds this.
@@ -1310,8 +1312,8 @@ class Judged(Exception):
 
 
 def log_line(where: Path | None, error: BaseException | str) -> None:
-    """One line in GATE_LOG of `where` (else of SE's own checkout): the error, never the body."""
-    folder = where or HERE.parent
+    """One line in GATE_LOG of `where` (else of LOG_HOME): the error, never the body."""
+    folder = where or LOG_HOME
     if isinstance(error, BaseException):
         first = (str(error).splitlines() or [""])[0][:200]
         error = f"{type(error).__name__}: {first}"

@@ -563,7 +563,11 @@ def test_a_fresh_snapshot_of_kerns_answers_the_document_and_a_stale_one_reads_it
 
 
 def test_a_crash_after_selection_denies_and_one_before_passes_and_logs(
-        capsys, monkeypatch, project, gh):
+        capsys, monkeypatch, project, gh, tmp_path):
+    """A call that names no project logs in LOG_HOME, SE's own checkout outside a test; here a
+    folder of the test's own, as a suite never writes its checkout (rule book tst-006)."""
+    nowhere = tmp_path / "no-project"
+    monkeypatch.setattr(se_templates, "LOG_HOME", nowhere)
     text = payload("mcp__github__issue_write", project, method="create", title=TITLE,
                    labels=["work"], body=THIN)
 
@@ -583,6 +587,9 @@ def test_a_crash_after_selection_denies_and_one_before_passes_and_logs(
     lines = log.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and "RuntimeError: the disk is gone" in lines[0]
     assert "It is so" not in log.read_text(encoding="utf-8")
+    unnamed, = (nowhere / se_templates.GATE_LOG).read_text(encoding="utf-8").splitlines()
+    assert unnamed.endswith("passed unjudged: JSONDecodeError: Expecting property name enclosed in "
+                            "double quotes: line 1 column 2 (char 1)")
 
 
 def test_a_gate_past_its_bound_passes_and_logs(capsys, monkeypatch, project, gh):
