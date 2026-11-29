@@ -99,8 +99,9 @@ script's commands and options are SE's public surface; `scripts/api_surface.py` 
 
 - `docs/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
   write`); an entry whose help starts with "Deprecated" is marked deprecated there.
-- Deprecate before removing: CI's field-report step diffs it against the pull request's base and
-  refuses a removed entry the base did not mark deprecated.
+- Deprecate before removing: the proof diffs it against the integration branch and refuses a
+  removed entry the base did not mark deprecated. `deliver` and `integrate` run it before their
+  suites, and CI's field-report step on the pull request, so a delivery learns it first.
 - An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
   which makes the release major ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
 

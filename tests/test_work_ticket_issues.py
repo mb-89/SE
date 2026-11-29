@@ -1796,7 +1796,7 @@ def test_deliver_uses_only_an_open_pull_request(
 def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_issue(
         worktree, gh, monkeypatch, capsys, scripted_git, branch):
     gh.issue["title"] = branch
-    gh.issue["labels"] = [{"name": "repo:source"}]  # held in owner/repo, for origin's source
+    gh.issue["labels"] = [{"name": "work"}, {"name": "repo:source"}]  # held in owner/repo, for origin's source
     if "/" not in branch:  # the kind of work is the Package kind's, not the name's
         gh.issue["body"] = BODY.rstrip() + "\n\n## Package kind\n\nfeat, small.\n"
     monkeypatch.setattr(work_tickets, "current_branch", lambda root: branch)

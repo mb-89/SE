@@ -116,6 +116,8 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     if kinds:
         report = report.replace("**Release kind:**", f"**Component kinds:** {kinds}\n**Release kind:**", 1)
     integration_fakes(monkeypatch, head)
+    # The fixture's files carry no template marker; the claimed files' check has its own tests.
+    monkeypatch.setattr(work_tickets, "claimed_files_problem", lambda root: None)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
         json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",

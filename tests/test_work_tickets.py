@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 import git_door
 import fake_git
 import fake_processes as fake_processes_module
@@ -990,6 +991,91 @@ def test_deliver_stops_on_a_conflicting_merge_naming_its_files(
     assert pushed == []
     assert git(repository, "rev-parse", "HEAD").stdout.strip() == tip
     assert git(repository, "status", "--porcelain", "--untracked-files=no").stdout == ""
+
+
+SURFACE_TOOL = (
+    "import argparse\nparser = argparse.ArgumentParser()\n"
+    'parser.add_argument("--quiet", help="say less")\nparser.add_argument("--root", help="the checkout")\n')
+
+
+@pytest.mark.usefixtures("accepted")
+def test_deliver_refuses_a_removal_from_ses_surface_not_deprecated_first_before_any_push(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The API-surface proof runs in deliver, as in CI's check job (CI_CHECKS): main ships
+    # scripts/tool.py --quiet, and the branch drops it without deprecating it for one release.
+    api_surface = work_tickets.sibling("api_surface")
+    repository, landed = behind_main_repository(
+        worktree.parent / "surface-case", GUIDE.replace("Last line.", "Last line, as main landed it."),
+        GUIDE.replace("First line.", "First, reworded."))
+    (landed / "scripts").mkdir()
+    (landed / "scripts" / "tool.py").write_text(SURFACE_TOOL, encoding="utf-8", newline="\n")
+    assert api_surface.main(["--root", str(landed), "write"]) == 0
+    assert git(landed, "add", "-A").returncode == 0
+    assert git(landed, "commit", "-qm", "ship tool.py").returncode == 0
+    assert git(landed, "push", "-q", "origin", "main").returncode == 0
+    assert git(repository, "fetch", "-q", "origin", "main").returncode == 0
+    assert git(repository, "merge", "-q", "--no-edit", "origin/main").returncode == 0
+    (repository / "scripts" / "tool.py").write_text(
+        SURFACE_TOOL.replace('parser.add_argument("--quiet", help="say less")\n', ""),
+        encoding="utf-8", newline="\n")
+    assert api_surface.main(["--root", str(repository), "write"]) == 0
+    assert git(repository, "commit", "-qam", "drop --quiet").returncode == 0
+    pushed: list[str] = []
+    stub_delivery_outside_git(monkeypatch, pushed)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.deliver(repository)
+    message = str(refused.value)
+    assert "the API-surface proof" in message and "nothing was pushed" in message
+    assert "tool.py --quiet: removed without being marked deprecated first" in message
+    assert pushed == []
+
+
+def check_job_steps() -> list[dict]:
+    """The steps of CI's `check` job, as .github/workflows/check.yml holds them."""
+    workflow = yaml.safe_load((PROJECT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8"))
+    return workflow["jobs"]["check"]["steps"]
+
+
+def reached(names: set[str]) -> set[str]:
+    """Every function of work_tickets.py that one of `names` reaches by name, itself included."""
+    import ast
+    tree = ast.parse((PROJECT / "scripts" / "work_tickets.py").read_text(encoding="utf-8"))
+    calls = {node.name: {inner.id if isinstance(inner, ast.Name) else inner.attr
+                         for inner in ast.walk(node) if isinstance(inner, (ast.Name, ast.Attribute))}
+             for node in tree.body if isinstance(node, ast.FunctionDef)}
+    seen, todo = set(), list(names)
+    while todo:
+        name = todo.pop()
+        if name in seen or name not in calls:
+            continue
+        seen.add(name)
+        todo.extend(calls[name])
+    return seen
+
+
+def test_deliver_and_integrate_run_every_check_of_cis_check_job() -> None:
+    # The one acceptance (work model "One acceptance"): no check CI's check job runs that deliver
+    # and integrate do not run too. A new step there fails here until CI_CHECKS names how both run
+    # it, or why it checks no tree a checkout runs.
+    steps = check_job_steps()
+    named = [step["name"] for step in steps if "name" in step]
+    unnamed = [step for step in steps if "name" not in step]
+    assert all("run" not in step and not str(step.get("uses", "")).startswith("./") for step in unnamed), (
+        "every step of the check job that runs a command or a local action is named, so CI_CHECKS can hold it")
+    assert sorted(named) == sorted(work_tickets.CI_CHECKS), "CI_CHECKS holds each named step of the check job"
+    by_deliver, by_integrate = reached({"run_deliver", "deliver"}), reached({"run_integrate", "integrate"})
+    for name, how in work_tickets.CI_CHECKS.items():
+        if isinstance(how, str):
+            assert how, name
+            continue
+        for in_deliver, in_integrate in how:
+            assert in_deliver in by_deliver, f"{name}: deliver never reaches {in_deliver}"
+            assert in_integrate in by_integrate, f"{name}: integrate never reaches {in_integrate}"
+    # kern's lock-only sync is the suite's: its tree check go-vet syncs kern --frozen first.
+    tests = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["tests"]
+    assert "--frozen" in tests["checks"]["go-vet"]["setup"]
 
 
 def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -> tuple[Path, list[str]]:

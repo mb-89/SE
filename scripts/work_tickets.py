@@ -1076,6 +1076,36 @@ def misses(refusals: list[str], check: str) -> bool:
     return any(refusal.startswith(f"{check}:") for refusal in refusals)
 
 
+# The one acceptance as one list (work model "One acceptance"): each named step of CI's `check`
+# job (.github/workflows/check.yml), with the functions by which `deliver` and `integrate` run the
+# same check, (deliver's, integrate's) for each check it holds; or why it is no check of the tree
+# a checkout can run. tests/test_work_tickets.py reads the job's steps, so a check CI runs and
+# neither command does fails there.
+CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
+    "Gate the commits": (("push_gate", "push_gate"),),
+    "The pull request names an open work issue": (("issue_rule", "landing_issue_rule"),),
+    "The pull request states its release kind": (("release_kind_problems", "release_trailer"),),
+    # The suite's tree check go-vet syncs kern lock-only first (se.toml [tests.checks.go-vet]).
+    "kern at the pin components/go.mod requires": (("run_suite", "run_suite"),),
+    "The pull request's field report follows the template": (
+        ("checked_report", "pull_request_report"), ("surface_proof", "surface_proof")),
+    "The changed files a template claims follow their templates": (
+        ("claimed_files_problem", "claimed_files_problem"),),
+    "Install obs's adapter component obs-html": "setup: installs what the suite's docs build reads",
+    "The complete suite and the suites beside it, within their budgets": (("run_suite", "run_suite"),),
+    "The tree is acceptable on main": (("guard_pushed_tree", "guard_pushed_tree"),),
+    "Keep the suite's file seconds": "keeps the run's file seconds; checks nothing",
+    "Keep the suite's test reports": "keeps the run's test reports; checks nothing",
+    "The suite, the Go checks and kern-platforms of an earlier run of this tree":
+        "takes an earlier run's verdicts on the same tree (ci_reuse.py); checks nothing new",
+    "SE's start, hook and setup scripts passed on Windows":
+        "reads the job kern-platforms, on Windows, which no Linux checkout runs; deliver names a "
+        "branch that needs its legs (platform_warning, guidance note platform-code-legs)",
+    "The README's one command ran green on a fresh runner":
+        "reads the job showcase, the README's command on a fresh runner, which no checkout is",
+}
+
+
 def run_acceptance(root: Path) -> None:
     """Run each check `acceptance` misses on HEAD, so its verdict is recorded on HEAD's tree, then
     refuse what still fails: `deliver` calls it after merging the newest integration branch, whose
@@ -4231,6 +4261,12 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    feedback.phase("the API-surface proof")
+    surface_proof(root, report, integration_ref(root), "nothing was pushed")
+    if issue is not None:
+        feedback.phase("the issue rule on the description")
+        issue_rule(pull_request_body(issue, report), "the description deliver posts",
+                   int(issue["number"]), issue, str(issue.get("repo") or remote), "nothing was pushed")
     door = delivery_door(root, remote)
     run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
@@ -9142,21 +9178,31 @@ def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: i
     """CI's issue rule (pr_issues.py, its one owner; the work model's "Integration branch"), run by
     integrate on the work pull request, so no project's CI needs to: its description names its open
     work issue (the one its field report names) by `Refs`, `Closes` or `Fixes`, or declares an
-    authorized fix. The verdict, or a refusal naming the remedy; labels a hand-off from files did
-    not read are said, not assumed."""
+    authorized fix. The verdict, or a refusal naming the remedy (issue_rule)."""
+    return issue_rule(str(pull.get("body") or ""), f"pull request #{pull_number}'s description",
+                      work_number, work_issue, tracker, "nothing was merged")
+
+
+def issue_rule(body: str, what: str, work_number: int | None, work_issue: dict[str, object] | None,
+               tracker: str, done: str) -> str:
+    """The issue rule on the description `body` (`what` names it in the refusal), whose work issue
+    `work_issue` was read already: `deliver` runs it on the description it is about to post,
+    integrate on the work pull request's. Its state and labels, where the read lacks them, are
+    said, not assumed: a missing state is the open one intake took, a missing label list passes as
+    not read."""
     issues = sibling("pr_issues")
-    body, number = str(pull.get("body") or ""), pull_number
     host, repository = repo_host(tracker) or "github.com", api_repo(tracker)
     labels = (work_issue or {}).get("labels")
+    state = str((work_issue or {}).get("state") or "open").lower()
 
-    class Known:  # the door pr_issues reads through: the work issue integrate read already
+    class Known:  # the door pr_issues reads through: the work issue already read
         def __init__(self) -> None:
             self.repository, self.host = repository, host
 
         def issue(self, wanted: int) -> dict | None:
             if wanted != work_number:
                 return None
-            return {"state": "open", "labels": labels if labels is not None else [{"name": issues.WORK_LABEL}]}
+            return {"state": state, "labels": labels if labels is not None else [{"name": issues.WORK_LABEL}]}
 
     lines: list[str] = []
     if issues.names_work_issue(Known(), body, lines, lands=False):
@@ -9164,9 +9210,24 @@ def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: i
             return "passed (authorized fix)"
         return "passed" if labels is not None else "passed (its labels not read)"
     raise QueueError(
-        f"pull request #{number}'s description fails the issue rule, which integrate runs on the "
-        f"work pull request for the project's CI (pr_issues.py):{' '.join(lines) or ' it names no issue'}; "
-        f"{issues.REMEDY}; nothing was merged")
+        f"{what} fails the issue rule, which deliver and integrate run for the project's CI "
+        f"(pr_issues.py):{' '.join(lines) or ' it names no issue'}; {issues.REMEDY}; {done}")
+
+
+def surface_proof(root: Path, report: str, base: str, done: str) -> str:
+    """CI's API-surface proof (api_surface.py `proof`, docs/modules.md "SE's own surface") on the
+    tree at `root` against `base`, the integration branch, with the field report `report`: `deliver`
+    and `integrate` run it before their suites, so a removal not deprecated first is refused before
+    CI sees it. The verdict; a refusal names each removal and `done`."""
+    surface = sibling("api_surface")
+    try:
+        refused = surface.proof(root, base, report)
+    except surface.ProofError as error:
+        raise QueueError(f"the API-surface proof: {error}; {done}") from error
+    if refused:
+        raise QueueError("the API-surface proof (api_surface.py, docs/modules.md \"SE's own "
+                         f"surface\") refuses: {'; '.join(refused)}; {done}")
+    return "passed" if refused is not None else f"no surface at {base}"
 
 
 def landing_generated_check(root: Path) -> str:
@@ -10393,6 +10454,11 @@ def integrate(
         issue_rule = landing_issue_rule(pull, pull_number, work_number, work_issue, tracker)
         feedback.phase("the generated-files check on the landing tree")
         generated = landing_generated_check(root)
+        feedback.phase("the API-surface proof on the landing tree")
+        surface_proof(root, report, base, "nothing was merged")
+        feedback.phase("the changed files a template claims, on the landing tree")
+        if (claimed := claimed_files_problem(root)) is not None:
+            raise QueueError(f"integrate: {claimed}; nothing was merged")
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
