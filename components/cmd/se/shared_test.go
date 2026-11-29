@@ -265,6 +265,10 @@ func TestEveryNameSEsComponentsReadIsMetByItsWriter(t *testing.T) {
 // expectation fails SE's check, naming the name and the reader's file.
 func TestAWriterThatNoLongerMeetsAReadersExpectationFailsTheCheck(t *testing.T) {
 	t.Cleanup(git.Use(gitfake.New()))
+	// The origin it breaks on purpose leaves every reader's expectation of origin's branches
+	// unmet; one the integration branch does not hold yet would read as pending, so the run's
+	// report of pending expectations hears nothing of this case.
+	t.Setenv(kerntest.ReportVariable, "")
 	w, comps := sharedWiring(t)
 	mods := sharedModules(t, comps)
 	for i := range mods {
