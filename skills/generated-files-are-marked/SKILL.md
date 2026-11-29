@@ -66,7 +66,7 @@ has `regenerate` in `generated.yaml`, the command that writes its outputs afresh
 
 ## The check
 
-`uv run python <se>/scripts/generated.py check` fails, naming the file and the remedy, where a
+`uv run --no-project python <se>/scripts/generated.py check` fails, naming the file and the remedy, where a
 declared output lacks the marker or names another generator, a marked file is not declared by the
 generator it names, a declaration matches no tracked file, a fresh run differs, or an output of a
 generator with `regenerate` lacks the merge driver in `.gitattributes`.

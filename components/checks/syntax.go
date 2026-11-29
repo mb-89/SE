@@ -70,9 +70,10 @@ func Program(ctx context.Context, dir string, argv []string, stdin string) (stri
 	return start.LoaderFed(ctx, dir, argv, file.Name())
 }
 
-// Python is the argv of one of SE's scripts at se, run as SE runs its scripts.
+// Python is the argv of one of SE's scripts at se, run as SE runs its scripts: in SE's own
+// environment, never the project's (scripts/se_script.py RUN).
 func Python(se, script string, args ...string) []string {
-	return append([]string{"uv", "run", "python", filepath.ToSlash(filepath.Join(se, "scripts", script))}, args...)
+	return append([]string{"uv", "run", "--no-project", "python", filepath.ToSlash(filepath.Join(se, "scripts", script))}, args...)
 }
 
 // Ground is the files the doors and the git-door check scan under root: the `.py` and `.go` files

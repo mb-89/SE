@@ -124,7 +124,7 @@ func TestTheHookContextNamesSEsRootForTheSessionOnly(t *testing.T) {
 	f := setup(t)
 	data := f.hook()
 	text := context_(data)
-	if !strings.Contains(text, "\nSE root: "+f.se+"\n") || !strings.Contains(text, "<se>/scripts/<name>.py") ||
+	if !strings.Contains(text, "\nSE root: "+f.se+"\n") || !strings.Contains(text, "`uv run --no-project python <se>/scripts/<name>.py`") ||
 		strings.Contains(data["systemMessage"].(string), "SE root") {
 		t.Fatal(text)
 	}

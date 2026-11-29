@@ -18,7 +18,7 @@ harnesses.
     with a deadline and bounded attempts, reporting this fallback as tooling friction.
     Where it answers
     `not-installed` or `failed`, or the session has no `se` tools, run the same command as its
-    script, `uv run python <se>/scripts/<name>.py`.
+    script, `uv run --no-project python <se>/scripts/<name>.py`.
   - A command no tool offers, every one that writes among them, always runs as its script.
 - **Without kern**: where `gh` is signed in and no core runs, every step still works, through the
   scripts and `gh`, as SE's own commands do without kern; the greeting then says

@@ -433,3 +433,59 @@ func (h *Hygiene) skillLines(limit int) ([]string, error) {
 	}
 	return found, nil
 }
+
+// The check run-form: `uv run python` before a path that is not relative to SE's root, nor a bare
+// file name or an option: SE's root as a placeholder (`<se>`, `{se}`, `%s`), an absolute or home
+// path, a pattern, or a value a string literal ends before. A script's entry line (`env -S`) is not
+// one. The words are spelled in halves, so this file names no old form itself.
+const runForm = "uv run " + "python "
+
+// runFormNext are the characters that, after runForm, start such a path or end the literal.
+const runFormNext = "<{%/~.*$\"'"
+
+// RunFormSkipped are the tracked files the check leaves out, by glob, each with its reason.
+var RunFormSkipped = map[string]string{
+	"docs/retro-*.md": "a retro's report records the commands as its run gave them",
+}
+
+// RunsInTheProject is whether line runs one of SE's scripts in the project's environment.
+func RunsInTheProject(line string) bool {
+	for at := 0; ; {
+		i := strings.Index(line[at:], runForm)
+		if i < 0 {
+			return false
+		}
+		i += at
+		end := i + len(runForm)
+		entry := i >= 3 && line[i-3:i] == "-S "
+		if !entry && (end == len(line) || strings.ContainsRune(runFormNext, rune(line[end]))) {
+			return true
+		}
+		at = i + 1
+	}
+}
+
+// RunForm is each line of a tracked text file outside skipped that runs one of SE's scripts in the
+// project's environment, by file and line, naming the form to write.
+func (h *Hygiene) RunForm(skipped map[string]string) ([]string, error) {
+	files, err := h.Tracked()
+	if err != nil {
+		return nil, err
+	}
+	var found []string
+	for _, name := range files {
+		if anyMatch(sortedKeys(skipped), name) {
+			continue
+		}
+		text, ok := h.text(name)
+		if !ok {
+			continue
+		}
+		for i, line := range splitLines(text) {
+			if RunsInTheProject(line) {
+				found = append(found, fmt.Sprintf("%s:%d: `uv run python` runs SE's script in the project's environment, which it syncs and writes into; write `uv run --no-project python` (scripts/se_script.py RUN)", name, i+1))
+			}
+		}
+	}
+	return found, nil
+}

@@ -152,7 +152,7 @@ def test_copilots_tool_args_are_read_as_claudes_input():
 @pytest.mark.parametrize("command", [
     f"{GIT} status", f"{GIT} commit -m 'push the fix'", f"{GIT} commit -am wip", f"{GIT} log --grep push",
     f"{GIT} fetch origin main", f"{GIT} merge --no-edit FETCH_HEAD",
-    "uv run python /se/scripts/work_tickets.py push --worktree /w", f"echo {GIT} push", f"echo '{GIT} push'",
+    "uv run --no-project python /se/scripts/work_tickets.py push --worktree /w", f"echo {GIT} push", f"echo '{GIT} push'",
     f"{GH} pr view 5", f"{GH} issue comment 7 -F body.md", f"{GH} api repos/o/r/pulls/5",
     f"{GH} api repos/o/r/issues/7/comments -f body=x", f"{GH} api graphql -f query='query {{ viewer {{ login }} }}'",
     f"{GH} api repos/o/r/issues -X GET", "printf 'unclosed",

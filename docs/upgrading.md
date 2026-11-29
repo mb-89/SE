@@ -8,7 +8,7 @@ mechanical, and every check is a command or a grep whose output says whether the
 Placeholders, used throughout:
 
 - `<se>`: the SE the session runs, the folder SE's start greeting names as `SE root:`.
-- `<obs>`: obs's placed clone, `uv run python <se>/scripts/se_modules.py path obs`.
+- `<obs>`: obs's placed clone, `uv run --no-project python <se>/scripts/se_modules.py path obs`.
 - `<machine>`: obs's machine folder: `$OBS_LOCAL_FOLDER` where set, else `obs` in the user's
   configuration folder (`~/.config/obs` on Linux, `~/Library/Application Support/obs` on macOS,
   `%APPDATA%\obs` on Windows); installed components live in `<machine>/components/<name>/`.
@@ -35,23 +35,23 @@ one follows them by hand.
      [SE 8](#se-8) section.
 3. **List the sections to follow.** The start greeting names them on the line
    `SE: <newest> is outside SE's major <n>`. They print, oldest first, with
-   `uv run python <se>/scripts/upgrade_guide.py show --name SE --from <in use> --to <newest>`.
+   `uv run --no-project python <se>/scripts/upgrade_guide.py show --name SE --from <in use> --to <newest>`.
    - `<in use>` is the `[project] version` of the old SE, or the project's locked `se` in
      `se.lock`.
 4. **Follow each section in order**, every step and then its check, in the project's checkout.
    Commit after each section. A section points to the component sections at the step where SE
    moved a component, so each component moves only once SE can read it.
 5. **Finish.** Each of these prints what it names:
-   - `uv run python <se>/scripts/se_modules.py sync` exits 0;
-   - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
+   - `uv run --no-project python <se>/scripts/se_modules.py sync` exits 0;
+   - `uv run --no-project python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
    - `se boot --se <se>; echo $?` prints no `Left:` line and `0` last;
-   - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
+   - `uv run --no-project python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
    - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
 
 For a component, the same reader prints its sections from the guide it keeps, `show --guide
 <clone>/docs/upgrading.md --name <component> --from <locked> --to <newest>`, where `<clone>` is
-`uv run python <se>/scripts/se_modules.py path <component>`.
+`uv run --no-project python <se>/scripts/se_modules.py path <component>`.
 
 ## How the guide is kept
 
@@ -146,7 +146,7 @@ Components are found by name under the owners of the checkout's remotes
   - One version per name holds over the tree: where the project also pins a component the newest
     SE pins (`grep -A2 '^\[components\.' <se>/se.toml`), set its range to admit SE's now, such as
     obs `"^10.3"`; its content steps follow at [SE 11](#se-11).
-  - Then `uv run python <se>/scripts/se_modules.py sync`, and commit `se.toml` and `se.lock`.
+  - Then `uv run --no-project python <se>/scripts/se_modules.py sync`, and commit `se.toml` and `se.lock`.
 - **Check:** `grep -nE '^\[modules(\.|\])|^url *=' se.toml` and `grep -c '^\[modules\.' se.lock`
   print nothing and `0`.
 
@@ -187,7 +187,7 @@ Components are found by name under the owners of the checkout's remotes
   shape [scripts/templates.py](../scripts/templates.py) "Template files" owns, with
   `<se>/templates/ticket.md` as the model, `version: 1.0.0`; then delete the TOML file.
 - **Check:** `ls templates/*.toml 2>/dev/null | grep -v '/terms\.toml$'` prints nothing, and
-  `uv run python <se>/scripts/templates.py check --tree --root . --path se.toml; echo $?` prints
+  `uv run --no-project python <se>/scripts/templates.py check --tree --root . --path se.toml; echo $?` prints
   `0` last (`2` names a note that does not load).
 
 ## SE 10
@@ -198,10 +198,10 @@ Components are found by name under the owners of the checkout's remotes
   claims (`applies.paths`) is written only by `templates.py fill`; a direct write of it is denied,
   naming the fill command.
 - **Steps:** delete the `files = ...` line from `[templates]`; write each claimed file through
-  `uv run python <se>/scripts/templates.py fill <template> --path <file> --root .`; change any
+  `uv run --no-project python <se>/scripts/templates.py fill <template> --path <file> --root .`; change any
   project script that writes a claimed file to call the fill.
 - **Check:** `awk '/^\[templates\]/{t=1;next} /^\[/{t=0} t&&/^files[[:space:]]*=/' se.toml`
-  prints nothing, and `uv run python <se>/scripts/se_templates.py check-files --root . $(git ls-files); echo $?`
+  prints nothing, and `uv run --no-project python <se>/scripts/se_templates.py check-files --root . $(git ls-files); echo $?`
   prints `0` last.
 
 ### The project's templates win over SE's
@@ -237,7 +237,7 @@ Components are found by name under the owners of the checkout's remotes
   `sync` fails, naming both pins. A project that pins se moved such a pin at [SE 8](#se-8).
 - **Steps:** follow the component sections [obs 6](#obs-6) to [obs 10.3](#obs-103), then
   [obs-html 0.2](#obs-html-02) to [obs-html 0.5](#obs-html-05), then [kern 1](#kern-1).
-- **Check:** `uv run python <se>/scripts/se_modules.py sync 2>&1 | grep -c 'admits both'` prints `0`.
+- **Check:** `uv run --no-project python <se>/scripts/se_modules.py sync 2>&1 | grep -c 'admits both'` prints `0`.
 
 ## SE 12
 
@@ -245,10 +245,10 @@ Components are found by name under the owners of the checkout's remotes
 
 - **Change:** `se_workflows.py write` marks its copies `# Code generated by se_workflows.py write
   ...`; a copy with the old header `# se-workflows:` is no longer held, so nothing regenerates it.
-- **Steps:** `uv run python <se>/scripts/se_workflows.py write $(git grep -l '^# se-workflows:')`,
+- **Steps:** `uv run --no-project python <se>/scripts/se_workflows.py write $(git grep -l '^# se-workflows:')`,
   then commit.
 - **Check:** `git grep -l '^# se-workflows:'` prints nothing, and
-  `uv run python <se>/scripts/se_workflows.py check` exits 0.
+  `uv run --no-project python <se>/scripts/se_workflows.py check` exits 0.
 
 ### Field reports answer the 13 standing questions
 
@@ -317,7 +317,7 @@ On main, released as 13.0.0 at the next release.
 - **Steps:** before the project's next breaking release, add its section to `docs/upgrading.md`:
   the heading `## <repository> <version>`, then each change since the last release with its
   change, steps and check.
-- **Check:** `uv run python <se>/scripts/upgrade_guide.py show --guide docs/upgrading.md --name <repository> --from <released> --to <next>`
+- **Check:** `uv run --no-project python <se>/scripts/upgrade_guide.py show --guide docs/upgrading.md --name <repository> --from <released> --to <next>`
   names the section.
 
 ## SE 14
@@ -354,7 +354,7 @@ On main, released as 15.0.0 at the next release.
     path), the parser from `se_script.parser` and the entry through `se_script.run`.
   - Write a new one with `echo '{"template": "<template>", "path": "<file>", "says": "<what it
     does>"}' | se template scaffold --root .`.
-- **Check:** `uv run python <se>/scripts/se_templates.py check-files $(git ls-files 'scripts/*.py' go.mod '**/go.mod')`
+- **Check:** `uv run --no-project python <se>/scripts/se_templates.py check-files $(git ls-files 'scripts/*.py' go.mod '**/go.mod')`
   passes.
 
 ## SE 16
@@ -377,7 +377,7 @@ On main, released as 16.0.0 at the next release.
 - **Change:** SE builds on kern 3.0.0. One version per name holds over the tree, so a project that
   pins se and also kern must admit a kern 3 release; else `sync` fails, naming both pins.
 - **Steps:** follow the component section [kern 3](#kern-3).
-- **Check:** `uv run python <se>/scripts/se_modules.py sync 2>&1 | grep -c 'admits both'` prints `0`.
+- **Check:** `uv run --no-project python <se>/scripts/se_modules.py sync 2>&1 | grep -c 'admits both'` prints `0`.
 
 ## SE 17
 
@@ -393,13 +393,13 @@ On main, released as 17.0.0 at the next release.
     `se_workflows.py check` fails while a project holding SE's copies lacks it.
   - SE's hook refuses a merge call whose message, or the description GitHub takes, states none.
 - **Steps:**
-  - Run `uv run python <se>/scripts/se_workflows.py write`, which adds the action's copy.
+  - Run `uv run --no-project python <se>/scripts/se_workflows.py write`, which adds the action's copy.
   - Add to the project's required check job, after its checkout, a step that runs on pull
     requests (`if: github.event_name == 'pull_request'`) with `uses: ./.github/actions/release-kind`.
   - State the kind in every pull request into the integration branch: a worker's field report
     already does; write a `Release-kind: <kind>` line into every other open one, housekeeping
     included.
-- **Check:** `uv run python <se>/scripts/se_workflows.py check` passes,
+- **Check:** `uv run --no-project python <se>/scripts/se_workflows.py check` passes,
   `grep -n 'uses: ./.github/actions/release-kind' .github/workflows/*.yml` names the check job, and
   each open pull request's `check` run passes its step "The pull request states its release kind".
 
@@ -410,7 +410,7 @@ On main, released as 17.0.0 at the next release.
   naming the heading to add; `release` refuses the same.
 - **Steps:** a branch whose release kind is major adds its change to the next major's section of
   `docs/upgrading.md`, with its steps and its check, before it is delivered.
-- **Check:** `uv run python <se>/scripts/upgrade_guide.py show --guide docs/upgrading.md --name <repository> --from <released> --to <next>`
+- **Check:** `uv run --no-project python <se>/scripts/upgrade_guide.py show --guide docs/upgrading.md --name <repository> --from <released> --to <next>`
   names the section.
 
 ## SE 18
@@ -422,7 +422,7 @@ On main, released as 17.0.0 at the next release.
   SE and integrator titles are unchanged.
 - **Steps:** add `--number <issue>` to worker and retro launch commands. For reviewers, pass the
   PR branch as the topic and `--number <pr>`; rename live sessions to the printed titles.
-- **Check:** `uv run python <se>/scripts/work_tickets.py session-title worker SE example-ticket --number 35`
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py session-title worker SE example-ticket --number 35`
   prints `SE/SE/worker/35/example-ticket`.
 
 ### Retros no longer wait for field feedback
@@ -442,7 +442,7 @@ On main, released as 17.0.0 at the next release.
   refused as an unknown key, and `drafts/skills/` is read by nothing.
 - **Steps:** remove `draft_skills` from the project's `se.toml` `[plugin]` table; move a draft
   the project still wants into `src/skills/` as a skill, or file it as work.
-- **Check:** `uv run python <se>/scripts/se_plugin.py build` exits 0.
+- **Check:** `uv run --no-project python <se>/scripts/se_plugin.py build` exits 0.
 
 ## SE 20
 
@@ -451,11 +451,11 @@ On main, released as 17.0.0 at the next release.
 - **Change:** SE no longer serves decision decks or posts their answers to a local server.
 - **Steps:** stop any old deck-serving process by its recorded process ID, and remove local
   serving steps from deck workflows.
-  - Build with `uv run python <se>/scripts/deck.py build <notes> --destination <deck>.html
+  - Build with `uv run --no-project python <se>/scripts/deck.py build <notes> --destination <deck>.html
     --host <host>` and send a clickable Markdown link to the absolute HTML path.
   - Local Send offers answers to copy into chat; do not claim it saves a file.
   - The Claude App artifact workflow and `answers --record` are unchanged.
-- **Check:** `uv run python <se>/scripts/deck.py --help` lists only `build` and `answers`.
+- **Check:** `uv run --no-project python <se>/scripts/deck.py --help` lists only `build` and `answers`.
   Open the HTML directly, without a server; local Send names its host and offers answers to copy.
 
 ### Field reports answer three tooling questions
@@ -466,7 +466,7 @@ On main, released as 17.0.0 at the next release.
   refuses an empty answer or `None.`, naming the question.
 - **Steps:** answer the three questions in the `## Retro` section of every open pull request's
   field report before its next check. Answered retro drafts keep the block they were answered in.
-- **Check:** `uv run python <se>/scripts/work_tickets.py field-report --check <report.md>` passes
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py field-report --check <report.md>` passes
   for each open report.
 
 ## SE 21
@@ -477,10 +477,10 @@ On main, released as 17.0.0 at the next release.
   required ones: enough doors and reaches around them, each door tested once, superfluous,
   duplicated and over-broad tests, the slowest test files, and every file over 1,000 lines.
   `overhaul.py file` refuses a draft that leaves one unanswered.
-- **Steps:** run `uv run python <se>/scripts/overhaul.py read <issue> --out <draft>` again for an
+- **Steps:** run `uv run --no-project python <se>/scripts/overhaul.py read <issue> --out <draft>` again for an
   open overhaul, so its draft holds the new sections, and answer each from the facts its section
   of the draft's facts names.
-- **Check:** `uv run python <se>/scripts/overhaul.py facts` exits 0 and prints
+- **Check:** `uv run --no-project python <se>/scripts/overhaul.py facts` exits 0 and prints
   `## The questions and the facts behind them`.
 
 ### A file over 1,000 lines states why
@@ -522,7 +522,7 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** where the machine has neither an `se` binary with the verb `review-due` nor Go, install
   Go or update the binary; a project whose `se.toml` sets `[retro]` or `[overhaul]` budgets keeps
   them at 10 or less together. A retro agent's hand-back ends `; <what it waits for>`.
-- **Check:** `uv run python <se>/scripts/retro.py due --json --worktree .` prints both
+- **Check:** `uv run --no-project python <se>/scripts/retro.py due --json --worktree .` prints both
   countdowns, each with its `min_gap_days`.
 
 ## SE 22
@@ -557,10 +557,10 @@ On main, released as 17.0.0 at the next release.
   `templates/<role>-prompt.md`; the template gate denies a `create_session` call whose prompt is
   no such template filled, or whose `source_url` names another repository than the prompt's
   `Repository:` line. The catch-up skill's `references/integrator-prompt.md` is gone.
-- **Steps:** write each prompt with `uv run python <se>/scripts/work_tickets.py message write
+- **Steps:** write each prompt with `uv run --no-project python <se>/scripts/work_tickets.py message write
   <role>-prompt --fields-json '<fields>'` and start the session with the text it prints and the
   repository as its `source_url`; a line added for one session goes in the `notes` field.
-- **Check:** `uv run python <se>/scripts/work_tickets.py message write worker-prompt
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py message write worker-prompt
   --fields-json '{}'` refuses, naming `repository is required`.
 
 ### An escalation names its options
@@ -569,7 +569,7 @@ On main, released as 17.0.0 at the next release.
   recommendation and who decides; `work_tickets.py escalate` requires `--option` (repeated) and
   `--recommend`, and takes `--decides person|se`.
 - **Steps:** add one `--option` per option and `--recommend` to each scripted `escalate` call.
-- **Check:** `uv run python <se>/scripts/work_tickets.py escalate --help` lists `--option`,
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py escalate --help` lists `--option`,
   `--recommend` and `--decides`.
 
 ### The MCP tool `tickets` is `queue`
@@ -598,7 +598,7 @@ On main, released as 17.0.0 at the next release.
   `se` entry from its `se.lock`, then `rm -rf .se/modules/se`; the project's own package of
   [docs/method.md "The packages"](method.md#the-packages) does it.
 - **Check:** `grep -cE '^\[(components|modules)\.se\]' se.toml se.lock` prints `0` for each, and
-  `uv run python <se>/scripts/se_modules.py sync` exits 0.
+  `uv run --no-project python <se>/scripts/se_modules.py sync` exits 0.
 
 ### Workflows are copied once, and SE ships no CI machinery
 
@@ -642,7 +642,7 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** where the project's required check is not named `check`, set `check = "<its name>"`
   under `[integrate]` in its `se.toml`; a landing handed off before this release is integrated
   again, as its plan's body carries no verdict line.
-- **Check:** `uv run python <se>/scripts/work_tickets.py config --worktree .` exits 0, and an
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py config --worktree .` exits 0, and an
   `integrate` prints `Phase: the issue rule on the work pull request`.
 
 ### The start's checks and moves are the `se` binary's verbs
@@ -654,7 +654,7 @@ On main, released as 17.0.0 at the next release.
   - Its `status` stays, deprecated, while a released SE trial-starts a new release through it
     (`se_start.py --cache <file> [--root <project>] status --offline`); the greeting is `se start-status`.
 - **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
-  replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
+  replace `uv run --no-project python <se>/scripts/se_start.py [--root <r>] <command>` by
   `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 24's has
   none of them, so update it first (a new session's start places it).
 - **Check:** `git grep -n se_start.py` prints no line but the trial start's `status`, and
@@ -667,13 +667,13 @@ On main, released as 17.0.0 at the next release.
   - The hygiene is `se hygiene --repo <project> --se <se>`, the door check
     `se doors --root <project> --se <se>`, with the same checks, findings and exit codes.
   - A command line that names no binary runs them as
-    `uv run python <se>/scripts/go_door.py hygiene --repo <project>`.
+    `uv run --no-project python <se>/scripts/go_door.py hygiene --repo <project>`.
   - The ad hoc reports `scripts/cold_run.py` and `scripts/session_cost.py`, which nothing
     called, left the tree; each stands for this release as a deprecated stub.
 - **Steps:** wherever the project's files name `hygiene.py` or `door_report.py` (its `se.toml`,
   scripts, docs, CI), run the verb in its place.
-  - `uv run python <se>/scripts/hygiene.py [--repo <r>]` becomes `se hygiene --repo <r> --se <se>`.
-  - `uv run python <se>/scripts/door_report.py [--root <r>] [--list]` becomes
+  - `uv run --no-project python <se>/scripts/hygiene.py [--repo <r>]` becomes `se hygiene --repo <r> --se <se>`.
+  - `uv run --no-project python <se>/scripts/door_report.py [--root <r>] [--list]` becomes
     `se doors --root <r> [--list] --se <se>`.
   - An se binary older than SE 24's has neither: update it first (a new session's start places it).
 - **Check:** `git grep -nE "hygiene\.py|door_report\.py"` prints no call of them, and
@@ -711,15 +711,15 @@ On main, released as 17.0.0 at the next release.
 - **Change:** the se binary's `se component add <name> [--root <checkout>] [--se <se>]` scaffolds an
   ad hoc component ([docs/applications.md "Ad hoc components"](applications.md#ad-hoc-components)).
   `se.py component add` is deprecated: it forwards to it and goes with the next major release.
-- **Steps:** replace each `uv run python <se>/scripts/se.py component add <name>` the project's
-  scripts, notes or prompts run with `se component add <name> --se <se>`.
+- **Steps:** replace each command that runs `<se>/scripts/se.py component add <name>` in the
+  project's scripts, notes or prompts with `se component add <name> --se <se>`.
 - **Check:** `git grep -n "se.py component add"` prints nothing.
 
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
-`[components.obs] version = "^10.3"`, `uv run python <se>/scripts/se_modules.py update obs`, then
-these sections in order. Check: `uv run python <se>/scripts/se_modules.py status obs` ends
+`[components.obs] version = "^10.3"`, `uv run --no-project python <se>/scripts/se_modules.py update obs`, then
+these sections in order. Check: `uv run --no-project python <se>/scripts/se_modules.py status obs` ends
 `at pin`.
 
 ### Every Document records its components
@@ -847,7 +847,7 @@ obs-html, `uv run --project <obs> obs-components install obs-html`; move it afte
 ## kern 1
 
 kern's sections stand here until kern keeps its own guide. kern is pinned by `<go.mod>`'s
-`require kern` line: change it, then `uv run python <se>/scripts/se_modules.py sync kern`, and
+`require kern` line: change it, then `uv run --no-project python <se>/scripts/se_modules.py sync kern`, and
 commit `<go.mod>`, `go.sum` and `se.lock`.
 
 ### Time is the clock component's
@@ -893,7 +893,7 @@ commit `<go.mod>`, `go.sum` and `se.lock`.
 - **Steps:** `go mod tidy`; mark each generated file and declare it in `generated.yaml` (guidance
   note [generated-files-are-marked](../guidance/generated-files-are-marked.md));
   tests that assert on all findings assert on `lint.Errors(...)`.
-- **Check:** `uv run python <se>/scripts/generated.py --root . check --no-rerun` exits 0, and
+- **Check:** `uv run --no-project python <se>/scripts/generated.py --root . check --no-rerun` exits 0, and
   `grep -c 'gopkg.in/yaml.v3' <go.mod>` prints `1`.
 
 ## kern 3
@@ -924,6 +924,6 @@ commit `<go.mod>`, `go.sum` and `se.lock`.
 ## kern 4
 
 kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --guide <kern>/docs/upgrading.md
---name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run python <se>/scripts/se_modules.py
+--name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run --no-project python <se>/scripts/se_modules.py
 path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
 kern names `kern/v4/`.

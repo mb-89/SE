@@ -72,7 +72,7 @@ func (b tree) Run(_ context.Context, c git.Command) (string, error) {
 // pythonFacts answers python_syntax.py from the recorded facts of the paths asked.
 func pythonFacts(recorded map[string]map[string]json.RawMessage) Run {
 	return func(_ context.Context, _ string, argv []string, stdin string) (string, string, int, error) {
-		if !strings.HasSuffix(argv[len(argv)-3], "python_syntax.py") {
+		if !strings.HasSuffix(argv[4], "python_syntax.py") {
 			return "", "", -1, fmt.Errorf("the fixture runs no %v", argv)
 		}
 		files := map[string]any{}

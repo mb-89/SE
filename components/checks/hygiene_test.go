@@ -3,8 +3,10 @@ package checks
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -22,7 +24,7 @@ func scripted(t *testing.T, answers map[string]struct {
 	readJSON(t, "fixture.json", &f)
 	facts := pythonFacts(f.Facts)
 	return func(ctx context.Context, dir string, argv []string, stdin string) (string, string, int, error) {
-		script := filepath.Base(argv[3])
+		script := filepath.Base(argv[4])
 		if script == "python_syntax.py" {
 			return facts(ctx, dir, argv, stdin)
 		}
@@ -192,5 +194,48 @@ func TestTheLongFilesVerbAnswersEachFileWithItsReason(t *testing.T) {
 	}
 	if _, generated := long["docs/gen.md"]; generated {
 		t.Errorf("a generated file is left out: %v", long)
+	}
+}
+
+func TestARunOfAnSEScriptInTheProjectsEnvironmentFails(t *testing.T) {
+	old := "uv run " + "python" // written split, so this file names no old form itself
+	files := map[string]string{
+		"docs/a.md": "Run `" + old + " <se>/scripts/work_tickets.py sync`.\n" +
+			"Run `uv run --no-project python <se>/scripts/work_tickets.py sync`.\n" +
+			"In SE: `" + old + " scripts/hygiene.py`, `" + old + " tests/go_answers.py record`.\n" +
+			"A project's own: `" + old + " inspect.py`, `" + old + " -c 1`.\n",
+		"scripts/b.py": "#!/usr/bin/env -S " + old + "\n" +
+			"LINE = f\"" + old + " {HERE / 'x.py'}\"\n" +
+			"WRAPPED = (\"run: " + old + " \"\n",
+		"components/c.go":          "line := \"" + old + " \" + se + \"/scripts/retro.py\"\nfmt.Sprintf(\"" + old + " %s/scripts\")\n",
+		"tests/d.py":               "\"" + old + " /x/se/scripts/work_tickets.py\", \"" + old + " ~/.claude/skills/se/scripts/x.py\"\n",
+		"docs/retro-2026-01-01.md": "`" + old + " <se>/scripts/retro.py collect`\n",
+	}
+	root := t.TempDir()
+	var names []string
+	for name, text := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	t.Cleanup(git.Use(tree{files: names}))
+	h := &Hygiene{Root: root, ctx: context.Background()}
+	remedy := "`uv run python` runs SE's script in the project's environment, which it syncs and writes into; write `uv run --no-project python` (scripts/se_script.py RUN)"
+	found, err := h.RunForm(map[string]string{"docs/retro-*.md": "a record"})
+	want := []string{"components/c.go:1: " + remedy, "components/c.go:2: " + remedy, "docs/a.md:1: " + remedy,
+		"scripts/b.py:2: " + remedy, "scripts/b.py:3: " + remedy, "tests/d.py:1: " + remedy}
+	if err != nil || !reflect.DeepEqual(found, want) {
+		t.Errorf("%v\n got %q\nwant %q", err, found, want)
+	}
+	h.tracked = nil
+	all, _ := h.RunForm(map[string]string{})
+	if !contains(all, "docs/retro-2026-01-01.md:1: "+remedy) {
+		t.Errorf("a record outside the skipped files is one: %q", all)
 	}
 }

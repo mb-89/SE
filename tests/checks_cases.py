@@ -195,7 +195,7 @@ def fixture() -> dict:
         planted = python_syntax.facts(root, [f"planted/{name}.py" for name in PLANTED])
     return {
         "generated": f"by {GENERATOR} from its FILES and scripts/python_syntax.py; do not edit, write it "
-                     f"anew with `uv run python {GENERATOR}`",
+                     f"anew with `uv run python tests/checks_cases.py`",
         "files": FILES,
         "binary": BINARY,
         "parameters": PARAMETERS,

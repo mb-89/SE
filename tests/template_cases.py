@@ -225,7 +225,7 @@ DANGLING = (
     "Run ``review.py nope`` and `` `review.py` ``.\n",
     "A span over two lines: `review.py\nnope`.\n",
     "An unclosed `review.py nope\n\nAnd ``review.py nope` too.\n",
-    "```sh\nuv run python <se>/scripts/review.py nope\nreview.py brief\n```\n",
+    "```sh\nuv run --no-project python <se>/scripts/review.py nope\nreview.py brief\n```\n",
     "~~~\nse_plugin.py nope\n```\nreview.py nope\n~~~\nreview.py `nope`\n",
     "````\nreview.py nope\n```\nreview.py gone\n````\n",
     "Run `review.py nope`.\n\n## Requirements\n\n1. Add the new `review.py nope`.\n",

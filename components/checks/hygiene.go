@@ -71,6 +71,13 @@ import (
 //     class at the top of that file) is a finding, at OriginalsLevel;
 //   - enums: every enum under `templates/enums/` holds its notes in their templates' shape, and
 //     every front matter field named like an enum holds one of its entries (`scripts/enums.py check`);
+//   - run-form: every tracked text file that tells how to run one of SE's scripts by its path, SE's
+//     root or a path computed in code before `/scripts/`, names the run form that runs it in SE's own
+//     environment, `uv run --no-project python` (scripts/se_script.py RUN): `uv run python` before
+//     such a path (runForm) syncs the project of the working directory and writes its `uv.lock` and
+//     `.venv` into that checkout. A script's own entry line and a path relative to SE's root
+//     (`scripts/`, `tests/`), which runs in SE's own checkout, are not one; RunFormSkipped leaves out
+//     the records that keep the commands as a run gave them. It has no baseline;
 //   - scripts: every tracked entry directly under `scripts/` has its row in Inventory, whose last
 //     column starts with one of Fates; an entry without a row, a row of no tracked entry and a row of
 //     no fate are findings; a checkout without the inventory skips it;
@@ -264,6 +271,7 @@ var Checks = []Check{
 	{"scripts", (*Hygiene).scripts},
 	{"scripts-standing", (*Hygiene).scriptsStanding},
 	{"enums", func(h *Hygiene) ([]string, error) { return h.script("enums", "enums.py", "--root", h.Root, "check") }},
+	{"run-form", func(h *Hygiene) ([]string, error) { return h.RunForm(RunFormSkipped) }},
 }
 
 // Result is one check's findings.
