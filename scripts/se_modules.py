@@ -30,6 +30,8 @@ import se_home
 import se_script
 MANIFEST = "se.toml"
 LOCK = "se.lock"
+# A lock-only install's remedy where the lock is stale (docs/modules.md "Lock-only installs").
+FROZEN_REMEDY = "the install is lock-only (sync --frozen): run se_modules.py update {name} and commit " + LOCK
 # The generator se.lock's marker names (scripts/generated.py); `update` writes it the same way.
 LOCK_GENERATOR = "se_modules.py sync"
 MODULES_DIR = Path(".se") / "modules"
@@ -1051,10 +1053,11 @@ class Tree:
     placed as a clone in `.se/modules/<name>` (or used from its local path)."""
 
     def __init__(self, root: Path, local: LocalConfig, finder: Finder | None = None,
-                 unlock: frozenset[str] = frozenset()) -> None:
+                 unlock: frozenset[str] = frozenset(), frozen: bool = False) -> None:
         self.root, self.local = root, local
         self.finder = finder or Finder(root, local)
         self.unlock = unlock
+        self.frozen = frozen  # lock-only: every range and go.mod pin takes the release se.lock records
         self.lock = read_lock(root)
         self.name = root_name(root)
 
@@ -1135,6 +1138,10 @@ class Tree:
                 return self._placed(module, path, source, "", module.ref, {}, pins)
             finding = self.finder.find(name, lambda offer: True)
             want = None
+        elif self.frozen and not (locked and ok(parse_version(locked[0]), locked[1])):
+            found = (f"records v{locked[0]}, which {module.pin} no longer admits" if locked
+                     else f"records no release for {module.pin}")
+            raise ModuleError(f"component {_arrow(path, name)}: {LOCK} {found}; {FROZEN_REMEDY.format(name=name)}")
         elif keep and locked and ok(parse_version(locked[0]), locked[1]):
             if holds(clone, locked[1]):
                 return self._placed(module, path, source, locked[0], locked[1], clone_releases(clone), pins)
@@ -1177,22 +1184,26 @@ class Tree:
 
 
 def sync_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
-              finder: Finder | None = None, unlock: frozenset[str] = frozenset()) -> list[str]:
+              finder: Finder | None = None, unlock: frozenset[str] = frozenset(),
+              frozen: bool = False) -> list[str]:
     """`sync`: the line of each placed component (`place_tree`), then what the run says besides."""
-    placed, said = place_tree(root, local, names, finder, unlock)
+    placed, said = place_tree(root, local, names, finder, unlock, frozen)
     return [*placed, *said]
 
 
 def place_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
-               finder: Finder | None = None, unlock: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+               finder: Finder | None = None, unlock: frozenset[str] = frozenset(),
+               frozen: bool = False) -> tuple[list[str], list[str]]:
     """Resolve the tree (the root's components named in `names`, default all, and theirs), check each
     placed one out at its release, hold the machine to the tree's runtimes (`se_runtimes.check`),
     lock what ranges and go.mod pins chose: one line per placed component, and what the run says
     besides, the finder's notes, the optional components missing and the runtimes got. A placed
     clone at its pin is used without asking any remote; a required component missing raises
     `ModuleError` with `missing`'s message, a runtime missing with `se_runtimes.check`'s, before the
-    lock is written."""
-    tree = Tree(root, local, finder, unlock)
+    lock is written. `frozen` installs only what the lock records and writes none: a range or go.mod
+    pin it records no admitted release for, or an entry the tree no longer reaches, raises
+    `ModuleError` naming `FROZEN_REMEDY` (docs/modules.md "Lock-only installs")."""
+    tree = Tree(root, local, finder, unlock, frozen)
     placed, missing_lines = tree.resolve(names)
     import se_runtimes  # it reads this module's version ranges
 
@@ -1206,7 +1217,13 @@ def place_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
             entries[name] = (item.version, item.commit)
         elif item.source.kind == "local" and name in tree.lock:
             entries[name] = tree.lock[name]  # a local checkout leaves its lock as it is
-    write_lock(root, entries)
+    if frozen:
+        stale = sorted(set(tree.lock) - set(entries)) if not names else []
+        if stale:
+            raise ModuleError(f"{LOCK} records {', '.join(stale)}, which the tree no longer reaches; "
+                              f"the install is lock-only (sync --frozen): run se_modules.py sync and commit {LOCK}")
+    else:
+        write_lock(root, entries)
     return lines, [*tree.finder.notes, *missing_lines, *got]
 
 
@@ -1577,6 +1594,59 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
     return report + finder.notes
 
 
+# A consumer's test of a component's release candidate (docs/modules.md "Candidates before the tag")
+
+
+def tree_module(root: Path, local: LocalConfig, name: str) -> Module:
+    """The component `name` as se.lock locks it in the root's tree, nested ones included; refused
+    where the tree does not reach it."""
+    for item in Tree(root, local, frozen=True).resolve()[0]:
+        if item.module.name.lower() == name.lower():
+            return item.module
+    raise ModuleError(f"component {name}: the tree of {root_name(root)} does not reach it; name one of its components")
+
+
+def suite_command(root: Path) -> list[str]:
+    """The project's complete suite, `se.toml` `[tests] command` (docs/tests.md "Test budget")."""
+    command = _read_toml(root / MANIFEST).get("tests", {}).get("command")
+    if not (isinstance(command, list) and command and all(isinstance(word, str) for word in command)):
+        raise ModuleError(f"{root / MANIFEST} has no [tests] command to run on the candidate; pass the command after --")
+    return command
+
+
+def try_candidate(root: Path, local: LocalConfig, name: str, to: str, command: list[str],
+                  finder: Finder | None = None) -> tuple[int, list[str]]:
+    """Place the component `name` of the root's tree at `to` (a tag, branch or commit its owner
+    offers), run `command` in the root, and place it back at the commit se.lock locks, se.toml and
+    se.lock untouched: the command's exit code and the verdict line, which a component's release
+    reads before it tags (docs/modules.md "Candidates before the tag")."""
+    import process_door
+
+    module = tree_module(root, local, name)
+    if resolve(root, module, local).kind == "local":
+        raise ModuleError(f"component {module.name} is used from its local path; a candidate is tried on a pinned clone")
+    finding = (finder or Finder(root, local)).find(module.name, lambda offer: True)
+    if finding.offer is None:
+        raise ModuleError(missing(module, (root_name(root),), finding))
+    source = Source(module, "pinned", root / MODULES_DIR / module.name, finding.offer.url)
+    ensure_clone(source)
+    fetch(source.checkout)
+    commit = resolve_target(source, to)
+
+    def place(ref: str) -> None:
+        moved = Module(module.name, ref, module.path, module.version, module.go, module.optional)
+        sync_module(Source(moved, "pinned", source.checkout, source.url))
+
+    place(commit)
+    try:
+        code = process_door.run(command, cwd=root).returncode
+    finally:
+        place(module.ref)
+    verdict = "passes" if code == 0 else f"fails (exit code {code})"
+    return code, [f"{root_name(root)} {verdict} with {module.name} at {to} ({commit[:12]}): {' '.join(command)}; "
+                  f"{module.name} is back at {module.ref[:12]}, the commit {LOCK} locks"]
+
+
 def select(modules: list[Module], names: list[str]) -> list[Module]:
     unknown = sorted(set(names) - {m.name for m in modules})
     if unknown:
@@ -1592,6 +1662,9 @@ def build_parser() -> argparse.ArgumentParser:
     sync = commands.add_parser("sync", help="find the components and theirs by name, place each at its pin, "
                                "or use their local paths")
     sync.add_argument("names", nargs="*", help="components of the root's list; default: all")
+    sync.add_argument("--frozen", action="store_true", help=f"install exactly what {LOCK} records and write "
+                      f"no lock: refuse a range or go.mod pin it records no admitted release for, or an entry "
+                      "the tree no longer reaches (CI, docs/modules.md \"Lock-only installs\")")
     sync.add_argument("--quiet", action="store_true", help="print only what the run says besides each placed "
                       "component's line: the start's components step, which the se binary's start-components "
                       "runs (components/start)")
@@ -1607,6 +1680,14 @@ def build_parser() -> argparse.ArgumentParser:
     update.add_argument("name", nargs="?", help="component to update")
     update.add_argument("--to", help="branch, tag or commit instead of the newest main commit")
     update.add_argument("--all", action="store_true", help="update every component")
+    candidate = commands.add_parser("candidate", help="run the project's suite (or the command after --) with "
+                                    "one component of its tree at a release candidate, then place it back at "
+                                    f"its lock; {MANIFEST} and {LOCK} stay as they are (docs/modules.md "
+                                    "\"Candidates before the tag\")")
+    candidate.add_argument("name", help="component of the tree, nested ones included")
+    candidate.add_argument("to", help="tag, branch or commit of the candidate")
+    candidate.add_argument("check", nargs=argparse.REMAINDER, help="-- and the command to run; default: se.toml "
+                           "[tests] command")
     path = commands.add_parser("path", help="print the directory a component is used from")
     path.add_argument("name")
     commands.add_parser("kern-pin", help="print the version of the kern --root pins and where its release is "
@@ -1651,6 +1732,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "path":
             print(resolve(root, select(modules, [args.name])[0], local).dir)
             return 0
+        if args.command == "candidate":
+            check = args.check[1:] if args.check[:1] == ["--"] else args.check
+            code, lines = try_candidate(root, local, args.name, args.to, check or suite_command(root))
+            print("\n".join(lines))
+            return 1 if code else 0
         if args.command == "breaking":
             found = breaking(root, local)
             print("\n".join(found.lines(args.all)))
@@ -1663,8 +1749,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "sync":
             select(modules, names)
             if not args.quiet:
-                print("\n".join(sync_tree(root, local, names)))
-            elif said := place_tree(root, local, names)[1]:
+                print("\n".join(sync_tree(root, local, names, frozen=args.frozen)))
+            elif said := place_tree(root, local, names, frozen=args.frozen)[1]:
                 print("\n".join(said))
             return 0
         finder = Finder(root, local)
