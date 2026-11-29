@@ -150,3 +150,6 @@ work-file:
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
+work-queue:
+  - discover-cheap-load-late
+  - guidance-comes-first

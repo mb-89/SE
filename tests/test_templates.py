@@ -134,8 +134,9 @@ ADAPTERS = ("field-report", "landing", "housekeeping", "merge-message", "review"
 #: The documents whose nodes other templates check (docs/templates.md "Nesting"), and the entry.
 NESTING = ("decision", "raid-register", "raid-entry", "requirement", "retro", "overhaul", "standing-questions",
            "overhaul-questions")
-#: The documents a deck is built from (deck.build): the retro's and the overhaul's one report.
-DECKS = ("retro-deck",)
+#: The documents a page is built from (deck.build): the retro's and the overhaul's one report, and
+#: the person's page of the work queue.
+DECKS = ("retro-deck", "work-queue")
 #: The interface templates with fields: the texts SE's sessions pass to each other.
 INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker",
               "rules-page", "skills-page", "sub-agents-page", "retro-due", "retro-part", "retro-doc",

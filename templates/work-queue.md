@@ -11,8 +11,9 @@ reader: owner
 says: "What to do next: the head item and its step first, then the ordered queue, then the read it stands on."
 tags: ["work-queue"]
 applies:
-  actions: ["file.write"]
-  paths: ["se-work-queue/work-queue.html"]
+  actions: ["deck.build"]
+  marker: <!-- se:work-queue -->
+  order: 30
 rules:
   required: refuse
 fields:

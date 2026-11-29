@@ -578,7 +578,9 @@ reaches GitHub itself and says so on stderr
 Every GitHub tool answer the session receives, a plan's or not, lands in the snapshot
 (`github/issues/<key>`, `github/pulls/<key>`, `github/checks/<key>`, `github/comments/<key>`) or
 the list (`github/issue-lists/<key>`, `github/pull-lists/<key>`, every page), with the time it was
-read, so the next command reads it from the core instead of asking for a file.
+read, so the next command reads it from the core instead of asking for a file. The work queue asks
+each repository's open issues and pull requests whole (`github/open-lists/<key>`, its key
+`<owner>.<repo>`), which the refresh keeps current by one cheap check.
 
 A snapshot's key is `<owner>.<repo>.<number>` and a list's `<owner>.<repo>.<state>`, then each
 label, all in lower case: SE's issue 1036, its owner `alice`, stands at
