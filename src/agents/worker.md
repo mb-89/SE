@@ -158,7 +158,7 @@ report, and then we collect it in the retros."
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
      through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
-   - Never edit a ticket by hand: the queue's guard warns about it and will refuse it. Then
+   - Never edit a ticket by hand: the queue's guard refuses it. Then
      commit as the work model's
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
      environment's [`commit_trailer`](../skills/work-model/references/project.md#what-the-project-provides) if
