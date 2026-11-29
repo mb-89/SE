@@ -178,8 +178,9 @@ pull request carries its field report.
   - `in-progress` is the claim's flag; its heartbeat is one beat line in the issue's body, which
     the worker's hook renews, so `ready` names a claim live or stale from the issue alone
     ([docs/settings.md "Workers"](../../../docs/settings.md#workers)).
-  - Nothing frees a stale claim on its own: releasing it (its branch deleted, `in-progress` and
-    the beat line removed) is the person's step, which SE prepares.
+  - Nothing frees a stale claim on its own: releasing it (its `Started:` comment answered,
+    `in-progress` and the beat line removed, `work_tickets.py unclaim`) is the person's step,
+    which SE prepares.
   - `file --blocked-by <n>` links the blockers before it adds `ready`.
 - **No dangling references**: `file`, `backlog file` and `route` refuse a body that names an se
   command or subcommand, or an se script file, that se does not have, naming each.
@@ -658,6 +659,32 @@ number; it appears before the name in the title.
   has answered and nothing more is needed from that session; SE retains the answers and draft paths
   for mechanical filing and closing. Never keep a session "in case": its files survive archiving.
 
+### Done work leaves nothing behind
+
+The owner: "Delete the branch when you're done, delete the session when you're done, delete the
+work tree when you're done. It applies to everything that has to do with SE or is managed by SE."
+One rule, in every project SE works on, whatever it delivers:
+
+- **A worktree** goes after integration, as [Worktrees](#worktrees) says.
+- **A branch** exists only once there is work to keep: a claim pushes none, and the worker's
+  first push is its delivery ([the claim](#worktrees)).
+- **A branch** goes when its pull request closes, through the project's `branch-cleanup` workflow,
+  as a cloud session cannot delete a ref itself: the closed pull request's head at once, and in
+  its sweep every other branch whose commits are all on the integration branch or that a closed
+  pull request keeps ([docs/running.md "Workflows"](../../../docs/running.md#workflows)).
+  - Nothing unmerged is deleted on its own: a branch with commits nothing else keeps stays for the
+    person, and the start report lists it with every other leftover
+    ([docs/fleet.md "Leftovers"](../../../docs/fleet.md#leftovers)), with the one `ref-maintenance`
+    run that deletes them.
+- **A session** goes when its work has landed or it is drained:
+  - SE archives each session it started (a reviewer, a retro, a researcher, a spike, an
+    integrator drained of work) once its work has landed or nothing more is needed from it;
+  - an integrator archives each worker it landed, right after the landing.
+
+A miss is visible: the start report's `Leftovers:` line names what is still there a day after it
+last changed, by kind. The start's hook cannot read sessions, so SE adds them after each start
+from `list_sessions` (`work_tickets.py leftovers --sessions`).
+
 ### Suite at a moved pin
 
 When the acceptance names the complete suite and a dependency pin moves, the suite runs at the new
@@ -716,38 +743,43 @@ Pull requests built on an old `main` cause most integration trouble.
 
 ## Worktrees
 
-- **The claim**: a work issue is claimed by creating its branch on the remote that hosts the
-  issue's repository, before any worktree or label.
-  - That remote is found from the issue, not from `origin`: the checkout's remote whose URL names
-    the issue's repository, `origin` first, else that repository's URL on its host.
-  - The branch is created at the newest `main` with a push that holds only while the branch does
-    not exist there, so the host lets the first starter create it and refuses every other.
-  - A refused claim names the branch and the remote and changes nothing.
-  - An unused claim is no claim: a branch there with no commit beyond `main` and behind it, of an
-    issue not labelled `in-progress`. `ready` lists its issue, and `claim` and `start` take it,
-    moving it to the newest `main` with a lease on its tip, so only the first of two starts does.
-    A branch at the newest `main` is a start's claim in flight and stays refused.
+- **The claim**: a work issue is claimed by its `Started:` comment, before any worktree or label;
+  a claim pushes no branch, and the worker's first push is its delivery, so an undone or
+  abandoned claim leaves nothing behind.
+  - The comment names the branch and the newest `main` it starts from. The claim posts it, then
+    reads the comments back: it holds only where its comment is the oldest live one, those after
+    the last `Claim undone:` answer, so of two starts the first to comment holds it.
+  - A refused claim names the comment that holds the issue and changes nothing else; a loser's
+    own comment stays, outranked.
+  - It is also refused where the branch already holds commits on the remote that hosts the
+    issue's repository, a worker's. That remote is found from the issue, not from `origin`: the
+    checkout's remote whose URL names the issue's repository, `origin` first, else that
+    repository's URL on its host.
+  - An unused claim is no claim: of an issue not labelled `in-progress`, a `Started:` comment made
+    at an older `main`, or a branch there with no commit beyond `main` and behind it. `ready`
+    lists its issue, and `claim` and `start` take it with a comment of their own. A comment at the
+    newest `main` is a start's claim in flight and stays refused.
+  - Without gh or kern's relay, the claim is the first step of the plan the session runs: it
+    posts the comment and reads the comments back, as above.
   - A claim no worker took, such as one a landing made before it started nothing in the cloud,
     is undone with `work_tickets.py unclaim`, for one or more issues: the beat line removed,
-    `ready` set where `in-progress` is, and the `Started:` comment answered with one line. It
-    refuses an issue whose branch holds commits beyond `main`, a worker's; the branch stays, an
-    unused claim.
+    `ready` set where `in-progress` is, and the `Started:` comment answered with one line, which
+    releases the claim. It refuses an issue whose branch holds commits beyond `main`, a worker's.
 - One worktree per local worker, created when its work starts, from the newest `main`, by
   `work_tickets.py start <issue> --worktree <main checkout>`:
   - it refuses an issue that is not startable (including open blockers, an existing branch that
     is no unused claim, a file-ownership clash or exhausted capacity, the worker limit among it);
-  - it fetches and claims the issue's branch, then runs
-    `git worktree add -b <branch> <worktree-root>/<branch-with-slashes-replaced> <claimed branch>`,
-    from the issue's remote even where `origin` is another, changes the issue's `ready` label
-    to `in-progress` and posts its `Started:` comment;
+  - it claims the issue, then runs
+    `git worktree add -b <branch> <worktree-root>/<branch-with-slashes-replaced> <claimed commit>`
+    and changes the issue's `ready` label to `in-progress`;
   - it prints the worker launch line with the exact created path.
   - In a cloud runner, pass `--cloud-agent <login>` (or set `SE_CLOUD_AGENT`) to claim, assign the
     worker and change the labels without creating a local worktree.
   - A worker started with the session tool (`create_session`) is claimed first with
     `work_tickets.py claim <issue>`, which records the claim in the checkout
     (`.se/claims/<issue>`).
-    - `start` of that issue in the same checkout takes it as its own claim while the branch there
-      still holds the claimed commit, and runs its worktree, label and `Started:` comment steps.
+    - `start` of that issue in the same checkout takes it as its own claim while its `Started:`
+      comment still holds the issue, and runs its worktree and label steps.
     - A start in another checkout is refused, as the claim is not its own.
 - Copilot CLI offers a platform-enforced alternative, not the local-worker launch path:
   `copilot --agent worker --no-ask-user --allow-all-tools --prompt "<worker prompt>"`. Keep
@@ -762,8 +794,8 @@ Pull requests built on an old `main` cause most integration trouble.
 - A project whose packages need more than one plain worktree (paired checkouts, a test environment
   file, linked dependency folders) provides its own creation and removal scripts and names them in
   its `AGENTS.md`; it creates the worktree from the newest `main` with its script.
-  - Then `start --no-create` verifies the linked worktree for the issue's branch, claims that
-    branch at its commit, merges `main` into it, then changes `ready` to `in-progress` and prints
+  - Then `start --no-create` verifies the linked worktree for the issue's branch, claims the
+    issue at that branch's commit, merges `main` into it, then changes `ready` to `in-progress` and prints
     the launch line; without a worktree it refuses.
 - Removal happens only after integration, with `work_tickets.py close --remove
   --integration-target main --worktree <worktree>` or the project's removal script, never
