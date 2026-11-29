@@ -3280,6 +3280,10 @@ def test_derived_from_reads_a_flow_mapping_or_an_indented_one(front, named):
     assert templates.derived_from("---\ntitle: T\n---\n") is None
 
 
+#: The one warning obs gives the filled worked example, its own manifest's chapter list.
+OBS_EXAMPLE_CHAPTER_LIST = "manifest.md:13: hand-written list in a template-controlled note (query-list)"
+
+
 def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, obs_in_process, capsys):
     obs = obs_in_process
     note = (obs / "spec" / "capabilities" / "templates.md").read_text(encoding="utf-8")
@@ -3293,8 +3297,10 @@ def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, ob
     assert filled_by_main(capsys, folder, "--fields-json", json.dumps(MANIFEST_FILLED), "--input-text", BRIEF,
                           "--out", str(vault / "manifest.md"))[0] == 0
     parsed = tmp_path / "document.json"
+    # obs's query-list lint (obs#916, its input-model "Query lists and tables") warns of the worked
+    # example's own chapter list in the filled manifest: obs's to fix, by the ticket SE#2148 files.
     code = build_docs.obs_document(obs, ["--source", str(vault / "manifest.md"), "--document", str(parsed)],
-                                   "templates", adapter=False)
+                                   "templates", adapter=False, allowed=(OBS_EXAMPLE_CHAPTER_LIST,))
     assert code == 0, capsys.readouterr().err
     built = parsed.read_text(encoding="utf-8")
     assert '"derived-from"' in built and '"guidance"' not in built and "{{slot}}" not in built

@@ -152,7 +152,8 @@ def test_the_timeline_is_one_obs_table_with_a_note_per_row():
     assert view["sort"][0] == {"property": "date", "direction": "DESC"}
     assert front(files["entries/a-1.md"]) == {
         "repository": "a", "place": "Today", "date": "2026-11-01", "number": 1, "subject": "issue 1",
-        "status": "in progress", "state": "open", "labels": ["in-progress"], "rank": 0}
+        "status": "in progress", "state": "open", "labels": ["in-progress"],
+        "url": "https://github.com/o/a/issues/1", "rank": 0}
     assert front(files["entries/a-v1.0.0.md"])["number"] == "v1.0.0"
 
 
@@ -179,7 +180,8 @@ def test_an_in_progress_issue_named_by_a_delivered_pull_request_waits_for_the_in
     assert front(files["entries/a-1.md"]) == {
         "repository": "a", "place": "Waiting for integrator", "date": "2026-11-01", "number": 1,
         "subject": "issue 1", "status": "delivered, waiting for the integrator", "mark": "pull request #9",
-        "state": "open", "labels": ["in-progress", "work"], "delivery": "https://github.com/o/a/pull/9", "rank": 1}
+        "state": "open", "labels": ["in-progress", "work"], "delivery": "https://github.com/o/a/pull/9",
+        "url": "https://github.com/o/a/issues/1", "rank": 1}
     assert "delivery" not in front(files["entries/a-2.md"])
     assert "waits for the integrator under Waiting for integrator." in files["manifest.md"]
 
@@ -217,12 +219,13 @@ def test_a_snapshot_saved_before_pull_requests_were_read_has_no_delivery():
     assert "Waiting for integrator under" not in notes(snap)["manifest.md"]
 
 
-@pytest.mark.distinct("asserts the row's opening and link")
-def test_a_row_opens_on_the_first_paragraph_of_its_goal_and_its_link():
+@pytest.mark.distinct("asserts the row's opening and its reference")
+def test_a_row_opens_on_the_first_paragraph_of_its_goal_and_is_its_issues_reference_note():
     body = "<!-- se:fleet -->\n## Goal\n\nA **timeline**\nof `SE`.\n\nMore.\n\n## Requirements\n\n1. x\n"
     files = notes(snapshot(issue(1, "ready", body=body)))
-    assert files["entries/a-1.md"].endswith(
-        "\nA timeline of `SE`\\.\n\n[Open \\#1 on GitHub](<https://github.com/o/a/issues/1>)\n")
+    assert files["entries/a-1.md"].endswith("\nA timeline of `SE`\\.\n")
+    assert front(files["entries/a-1.md"])["url"] == "https://github.com/o/a/issues/1"
+    assert "on GitHub](" not in files["entries/a-1.md"]
     assert timeline.goal("No sections.\n\nSecond.") == "No sections."
 
 
@@ -877,7 +880,7 @@ def test_a_snapshot_of_three_repositories_shows_each_with_kerns_release():
     assert {(front(note)["repository"], front(note)["number"]) for path, note in files.items() if path != "manifest.md"} == {
         ("SE", 1), ("obs", 2), ("kern", 3), ("kern", "v0.14.0")}
     assert "The issues and releases of SE\\, obs and kern, " in files["manifest.md"]
-    assert "(<https://github.com/alice/kern/releases/tag/v0.14.0>)" in files["entries/kern-v0.14.0.md"]
+    assert front(files["entries/kern-v0.14.0.md"])["url"] == "https://github.com/alice/kern/releases/tag/v0.14.0"
     requests = table(files)["obsHtml"]["liveSource"]["changes"][0]["requests"]
     assert [request["set"]["repository"] for request in requests] == ["SE", "obs", "kern"]
 
