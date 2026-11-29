@@ -155,8 +155,9 @@ report, and then we collect it in the retros."
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
-     through the move: `move --to done --checked <n> --evidence <line>` (each repeatable), never by
-     editing the ticket, which the queue's guard warns about and will refuse; then commit as the work model's
+     through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
+   - Never edit a ticket by hand: the queue's guard warns about it and will refuse it. Then
+     commit as the work model's
      [commit identity](../skills/work-model/SKILL.md#what-the-project-provides), with the
      environment's [`commit_trailer`](../skills/work-model/SKILL.md#what-the-project-provides) if
      it sets one. Commits carry no attribution trailers

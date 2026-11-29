@@ -373,15 +373,6 @@ def gh(monkeypatch) -> FakeGh:
     return fake
 
 
-@pytest.fixture(autouse=True)
-def eligible_worktrees():
-    """A worker worktree's queue reads complete and removable where it holds one, else not
-    initialized (`se queue status`, whose Go tests own what it reports); a test that needs another
-    report answers the call itself, and one that runs the real programs is left alone."""
-    if isinstance(process_door.BACKEND, fake_programs.FakeProcesses):
-        process_door.BACKEND.on(fake_programs.is_queue_status, fake_programs.queue_status())
-
-
 @pytest.fixture
 def worktree(tmp_path: Path) -> Path:
     """A worker's checkout; its se.toml sets the project identity that push needs."""

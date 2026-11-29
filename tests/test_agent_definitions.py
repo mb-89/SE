@@ -608,7 +608,7 @@ def test_the_host_procedure_branches_on_the_tools_the_session_has():
 
 def test_the_host_procedure_uses_the_se_tools_where_present_and_the_scripts_otherwise():
     section = host_procedure()
-    for tool in ("se/status", "se/greeting", "se/tickets", "se/integration", "se/overhaul"):
+    for tool in ("se/status", "se/greeting", "se/queue", "se/integration", "se/overhaul"):
         assert f"`{tool}`" in section, tool
     assert "or the session has no `se` tools, run the same command as its script" in section
     assert "A command no tool offers, every one that writes among them, always runs as its script." in section

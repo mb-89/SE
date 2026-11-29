@@ -11,9 +11,9 @@
   stays untracked, a script in the scratch directory or an ad hoc Python component `se component add`
   scaffolds under `.se/components/`; what the whole system keeps is a tracked component under
   `components/`, with its declaration and tests ([docs/go-core.md](docs/go-core.md)).
-  Each tracked script under `scripts/` has its row and its fate in
-  [docs/scripts-become-components.md](docs/scripts-become-components.md), which also orders the
-  ports; hygiene refuses one without a row.
+  - Each tracked script under `scripts/` has its row and its fate in
+    [docs/scripts-become-components.md](docs/scripts-become-components.md), which orders the
+    ports; hygiene refuses one without a row.
 
 ## Agents and skills
 

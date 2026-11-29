@@ -426,6 +426,8 @@ class FakeProcesses:
             return se_template
         if is_se_review_due(invocation):
             return se_review_due
+        if is_queue_status(invocation):
+            return queue_status()
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return se_recorded
         hook = se_hook(invocation) if self.hooks else None
