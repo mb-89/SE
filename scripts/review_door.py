@@ -5,7 +5,7 @@ trigger of their own (work issue "one-retro-trigger-logic").
 
 Each call runs `se review-due` (`components/cmd/se/review.go`) through the process door, the
 request's JSON on its stdin and both countdowns' JSON on its stdout. The binary is the session's,
-found as scripts/template_door.py finds it. Where that binary is older than the verb, or there is
+found as scripts/go_door.py finds it. Where that binary is older than the verb, or there is
 none, the door runs the trigger's own command from SE's `components/` with `go run`
 (`components/cmd/review-due`, the standard library only, so it builds in a moment).
 
@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 import process_door
-import template_door
+import go_door
 
 ROOT = Path(__file__).resolve().parents[1]
 VERB = "review-due"
@@ -37,7 +37,7 @@ def ask(request: dict) -> dict:
     ReviewDoorError with its reason where it refuses or fails."""
     data = json.dumps(request)
     try:
-        done = process_door.run([template_door.binary(), VERB], input=data,
+        done = process_door.run([go_door.binary(), VERB], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         older = done.returncode == 2 and NO_VERB in (done.stderr or "")
     except FileNotFoundError:
