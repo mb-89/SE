@@ -10,6 +10,7 @@ import difflib
 import fnmatch
 import hashlib
 import io
+import importlib
 import json
 import queue as queues
 import os
