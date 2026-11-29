@@ -4479,6 +4479,13 @@ def refresh(root: Path = ROOT, *, folder: Path | None = None) -> tuple[list[str]
     and whether the project's own `templates/` imports any, so that the fill reads it from the
     working tree, where the import writes."""
     importer = _sibling("template_import")
+    try:
+        return _refresh(importer, root, folder)
+    except importer.TemplateImportError as error:
+        raise TemplateError(str(error)) from None
+
+
+def _refresh(importer, root: Path, folder: Path | None) -> tuple[list[str], bool]:
     if folder is not None:
         return importer.refresh(folder), False
     own = root / TEMPLATES

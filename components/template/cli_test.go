@@ -128,3 +128,18 @@ func serving(t *testing.T, root, repository, se string, tree bool) {
 		s.mu.Unlock()
 	})
 }
+
+// front reads a text in the YAML subset as data, and refuses one that is not, naming where.
+func TestAskReadsFrontData(t *testing.T) {
+	answer, err := Ask(context.Background(), "front", strings.NewReader(`{"text": "generators:\n  - generator: a\n", "where": "generated.yaml"}`))
+	if err != nil {
+		t.Fatalf("front answers %v", err)
+	}
+	entries, _ := answer.(Fronted).Data.Value("generators").([]any)
+	if len(entries) != 1 {
+		t.Fatalf("front answers %v, and wants one generator", answer)
+	}
+	if _, err := Ask(context.Background(), "front", strings.NewReader(`{"text": "a: [\n", "where": "x.yaml"}`)); err == nil || !strings.Contains(err.Error(), "x.yaml") {
+		t.Fatalf("front of a broken text answers %v, and wants its refusal naming where", err)
+	}
+}

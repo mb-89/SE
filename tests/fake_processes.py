@@ -344,6 +344,12 @@ def se_template(invocation: Invocation) -> Answer:
     words = invocation.words
     verb, root = words[2], Path(words[words.index("--root") + 1]) if "--root" in words else Path(invocation.cwd or ".")
     request = json.loads(invocation.stdin.decode("utf-8"))
+    if verb == "front":  # the YAML subset, no catalog read
+        try:
+            data = templates.front_data(request["text"], request["where"], request.get("first") or 1)
+        except templates.TemplateError as error:
+            return Answer(1, "", f"se template front: {error}\n")
+        return Answer(0, json.dumps({"data": data}) + "\n")
     if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
         at = words[words.index("--at") + 1]
         found = templates.own_at(request.get("template", ""), at)

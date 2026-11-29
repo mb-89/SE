@@ -324,3 +324,32 @@ func answersVerb(_ context.Context, req StampRequest) (Parsed, error) {
 	}
 	return Parsed{Template: t.Name, Fields: found}, nil
 }
+
+// FrontRequest is what the verb front asks: a text in the YAML subset SE's templates and data files
+// are written in (front matter without its `---` lines), where it is from for a refusal, and its
+// first line's number there.
+type FrontRequest struct {
+	Text  string `json:"text"`
+	Where string `json:"where"`
+	First int    `json:"first,omitempty"`
+}
+
+// Fronted is what the verb front answers: the text's data.
+type Fronted struct {
+	Data Object `json:"data"`
+}
+
+func frontVerb(_ context.Context, req FrontRequest) (Fronted, error) {
+	first := req.First
+	if first <= 0 {
+		first = 1
+	}
+	data, err := FrontData(req.Text, req.Where, first)
+	if err != nil {
+		return Fronted{}, err
+	}
+	if data == nil {
+		data = Object{}
+	}
+	return Fronted{Data: data}, nil
+}

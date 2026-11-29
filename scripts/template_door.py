@@ -1,6 +1,6 @@
 # se:template se/python-module 1.0.0
 """The one door to SE's template engine, the Go one (`components/template`): a Python script asks it
-`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers` or `scaffold` here and keeps no engine of its own (work issue "go-template-engine-only").
+`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers`, `scaffold` or `front` here and keeps no engine of its own (work issue "go-template-engine-only").
 
 Each call runs `se template <verb>` (`components/template/cli.go`) through SE's door to its Go
 components, scripts/go_door.py, which owns which binary runs; the request's JSON and the answer's
@@ -38,7 +38,7 @@ class TemplateDoorError(go_door.GoDoorError):
 
 
 def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None) -> dict:
-    """The engine's answer to `verb` (fill, check, parse, render, show, stamp, answers or scaffold) of
+    """The engine's answer to `verb` (fill, check, parse, render, show, stamp, answers, scaffold or front) of
     `request`, for the templates of the checkout `root`: by default its own as origin's integration
     branch holds them, with `tree` as its working tree holds them (SE's commands read SE's own so,
     the templates of the se checkout they run from), with `at` as they stood at that commit;
@@ -189,3 +189,9 @@ def scaffold_call(template: str, path: object, root: Path | None = None) -> str:
     code template `template`, as a refusal names it."""
     flag = f" --root {root}" if root is not None else ""
     return f'se template scaffold{flag} < {{"template": "{template}", "path": "{path}", "says": "<one line>"}}'
+
+
+def front_data(text: str, where: str, first: int = 1, *, root: Path = ROOT) -> dict:
+    """`text`, in the YAML subset SE's templates and data files are written in, read as data by the
+    engine; `where` names it in a refusal, `first` is its first line's number there."""
+    return ask("front", {"text": text, "where": where, "first": first}, root=root)["data"]
