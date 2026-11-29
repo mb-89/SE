@@ -96,12 +96,17 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
                               env={"SE_KERN": "on"})
         assert (through_refused.returncode, through_refused.stdout, through_refused.stderr) == (
             1, refused.stdout, refused.stderr)
-        status = run(str(kern), "status", "--root", str(checkout), "--json", cwd=checkout)
-        health = json.loads(status.stdout)["health"]
+        # The Go components run in process, so attached with the core; the calls above reached
+        # the tickets component, whose attach kern's health names a moment later, as kern tells
+        # no attach as an event: its status is asked again, each answer the next ask's start.
+        deadline = time.monotonic() + 30  # a failure bound
+        while True:
+            status = run(str(kern), "status", "--root", str(checkout), "--json", cwd=checkout)
+            health = json.loads(status.stdout)["health"]
+            if {"tickets", *GO} <= set(health["attached"] or []) or time.monotonic() > deadline:
+                break
         # The Python groups placed beside the Go components in the se binary.
         assert sorted(health["instances"]) == sorted(GROUPS + GO)
-        # The Go components run in process, so attached with the core; the calls above waited
-        # for their command's component to attach, and the other placed ones attached alone.
         assert {"tickets", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
         # The github instance names the backend it chose at start.
         assert health["backends"].get("github") in ("relay", "token")
