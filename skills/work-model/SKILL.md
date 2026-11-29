@@ -1253,10 +1253,11 @@ harnesses.
   scripts and `gh`, as SE's own commands do without kern; the greeting then says
   `SE runs without kern`, and so does SE in its first message.
 - **Every session costs the person**: each one is model calls they pay for, a worker's whole run
-  among them (SE's `docs/copilot.md`, "What a session costs"). A role under Copilot still starts
-  each worker, integrator, reviewer and retro session itself, as on every host, because the
-  person wants sessions, never a blocking sub-agent; where the session cannot start one, it
-  gives the person the line that starts it and ends the turn.
+  among them (SE's `docs/copilot.md`, "What a session costs").
+  - A role under Copilot still starts each worker, integrator, reviewer and retro session itself,
+    as on every host: the person wants sessions, never a blocking sub-agent.
+  - Where the session cannot start one, it gives the person the line that starts it and ends the
+    turn.
 - **Starting a session, where the host has a session tool** (`create_session`): use it, as the
   catch-up skill says, titled by `session-title` and tagged `SE`
   ([Visible sessions](#visible-sessions)), and `send_message` for the one message a role sends.
