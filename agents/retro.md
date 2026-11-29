@@ -53,11 +53,11 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    `overhaul.py coverage --repo <main checkout>`, which records each test's coverage, then
    `overhaul.py read <issue> --out <draft>`. Without gh, run each plan they print as the work
    model says.
-   **Ask SE for its input** in the same step: send the SE session your prompt names one message
-   asking for a file of what SE saw go wrong in the window, with the local notes register SE
-   keeps. SE answers with that file's path. Do not wait for it: read it with the field reports when
-   it is there, and where SE has not answered by the time you judge, go on and say so in the
-   Collect step, which the deck shows.
+   **Ask SE for its input** in the same step: send the SE session your prompt names one message,
+   worded as a report: what you collect, where (the run's issue link), and what you need, a file
+   of what SE saw go wrong in the window with the local notes register SE keeps. SE answers with
+   that file's path. Do not wait for it: read it with the field reports when it is there, and where
+   SE has not answered by the time you judge, go on and say so in the Collect step.
 2. **Judge.** Fill the draft's steps and block as its template says
    ([templates/retro.md](../templates/retro.md) for a retro; an overhaul's draft names its
    own): what the table and the matrix leave open, an answer to every standing question
@@ -111,7 +111,11 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    carrying frozen inputs keeps its recorded form and rules. Finding outcomes do not hold the
    gate. An overhaul's `overhaul.py file` is its blessing: it posts the report, the gate open,
    and the overhaul's last finding outcome closes it.
-8. **Hand back.** Send SE's session one message, the one
-   [templates/run-closed.md](../templates/run-closed.md) writes.
+8. **Hand back.** The report and the outcomes are on the run's issue, where SE reads them; send
+   SE's session one short report message, the one
+   [templates/run-closed.md](../templates/run-closed.md) writes. A fleet message is a report:
+   it says what was done and where, never asks SE for a decision that belongs to the person (it
+   names that the person decides, and SE brings it to them), and quotes the person verbatim, with
+   the date, where it relays the person's words.
    SE files the work findings as work issues, each naming every finding it takes as the message
    `templates/finding-ref.md` writes it.
