@@ -46,7 +46,7 @@ jobs:
           key: se-${{ runner.os }}-${{ hashFiles('components/release.toml') }}
       - name: Place the pinned se
         run: |
-          python3 scripts/se_modules.py sync --frozen
+          python3 scripts/se_modules.py sync --fresh
           bash scripts/bootstrap.sh --binary
       # obs builds with the adapter component obs-html, found among the installed ones (docs/documentation.md
       # "Documentation"); a build installs it where it is missing, and fails naming

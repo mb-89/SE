@@ -312,9 +312,10 @@ person who knows one knows all (the person's decision of 22 Nov 2026):
   components add obs-html` are the same call.
 - **README**: `README.md` says what the application is, how to get it running (RUNME), and its
   commands, as the main command's `help` prints them.
-- **Few top-level files**: RUNME's three, `README.md`, `LICENSE`, `AGENTS.md`, `se.toml` and
-  `se.lock`, `wiring.toml` for an application on kern, `docs.md` where documentation is built, and
-  the language's own project files (`pyproject.toml` and `uv.lock`, `go.mod` and `go.sum`). Every
+- **Few top-level files**: RUNME's three, `README.md`, `LICENSE`, `AGENTS.md`, `se.toml`,
+  `wiring.toml` for an application on kern, `docs.md` where documentation is built, and the
+  language's own project files (`pyproject.toml`, `go.mod` and `go.sum`; no lock file,
+  [The lock](modules.md#the-lock)). Every
   other file lives in a folder.
 - **One main command**: every subcommand a person or an agent types is a verb of the main command,
   reached through it and through RUNME. There are no sibling programs (`obs-components` beside
@@ -393,8 +394,9 @@ release, prepares its environment at once, then writes the list and the lock:
   ([Several hosts, one tree](#several-hosts-one-tree)), each prepared the same way.
 - **The environment, prepared at once**, from what the release's tree holds, so a component that
   `add` placed runs on its first use without a hidden step:
-  - `pyproject.toml`: `uv sync --locked` in the placed tree, which builds its environment there; a
-    release without `uv.lock` is refused, as its environment could not be reproduced;
+  - `pyproject.toml`: `uv sync` in the placed tree, which resolves and builds its environment there
+    by the release's own `exclude-newer`, as no release commits `uv.lock`
+    ([The lock](modules.md#the-lock));
   - `go.mod`: `go build ./...` in the placed tree against the host's kern pin, which fetches its
     modules and shows a failure to build at once;
   - neither: nothing to prepare.

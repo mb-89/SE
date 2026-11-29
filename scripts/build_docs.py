@@ -156,7 +156,7 @@ def locked_components(lock: dict[str, tuple[str, str]], manifest: Callable[[str]
                       name: str = ADAPTER) -> list[tuple[str, str]]:
     """``name`` and the components it requires, its se.toml's ``[components]`` but the optional ones and
     theirs in turn, each at the version se.lock locks, requirements first: the set an install takes,
-    so a build never runs on a release SE's lock has not taken (docs/modules.md "Lock-only installs").
+    so a build never runs on a release SE's local cache has not taken (docs/modules.md "The lock").
     ``manifest`` answers a component's se.toml text, None where it has none. Raises ``ValueError``
     naming the component se.lock locks no release of."""
     order: list[tuple[str, str]] = []
@@ -171,7 +171,7 @@ def locked_components(lock: dict[str, tuple[str, str]], manifest: Callable[[str]
                 visit(required.lower(), (*chain, component))
         if component not in lock:
             raise ValueError(f"se.lock locks no release of {' -> '.join((*chain, component))}: run "
-                             f"se_modules.py sync and commit se.lock")
+                             f"se_modules.py sync")
         order.append((component, lock[component][0]))
 
     visit(name, ())

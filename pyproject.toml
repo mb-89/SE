@@ -9,6 +9,9 @@ dependencies = []
 
 [tool.uv]
 package = false
+# Third-party releases are resolved once they are 7 days old (docs/modules.md "The lock"); a
+# package of our own repositories would be exempt by its entry in exclude-newer-package, `false`.
+exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
 # SE's tests; kern's SDK tests run in kern's repository.

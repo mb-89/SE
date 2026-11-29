@@ -28,12 +28,12 @@ go = "components/go.mod"                     # in place of ref: the version that
 | Key | Meaning |
 |---|---|
 | `ref` | the pin, a full commit SHA. Any commit on the component's `main` can be pinned, not only releases; `update` moves it. |
-| `version` | in place of `ref`, a semantic version range of the component's release tags `vMAJOR.MINOR.PATCH` ([Project settings](settings.md#project-settings) says how a component releases): `^1.4` (1.4.0 up to 2.0.0), `~1.4.2` (up to 1.5.0), `1.4` (any 1.4.x) or `1.4.2` (exactly). An entry pins one of `ref`, `version` and `go`. |
-| `go` | in place of `ref` and `version`, for a Go module: `true` (the root's `go.mod`) or a relative path to a `go.mod`. The pin is the exact version that `go.mod` requires of the module path `<name>` (`require kern v0.14.1`), resolved to the tag `v<version>` and locked in `se.lock` as a range is; a `go.mod` without that require, or a version no owner tags, is refused. `update <name>` refuses and names the `go.mod` line to change instead (`update --all` leaves it as it is). A local checkout's version is its `release.toml` `version`. |
+| `version` | in place of `ref`, a semantic version range of the component's release tags `vMAJOR.MINOR.PATCH` ([Project settings](settings.md#project-settings) says how a component releases): `^1.4` (1.4.0 up to 2.0.0), `~1.4.2` (up to 1.5.0), `1.4` (any 1.4.x), `1.4.2` (exactly), or `>=1.2,<2` as `pyproject.toml` declares one (1.2.0 up to 2.0.0). An entry pins one of `ref`, `version` and `go`. |
+| `go` | in place of `ref` and `version`, for a Go module: `true` (the root's `go.mod`) or a relative path to a `go.mod`. The pin is the exact version that `go.mod` requires of the module path `<name>` (`require kern v0.14.1`), resolved to the tag `v<version>` and cached in `se.lock` as a range is; a `go.mod` without that require, or a version no owner tags, is refused. `update <name>` refuses and names the `go.mod` line to change instead (`update --all` leaves it as it is). A local checkout's version is its `release.toml` `version`. |
 | `optional` | `true` marks a component the host works without: `sync` names one no owner offers in one line and goes on. An entry without it is required, and a required one missing fails, naming its path from the root, the remotes read and the remedy. SE's own `se.toml` declares kern, obs and obs-html so, which every start loads from SE's root ([required components](boot.md#required-components)). |
 | `path` | optional relative directory inside the component; without it the whole component is used. |
 | `url` | refused: an entry names no address, since a component is found by its name. A machine that needs another place says so in the machine-local file below. |
-| `se.lock` | next to `se.toml`, it records, as `[components.<name>]`, the release each `version` range and `go` pin of the tree chose, with its version and commit; `sync` and `update` write it and the repository commits it. |
+| `se.lock` | next to `se.toml`, it records, as `[components.<name>]`, the release each `version` range and `go` pin of the tree chose, with its version and commit; `sync` and `update` write it. A local cache, never committed ([The lock](#the-lock)). |
 | Component names | the name of the component's repository, compared without case: 1 to 32 letters, digits and `-`, starting with a letter or digit. Other keys are errors. |
 | The component `se` | se itself; its pin is the se the [public check](../AGENTS.md#public-safety) must run: exactly its `ref`, or any se whose `se.toml` version its `version` range admits. |
 
@@ -57,28 +57,35 @@ says, reading only the checkout's own Git configuration:
 - The releases: its `v` tags, read without fetching objects (`git ls-remote --tags`); the first
   owner that offers a release the pin admits wins, and its highest admitted release is taken.
 
-A clone already at its locked commit is used without asking any remote. A found release whose tag
-points to another commit than `se.lock` records is refused, naming both commits and
-`se_modules.py update <name>`, so a stand-in never replaces a locked component silently.
+A clone already at its cached commit is used without asking any remote, except by `sync --fresh`.
+A found release whose tag points to another commit than `se.lock` records is refused, naming both
+commits and `se_modules.py update <name>`, so a stand-in never replaces a cached component silently.
 
 Another owner's components join by adding any one of that owner's repositories as a remote; a fork
 named like a component under such an owner stands in for it where the pin admits its release.
 
-#### Lock-only installs
+#### The lock
 
-`se.lock` is the known-good set: the releases the tree was tested with. CI installs exactly it,
-so a component's release never changes a consumer's build without a change in the consumer.
+No repository commits a lock file: `se.lock` and `uv.lock` are ignored local caches. A declared range
+and its major say what is compatible; every suite run takes the newest release each admits and tests
+with it, and a failure after a move says what to look at.
 
-- `sync --frozen` places each range and `go.mod` pin at the release `se.lock` records and writes
-  no lock. It refuses, naming `se_modules.py update <name>`, a pin the lock records no admitted
-  release for, and, naming `sync`, an entry the tree no longer reaches.
-- SE's `check` and `docs` workflows sync so (`.github/workflows/check.yml`, `docs.yml`).
-- obs's adapter `obs-html` and the components it requires install at the versions `se.lock`
-  locks, requirements first, and an installed one at another version is replaced
-  (`scripts/build_docs.py` `locked_components`); a lock that lacks one refuses the build.
-- The set moves only through a machine: the start's update moves each lock to the newest release
-  its pin admits ([docs/boot.md](boot.md#the-update)), and the branch that commits it lands only
-  after CI passed on exactly that lock.
+- Every suite run resolves again before its setup (`work_tickets.py suite`, `resolve_dependencies`):
+  `se_modules.py sync --fresh` places each range at the newest release it admits, whatever the cache
+  records, and `uv lock --upgrade` does so for a `pyproject.toml`'s packages.
+- Third-party Python releases are resolved once they are 7 days old: `pyproject.toml` `[tool.uv]`
+  `exclude-newer = "7 days"`. A release of our own repositories is resolved at once: a component by
+  its tag, a Python package of ours by its entry `false` in `exclude-newer-package`.
+- The suite's verdict is keyed by the resolved versions beside the tree hash (`scripts/verdicts.py`),
+  so a dependency that moved on the same tree finds no verdict, and no push stands on a stale one.
+- A failed run names each dependency that moved since the last passing run on the integration
+  branch, with both versions, or says where none is recorded.
+- The commit hook refuses a commit whose tree holds either file, naming `git rm --cached`
+  (`scripts/commit_checks.py`), and SE's hygiene a tracked one (its check `lock-files`).
+- `go.sum` stays committed: it holds checksums, not choices, and the Go tools need it.
+- CI and the docs build sync so (`.github/workflows/check.yml`, `docs.yml`); obs's adapter `obs-html`
+  and the components it requires install at the versions the cache holds, requirements first
+  (`scripts/build_docs.py` `locked_components`).
 
 #### Candidates before the tag
 
@@ -86,7 +93,7 @@ A component's release proves its consumers still pass before it tags: for each c
 in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit> [-- <command>]`.
 
 - It places the component of the consumer's tree at the candidate, runs the command (default
-  `se.toml` `[tests] command`), and places it back at the commit `se.lock` locks.
+  `se.toml` `[tests] command`), and places it back at the commit `se.lock` caches.
 - `se.toml` and `se.lock` stay as they are; the exit code is the command's, and one line names
   the consumer, the candidate, the verdict and the command.
 - A red consumer blocks a release that is not breaking; a breaking release instead files a

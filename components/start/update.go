@@ -375,7 +375,7 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 		if shown == "" {
 			shown = "none"
 		}
-		out = append(out, name+": "+shown+" -> "+version+" (se.lock; commit it)")
+		out = append(out, name+": "+shown+" -> "+version+" (se.lock, a local cache)")
 		sections = append(sections, between(ctx, w, se, ownGuide(ctx, w, se, root, name), name, parseVersion(was), parseVersion(version))...)
 	}
 	out = append(out, left...)

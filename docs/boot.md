@@ -160,7 +160,8 @@ is behind. It runs its steps in order, each decided from versions alone, and rep
    - A release beyond a pin is listed as `breaking` or `newer`, with what moving the pin needs.
      The boot never takes it; the update does.
 3. **The upgrade**, with `--upgrade` only: SE and every lock moved within the pins, as `refresh`
-   moves them, trial start included; a development checkout stays. Commit `se.lock`.
+   moves them, trial start included; a development checkout stays. `se.lock` is a local cache,
+   never committed ([The lock](modules.md#the-lock)).
 4. **The report**: the rows, then `Moved: <n> items` after an upgrade, else the items there are to
    take, and `Left: <n> releases beyond a pin` where there are.
 
@@ -187,7 +188,8 @@ each named in its line.
    beyond it moves to that release: a range to `^<newest>` in `se.toml`, a go pin's require in
    its `go.mod`. A component's own pin is a ticket for its repository; a commit pin is named with
    the command that moves it.
-4. **Every lock** to the newest release its pin admits; commit `se.toml`, `se.lock` and `go.mod`.
+4. **Every lock** to the newest release its pin admits, in the local cache `se.lock`; commit `se.toml`
+   and `go.mod`.
 5. **The upgrade guide's steps between the versions**: the sections of `docs/upgrading.md` from the
    version left to the version taken, SE's from the new SE's guide, each component's from its own
    guide or else SE's, in order. The skill follows each, every step and then its check.

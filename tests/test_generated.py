@@ -199,7 +199,7 @@ def se_files() -> list[str]:
     ignored = {".git", ".se", ".venv", ".pytest_cache", "__pycache__"}
     return sorted(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*")
                   if path.is_file() and not ignored & set(path.relative_to(ROOT).parts)
-                  and path.suffix != ".pyc" and path.name != ".public-check.local")
+                  and path.suffix != ".pyc" and path.name not in {".public-check.local", "se.lock", "uv.lock"})
 
 
 def test_se_marks_and_declares_every_generated_file() -> None:

@@ -254,7 +254,7 @@
 ]
 "se_modules.py" = [
     "--all",
-    "--frozen",
+    "--fresh",
     "--json",
     "--local",
     "--project",

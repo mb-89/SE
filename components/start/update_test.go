@@ -182,7 +182,7 @@ func TestTheUpdateTakesSEAcrossItsMajorMovesEveryOwnPinAndLockAndHandsOverTheGui
 		t.Fatal("the pin moved in se.toml")
 	}
 	equal(t, r.lock()["lib"], [2]string{"2.0.0", r.lib.tags["v2.0.0"]})
-	lineWith(t, lines, "lib: 1.0.0 -> 2.0.0 (se.lock; commit it)")
+	lineWith(t, lines, "lib: 1.0.0 -> 2.0.0 (se.lock, a local cache)")
 	text := strings.Join(lines, "\n")
 	at := func(s string) int {
 		i := strings.Index(text, s)

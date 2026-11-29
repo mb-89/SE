@@ -1807,7 +1807,7 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # One job, every check the integration runs: the checks of the tree that are no tests run
     # in the suite (se.toml [tests.checks], the layouts first, before the suite rebuilds them),
     # and the one acceptance reads the verdicts after it.
-    steps = ["public_check.py --rev", "scripts/se_modules.py sync --frozen kern",
+    steps = ["public_check.py --rev", "scripts/se_modules.py sync --fresh kern",
              "scripts/work_tickets.py field-report --check", "scripts/api_surface.py check --base",
              "scripts/se_templates.py check-files --changed",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
