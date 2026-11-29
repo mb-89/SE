@@ -177,10 +177,10 @@ each named in its line.
    where the project pins se (`[components.se]`), that pin moves with it. A development checkout
    stays.
    - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
-     it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>` (placed by
-     `bootstrap.sh --release-binary` where missing), never the installed `se` nor the binary an
-     earlier start named; it is handed the session's start, so no component answers with the code
-     it loaded before.
+     it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
+     `bootstrap.sh --release-binary` where missing.
+   - Never the installed `se` nor the binary an earlier start named. The core is handed the
+     session's start, so no component answers with the code it loaded before.
    - One line each; a core that does not come back fails the update, and one whose pinned binary
      cannot be placed keeps running, named.
 3. **Every pin the newest releases need.** Each of the project's own pins whose newest release lies
