@@ -747,7 +747,7 @@ def blocked(monkeypatch, body: str, blocker: int) -> str:
 def test_blocks_output_passes_the_work_template(catalog, monkeypatch):
     work = catalog["work"]
     once = blocked(monkeypatch, WORK_BODY, 12)
-    assert "## Blocked by\n\nNone\n#12\n" in once
+    assert "## Blocked by\n\n#12\n" in once
     twice = blocked(monkeypatch, blocked(monkeypatch, WORK_BODY.replace("None\n", "#3\n"), 4), 5)
     assert "## Blocked by\n\n#3\n#4\n#5\n" in twice
     for body in (once, twice):

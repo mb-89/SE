@@ -3626,6 +3626,54 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
     assert (main_checkout / "worker.txt").read_text(encoding="utf-8") == "worker\n"
 
 
+def test_integrate_refuses_a_stale_local_branch_naming_it_before_merging(main_checkout, monkeypatch):
+    """integrate merges the pull request's head: a local branch of that name holding commits the
+    head lacks is refused before anything is merged, naming it (SE#1864)."""
+    head, _ = delivered_worker(main_checkout, monkeypatch)
+    git_ok("-C", str(main_checkout), "worktree", "remove", "--force", str(main_checkout.parent / "worker"))
+    git_ok("-C", str(main_checkout), "branch", "-D", "feature/worker")
+    git_ok("-C", str(main_checkout), "switch", "-q", "-c", "feature/worker")
+    (main_checkout / "stale.txt").write_text("stale\n", encoding="utf-8")
+    git_ok("-C", str(main_checkout), "add", "stale.txt")
+    git_ok("-C", str(main_checkout), "commit", "-q", "-m", "left from an old claim")
+    git_ok("-C", str(main_checkout), "switch", "-q", "main")
+    base = origin_main(main_checkout)
+
+    with pytest.raises(work_tickets.QueueError, match=r"The local branch feature/worker at \w+ holds "
+                       r"commits the pull request head \w+ lacks: it is stale"):
+        work_tickets.integrate(main_checkout, 7, None, None)
+    assert origin_main(main_checkout) == base
+
+
+def test_integrate_closes_a_complete_delivery_whose_description_names_its_issue_only_with_refs(
+        main_checkout, monkeypatch):
+    head, calls = delivered_worker(main_checkout, monkeypatch)
+    body = "Refs https://git.example/owner/tracker/issues/5\n\n" + reported_at(head)
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
+        json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": body,
+                    "url": "https://git.example/owner/repo/pull/7"})
+        if args[:2] == ["pr", "view"] else ""))
+
+    work_tickets.integrate(main_checkout, 7, None, None)
+    assert ["issue", "close", "5", "--repo", "git.example/owner/tracker"] in calls
+
+
+def test_a_partial_landing_whose_issue_stays_open_keeps_it_in_progress():
+    """#1796's later pieces still ran when a partial landing took in-progress off (SE#1864)."""
+    def actions(plan):
+        return {step.action.split(":")[0] for step in plan.steps}
+    partial = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
+                                         "Landed.", "Integrated.", ["piece 2"], partial=True)
+    assert not actions(partial) & {"remove_label", "beat", "close_issue"}
+    complete = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
+                                          "Landed.", "Integrated.", [])
+    assert {"remove_label", "beat", "close_issue"} <= actions(complete)
+    closed_partial = work_tickets.closeout_plan(
+        "git.example/owner/repo", "git.example/owner/repo", 3, 7, "Landed.", "Integrated.", [],
+        ["piece 2"], partial=True)
+    assert {"remove_label", "close_issue"} <= actions(closed_partial)
+
+
 @pytest.mark.parametrize("failed_step", ["Complete suite", "Output regeneration", "Project check"])
 def test_integrate_failure_restores_pre_merge_main_and_escalates(
         main_checkout, monkeypatch, failed_step):

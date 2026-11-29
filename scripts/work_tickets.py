@@ -3358,6 +3358,33 @@ def branch_head(root: Path, branch: str) -> str:
     )
 
 
+def pull_head(root: Path, branch: str, head: str) -> str:
+    """The commit `integrate` merges: the pull request's head `head` itself, fetched from origin's
+    `branch` where the checkout lacks it, never a local branch of that name in its place
+    (SE#1864). A local `branch` that holds commits the head lacks is stale work the pull request
+    does not carry: refused before anything is merged, naming it. A local branch the head contains,
+    such as `start`'s at the claim commit, is no refusal. Without a head (no pull request read),
+    `branch_head`."""
+    if not head:
+        return branch_head(root, branch)
+    if run_git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
+        run_git(root, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+    if run_git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
+        raise QueueError(f"Cannot find the pull request head {head[:12]} of {branch} in {root} or "
+                         f"on origin; fetch it (git -C {root} fetch origin {branch}) and integrate "
+                         "again; nothing was merged")
+    local = run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+    if local.returncode == 0:
+        tip = local.stdout.strip()
+        if run_git(root, "merge-base", "--is-ancestor", tip, head).returncode != 0:
+            raise QueueError(
+                f"The local branch {branch} at {tip[:12]} holds commits the pull request head "
+                f"{head[:12]} lacks: it is stale, not what was delivered. Nothing was merged; "
+                f"remove or reset it (git -C {root} branch -f {branch} {head[:12]}) and integrate "
+                "again")
+    return head
+
+
 def reported_tip(report_body: str) -> str:
     match = BRANCH_TIP_PATTERN.search(report_body)
     if match is None:
@@ -10198,6 +10225,13 @@ def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[i
                    if number or repo.casefold() == own})
 
 
+def report_result(report: str) -> str:
+    """The field report's `**Result:**`, complete or partial; partial where it names neither, so
+    nothing closes on a report that does not say it is complete."""
+    found = FIELD_REPORT_RESULT_PATTERN.search(report)
+    return found[1] if found is not None else "partial"
+
+
 def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[list[int], bool]:
     """What `integrate` closes for the pull request `description`: every other issue of `tracker`
     it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, and whether the work
@@ -10209,7 +10243,8 @@ def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[
 
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
                   comment: str, pending: list[str], left: list[str] | None = None,
-                  also: list[int] | None = None, close_work: bool = True) -> Plan:
+                  also: list[int] | None = None, close_work: bool = True,
+                  partial: bool = False) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
@@ -10218,7 +10253,8 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
     `Refs`, the work issue gets its comment and stays open.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
-    them, and `ready` comes off before the close."""
+    them, and `ready` comes off before the close. A `partial` delivery whose work issue stays
+    open keeps `in-progress` and its beat: its later pieces still run (SE#1864)."""
     pulls = owner_repo(remote)
     issues = owner_repo(tracker)
     if work_number is None:
@@ -10229,6 +10265,10 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
                  {**pulls, "pullNumber": pull_number, "state": "closed"}),
         ), "the authorized fix has no work issue to close")
     unready = (label_step(tracker, work_number, "ready", add=False),) if left else ()
+    stays_open = bool(pending) or not close_work
+    out_of_progress = () if partial and stays_open else (
+        label_step(tracker, work_number, "in-progress", add=False),
+        beat_step(tracker, work_number, write=False))
     return Plan(f"close out #{work_number}", (
         Step("comment_pull", "add_issue_comment",
              {**pulls, "issue_number": pull_number, "body": landed}),
@@ -10236,8 +10276,7 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
              {**pulls, "pullNumber": pull_number, "state": "closed"}),
         Step("comment_issue", "add_issue_comment",
              {**issues, "issue_number": work_number, "body": comment}),
-        label_step(tracker, work_number, "in-progress", add=False),
-        beat_step(tracker, work_number, write=False),
+        *out_of_progress,
         *unready,
         *(() if pending or not close_work else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
@@ -10458,15 +10497,16 @@ def integrate(
     late = check_branch_tip(root, report, branch, head or branch, included)
     landing = f"{LANDING_PREFIX}{branch}"
     feedback.phase(f"merge {branch} on {landing}")
+    merge_ref = pull_head(root, branch, head)
     checked_git(root, "switch", "-q", "-C", landing, base)
-    merged = run_git(root, "merge", "--no-ff", "-m", f"Integrate {branch}", branch_head(root, branch))
+    merged = run_git(root, "merge", "--no-ff", "-m", f"Integrate {branch}", merge_ref)
     if merged.returncode != 0:
         conflicts = run_git(root, "diff", "--name-only", "--diff-filter=U")
         conflicted = [line for line in conflicts.stdout.splitlines() if line.strip()]
         regenerable = generated_files.regenerable(root)
         def regenerated(path: str) -> bool:
             return generated_files.regenerated_by(regenerable, path) is not None
-        if not component_versions.merge_past_claims(root, conflicted, base, branch_head(root, branch),
+        if not component_versions.merge_past_claims(root, conflicted, base, merge_ref,
                                                     landing, f"Integrate {branch}", regenerated):
             abandon_landing(root, target, landing)
             raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'unknown files'}")
@@ -10551,6 +10591,7 @@ def integrate(
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "scope": scope,
+            "result": report_result(report),
             **({"landing_once": True} if once else {}),
         }
         record = integrator_record(root, landed, tested)
@@ -10969,10 +11010,13 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
         f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
+    partial = state.get("result") == "partial"
+    # A complete delivery closes its work issue whatever its description says about closing.
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points, *pieces], left,
-                         [int(number) for number in also], bool(close_work))
+                         [int(number) for number in also], bool(close_work) or not partial,
+                         partial)
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):
