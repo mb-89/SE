@@ -56,6 +56,8 @@ hook=false
 [ "${1:-}" = "--hook" ] && hook=true
 binary=false
 [ "${1:-}" = "--binary" ] && binary=true
+release_binary=false
+[ "${1:-}" = "--release-binary" ] && release_binary=true
 notes=()
 # The lines the start before a refresh said (se start-refresh), carried into this one.
 if [ -n "${SE_START_REFRESHED:-}" ]; then
@@ -355,6 +357,14 @@ binary_ready() {
 # `get se` line): fetched from its release, else built with go, then linked as ~/.se/bin/<name>;
 # its last step writes <se root>/.se/.runtime/runme-se, the version it linked, RUNME's need.
 binary_step() {
+  binary_place
+  kern_link "$bin"
+  mkdir -p "$se_root/.se/.runtime" && printf '%s\n' "$version" >"$se_root/.se/.runtime/runme-se"
+}
+# The binary this checkout pins, at ~/.se/bin/<name>-<version>: fetched from its release, else built
+# with go; linked nowhere, so --release-binary places a release's binary for its trial start
+# (scripts/go_door.py `release_binary`) without switching the machine's ~/.se/bin/<name>.
+binary_place() {
   project="$se_root"
   kern_place
   kern_locate || need "SE's checkout $se_root names no application binary (se_modules.py app-binary)"
@@ -372,8 +382,6 @@ binary_step() {
       fi
     fi
   fi
-  kern_link "$bin"
-  mkdir -p "$se_root/.se/.runtime" && printf '%s\n' "$version" >"$se_root/.se/.runtime/runme-se"
 }
 if [ "$kern_mode" = --kern-place ]; then
   # <bin> fetch <archive url> <SHA256SUMS file> <binary in it>, or <bin> build <build folder> <package>.
@@ -463,6 +471,12 @@ fi
 if $binary; then
   binary_step
   finish 0
+fi
+# --release-binary (go_door.py `release_binary`): the binary placed, its path the one line on stdout.
+if $release_binary; then
+  binary_place
+  printf '%s\n' "$bin"
+  exit 0
 fi
 
 # Components (docs/components.md "Required and optional at start"): the tree of the project's
