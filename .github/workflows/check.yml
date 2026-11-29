@@ -95,15 +95,11 @@ jobs:
         uses: ./.github/actions/release-kind
       - uses: astral-sh/setup-uv@v7
       # kern at the version components/go.mod requires (se.toml [components.kern], docs/modules.md "Modules"),
-      # in .se/modules/kern, which go.mod's replace names; a committed se.lock that lags the require
-      # fails here. First, as the command reference (kern's SDK) and the suite read it.
+      # in .se/modules/kern, which go.mod's replace names; lock-only (docs/modules.md "Lock-only
+      # installs"), so a committed se.lock that lags the require fails here, naming the remedy.
+      # First, as the command reference (kern's SDK) and the suite read it.
       - name: kern at the pin components/go.mod requires
-        run: |
-          uv run python scripts/se_modules.py sync kern
-          if ! git diff --exit-code -- se.lock; then
-            echo "::error::se.lock does not lock the kern components/go.mod requires: run uv run python scripts/se_modules.py sync kern and commit se.lock"
-            exit 1
-          fi
+        run: uv run python scripts/se_modules.py sync --frozen kern
       # Before the suite, whose start regenerates the layout (tests/conftest.py).
       - name: The generated layout matches src/
         run: uv run python scripts/se_plugin.py check
