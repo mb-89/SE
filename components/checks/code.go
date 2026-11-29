@@ -160,7 +160,7 @@ func (h *Hygiene) spot() ([]string, error) {
 		}
 	}
 	var refused []string
-	owners := map[string]bool{}
+	owners, warned := map[string]bool{}, map[string]bool{}
 	for _, name := range names {
 		for _, f := range source.Facts[name] {
 			if f.Kind == "def" && (f.Extra == "function" || f.Extra == "top-function") {
@@ -176,13 +176,18 @@ func (h *Hygiene) spot() ([]string, error) {
 			finding := fmt.Sprintf("%s:%d: computes %s, %s, a second time (%s); call its owner %s instead (rule book gen-002)", name, f.Line, factName, fact.What, f.Value, fact.Owner)
 			if fact.Level == levelWarn {
 				h.Warn("spot: warning: " + finding)
+				warned[factName] = true
 			} else {
 				refused = append(refused, finding)
 			}
 		}
 	}
 	for _, factName := range sortedKeys(h.Facts) {
-		if fact := h.Facts[factName]; !owners[fact.Owner] {
+		fact := h.Facts[factName]
+		if fact.Level == levelWarn && !warned[factName] {
+			refused = append(refused, factName+`: no second computation left at level warn: set its level to "error" in KnownFacts (components/checks/hygiene.go; rule book tst-007)`)
+		}
+		if !owners[fact.Owner] {
 			refused = append(refused, fmt.Sprintf("%s: its owner %s is gone; name the function that computes it now in KnownFacts (components/checks/hygiene.go)", factName, fact.Owner))
 		}
 	}

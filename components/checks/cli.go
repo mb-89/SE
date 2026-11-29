@@ -67,6 +67,11 @@ func Report(ctx context.Context, h *Hygiene, only []string, out interface{ Write
 	if skipped := h.DoorsSkip(); skipped != "" && ran["doors"] {
 		print("hygiene: doors: skipped: %s", skipped)
 	}
+	// The levels are SE's own migrations, so only SE's own checkout can have left one behind.
+	behind := map[string]string{}
+	if filepath.Clean(h.Root) == filepath.Clean(h.se()) {
+		behind = WarnLeftBehind(results, Levels)
+	}
 	var failed []string
 	refused, warned := 0, 0
 	for _, result := range results {
@@ -77,6 +82,12 @@ func Report(ctx context.Context, h *Hygiene, only []string, out interface{ Write
 				prefix = "warning: "
 			}
 			print("hygiene: %s: %s%s", result.Name, prefix, finding)
+		}
+		if refusal, ok := behind[result.Name]; ok {
+			print("hygiene: %s: %s", result.Name, refusal)
+			failed = append(failed, result.Name)
+			refused++
+			continue
 		}
 		if len(result.Findings) == 0 {
 			continue

@@ -134,6 +134,13 @@ var renamed = strings.NewReplacer(
 	"(door_report.py --list names each)", "(se doors --list names each)",
 )
 
+// sinceRecording are the findings of rules the Python hygiene gained after the recording, by check:
+// each inserted before the recorded finding it names. Rule book tst-007 (#2171): a fact at warn with
+// no second computation left is refused, before its owner-gone line.
+var sinceRecording = map[string][2]string{
+	"spot": {"tally: its owner", `tally: no second computation left at level warn: set its level to "error" in KnownFacts (components/checks/hygiene.go; rule book tst-007)`},
+}
+
 func TestEachCheckFindsOnTheFixtureWhatItsPythonOriginalFound(t *testing.T) {
 	var recorded struct {
 		Findings map[string]struct {
@@ -184,6 +191,16 @@ func TestEachCheckFindsOnTheFixtureWhatItsPythonOriginalFound(t *testing.T) {
 		}
 		for i := range want.Findings {
 			want.Findings[i] = renamed.Replace(want.Findings[i])
+		}
+		if added, ok := sinceRecording[name]; ok {
+			var with []string
+			for _, finding := range want.Findings {
+				if strings.HasPrefix(finding, added[0]) {
+					with = append(with, added[1])
+				}
+				with = append(with, finding)
+			}
+			want.Findings = with
 		}
 		for i := range want.Printed {
 			want.Printed[i] = renamed.Replace(want.Printed[i])

@@ -239,3 +239,43 @@ func TestARunOfAnSEScriptInTheProjectsEnvironmentFails(t *testing.T) {
 		t.Errorf("a record outside the skipped files is one: %q", all)
 	}
 }
+
+func TestASpotFactLeftAtWarnOnceNoSecondComputationStandsIsRefused(t *testing.T) {
+	h, _ := build(t)
+	h.Run = scripted(t, nil)
+	h.Facts = map[string]KnownFact{"acceptance": {"scripts/tool.py:other", []string{"none.computes"}, levelWarn, "a fact"}}
+	found, err := h.spot()
+	want := []string{`acceptance: no second computation left at level warn: set its level to "error" in KnownFacts (components/checks/hygiene.go; rule book tst-007)`}
+	if err != nil || !reflect.DeepEqual(found, want) {
+		t.Errorf("%v %q", err, found)
+	}
+}
+
+func TestACheckLeftAtWarnWithNothingFoundIsRefusedNamingTheStepToError(t *testing.T) {
+	levels := map[string]string{"moving": levelWarn, "moved": levelWarn, "strict": levelError}
+	results := []Result{{"moving", []string{"scripts/a.py: still the old way"}}, {"moved", nil}, {"strict", nil}}
+	want := map[string]string{"moved": `no finding left at level warn: set its level to "error" in Levels (components/checks/hygiene.go; rule book tst-007)`}
+	if got := WarnLeftBehind(results, levels); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v", got)
+	}
+	// On SE's own checkout (Root is SE) the report refuses it; on a project, whose levels SE's
+	// migrations are not, it does not.
+	h, _ := build(t)
+	h.Run = scripted(t, nil)
+	var out strings.Builder
+	h.Facts = map[string]KnownFact{}
+	if code := Report(context.Background(), h, []string{"enums"}, &out); code != 0 {
+		t.Errorf("a check that did not run is not left behind: %s", out.String())
+	}
+	Levels["enums"] = levelWarn
+	defer delete(Levels, "enums")
+	out.Reset()
+	if code := Report(context.Background(), h, []string{"enums"}, &out); code != 1 || !strings.Contains(out.String(), "hygiene: enums: no finding left at level warn") {
+		t.Errorf("exit %d: %s", code, out.String())
+	}
+	h.SE = t.TempDir()
+	out.Reset()
+	if code := Report(context.Background(), h, []string{"enums"}, &out); code != 0 {
+		t.Errorf("a project's checkout: exit %d: %s", code, out.String())
+	}
+}

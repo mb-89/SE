@@ -84,7 +84,9 @@ import (
 //   - scripts-standing: each tracked script whose fate is one of StandingFates still stands, at
 //     ScriptsStandingLevel.
 //
-// A check at the level "warn" (Levels) prints its findings as warnings and passes. An allow list's
+// A check at the level "warn" (Levels) prints its findings as warnings and passes; on SE's own
+// checkout (Root is SE) one that finds nothing is refused, naming the step to "error" (WarnLeftBehind,
+// rule book tst-007), as a warning level is a day-one path, never a resting place. An allow list's
 // entry that no longer names such a file is refused, so the lists stay true. A check that SE's
 // Python still owns runs as its script's command line: its refusals are its findings, its warning
 // lines are printed and pass, and an exit code beyond 1 is a check that could not run.
@@ -406,4 +408,22 @@ func (h *Hygiene) scriptWarning(check string, warns bool, script string, args ..
 		return said, nil
 	}
 	return nil, couldNot("%s: %s exited with %d: %s", check, script, code, strings.Join(said, "; "))
+}
+
+// WarnLeftBehind is each check at the level "warn" in levels that found nothing, with its refusal:
+// a warning level is the rule's day-one path while the cases are fixed, never a resting place (rule
+// book tst-007), so once none is left the step to "error" is due and named.
+func WarnLeftBehind(results []Result, levels map[string]string) map[string]string {
+	found := map[string]int{}
+	ran := map[string]bool{}
+	for _, result := range results {
+		found[result.Name], ran[result.Name] = len(result.Findings), true
+	}
+	behind := map[string]string{}
+	for name, level := range levels {
+		if level == levelWarn && ran[name] && found[name] == 0 {
+			behind[name] = `no finding left at level warn: set its level to "error" in Levels (components/checks/hygiene.go; rule book tst-007)`
+		}
+	}
+	return behind
 }
