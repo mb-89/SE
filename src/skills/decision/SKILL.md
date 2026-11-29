@@ -91,8 +91,18 @@ Any longer material goes in `##` sections after it, which obs shows as tabs.
 its fence, so the deck shows them above the options. It warns of an option without `success`, a
 mark without `because`, or an option whose text names another's key or short name.
 
-The aim is no failed item: a failed item's answer says what would fix it. The worked example is
-[the decision deck](references/decision-deck.md).
+The aim is no failed item: a failed item's answer says what would fix it. The worked example is a
+deck of two independent pages, [how decisions reach the person](references/decision-deck.md) and
+[whether a deck still listens](references/deck-state.md), whose manifest lists one note each:
+
+```markdown
+---
+title: Decisions
+---
+
+- [[decision-deck|How decisions reach the person]]
+- [[deck-state|Whether a deck still listens]]
+```
 
 ## Diagrams
 
@@ -180,6 +190,11 @@ what was decided without the person and their [tasks](#tasks-for-the-person), be
 Every chapter with a bless request is a decision note: `deck.py build` refuses one without the note's
 sections and its `pugh` fence, so no deck brings the person a decision in prose.
 
+Independent answers are separate notes, one page each. Where a topic holds several answers the
+person could each give while leaving the others open, it becomes one note per answer, never one
+page with a table of answers, which makes the person answer everything at once. Answers that
+make sense only together, such as an option and the setting it needs, stay one note.
+
 1. Write the decision notes and their manifest into a scratch directory `<notes>`, then run
    `uv run python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
    - `<host>` selects the deck adapter: `claude-app`, `claude-code` or `copilot`
@@ -216,6 +231,15 @@ sections and its `pugh` fence, so no deck brings the person a decision in prose.
    - SE records it as it records a deck answer: that decision's entry in the answers payload,
      with the verdict and the person's chat words as its comment, then step 3.
    - A chat message that names no verdict, or no decision it answers, is a comment: answer it.
+5. A deck is open from its first publish and closed when it is done; every page shows which
+   (`deck.py --help`, `--state`). Close it once each of its decisions is recorded, or once a
+   newer deck supersedes it; a decision that reads `comment` keeps its deck open.
+   - Build it closed into the same `<deck>.html`: an answered deck with
+     `deck.py answers <answers.json> --record <notes> --destination <deck>.html`, whose record is
+     closed and shows the recorded answers; a superseded one with
+     `deck.py build <notes> --destination <deck>.html --state closed`.
+   - In the Claude app, republish it to its URL and stop watching it with the `ArtifactComments`
+     tool: its Send then reaches no one and says so, and the watch is free for an open deck.
 
 ## The record
 
