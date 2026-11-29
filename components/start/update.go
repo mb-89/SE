@@ -148,7 +148,7 @@ func movePins(root string, pins []Pin) ([]string, []string, error) {
 			}
 			moved = append(moved, fmt.Sprintf("%s: pin %s -> ^%s (se.toml; commit it)", p.Name, old, newest))
 		default:
-			left = append(left, fmt.Sprintf("%s: pinned by commit; uv run python <se>/scripts/se_modules.py update %s --to v%s moves it", p.Line, p.Name, newest))
+			left = append(left, fmt.Sprintf("%s: pinned by commit; %s moves it", p.Line, scriptLine("<se>", "se_modules.py", "update", p.Name, fmt.Sprintf("--to v%s", newest))))
 		}
 	}
 	return moved, left, nil

@@ -911,7 +911,7 @@ def test_check_files_checks_each_claimed_file_given_and_names_path_template_and_
     lines = out.splitlines()
     assert code == 1
     assert lines[0].startswith("book/m1/steps/empty.md (step-risks): Risks: empty")
-    assert lines[-1].startswith("The empty template of each: uv run python ")
+    assert lines[-1].startswith("The empty template of each: uv run --no-project python ")
     assert f"templates.py draft --path <file> --root {tmp_path.resolve()} --templates" in lines[-1]
 
 
@@ -1016,7 +1016,7 @@ def test_a_direct_write_of_a_work_issue_body_file_passes_where_it_parses_and_els
         judged("Edit", file_path=str(body), old_string="not in the file", new_string="x"),
     ]
     assert passing == ["", "", "", ""]
-    fill = (f"  {relative}: its fill: uv run python {ROOT / 'scripts' / 'templates.py'} fill work-file "
+    fill = (f"  {relative}: its fill: uv run --no-project python {ROOT / 'scripts' / 'templates.py'} fill work-file "
             f"--path {body} --root {root} --templates {(ROOT / 'templates').resolve()}")
     broken = denial(judged("Edit", file_path=str(body), old_string="## Requirements", new_string="## Wishes"))
     assert broken.splitlines() == [
@@ -1140,7 +1140,7 @@ def test_a_write_of_a_claimed_path_is_judged_by_the_file_it_leaves_never_by_the_
         assert reason.startswith(f"{tool} of {relative}: the file it leaves breaks the template that claims "
                                  "its path:"), name
         assert f"  {relative} (step-risks): Risks: " in reason, name
-        assert (f"  {relative}: its fill: uv run python {ROOT / 'scripts' / 'templates.py'} fill step-risks "
+        assert (f"  {relative}: its fill: uv run --no-project python {ROOT / 'scripts' / 'templates.py'} fill step-risks "
                 f"--path {tmp_path / relative} --root {tmp_path} --templates {(tmp_path / 'templates').resolve()}"
                 ) in reason, name
     free = [
@@ -1254,7 +1254,7 @@ def test_the_gate_denies_a_write_that_breaks_a_claimed_file_and_lets_its_fill_wr
     assert reason.startswith(
         "Write of book/m1/steps/s1.md: the file it leaves breaks the template that claims its path:")
     assert "  book/m1/steps/s1.md (step-risks): Risks: " in reason
-    assert f"  book/m1/steps/s1.md: its fill: uv run python " in reason
+    assert f"  book/m1/steps/s1.md: its fill: uv run --no-project python " in reason
     assert f"templates.py fill step-risks --path {step} --root {root}" in reason
     assert not step.exists()
     fill = ["fill", "step-risks", "--path", str(step), "--root", str(root), "--templates", str(root / "templates"),

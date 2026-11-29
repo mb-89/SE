@@ -218,8 +218,8 @@ def create(name: str, path: Path, se_root: Path = SE_ROOT) -> list[str]:
     return [
         f"se new app: {name} created in {path} from kern's template at {tag} ({commit[:12]}), "
         f"first commit {first}",
-        f"kern {version} placed in {path / KERN_PLACE}, which git ignores; run uv run python "
-        f"<se>/scripts/se_modules.py sync kern there to keep it at the pin",
+        f"kern {version} placed in {path / KERN_PLACE}, which git ignores; run "
+        f"{se_script.command_line('<se>/scripts/se_modules.py', 'sync kern')} there to keep it at the pin",
         f"Owner's step: create the GitHub repository {owner}/{name}, empty, with a ruleset on main "
         f"that requires the check \"check / battery\", then run: git -C {path} remote add origin "
         f"https://github.com/{owner}/{name}.git && git -C {path} push -u origin main",
