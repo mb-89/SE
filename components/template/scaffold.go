@@ -268,3 +268,22 @@ func scaffoldVerb(_ context.Context, req ScaffoldRequest) (Scaffolded, error) {
 	}
 	return answer, nil
 }
+
+// ScaffoldOwn answers the files SE's own code template req.Template scaffolds at req.Path, by
+// path relative to SE's checkout se, filled and checked as the verb's dry run fills and checks
+// them, its templates read from se's working tree; it writes nothing. A caller in Go, such as
+// `se component add`, writes them where it scaffolds.
+func ScaffoldOwn(ctx context.Context, se string, req ScaffoldRequest) (map[string]string, error) {
+	s.mu.Lock()
+	root, repository, own, tree, at := s.root, s.repository, s.se, s.tree, s.at
+	s.root, s.repository, s.se, s.tree, s.at = se, SERepository, se, true, ""
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.root, s.repository, s.se, s.tree, s.at = root, repository, own, tree, at
+		s.mu.Unlock()
+	}()
+	req.DryRun = true
+	answer, err := scaffoldVerb(ctx, req)
+	return answer.Texts, err
+}
