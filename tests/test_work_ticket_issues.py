@@ -401,6 +401,12 @@ def run(worktree: Path, *arguments: str) -> int:
     return work_tickets.main([*arguments, "--worktree", str(worktree)])
 
 
+def queue(worktree: Path) -> None:
+    """The ticket queue's folders in `worktree`, as `se queue init` makes them (components/queue)."""
+    for name in ("todo", "held", "done", "notes"):
+        (worktree / ".se" / "work" / name).mkdir(parents=True, exist_ok=True)
+
+
 def test_intake_writes_one_ticket_per_requirement_and_a_delivery_ticket(worktree, gh, capsys):
     assert run(worktree, "intake", "--issue", "5", "--repo", "git.example/owner/repo") == 0
     assert gh.calls[0] == ["issue", "view", "5", "--json", work_tickets.ISSUE_FIELDS,
@@ -569,42 +575,27 @@ def test_intake_and_draft_from_the_github_tools_answers_match_the_gh_read(
         == snapshot
 
 
-def test_the_first_hold_after_an_intake_from_files_reads_the_issue_again(tmp_path, gh, capsys):
+def test_an_intake_from_files_records_the_first_holds_reread_and_move_passes_the_answer_on(
+        tmp_path, gh, capsys, fake_processes):
+    """intake from files records the updatedAt it read; the first move out of todo compares the
+    answer it is handed with it, which the queue's Go tests hold (components/queue)."""
     issue_file, comments_file = tool_answers(tmp_path, "tool")
     worktree = tmp_path / "by-tool"
     worktree.mkdir()
     (worktree / "se.toml").write_text(IDENTITY, encoding="utf-8")
     assert run(worktree, "intake", "--issue-body", str(issue_file),
                "--comments-file", str(comments_file)) == 0
-    first, second = sorted(path.stem for path in (worktree / ".se" / "work" / "todo").iterdir())[:2]
-    capsys.readouterr()
-
-    assert run(worktree, "move", "--id", first, "--to", "held") == 1
-    assert "read the work issue again with your GitHub tools" in capsys.readouterr().err
-
-    def answer(name: str, **changes: object) -> Path:
-        path = tmp_path / name
-        path.write_text(json.dumps({**json.loads(issue_file.read_text(encoding="utf-8")),
-                                    **changes}), encoding="utf-8")
-        return path
-
-    edited = answer("edited.json", updated_at="2026-11-04T12:00:00Z", body=BODY + "\nEdited.\n")
-    assert run(worktree, "move", "--id", first, "--to", "held", "--issue-body", str(edited)) == 1
-    err = capsys.readouterr().err
-    assert "was updated at 2026-11-04T12:00:00Z, after intake read it (2026-11-04T10:00:00Z)" in err
-    assert "its body changed" in err and "intake --issue-body" in err
-    assert (worktree / ".se" / "work" / "todo" / f"{first}.md").is_file()
-
-    assert run(worktree, "intake", "--issue-body", str(edited),
-               "--comments-file", str(comments_file)) == 0
-    relabelled = answer("relabelled.json", updated_at="2026-11-04T13:00:00Z",
-                        body=BODY + "\nEdited.\n", labels=["work", "in-progress"])
-    capsys.readouterr()
-    assert run(worktree, "move", "--id", first, "--to", "held",
-               "--issue-body", str(relabelled)) == 0
-    out = capsys.readouterr().out
-    assert "updated at 2026-11-04T13:00:00Z, after intake read it; its body is unchanged" in out
-    assert run(worktree, "move", "--id", second, "--to", "held") == 0  # read once, at the first
+    assert json.loads((worktree / ".se" / "work" / "reread-before-hold.json").read_text(encoding="utf-8")) \
+        == {"updatedAt": "2026-11-04T10:00:00Z"}
+    first = sorted(path.stem for path in (worktree / ".se" / "work" / "todo").iterdir())[0]
+    asked: list[list[str]] = []
+    fake_processes.on(lambda call: fake_programs.is_se(call) and call.words[1:3] == ["queue", "move"],
+                      lambda call: asked.append(call.words[1:]) or fake_programs.Answer(
+                          1, "", "error: The work issue #5 was updated\n"))
+    assert run(worktree, "move", "--id", first, "--to", "held", "--issue-body", str(issue_file)) == 1
+    assert asked == [["queue", "move", "--worktree", str(worktree.resolve()), "--id", first, "--to", "held",
+                      "--issue-body", str(issue_file)]]
+    assert capsys.readouterr().err.endswith("error: The work issue #5 was updated\n")
     assert gh.calls == []
 
 
@@ -660,42 +651,26 @@ Bare: https://github.com/a/b/issues/3 and https://git.example/c/d/blob/main/x.md
     assert '"Writing work issues"' in warnings[0]
 
 
-def test_discovery_intake_creates_an_evidence_index_and_probe_appends_to_it(worktree, gh):
+def test_discovery_intake_asks_the_queue_for_an_evidence_index_and_probe_routes_to_it(
+        worktree, gh, fake_processes):
     assert run(worktree, "intake", "--issue", "5", "--discovery") == 0
+    inits = [call.words[1:] for call in fake_processes.calls if fake_programs.is_queue_init(call)]
+    assert inits == [["queue", "init", "--worktree", str(worktree.resolve())],
+                     ["queue", "init", "--worktree", str(worktree.resolve()), "--discovery"]]
+    assert (worktree / ".se" / "work" / "probe" / "evidence.md").is_file()
 
-    evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    assert evidence.read_text(encoding="utf-8") == (
-        "# Discovery evidence\n\n"
-        "| Command | Output |\n"
-        "|---|---|\n"
-    )
-
-    assert run(
-        worktree, "probe", "--command", "uv run python inspect.py",
-        "--output", ".se/work/probe/result.json",
-    ) == 0
-    assert "| `uv run python inspect.py` | `.se/work/probe/result.json` |" in evidence.read_text(
-        encoding="utf-8"
-    )
+    asked: list[list[str]] = []
+    fake_processes.on(lambda call: fake_programs.is_se(call) and call.words[1:3] == ["queue", "probe"],
+                      lambda call: asked.append(call.words[1:]) or "Appended discovery evidence to x\n")
+    assert run(worktree, "probe", "--command", "uv run python inspect.py",
+               "--output", ".se/work/probe/result.json") == 0
+    assert asked == [["queue", "probe", "--worktree", str(worktree.resolve()), "--command",
+                      "uv run python inspect.py", "--output", ".se/work/probe/result.json"]]
 
 
-def test_probe_without_intake_creates_the_default_evidence_index(worktree):
-    # Without gh (Claude's cloud) intake cannot run, yet the work model lists probe as a command
-    # that still does: the first probe creates the index intake --discovery would have.
-    assert run(worktree, "probe", "--command", "gh api rate_limit", "--output", ".se/work/probe/limit.json") == 0
-
-    evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    assert evidence.read_text(encoding="utf-8") == (
-        "# Discovery evidence\n\n"
-        "| Command | Output |\n"
-        "|---|---|\n"
-        "| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
-    )
-
-
-def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
+def test_grouped_intake_keys_tickets_by_issue(worktree, gh):
     """Three work issues with the same requirement wording, taken by one worker: each keeps its
-    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
+    own tickets (one move from todo to done is the queue's, components/queue)."""
     for number in (5, 6, 7):
         gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
         assert run(worktree, "intake", "--issue", str(number)) == 0
@@ -707,13 +682,6 @@ def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(wo
     assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
     assert sorted(path.stem for path in todo.iterdir()) == names
 
-    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
-    assert ticket.is_file()
-    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
-                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
-    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
 
 
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
@@ -731,16 +699,7 @@ def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     assert "Discovery evidence is complete and linked from the field report." in delivery
     assert "Tests:" not in delivery
 
-    ticket.write_text(ticket.read_text(encoding="utf-8").replace(
-        "- [ ] Requirement 1", "- [x] Requirement 1"
-    ).replace(
-        "- [ ] Discovery evidence", "- [x] Discovery evidence"
-    ) + "\nEvidence collected.\n", encoding="utf-8")
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "held") == 0
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
-
-    assert run(worktree, "move", "--id", "5-delivery", "--to", "held") == 0
-    assert run(worktree, "move", "--id", "5-delivery", "--to", "done") == 1
+    assert "## Evidence\n" in delivery and delivery.count("- [ ] ") >= 2  # done's checks are the queue's
 
 
 def test_discovery_intake_uses_the_project_declared_probe_root(worktree, gh):
@@ -3493,7 +3452,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     worker = main_checkout.parent / "worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
-    work_tickets.initialize(worker)
+    queue(worker)
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
@@ -3619,7 +3578,7 @@ def test_delete_merged_branch_keeps_origin_commits_beyond_reviewed_head(
 def test_integrate_accepts_an_empty_discovery_branch(main_checkout, monkeypatch):
     worker = main_checkout.parent / "empty-discovery-worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/discovery", str(worker))
-    work_tickets.initialize(worker)
+    queue(worker)
     head = git_run(worker, "rev-parse", "HEAD").stdout.strip()
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     report = {"body": reported_at(head)}
@@ -3871,7 +3830,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     git_ok("-C", str(main_checkout), "push", "-q", "mirror", "main")
     mirror_baseline = git_run(mirror, "rev-parse", "main").stdout.strip()
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
-    work_tickets.initialize(worker)
+    queue(worker)
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
@@ -4097,8 +4056,8 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
          "counts": {"todo": 1, "held": 0, "done": 0}, "cleanup_reasons": ["Tickets remain in todo"]}))
     worker = main_checkout.parent / "blocked-worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/blocked", str(worker))
-    work_tickets.initialize(worker)
-    work_tickets.create_ticket(worker, "T-1", "Unfinished")
+    queue(worker)
+    (worker / ".se" / "work" / "todo" / "T-1.md").write_text("# T-1: Unfinished\n", encoding="utf-8")
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
@@ -4120,21 +4079,6 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
     assert "worker worktree was not removed: Worker worktree is not ready for removal: Tickets remain in todo" \
         in capsys.readouterr().err
     assert [call[2] for call in calls if call[:2] == ["issue", "close"]] == ["5"]
-
-def test_the_close_out_removes_a_cloud_worker_s_worktree_that_holds_no_queue(
-        main_checkout, monkeypatch, fake_processes, capsys):
-    """A cloud worker's queue lives in its container: the worktree `start` made here holds none, so
-    the close-out removes it by its git alone; without any worktree it says so, no warning (SE#1864)."""
-    fake_processes.on(fake_programs.is_queue_status, fake_programs.queue_status())
-    delivered_worker(main_checkout, monkeypatch)
-    worker = main_checkout.parent / "worker"
-    assert not (worker / ".se" / "work").exists()
-
-    work_tickets.integrate(main_checkout, 7, None, None)
-    captured = capsys.readouterr()
-    assert "Cleanup: worker worktree removed" in captured.out and not worker.exists()
-    assert "warning" not in captured.err
-
 
 def test_the_close_out_without_a_worker_worktree_here_warns_of_nothing(main_checkout, monkeypatch, capsys):
     delivered_worker(main_checkout, monkeypatch)
@@ -4215,7 +4159,7 @@ def test_integrate_writes_the_configured_integration_branch_and_leaves_main(
     main_before = git_run(origin, "rev-parse", "refs/heads/main").stdout.strip()
     worker = main_checkout.parent / "worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
-    work_tickets.initialize(worker)
+    queue(worker)
     content = ("/" + "home/alice/repo\n") if leak else "worker\n"
     (worker / "worker.txt").write_text(content, encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
@@ -10273,8 +10217,8 @@ def test_intake_of_an_issue_nobody_claims_records_no_beat(worktree, monkeypatch,
     assert "No claim to beat" in capsys.readouterr().out and gh.written == []
 
 
-def test_a_beat_is_no_change_to_the_issue_for_refresh_hold_or_the_field_report_check(
-        tmp_path, worktree, gh, capsys):
+def test_a_beat_is_no_change_to_the_issue_for_refresh_or_the_field_report_check(
+        worktree, gh, capsys):
     run(worktree, "intake", "--issue", "5")
     recorded = work_tickets.load_body_read(worktree)
     gh.issue["body"] = work_tickets.with_beat(BODY, NOW)
@@ -10287,21 +10231,8 @@ def test_a_beat_is_no_change_to_the_issue_for_refresh_hold_or_the_field_report_c
     assert work_tickets.changed_body_error(recorded, gh.issue["body"], "#5") is None
     assert work_tickets.changed_body_error(recorded, gh.issue["body"] + "Edited.\n", "#5") is not None
 
-    # The first hold after an intake from files compares the body: a beat passes it.
-    issue_file, comments_file = tool_answers(tmp_path, "tool")
-    by_tool = tmp_path / "by-tool"
-    by_tool.mkdir()
-    (by_tool / "se.toml").write_text(IDENTITY, encoding="utf-8")
-    assert run(by_tool, "intake", "--issue-body", str(issue_file), "--comments-file", str(comments_file)) == 0
-    first = sorted(path.stem for path in (by_tool / ".se" / "work" / "todo").iterdir())[0]
-    beaten = tmp_path / "beaten.json"
-    answer = json.loads(issue_file.read_text(encoding="utf-8"))
-    beaten.write_text(json.dumps({**answer, "updated_at": "2026-11-04T12:00:00Z",
-                                  "body": work_tickets.with_beat(answer["body"], NOW)}), encoding="utf-8")
-    capsys.readouterr()
-    assert run(by_tool, "move", "--id", first, "--to", "held", "--issue-body", str(beaten)) == 0
-    out = capsys.readouterr().out
-    assert "its body is unchanged" in out
+    # The first hold after an intake from files compares the body the same way: the queue's Go
+    # tests hold that a beat passes it (components/queue testdata/python-answers.json).
 
 
 def test_start_writes_the_first_beat_with_the_claim(main_checkout, local_config, monkeypatch, capsys):
