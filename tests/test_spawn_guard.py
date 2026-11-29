@@ -224,6 +224,19 @@ def test_under_warn_a_refused_start_passes_and_is_named_by_file(pytester: pytest
            "test_planted.py 1" in output, output
 
 
+def test_a_complete_run_at_warn_with_no_refused_start_fails_naming_the_step_to_error(
+        pytester: pytest.Pytester, no_starts) -> None:
+    """No grandfathering (rule book tst-007): warn lasts while tests are converted; once a complete
+    run refuses none, the level's step to error is due. A selection of tests says nothing of it."""
+    pytester.makepyfile(test_planted="def test_quiet():\n    pass\n\n\ndef test_calm():\n    pass\n")
+    complete = run(pytester, "--spawn-guard=warn")
+    assert complete.ret == pytest.ExitCode.TESTS_FAILED
+    assert ('spawns: no refused start left at level warn in a complete run: set spawn_guard = "error" '
+            "(rule book tst-007)") in complete.stdout.str()
+    assert run(pytester, "--spawn-guard=warn", "-k", "quiet").ret == pytest.ExitCode.OK
+    assert run(pytester, "--spawn-guard=error").ret == pytest.ExitCode.OK
+
+
 def test_the_ini_value_sets_the_level_and_the_option_wins(pytester: pytest.Pytester, no_starts) -> None:
     pytester.makepyfile(test_planted=GIT_TEST)
     pytester.makeini("[pytest]\nspawn_guard = warn\n")

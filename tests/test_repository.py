@@ -176,9 +176,28 @@ def test_spot_warns_first_for_a_fact_at_warn(tmp_path: Path, capsys) -> None:
 
 def test_spot_refuses_a_fact_whose_owner_is_gone(tmp_path: Path) -> None:
     repo = spot_repo(tmp_path, {"scripts/gate.py": "def other():\n    pass\n"})
-    assert hygiene.spot_findings(repo, spot_fact("warn")) == [
+    assert hygiene.spot_findings(repo, spot_fact("error")) == [
         "acceptance: its owner scripts/gate.py:acceptance is gone; name the function that computes "
         "it now in KNOWN_FACTS (scripts/hygiene.py)"]
+
+
+def test_spot_refuses_a_fact_left_at_warn_once_no_second_computation_stands(tmp_path: Path) -> None:
+    """No grandfathering (rule book tst-007): "warn" lasts while the cases are fixed, then the
+    level is "error"; a fact at warn with nothing left names that step."""
+    repo = spot_repo(tmp_path, {"scripts/gate.py": OWNER})
+    assert hygiene.spot_findings(repo, spot_fact("warn")) == [
+        "acceptance: no second computation left at level warn: set its level to \"error\" in "
+        "KNOWN_FACTS (scripts/hygiene.py; rule book tst-007)"]
+
+
+def test_a_check_left_at_warn_with_nothing_found_is_refused_naming_the_step_to_error() -> None:
+    """The class of #2025 in hygiene's own levels: a warning level is never a resting place."""
+    levels = {"moving": "warn", "moved": "warn", "strict": "error"}
+    found = {"moving": ["scripts/a.py: still the old way"], "moved": [], "strict": []}
+    assert hygiene.warn_left_behind(found, levels) == {
+        "moved": "no finding left at level warn: set its level to \"error\" in LEVELS "
+                 "(scripts/hygiene.py; rule book tst-007)"}
+    assert hygiene.warn_left_behind({name: ["x"] for name in hygiene.LEVELS}) == {}
 
 
 def test_ses_known_facts_have_one_computation_each() -> None:
