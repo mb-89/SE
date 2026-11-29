@@ -117,8 +117,6 @@ Through `scripts/interfaces.py`:
 
 - `work_tickets.py deliver` and `escalate` write their messages, `start` its Started comment,
   `unclaim` its answer to it and `release-trailer` every merge's Release-kind trailer;
-- `se_start.py` its start report, a snippet of several lines with a table and a line of three
-  cases;
 - `se_plugin.py build` the three layout pages, and `generated.py` every generated file's marker;
 - `review.py file` the decline comment on a declined pull request's work issue;
 - `work_tickets.py fleet-check` the restart comment its remedy names for a session stopped on a

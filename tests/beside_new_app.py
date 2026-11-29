@@ -23,6 +23,8 @@ from pathlib import Path
 import fake_git
 import git_door
 import pytest
+
+import child_environment
 import se_modules
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,8 +82,8 @@ def run(*args: str, cwd: Path, timeout: float = 300) -> subprocess.CompletedProc
     the `.git` folder the fake leaves on disk."""
     goflags = " ".join(filter(None, [os.environ.get("GOFLAGS", ""), "-buildvcs=false"]))
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, timeout=timeout,
-                          env={**os.environ, "UV_SYSTEM_CERTS": "1", "GOFLAGS": goflags,
-                               git_door.VARIABLE: f"fake:{DOOR[0].path}"})
+                          env=child_environment.environment({"UV_SYSTEM_CERTS": "1", "GOFLAGS": goflags,
+                               git_door.VARIABLE: f"fake:{DOOR[0].path}"}))
 
 
 def fake_se(root: Path) -> Path:
@@ -135,8 +137,10 @@ def test_the_new_application_carries_no_kern_and_builds_on_the_clone_at_the_pin_
         assert git_door.run("remote", root=app).stdout == "", "no origin yet"
         assert git_door.run("check-ignore", "-q", ".se/modules/kern", root=app).returncode == 0
     assert not [name for name in tracked if name.startswith(("kern/", ".se/"))], tracked
-    assert "replace kern => ./.se/modules/kern\n" in (app / "go.mod").read_text(encoding="utf-8")
-    assert f"require kern {se_modules.go_version(se_modules.kern_pin(ROOT)[0])}\n" in (app / "go.mod").read_text(encoding="utf-8")
+    go_mod = (app / "go.mod").read_text(encoding="utf-8")
+    path = "kern/v" + se_modules.kern_pin(ROOT)[0].split(".")[0]
+    assert f"replace {path} => ./.se/modules/kern\n" in go_mod
+    assert f"require {se_modules.go_spelling(path, 'kern', se_modules.kern_pin(ROOT)[0])}\n" in go_mod
     assert (se_modules.kern_dir(app) / "go.mod").is_file()
     done = run("go", "vet", "./...", cwd=app)
     assert done.returncode == 0, done.stdout + done.stderr

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"kern/git"
-	"kern/git/gitfake"
+	"kern/v4/git"
+	"kern/v4/git/gitfake"
 	"se/components/origin"
 )
 

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_git
 import git_door
 
@@ -40,7 +41,7 @@ GO = sorted(name for name, instance in INSTANCES.items() if "command" not in ins
 
 def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, timeout=120,
-                          env={**os.environ, "UV_SYSTEM_CERTS": "1", **(env or {})})
+                          env=child_environment.environment({"UV_SYSTEM_CERTS": "1", **(env or {})}))
 
 
 @pytest.fixture
@@ -144,7 +145,7 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
         (worker / ".se" / "work" / "stop-refusals.json").unlink(missing_ok=True)
         began = time.perf_counter()
         said = subprocess.run(hook, input=event, capture_output=True, text=True, timeout=60,
-                              env={**os.environ, **env, "CLAUDE_PROJECT_DIR": str(project)})
+                              env=child_environment.environment({**env, "CLAUDE_PROJECT_DIR": str(project)}))
         took = time.perf_counter() - began
         assert said.returncode == 0, said.stderr
         return said.stdout, took

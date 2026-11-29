@@ -179,6 +179,22 @@ def test_an_application_on_kern_2_requires_it_as_go_spells_a_major_above_1(tmp_p
     assert se_modules.kern_pin(app)[0] == "2.1.0"
 
 
+def test_an_application_on_a_kern_whose_path_carries_its_major_requires_it_by_that_path(
+        tmp_path: Path, home: None) -> None:
+    """kern 4's template requires and replaces kern/v4; the application keeps that path at SE's pin."""
+    source = small_se(tmp_path / "se", version="4.3.0")
+    kern = se_modules.kern_dir(source)
+    write(kern, {"template/go.mod": "module example.com/app\n\nrequire kern/v4 v4.0.0\n\nreplace kern/v4 => ../\n"})
+    git(kern, "-c", "user.name=alice", "-c", "user.email=alice", "commit", "-q", "-am", "kern 4")
+    git(kern, "tag", "-f", "v4.3.0")
+    lock = se_modules.lock_text({"kern": ("4.3.0", git(kern, "rev-parse", "HEAD"))})
+    (source / "se.lock").write_text(lock, encoding="utf-8", newline="\n")
+    app = tmp_path / "apps" / "ledger"
+    se_new.create("ledger", app, source)
+    go_mod = (app / "go.mod").read_text()
+    assert "require kern/v4 v4.3.0\n" in go_mod and "replace kern/v4 => ./.se/modules/kern\n" in go_mod, go_mod
+
+
 def test_the_owners_github_step_is_one_line_and_the_command_touches_no_remote(tmp_path: Path, home: None) -> None:
     source = small_se(tmp_path / "se")
     git(source, "remote", "add", "origin", "git@github.com:alice/se.git")

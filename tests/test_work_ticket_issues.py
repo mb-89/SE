@@ -16,6 +16,8 @@ from xml.etree import ElementTree
 
 import git_door
 import pytest
+
+import child_environment
 import fake_git
 import fake_processes as fake_programs
 import interfaces
@@ -2493,9 +2495,9 @@ class FakeGitHub:
         pull = next(pull for pull in self.pulls if pull["number"] == number)
         assert self.git("rev-parse", f"refs/heads/{pull['head']}") == sha
         main = self.git("rev-parse", f"refs/heads/{pull['base']}")
-        env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+        env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
                "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-               "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+               "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
         commit = self.git("commit-tree", f"{sha}^{{tree}}", "-p", main, "-m", title, "-m", message,
                           env=env)
         self.git("update-ref", f"refs/heads/{pull['base']}", commit, main)
@@ -3818,9 +3820,9 @@ def test_the_public_mirror_guard_passes_github_s_squash_commit_only_while_landin
     monkeypatch.setattr(work_tickets, "landing_mode", lambda root: landing)
     (main_checkout / "landed.txt").write_text("landed\n", encoding="utf-8")
     git_ok("-C", str(main_checkout), "add", "landed.txt")
-    env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+    env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
            "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
     assert git_run(main_checkout, "commit", "-q", "-m", "Integrate x", env=env).returncode == 0
     mirrored = work_tickets.Mirror("mirror", "main", False, True)
 
@@ -4464,9 +4466,9 @@ def session_squash(checkout: Path, ref: str, tree_of: str | None = None) -> str:
     def git(*arguments: str, env: dict | None = None) -> str:
         return git_run(origin, *arguments, check=True, env=env).stdout.strip()
     main = git("rev-parse", "refs/heads/main")
-    env = {**os.environ, "GIT_AUTHOR_NAME": "owner",
+    env = child_environment.environment({"GIT_AUTHOR_NAME": "owner",
            "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
+           "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"})
     commit = git("commit-tree", f"{tree_of or ref}^{{tree}}", "-p", main, "-m", "squash", env=env)
     git("update-ref", "refs/heads/main", commit, main)
     return commit
@@ -6757,7 +6759,7 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     # The released binary holds what the checkout builds (kern's README "Release"): se's alone.
     assert (release_guard.name, release_guard.directory, release_guard.setup) == (
         "release-guard", "components", ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"])
-    assert release_guard.command == ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+    assert release_guard.command == ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
     assert release_guard.target_seconds < release_guard.limit_seconds < budget.limit_seconds
     assert (new_app.name, new_app.command[-1]) == ("new-app", "tests/beside_new_app.py")
     assert new_app.target_seconds < new_app.limit_seconds < budget.limit_seconds

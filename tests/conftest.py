@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_docs  # noqa: E402
@@ -34,7 +36,7 @@ import time_bound  # noqa: E402
 # The test process reaches nothing beyond this machine, its collection included (tests/network_guard.py).
 network_guard.install()
 
-# The suite's runs of work_tickets.py and se_start.py measure themselves (scripts/metrics.py); their
+# The suite's runs of work_tickets.py measure themselves (scripts/metrics.py); their
 # lines go nowhere, never into the machine's ~/.se/metrics.jsonl. A test of the lines sets its own.
 os.environ["SE_METRICS"] = os.devnull
 
@@ -259,8 +261,10 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem):
             shell_door.use(shell_backend(item)), \
             network_guard.running(item.nodeid), pytest.MonkeyPatch.context() as patch:
         patch.setenv(git_door.VARIABLE, door_variable(item))
-        patch.setattr(subprocess.Popen, "__init__", spawn_guard.keeping(subprocess.Popen.__init__, git_door.VARIABLE))
+        patch.setattr(subprocess.Popen, "__init__", spawn_guard.door_environment(
+            subprocess.Popen.__init__, git_door.VARIABLE, item.nodeid, "tests/child_environment.py `environment`"))
         yield
+
 
 
 
@@ -482,7 +486,7 @@ def place_kern() -> None:
             return
         result = subprocess.run([sys.executable, str(ROOT / "scripts" / "se_modules.py"), "sync", se_modules.KERN],
                                 cwd=ROOT, capture_output=True, text=True,
-                                env={**os.environ, git_door.VARIABLE: "real"})
+                                env=child_environment.environment({git_door.VARIABLE: "real"}))
         if result.returncode:  # fails open: a test that reads kern then fails, naming the file
             print(f"warning: se_modules.py sync kern failed, so the tests that read kern fail:\n"
                   f"{result.stderr}{result.stdout}", file=sys.stderr)

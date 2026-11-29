@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // caseGit is the git a repository case gives (tests/template_cases.py CaseGit): each clone's HEAD and
@@ -154,6 +154,25 @@ func TestAGoPinsIncompatibleRequireIsItsVersion(t *testing.T) {
 	}
 	if len(found) != 2 || found[0] != (Declared{Name: "kern", Version: "3.0.0", Go: "go.mod"}) ||
 		found[1] != (Declared{Name: "obs", Version: "^1", Optional: true}) {
+		t.Fatalf("%+v", found)
+	}
+}
+
+// A go pin whose module carries its major in its path, kern/v4, is the module kern, as
+// se_modules.py `go_module` reads it; a longer path under kern is another module.
+func TestAGoPinWithItsMajorInThePathIsTheModule(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module se\n\nrequire (\n\tkern/tools v1.0.0\n\tkern/v4 v4.3.0\n)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "se.toml"), []byte("[components.kern]\ngo = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found, err := Components(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0] != (Declared{Name: "kern", Version: "4.3.0", Go: "go.mod"}) {
 		t.Fatalf("%+v", found)
 	}
 }

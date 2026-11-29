@@ -1,5 +1,5 @@
-// Package start is SE's session start in Go (docs/start.md "Start and refresh"), the port of
-// scripts/se_start.py, step by step: the `se` binary's verbs call it (cmd/se/start.go). It holds
+// Package start is SE's session start in Go (docs/start.md "Start and refresh"): the `se`
+// binary's verbs call it (cmd/se/start.go). It holds
 // the start's hooks step: the project's core.hooksPath set to se's hooks where it is unset, and
 // the checkout's own hooks that stop running once it names them. Its git goes through kern's git
 // door.
@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/git"
+	"kern/v4/git"
 	"se/components/template"
 )
 

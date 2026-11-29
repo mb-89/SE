@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_docs.py"
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
@@ -74,7 +76,7 @@ def obs_in_process(obs, monkeypatch, fake_processes, fake_git_door, request):
     def html(command, cwd, capture):
         assert command[:3] == ["uv", "run", "obs-html"]
         call = Invocation(["obs-html", *command[3:]], {
-            "cwd": cwd, "env": dict(os.environ), "capture_output": capture, "text": capture})
+            "cwd": cwd, "env": child_environment.environment(), "capture_output": capture, "text": capture})
         return completed(call, run_main(html_module.main, call))
 
     def uv(call):
@@ -149,7 +151,7 @@ def built(tmp_path_factory, obs):
     folder = tmp_path_factory.mktemp("docs")
     log = folder / "bash.log"
     bash_env = fakes(folder / "bin", log)
-    env = dict(os.environ, PATH=os.pathsep.join([str(folder / "bin"), os.environ.get("PATH", "")]),
+    env = child_environment.environment(PATH=os.pathsep.join([str(folder / "bin"), os.environ.get("PATH", "")]),
                BASH_ENV=str(bash_env))
     before = snapshot()
     runtime = RUNTIME.read_bytes() if RUNTIME.exists() else None
@@ -164,9 +166,10 @@ def artifact_text(page: str) -> str:
 
 
 def files(pattern: str) -> list[Path]:
-    """The checkout's files matching ``pattern``, outside .git and .se."""
+    """The checkout's files matching ``pattern``, outside the folders no commit holds: .git, .se, the
+    environment and the host's .claude, where its agents' worktrees live."""
     return [path for path in ROOT.rglob(pattern) if path.is_file()
-            and path.relative_to(ROOT).parts[0] not in (".git", ".se")]
+            and path.relative_to(ROOT).parts[0] not in (".git", ".se", ".venv", ".claude")]
 
 
 def nodes(items):
@@ -390,8 +393,8 @@ const opened = async (page, rule) => {
 """
 
 
-@pytest.mark.spawns("tool: node's Playwright measures the built page's rule book at phone width; a browser "
-                    "runs only as a process")
+@pytest.mark.spawns("contract: browser, node's Playwright opens the built documentation at phone width: the "
+                    "rule book's rows fit one line in both views")
 def test_each_rule_book_row_is_one_line_on_a_phone_in_both_views(built):
     """doc-004: at 390 px the rule book's table shows Rule and Name only, never scrolls sideways, keeps
     every rule row and section caption to one line, and opens a rule's row to its sentence."""

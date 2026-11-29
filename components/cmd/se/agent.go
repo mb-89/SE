@@ -12,7 +12,7 @@ import (
 	"runtime"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 	"se/components/hosts"
 )
 

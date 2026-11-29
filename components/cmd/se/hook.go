@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 	"se/components/hook"
 )
 

@@ -421,7 +421,7 @@ so each cloud session has its own core.
   SE's Python components therefore answer only from the code on disk. Before each call one
   compares SE's version and the digest of each script it imported with the files, and reloads
   them, saying so in one line. Where it cannot, it refuses, and the command runs directly
-  (`scripts/se_components.py` "Fresh"). `se_start.py update` restarts the core once it moves SE
+  (`scripts/se_components.py` "Fresh"). `se update` restarts the core once it moves SE
   ([The update](boot.md#the-update)).
 
 ### The start budget: feedback within 1 s
@@ -577,8 +577,9 @@ reaches GitHub itself and says so on stderr
 
 Every GitHub tool answer the session receives, a plan's or not, lands in the snapshot
 (`github/issues/<key>`, `github/pulls/<key>`, `github/checks/<key>`, `github/comments/<key>`) or
-the list (`github/issue-lists/<key>`, `github/pull-lists/<key>`, every page), with the time it was
-read, so the next command reads it from the core instead of asking for a file.
+the list (`github/issue-lists/<key>`, `github/pull-lists/<key>`, every page), or a repository's open
+issues and pull requests together (`github/open-lists/<key>`, keyed `<owner>.<repo>`), with the time
+it was read, so the next command reads it from the core instead of asking for a file.
 
 A snapshot's key is `<owner>.<repo>.<number>` and a list's `<owner>.<repo>.<state>`, then each
 label, all in lower case: SE's issue 1036, its owner `alice`, stands at

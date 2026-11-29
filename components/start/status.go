@@ -14,16 +14,16 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/git"
-	"kern/home"
+	"kern/v4/git"
+	"kern/v4/home"
 	"se/components/template"
 )
 
 // The start's status, the session's greeting (docs/start.md "Start and refresh", docs/boot.md
 // "The start report"): it answers from what is on disk and the cached update check, never from
-// the network, and starts the check in the background when the cache is stale. The check itself,
-// `se_start.py check`, is still SE's Python (piece 5 of the port), which status starts through
-// Spawn; obs's probe and its component installs are obs's Python, run through Run.
+// the network, and starts the check in the background when the cache is stale: this binary's
+// `start-check` (check.go), which status starts through Spawn; obs's probe and its component
+// installs are obs's Python, run through Run.
 
 // MaxAge is how long, in seconds, a cached update check stays fresh.
 const MaxAge = 3600
@@ -44,20 +44,25 @@ const cloudPlugins = `docs/install.md "Claude Code cloud"`
 
 // checkRemedy is what a check that failed names, SE's root in it.
 func checkRemedy(se string) string {
-	return "run it by hand to see the cause: uv run python " + filepath.ToSlash(se) + "/scripts/se_start.py check"
+	return "run it by hand to see the cause: " + command(se, "start-check")
 }
 
-// World is the outside the status reaches: the clock, the start of the background check, the
-// programs it runs (kern's status, obs's probe and installs, SE's finder), the names the core
-// holds live, the environment. Tests replace each; a real one is Real.
+// World is the outside the start reaches: the clock, the start of the background check, the
+// programs it runs (kern's status and restart, obs's probe and installs, SE's finder and work
+// check, Claude Code's command line, the project's component listing), the names the core holds
+// live, the environment. Tests replace each; a real one is Real.
 type World struct {
 	Now   func() float64                                // seconds since the epoch
 	Spawn func(dir string, argv []string) error         // a detached start of the background check
 	Run   Run                                           // a program, waited for
+	Feed  Feed                                          // a program, waited for, a file on its standard input
 	Live  func(ctx context.Context, root string) Object // the names the core holds, or nil
 	Env   func(string) string                           // the environment
 	Self  string                                        // the running se binary
 }
+
+// Feed runs a program in dir as Run does, the file at stdin on its standard input.
+type Feed func(ctx context.Context, dir string, argv []string, stdin string) (stdout, stderr string, code int, err error)
 
 // Object is a JSON object as the cache and the core hold it, its numbers json.Number.
 type Object = map[string]any
@@ -215,7 +220,7 @@ func docsURL(ctx context.Context, se string) string {
 }
 
 // ReadLocal is SE's version, docs and counts, and each component's version in use; never the
-// network (se_start.py `read_local`).
+// network.
 func ReadLocal(ctx context.Context, se, root, localConfig string, env func(string) string) Local {
 	var errs []string
 	if localConfig == "" {
@@ -665,21 +670,20 @@ func jsonEqual(a, b any) bool {
 	return bytes.Equal(x, y)
 }
 
-// checkArgv is the background check, SE's Python `se_start.py check` (piece 5 of the port).
-func checkArgv(se, root, localConfig, cache string) []string {
-	argv := []string{"uv", "run", "--no-project", "--python", ">=" + PythonVersion, "python",
-		filepath.ToSlash(filepath.Join(se, "scripts", "se_start.py")), "--cache", cache}
+// checkArgv is the background check: the running se binary's `start-check`.
+func checkArgv(self, se, root, localConfig, cache string) []string {
+	argv := []string{self, "start-check", "--se", se, "--cache", cache}
 	if root != "" {
 		argv = append(argv, "--root", root)
 	}
 	if localConfig != "" {
 		argv = append(argv, "--local", localConfig)
 	}
-	return append(argv, "check")
+	return argv
 }
 
 // ReadStatus answers from disk and the cache, and starts the update check in the background when
-// the cache is stale (se_start.py `status`).
+// the cache is stale.
 func ReadStatus(ctx context.Context, w World, se, root, localConfig, cachePath string, offline bool) Report {
 	local := ReadLocal(ctx, se, root, localConfig, w.Env)
 	now := w.Now()
@@ -695,7 +699,7 @@ func ReadStatus(ctx context.Context, w World, se, root, localConfig, cachePath s
 	if !offline && !cache.fresh(urls, now, key) && !running {
 		cache.StartedAt = &now
 		cache.Write(cachePath)
-		w.Spawn(se, checkArgv(se, root, localConfig, cachePath))
+		w.Spawn(se, checkArgv(w.Self, se, root, localConfig, cachePath))
 		running = true
 	}
 	var remotes Object

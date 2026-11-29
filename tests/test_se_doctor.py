@@ -271,8 +271,8 @@ BASE_TEXT = (
     "  copilot  [seen] under Copilot, [copilot] refuse_stop = false (built in): the Stop hook never refuses a "
     "stop; it says what is undelivered\n"
     "  host     [seen] claude-code, a cloud session\n"
-    "reused: se_start (plugin registry, cached release check, kern status, cloud marker), se_modules (binary pin)\n")
-BASE_JSON_SHA256 = "dcfcfc89a8bc347654ea18bed68b43d12bac3af3c4f653a78222fde5c7e2685a"  # render_json before --probe, with the Copilot guards' rows
+    "reused: the start's cached release check (se start-check), se_modules (binary pin)\n")
+BASE_JSON_SHA256 = "cdde2627b12eec1467fe4d871f5fafa796a8d2e14cf6a691ebba0161c4bc843e"  # render_json before --probe, with the Copilot guards' rows
 
 
 def no_probe(*_args, **_kwargs):
@@ -518,8 +518,8 @@ def test_write_puts_the_report_into_one_file_under_dot_se(tmp_path: Path, monkey
 def test_the_latest_release_is_read_under_ses_own_url(tmp_path: Path) -> None:
     cache = tmp_path / "start-check.json"
     se_url, other = "https://example.com/alice/SE", "https://example.com/alice/obs.git"
-    d.se_start.Cache(100.0, None, {other: {"versions": [[9, 0, 0]]},
-                                        se_url: {"versions": [[1, 2, 0], [1, 3, 0]]}}).write(cache)
+    cache.write_text(json.dumps({"checked_at": 100.0, "started_at": None, "remotes": {
+        other: {"versions": [[9, 0, 0]]}, se_url: {"versions": [[1, 2, 0], [1, 3, 0]]}}}), encoding="utf-8")
     assert d.gather_latest(cache, 160.0, se_url) == {"version": "1.3.0", "age_seconds": 60}
     assert d.gather_latest(cache, 160.0, None) == {"version": "9.0.0", "age_seconds": 60}
 
