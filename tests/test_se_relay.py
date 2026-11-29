@@ -102,7 +102,7 @@ def test_intake_reads_the_issue_and_comments_from_the_relay(served) -> None:
          "created_at": "2026-11-13T09:00:00Z", "html_url": "https://github.com/alice/demo/issues/42#c5"}])
     issue, created, _ = work_tickets.intake(worktree, 42, "alice/demo")
     assert issue["number"] == 42 and len(issue["comments"]) == 1
-    assert any(ticket.startswith("r1-") for ticket in created)
+    assert any(ticket.startswith("42-r1-") for ticket in created)
     assert (worktree / ".se" / "work" / work_tickets.ISSUE_SNAPSHOT).is_file()
 
 

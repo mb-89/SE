@@ -110,7 +110,8 @@ ISSUE_FIELDS = "number,title,body,url,updatedAt,comments,labels"
 ISSUE_SNAPSHOT = "issue.json"
 COMMENTS_READ = "comments-read.json"
 BODY_READ = "body-read.json"
-# Written by an intake from files (without gh): the first hold reads the issue again (reread_before_hold).
+# Written by an intake from files (without gh): the first move out of todo reads the issue again
+# (reread_before_hold).
 REREAD = "reread-before-hold.json"
 # The issue templates belong to se, wherever a project keeps it; messages name them relative to it.
 TEMPLATE_DIRECTORY = ".github/ISSUE_TEMPLATE"
@@ -120,7 +121,6 @@ TEMPLATES = Path(__file__).resolve().parents[1] / TEMPLATE_DIRECTORY
 FIELD_REPORT_TEMPLATE = ".github/pull_request_template.md"
 REPORT_BEGIN = "<!-- se:field-report -->"
 REPORT_END = "<!-- se:field-report:end -->"
-DELIVERY_TICKET = "delivery"
 # The fleet's marks on GitHub, owned by the work model's "Outside issues": every issue the fleet
 # files carries FLEET_MARKER (as does every issue labelled FLEET_LABEL, the field-report issues of
 # before field reports moved into pull requests, kept as history), and the comment that records an
@@ -480,7 +480,7 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
         raise QueueError(f"Ticket not found: {ticket_id}")
     ticket = matches[0]
     allowed = {
-        "todo": {"held"},
+        "todo": {"held", "done"},
         "held": {"todo", "done"},
         "done": set(),
     }
@@ -488,7 +488,7 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
         raise QueueError(f"Invalid transition: {ticket.state} -> {destination}")
     if errors:
         raise QueueError("; ".join(errors))
-    if destination == "held":
+    if ticket.state == "todo":  # todo -> done is one move: the hold's re-read, then done's checks
         reread_before_hold(root, issue_file)
     if destination == "done":
         problems = checklist_and_evidence_errors(ticket.content)
@@ -1892,8 +1892,14 @@ def one_line(text: str, limit: int = 90) -> str:
     return line[: limit - 3].rsplit(" ", 1)[0] + "..."
 
 
-def requirement_prefix(number: int) -> str:
-    return f"r{number}-"
+def requirement_prefix(issue: int, number: int) -> str:
+    """A requirement ticket's ID starts with its issue's and its requirement's number, so the
+    tickets of several work issues in one worktree never collide."""
+    return f"{issue}-r{number}-"
+
+
+def delivery_ticket(issue: int) -> str:
+    return f"{issue}-delivery"
 
 
 def is_discovery_issue(issue: dict[str, object]) -> bool:
@@ -1938,7 +1944,7 @@ def planned_tickets(issue: dict[str, object]) -> list[tuple[str, str]]:
     previous = "None"
     discovery = is_discovery_issue(issue)
     for number, text in sorted(requirements.items()):
-        ticket_id = requirement_prefix(number) + slug(text)
+        ticket_id = requirement_prefix(int(issue["number"]), number) + slug(text)
         verification = (
             "- [ ] Discovery evidence is recorded in the evidence index.\n"
             if discovery
@@ -1964,8 +1970,9 @@ def planned_tickets(issue: dict[str, object]) -> list[tuple[str, str]]:
         if discovery
         else section(sections, "verification") or "As the work issue states."
     )
-    tickets.append((DELIVERY_TICKET, (
-        f"# {DELIVERY_TICKET}: Deliver {issue['title']}\n\n"
+    delivery = delivery_ticket(int(issue["number"]))
+    tickets.append((delivery, (
+        f"# {delivery}: Deliver {issue['title']}\n\n"
         "## Design\n\n"
         f"Work issue {issue['url']}, sections Acceptance and Verification; the delivery steps "
         "are in `src/agents/worker.md`.\n\n"
@@ -2011,8 +2018,9 @@ def intake(
     existing = [ticket.ticket_id for ticket in tickets]
     created: list[str] = []
     kept: list[str] = []
+    delivery = delivery_ticket(int(issue["number"]))
     for ticket_id, content in planned_tickets(issue):
-        key = DELIVERY_TICKET if ticket_id == DELIVERY_TICKET else ticket_id.split("-", 1)[0] + "-"
+        key = delivery if ticket_id == delivery else "-".join(ticket_id.split("-", 2)[:2]) + "-"
         if any(name == key or name.startswith(key) for name in existing):
             kept.append(ticket_id)
             continue
@@ -2040,9 +2048,10 @@ def reread_path(root: Path) -> Path:
 
 
 def reread_before_hold(root: Path, issue_file: Path | None) -> None:
-    """Without gh, the first hold after an intake from files reads the issue again: `issue_file`,
-    the issue as the session's GitHub tools read it now, is compared with intake's `updated_at`.
-    A changed body refuses the hold until intake has read it; any other update passes, named.
+    """Without gh, the first move out of todo (to held or done) after an intake from files reads the
+    issue again: `issue_file`, the issue as the session's GitHub tools read it now, is compared
+    with intake's `updated_at`.
+    A changed body refuses the move until intake has read it; any other update passes, named.
     The read is done once: the record intake wrote is removed."""
     path = reread_path(root)
     if not path.is_file():
@@ -2051,7 +2060,7 @@ def reread_before_hold(root: Path, issue_file: Path | None) -> None:
     issue = f"#{snapshot['number']}"
     if issue_file is None:
         raise QueueError(
-            f"Before the first ticket is held, read the work issue again with your GitHub tools "
+            f"Before the first ticket leaves todo, read the work issue again with your GitHub tools "
             f"(issue_read, method get), save the answer to a file and pass it: move --issue-body "
             f"<file>; a body edited after intake read {issue} is caught there (work-model skill, "
             "\"Without gh\")")
@@ -2069,7 +2078,7 @@ def reread_before_hold(root: Path, issue_file: Path | None) -> None:
                 f"The work issue {issue} was updated at {updated}, after intake read it ({read}), "
                 "and its body changed: apply the change to the tickets, then run intake again "
                 "with this answer and its comments (intake --issue-body <file> --comments-file "
-                "<file>) and hold the ticket again")
+                "<file>) and move the ticket again")
         print(f"The work issue {issue} was updated at {updated}, after intake read it; its body "
               "is unchanged: read its comments and labels for what changed")
     path.unlink()
@@ -11959,14 +11968,15 @@ def run_create(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("move", "move a ticket between states",
+@command("move", "move a ticket between states; todo goes to held or straight to done",
          WORKTREE,
          arg("--id", required=True, help="ticket ID"),
          arg("--to", required=True, choices=STATES),
          arg("--issue-body", type=Path, metavar="FILE",
-             help="without gh, for the first hold after an intake from files: the work issue as "
+             help="without gh, for the first move out of todo after an intake from files: the work "
+                  "issue as "
                   "your GitHub tools read it now (issue_read, method get), its JSON saved to "
-                  "FILE; a body changed since intake refuses the hold"))
+                  "FILE; a body changed since intake refuses the move"))
 def run_move(root: Path, args: argparse.Namespace) -> int:
     move_ticket(root, args.id, args.to, args.issue_body)
     print(f"Moved ticket {args.id} to {args.to}")

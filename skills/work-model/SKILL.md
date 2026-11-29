@@ -824,6 +824,10 @@ A worker splits its work issue into local tickets in its worktree:
 
 - `.se/` is ignored, worktree-local state and never merges. `work_tickets.py` moves the same
   ticket file between `todo/`, `held/` (in progress) and `done/`; there is no second task list.
+  A ticket goes from `todo/` to `done/` in one move, with the same checks; `held/` is optional.
+- `intake` names each ticket by its work issue's and requirement's number,
+  `<issue>-r<n>-<words>` and `<issue>-delivery`, so the tickets of several work issues taken by
+  one worker never collide.
 - A work issue labelled `discovery` is a read-only research package: its acceptance is evidence
   (findings, proposed tickets or probe results), not test-command wording. Its intake creates the
   ignored `.se/work/probe/evidence.md` index. `intake --discovery` also creates that index for an
@@ -1141,9 +1145,9 @@ for example:
 | `start` | start the worker session with the host's session tool, on an outcome branch named like the work issue and based on the integration branch, titled by `session-title` (the `title=` of `start`'s `Launch worker:` line) and tagged `SE` ([Visible sessions](#visible-sessions)). |
 | `integrate`, `refs request` and `refs apply` | [Land](#land). |
 
-- `intake`: the first `move --to held` after it reads the issue again: `move --issue-body
+- `intake`: the first move out of `todo/` after it reads the issue again: `move --issue-body
   <file>`, the issue as the tools answer it then. An `updated_at` later than intake's with a
-  changed body refuses the hold until `intake` has read the new answer; with the body unchanged it
+  changed body refuses the move until `intake` has read the new answer; with the body unchanged it
   passes, naming the update. A body edited after the session started is caught before any work.
 - `deliver`:
   - Once the pull request is open or updated, `stop-check --pull <number> --pr-description
