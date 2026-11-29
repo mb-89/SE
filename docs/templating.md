@@ -196,6 +196,16 @@ always rendered through the template.
   - A hit names the field and the list, never the term: stop and ask the owner. `--hold` never
     files such a text.
 
+Before any template is read, the gate's command layer refuses a raw version-control write and
+names the `work_tickets.py` command that replaces it:
+
+- a hand-typed `git push` or `--no-verify`, and `gh pr create`, `gh pr merge`, `gh pr
+  update-branch` or `gh issue create`;
+- a `gh api` write to refs, merges, pull requests or issues, and the GitHub tools SE has a command for.
+
+The doors' block list holds them (`[[refused]]` in `scripts/doors/*.toml`), and
+`scripts/version_control.py` owns its keys. `SE_TEMPLATES_GATE=off` leaves this layer on.
+
 SE's template gate holds the writes an agent sends through the GitHub MCP tools (`issue_write`,
 `add_issue_comment`, `create_pull_request` and the other five of `scripts/se_templates.py`'s table)
 to the same checks, where se.toml `[templates] gate` says so.

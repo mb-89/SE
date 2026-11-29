@@ -77,7 +77,9 @@ and says `free: no template applies (<action>)` (on stderr with `--render`, the 
 Copilot's with `toolName` and `toolArgs`) and answers on stdout one JSON object or nothing; it
 exits 0. `scripts/se_hook.sh` runs it only for a guarded call (docs/templating.md "Templates"), with
 `--no-python-downloads`, and the hook prints its answer as its whole stdout. The file tools are
-judged by their own rules (The file tools, below).
+judged by their own rules (The file tools, below). The command layer comes first: a raw
+version-control write the doors' block list refuses is denied before any template is read
+(scripts/version_control.py), and this template layer judges only what it lets pass.
 
 - The tool table (GATE_TOOLS): the tool is the last part of the name, after `__` (Claude Code,
   `mcp__<server>__<tool>`, a plugin's `mcp__plugin_<plugin>_<server>__<tool>`), else after `/`
@@ -1253,6 +1255,7 @@ class Write:
         self.tool, part = tool_parts(name)
         if isinstance(server, dict) and server.get("name"):
             part = str(server["name"])
+        self.server = part
         github = GATE_SERVER in part.casefold()
         self.guarded = self.tool in GATE_TOOLS and github
         self.files = name in FILE_TOOLS or (self.tool in GITHUB_FILE_TOOLS and github)
@@ -1550,6 +1553,8 @@ def judge(text: str, switch: str | None, seen: dict,
             raise ValueError("the payload is no JSON object")
         write = Write(payload)
         project = seen["project"] = checkout(write.cwd)
+        if refused := sibling("version_control").refusal(write):  # the command layer comes first
+            return deny(refused)
         calls = [] if write.files else [write] if write.guarded else shell_writes(write, project)
     except Exception as error:  # it cannot judge: the write passes, and the log says why
         log_line(project, error)

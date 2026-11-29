@@ -32,8 +32,10 @@
 # a JSON deny or nothing, is the hook's whole stdout, and kern still gets the payload, its answer
 # discarded. The gate also runs for a shell call: a tool whose input holds a string `command`,
 # `input` or `script` in which `gh` stands as a word followed by a space (shelled below), so
-# `se_templates.py gate` reads its gh writes (its docstring: The shell reader). The tests are builtins
-# only, so every other call costs what it did. SE_TEMPLATES_GATE=off skips it.
+# `se_templates.py gate` reads its gh writes (its docstring: The shell reader), and for a git write
+# or a GitHub tool the command layer refuses (committed and VC_TOOLS below). The tests are builtins
+# only, so every other call costs what it did. SE_TEMPLATES_GATE=off skips the template layer only:
+# the command layer, a raw version-control write refused, has no switch.
 # Where a template claims a path, which SE's start leaves as the line `claimed` in
 # <project>/.se/.runtime/templates-files (scripts/bootstrap.sh), followed by each glob the templates
 # own (`templates.py list --owned`), the gate also runs for Claude Code's Write, Edit and MultiEdit of a
@@ -173,14 +175,33 @@ filed() { # <payload>
 # `\n` or `\t` JSON writes): Claude Code's Bash and PowerShell, Copilot's bash, powershell and
 # execute, whose toolArgs may hold the input as an escaped JSON string. Builtins only.
 GH_WORD='(^|[ ;&|(/]|\\[nt])gh '
-shelled() { # <payload>
-  [[ $1 == *"gh "* ]] || return 1
+worded() { # <payload> <word's regex>: whether a shell tool's command names the word
   if [[ $1 =~ \"(command|input|script)\"[[:space:]]*:[[:space:]]*\"(([^\"\\]|\\.)*)\" ]] &&
-    [[ ${BASH_REMATCH[2]} =~ $GH_WORD ]]; then
+    [[ ${BASH_REMATCH[2]} =~ $2 ]]; then
     return 0
   fi
   [[ $1 =~ \\\"(command|input|script)\\\"[[:space:]]*:[[:space:]]*\\\"(.*) ]] &&
-    [[ ${BASH_REMATCH[2]} =~ $GH_WORD ]]
+    [[ ${BASH_REMATCH[2]} =~ $2 ]]
+}
+shelled() { # <payload>
+  [[ $1 == *"gh "* ]] || return 1
+  worded "$1" "$GH_WORD"
+}
+# The command layer (scripts/version_control.py, the doors' block list): a shell call naming `git` as
+# a word, as GH_WORD finds `gh`, whose payload holds one of GIT_WRITES, and a GitHub tool of
+# VC_TOOLS, go to the gate as a `gh` shell call does, whatever SE_TEMPLATES_GATE says; every git
+# entry of the block list holds a word of GIT_WRITES and every tool entry is in VC_TOOLS
+# (tests/test_version_control.py). Builtins only, so `git status` costs what it did.
+GIT_WORD='(^|[ ;&|(/]|\\[nt])git(\.exe)? '
+GIT_WRITES=(push no-verify commit)
+VC_TOOLS=(update_pull_request_branch enable_pr_auto_merge)
+committed() { # <payload>
+  [[ $1 == *"git"* ]] || return 1
+  local word
+  for word in "${GIT_WRITES[@]}"; do
+    [[ $1 == *"$word"* ]] && worded "$1" "$GIT_WORD" && return 0
+  done
+  return 1
 }
 # The gate's answer for the payload: uv where bootstrap.sh installs it, else python3 at 3.11 or
 # later; without either it passes and says so in the project's log, as the gate itself does.
@@ -232,8 +253,8 @@ Stop | SubagentStop) ;;
 *)
   gate_off=false
   case "${SE_TEMPLATES_GATE:-}" in [oO][fF][fF]) gate_off=true ;; esac
-  if [ "$event" = PreToolUse ] && ! $gate_off &&
-    { guarded "$payload" || shelled "$payload" || filed "$payload"; }; then
+  if [ "$event" = PreToolUse ] && { shelled "$payload" || committed "$payload" ||
+    guarded "$payload" "${VC_TOOLS[@]}" || { ! $gate_off && { guarded "$payload" || filed "$payload"; }; }; }; then
     said="$(gate "$payload")"
     [ -n "$bin" ] && [ -x "$bin" ] && "$bin" hook "$event" --root "$project" >/dev/null 2>&1 <<<"$payload"
     [ -n "$said" ] && printf '%s\n' "$said"

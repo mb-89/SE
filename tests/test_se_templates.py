@@ -13,6 +13,7 @@ import pytest
 
 import templates
 import se_templates
+import version_control
 import work_tickets
 from test_work_ticket_issues import IDENTITY, FakeGh, templates_home, worktree  # noqa: F401 (fixtures)
 
@@ -59,6 +60,14 @@ def gh(monkeypatch) -> DocumentGh:
 def direct(monkeypatch):
     """Every command runs directly, never through a kern that may serve this checkout."""
     monkeypatch.setenv("SE_KERN", "off")
+
+
+@pytest.fixture(autouse=True)
+def template_layer_alone(monkeypatch):
+    """The gate's template layer judged alone: the command layer, which refuses a raw `gh issue
+    create`, `gh pr create` or `gh pr merge` before any template is read, gets an empty block list
+    here; tests/test_version_control.py holds the two layers' order."""
+    monkeypatch.setattr(version_control, "entries", lambda folder=None: [])
 
 
 def run(capsys, *arguments: str) -> tuple[int, str, str]:
@@ -869,8 +878,8 @@ def test_the_hold_is_read_from_the_label(capsys, monkeypatch, project, gh):
                     "call's command; run only as a process")
 def test_the_hook_gates_a_gh_shell_call_and_no_other(tmp_path, shared_fake_git):
     root = hook_project(tmp_path, "refuse")
-    thin = body_file(root, THIN, "thin.md")
-    command = f"gh issue create -R {OWNER}/{REPO_NAME} -t {TITLE} -l work --body-file {thin.as_posix()}"
+    marked = body_file(root, MARKED_THIN, "marked.md")  # a write the command layer lets pass
+    command = f"gh issue edit 7 -R {OWNER}/{REPO_NAME} --body-file {marked.as_posix()}"
     result = hooked(tmp_path, shell_payload(command, root), CLAUDE_PROJECT_DIR=sh(root))
     assert result.returncode == 0 and "the work template refuses" in denial(result.stdout)
     pythons = tmp_path / "hook-home" / "pythons"
@@ -1684,3 +1693,26 @@ def test_the_hooks_list_of_guarded_tools_is_the_gates():
     text = HOOK.read_text(encoding="utf-8")
     listed = text[text.index("GATE_TOOLS=(") + len("GATE_TOOLS=("):]
     assert listed[:listed.index(")")].split() == list(se_templates.GATE_TOOLS)
+
+
+# The composition: the command layer (scripts/version_control.py) comes first, and the template layer
+# judges only what it lets pass.
+
+BLOCK_LIST = version_control.entries
+
+
+def test_the_gate_denies_a_raw_write_before_any_template_is_read(capsys, monkeypatch, tmp_path):
+    monkeypatch.setattr(version_control, "entries", BLOCK_LIST)
+    monkeypatch.setattr(se_templates, "gate_template", lambda *a: pytest.fail("the template layer ran"))
+    text = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(tmp_path), "tool_name": "Bash",
+                       "tool_input": {"command": "gh issue create -t x --body-file b.md"}})
+    assert denial(gate(capsys, monkeypatch, text)).startswith(
+        "`gh issue create` is a raw version-control write")
+
+
+def test_the_template_switch_leaves_the_command_layer_on(capsys, monkeypatch, tmp_path):
+    monkeypatch.setattr(version_control, "entries", BLOCK_LIST)
+    monkeypatch.setenv(se_templates.GATE_SWITCH, "off")
+    text = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(tmp_path), "tool_name": "Bash",
+                       "tool_input": {"command": "gi" + "t push"}})
+    assert "raw version-control write" in denial(gate(capsys, monkeypatch, text))
