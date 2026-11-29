@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"strings"
@@ -115,7 +116,7 @@ var startUpdateVerb = cli.Verb{
 // own `status` is the core's, so the greeting is start-status.
 var startStatusVerb = cli.Verb{
 	Name:  "start-status",
-	Args:  "--se DIR [--root DIR] [--local FILE] [--cache FILE] [--greeting | --hook [--host claude|copilot]] [--note LINE]... [--offline] [--kern-bin FILE | --kern-failed WHY | --kern-off WHY]",
+	Args:  "--se DIR [--root DIR] [--local FILE] [--cache FILE] [--greeting | --hook [--host claude|copilot]] [--full] [--note LINE]... [--offline] [--kern-bin FILE | --kern-failed WHY | --kern-off WHY]",
 	Hosts: true,
 	Doc:   "SE's version, what it loaded, each component and the documentation, from the cached update check; --greeting the start report, --hook the SessionStart hook JSON",
 	Flags: func(fs *flag.FlagSet) {
@@ -125,6 +126,7 @@ var startStatusVerb = cli.Verb{
 		fs.String("cache", "", "the update check's cache; default: $"+sestart.CacheEnv+" or ~/.se/start-check.json")
 		fs.Bool("greeting", false, "only the greeting: the start report and what the start found for the session")
 		fs.Bool("hook", false, "the greeting as the SessionStart hook JSON")
+		fs.Bool("full", false, "with --greeting or --hook: the details below the report's header, each component, the versions and the self-tests")
 		fs.String("host", "claude", "with --hook: the host whose payload started the session (scripts/hosts.sh), claude or copilot")
 		fs.Var(&notes{}, "note", "a line to show above the greeting; repeated")
 		fs.Bool("offline", false, "never start the update check")
@@ -143,7 +145,7 @@ var startStatusVerb = cli.Verb{
 			return 2
 		}
 		req := sestart.StatusRequest{SE: c.String("se"), Root: sestart.Project(c.String("root")),
-			Local: c.String("local"), Cache: c.String("cache"), Greeting: c.Bool("greeting"), Hook: c.Bool("hook"),
+			Local: c.String("local"), Cache: c.String("cache"), Greeting: c.Bool("greeting"), Hook: c.Bool("hook"), Full: c.Bool("full"),
 			Host: host, Notes: c.Flags.Lookup("note").Value.(*notes).lines, Offline: c.Bool("offline"),
 			KernBin: c.String("kern-bin"), KernFailed: c.String("kern-failed"), KernOff: c.String("kern-off")}
 		out, code := sestart.Status(context.Background(), sestart.Real(), req)
@@ -152,6 +154,41 @@ var startStatusVerb = cli.Verb{
 			return code
 		}
 		fmt.Fprintln(c.Stdout, out)
+		return 0
+	},
+}
+
+// startCapabilityVerb is the reader of the start's battery (docs/boot.md "The battery"): a
+// command asks the record the session's start kept for a capability instead of probing again.
+var startCapabilityVerb = cli.Verb{
+	Name:  "start-capability",
+	Args:  "--se DIR [--root DIR] [--name PROBE]",
+	Doc:   "what the session's start found of each capability, or of the probe --name: its state, evidence, fallback and fix, as JSON; exit code 1 where the start kept no record of it",
+	Flags: func(fs *flag.FlagSet) {
+		fs.String("se", "", "SE's root, whose start kept the record")
+		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
+		fs.String("name", "", "the probe whose capability to answer; default: every one")
+	},
+	Run: func(c *cli.Call) int {
+		if c.String("se") == "" {
+			fmt.Fprintln(c.Stderr, "se start-capability: --se names SE's checkout")
+			return 2
+		}
+		path := sestart.RecordPath(c.String("se"), sestart.Project(c.String("root")))
+		var answer any = sestart.ReadRecord(path)
+		if name := c.String("name"); name != "" {
+			found, ok := sestart.CapabilityOf(path, name)
+			if !ok {
+				fmt.Fprintf(c.Stderr, "se start-capability: the start kept no record of %s in %s\n", name, path)
+				return 1
+			}
+			answer = found
+		} else if answer.([]sestart.Capability) == nil {
+			fmt.Fprintf(c.Stderr, "se start-capability: the start kept no record in %s\n", path)
+			return 1
+		}
+		data, _ := json.MarshalIndent(answer, "", "  ")
+		fmt.Fprintln(c.Stdout, string(data))
 		return 0
 	},
 }
