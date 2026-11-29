@@ -37,6 +37,35 @@ and git's first commit on `main` as the [project identity](settings.md#project-s
 - **GitHub stays the owner's:** the last line names the owner's step, creating the repository with
   its ruleset and the first push. The command does nothing on GitHub.
 
+## New repository
+
+`se.py new repo <owner>/<name> --kind <kind>` ([its usage](work-commands.md#scaffold)) fills an
+existing, empty GitHub repository the way SE's repositories are set up, and applies its GitHub
+settings, so a new repository takes no hand work. Its kinds are `python-library`, `go-library`,
+`templates` and `app`; `--says` gives the one line its README opens with.
+
+- **The files:** the code template `software` (`templates/software.md`) and the kind's own,
+  `software-<kind>`, scaffolded by the Go engine
+  ([Code templates](templates.md#code-templates)); RUNME.sh, RUNME.ps1, LICENSE and the issue
+  templates are copied from SE's root, their one owner.
+  - `software` holds what every kind has: AGENTS.md, `docs/` with `docs/upgrading.md`,
+    `release.toml` with the release and branch cleanup workflows, and `.github/settings.toml`.
+  - Each kind adds its README, RUNME.conf, `se.toml`, code and tests, and its `check` and `hot`
+    workflows; a library's kind adds an empty `templates/` for its language's templates.
+  - An application gets kern's template as `se new app` writes it, and `software` adds only the
+    files it lacks.
+- **The first run:** where the repository has no `main`, the command commits every file as the
+  [project identity](settings.md#project-settings), runs SE's public check on the clone and pushes
+  `main`. It then applies each setting `.github/settings.toml` records through SE's GitHub door:
+  the repository's merge settings, the labels SE's commands use, `main`'s ruleset, which requires
+  `check`, and the workflows' token permissions.
+- **Every later run:** where `main` exists, it changes nothing. It names each file of the
+  templates `main` lacks, a `.github/settings.toml` that is not the template's, and each setting
+  GitHub holds differently, each as one `differs:` line, and exits 1 where any differs.
+- **What the door cannot reach:** a setting whose call the door is refused, such as the Actions
+  permissions behind a cloud session's proxy, is one `Owner's step:` line naming where the owner
+  sets it.
+
 ## Host validators
 
 `uv run python scripts/host_validate.py` runs each host's own validator over the built layout

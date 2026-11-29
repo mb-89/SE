@@ -226,12 +226,15 @@
     "check",
 ]
 "se.py" = [
+    "--kind",
     "--path",
     "--root (deprecated)",
+    "--says",
     "add (deprecated)",
     "app",
     "component (deprecated)",
     "new",
+    "repo",
 ]
 "se_bootstrap.py" = [
     "--binary",

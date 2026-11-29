@@ -172,13 +172,14 @@ builds a deck of decisions and reads its answers.
 
 #### Scaffold
 
-`components/scaffold`: What SE scaffolds: a new application on kern, and an ad hoc component in a
-checkout (deprecated here: the se binary's se component add).
+`components/scaffold`: What SE scaffolds: a new application on kern, a new repository on GitHub, and
+an ad hoc component in a checkout (deprecated here: the se binary's se component add).
 
 | Command | Usage | What it does |
 |---|---|---|
 | `se.py component add` | `se.py component add [--root ROOT] name` | Deprecated: forwards to the se binary's se component add, and goes with the next major release (docs/upgrading.md "SE 24") |
 | `se.py new app` | `se.py new app --path PATH name` | create an application on kern from kern's template at SE's kern pin |
+| `se.py new repo` | `se.py new repo --kind {python-library,go-library,templates,app} [--says SAYS] repository` | fill an existing, empty GitHub repository from the software template and apply its settings |
 
 #### Templates
 
