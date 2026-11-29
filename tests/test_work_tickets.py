@@ -1378,6 +1378,29 @@ def test_close_remove_requires_explicit_target_and_removes_normally(worktree: Pa
     assert not worker.exists()
 
 
+def test_close_remove_stops_the_core_rooted_in_the_worktree_first(worktree: Path, fake_processes) -> None:
+    """A worktree's se core (its server and MCP door) keeps a log open there: close --remove stops
+    it with kern's `se stop --root <worktree>` before the folder goes (SE#1869)."""
+    fake_processes.on(fake_processes_module.is_queue_status, fake_processes_module.queue_status(fake_processes_module.ELIGIBLE))
+    stopped: list[list[str]] = []
+    fake_processes.on(lambda call: call.words[1:2] == ["stop"],
+                      lambda call: stopped.append(call.words[1:]) or 0)
+    coordinator, worker = git_worktree(worktree.parent / "remove-core")
+    initialize(worker)
+    runtime = worker / ".se" / ".runtime"
+    runtime.mkdir(parents=True)
+    (runtime / "standing.json").write_text('{"pid": 1}\n', encoding="utf-8")
+    (worker / "change.txt").write_text("integrated\n", encoding="utf-8", newline="\n")
+    assert git(worker, "add", "change.txt").returncode == 0
+    assert git(worker, "commit", "-m", "worker work").returncode == 0
+    assert git(coordinator, "merge", "--no-ff", "worker", "-m", "integrate worker").returncode == 0
+
+    removed = run_helper(*command(worker, "close"), "--remove", "--integration-target", "coordinator", "--json")
+    assert removed.returncode == 0, removed.stdout + removed.stderr
+    assert stopped == [["stop", "--root", str(worker)]]
+    assert not worker.exists()
+
+
 @pytest.mark.distinct("asserts SE's own ignore rules")
 def test_se_is_ignored_in_full(tmp_path: Path) -> None:
     # SE's own .gitignore, asked in a repository of the fake, whose ignore rules test_git_door.py holds to git's.

@@ -631,6 +631,16 @@ def remove_private_queue(path: Path) -> None:
     shutil.rmtree(path, onerror=onerror)
 
 
+def stop_cores(root: Path) -> None:
+    """Stop the se core rooted in the worktree `root` before it is removed, where it left its
+    standing file (`.se/.runtime/standing.json`): its server and the MCP door it serves keep its log
+    open, so the folder could not be deleted while they run (`se stop --root <worktree>`, kern's
+    verb). A core that is gone already is no refusal."""
+    if (root / ".se" / ".runtime" / "standing.json").is_file():
+        process_door.run([go_door.binary(), "stop", "--root", str(root)], capture_output=True,
+                         text=True, check=False)
+
+
 def remove_worktree(root: Path, report: dict[str, object]) -> None:
     """Remove the worker's worktree `root` from its primary checkout, recording the outcome in
     `report` (`removed`, or `cleanup_eligible` false with the reason)."""
@@ -639,6 +649,7 @@ def remove_worktree(root: Path, report: dict[str, object]) -> None:
         admin_path = primary_checkout_path(listing.stdout)
         if listing.returncode != 0 or admin_path is None:
             raise OSError("Could not identify the primary checkout")
+        stop_cores(root)
         remove_private_queue(root / ".se")
         make_worktree_removable(root)
         removed = run_git(admin_path, "worktree", "remove", str(root))
@@ -8272,10 +8283,25 @@ def beside_to_skip(root: Path, suites: tuple[BesideSuite, ...], full: bool) -> d
             for suite in conditional if not suite.guards(changed)}
 
 
+#: The files se itself writes into a checkout, which no check counts as local work where they are
+#: untracked: the components' lock (se_modules.py LOCK), as the queue's cleanup reads them
+#: (components/queue/queue.go OwnFiles).
+SE_OWN_FILES = frozenset({"se.lock"})
+
+
+def local_work(root: Path) -> set[str]:
+    """The paths `git status` names as changed or untracked, but se's own untracked files
+    (SE_OWN_FILES): a tracked se.lock that changed is still a change."""
+    status = checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    own = {entry[3:] for entry in status.split("\0") if entry.startswith("?? ")} & SE_OWN_FILES
+    return status_paths(status) - own
+
+
 def clean_commit(root: Path) -> str | None:
-    """HEAD where the checkout holds exactly its tree (nothing changed or untracked), else None."""
+    """HEAD where the checkout holds exactly its tree (nothing changed or untracked but se's own
+    untracked files, SE_OWN_FILES), else None."""
     head = run_git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    if head.returncode != 0 or changed_paths(root):
+    if head.returncode != 0 or local_work(root):
         return None
     return head.stdout.strip()
 

@@ -4792,6 +4792,28 @@ def test_without_ci_a_landing_lands_on_a_green_local_run(main_checkout, monkeypa
                       "through https://git.example/owner/repo/pull/20.")
 
 
+def test_without_ci_a_landing_records_its_verdict_beside_an_untracked_se_lock(
+        main_checkout, monkeypatch, github, capsys):
+    """se itself writes se.lock into a project's checkout: left untracked, it is no local change, so
+    the suite's verdict records on the merge and the landing lands on it (SE#1869)."""
+    without_ci(main_checkout)
+    delivered_worker(main_checkout, monkeypatch)
+    no_ci_host(github)
+    (main_checkout / "se.lock").write_text("# written by se\n", encoding="utf-8")
+
+    def suite(root, **_):
+        work_tickets.record_suite_verdict(root, work_tickets.clean_commit(root), True, 1.0)
+        return "1 passed"
+    monkeypatch.setattr(work_tickets, "run_suite", suite)
+
+    commit = work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert squashed_onto_origin(main_checkout, commit)
+    out = capsys.readouterr().out
+    assert "Suite verdict recorded: passed" in out and "not recorded" not in out
+    assert "create_status" in [call[0] for call in github.calls]
+
+
 def test_without_ci_a_fast_forward_landing_lands_on_the_status_of_the_commit_it_pushes(
         main_checkout, monkeypatch, github, capsys):
     (main_checkout / "se.toml").write_text(

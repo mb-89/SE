@@ -110,6 +110,30 @@ func TestACompleteIntegratedQueueIsEligibleForCleanup(t *testing.T) {
 	}
 }
 
+// A worktree whose branch landed as a squash (its tree is a commit's the target gained since they
+// parted) and whose only untracked file is se's own lock may be removed.
+func TestASquashLandedWorktreeWithSesOwnLockIsEligibleForCleanup(t *testing.T) {
+	root, answers := worktree(t)
+	answers["status --porcelain=v1 --untracked-files=all"] = "?? se.lock\n"
+	answers["merge-base --is-ancestor bbb ccc"] = refused
+	answers["rev-parse --verify bbb^{tree}"] = "t-branch\n"
+	answers["merge-base bbb ccc"] = "aaa\n"
+	answers["log --format=%T ccc ^aaa"] = "t-later\nt-branch\n"
+	use(t, answers)
+	initQueue(t, root)
+	write(t, filepath.Join(root, ".se", "work", "done", "a1.md"), doneTicket)
+	if r := Status(context.Background(), root, "main"); !r.CleanupEligible {
+		t.Fatalf("a squash-landed worktree reads %+v, and wants eligible", r.CleanupReasons)
+	}
+	answers["log --format=%T ccc ^aaa"] = "t-later\n"
+	answers["status --porcelain=v1 --untracked-files=all"] = "?? se.lock\n?? notes.txt\n"
+	r := Status(context.Background(), root, "main")
+	if r.CleanupEligible || !reflect.DeepEqual(r.CleanupReasons, []string{
+		"Git worktree has dirty or untracked files", "Worker commits are not integrated into the target"}) {
+		t.Fatalf("an unlanded tree with another untracked file reads %q", r.CleanupReasons)
+	}
+}
+
 // What keeps a queue from cleanup is named, each reason once, sorted: open tickets, an unresolved
 // note, a done ticket without its checks and evidence, a duplicate id, a dirty and unintegrated tree.
 func TestEachReasonAgainstCleanupIsNamed(t *testing.T) {
