@@ -30,7 +30,9 @@ harnesses.
     turn.
 - **Starting a session, where the host has a session tool** (`create_session`): use it, as the
   catch-up skill says, titled by `session-title` and tagged `SE`
-  ([Visible sessions](sessions.md#visible-sessions)), and `send_message` for the one message a role sends.
+  ([Visible sessions](sessions.md#visible-sessions)), and `send_message` for the one message a
+  role sends, in the mode the receiver's status picks
+  ([Session messages](sessions.md#session-messages)).
 - **Where it has none**, the worker starts with the Copilot CLI, detached and logged, in its
   worktree, its prompt the one [Without gh](without-gh.md#without-gh) names:
 

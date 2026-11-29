@@ -24,7 +24,8 @@ template's. Step 1, collect, holds
   names;
 - the field reports' answers to the standing questions (their Retro section, the block
   work_tickets.py `standing_questions` nests; `retro_entries`) by question, and their "Not
-  delivered" items, the planning misses;
+  delivered" items, the planning misses, with those that are expectations found mid-work
+  (EXPECTATION_MISS) counted;
 - the rule checks (RULE_CHECKS), each broken one with what broke it, and each item a read of
   its stopped early as unknown, never broken (`Unread`); the `check` rule judges a landing by its
   last `check` run completed before it merged (`gating_run`), not by a later one, from every page
@@ -2340,6 +2341,7 @@ def collect_lines(found: Collected) -> list[str]:
     lines += ["", "### Planning misses", "", "What the field reports did not deliver:", ""]
     entries = [(item.number, text) for item in found.issues for text in item.not_delivered]
     lines += [f"- #{number}: {text}" for number, text in entries] or ["None."]
+    lines += expectation_miss_lines(entries)
     others = [item for item in found.issues if not item.landed]
     if others:
         lines += ["", "Closed without landing: " + ", ".join(
@@ -2349,6 +2351,23 @@ def collect_lines(found: Collected) -> list[str]:
     if extra:
         lines += sibling("review").demoted("\n".join(extra), 1).split("\n")
     return lines
+
+
+# A "Not delivered" item of a need found mid-work from another module (the work model's
+# "Expectations between modules"): it opens with this word, and each is a planning miss.
+EXPECTATION_MISS = "Expectation:"
+
+
+def expectation_miss_lines(entries: list[tuple[int, str]]) -> list[str]:
+    """The planning misses among `entries` that are expectations found mid-work, counted: each is
+    a design that named no interface the work needed (work model "Expectations between
+    modules"); none where there is none."""
+    misses = [(number, text) for number, text in entries if text.startswith(EXPECTATION_MISS)]
+    if not misses:
+        return []
+    return ["", f"Expectations found mid-work, each a planning miss: {len(misses)} ("
+            + ", ".join(f"#{number}" for number, _ in misses) + "); its design named no "
+            "interface the work needed (work model \"Expectations between modules\")."]
 
 
 def transcript_lines(transcripts: dict) -> list[str]:
