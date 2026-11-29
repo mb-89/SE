@@ -683,7 +683,8 @@ One rule, in every project SE works on, whatever it delivers:
   - an integrator archives each worker it landed, right after the landing.
 
 A miss is visible: the start report's `Leftovers:` line names what is still there a day after it
-last changed, by kind.
+last changed, by kind. The start's hook cannot read sessions, so SE adds them after each start
+from `list_sessions` (`work_tickets.py leftovers --sessions`).
 
 ### Suite at a moved pin
 

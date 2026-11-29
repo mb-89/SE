@@ -187,6 +187,10 @@ its tools.
     model's [Done work leaves nothing behind](../skills/work-model/SKILL.md#done-work-leaves-nothing-behind)
     says; the start report's `Leftovers:` line names what is left, which you present to the person
     as one decision: the branches to delete in one `ref-maintenance` run.
+  - The start's hook cannot read sessions, so the sessions are your part of that line: after each
+    start, save `list_sessions`'s answer to a file and run `work_tickets.py leftovers --sessions
+    <file> --worktree <main checkout>`. Archive at once each finished session it names that you
+    started; name the others to the person beside the `Leftovers:` line.
 - **Escalations** (label `escalated`) are decisions for the user: bring them to the person as the
   [escalation ladder](../skills/work-model/SKILL.md#escalation-ladder) says, then answer with a
   comment on the escalated issue or a request to the session that escalated.
