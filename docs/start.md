@@ -324,10 +324,11 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
   - a root `.mcp.json` only where `se.toml` `[plugin] root_mcp` is on; it is off, as Claude Code
     reads that file in every checkout.
 - **A plugin install** runs the launcher in the plugin's folder with `--root .`; the door then
-  serves the session's repository. `se mcp-launch` reads `SE_SESSION_CWD`, else the host's session
-  folder, else, under `se_mcp.sh` on Linux and macOS, the host's working directory. It writes one
-  line, `plugin <folder>: root <root> from <source>`, to that root's `.se/.runtime/mcp.log`
-  ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
+  serves the session's repository.
+  - `se mcp-launch` reads `SE_SESSION_CWD`, else the host's session folder, else, under
+    `se_mcp.sh` on Linux and macOS, the host's working directory.
+  - It writes one line, `plugin <folder>: root <root> from <source>`, to that root's
+    `.se/.runtime/mcp.log` ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
   - Copilot's plugin root is `PLUGIN_ROOT`, its session folder `COPILOT_SESSION_CWD`; Claude
     Code's are `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PROJECT_DIR`, each read only under its own host.
   - Claude Code starts a plugin's server in the project itself, measured

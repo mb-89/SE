@@ -79,9 +79,7 @@
     (one without the git door's variable), naming it.
   - The spawn guard, `scripts/spawn_guard.py`, refuses a start outside a door's contract
     (`@pytest.mark.spawns("contract: <door>")`) or a script's one entry-point test (`entry:
-    <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `warn` while
-    the tests that still start processes are converted, and the landing that converts the last
-    sets `error`.
+    <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `error`.
 - Checkout: a suite never mutates its checkout
   ([tst-006](src/skills/work-model/references/rules.md#tst-006-a-suite-never-mutates-its-checkout));
   a test writes into its own temporary folder, and `work_tickets.py suite` refuses a run that
