@@ -203,7 +203,8 @@ order never drives a merge or a start.
      `integrate` lands it only where
      each piece its "Not delivered" left names its home: a new work issue for a feature, a comment
      on a named next issue for a fix, or `se-person` with the issue it flags for what needs the
-     person. It then closes the issue.
+     person. Its pull request names the work issue with `Refs`, so `integrate` comments the pieces
+     and leaves it open; close it yourself once no piece's home is the issue itself.
 
      A piece without a home is refused before the merge and escalated to SE, which gives it its
      home in the description; integrate again then. The next retro counts each partial landing as

@@ -10012,25 +10012,45 @@ def landing_read_back(root: Path, target: str, base: str, landed: str,
     return commit
 
 
-# A field report's line that closes one more issue of its tracker: a grouped delivery's
-# `Closes #<n>`, one per issue.
-CLOSES_PATTERN = re.compile(r"^[ \t]*closes\s+#(\d+)\b", re.IGNORECASE | re.MULTILINE)
+def issue_line_pattern(*keywords: str) -> re.Pattern[str]:
+    """A pull request description's line that names an issue with one of `keywords`: the keyword,
+    then `#<n>` or the issue's URL."""
+    return re.compile(rf"^[ \t]*(?:{'|'.join(keywords)})\s+"
+                      r"(?:#(\d+)|https?:/{2}[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
+                      re.IGNORECASE | re.MULTILINE)
 
 
-def closed_by(report: str, work_number: int | None) -> list[int]:
-    """The issues besides `work_number` that `report` closes, one `Closes #<n>` line each, lowest
-    first: the other issues of a grouped delivery."""
-    return sorted({int(match) for match in CLOSES_PATTERN.findall(report)} - {work_number})
+# The work issue's first line (`pull_request_body`) and a grouped delivery's `Closes #<n>`, one per
+# issue, close it; `Refs` names one it leaves open.
+CLOSES_PATTERN = issue_line_pattern("closes", "fixes")
+REFS_PATTERN = issue_line_pattern("refs")
+
+
+def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[int]:
+    """The issues of `tracker` that `description` names on a line of `pattern`, lowest first."""
+    own = api_repo(tracker).casefold()
+    return sorted({int(number or url_number) for number, repo, url_number in pattern.findall(description)
+                   if number or repo.casefold() == own})
+
+
+def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[list[int], bool]:
+    """What `integrate` closes for the pull request `description`: every other issue of `tracker`
+    it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, and whether the work
+    issue closes, which it does unless the description names it only with `Refs`."""
+    closes = named_by(description, tracker, CLOSES_PATTERN)
+    work = work_number in closes or work_number not in named_by(description, tracker, REFS_PATTERN)
+    return [number for number in closes if number != work_number], work
 
 
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
                   comment: str, pending: list[str], left: list[str] | None = None,
-                  also: list[int] | None = None) -> Plan:
+                  also: list[int] | None = None, close_work: bool = True) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
-    Each issue of `also`, the others the report closes (`closed_by`), gets the same comment and
-    closes with it.
+    Each issue of `also`, the others the description closes (`closed_by`), gets the same comment
+    and closes with it. Without `close_work`, a description that names the work issue only with
+    `Refs`, the work issue gets its comment and stays open.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close."""
@@ -10054,7 +10074,7 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
         label_step(tracker, work_number, "in-progress", add=False),
         beat_step(tracker, work_number, write=False),
         *unready,
-        *(() if pending else (Step("close_issue", "issue_write", {
+        *(() if pending or not close_work else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
             "state_reason": "completed"}),)),
         *(step for number in also or () for step in (
@@ -10361,7 +10381,7 @@ def integrate(
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
             "pieces": planned_pieces(report), "left": partial_left(report),
-            "also_closes": closed_by(report, work_number),
+            "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took,
@@ -10752,6 +10772,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     extra = (f"Includes {len(late)} commit(s) after the field report's Branch tip: {included}\n"
              if late else "")
     pending = list(state.get("pending") or [])
+    also, close_work = state.get("closes") or ([], True)
     points = list(state.get("open_points") or [])
     pieces = list(state.get("pieces") or [])
     left = list(state.get("left") or [])
@@ -10773,7 +10794,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points, *pieces], left,
-                         [int(number) for number in state.get("also_closes") or []])
+                         [int(number) for number in also], bool(close_work))
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):

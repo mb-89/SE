@@ -10091,12 +10091,25 @@ def test_start_refuses_an_issue_on_the_part_of_one_in_progress_and_separate_reco
 
 
 def test_integrate_closes_every_issue_the_report_closes_with_its_comment():
-    report = "**Work issue:** #7\n\nCloses #7\nCloses #8\n  closes #9 too\nRefs #10\n"
-    assert work_tickets.closed_by(report, 7) == [8, 9]
+    description = ("Fixes https://git.example/owner/repo/issues/7\n\n**Work issue:** #7\n\nCloses #8\n"
+                   "  closes #9 too\nRefs #10\nFixes https://git.example/other/repo/issues/11\n")
+    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([8, 9], True)
+    assert work_tickets.closed_by("**Work issue:** #7\n", "git.example/owner/repo", 7) == ([], True)
     plan = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
                                       "Landed.", "Integrated.", [], also=[8, 9])
     steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
+    assert ("close_issue", 7) in steps
     assert steps[-4:] == [("comment_issue", 8), ("close_issue", 8), ("comment_issue", 9), ("close_issue", 9)]
     held = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
                                       "Landed.", "Integrated.", ["seen after the merge"], also=[8])
     assert [step.action for step in held.steps][-1] == "comment_issue"
+
+
+def test_integrate_never_closes_an_issue_the_description_names_only_with_refs():
+    description = "Refs https://git.example/owner/repo/issues/7\n\n**Work issue:** #7  **Result:** partial\n"
+    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([], False)
+    assert work_tickets.closed_by(description + "Closes #7\n", "git.example/owner/repo", 7) == ([], True)
+    plan = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
+                                      "Landed.", "Integrated.", [], close_work=False)
+    steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
+    assert ("comment_issue", 7) in steps and ("close_issue", 7) not in steps
