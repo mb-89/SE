@@ -4028,6 +4028,31 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
         in capsys.readouterr().err
     assert [call[2] for call in calls if call[:2] == ["issue", "close"]] == ["5"]
 
+def test_the_close_out_removes_a_cloud_worker_s_worktree_that_holds_no_queue(
+        main_checkout, monkeypatch, fake_processes, capsys):
+    """A cloud worker's queue lives in its container: the worktree `start` made here holds none, so
+    the close-out removes it by its git alone; without any worktree it says so, no warning (SE#1864)."""
+    fake_processes.on(fake_programs.is_queue_status, fake_programs.queue_status())
+    delivered_worker(main_checkout, monkeypatch)
+    worker = main_checkout.parent / "worker"
+    assert not (worker / ".se" / "work").exists()
+
+    work_tickets.integrate(main_checkout, 7, None, None)
+    captured = capsys.readouterr()
+    assert "Cleanup: worker worktree removed" in captured.out and not worker.exists()
+    assert "warning" not in captured.err
+
+
+def test_the_close_out_without_a_worker_worktree_here_warns_of_nothing(main_checkout, monkeypatch, capsys):
+    delivered_worker(main_checkout, monkeypatch)
+    git_ok("-C", str(main_checkout), "worktree", "remove", "--force", str(main_checkout.parent / "worker"))
+
+    work_tickets.integrate(main_checkout, 7, None, None)
+    captured = capsys.readouterr()
+    assert "Cleanup: no worker worktree of the branch here" in captured.out
+    assert "warning" not in captured.err
+
+
 def integration_fakes(monkeypatch, head: str, reported: str | None = None,
                       branch: str = "feature/worker") -> list[list[str]]:
     """Fakes for integrating PR #7 of `branch` at `head`, its description's report at `reported`

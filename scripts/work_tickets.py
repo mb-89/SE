@@ -9052,6 +9052,15 @@ def run_project_checks(
     return "; ".join(outputs) or "passed"
 
 
+def has_worktree(root: Path, branch: str) -> bool:
+    """Whether a worktree of `root`'s holds `branch`."""
+    try:
+        worker_worktree(root, branch)
+    except QueueError as error:
+        return "Cannot find the worktree" not in str(error)
+    return True
+
+
 def worker_worktree(root: Path, branch: str) -> Path:
     listing = run_git(root, "worktree", "list", "--porcelain")
     if listing.returncode != 0:
@@ -9065,15 +9074,24 @@ def worker_worktree(root: Path, branch: str) -> Path:
     raise QueueError(f"Cannot find the worktree for branch {branch}")
 
 
+#: The queue's reason a worktree without a ticket queue gives (components/queue/queue.go Scan).
+MISSING_QUEUE = "Missing or invalid queue directory"
+
+
 def remove_worker_worktree(root: Path, branch: str, landed: str | None = None) -> None:
     """Remove `branch`'s worker worktree once its commits are in `landed` (default: the
     integration branch), the tip a squash landing merged."""
     worker = worker_worktree(root, branch)
     report = status_of(worker, landed or integration_branch(root))
-    if not report["cleanup_eligible"]:
-        reasons = "; ".join(report["cleanup_reasons"])
-        raise QueueError(f"Worker worktree is not ready for removal: {reasons}")
-    remove_private_queue(worker / ".se")
+    reasons = list(report["cleanup_reasons"])
+    if not (worker / ".se" / "work").is_dir():
+        # A cloud worker's queue lives in its own container: the worktree here holds none, so
+        # only its git decides (SE#1864).
+        reasons = [reason for reason in reasons if not reason.startswith(MISSING_QUEUE)]
+    if reasons:
+        raise QueueError(f"Worker worktree is not ready for removal: {'; '.join(reasons)}")
+    if (worker / ".se").exists():
+        remove_private_queue(worker / ".se")
     make_worktree_removable(worker)
     removed = run_git(root, "worktree", "remove", str(worker))
     if removed.returncode != 0:
@@ -11081,8 +11099,12 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
     try:
-        remove_worker_worktree(root, branch, took)
-        print("Cleanup: worker worktree removed")
+        if not has_worktree(root, branch):
+            print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
+                  "own container")
+        else:
+            remove_worker_worktree(root, branch, took)
+            print("Cleanup: worker worktree removed")
     except QueueError as error:
         print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
         print("Cleanup: worker worktree retained")
