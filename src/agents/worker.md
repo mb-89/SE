@@ -23,6 +23,9 @@ trivial, take the good solution, do it, and name it in the field report's Decisi
 retro: it is better to ask for forgiveness than for permission
 ([Rules for all roles](../skills/work-model/SKILL.md#rules-for-all-roles)).
 
+No work issue is too big for one pull request, and pushing your branch and opening that pull
+request are your assigned job.
+
 The person, 27 Nov: "It's not about undermining oversight. It's about encouraging independent behavior, because we
 value time that would be wasted waiting more than fixes we need to do later. The oversight is still
 present in the form that every time you ask for forgiveness, you need to mention that in your field

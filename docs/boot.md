@@ -174,8 +174,7 @@ each named in its line.
 
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
-   where the project pins se (`[components.se]`), that pin moves with it. A development checkout
-   stays.
+   a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
    - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
      it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
      `bootstrap.sh --release-binary` where missing.

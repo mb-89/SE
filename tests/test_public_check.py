@@ -251,73 +251,13 @@ def test_clean_repository_passes(repo: Path) -> None:
     assert "warning" not in result.stdout
 
 
-def test_a_check_at_the_pinned_se_passes(repo: Path) -> None:
-    commit(repo, {"se.toml": f'[components.se]\nref = "{SE_HEAD}"\n'})
+def test_a_project_without_an_se_pin_passes_naming_the_se_commit_that_ran(repo: Path) -> None:
+    # A project holds no se pin (docs/method.md "The pin"): the check compares none, its own se.toml
+    # is one more file, and the verdict still names the se commit that ran it (pub-007).
+    commit(repo, {"se.toml": '[project]\nversion = "1.0.0"\n'})
     result = run_check(cwd=repo)
     assert result.returncode == 0, result.stdout
-
-
-def test_a_stale_se_refuses_naming_both_commits_and_the_remedy(repo: Path) -> None:
-    pin = "0123456" + "0" * 33
-    commit(repo, {"se.toml": f'[components.se]\nref = "{pin}"\n'})
-    result = run_check(cwd=repo)
-    assert result.returncode == 2, result.stdout
-    assert (f"public-check: error (se {SE_HEAD[:7]}): se.toml pins se at 0123456, but this check "
-            f"runs se {SE_HEAD[:7]}; bring the se clone to the pin") in result.stdout
-    assert "passed" not in result.stdout
-
-
-SE_VERSION = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-SE_MAJOR, SE_MINOR, _ = (int(part) for part in SE_VERSION.split("."))
-
-
-def range_manifest(text: str) -> str:
-    return f'[components.se]\nversion = "{text}"\n'
-
-
-def test_an_se_within_the_pinned_version_range_passes_whatever_its_commit(repo: Path) -> None:
-    stale = "0123456" + "0" * 33
-    commit(repo, {"se.toml": range_manifest(f"~{SE_MAJOR}.{SE_MINOR}"),
-                  "se.lock": f'[components.se]\nversion = "{SE_VERSION}"\nref = "{stale}"\n'})
-    result = run_check(cwd=repo)
-    assert result.returncode == 0, result.stdout
-
-
-def test_an_se_outside_the_pinned_version_range_refuses_naming_both_and_the_remedy(repo: Path) -> None:
-    commit(repo, {"se.toml": range_manifest(f"^{SE_MAJOR + 1}.0")})
-    result = run_check(cwd=repo)
-    assert result.returncode == 2, result.stdout
-    assert (f"se.toml pins se at version '^{SE_MAJOR + 1}.0', but this check runs se {SE_VERSION}; "
-            "bring the se clone into the range (scripts/se_modules.py sync) or widen the range"
-            ) in result.stdout
-    assert "passed" not in result.stdout
-
-
-@pytest.mark.parametrize("project, found", [
-    ("", "sets no version in its se.toml"),
-    ('[project]\nversion = "one"\n', "is not MAJOR.MINOR.PATCH"),
-])
-def test_an_se_whose_version_cannot_be_read_refuses_a_version_range(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project: str, found: str,
-) -> None:
-    se = tmp_path / "se"
-    se.mkdir()
-    (se / "se.toml").write_text(project, encoding="utf-8")
-    checked = tmp_path / "checked"
-    checked.mkdir()
-    (checked / "se.toml").write_text(range_manifest("^1.0"), encoding="utf-8")
-    monkeypatch.setattr(public_check, "SE_ROOT", se)
-    with pytest.raises(public_check.SetupError) as error:
-        public_check.check_se_version(checked, SE_HEAD)
-    assert "se.toml pins se at version '^1.0', but" in str(error.value)
-    assert found in str(error.value)
-    assert "bring the se clone into the range" in str(error.value)
-
-
-def test_a_malformed_version_range_refuses(repo: Path) -> None:
-    commit(repo, {"se.toml": range_manifest("latest")})
-    result = run_check(cwd=repo)
-    assert result.returncode == 2 and "version must be a semver range" in result.stdout
+    assert f"public-check: passed (1 files, 1 commits, se {SE_HEAD[:7]})" in result.stdout
 
 
 def test_file_hit_names_location_and_label_only(repo: Path) -> None:
@@ -1278,21 +1218,24 @@ def setup_hooks(kind: str, target: Path, copilot: bool = False) -> subprocess.Co
 
 
 @pytest.mark.spawns("shell: scripts/setup.sh (setup.ps1 on Windows) names the checkout's own hooks before it "
-                    "moves core.hooksPath and appends the local list to a .gitignore without its last "
+                    "moves core.hooksPath and appends the local list to an info/exclude without its last "
                     "newline in its own shell, run only as a process")
 @pytest.mark.usefixtures("shared_fake_git", "se_bin")  # its child processes run git and the se binary
 @pytest.mark.parametrize("kind", SETUPS)
 def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_identity(
         kind: str, repo: Path) -> None:
     """Three preconditions that do not interfere share one repository and its two setup runs: the
-    checkout's own hooks in core.hooksPath, a .gitignore without a trailing newline, and the
-    project's commit identity."""
+    checkout's own hooks in core.hooksPath, an info/exclude without a trailing newline beside a
+    .gitignore that ignores no local list, and the project's commit identity. The local list goes
+    to info/exclude, the checkout's local configuration, never to the tracked .gitignore."""
     folder = repo.parent / "own-hooks"  # the checkout's own hook set, which core.hooksPath names now
     folder.mkdir()
     git(repo, "config", "core.hooksPath", str(folder))
     (folder / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
     (folder / "commit-msg.sample").write_text("#!/bin/sh\n", encoding="utf-8")
     (repo / ".gitignore").write_text("build/", encoding="utf-8")
+    exclude = repo / ".git" / "info" / "exclude"
+    exclude.write_text("*.log", encoding="utf-8")
     (repo / "se.toml").write_text('[project]\nidentity = "alice <alice>"\n', encoding="utf-8")
     if kind == "powershell":
         assert (Path(os.environ["USERPROFILE"]) / "AppData" / "Local").is_dir()
@@ -1308,38 +1251,20 @@ def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_iden
     again = setup_hooks(kind, repo)  # se's hooks in place: nothing else stops
     assert again.returncode == 0, again.stdout + again.stderr
     assert "no longer run" not in again.stdout
-    text = (repo / ".gitignore").read_text(encoding="utf-8")
-    assert text == f"build/\n{public_check.LOCAL_FILE}\n"
-
-
-def se_as_a_local_module(repo: Path) -> None:
-    """The machine's local list points the component se at this checkout, and se's own components
-    at local checkouts, kern at its clone here and each other (obs, obs-html) at a folder of its
-    locked version, so `sync se` clones nothing (docs/modules.md "Modules", ~/.se/local.toml [paths]); the
-    repo fixture's HOME holds it."""
-    paths = {"se": SE_ROOT, "kern": SE_ROOT / ".se" / "modules" / "kern"}
-    own = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["components"]
-    locked = tomllib.loads((SE_ROOT / "se.lock").read_text(encoding="utf-8"))["components"]
-    for name in sorted(set(own) - {"kern"}):
-        folder = paths[name] = repo.parent / name
-        folder.mkdir(exist_ok=True)
-        (folder / "se.toml").write_text(f'[project]\nversion = "{locked[name]["version"]}"\n', encoding="utf-8")
-    local = Path(os.environ["HOME"]) / ".se" / "local.toml"
-    local.parent.mkdir(parents=True, exist_ok=True)
-    local.write_text("[paths]\n" + "".join(f"{name} = '{path.as_posix()}'\n" for name, path in paths.items()),
-                     encoding="utf-8")
+    assert (repo / ".gitignore").read_text(encoding="utf-8") == "build/"
+    assert exclude.read_text(encoding="utf-8") == f"*.log\n{public_check.LOCAL_FILE}\n"
 
 
 @pytest.mark.spawns("shell: scripts/setup.sh --copilot (setup.ps1 -Copilot on Windows) hands copilot.py "
                     "install the repository after its own steps, a wiring of the shell run only as a process")
 @pytest.mark.usefixtures("shared_fake_git", "se_bin")  # its child processes run git and the se binary
 @pytest.mark.parametrize("kind", SETUPS)
-def test_setup_with_copilot_merges_the_settings_pins_se_and_ignores_its_folder(kind: str, repo: Path) -> None:
-    se_as_a_local_module(repo)
+def test_setup_with_copilot_merges_the_settings_pins_no_se_and_ignores_its_folder(kind: str, repo: Path) -> None:
     settings = repo / ".github" / "copilot" / "settings.json"
     settings.parent.mkdir(parents=True)
     settings.write_text('{"model": "x", "enabledPlugins": {"other@else": true}}\n', encoding="utf-8")
-    (repo / "se.toml").write_text('[project]\nidentity = "alice <alice>"\n', encoding="utf-8")
+    manifest = '[project]\nidentity = "alice <alice>"\n'
+    (repo / "se.toml").write_text(manifest, encoding="utf-8")
     for _ in range(2):
         result = setup_hooks(kind, repo, copilot=True)
         assert result.returncode == 0, result.stdout + result.stderr
@@ -1347,11 +1272,8 @@ def test_setup_with_copilot_merges_the_settings_pins_se_and_ignores_its_folder(k
     assert data == {"model": "x",
                     "enabledPlugins": {"other@else": True, "se@se": True},
                     "extraKnownMarketplaces": {"se": {"source": {"source": "github", "repo": "alice/SE"}}}}
-    pin = tomllib.loads((repo / "se.toml").read_text(encoding="utf-8"))["components"]["se"]
-    major, minor = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["project"]["version"].split(".")[:2]
-    assert pin == {"version": f"^{major}.{minor}"}
+    assert (repo / "se.toml").read_text(encoding="utf-8") == manifest  # a project holds no SE pin
     assert (repo / ".gitignore").read_text(encoding="utf-8").splitlines().count(".se/") == 1
-    assert "se: local" in result.stdout, result.stdout
 
 
 def test_se_ignores_its_local_list() -> None:
@@ -1380,7 +1302,9 @@ def first_setup(kind: str, repo: Path,
                 state: fake_git.StateFile) -> subprocess.CompletedProcess[str]:
     """Run setup of `kind` on the fresh `repo`: of the config it sets core.hooksPath and the merge
     driver of generated files (merge.se-generated, scripts/generated.py "The merge") alone, and it
-    changes no file but .gitignore, the state `hooked` gives a hook test without running it."""
+    changes no file of the project: nothing a commit would carry, not even a .gitignore (the
+    fixture's info/exclude ignores the local list already), the state `hooked` gives a hook test
+    without running it."""
     before = repository_config(state, repo)
     files = repository_files(repo)
     result = setup_hooks(kind, repo)
@@ -1393,10 +1317,7 @@ def first_setup(kind: str, repo: Path,
     assert changed["merge.se-generated.driver"] == "true"
     if kind == "sh":
         assert changed["core.hookspath"] == se_hooks_path()
-    now = repository_files(repo)
-    now.pop(".gitignore", None)
-    files.pop(".gitignore", None)
-    assert now == files, "setup changed a file other than .gitignore"
+    assert repository_files(repo) == files, "setup changed a file"
     return result
 
 
@@ -1411,18 +1332,17 @@ def test_setup_points_core_hooks_path_at_se_hooks_and_writes_nothing_for_copilot
     assert Path(hooks).resolve() == (SE_ROOT / ".githooks").resolve()
     assert not (repo / ".github").exists()
     assert not (repo / "se.toml").exists()
-    assert (repo / ".gitignore").read_text(encoding="utf-8") == f"{public_check.LOCAL_FILE}\n"
+    assert not (repo / ".gitignore").exists()
     assert "copilot install:" not in result.stdout
 
 
 @pytest.fixture
 def hooked(repo: Path, shared_fake_git: fake_git.StateFile) -> Path:
     """`repo` as setup leaves it (`first_setup` holds setup to it): core.hooksPath naming se's
-    hooks and the local list ignored, without running setup's shell. Its git is the fake behind a
+    hooks and the local list ignored (by the fixture's info/exclude), without running setup's shell. Its git is the fake behind a
     state file, the fake that runs the hooks a commit or push runs; the process door's fake runs
     se's hooks in this process (tests/fake_processes.py `HOOKS`)."""
     git(repo, "config", "core.hooksPath", se_hooks_path())
-    (repo / ".gitignore").write_text(f"{public_check.LOCAL_FILE}\n", encoding="utf-8")
     return repo
 
 
@@ -1463,7 +1383,7 @@ def test_pre_push_hook_checks_pushed_commits(hooked: Path, tmp_path: Path) -> No
     result = git_door.run(*push, root=hooked)
     assert result.returncode != 0
     assert "message:1: enterprise-github-host" in result.stdout + result.stderr
-    assert f"(2 files, 1 commits, se {SE_HEAD[:7]})" in result.stdout + result.stderr
+    assert f"(1 files, 1 commits, se {SE_HEAD[:7]})" in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("door", [

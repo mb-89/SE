@@ -8,15 +8,15 @@ package main
 import (
 	"os"
 
-	"kern/cli"
+	"kern/v4/cli"
 	"se/components/fleet"
 	"se/components/queue"
 	"se/components/template"
 	"se/components/wrapup"
 	// kern's shared components and SE's own, one blank import each.
-	_ "kern/components/clock"
-	_ "kern/components/github"
-	_ "kern/components/session"
+	_ "kern/v4/components/clock"
+	_ "kern/v4/components/github"
+	_ "kern/v4/components/session"
 	_ "se/components/origin"
 	_ "se/components/retro-due"
 )

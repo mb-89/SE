@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 func envFlags(fs *flag.FlagSet) {

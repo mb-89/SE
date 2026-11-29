@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 	"se/components/start"
 )
 
@@ -425,16 +425,28 @@ func TestTheReportIsItsTemplateFilledATableOfEveryComponentAndTheOneUpdateLine(t
 }
 
 func TestAnSESeveralMajorsBehindIsOneRowAndTheOneUpdateLine(t *testing.T) {
-	// SE 5.x with SE 12 released: SE's row names both, and a project's own pin of se is no second row.
+	// SE 5.x with SE 12 released: SE's row names both, and the one update line takes it.
 	f := setup(t)
 	plugin(t, f.se, "5.134.2")
-	write(t, filepath.Join(f.project, "se.toml"), "[components.se]\nversion = \"^5.134\"\n")
-	write(t, filepath.Join(f.project, "se.lock"), "[components.se]\nversion = \"5.134.2\"\nref = \""+aSHA+"\"\n")
+	write(t, filepath.Join(f.project, "se.toml"), "") // a project of no components: SE's row alone
+	write(t, filepath.Join(f.project, "se.lock"), "")
 	f.seed(map[string][]string{seURL: {"v5.134.2", "v11.1.0", "v12.0.0"}}, nil)
 	report, _ := split(f.said())
 	equal(t, head(report)[len(head(report))-4:], []string{"|---|---|---|", "| SE | 5.134.2 | 12.0.0 |", "", "To update: /se:update"})
 	lines := strings.Split(f.status(f.request("")), "\n")
 	lineWith(t, lines, `SE: in use 5.134.2; latest 12.0.0; up to date; 12.0.0 is outside SE's major 5, never applied by refresh; to take it, install SE 12.0.0 again as docs/install.md "Install" says, then follow SE's docs/upgrading.md, sections "SE 6" to "SE 12", in order`)
+}
+
+func TestAProjectPinOfSEIsNamedWithItsRemovalAndTheReportStillAppears(t *testing.T) {
+	// A project holds no SE pin (docs/method.md "The pin"): the start names the removal, never a
+	// rename, and goes on (SE#1767's comment from obs-html#58).
+	f := setup(t)
+	write(t, filepath.Join(f.project, "se.toml"), "[modules.se]\nurl = \"../SE.git\"\nversion = \"^5.0\"\n")
+	f.seed(map[string][]string{seURL: {"v1.2.0"}}, nil)
+	text := strings.Join(f.said(), "\n")
+	if !strings.Contains(text, "a project holds no SE pin") || !strings.Contains(text, "remove [modules.se] and its entry in se.lock") || strings.Contains(text, "rename") {
+		t.Fatal(text)
+	}
 }
 
 func TestAnUpToDateReportSaysSoInItsLastLineAndTheSessionGetsNothing(t *testing.T) {

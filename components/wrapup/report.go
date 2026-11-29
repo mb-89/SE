@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"kern/home"
+	"kern/v4/home"
 	"se/components/template"
 )
 

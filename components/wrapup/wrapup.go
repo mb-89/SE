@@ -36,7 +36,7 @@ import (
 	"strings"
 	"time"
 
-	"kern/git"
+	"kern/v4/git"
 	"se/components/start"
 )
 
