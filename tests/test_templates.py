@@ -211,6 +211,15 @@ def test_a_valid_minimal_template_loads(tmp_path):
     assert list(templates.load(tmp_path, tree=True)) == ["one"]
 
 
+def test_a_readme_beside_the_templates_is_no_template(tmp_path):
+    """A templates/ folder's README says what the folder is for; no engine reads it as a template,
+    so a folder holding one loads (SE#2180; the Go engine's templateFile)."""
+    write_template(tmp_path, "one", MINIMAL.format(name="one", extra=ISSUE_CREATE))
+    (tmp_path / "templates" / templates.README_FILE).write_text("# Templates\n\nNo front matter.\n", encoding="utf-8")
+    assert list(templates.load(tmp_path, tree=True)) == ["one"]
+    assert list(templates.load(tmp_path, folder=tmp_path / "templates")) == ["one"]
+
+
 def test_an_extends_cycle_does_not_load(tmp_path):
     write_template(tmp_path, "a", MINIMAL.format(name="a", extra=f'extends: b\n{ISSUE_CREATE}'))
     write_template(tmp_path, "b", MINIMAL.format(name="b", extra=f'extends: a\n{ISSUE_CREATE}'))
