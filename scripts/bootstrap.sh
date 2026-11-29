@@ -13,7 +13,8 @@
 #   identity in --hook mode: the project's commit identity, set as setup.sh sets it
 #   hooks    in --hook mode: the project's core.hooksPath where it is unset, set as setup.sh sets it
 #   SE       in --hook mode: an installed SE that is a git checkout behind SE's latest release within
-#            its major is moved to it first (se_start.py start-refresh), and the start then runs again
+#            its major is moved to it first by the se binary (`se start-refresh`, placed for it by
+#            binary_ready), and the start then runs again
 #            from the moved tree, so the core starts from its pins; a refresh that fails starts with
 #            the SE in place and says so in one line
 #   kern     in --hook mode, for a project inside a git checkout: the application binary
@@ -56,7 +57,7 @@ hook=false
 binary=false
 [ "${1:-}" = "--binary" ] && binary=true
 notes=()
-# The lines the start before a refresh said (se_start.py start-refresh), carried into this one.
+# The lines the start before a refresh said (se start-refresh), carried into this one.
 if [ -n "${SE_START_REFRESHED:-}" ]; then
   while IFS= read -r line; do [ -n "$line" ] && notes+=("$line"); done <<<"$SE_START_REFRESHED"
 fi
@@ -315,6 +316,7 @@ kern_step() {
 # kern placed first, also for SE's own checkout, whose build replaces kern by it. Fails where it is
 # not in place, setting cause.
 binary_ready() {
+  [ -n "${bin:-}" ] && [ -x "$bin" ] && return 0
   kern_place
   if ! kern_locate; then
     cause="SE names no application binary for $project (se_modules.py app-binary)"
@@ -428,16 +430,21 @@ if ! uv python find ">=$python_version" >/dev/null 2>&1; then
 fi
 
 # SE itself (docs/start.md "Start and refresh"): where the installed SE moved to a newer release, the start
-# runs again from the moved tree, once, carrying what this one said. It fails open: a refresh that
-# cannot reach the remote or fails says so in one line and the start goes on with the SE in place.
+# runs again from the moved tree, once, carrying what this one said. The se binary moves it
+# (`se start-refresh`, components/start), placed for it first (binary_ready). It fails open: a
+# refresh that cannot reach the remote or fails, or a binary not in place, says so in one line and
+# the start goes on with the SE in place.
 if $hook && ! $compact && [ -z "${SE_START_REFRESHED:-}" ]; then
-  if line="$(uv run --no-project --python ">=$python_version" python "$se_root/scripts/se_start.py" \
-    --root "$project" start-refresh 2>/dev/null)"; then
-    carried=""
-    for note in ${notes[@]+"${notes[@]}"}; do carried+="$note"$'\n'; done
-    SE_START_REFRESHED="$carried$line" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
+  if binary_ready; then
+    if line="$("$bin" start-refresh --se "$se_root" --root "$project" 2>/dev/null)"; then
+      carried=""
+      for note in ${notes[@]+"${notes[@]}"}; do carried+="$note"$'\n'; done
+      SE_START_REFRESHED="$carried$line" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
+    fi
+    [ -n "$line" ] && notes+=("$line")
+  else
+    notes+=("SE: no refresh at start: the se binary${bin:+ $bin} is not in place: $cause")
   fi
-  [ -n "$line" ] && notes+=("$line")
 fi
 
 # --binary (RUNME): the binary, placed and linked; no module, identity, hooks or core.
