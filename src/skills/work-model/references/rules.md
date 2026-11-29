@@ -89,7 +89,7 @@ or is generated from it.
     [`<se>/scripts/se_plugin.py`](../../../../scripts/se_plugin.py) generates both hosts' agents and
     their shared skills from `src/`, every pytest run builds them first (`tests/conftest.py`), and
     `tests/test_se_plugin.py` checks they match.
-  - se: `se hygiene`'s check `spot` ([`<se>/components/checks`](../../../../components/checks/hygiene.go)) refuses a
+  - se: `se hygiene`'s check `spot` (`<se>/components/checks`) refuses a
     second computation of a known fact (`KnownFacts`, each with its owner function).
   - se: a newly declared fact warns first, while its second computations move to its owner;
     otherwise by judgment in review, which declares each fact it finds computed twice.
@@ -228,10 +228,10 @@ door, and a run reads its inputs once, computes, then writes its outputs.
   times; one call per item where one batched read would do.
 - **Implementations:**
   - se: git only through [`<se>/scripts/git_door.py`](../../../../scripts/git_door.py), which
-    `se hygiene` ([`<se>/components/checks`](../../../../components/checks/hygiene.go)) checks in CI's `check` job, with no
+    `se hygiene` (`<se>/components/checks`) checks in CI's `check` job, with no
     other git subprocess allowed.
     - Every door declares its block list in `<se>/scripts/doors/`, and
-      `se doors` ([`<se>/components/checks/doors.go`](../../../../components/checks/doors.go)) refuses each reach
+      `se doors` (`<se>/components/checks/doors.go`) refuses each reach
       outside one at its door's level in the `check` job and the commit hook.
     - A door is at `warn` from the day it is declared while its reaches move, then at `error`;
       there is no baseline.
@@ -593,7 +593,7 @@ read from its source wherever a test or a check needs it, never written down as 
 - **Without it:** every addition fails a test that only counted, and another round fixes a number.
 - **Prevents:** a test pinned to a registry's current size; a count that drifts from its source.
 - **Implementations:**
-  - se: `se hygiene`'s check `fixed-count` ([`<se>/components/checks`](../../../../components/checks/hygiene.go)) refuses
+  - se: `se hygiene`'s check `fixed-count` (`<se>/components/checks`) refuses
     a comparison of a registry's length (`len(<UPPER_CASE constant>)`) with a whole-number literal
     in scripts and tests; its checks are one registry, `Checks`, that its tests count.
   - A count written in prose or in a string: by judgment.
@@ -740,7 +740,7 @@ moment is a reference file one level below it, read when the role reaches that m
 - **Prevents:** a skill too long to read in one answer; references nested so deep that a role never
   reaches them.
 - **Implementations:**
-  - se: `se hygiene`'s check `skill-lines` ([`<se>/components/checks`](../../../../components/checks/hygiene.go)),
+  - se: `se hygiene`'s check `skill-lines` (`<se>/components/checks`),
     with no baseline; the work model's core and its reference files
     ([Work model](../SKILL.md#work-model)).
 - **Related:** doc-006, des-015

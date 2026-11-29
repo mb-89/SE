@@ -662,19 +662,19 @@ On main, released as 17.0.0 at the next release.
 
 ### The hygiene and the door check are the `se` binary's verbs
 
-- **Change:** `scripts/hygiene.py` and `scripts/door_report.py` are gone: the hygiene of a
-  checkout is `se hygiene --repo <project> --se <se>`, the door check `se doors --root <project>
-  --se <se>` (components/checks), with the same checks, findings and exit codes; the door check's
-  warning line names `se doors --list`. A command line that names no binary runs them as
-  `uv run python <se>/scripts/go_door.py hygiene --repo <project>`.
-  - The ad hoc reports `scripts/cold_run.py` and `scripts/session_cost.py`, which nothing called,
-    left the tree.
-- **Steps:** wherever the project's files name `hygiene.py` or `door_report.py` (its `se.toml`
-  `[tests.checks]` and `[commit_checks]`, scripts, docs, CI), replace
-  `uv run python <se>/scripts/hygiene.py [--repo <r>]` by `se hygiene --repo <r> --se <se>` and
-  `uv run python <se>/scripts/door_report.py [--root <r>] [--doors <d>] [--list]` by
-  `se doors --root <r> [--doors <d>] [--list] --se <se>`; an se binary older than SE 24's has
-  neither, so update it first (a new session's start places it).
+- **Change:** `scripts/hygiene.py` and `scripts/door_report.py` are gone (components/checks).
+  - The hygiene is `se hygiene --repo <project> --se <se>`, the door check
+    `se doors --root <project> --se <se>`, with the same checks, findings and exit codes.
+  - A command line that names no binary runs them as
+    `uv run python <se>/scripts/go_door.py hygiene --repo <project>`.
+  - The ad hoc reports `scripts/cold_run.py` and `scripts/session_cost.py`, which nothing
+    called, left the tree.
+- **Steps:** wherever the project's files name `hygiene.py` or `door_report.py` (its `se.toml`,
+  scripts, docs, CI), run the verb in its place.
+  - `uv run python <se>/scripts/hygiene.py [--repo <r>]` becomes `se hygiene --repo <r> --se <se>`.
+  - `uv run python <se>/scripts/door_report.py [--root <r>] [--list]` becomes
+    `se doors --root <r> [--list] --se <se>`.
+  - An se binary older than SE 24's has neither: update it first (a new session's start places it).
 - **Check:** `git grep -nE "hygiene\.py|door_report\.py"` prints nothing, and
   `se hygiene --repo . --se <se>; echo $?` prints `0` last.
 
