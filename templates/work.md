@@ -2,7 +2,7 @@
 # A work issue: one package for one worker, its title a name under the name rule and its branch
 # that name. It extends the ticket template; scripts/templates.py's docstring owns this note's format.
 name: work
-version: 1.3.0
+version: 1.4.0
 kind: document
 reader: fleet
 says: "One package for one worker: the ticket's why, then numbered requirements and acceptance."
@@ -21,6 +21,7 @@ order:
   - blocked_by
   - user_requirement
   - design_owner
+  - interfaces
   - requirements
   - changes_after_filing
   - file_ownership
@@ -76,6 +77,8 @@ fields:
     kind: text
     verbatim: true
   - name: design_owner
+    kind: text
+  - name: interfaces
     kind: text
   - name: requirements
     items: requirement@1.0.0
@@ -149,6 +152,10 @@ example:
 ## Design owner
 
 <!-- design_owner: The files and sections that own the decided behaviour. -->
+
+## Interfaces
+
+<!-- interfaces: For each module the work touches, the names it reads from another module and what it expects of each (work model "Expectations between modules"); the providing module's work issue stands under Blocked by. None where it reads no other module's name. -->
 
 ## Requirements
 
