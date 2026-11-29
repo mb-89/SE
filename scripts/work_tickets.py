@@ -2430,7 +2430,54 @@ def refresh(root: Path, number: int | None, repo: str | None) -> dict[str, objec
     if inside is not None:
         for key in ("new_comments", "edited_comments"):
             changes[key] = [outside_comment(comment, inside) for comment in changes[key]]
+    changes["change_comments"] = change_comments(
+        [comment for key in ("new_comments", "edited_comments") for comment in changes[key]
+         if not comment.get("outside")])
     return changes
+
+
+#: The comment templates SE changes a filed work issue through (the catch-up skill's hard rules),
+#: which refresh reads as fields.
+CHANGE_TEMPLATES = ("scope-change", "planned-split", "re-scope", "reopen")
+
+
+def change_comments(comments: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Each of `comments` that holds one of CHANGE_TEMPLATES, in their order: its URL, the template
+    and its fields as scripts/interfaces.py reads them."""
+    interfaces = sibling("interfaces")
+    found = []
+    for comment in comments:
+        for template in CHANGE_TEMPLATES:
+            fields = interfaces.find(template, str(comment.get("body") or ""))
+            if fields is not None:
+                found.append({"url": comment.get("url"), "template": template, "fields": fields})
+                break
+    return found
+
+
+def change_lines(change: dict[str, object]) -> list[str]:
+    """What a change comment (change_comments) asks of the worker, a line each: the requirements and
+    acceptance a scope change adds or replaces, a split's pieces, a re-scope's moved and dropped
+    parts, a reopen's follow-up."""
+    fields, template = change["fields"], change["template"]
+    lines = [f"{template} ({change['url']}): {fields.get('summary') or fields.get('follow_up')}"]
+    if template == "scope-change":
+        lines.append(f"  the person, {fields['said']}: \"{fields['quote']}\"")
+        lines += [f"  requirement {row['number']} added: {row['text']}" for row in fields.get("added") or []]
+        lines += [f"  requirement {row['number']} replaced: {row['text']}" for row in fields.get("replaced") or []]
+        lines += [f"  acceptance added: {row['text']}" for row in fields.get("acceptance") or []]
+        if fields.get("added") or fields.get("replaced") or fields.get("acceptance"):
+            lines.append("  add or edit a ticket for each (work_tickets.py create --acceptance <text>)")
+    elif template == "planned-split":
+        lines += [f"  piece {row['order']}: #{row['issue']} on {row['branch']}: {row['what']}"
+                  for row in fields.get("pieces") or []]
+    elif template == "re-scope":
+        lines.append(f"  landed: {fields['landed']}")
+        lines += [f"  moved to #{row['issue']}: {row['what']}" for row in fields.get("moved") or []]
+        lines += [f"  dropped: {row['what']}: {row['why']}" for row in fields.get("dropped") or []]
+    else:
+        lines.append(f"  closes when: {fields['closes']}")
+    return lines
 
 
 def outside_comment(comment: dict[str, object], inside: tuple[str, ...]) -> dict[str, object]:
@@ -2462,6 +2509,9 @@ def print_changes(changes: dict[str, object]) -> None:
             print(f"requirement {number} {verb}")
     if changes["requirements_added"]:
         print("run intake again to add tickets for added requirements")
+    for change in changes.get("change_comments") or []:
+        for line in change_lines(change):
+            print(line)
     for key, label in (("new_comments", "comment"), ("edited_comments", "edited comment")):
         for comment in changes[key]:
             print(f"{label} by {comment['author']} at {comment['createdAt']} ({comment['url']}):"
@@ -7597,14 +7647,30 @@ def escalation_question(text: str) -> str:
     return first.strip().lstrip("#").strip()
 
 
-def escalate(root: Path, number: int, file: Path, repo: str | None) -> str:
+def escalation_message(number: int, question: str, options: list[str], recommendation: str,
+                       decides: str = "person") -> str:
+    """The escalation message (templates/escalation.md): the question, one row per option, the
+    recommendation and who decides; a value its schema refuses stops the command."""
+    interfaces = sibling("interfaces")
+    try:
+        return interfaces.write("escalation", {
+            "issue": str(number), "question": question, "options": [{"option": item} for item in options],
+            "recommendation": recommendation, "decides": decides})
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+
+
+def escalate(root: Path, number: int, file: Path, repo: str | None, options: list[str] | None = None,
+             recommendation: str = "", decides: str = "person") -> str:
     """Comment the escalation on issue `number`, label it escalated, and give the escalation
-    message to send SE (templates/escalation.md)."""
+    message to send SE (templates/escalation.md): its question, options, recommendation and who
+    decides."""
     repo = resolve_repo(root, repo)
     question = read_file(file, "escalation").strip()
     if not question:
         raise QueueError("The escalation needs a question")
-    message = interface_message("escalation", issue=str(number), question=escalation_question(question))
+    message = escalation_message(number, escalation_question(question), list(options or []),
+                                 recommendation, decides)
     run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], question + "\n")
     run_gh(root, ["issue", "edit", str(number), "--add-label", "escalated", *repo_arguments(repo)])
     return message
@@ -11433,10 +11499,12 @@ def refs_request_read_back(root: Path, number: int, triples: list[tuple[str, str
             "(git ls-remote); nothing was escalated. Write the triples from origin's refs, then "
             "run refs request again")
     after = "after these steps, " if door is None else ""
-    return after + interface_message(
-        "escalation", issue=str(number),
-        question=f"apply the ref change ({len(triples)} ref(s), dry run passed)? On yes: "
-                 f"work_tickets.py refs apply {number}")
+    return after + escalation_message(
+        number, f"apply the ref change ({len(triples)} ref(s), dry run passed)? On yes: "
+                f"work_tickets.py refs apply {number}",
+        ["(a) yes: SE runs the refs apply line in its own session",
+         "(b) no: the refs stay as they are"],
+        "(a): the dry run passed")
 
 
 def posted_request(comments: list[dict[str, object]], number: int
@@ -12443,14 +12511,20 @@ def run_field_report(root: Path | None, args: argparse.Namespace) -> int:
 
 
 @command("escalate", "comment a question on an issue, label it escalated and print the "
-                     "escalation message to send SE, its first line the question "
-                     "(templates/escalation.md)",
+                     "escalation message to send SE: its question, options, recommendation and "
+                     "who decides (templates/escalation.md)",
          WORKTREE,
          arg("--issue", required=True, type=int, help="issue to escalate"),
          arg("--file", required=True, type=Path, help="Markdown question"),
+         arg("--option", action="append", required=True, dest="options",
+             help="one option to pick from, in one line; repeat for each"),
+         arg("--recommend", required=True, help="the option recommended and why, in one line"),
+         arg("--decides", choices=("person", "se"), default="person",
+             help="who decides: the person, whom SE brings it to (default), or SE itself"),
          REPO)
 def run_escalate(root: Path, args: argparse.Namespace) -> int:
-    message = escalate(root, args.issue, args.file, args.repo)
+    message = escalate(root, args.issue, args.file, args.repo, args.options, args.recommend,
+                       args.decides)
     print(f"Escalated #{args.issue}")
     print(f"Send SE: {message}")
     return 0
@@ -13933,6 +14007,81 @@ def run_session_title(root: None, args: argparse.Namespace) -> int:
     return 0
 
 
+MESSAGE = command_group(
+    "message", "write or read a text one session passes another through its interface template: a "
+               "session prompt, a fleet message or a change comment (docs/templates.md, Map)",
+    dest="message_action")
+#: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
+SE_ROOT_FIELD = "se"
+
+
+def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
+    """`given` with the SE root this script runs from as SE_ROOT_FIELD, where interface `template`
+    has that field and `given` leaves it out."""
+    interfaces = sibling("interfaces")
+    try:
+        properties = interfaces.generated(template)["schema"].get("properties", {})
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+    if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
+        return {**given, SE_ROOT_FIELD: SE_ROOT.as_posix()}
+    return given
+
+
+def message_text(template: str, given: dict[str, object]) -> str:
+    """The text of interface `template` with the fields `given`, checked against its generated
+    schema; a refusal names each field it refuses and the template."""
+    interfaces = sibling("interfaces")
+    try:
+        return interfaces.write(template, message_fields(template, given))
+    except interfaces.InterfaceError as error:
+        raise QueueError(f"{error}: fill every field it names and write it again") from error
+
+
+def message_values(args: argparse.Namespace) -> dict[str, object]:
+    """The fields `message write` was given, as JSON: --fields-json, else --fields' file."""
+    text = args.fields_json if args.fields_json is not None else read_file(args.fields, "fields")
+    try:
+        values = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise QueueError(f"message write: the fields are no JSON ({error})") from error
+    if not isinstance(values, dict):
+        raise QueueError("message write: the fields are one JSON object, a field's name to its value")
+    return values
+
+
+@command("write", "print the text of an interface template from its fields, refused where a field "
+                  "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
+                  "SE's root",
+         arg("template", help="the interface template, such as worker-prompt or landing-report"),
+         Exclusive((arg("--fields-json", help="the fields as one JSON object"),
+                    arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
+         parent=MESSAGE)
+def run_message_write(root: None, args: argparse.Namespace) -> int:
+    print(message_text(args.template, message_values(args)))
+    return 0
+
+
+@command("read", "print the fields of the first text in a file or text that is the interface "
+                 "template's message, as JSON; exit 1 where none is",
+         arg("template", help="the interface template, such as landing-report or scope-change"),
+         Exclusive((arg("--text", help="the text, such as a message received"),
+                    arg("--file", type=Path, help="the text as a file")), required=True),
+         parent=MESSAGE)
+def run_message_read(root: None, args: argparse.Namespace) -> int:
+    interfaces = sibling("interfaces")
+    text = args.text if args.text is not None else read_file(args.file, "message")
+    try:
+        found = interfaces.find(args.template, text)
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+    if found is None:
+        print(f"message read: no {args.template} message in the text", file=sys.stderr)
+        return 1
+    print(json.dumps(found, indent=2, ensure_ascii=False))
+    return 0
+
+
 @command("block", "link an issue to a native blocker",
          WORKTREE, arg("issue", type=int), arg("--by", required=True, type=int, dest="blocker"),
          REPO)
@@ -14549,7 +14698,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite", "suite-shard",
-      "suite-time", "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+      "suite-time", "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs

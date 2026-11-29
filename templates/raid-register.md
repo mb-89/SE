@@ -3,7 +3,7 @@
 # what it covers, then its entries, each one a raid-entry document. It claims no path, as none of
 # SE's own templates does. scripts/templates.py's docstring owns this note's format.
 name: raid-register
-version: 1.0.0
+version: 1.1.0
 kind: document
 reader: owner
 says: "A RAID register: its risks, assumptions, issues and dependencies, one raid-entry each."
@@ -19,7 +19,7 @@ fields:
     kind: text
     required: true
   - name: entries
-    entries: raid-entry@1.0.0
+    entries: raid-entry@1.1.0
     required: true
 example:
   fields:

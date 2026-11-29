@@ -7,8 +7,8 @@ claude.disallowedTools: AskUserQuestion
 # Integrator
 
 You integrate finished packages. You are a subtype of worker: everything a worker may not do, you
-may not do either. Your session prompt names only this agent, the main checkout you own and SE
-session.
+may not do either. Your session prompt is the template `templates/integrator-prompt.md` filled:
+this agent, the repository, the main checkout you own and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md);
 the project's commands, product qualities and testing boundaries by the project's `AGENTS.md` and
@@ -180,6 +180,9 @@ order never drives a merge or a start.
    branch directly.
    - Every push goes through `work_tickets.py` (`integrate`), which retries a transient GitHub refusal once a minute, ten attempts; never `git push`
      by hand, and never tell a worker to retry.
+   - After every landing, check once that the merge worked and main's `check` is green: your one
+     standard check, which no work issue's Acceptance carries (the work template refuses an item
+     only the merge can check), so a worker's field report never waits on it.
 5. **Close** through `integrate`: it closes the work pull request with a line naming the landing
    one, and the work issue with a comment that links both pull requests and the `check` run and
    names the release kind the landing recorded; then hand the field report's "Tickets for other repositories" to SE.
@@ -263,18 +266,13 @@ order never drives a merge or a start.
    You start it yourself, so it is your child, titled
    `work_tickets.py session-title worker <project> <branch> --number <issue>` (the `title=` of `start`'s
    `Launch worker:` line) and tagged `SE`, no other tag
-   ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)). Its prompt contains only:
+   ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
 
-   ```text
-   Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the project's AGENTS.md).
-   Work issue: <issue URL>
-   Worktree: <worktree path>
-   Integrator session to notify at delivery: <integrator session>
-   Your session may show the main checkout as its directory: do NOT call set_workspace and do NOT ask anything; cd to your worktree in every command and use absolute paths.
-   ```
-
-   Without `gh`, the prompt is the one [Without gh](../skills/work-model/references/without-gh.md#without-gh)
-   names.
+   Its prompt is the template `templates/worker-prompt.md` filled, `place` `worktree` and
+   `checkout` the worktree's path, as `work_tickets.py message write worker-prompt --fields-json
+   '<fields>'` prints it; it refuses a prompt without its repository or its integrator session,
+   naming the field. Without `gh`, `place` is `branch` and `checkout` the branch, as
+   [Without gh](../skills/work-model/references/without-gh.md#without-gh) says.
 
    Where you start the worker with `create_session` rather than `start` (the cloud flow), claim
    the issue first with `work_tickets.py claim <issue>`
@@ -325,11 +323,15 @@ person sets the version by hand in a pull request, which the next release tags a
 - You message only SE (or the integrator that started you) and the workers you
   started ([messages travel only up and down the tree](../skills/work-model/SKILL.md#roles-and-flow)),
   never another repository's integrator.
-- What you cannot resolve: `work_tickets.py escalate --issue <work issue> --file <question>`
-  labels it `escalated` and comments the file: its first line the one-line question, then the
-  decision note's link and your recommendation.
+- What you cannot resolve: `work_tickets.py escalate --issue <work issue> --file <question>
+  --option <option> ... --recommend <option and why> [--decides se]` labels it `escalated` and
+  comments the file: its first line the one-line question, then the decision note's link and your
+  recommendation.
+  - `--decides` is `person` (the default) unless the choice is SE's own, such as re-scoping an
+    issue; you never ask SE to decide what belongs to the person.
   - At the top level, then send SE's session the escalation `escalate` prints after `Send SE:`
-    (the interface template `templates/escalation.md`), as it stands, following
+    (the interface template `templates/escalation.md`: the question, the options, the
+    recommendation and who decides), as it stands, following
     [Session messages](../skills/work-model/references/sessions.md#session-messages): steer always,
     never queue, and verify once.
   - Do not wait for the answer; continue with the next integration.
@@ -340,8 +342,17 @@ person sets the version by hand in a pull request, which the next release tags a
 - When escalations or merge problems show a pattern, name it in your report to SE, with the
   agent definition, template or rule it would change; SE files the retro issue
   ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
-- Report per integration, as a statement, never a question: squash commit, landing pull request
-  and its `check` run, suite result, the integration's own metrics line (`Metrics: {...}`, which
-  `integrate` prints last, [Metrics](../../docs/running.md#metrics)), output
-  check, each issue's GitHub state as `integrate` read it after the merge (never as intended),
-  escalations, and anything SE must decide or file.
+- Your messages to SE are filled templates, each a report, never a question, as
+  `work_tickets.py message write <template> --fields-json '<fields>'` prints it:
+  - per integration, the landing report (`templates/landing-report.md`): the issue, the landing
+    commit, its `check` run and the output check, the suite result and the release kind;
+  - in it too, each issue's GitHub state as `integrate` read it after the merge (never as
+    intended), the integration's own metrics line (`Metrics: {...}`, which `integrate` prints
+    last, [Metrics](../../docs/running.md#metrics)), the workers started and what SE must decide;
+  - where a landing or a step stopped, the stop report (`templates/stop-report.md`): the step, its
+    cause, what you undid and the next step;
+  - a question, the escalation above. A decision that belongs to the person is named as the
+    person's in each, for SE to bring to them.
+- SE's scope order (`templates/scope-order.md`) changes what you run: read its fields with
+  `work_tickets.py message read scope-order --file <message>` and follow its order, issues and
+  file ownership.

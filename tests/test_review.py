@@ -370,7 +370,9 @@ def test_a_decline_escalates_the_work_issue_to_se(gh, tmp_path, capsys):
     escalation, = gh.comments[7]
     assert "Declined by the review of pull request #5" in escalation
     assert gh.labels == {7: ["escalated"]} and gh.issue["body"] == WORK_BODY
-    assert "escalated #7: the review declined pull request #5" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "escalated #7: the review declined pull request #5" in out
+    assert "- (a) SE re-scopes the issue for its worker\n" in out and "SE decides: the choice is SE's own." in out
 
 
 def test_a_review_of_a_landed_pull_request_waits_in_its_comment_for_se(

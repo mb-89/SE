@@ -1,0 +1,30 @@
+{
+  "template": "se/research-done",
+  "version": "1.0.0",
+  "says": "A researcher's relay to SE: the question's topic, the report's link, and what SE brings to the person.",
+  "message": "research done: {topic}, report {link}; the person decides: {decision}",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "topic": {
+        "type": "string",
+        "description": "The question's topic, the report's title."
+      },
+      "link": {
+        "type": "string",
+        "description": "The link of the report's published deck."
+      },
+      "decision": {
+        "type": "string",
+        "description": "The recommendation's decision in one line, for SE to bring to the person."
+      }
+    },
+    "required": [
+      "topic",
+      "link",
+      "decision"
+    ],
+    "additionalProperties": false
+  }
+}

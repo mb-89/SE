@@ -31,10 +31,20 @@ project's commands and hot files by the project's `AGENTS.md`.
   overlap before dispatch (step 5).
 - **Repository dispatch** follows the [shared rule](../work-model/SKILL.md#roles-and-flow),
   including filing the "Tickets for other repositories" from field reports.
-- To change a running worker's task, edit its work issue or comment on it; workers check it for a
-  change before each ticket and reread it when it changed. Every message, upward or downward,
-  follows [Session messages](../work-model/references/sessions.md#session-messages): steer always,
-  never queue, and verify once.
+- To change a running worker's task, comment on its work issue only through a change template, as
+  `work_tickets.py message write <template> --fields-json '<fields>'` prints it; never a free
+  comment or a body edit, as the comment keeps the history:
+  - `templates/scope-change.md`: the person's words, requirements added or replaced by number,
+    acceptance added;
+  - `templates/planned-split.md`: the pieces, their branches and order;
+  - `templates/re-scope.md`: what landed, moved or is dropped;
+  - `templates/reopen.md`: the one follow-up and when it closes.
+- Workers check the issue for a change before each ticket, and `work_tickets.py refresh` reads
+  each change comment as fields, so the worker and the integrator see the requirements it added
+  before their next step.
+- Every message, upward or downward, follows
+  [Session messages](../work-model/references/sessions.md#session-messages): steer always, never queue, and
+  verify once.
 - Look at workers only when the user asks ("status") or a pull request is delivered (`queue` lists
   the open ones with a complete field report): `list_sessions`, then the git state of their branch.
 - **In autopilot, put everything the user must read into the `task_complete` summary.** Text written
@@ -108,9 +118,13 @@ project's commands and hot files by the project's `AGENTS.md`.
    - In each repository receiving work, make sure exactly one integrator session runs: the one
      titled exactly `SE/<project>/integrator` (`list_sessions`, with `children: true` for the ones
      this session started; never by tag). Never start workers directly.
-     - If none runs, start one with the prompt from
-       [integrator-prompt.md](./references/integrator-prompt.md), naming the integrator agent, the
-       repository and this SE session.
+     - If none runs, start one as an independent session with the main checkout as `workspace`
+       and `worktree: false`, the repository as its `source_url`, its prompt the template
+       `templates/integrator-prompt.md` filled, as `work_tickets.py message write
+       integrator-prompt --fields-json '<fields>'` prints it: the repository, the main checkout
+       and this SE session.
+     - The session gate refuses any other prompt, and a `source_url` that names another
+       repository; the [integrator definition](../../agents/integrator.md) holds the rules.
      - Title it `work_tickets.py session-title integrator <project>` and tag it `SE`
        ([Visible sessions](../work-model/references/sessions.md#visible-sessions)).
      - Start it at your own effort or lower, never higher; it starts its workers the same way,

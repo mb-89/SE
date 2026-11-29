@@ -13,8 +13,10 @@ templates.CODE_FILES for `Template.code`).
 
 - The paths and texts take the placeholders `{{name}}` (the file's stem or the folder's name),
   `{{ident}}` (it with `_` for each run of other characters), `{{package}}` (it without them),
-  `{{says}}`, `{{template}}` (`<repository>/<name>`) and `{{version}}` (CODE_PLACEHOLDERS); any
-  other is refused at load, as are fields, an unclosed fence and a file named twice.
+  `{{folder}}` (the name of the folder that holds the file or folder written, such as an enum
+  entry's enum), `{{says}}`, `{{template}}` (`<repository>/<name>`) and `{{version}}`
+  (CODE_PLACEHOLDERS); any other is refused at load, as are fields, an unclosed fence and a file
+  named twice.
 - `scaffold(template, path, says, name=)` gives the files, writing nothing: a template of one file
   the file `path`, one of several the files in the folder `path`.
 - `templates.py scaffold <template> --path PATH --says LINE [--name NAME] [--root DIR]` (`run`)
@@ -36,7 +38,7 @@ import templates
 HERE = Path(__file__).resolve().parent
 #: A code template's placeholders, `{{<name>}}`, in its paths and files (`scaffold`).
 PLACEHOLDER = re.compile(r"\{\{([a-z]+)\}\}")
-CODE_PLACEHOLDERS = ("name", "ident", "package", "says", "template", "version")
+CODE_PLACEHOLDERS = ("name", "ident", "package", "folder", "says", "template", "version")
 #: A scaffolded file's name: lower-case letters, digits, dashes and underscores, a letter first.
 CODE_NAME = re.compile(r"[a-z][a-z0-9_-]*\Z")
 SCAFFOLD = "templates.py scaffold"
@@ -97,10 +99,11 @@ def call(template: templates.Template, path: object) -> str:
     return f"uv run python {HERE / 'templates.py'} scaffold {template.name} --path {path} --says <one line>"
 
 
-def code_values(template: templates.Template, name: str, says: str) -> dict[str, str]:
-    """What each placeholder of `template` stands for, for the file or module `name` that `says`."""
+def code_values(template: templates.Template, name: str, says: str, folder: str = "") -> dict[str, str]:
+    """What each placeholder of `template` stands for, for the file or module `name` that `says`,
+    in the folder named `folder`."""
     return {"name": name, "ident": re.sub(r"[^0-9a-z]+", "_", name.lower()).strip("_"),
-            "package": re.sub(r"[^0-9a-z]", "", name.lower()), "says": says,
+            "package": re.sub(r"[^0-9a-z]", "", name.lower()), "folder": folder, "says": says,
             "template": f"{template.repository}/{template.name}", "version": template.version}
 
 
@@ -121,7 +124,7 @@ def scaffold(template: templates.Template, path: Path, says: str, name: str | No
     if not says or '"""' in says or "`" in says:
         raise templates.TemplateError(f"{SCAFFOLD}: --says is the one line the file opens with, what it does; "
                                       'give it, without """ or backticks')
-    values = code_values(template, name, says)
+    values = code_values(template, name, says, path.resolve().parent.name)
 
     def filled(text: str) -> str:
         return PLACEHOLDER.sub(lambda match: values[match.group(1)], text)
