@@ -977,8 +977,8 @@ def _expect_version(path: Path, version: Version, what: str) -> None:
 
 def se_binary() -> str:
     """The `se` binary whose `start-status` greets: the session's, else the machine's
-    (scripts/template_door.py `binary`)."""
-    return _load("template_door").binary(SE_ROOT)
+    (scripts/go_door.py `binary`)."""
+    return _load("go_door").binary(SE_ROOT)
 
 
 def _starts(se: Path, root: Path | None, version: Version) -> None:
