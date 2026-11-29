@@ -391,15 +391,15 @@ def test_intake_writes_one_ticket_per_requirement_and_a_delivery_ticket(worktree
                            "--repo", "git.example/owner/repo"]
     todo = worktree / ".se" / "work" / "todo"
     assert sorted(path.name for path in todo.iterdir()) == [
-        "delivery.md", "r1-make-install-tools-installs-every-tool.md",
-        "r2-issue-tooling-in-scripts-work-tickets-py.md"]
-    first = (todo / "r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
-    assert first.startswith("# r1-make-install-tools-installs-every-tool: `make install-tools`: ")
+        "5-delivery.md", "5-r1-make-install-tools-installs-every-tool.md",
+        "5-r2-issue-tooling-in-scripts-work-tickets-py.md"]
+    first = (todo / "5-r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
+    assert first.startswith("# 5-r1-make-install-tools-installs-every-tool: `make install-tools`: ")
     assert "Continued line of the first requirement." in first
     assert 'docs/design.md "Example".' in first and URL in first
-    second = (todo / "r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
-    assert "`r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
-    delivery = (todo / "delivery.md").read_text(encoding="utf-8")
+    second = (todo / "5-r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
+    assert "`5-r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
+    delivery = (todo / "5-delivery.md").read_text(encoding="utf-8")
     assert "- [ ] Setup reports every tool.\n- [ ] Tooling has tests.\n" in delivery
     assert "## not a heading inside a fence" in delivery
     report = work_tickets.status_report(worktree)
@@ -678,14 +678,37 @@ def test_probe_without_intake_creates_the_default_evidence_index(worktree):
     )
 
 
+def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
+    """Three work issues with the same requirement wording, taken by one worker: each keeps its
+    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
+    for number in (5, 6, 7):
+        gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
+        assert run(worktree, "intake", "--issue", str(number)) == 0
+    todo = worktree / ".se" / "work" / "todo"
+    names = sorted(path.stem for path in todo.iterdir())
+    assert names == [f"{number}-{name}" for number in (5, 6, 7) for name in (
+        "delivery", "r1-make-install-tools-installs-every-tool",
+        "r2-issue-tooling-in-scripts-work-tickets-py")]
+    assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
+    assert sorted(path.stem for path in todo.iterdir()) == names
+
+    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
+    assert ticket.is_file()
+    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
+    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
+
+
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     gh.issue["labels"] = [{"name": "work"}, {"name": "discovery"}]
 
     assert run(worktree, "intake", "--issue", "5") == 0
 
     evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    ticket = next((worktree / ".se" / "work" / "todo").glob("r1-*.md"))
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    ticket = next((worktree / ".se" / "work" / "todo").glob("5-r1-*.md"))
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert evidence.is_file()
     assert "Discovery evidence is recorded in the evidence index." in ticket.read_text(encoding="utf-8")
     assert "focused tests" not in ticket.read_text(encoding="utf-8")
@@ -701,8 +724,8 @@ def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     assert run(worktree, "move", "--id", ticket.stem, "--to", "held") == 0
     assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
 
-    assert run(worktree, "move", "--id", "delivery", "--to", "held") == 0
-    assert run(worktree, "move", "--id", "delivery", "--to", "done") == 1
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "held") == 0
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "done") == 1
 
 
 def test_discovery_intake_uses_the_project_declared_probe_root(worktree, gh):
@@ -1053,7 +1076,7 @@ OWNER_STEPS = ("## Owner step\n\n<!-- what the sessions' filters refuse -->\n\n"
 def test_intake_draft_and_check_carry_the_work_issues_owner_steps(worktree, gh, capsys):
     gh.issue["body"] = BODY.replace("## Verification", OWNER_STEPS + "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert ('- [ ] The field report\'s "## Owner step" carries the owner step: Schedule the '
             "follow-up run for Monday.\n" in delivery)
     assert "carries the owner step: Add `example.com` to the allow list.\n" in delivery
@@ -1076,7 +1099,7 @@ def test_a_work_issue_without_owner_steps_adds_no_ticket_item_and_no_report_sect
     gh.issue["body"] = BODY.replace("## Verification", "## Owner step\n\n<!-- none -->\n\n"
                                                        "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert "Owner step" not in delivery
     assert "## Owner step" not in draft_complete_field_report(worktree).read_text(encoding="utf-8")
     assert work_tickets.owner_steps(BODY) == []
@@ -1131,7 +1154,7 @@ def test_intake_and_refresh_read_requirements_under_changes_after_filing(worktre
     gh.issue["body"] = SIX_REQUIREMENTS
     run(worktree, "intake", "--issue", "5")
     todo = sorted(path.name for path in (worktree / ".se" / "work" / "todo").iterdir())
-    assert any(name.startswith("r6-added-after-filing") for name in todo), todo
+    assert any(name.startswith("5-r6-added-after-filing") for name in todo), todo
 
     gh.issue["body"] = SIX_REQUIREMENTS.replace(
         "6. Added after filing.\n", "6. Added after filing.\n7. Added later.\n")

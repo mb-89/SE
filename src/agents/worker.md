@@ -121,7 +121,8 @@ report, and then we collect it in the retros."
    Then `work_tickets.py refresh` reads the
    issue's body (with its "Changes after filing") and its comments and reports what changed; apply
    the changes to the tickets (`intake` again adds tickets for added requirements), run
-   `work_tickets.py sync`, then move the ticket to `held`.
+   `work_tickets.py sync`, then move the ticket to `held`, or from `todo` straight to `done` once
+   its acceptance and evidence are in.
 
    After reading and addressing refreshed comments, explicitly record
    `work_tickets.py comments-read --count <current count> --newest <current newest id> --worktree <worktree>`.
