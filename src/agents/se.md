@@ -77,7 +77,8 @@ its tools.
   - Every session's start runs the update before you get control, whatever the agent and
     the machine ([docs/start.md](../../docs/start.md#start-and-refresh)): its lines open `Update
     at start:`. Follow the upgrade guide's sections it names, every step and then its check,
-    commit what moved, and report once what moved and what is left.
+    and report once what moved and what is left. It leaves every tracked file as it is: a pin it
+    names moves through the issue that owns it, `se update --pins`.
   - Follow the update skill by hand only where the start's lines say the update stopped or
     failed, once the cause is fixed, or on the person's `/se:update`.
   - An update that stops names why in its `Checkout:` line: pass that line on, and start no other

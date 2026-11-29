@@ -48,6 +48,7 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(componentVerb)
 	cli.Add(delivery.Verb)
 	cli.Bare = bareVerb
 	if code, ok := delivery.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); ok {

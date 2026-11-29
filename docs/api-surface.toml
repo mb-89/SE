@@ -218,10 +218,10 @@
 ]
 "se.py" = [
     "--path",
-    "--root",
-    "add",
+    "--root (deprecated)",
+    "add (deprecated)",
     "app",
-    "component",
+    "component (deprecated)",
     "new",
 ]
 "se_bootstrap.py" = [

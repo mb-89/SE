@@ -283,15 +283,19 @@ var bootVerb = cli.Verb{
 
 // updateVerb is the update the start report names, /se:update (docs/boot.md "The update").
 var updateVerb = cli.Verb{
-	Name:  "update",
-	Args:  checkArgs,
-	Doc:   "the update the start report names (/se:update): the checkout current, SE to its newest release across a major too, every pin and lock to the newest release, then the upgrade guide's sections between the versions; exit code 1 where a step failed",
-	Flags: checkFlags,
+	Name: "update",
+	Args: checkArgs + " [--pins]",
+	Doc:  "the update the start report names (/se:update): the checkout current, SE to its newest release across a major too, the session's components placed at their locks, every tracked file left as it is, then the upgrade guide's sections between the versions; --pins also moves every pin and lock to the newest release; exit code 1 where a step failed",
+	Flags: func(fs *flag.FlagSet) {
+		checkFlags(fs)
+		fs.Bool("pins", false, "the issue that owns a pin: also move each own pin and every lock to the newest release, in se.toml, a go.mod and se.lock")
+	},
 	Run: func(c *cli.Call) int {
 		req, ok := checkRequest(c, "update")
 		if !ok {
 			return 2
 		}
+		req.Pins = c.Bool("pins")
 		lines, ok := sestart.Update(context.Background(), sestart.Real(), req)
 		return said(c, lines, ok)
 	},
