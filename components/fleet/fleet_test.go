@@ -161,3 +161,24 @@ func TestTheOpenListsMakeTheReadComplete(t *testing.T) {
 		t.Fatalf("the check over the open lists is %+v", found)
 	}
 }
+
+// The fleet's tests rely on what its expectation file states of the names it
+// reads (expect.toml), which SE's wiring check holds to their writers
+// (cmd/se/shared_test.go): answered from that file alone, it reads issue 1
+// and origin's main.
+func TestTheFleetReadsWhatItsExpectationsState(t *testing.T) {
+	f, err := kerntest.Expecting(fleet.Component, "expect.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Given("issue 1 is read", "origin is owner/repo with a branch main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Derive("findings"); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := f.Out("findings")
+	if got := v.V.(fleet.Findings); got.Issues != 1 || got.Branches != 1 {
+		t.Fatalf("the findings are %+v, and want issue 1 and origin's main read", got)
+	}
+}

@@ -45,7 +45,7 @@ why = "a shell array in scripts/hosts.sh, not an environment variable: the varia
 
 [[not_switch]]
 name = "SE_MCP_PLUGIN_FOLDER"
-why = "set by scripts/se_mcp.sh for the binary it starts: the plugin folder, a path"
+why = "set by se mcp-launch (components/cmd/se/mcp_launch.go) for the door it serves: the plugin folder, a path"
 
 [[not_switch]]
 name = "SE_METRICS"
@@ -73,7 +73,7 @@ why = "a path: the session's folder, set by the hooks and MCP config scripts/se_
 
 [[not_switch]]
 name = "SE_START_REFRESHED"
-why = "set by scripts/bootstrap.sh for its own one-time re-run after SE moved (the start-update block): the notes it carries over"
+why = "set by scripts/se_bootstrap.py for the one start it runs again after SE moved (its update step): the notes it carries over"
 
 [[not_switch]]
 name = "[components]"

@@ -1,0 +1,32 @@
+# What retro-due's tests rely on of the names it reads (the Expectations section of kern's
+# docs/tests.md): the GitHub families it reads whole and origin's tracker. No line names the
+# component that writes them; SE's wiring check holds each to its writer (cmd/se/shared_test.go).
+# owner and repo are the placeholders kern's GitHub module reads (kern's githubtest).
+
+# Once issue 1 is read, the issues family holds it at owner.repo.1: retro-due reads its title and
+# state.
+[[expect]]
+name = "github.issues"
+port = "issues"
+given = "issue 1 is read"
+value = { "owner.repo.1" = { repo = "owner/repo", number = 1, read = "2026-11-22T09:00:00Z", data = { title = "a title", state = "open" } } }
+
+# The pull requests are a family of snapshots keyed by what they read; kern's GitHub module sets up
+# no read of one yet, so retro-due states its shape alone until it does.
+[[expect]]
+name = "github.pulls"
+port = "pulls"
+value = {}
+
+# The tracker is <owner>/<repository> of the home origin names.
+[[expect]]
+name = "origin.tracker"
+port = "tracker"
+given = "origin is owner/repo with a branch main"
+value = "owner/repo"
+exact = ["value"]
+
+# What retro-due claims: the countdowns, which the work queue reads.
+[[claim]]
+name = "retro-due.due"
+port = "due"

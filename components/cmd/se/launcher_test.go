@@ -15,13 +15,14 @@ import (
 )
 
 // The door in a project that keeps no wiring of its own, as a host starts it
-// through SE's launcher (scripts/se_mcp.sh): the launcher hands it this SE as
-// its home, so an empty folder is offered SE's tools, while the bare door
-// there offers status alone. SE's own checkout keeps its own wiring.
-func TestAnEmptyFolderWithSEInstalledListsSEsToolsThroughTheLauncher(t *testing.T) {
-	bash, err := exec.LookPath("bash")
-	if err != nil || runtime.GOOS == "windows" {
-		t.Skip("the launcher runs in bash; its Windows twin is tested in tests/test_se_mcp.py")
+// through SE's launcher (scripts/se_mcp.sh), which execs `se mcp-launch --se
+// <this SE>`: the launch hands the door this SE as its home, so an empty folder
+// is offered SE's tools, while the bare door there offers status alone. SE's
+// own checkout keeps its own wiring. The launcher's own test is
+// tests/test_se_mcp.py's entry test.
+func TestAnEmptyFolderWithSEInstalledListsSEsToolsThroughTheLaunch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the binary is built without .exe; the launch's decisions are tested on every system in mcp_launch_test.go")
 	}
 	seRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
@@ -56,9 +57,9 @@ func TestAnEmptyFolderWithSEInstalledListsSEsToolsThroughTheLauncher(t *testing.
 		}
 		return strings.Join(names, " ")
 	}
-	launched := list(exec.Command(bash, filepath.Join(seRoot, "scripts", "se_mcp.sh"), "--root", project))
+	launched := list(exec.Command(se, "mcp-launch", "--se", seRoot, "--root", project))
 	if launched != "github_write greeting guidance integration overhaul queue status templates templates_write work_queue" {
-		t.Fatalf("through the launcher an empty folder is offered %q, and wants SE's tools", launched)
+		t.Fatalf("through the launch an empty folder is offered %q, and wants SE's tools", launched)
 	}
 	if bare := list(exec.Command(se, "mcp", "--root", project)); bare != "status" {
 		t.Fatalf("the bare door in an empty folder offers %q, and wants status alone", bare)

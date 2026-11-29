@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -20,10 +21,27 @@ const PythonVersion = "3.11"
 // code; err is set only where it could not run at all.
 type Run func(ctx context.Context, dir string, argv []string) (stdout, stderr string, code int, err error)
 
-// Program is the Run that starts the program as a child process.
+type envKey struct{}
+
+// WithEnv is ctx carrying vars, each `<name>=<value>`, which a Run sets for the program it starts
+// over the process's own environment.
+func WithEnv(ctx context.Context, vars ...string) context.Context {
+	return context.WithValue(ctx, envKey{}, append(append([]string(nil), Env(ctx)...), vars...))
+}
+
+// Env is the variables WithEnv put on ctx, none where it put none.
+func Env(ctx context.Context) []string {
+	vars, _ := ctx.Value(envKey{}).([]string)
+	return vars
+}
+
+// Program is the Run that starts the program as a child process, with the variables of WithEnv.
 func Program(ctx context.Context, dir string, argv []string) (string, string, int, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
+	if vars := Env(ctx); len(vars) > 0 {
+		cmd.Env = append(os.Environ(), vars...)
+	}
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err := cmd.Run()

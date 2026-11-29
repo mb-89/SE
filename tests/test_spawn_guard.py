@@ -7,6 +7,7 @@ these tests start no process themselves.
 from __future__ import annotations
 
 import json
+import re
 import os
 import subprocess
 import sys
@@ -132,6 +133,69 @@ def test_a_shell_is_refused_in_a_test_marked_for_another_reason_naming_each_call
     assert "bash -c true (test_planted.py:8" in output and "shell: make docs (test_planted.py:8" in output, output
     assert "scripts/shell_door.py" in output and "contract: shell, <what it proves>" in output, output
     assert "2 refused in 1 tests (failed); 2 shells" in output, output
+
+
+BROWSER_TEST = """\
+import asyncio
+import sys
+
+import pytest
+
+@pytest.mark.spawns("{reason}")
+def test_launches_a_browser(tmp_path):
+    chromium = sys.modules["playwright._impl._browser_type"].BrowserType()
+    assert chromium.launch(headless=True) == "browser"
+    assert asyncio.run(chromium.launch_persistent_context(str(tmp_path))) == "context"
+"""
+
+
+class FakeBrowserType:
+    """Playwright's BrowserType as both its APIs reach it: the sync API's launch, the async API's
+    coroutine; neither starts a browser."""
+
+    name = "chromium"
+
+    def launch(self, **_options):
+        return "browser"
+
+    async def launch_persistent_context(self, _folder, **_options):
+        return "context"
+
+
+@pytest.fixture
+def fake_playwright(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fake Playwright module where the guard looks, its launches unwrapped again afterwards."""
+    module = type(sys)(spawn_guard.BROWSER_MODULE)
+    module.BrowserType = type("BrowserType", (FakeBrowserType,), {})
+    monkeypatch.setitem(sys.modules, spawn_guard.BROWSER_MODULE, module)
+    monkeypatch.setattr(spawn_guard, "_browsers", [])
+    yield
+    for kind, name, start in spawn_guard._browsers:
+        setattr(kind, name, start)
+
+
+@pytest.mark.parametrize("reason", ["contract: obs, the build", "entry: scripts/x.sh"])
+def test_a_browser_launched_through_playwright_is_refused_outside_the_browser_contract(
+        pytester: pytest.Pytester, no_starts, fake_playwright, reason) -> None:
+    """Playwright starts the browser from its own driver, so no start of this process shows it: the
+    guard counts each launch of both APIs and refuses it in every test but the browser door's contract."""
+    pytester.makepyfile(test_planted=BROWSER_TEST.format(reason=reason))
+    result = run(pytester)
+    result.assert_outcomes(failed=1)
+    output = result.stdout.str()
+    assert "test_planted.py::test_launches_a_browser launched 2 browser(s) in its call, and only the browser " \
+           "door's contract launches one" in output, output
+    assert "browser: chromium launch (test_planted.py:9)" in output, output
+    assert "browser: chromium launch_persistent_context (test_planted.py:10)" in output, output
+    assert "contract: browser, <what it proves>" in output, output
+
+
+def test_the_browser_doors_contract_may_launch_a_browser(pytester: pytest.Pytester, no_starts,
+                                                         fake_playwright) -> None:
+    pytester.makepyfile(test_planted=BROWSER_TEST.format(reason="contract: browser, the page renders"))
+    result = run(pytester)
+    result.assert_outcomes(passed=1)
+    assert "spawns: 2 processes started by 1 of 1 tests; 2 in contract and entry-point tests" in result.stdout.str()
 
 
 def test_a_shell_scripts_entry_point_test_may_start_a_shell(pytester: pytest.Pytester, no_starts) -> None:
@@ -273,13 +337,50 @@ def test_the_suite_gate_prints_the_guards_total() -> None:
     assert work_tickets.spawns_line("9 passed in 1.00s\n") == ""
 
 
-def test_a_child_whose_environment_the_test_built_keeps_the_tests_git_door(monkeypatch):
-    """A test that builds a child's environment from scratch still hands it the test's git door, so
-    the child cannot run real git past the suite's guard; one that names the door keeps its own."""
+def test_a_child_whose_environment_the_test_built_by_hand_fails_naming_the_helper(monkeypatch):
+    """A test that builds a child's environment without the git door's variable fails before the
+    child starts, naming the one helper (tests/child_environment.py); one that keeps the door, and
+    one that hands no environment, start as asked."""
     seen = []
-    start = spawn_guard.keeping(lambda self, *arguments, **options: seen.append(options.get("env")), "SE_GIT_DOOR")
+    start = spawn_guard.door_environment(lambda self, *arguments, **options: seen.append(options.get("env")),
+                                         "SE_GIT_DOOR", "tests/test_x.py::test_y", "the helper")
     monkeypatch.setenv("SE_GIT_DOOR", "fake:/state")
-    start(None, ["child"], env={"HOME": "/home"})
+    with pytest.raises(pytest.fail.Exception, match=r"tests/test_x.py::test_y hands a child an environment built "
+                                                    r"by hand, without SE_GIT_DOOR.*build it with the helper"):
+        start(None, ["child"], env={"HOME": "/home"})
     start(None, ["child"], env={"SE_GIT_DOOR": "refused"})
     start(None, ["child"])
-    assert seen == [{"HOME": "/home", "SE_GIT_DOOR": "fake:/state"}, {"SE_GIT_DOOR": "refused"}, None]
+    assert seen == [{"SE_GIT_DOOR": "refused"}, None]
+
+
+def test_the_child_environment_is_the_tests_own_changed_as_named(monkeypatch, tmp_path):
+    """tests/child_environment.py: the test's environment, the door's variable kept, changed only as
+    the test names it."""
+    import child_environment
+
+    monkeypatch.setenv("SE_GIT_DOOR", "fake:/state")
+    monkeypatch.setenv("DROPPED", "x")
+    env = child_environment.environment(home=tmp_path, path=[tmp_path / "bin", "/usr/bin"], unset=["DROPPED"],
+                                        CLAUDE_PROJECT_DIR=tmp_path / "project")
+    assert env["SE_GIT_DOOR"] == "fake:/state" and "DROPPED" not in env
+    assert env["HOME"] == env["USERPROFILE"] == str(tmp_path)
+    assert env["PATH"] == os.pathsep.join([str(tmp_path / "bin"), "/usr/bin"])
+    assert env["CLAUDE_PROJECT_DIR"] == str(tmp_path / "project")
+
+
+# The suite's files that copy the test process's environment: the one builder, and the fakes that
+# save and restore it around an in-process run.
+ENVIRONMENT_COPIES = {"tests/child_environment.py": "the one builder of a child's environment",
+                      "tests/fake_git.py": "records the environment a call ran with",
+                      "tests/fake_processes.py": "saves and restores it around an in-process run"}
+COPY = re.compile(r"\{\*\*os\.environ\b|dict\(os\.environ\b|os\.environ\.copy\(\)|in os\.environ\.items\(\)")
+
+
+def test_no_test_builds_a_childs_environment_on_its_own():
+    """The person, 29 Nov: "There should be one helper that builds an environment that does
+    everything right." Every other copy of os.environ in the suite is refused, naming the file."""
+    found = sorted({path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").glob("*.py")
+                    if COPY.search(path.read_text(encoding="utf-8"))})
+    assert [name for name in found if name not in ENVIRONMENT_COPIES] == [], \
+        "build a child's environment with tests/child_environment.py `environment`"
+    assert set(ENVIRONMENT_COPIES) <= set(found), "an entry that copies nothing any more goes"

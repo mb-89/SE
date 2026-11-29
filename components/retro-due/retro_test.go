@@ -171,3 +171,24 @@ func TestAPartialLandingIsALandingAndAnOverhaulLeavesTheRetroCount(t *testing.T)
 		t.Fatalf("after the overhaul started: %+v, and wants 6 since retro #1 and overhaul #4 open", got)
 	}
 }
+
+// retro-due's tests rely on what its expectation file states of the names it
+// reads (expect.toml), which SE's wiring check holds to their writers
+// (cmd/se/shared_test.go): answered from that file alone, it reads issue 1
+// of the tracker origin names.
+func TestRetroDueReadsWhatItsExpectationsState(t *testing.T) {
+	f, err := kerntest.Expecting(retrodue.Component, "expect.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Given("issue 1 is read", "origin is owner/repo with a branch main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Derive("due"); err != nil {
+		t.Fatal(err)
+	}
+	v, _ := f.Out("due")
+	if got := v.V.(retrodue.Due); got.Issues != 1 || got.Landed != 0 || got.Due {
+		t.Fatalf("due is %+v, and wants issue 1 read, nothing landed and no retro due", got)
+	}
+}

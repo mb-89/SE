@@ -11,14 +11,14 @@ help = "Build the Timeline: one obs table of the repositories of the work root, 
 class = "batch"
 
 [commands."deck.py build"]
-usage = "deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}]\n              folder"
+usage = "deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}]\n              [--state {open,closed}] [--answers ANSWERS]\n              folder"
 summary = "build a folder of decision notes into one deck"
 group = "Render"
 help = "build a folder of decision notes into one deck"
 class = "batch"
 
 [commands."deck.py answers"]
-usage = "deck.py answers [--record FOLDER] [--destination DESTINATION] answers"
+usage = "deck.py answers [--record FOLDER] [--destination DESTINATION] [--state {open,closed}] answers"
 summary = "print what the answers ask the agent to act on"
 group = "Render"
 help = "print what the answers ask the agent to act on"

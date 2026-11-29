@@ -25,12 +25,12 @@ evidence and the worktree's close.
 
 | Command | Usage | What it does |
 |---|---|---|
-| `work_tickets.py close` | `work_tickets.py close --worktree WORKTREE [--integration-target INTEGRATION_TARGET] [--remove] [--json]` | check or close an integrated worktree |
-| `work_tickets.py create` | `work_tickets.py create --worktree WORKTREE --id ID --title TITLE [--acceptance ACCEPTANCE]` | create a ticket in todo |
-| `work_tickets.py init` | `work_tickets.py init --worktree WORKTREE` | initialize the ticket queue |
-| `work_tickets.py move` | `work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE] [--evidence LINE] [--checked N]` | move a ticket between states; todo goes to held or straight to done |
-| `work_tickets.py probe` | `work_tickets.py probe --worktree WORKTREE --command PROBE_COMMAND --output OUTPUT` | append a command and output path to the discovery evidence index |
-| `work_tickets.py review-note` | `work_tickets.py review-note --worktree WORKTREE --note NOTE --disposition DISPOSITION [--backlog-ref BACKLOG_REF]` | append a local note disposition |
+| `work_tickets.py close` | `work_tickets.py close --worktree WORKTREE [--integration-target INTEGRATION_TARGET] [--remove] [--json]` | check or close an integrated worktree, as se queue close does it (components/queue) |
+| `work_tickets.py create` | `work_tickets.py create --worktree WORKTREE --id ID --title TITLE [--acceptance ACCEPTANCE]` | create a ticket in todo, as se queue create does it (components/queue) |
+| `work_tickets.py init` | `work_tickets.py init --worktree WORKTREE [--discovery] [--probe-root PROBE_ROOT]` | initialize the ticket queue, as se queue init does it (components/queue) |
+| `work_tickets.py move` | `work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE] [--evidence LINE] [--checked N]` | move a ticket between states; todo goes to held or straight to done, as se queue move does it (components/queue) |
+| `work_tickets.py probe` | `work_tickets.py probe --worktree WORKTREE --command PROBE_COMMAND --output OUTPUT` | append a command and output path to the discovery evidence index, as se queue probe does it (components/queue) |
+| `work_tickets.py review-note` | `work_tickets.py review-note --worktree WORKTREE --note NOTE --disposition DISPOSITION [--backlog-ref BACKLOG_REF]` | append a local note disposition, as se queue review-note does it (components/queue) |
 | `work_tickets.py status` | `work_tickets.py status --worktree WORKTREE [--json] [--integration-target INTEGRATION_TARGET]` | report queue status, as se queue status answers it (components/queue) |
 
 #### Issues
@@ -164,8 +164,8 @@ builds a deck of decisions and reads its answers.
 
 | Command | Usage | What it does |
 |---|---|---|
-| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] answers` | print what the answers ask the agent to act on |
-| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] folder` | build a folder of decision notes into one deck |
+| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] [--state {open,closed}] answers` | print what the answers ask the agent to act on |
+| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] [--state {open,closed}] [--answers ANSWERS] folder` | build a folder of decision notes into one deck |
 | `timeline.py` | `timeline.py --destination DESTINATION [--snapshot SNAPSHOT] [--save-snapshot SAVE_SNAPSHOT] [--config CONFIG]` | Build the Timeline: one obs table of the repositories of the work root, newest first. |
 
 #### Scaffold

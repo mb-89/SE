@@ -1,0 +1,60 @@
+# What the work queue's tests rely on of the names it reads (the Expectations section of kern's
+# docs/tests.md): the GitHub families it reads whole, the fleet's findings, origin's branches, the
+# review trigger's countdowns and the work root with this machine's local work. No line names the
+# component that writes them; SE's wiring check holds each to its writer (cmd/se/shared_test.go).
+# owner and repo are the placeholders kern's GitHub module reads (kern's githubtest).
+
+# Once issue 1 is read, the issues family holds it at owner.repo.1: the queue reads its title and
+# state, as it reads the open lists' items.
+[[expect]]
+name = "github.issues"
+port = "issues"
+given = "issue 1 is read"
+value = { "owner.repo.1" = { repo = "owner/repo", number = 1, read = "2026-11-22T09:00:00Z", data = { title = "a title", state = "open" } } }
+
+# The open lists, the pull requests and the comments are families keyed by what they read; kern's
+# GitHub module sets up no read of them yet, so the queue states their shape alone until it does.
+[[expect]]
+name = "github.open-lists"
+port = "open-lists"
+value = {}
+
+[[expect]]
+name = "github.pulls"
+port = "pulls"
+value = {}
+
+[[expect]]
+name = "github.comments"
+port = "comments"
+value = {}
+
+# Origin's branches, each with the committer time of its tip.
+[[expect]]
+name = "origin.branches"
+port = "branches"
+given = "origin is owner/repo with a branch main"
+value = { main = "2026-11-22T09:00:00Z" }
+exact = ["value.main"]
+
+# The fleet's findings, the review trigger's countdowns, the work root and the local work: their
+# shape, as each writer's built-in value holds it.
+[[expect]]
+name = "fleet.findings"
+port = "findings"
+value = { findings = [] }
+
+[[expect]]
+name = "retro-due.due"
+port = "due"
+value = { due = false, overhaul_due = false }
+
+[[expect]]
+name = "work-root.roots"
+port = "roots"
+value = { roots = [], limit = -1 }
+
+[[expect]]
+name = "work-root.local"
+port = "local"
+value = []

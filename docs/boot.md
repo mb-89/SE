@@ -7,10 +7,54 @@ names (work issue SE#1719, the person's decisions of 23 Nov 2026). Everything el
 
 ## The start report
 
-SE's first message is its start report, the same on every start and generated from what loaded:
+SE's first message is its start report: one line where everything is fine, and below it only what
+the start's battery found to do (the person, 29 Nov: "it presents findings only if there's
+something to do"):
 
 ```text
 SE 12.0.1 started
+- SE release: SE 13.0.0 is out, this session runs 12.0.1. Update now? /se:update
+- GitHub access: degraded, no gh on PATH; fallback in use: the work model's Without gh
+- hooks hold: degraded, the host registers no PreToolUse hook (SessionStart, Stop); no fallback; fix: reinstall the plugin (docs/install.md "Install")
+```
+
+- **Its shape is a template**, `templates/boot-report.md`: a snippet, a message of several lines
+  that the template engine writes and checks like any other filled template ([Templates](templating.md#templates)). The `se` binary's `start-status` only fills its fields ([components/start](../components/start/report.go)).
+- **A finding** is a new major release of SE with the question whether to update, a degraded
+  capability with no fallback and its fix, or a fallback in use. A minor or patch release is none,
+  and the report never says that it still checks.
+
+### The battery
+
+Before the report, the start runs every registered probe at once, each within its own limit and
+all within two seconds (`Battery` in [components/start](../components/start/probe.go)). A probe
+that does not answer in time counts as degraded.
+
+- **A probe is its registration alone**: its name, the capability it measures, its fallback where
+  one exists, its time limit and what measures it (`Register`). Nothing in the battery or the
+  report names a probe.
+- **The probes** ([components/start](../components/start/probes.go)): SE's release (from the
+  update check's cache, read at the previous start), the versions' agreement, the hooks, kern's
+  core, the template engine, GitHub access through gh, git, uv, go, the network to origin's host,
+  and the Obsidian vault.
+  - The hooks probe reads the events the host's registration names and posts a raw
+    version-control write and a template-bound GitHub write through the real pre-tool path, each
+    to be refused; nothing runs.
+  - The Obsidian probe compares the vault obs declares (`obsidian.toml` in obs's clone: the
+    project's vault folder and the core and community plugins its notes need) with the vault's
+    `.obsidian` configuration, and names each plugin missing. It reads files only.
+- **The record**: the start keeps every probe's result with its time in
+  `<checkout>/.se/.runtime/capabilities.json`, and each start writes it again.
+  - A command asks it instead of probing again: `se start-capability --se <se> [--name <probe>]`
+    prints a capability as JSON (`CapabilityOf`).
+
+### The details
+
+`se start-status --se <se> --greeting --full` adds the start's details below the header, the
+template `templates/boot-details.md`: the documentation's links, a table of every component, the
+update line, each part's version and the self-tests.
+
+```text
 [3 skills](https://example.com/se/#docs-skills)
 [70 rules](https://example.com/se/#docs-rules)
 [4 sub-agents](https://example.com/se/#docs-sub-agents)
@@ -20,26 +64,22 @@ SE 12.0.1 started
 |---|---|---|
 | SE | 12.0.1 | 13.0.0 |
 | kern | 2.1.0 | 2.2.0 |
-| obs | 10.3.2 | 10.3.2 |
-| obs-html | 0.5.2 | 0.5.2 |
 
 To update: /se:update. The next SE release brings kern 2.2.0.
 
 Versions:
 - SE: 12.0.1, from <se>/se.toml
-- se binary, running: 2.10.0, from the file name of the binary the start ran, se-2.10.0
+- se binary, running: 2.11.0, from the file name of the binary the start ran, se-2.11.0
 - se binary, pinned: 2.11.0, from <se>/components/release.toml
 - kern core: 2.1.0, from <se>/se.lock
 - host: Claude Code 2.1.42, from the host's CLAUDE_CODE_VERSION
-Mismatch: the se binary runs 2.10.0, SE 12.0.1 pins 2.11.0 (<se>/components/release.toml); restart the session, whose start places and runs the pinned binary.
+Every version agrees.
 
 Self-tests:
 - hooks: pass, core.hooksPath names .githooks, which holds se's 5 hook files
 - kern: pass, its core answers running, kern 2.1.0
 ```
 
-- **Its shape is a template**, `templates/boot-report.md`: a snippet, a message of several lines
-  that the template engine writes and checks like any other filled template ([Templates](templating.md#templates)). The `se` binary's `start-status` only fills its fields ([components/start](../components/start/report.go)).
 - **The counts** are what the plugin's layout loads, as the documentation's pages list them:
   [Skills](skills.md), guidance notes aside; [Rules](rules.md), the rule book's and every guidance
   note; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
@@ -74,7 +114,7 @@ line but a self-test's remedy and no per-component line appears in the report.
 
 ### Versions and self-tests
 
-Below the update line the report names each part SE runs on with its version and where it was
+Below the update line the details name each part SE runs on with its version and where it was
 read, then two self-tests (the person, 24 Nov: "we have the versions and then maybe below that two
 self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` and `KernTest` in
 [components/start](../components/start/versions.go) fill them, where the start's greeting runs.
@@ -97,9 +137,13 @@ self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` a
 ### What the session gets
 
 - **What the session alone acts on** comes below the report in the start's hand-over, under `For
-  the session, not part of the report:`: the bootstrap's notes, kern's state (no pid), a stale
-  plugin, a check that failed, the project's component listing, a skill the session lacks, a retro
-  or overhaul due and the fleet's findings.
+  the session, not part of the report:`: the bootstrap's notes, kern's state (no pid), the switch
+  to a checkout of SE, a check that failed, the project's component listing, a skill the session
+  lacks, a retro or overhaul due and the fleet's findings.
+- **One SE root**: a start in a checkout of SE itself (its plugin manifest names SE's plugin) uses
+  that checkout as SE's root for every call it makes, so the checkout's code never runs with the
+  installed SE's scripts (`SECheckout` in [components/start](../components/start/report.go)).
+  The session is told one `SE root:` line, and why the host's plugin can be older.
 - **The handover**, where the project's checkout holds `.se/handover.md`, is one line of it: the
   previous SE session on this machine wrote it
   ([catch-up's Close](../src/skills/catch-up/SKILL.md#procedure)).
@@ -122,7 +166,7 @@ in SE's `se.lock`, apart from any project's tree.
   start hook does it, and `se start-status --se <se> --greeting` by hand the same.
   - **SE's tree** is placed at its lock first, from what is placed, as
     [docs/components.md](components.md#required-and-optional-at-start) places a project's.
-  - **kern** is installed at its pin and running: `bootstrap.sh` fetches or builds the binary,
+  - **kern** is installed at its pin and running: the start (`bootstrap.sh`, then `se_bootstrap.py`) fetches or builds the binary,
     starts the core and hands it the session's start, for the project where it lies inside a git
     checkout, else for SE's root ([Kern](start.md#kern)).
     - A first fetch or build runs in the background, and the start waits for it up to
@@ -133,6 +177,10 @@ in SE's `se.lock`, apart from any project's tree.
   - **Every other** is a component obs installs (obs-html, its adapter): where obs has none or
     another version, `obs-components install <name> <version>` installs SE's locked one, and an
     adapter then runs its command with `--help`. Its row is the version obs has installed.
+    - obs installs them in SE's own folder, `<se>/.se/obs-local`, unless the machine names one
+      (`OBS_LOCAL_FOLDER`); SE's builds use the same folder. One machine folder shared by two SEs
+      that lock different releases had each start reinstall the other's, 30 to 119 s a start
+      (SE#1991).
 - **One that does not load stops the start**: one line each above the report, naming the component
   and the cause, `SE cannot start: the required component <name> did not load: <cause>`, and its row
   says `none`. A tree that cannot be placed is one line naming every required component.

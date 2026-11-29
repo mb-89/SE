@@ -277,16 +277,13 @@ def test_file_reads_the_version_the_body_as_given_records(recorded, filed_code, 
 # The gate (se_templates.py gate): SE's PreToolUse hook's judge of a write through the GitHub tools.
 
 import datetime  # noqa: E402
-import os  # noqa: E402
 import io  # noqa: E402
 import shlex  # noqa: E402
-import subprocess  # noqa: E402
 import sys  # noqa: E402
 import threading  # noqa: E402
 import types  # noqa: E402
 
 import review  # noqa: E402
-from shell_paths import BASH, sh  # noqa: E402
 from test_templates import field_report_variants, review_report  # noqa: E402
 
 OWNER, REPO_NAME = "owner", "repo"
@@ -632,31 +629,12 @@ def test_a_gate_past_its_bound_passes_and_logs(capsys, monkeypatch, project, gh)
     assert len(lines) == 1 and lines[0].endswith("passed unjudged: slow: no answer within 0 s")
 
 
-# The hook: se_hook.sh runs the gate for a guarded call only, its answer the hook's whole stdout.
+# The hook: SE's session hook (the se binary's `session-hook`, components/hook) runs the gate for a
+# guarded call only, its answer the hook's whole stdout; its Go tests hold which calls it hands on
+# and how its answer and kern's combine. Here the gate answers those calls, in-process.
 
-HOOK = ROOT / "scripts" / "se_hook.sh"
-FAKE_KERN = '#!/bin/sh\necho "$* <<$(cat)" >> "$HOME/calls"\necho \'{"kern": "answer"}\'\n'
 
-
-def hooked(tmp_path: Path, text: str, **variables: str) -> subprocess.CompletedProcess:
-    """The plugin's own hook line, with python3 the one Python (no uv), kern a fake and git the test's
-    shared fake (`shared_fake_git`'s SE_GIT_DOOR): the gate reads its templates at origin's integration
-    branch where git shows one, so a child on real git judged this tree by whatever the checkout's
-    origin held at the time, and passed a call unjudged where that held a template this tree's code
-    cannot read."""
-    home = tmp_path / "hook-home"
-    tools = home / "bin"
-    tools.mkdir(parents=True, exist_ok=True)
-    python = tools / "python3"
-    python.write_text(f'#!/bin/sh\necho "$*" >> "$HOME/pythons"\nexec "{sys.executable}" "$@"\n',
-                      encoding="utf-8", newline="\n")
-    python.chmod(0o755)
-    env = {"HOME": sh(home), "PATH": f"{sh(tools)}:/usr/bin:/bin", **variables}
-    door = os.environ.get(git_door.VARIABLE, "")
-    assert door.startswith("fake:"), "the hook tests take shared_fake_git, so the hook's children share its fake"
-    env[git_door.VARIABLE] = door
-    return subprocess.run([BASH, "-c", f'bash "{sh(HOOK)}" PreToolUse || true'], env=env,
-                          input=text, capture_output=True, text=True, timeout=60)
+TRIGGERS = ROOT / "components" / "hook" / "triggers.toml"
 
 
 def hook_project(tmp_path: Path, gate_value: str | None) -> Path:
@@ -665,59 +643,36 @@ def hook_project(tmp_path: Path, gate_value: str | None) -> Path:
     switch = f'[templates]\ngate = "{gate_value}"\n' if gate_value else ""
     (root / "se.toml").write_text(f'{IDENTITY}{switch}\n[outside]\n"{OWNER}/{REPO_NAME}" = 1\n',
                                   encoding="utf-8")
-    kern = tmp_path / "kern"
-    kern.write_text(FAKE_KERN, encoding="utf-8", newline="\n")
-    kern.chmod(0o755)
-    (root / ".se" / ".runtime").mkdir(parents=True)
-    (root / ".se" / ".runtime" / "kern.path").write_text(f"{sh(kern)}\n", encoding="utf-8")
     return root
 
 
-pytest_hook = pytest.mark.skipif(BASH is None or sys.platform == "win32",
-                                 reason="the hook runs in bash; its fake python3 is a shell script")
+def hooked(capsys, monkeypatch, root: Path, text: str) -> str:
+    """The gate's answer to a call the hook hands it, for the project `root` the host names."""
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(root))
+    return gate(capsys, monkeypatch, text)
 
 
-@pytest_hook
-@pytest.mark.spawns("shell: scripts/se_hook.sh hands a guarded GitHub write to se_templates.py gate, prints its "
-                    "deny as its whole stdout and still posts kern the payload; that wiring is bash, run only "
-                    "as a process")
-def test_the_plugins_hook_line_prints_exactly_the_deny(tmp_path, shared_fake_git):
+def test_the_gate_answers_a_guarded_write_and_a_session_prompt_with_exactly_one_deny(
+        capsys, monkeypatch, tmp_path, home_repo):
     root = hook_project(tmp_path, "refuse")
     text = payload("mcp__github__issue_write", root, method="create", title=TITLE,
                    labels=["work"], body=THIN)
-    result = hooked(tmp_path, text, CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0
-    assert result.stdout.count("\n") == 1 and result.stdout.endswith("}\n")
-    assert "the work template refuses" in denial(result.stdout)
-    calls = (tmp_path / "hook-home" / "calls").read_text(encoding="utf-8")
-    assert calls.startswith(f"hook PreToolUse --root {sh(root)} <<") and SESSION in calls
+    out = hooked(capsys, monkeypatch, root, text)
+    assert out.count("\n") == 1 and out.endswith("}\n")
+    assert "the work template refuses" in denial(out)
     # the host's create_session goes to the session gate as well, whatever its server
     started = json.dumps({"hook_event_name": "PreToolUse", "session_id": SESSION, "cwd": str(root),
                           "tool_name": "mcp__claude-code-remote__create_session",
                           "tool_input": {"prompt": "Work on the issue.", "source_url": "https://example.com/a/b"}})
-    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and "session-prompt template" in denial(result.stdout)
-    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root), SE_TEMPLATES_GATE="off")
-    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
+    assert "session-prompt template" in denial(hooked(capsys, monkeypatch, root, started))
 
 
-@pytest_hook
-@pytest.mark.spawns("shell: scripts/se_hook.sh's `guarded` test and its SE_TEMPLATES_GATE switch, bash builtins, "
-                    "pick which calls run the gate; run only as a process")
-def test_the_hook_runs_no_gate_for_another_call_nor_with_the_switch_off(tmp_path, shared_fake_git):
+def test_without_the_refusing_setting_the_gate_lets_a_thin_write_pass(capsys, monkeypatch, tmp_path, home_repo):
     root = hook_project(tmp_path, None)
     thin = payload("mcp__github__issue_write", root, method="create", title=TITLE,
                    labels=["work"], body=THIN)
-    result = hooked(tmp_path, thin, CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'  # the gate passed: kern's answer stands
-    pythons = tmp_path / "hook-home" / "pythons"
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 1
-    for text, variables in ((payload("mcp__github__get_me", root, body=THIN), {}),
-                            (payload("mcp__files__issue_write", root, body=THIN), {}),
-                            (thin, {"SE_TEMPLATES_GATE": "off"})):
-        result = hooked(tmp_path, text, CLAUDE_PROJECT_DIR=sh(root), **variables)
-        assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 1
+    assert hooked(capsys, monkeypatch, root, thin) == ""  # the gate passed: kern's answer stands
+
 
 
 # The shell reader: a gh write in a shell call is held to its template as the GitHub tools' call is.
@@ -897,27 +852,14 @@ def test_the_hold_is_read_from_the_label(capsys, monkeypatch, project, gh):
     assert gate(capsys, monkeypatch, held, "--gate", "refuse") == ""
 
 
-@pytest_hook
-@pytest.mark.spawns("shell: scripts/se_hook.sh's `shelled` test, bash builtins, finds `gh` as a word in a shell "
-                    "call's command; run only as a process")
-def test_the_hook_gates_a_gh_shell_call_and_no_other(tmp_path, shared_fake_git):
+def test_the_gate_denies_a_gh_shell_write_and_lets_a_gh_read_pass(capsys, monkeypatch, tmp_path, home_repo, gh):
+    """The hook hands the gate a shell call naming `gh` as a word (components/hook GHWord, its Go
+    tests); the gate judges the write and lets the read pass, so kern's answer stands."""
     root = hook_project(tmp_path, "refuse")
     marked = body_file(root, MARKED_THIN, "marked.md")  # a write the command layer lets pass
     command = f"gh issue edit 7 -R {OWNER}/{REPO_NAME} --body-file {marked.as_posix()}"
-    result = hooked(tmp_path, shell_payload(command, root), CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and "the work template refuses" in denial(result.stdout)
-    pythons = tmp_path / "hook-home" / "pythons"
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 1
-    result = hooked(tmp_path, shell_payload("gh pr view 5", root), CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'  # the gate passed: kern's stands
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 2
-    for text in (shell_payload("echo through high enough ", root),
-                 shell_payload("ls -la", root), shell_payload("git status", root, tool="bash"),
-                 shell_payload("cat ./thigh", root, key="script")):
-        result = hooked(tmp_path, text, CLAUDE_PROJECT_DIR=sh(root))
-        assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 2
-
+    assert "the work template refuses" in denial(hooked(capsys, monkeypatch, root, shell_payload(command, root)))
+    assert hooked(capsys, monkeypatch, root, shell_payload("gh pr view 5", root)) == ""
 
 # check-files: the files a template claims (the module docstring: Claimed files).
 
@@ -1294,22 +1236,18 @@ def test_the_starts_runtime_line_is_written_only_where_a_template_claims_a_path(
     assert capsys.readouterr().out == ""
 
 
-@pytest_hook
-@pytest.mark.spawns("shell: scripts/se_hook.sh's `filed` test, bash builtins, sends a Write of a project file to "
-                    "the gate only where templates-files says claimed, and the fill's shell call past it; run "
-                    "only as a process")
-def test_the_hook_denies_a_write_that_breaks_a_claimed_file_and_lets_its_fill_write_it(
-        capsys, monkeypatch, tmp_path, shared_fake_git):
-    """Through SE's hook as the plugin runs it, a Write that leaves a claimed file off its template is
-    denied naming the fill, and the fill of the same path passes the hook and writes it on template."""
+def test_the_gate_denies_a_write_that_breaks_a_claimed_file_and_lets_its_fill_write_it(
+        capsys, monkeypatch, tmp_path, home_repo):
+    """A Write the hook hands the gate (a claimed path, components/hook's Go tests) that leaves a
+    claimed file off its template is denied naming the fill, and the fill of the same path passes and
+    writes it on template."""
     root = hook_project(tmp_path, None)
     steps = step_book(root)
     step = steps / "s1.md"
     assert se_templates.main(["gate", "--runtime", str(root)]) == 0
     write = file_payload("Write", root, file_path=str(step), content=EMPTY_STEP)
-    result = hooked(tmp_path, write, CLAUDE_PROJECT_DIR=sh(root))
-    reason = denial(result.stdout)
-    assert result.returncode == 0 and reason.startswith(
+    reason = denial(hooked(capsys, monkeypatch, root, write))
+    assert reason.startswith(
         "Write of book/m1/steps/s1.md: the file it leaves breaks the template that claims its path:")
     assert "  book/m1/steps/s1.md (step-risks): Risks: " in reason
     assert f"  book/m1/steps/s1.md: its fill: uv run python " in reason
@@ -1319,9 +1257,7 @@ def test_the_hook_denies_a_write_that_breaks_a_claimed_file_and_lets_its_fill_wr
             "--input-text", "The scan misses a tool.", "--fields-json",
             json.dumps({"risks": ["The scan misses a tool."]})]
     command = shell_payload(shlex.join([sys.executable, str(ROOT / "scripts" / "templates.py"), *fill]), root)
-    result = hooked(tmp_path, command, CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
-    capsys.readouterr()
+    assert hooked(capsys, monkeypatch, root, command) == ""
     monkeypatch.chdir(root)  # the fill as the shell call runs it, in-process
     code = templates.main(fill)
     filled = capsys.readouterr()
@@ -1524,6 +1460,9 @@ def test_fill_is_a_writing_command_of_the_templates_component_with_its_request_p
 # through kern's GitHub component, answered here from the component's own expectations.
 
 KERN_TEMPLATES = ROOT / "components" / "templates"
+#: The given under which the expectations' template component fills a work template: one that
+#: fills from its raw input alone, which SE's wiring check sets up (components/cmd/se/shared_test.go).
+FILLS_FROM_RAW = "the template work fills from its raw input alone"
 #: The raw input the work example's fields come from.
 WORK_RAW = "\n".join(str(value) for value in FIELDS.values())
 
@@ -1536,14 +1475,18 @@ def filing_fake():
     se_components.sdk()
     from kern.fake import expecting
 
-    return expecting(se_components.attach("templates", "se_templates", KERN_TEMPLATES),
+    fake = expecting(se_components.attach("templates", "se_templates", KERN_TEMPLATES),
                      KERN_TEMPLATES / "expect.toml")
+    fake.given(FILLS_FROM_RAW)
+    return fake
 
 
-def made_by_fill() -> dict:
-    """The filled template the template component's fill answers in the expectations."""
+def made_by_fill(titled: bool = True) -> dict:
+    """The filled template the template component's fill answers in the expectations: of a fill
+    with a title, or of one without."""
     expectations = tomllib.loads((KERN_TEMPLATES / "expect.toml").read_text(encoding="utf-8"))["expect"]
-    return next(item["answer"] for item in expectations if item["request"] == "fill-template")
+    return next(item["answer"] for item in expectations
+                if item["request"] == "fill-template" and ("title" in item["ask"]) == titled)
 
 
 def checkout(tmp_path: Path) -> Path:
@@ -1561,14 +1504,14 @@ def test_a_fill_of_the_work_template_files_an_issue_through_kern_s_github_compon
     root = checkout(tmp_path)
     fake = filing_fake()
     out = fake.run("se_templates.py fill", se_components.CWD + str(root), "work", "--tree",
-                   "--worktree", str(root), "--repo", "alice/demo", "--label", "work",
+                   "--worktree", str(root), "--repo", "owner/repo", "--label", "work",
                    "--input-text", WORK_RAW, "--fields-json", json.dumps(FIELDS))
-    assert out == "passes\nfiled alice/demo#21: https://github.com/alice/demo/issues/21"
+    assert out == "passes\nfiled owner/repo#1: https://github.com/owner/repo/issues/1"
     fill, asked = fake.requests
     assert fill.port == "fill-template"
     assert fill.value == {"template": "work", "fields": FIELDS, "raw": WORK_RAW, "title": TITLE}
     assert asked.port == "file-issue"
-    assert asked.value == {"owner": "alice", "repo": "demo", "labels": ["work"],
+    assert asked.value == {"owner": "owner", "repo": "repo", "labels": ["work"],
                            "filled": made_by_fill()}
     assert not {"body", "title", "template", "fields"} & set(asked.value)
 
@@ -1596,18 +1539,18 @@ def test_a_comment_template_s_fill_comments_through_kern_after_its_quote_check(t
     test_templates.write_template(root, "work", test_templates.QUOTE_TEMPLATE.format(name="work").replace(
         'actions: ["file.write"]\n  paths: ["findings/*.md"]', 'actions: ["comment.create"]'))
     where = [se_components.CWD + str(root), "work", "--templates", str(root / "templates"),
-             "--worktree", str(root), "--repo", "alice/demo", "--number", "7",
+             "--worktree", str(root), "--repo", "owner/repo", "--number", "1",
              "--input-text", test_templates.RAW]
     fake = filing_fake()
     invented = {**test_templates.FILLED, "seen": '"The export crashes the server"'}
     out = fake.run("se_templates.py fill", *where, "--fields-json", json.dumps(invented))
     assert out.splitlines()[0] == "refused: 1 findings" and fake.requests == []
     out = fake.run("se_templates.py fill", *where, "--fields-json", json.dumps(test_templates.FILLED))
-    assert out == "passes\ncommented on alice/demo#7: https://github.com/alice/demo/issues/7#issuecomment-99"
+    assert out == "passes\ncommented on owner/repo#1: https://github.com/owner/repo/issues/1#issuecomment-1"
     fill, asked = fake.requests
     assert fill.port == "fill-template" and fill.value["fields"] == test_templates.FILLED
-    assert asked.port == "file-comment" and asked.value["number"] == 7
-    assert asked.value["filled"] == made_by_fill() and "fields" not in asked.value
+    assert asked.port == "file-comment" and asked.value["number"] == 1
+    assert asked.value["filled"] == made_by_fill(titled=False) and "fields" not in asked.value
 
 
 def test_a_fill_run_directly_files_nothing_and_names_kern(capsys, tmp_path):
@@ -1718,10 +1661,14 @@ def test_a_gh_merge_is_judged_like_the_tools_merge(command, capsys, monkeypatch,
                                                        project), "--gate", "refuse") == ""
 
 
-def test_the_hooks_list_of_guarded_tools_is_the_gates():
-    text = HOOK.read_text(encoding="utf-8")
-    listed = text[text.index("GATE_TOOLS=(") + len("GATE_TOOLS=("):]
-    assert listed[:listed.index(")")].split() == list(se_templates.GATE_TOOLS)
+def test_the_hooks_lists_of_triggers_are_the_gates():
+    """The session hook's triggers (components/hook/triggers.toml) hand the gate exactly its tools."""
+    triggers = tomllib.loads(TRIGGERS.read_text(encoding="utf-8"))
+    assert triggers["gate_tools"] == list(se_templates.GATE_TOOLS)
+    assert triggers["file_tools"] == list(se_templates.FILE_TOOLS)
+    assert triggers["github_file_tools"] == list(se_templates.GITHUB_FILE_TOOLS)
+    assert triggers["session_tools"] == list(se_templates.SESSION_TOOLS)
+    assert triggers["shell_keys"] == list(se_templates.SHELL_KEYS)
 
 
 # The composition: the command layer (scripts/version_control.py) comes first, and the template layer
@@ -1788,9 +1735,3 @@ def test_the_session_gate_denies_a_session_without_the_repository_its_prompt_nam
     reason = denial(gate(capsys, monkeypatch, session_payload(
         tmp_path, prompt=worker_prompt(), source_url="https://example.com/alice/other")))
     assert "names the repository alice/project, and source_url https://example.com/alice/other another" in reason
-
-
-def test_the_hook_sends_create_session_to_the_gate_by_the_tool_the_gate_judges():
-    text = HOOK.read_text(encoding="utf-8")
-    assert se_templates.SESSION_TOOLS == ("create_session",)
-    assert '== *__create_session ||' in text and 'filed "$payload" || spawned "$payload"' in text
