@@ -1235,19 +1235,18 @@ def count_request(closed: list[Issue], opened: list[Issue], pulls: list[Pull], t
                   branch: str, chosen: dict[str, dict[str, int]], now: datetime) -> dict:
     """What `se retro-due count` reads (components/retro-due/cli.go Request): the issues read, each
     with its state as read, the pull requests, and the countdowns' settings `chosen` (SETTINGS'
-    shape)."""
+    shape); of each item only the fields the count reads."""
     def issue(item: Issue, state: str) -> dict:
         return {"number": item.number, "title": item.title, "state": state,
                 "state_reason": item.state_reason, "labels": [{"name": name} for name in item.labels],
-                "body": item.body, "closed_at": item.closed_at, "created_at": item.created_at,
+                "closed_at": item.closed_at, "created_at": item.created_at,
                 "updated_at": item.updated_at}
 
     retro, overhaul = chosen["retro"], chosen["overhaul"]
     return {"now": now.astimezone(timezone.utc).isoformat(),
             "issues": [*(issue(item, "closed") for item in closed),
                        *(issue(item, "open") for item in opened)],
-            "pulls": [{"number": pull.number, "title": pull.title, "body": pull.body,
-                       "head": {"ref": pull.head, "sha": pull.head_sha}, "base": {"ref": pull.base},
+            "pulls": [{"number": pull.number, "body": pull.body, "base": {"ref": pull.base},
                        "merged_at": pull.merged_at} for pull in pulls],
             "tracker": tracker, "base": branch,
             "due_after": retro["due_after"], "failure_weight": retro["failure_weight"],

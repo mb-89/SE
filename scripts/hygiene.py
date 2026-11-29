@@ -39,8 +39,9 @@ each named with its check.
   `warn` prints one warning line and passes; a checkout that declares none skips it, naming why; the
   commit hook runs the same check (se.toml `[commit_checks]`).
 - template-engine: SE's template engine is the Go one (`components/template`), which a script asks
-  through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`)
-  in scripts, tests and the components, outside the engine's own files, is a finding, with no
+  through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`),
+  or a load of it by name (`sibling("templates")`, TEMPLATE_LOADERS), in scripts, tests and the
+  components, outside the engine's own files, is a finding, with no
   baseline. It warns at TEMPLATE_ENGINE_LEVEL "warn" while the callers move, and the landing that
   moves the last one and deletes the Python engine sets "error".
 - ports: every Go package of SE's components (a folder under `components/` holding Go, the module's
@@ -132,6 +133,8 @@ SECTIONS_SKIPPED: dict[str, str] = {
 # The Python template engine's own files, which the check template-engine reads no import in.
 TEMPLATE_ENGINE = ("scripts/templates.py", "scripts/se_templates.py")
 TEMPLATE_MODULES = {"templates", "se_templates"}
+# The calls that load a sibling script by its name, as an import does: `sibling("templates")`.
+TEMPLATE_LOADERS = {"sibling", "_sibling", "_load", "import_module"}
 TEMPLATE_SCANNED = ("scripts", "tests", "components")
 # "warn" while the callers move to the Go engine; the landing that moves the last sets "error".
 TEMPLATE_ENGINE_LEVEL = "warn"
@@ -426,7 +429,12 @@ def template_engine_lines(path: Path) -> list[int]:
             lines.append(node.lineno)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in TEMPLATE_MODULES:
             lines.append(node.lineno)
-    return sorted(lines)
+        elif (isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant)
+              and node.args[0].value in TEMPLATE_MODULES
+              and (node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", ""))
+              in TEMPLATE_LOADERS):
+            lines.append(node.lineno)
+    return sorted(set(lines))
 
 
 def template_engine_findings(root: Path) -> list[str]:
