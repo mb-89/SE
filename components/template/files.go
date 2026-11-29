@@ -286,7 +286,7 @@ func checkFileLines(templates Catalog, root string, paths []string, source, se s
 	if len(refusing) > room {
 		refusing = append(refusing[:room-1], fmt.Sprintf("... and %d more findings", len(refusing)-room+1))
 	}
-	draft := fmt.Sprintf("uv run python %s draft --path <file> --root %s", filepath.Join(se, "scripts", "templates.py"), root)
+	draft := fmt.Sprintf("uv run --no-project python %s draft --path <file> --root %s", filepath.Join(se, "scripts", "templates.py"), root)
 	if source != "" {
 		draft += " --templates " + source
 	}

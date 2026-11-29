@@ -95,9 +95,9 @@ func Report(t *Template, command string, found []Finding, o ReportOptions) strin
 	}
 	draft := filepath.Join(o.Scripts, "templates.py")
 	if o.Gate {
-		tail = append(tail, fmt.Sprintf("Get the template: the se server's templates tool, command \"se_templates.py draft\", args [\"%s\"] (or uv run python %s draft %s --json)", t.Name, draft, t.Name))
+		tail = append(tail, fmt.Sprintf("Get the template: the se server's templates tool, command \"se_templates.py draft\", args [\"%s\"] (or uv run --no-project python %s draft %s --json)", t.Name, draft, t.Name))
 	} else {
-		tail = append(tail, fmt.Sprintf("The empty template: uv run python %s draft %s", draft, t.Name))
+		tail = append(tail, fmt.Sprintf("The empty template: uv run --no-project python %s draft %s", draft, t.Name))
 	}
 	switch {
 	case o.Hold != "" && o.Gate:
