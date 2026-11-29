@@ -20,7 +20,7 @@ var startHooksVerb = cli.Verb{
 	Name:  "start-hooks",
 	Args:  "--se DIR [--root DIR]",
 	Hosts: true,
-	Doc:   "point an unset core.hooksPath of the project at se's hooks, as setup.sh does; a set one stays",
+	Doc:   "point an unset core.hooksPath of the project at se's hooks and set a missing merge driver of generated files, as setup.sh does; a set one stays",
 	Flags: func(fs *flag.FlagSet) {
 		fs.String("se", "", "SE's checkout whose hooks a project that pins no se gets")
 		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
@@ -30,7 +30,11 @@ var startHooksVerb = cli.Verb{
 			fmt.Fprintln(c.Stderr, "se start-hooks: --se names SE's checkout")
 			return 2
 		}
-		if line := sestart.SetHooks(context.Background(), c.String("se"), sestart.Project(c.String("root"))); line != "" {
+		root := sestart.Project(c.String("root"))
+		if line := sestart.SetHooks(context.Background(), c.String("se"), root); line != "" {
+			fmt.Fprintln(c.Stdout, line)
+		}
+		if line := sestart.SetMergeDriver(context.Background(), root); line != "" {
 			fmt.Fprintln(c.Stdout, line)
 		}
 		return 0

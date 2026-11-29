@@ -494,6 +494,38 @@ def test_a_merge_takes_both_sides_line_changes_and_lists_a_conflict_until_aborte
     assert (root / "other.txt").read_text(encoding="utf-8") == "main\n"
 
 
+def test_a_merge_keeps_our_side_of_a_generated_file_once_its_driver_is_set_where_missing(
+        door, tmp_path: Path) -> None:
+    """Two branches that both regenerate a case file conflict on it in a checkout without the merge
+    driver's config, as one restored from a cloud snapshot; `install_driver`, which sync and so
+    integrate run, sets it, and the same merge keeps our side for the merge's commit hooks to
+    regenerate (scripts/generated.py "The merge"). A driver already set stays."""
+    import generated
+
+    case = "components/template/testdata/cases/work.json"
+    root = project(tmp_path)
+    commit(root, {".gitattributes": f"/components/template/testdata/cases/*.json merge={generated.DRIVER}\n",
+                  case: '{"version": "1.3.0"}\n'})
+    git(root, "switch", "-q", "-c", "side")
+    side = commit(root, {case: '{"version": "1.3.1"}\n'})
+    git(root, "switch", "-q", "main")
+    commit(root, {case: '{"version": "1.4.0"}\n'})
+    assert git_door.run("config", "--get", f"merge.{generated.DRIVER}.driver", root=root).returncode != 0
+    assert git_door.run("merge", "-q", "--no-ff", "-m", "merge", side, root=root).returncode != 0
+    assert git(root, "diff", "--name-only", "--diff-filter=U") == case
+    git(root, "merge", "--abort")
+    assert generated.install_driver(root) is True
+    assert generated.install_driver(root) is False, "a set driver stays"
+    git(root, "merge", "-q", "--no-ff", "-m", "merge", side)
+    assert git(root, "diff", "--name-only", "--diff-filter=U") == ""
+    assert (root / case).read_text(encoding="utf-8") == '{"version": "1.4.0"}\n'
+    git(root, "config", f"merge.{generated.DRIVER}.driver", "custom")
+    assert generated.install_driver(root) is False
+    assert git(root, "config", "--get", f"merge.{generated.DRIVER}.driver") == "custom"
+    assert generated.install_driver(root, replace=True) is True
+    assert git(root, "config", "--get", f"merge.{generated.DRIVER}.driver") == generated.DRIVER_COMMAND
+
+
 def test_update_ref_moves_and_deletes_a_ref_only_from_the_old_value_named(door, tmp_path: Path) -> None:
     root = project(tmp_path)
     first = commit(root, {"a.txt": "a\n"})

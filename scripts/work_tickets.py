@@ -927,6 +927,7 @@ def sync(root: Path) -> str:
 
 def synced(root: Path) -> str:
     set_commit_identity(root, "sync")
+    set_merge_driver(root)
     remote = remote_repo(root)
     if remote is not None:
         fetched = run_git(root, "fetch", "origin")
@@ -961,6 +962,18 @@ def synced(root: Path) -> str:
     if commit.returncode != 0 or not commit.stdout.strip():
         raise QueueError(f"Merged {main_ref} but cannot determine its commit")
     return commit.stdout.strip()
+
+
+def set_merge_driver(root: Path) -> None:
+    """Set the merge driver of generated files where the checkout lacks it, before sync's merge and
+    so before integrate's, which syncs first: a checkout restored without its git config (a cloud
+    snapshot) merges generated files without stopping on them, as setup's does (scripts/generated.py
+    "The merge"); a driver set on purpose stays."""
+    try:
+        if generated_files.install_driver(root):
+            print(f"Merge driver {generated_files.DRIVER} of {root.as_posix()} set, as it was missing")
+    except generated_files.RegenerateError as error:
+        raise QueueError(f"Cannot set the merge driver {generated_files.DRIVER}: {error}") from None
 
 
 def is_se_checkout(root: Path) -> bool:
