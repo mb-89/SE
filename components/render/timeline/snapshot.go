@@ -102,7 +102,7 @@ func (s *Snapshot) object() Object {
 				"state_reason", nullable(i.StateReason), "created_at", nullable(i.CreatedAt),
 				"closed_at", nullable(i.ClosedAt), "labels", append([]string{}, i.Labels...), "body", i.Body)
 			if i.Aged {
-				issue = append(issue, Member{"person_since", nullable(i.PersonSince)})
+				issue = append(issue, Member{Key: "person_since", Value: nullable(i.PersonSince)})
 			}
 			issues = append(issues, issue)
 		}
@@ -123,16 +123,16 @@ func (s *Snapshot) object() Object {
 		if branch == "" {
 			branch = DefaultIntegrationBranch
 		}
-		repositories = append(repositories, Member{r.Name, object("issues", issues, "releases", releases,
+		repositories = append(repositories, Member{Key: r.Name, Value: object("issues", issues, "releases", releases,
 			"integration_branch", branch, "pull_requests", pulls)})
 	}
 	snapshot := object("read_at", s.ReadAt, "repositories", repositories)
 	if len(s.Unreadable) > 0 {
 		gaps := Object{}
 		for _, g := range s.Unreadable {
-			gaps = append(gaps, Member{g.Name, g.Reason})
+			gaps = append(gaps, Member{Key: g.Name, Value: g.Reason})
 		}
-		snapshot = append(snapshot, Member{"unreadable", gaps})
+		snapshot = append(snapshot, Member{Key: "unreadable", Value: gaps})
 	}
 	return snapshot
 }

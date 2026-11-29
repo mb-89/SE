@@ -99,7 +99,7 @@ func Base(names []string) Object {
 	properties := Object{}
 	order := []any{}
 	for _, c := range Columns {
-		properties = append(properties, Member{c.Key, object("displayName", c.Name)})
+		properties = append(properties, Member{Key: c.Key, Value: object("displayName", c.Name)})
 		order = append(order, c.Key)
 	}
 	definition := object(
@@ -111,7 +111,7 @@ func Base(names []string) Object {
 			"obsHtml", object("pageSize", PageSize, "groupOrder", placeNames()))},
 	)
 	if len(names) > 0 {
-		definition = append(definition, Member{"obsHtml", object("liveSource", LiveSource(names))})
+		definition = append(definition, Member{Key: "obsHtml", Value: object("liveSource", LiveSource(names))})
 	}
 	return definition
 }

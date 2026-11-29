@@ -218,7 +218,7 @@ func TestNothingOutsideTheRenderComponentNamesTheChecker(t *testing.T) {
 				}
 				return nil
 			}
-			if rel == "scripts/story_check.py" { // its own deprecated forward
+			if rel == "scripts/story_check.py" || rel == "components/README.md" { // its own forward, and its component's table
 				return nil
 			}
 			if data, err := os.ReadFile(path); err == nil && suffixes[filepath.Ext(path)] && strings.Contains(string(data), name) {

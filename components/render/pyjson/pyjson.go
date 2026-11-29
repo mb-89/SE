@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // Pair is one key of an Object and its value.
@@ -62,6 +64,9 @@ func (o *Object) SetDefault(key string, value any) any {
 // Decode reads one JSON text: an object as an Object, an array as []any, a number as json.Number,
 // a string, a bool or nil; an error where it is no JSON or holds more than one value.
 func Decode(text string) (any, error) {
+	if !utf8.ValidString(text) {
+		return nil, fmt.Errorf("the text is not UTF-8")
+	}
 	decoder := json.NewDecoder(strings.NewReader(text))
 	decoder.UseNumber()
 	value, err := decode(decoder)
@@ -157,7 +162,7 @@ func write(b *bytes.Buffer, v any, o Options, depth int) {
 	case string:
 		writeString(b, t, o.ASCII)
 	case json.Number:
-		b.WriteString(t.String())
+		b.WriteString(number(t))
 	case int:
 		b.WriteString(strconv.Itoa(t))
 	case int64:
@@ -219,13 +224,31 @@ func write(b *bytes.Buffer, v any, o Options, depth int) {
 		newline(depth)
 		b.WriteByte(']')
 	default:
-		data, _ := json.Marshal(t)
-		b.Write(data)
+		panic(fmt.Sprintf("pyjson: Dumps cannot write a %T", v))
 	}
 }
 
-// Float is a float as Python's repr writes it in JSON: a whole number with ".0", else the shortest
-// text that reads back the same, an exponent written as Python writes it.
+var integerLiteral = regexp.MustCompile(`^-?[0-9]+$`)
+
+// number writes a number read as Python writes it back: an integer as its digits, any other as
+// Python's float repr.
+func number(n json.Number) string {
+	text := string(n)
+	if integerLiteral.MatchString(text) {
+		if strings.TrimLeft(strings.TrimPrefix(text, "-"), "0") == "" {
+			return "0"
+		}
+		return text
+	}
+	f, err := strconv.ParseFloat(text, 64)
+	if err != nil && !math.IsInf(f, 0) {
+		return text
+	}
+	return Float(f)
+}
+
+// Float is Python's repr of a float, as json.dumps writes one: its shortest digits, fixed between
+// 1e-4 and 1e16 with at least one decimal, else with an exponent of at least two digits.
 func Float(f float64) string {
 	switch {
 	case math.IsNaN(f):
@@ -235,20 +258,36 @@ func Float(f float64) string {
 	case math.IsInf(f, -1):
 		return "-Infinity"
 	}
-	if f == math.Trunc(f) && math.Abs(f) < 1e16 {
-		return strconv.FormatFloat(f, 'f', 1, 64)
+	sign := ""
+	if math.Signbit(f) {
+		sign, f = "-", -f
 	}
-	text := strconv.FormatFloat(f, 'g', -1, 64)
-	if mantissa, exponent, ok := strings.Cut(text, "e"); ok {
-		sign := exponent[:1]
-		digits := strings.TrimLeft(exponent[1:], "0")
-		if len(digits) < 2 {
-			digits = fmt.Sprintf("%02s", digits)
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(f, 'e', -1, 64), "e")
+	digits := strings.Replace(mantissa, ".", "", 1)
+	power, _ := strconv.Atoi(exponent)
+	point := power + 1 // the value is 0.<digits> times ten to point
+	if point <= -4 || point > 16 {
+		text := digits[:1]
+		if len(digits) > 1 {
+			text += "." + digits[1:]
 		}
-		return mantissa + "e" + sign + digits
+		sign2 := "+"
+		if power < 0 {
+			sign2, power = "-", -power
+		}
+		return fmt.Sprintf("%s%se%s%02d", sign, text, sign2, power)
 	}
-	return text
+	switch {
+	case point <= 0:
+		return sign + "0." + strings.Repeat("0", -point) + digits
+	case point >= len(digits):
+		return sign + digits + strings.Repeat("0", point-len(digits)) + ".0"
+	}
+	return sign + digits[:point] + "." + digits[point:]
 }
+
+// MarshalJSON writes the object as json.dumps does, its keys in their order.
+func (o Object) MarshalJSON() ([]byte, error) { return []byte(Dumps(o, Options{ASCII: true})), nil }
 
 func writeString(b *bytes.Buffer, s string, ascii bool) {
 	b.WriteByte('"')
