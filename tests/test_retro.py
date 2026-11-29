@@ -1286,6 +1286,10 @@ def test_collect_fills_cells_from_the_older_retro_bullets_and_marks_the_rest_nee
     assert "| `real_use/1` | #11 (pull request #22) |" in text
     with pytest.raises(work_tickets.QueueError, match="cell real_use/1 has no answer: read #11"):
         retro.judged(fill_steps(text), 30)
+    block = {"matrix": judged_matrix(found.matrix())}
+    lines = retro.read_cell_lines(block)
+    assert "- `real_use/1`: The pull request's comments name no friction." in lines
+    assert not any("goes_well/1" in line for line in lines), "a report's answer is drafted already"
 
 
 def test_the_retro_agent_fills_every_needs_reading_cell_and_takes_a_report_s_answer():

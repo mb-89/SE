@@ -2818,7 +2818,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
                     f"[{doc}]({url}), at {sha[:12]}." if doc
                     else (drafted.get("collect") or "None.")),
         "timeline": drafted.get("timeline") or "None.",
-        "matrix": drafted.get("matrix") or "None.",
+        "matrix": "\n".join([str(drafted.get("matrix") or "None."), *read_cell_lines(block)]),
         "answers": drafted.get("answers") or "None.",
         "classes": "\n".join(lines).strip(),
         "decisions": "\n\n".join(part for part in decided if part),
@@ -2826,6 +2826,17 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
     body = templates().render(template, fields)
     return (f"{REPORT_MARKER}\n# Retro #{number}: the report\n\n{body.rstrip()}\n"
             + (f"\n{doc_marker(sha, doc)}\n" if doc else ""))
+
+
+def read_cell_lines(block: dict) -> list[str]:
+    """The answers the judge wrote into the matrix's needs-reading cells, one line each, as the
+    report shows them below the drafted matrix; none where no cell needed reading."""
+    read = [item for item in block.get("matrix") or []
+            if isinstance(item, dict) and item.get("source") == NEEDS_READING]
+    if not read:
+        return []
+    return ["", "The cells read, as the judge answered them:", ""] + [
+        f"- `{item.get('cell')}`: {one_line(str(item.get('answer') or ''))}" for item in read]
 
 
 def finding_reference(kind: str, number: int, finding: str = "<k>") -> str:
