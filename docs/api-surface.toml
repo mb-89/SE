@@ -122,6 +122,8 @@
 ]
 "interfaces.py" = [
     "--root",
+    "check",
+    "write",
 ]
 "overhaul.py" = [
     "--answers",
