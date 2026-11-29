@@ -1427,3 +1427,23 @@ def test_the_worker_learns_from_its_run_before_delivering_and_may_fix_small_thin
         text = normalized(AGENTS / f"{role}.md")
         assert "#wrk-012-fix-small-things-where-you-find-them" in text
         assert "#wrk-013-every-mistake-becomes-a-learning" in text
+
+
+def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words():
+    """#1656's riders: quality before speed, fix before retry, what another issue owns, and
+    unblock others first with the split of scope; nothing names the withdrawn mechanisms."""
+    model = normalized(WORK_MODEL)
+    rules = model.split("## Rules for all roles", 1)[1].split("\n## ", 1)[0]
+    for rule in ("**Quality before speed**", "I'm more interested in quality than in speed",
+                 "**Analyze, fix, then retry**", "we always analyze, fix, and then retry",
+                 "a second identical failure stops the work", "**What another issue owns**",
+                 "**Unblock others first**"):
+        assert rule in rules, rule
+    unblock = normalized(WORK_MODEL.parent / "references" / "scheduling.md").split(
+        "## Unblock others first", 1)[1]
+    assert "the scope of a worker is its own work, not the whole system" in unblock
+    assert "make sure you are not blocking anybody else" in unblock
+    for role in ("worker", "se"):
+        assert "#unblock-others-first" in normalized(AGENTS / f"{role}.md")
+    withdrawn = re.compile(r"Needed by|--part-of|`Part of|First, for #")
+    assert [path.relative_to(ROOT).as_posix() for path in PROSE if withdrawn.search(normalized(path))] == []
