@@ -1761,7 +1761,8 @@ def retro_block(**changes: object) -> dict:
                           test_retro.finding(title="Make the field report a rule of the rule book",
                                              home=retro.RULE_BOOK, controversial=True,
                                              why="it changes a rule")],
-             "went_well": ["The fake door kept the tests fast."]}
+             "went_well": ["The fake door kept the tests fast."],
+             "matrix": [{"cell": test_retro.CELL, "answer": "A slow fixture."}]}
     return {**block, **changes}
 
 

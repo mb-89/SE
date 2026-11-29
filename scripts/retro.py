@@ -48,13 +48,18 @@ template's. Step 1, collect, holds
 
 step 2 the timeline in chapters of up to CHAPTER_HOURS, by when each issue came back (`chapters`),
 and per step (each issue) what went well, what it cost and whether a machine could do it, from its
-record and field report; step 3 the matrix of the standing questions against the chapters, each
-cell the issues whose report answers it there, and the questions for the judge to answer; step 4
+record and field report; step 3 the matrix of the standing questions against the chapters
+(`matrix_cells`, the block's `matrix`): each cell takes the answers of its chapter's field reports,
+from their `### <question>` sections or the older bullets (OLDER_BULLETS), a None among them, and
+is `field-report` where they answer it whole, `needs-reading` where an issue's report leaves it
+open (naming the issue and pull request to read, its answer the judge's) and `no-source` where
+nothing is there to read; then the questions for the judge to answer; step 4
 the home order (HOMES) and the previous retro's classes against the tree (`tree_state`: FIXED, PAST
 or OPEN). It ends in a JSON block under BLOCK_MARKER (JSON is YAML too), which `read_block` parses back for
 `retro.py file` and later collects. The judge fills the block's `findings`, `classes` and
-`went_well`; a class has CLASS_FIELDS, one cause and one fix, its home and the kind of home, the
-first of HOMES that holds.
+`went_well` and each `needs-reading` cell's `answer`, and each finding names the cells it rests
+on (`cells`); `retro.py file` refuses a blank cell (`cell_problems`); a class has CLASS_FIELDS, one
+cause and one fix, its home and the kind of home, the first of HOMES that holds.
 
 The draft names no path or address of a machine: the metrics file as `~/.se/metrics.jsonl` (or
 `$SE_METRICS`), every home folder a field report quotes as `~`, and each other term of the public
@@ -189,7 +194,8 @@ RETRO_OUTCOME = re.compile(
     r"<!-- se:retro-outcome finding=(\d+) kind=(issue|declined|merged) "
     r"value=([A-Za-z0-9._~%-]+) -->")
 FINDING_TEMPLATE = "finding-ref"
-FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "check", "source", "others")
+FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "check", "source", "others",
+                  "cells")
 #: The one `source` a finding may name: the top-level SE session's input, marked in the deck.
 SE_SOURCE = "se"
 # The draft's parts the deck leaves out, as they repeat what it shows once (SE#1826, requirements 8 and
@@ -451,7 +457,7 @@ def pull_of(item: dict) -> Pull:
     base = item.get("base") if isinstance(item.get("base"), dict) else {}
     return Pull(
         number=int(item.get("number") or 0), title=str(item.get("title") or ""),
-        body=str(item.get("body") or ""),
+        body=str(item.get("body") or "").replace("\r\n", "\n"),  # one written on Windows
         head=str(head.get("ref") or item.get("headRefName") or ""),
         head_sha=str(head.get("sha") or item.get("headRefOid") or ""),
         base=str(base.get("ref") or item.get("baseRefName") or ""),
@@ -796,12 +802,45 @@ def questions():
     return work_tickets.standing_questions()
 
 
+#: The bullets of the older Retro section (`**<bullet>:** <answer>`), which the field reports
+#: carried before the standing questions (docs/upgrading.md "Field reports answer the 13 standing
+#: questions"), each with the standing questions it answers.
+OLDER_BULLETS = {"Went well": ("goes_well",), "Cost time": ("goes_badly", "longest"),
+                 "Proposed improvement": ("start_stop", "bad_output_cause")}
+
+
+def older_entries(text: str) -> dict[str, str]:
+    """The older Retro section `text`'s answers (OLDER_BULLETS), by standing question field; an
+    empty bullet answers none."""
+    found: dict[str, str] = {}
+    for bullet, names in OLDER_BULLETS.items():
+        match = re.search(rf"\*\*{re.escape(bullet)}:?\*\*:?(.*?)(?=^\s*[-*] \*\*|\Z)", text,
+                          re.MULTILINE | re.DOTALL)
+        answer = one_line(match[1]) if match else ""
+        if answer.lower() not in EMPTY:
+            found.update({name: answer for name in names if name not in found})
+    return found
+
+
 def retro_entries(report: str) -> dict[str, str]:
     """The field report's answers to the standing questions (its Retro section), by question
-    field; a question left out or answered None is not in it."""
+    field, from its `### <question>` sections, else from the older bullets (`older_entries`); a
+    question left out or answered None is not in it (`none_entries`)."""
     text = section(report, work_tickets.QUESTIONS_SECTION)
-    return {name: one_line(answer)
-            for name, answer in templates().answers(questions(), text).items()}
+    found = {name: one_line(answer)
+             for name, answer in templates().answers(questions(), text).items()}
+    return found or older_entries(text)
+
+
+def none_entries(report: str) -> list[str]:
+    """The standing questions the field report's Retro section answers None, by field: an answer
+    the retro takes as it is, as `retro_entries` takes the others."""
+    text = section(report, work_tickets.QUESTIONS_SECTION)
+    read = templates().parse(questions(), text).fields
+    return [item.name for item in questions().fields
+            if read.get(item.name) is not None
+            and one_line(work_tickets.HTML_COMMENT_PATTERN.sub("", str(read[item.name])))
+            .rstrip(".").casefold() == "none"]
 
 
 def not_delivered(report: str) -> list[str]:
@@ -845,8 +884,10 @@ class Closed:
     suite_seconds: float | None
     landing_pull: int | None
     report_pull: int | None
-    # The field report's answers to the standing questions, by question field (`retro_entries`).
+    # The field report's answers to the standing questions, by question field (`retro_entries`),
+    # and the questions it answers None (`none_entries`).
     retro: dict[str, str] = field(default_factory=dict)
+    none: list[str] = field(default_factory=list)
     not_delivered: list[str] = field(default_factory=list)
     # When it came back: its landing's merge, else its close; the timeline orders by it.
     at: str = ""
@@ -900,10 +941,14 @@ class Collected:
         """The window's timeline (`chapters`)."""
         return chapters(self.issues)
 
+    def matrix(self) -> list[dict]:
+        """The window's matrix (`matrix_cells`)."""
+        return matrix_cells(self.issues, self.chapters())
+
     def data(self) -> dict:
         return {"version": BLOCK_VERSION, "window": asdict(self.window), "sizes": self.sizes,
                 "issues": [asdict(item) for item in self.issues],
-                "chapters": self.chapters(),
+                "chapters": self.chapters(), "matrix": self.matrix(),
                 "rule_checks": [{**asdict(check), "kept": check.kept} for check in self.checks],
                 "metrics": {**self.run_sources, "runs": len(self.runs)},
                 "adhoc": self.adhoc, "scripts": self.scripts,
@@ -926,6 +971,78 @@ def chapters(issues: list[Closed]) -> list[dict]:
     if untimed:
         found.append({"chapter": len(found) + 1, "start": "", "end": "", "issues": untimed})
     return found
+
+
+# Where a cell of the matrix takes its answer (`matrix_cells`): the field reports of its chapter,
+# which answer it; the pull requests, comments and transcripts of the issues whose report does
+# not, which the judge reads; or nothing to read, which collect answers NO_EVIDENCE.
+FIELD_REPORT, NEEDS_READING, NO_SOURCE = "field-report", "needs-reading", "no-source"
+NO_EVIDENCE = "no evidence:"  # an answer that names the source it lacks after it
+NONE_ANSWER = "none"
+
+
+def cell_id(question: str, chapter: int) -> str:
+    """How a finding names a cell of the matrix: `<question field>/<chapter>`."""
+    return f"{question}/{chapter}"
+
+
+def matrix_cells(issues: list[Closed], timeline: list[dict]) -> list[dict]:
+    """The matrix: each standing question against each chapter of `timeline`, one cell each, by
+    question then chapter. A cell holds the answers of the chapter's field reports (`answered`,
+    `#<issue>: <answer>`, or `none` where each answered None) and, where an issue's report leaves
+    it open, what to read (`read`: the issue and its pull request), its `source` NEEDS_READING and
+    its `answer` empty for the judge; a cell its reports answer whole is FIELD_REPORT, its `answer`
+    theirs; a cell with neither is NO_SOURCE, its `answer` NO_EVIDENCE naming what is missing. A
+    duplicate or an issue closed as not planned did no run and is in no cell."""
+    by_number = {item.number: item for item in issues}
+    cells: list[dict] = []
+    for question in questions().fields:
+        for chapter in timeline:
+            ran = [by_number[number] for number in chapter["issues"]
+                   if not by_number[number].duplicate
+                   and by_number[number].state_reason != "not_planned"]
+            answered = [f"#{item.number}: {item.retro[question.name]}" for item in ran
+                        if question.name in item.retro]
+            nones = [item.number for item in ran if question.name in item.none]
+            unanswered = [item for item in ran if question.name not in item.retro
+                          and item.number not in nones]
+            read = [{"issue": item.number, "pull": item.report_pull or item.landing_pull}
+                    for item in unanswered if item.report_pull or item.landing_pull]
+            if read:
+                source, answer = NEEDS_READING, ""
+            elif answered or nones:
+                source, answer = FIELD_REPORT, "; ".join(answered) or NONE_ANSWER
+            else:
+                missing = ", ".join(f"#{item.number}" for item in unanswered)
+                source, answer = NO_SOURCE, (
+                    f"{NO_EVIDENCE} no pull request carries the field report of or lands "
+                    f"{missing}" if missing else f"{NO_EVIDENCE} no work issue of the chapter ran")
+            cells.append({"cell": cell_id(question.name, chapter["chapter"]),
+                          "question": question.name, "chapter": chapter["chapter"],
+                          "source": source, "answered": answered, "none": nones, "read": read,
+                          "answer": answer})
+    return cells
+
+
+def cell_problems(block: dict) -> list[str]:
+    """What keeps the matrix of `block` from being filled: a cell without an answer (an answer,
+    `none` or `no evidence: <source>`), each named by its cell and what to read."""
+    problems: list[str] = []
+    for item in block.get("matrix") or []:
+        if not isinstance(item, dict):
+            problems.append("a cell of `matrix` is not an object")
+            continue
+        answer = review.words(item.get("answer"))
+        name = item.get("cell") or cell_id(str(item.get("question")), item.get("chapter"))
+        if not answer:
+            sources = ", ".join(f"#{entry['issue']} (pull request #{entry['pull']})"
+                                for entry in item.get("read") or [] if isinstance(entry, dict))
+            problems.append(f"cell {name} has no answer: read {sources or 'its sources'}, their "
+                            f"comments and transcripts and write its answer, `{NONE_ANSWER}` or "
+                            f"`{NO_EVIDENCE} <source>`")
+        elif answer.casefold().startswith(NO_EVIDENCE) and not answer[len(NO_EVIDENCE):].strip():
+            problems.append(f"cell {name}: `{NO_EVIDENCE}` names the source it lacks")
+    return problems
 
 
 def read_block(text: str, marker: str = BLOCK_MARKER) -> dict | None:
@@ -1515,6 +1632,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             landing_pull=landing.number if landing else None,
             report_pull=report_pull.number if report_pull else None,
             retro=retro_entries(report) if report else {},
+            none=none_entries(report) if report else [],
             not_delivered=not_delivered(report) if report else [],
             at=(landing.merged_at if landing is not None and landing.merged_at
                 else issue.closed_at)))
@@ -2038,19 +2156,46 @@ def timeline_lines(found: Collected) -> list[str]:
     return lines
 
 
+def cell_text(item: dict) -> str:
+    """A cell of the matrix as step 3's table shows it: where its answer comes from and the
+    issues behind it."""
+    answered = [entry.split(":", 1)[0] for entry in item["answered"]]
+    answered += [f"#{number} none" for number in item["none"]]
+    if item["source"] == NEEDS_READING:
+        return ", ".join([*answered, "read " + ", ".join(
+            f"#{entry['issue']}" for entry in item["read"])])
+    if item["source"] == NO_SOURCE:
+        return NO_SOURCE
+    return ", ".join(answered)
+
+
 def matrix_lines(found: Collected) -> list[str]:
     """Step 3's matrix: each standing question against each chapter, a cell naming the work
-    issues whose field report answers it there; the judge fills the rest."""
+    issues whose field report answers it there and those the judge reads (`matrix_cells`), then
+    the cells to read, each with its sources."""
     chapters = found.chapters()
     if not chapters:
         return ["No chapter: no work issue came back in the window."]
-    by_number = {item.number: item for item in found.issues}
+    cells = {(item["question"], item["chapter"]): item for item in found.matrix()}
     lines = ["| question | " + " | ".join(chapter_label(chapter) for chapter in chapters) + " |",
              "|---|" + "---|" * len(chapters)]
     for question in questions().fields:
-        cells = [", ".join(f"#{number}" for number in chapter["issues"]
-                           if question.name in by_number[number].retro) for chapter in chapters]
-        lines.append(f"| {cell(question.heading)} | " + " | ".join(cells) + " |")
+        lines.append(f"| {cell(question.heading)} | " + " | ".join(
+            cell(cell_text(cells[question.name, chapter["chapter"]])) for chapter in chapters)
+            + " |")
+    reading = [item for item in cells.values() if item["source"] == NEEDS_READING]
+    counts = {source: sum(item["source"] == source for item in cells.values())
+              for source in (FIELD_REPORT, NEEDS_READING, NO_SOURCE)}
+    lines += ["", f"Cells: {counts[FIELD_REPORT]} {FIELD_REPORT}, {counts[NEEDS_READING]} "
+              f"{NEEDS_READING}, {counts[NO_SOURCE]} {NO_SOURCE}. The judge writes each "
+              f"{NEEDS_READING} cell's `answer` in the block's `matrix` from the pull requests, "
+              "their comments and the window's transcripts; a field report's answer is taken as "
+              "it stands."]
+    if reading:
+        lines += ["", "| cell | read |", "|---|---|"]
+        lines += [f"| `{item['cell']}` | " + ", ".join(
+            f"#{entry['issue']} (pull request #{entry['pull']})" for entry in item["read"]) + " |"
+            for item in reading]
     return lines
 
 
@@ -2199,9 +2344,13 @@ def draft(found: Collected) -> str:
               "changes), `controversial` (true where it changes a rule, trades one metric for "
               "another, the judge is unsure, or it recurred after an earlier fix) with its `why`, "
               f"and optionally `check` (a rule check: {', '.join(RULE_CHECKS)}) and `source` "
-              f"(\"{SE_SOURCE}\" where it comes from the top-level SE session's input), and for the "
+              f"(\"{SE_SOURCE}\" where it comes from the top-level SE session's input), `cells` "
+              "(the matrix cells it rests on, `<question>/<chapter>`), and for the "
               "deck `others` (how two or more outside tools or conventions solve the same problem, "
-              "its decision note's What others do); a class has "
+              "its decision note's What others do); every cell of `matrix` holds an `answer`: "
+              f"collect fills the {FIELD_REPORT} and {NO_SOURCE} cells, the judge each "
+              f"{NEEDS_READING} cell from what its `read` names (an answer, `{NONE_ANSWER}` or "
+              f"`{NO_EVIDENCE} <source>`); a class has "
               f"`name`, `cause`, `fix`, `home` and `home_kind` (one of: {', '.join(HOMES)}), and "
               f"optionally {', '.join(f'`{key}`' for key in CLASS_KEYS)}; `went_well` lists what "
               "went well. Step 5 leaves the person's decisions open for the deck; the report and "
@@ -2342,6 +2491,7 @@ def judgment_problems(block: dict) -> list[str]:
                 problems.append(f'class "{name}": home_kind is the first of the home order that '
                                 f"holds: {', '.join(HOMES)}")
         classes[name] = review.words(given.get("fix"))
+    cells = {item.get("cell") for item in block.get("matrix") or [] if isinstance(item, dict)}
     recurred = {item.get("check") for item in ((block.get("previous") or {}).get("findings") or [])
                 if isinstance(item, dict) and item.get("recurred")}
     for index, given in enumerate(lists["findings"], 1):
@@ -2363,6 +2513,13 @@ def judgment_problems(block: dict) -> list[str]:
             problems.append(f"{name}: controversial is true or false")
         if given.get("source") not in (None, SE_SOURCE):
             problems.append(f'{name}: source is "{SE_SOURCE}" (SE\'s input) or left out')
+        named = given.get("cells")
+        if not isinstance(named, list) or not named:
+            problems.append(f"{name} names no cells: `cells` lists the matrix cells it rests on "
+                            "(`<question>/<chapter>`)")
+        else:
+            problems += [f"{name} names the cell {entry}, which `matrix` does not hold"
+                         for entry in named if entry not in cells][:1]
         check = review.words(given.get("check"))
         if check and check not in RULE_CHECKS:
             problems.append(f'{name} names the check "{check}", which is no rule check '
@@ -2377,7 +2534,7 @@ def judgment_problems(block: dict) -> list[str]:
             problems.append(f"{name} is controversial without a why")
     if not [entry for entry in lists["went_well"] if review.words(entry)]:
         problems.append("`went_well` is empty: record what went well")
-    return problems
+    return problems + cell_problems(block)
 
 
 def is_object(value: object) -> bool:

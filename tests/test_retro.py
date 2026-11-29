@@ -1251,6 +1251,61 @@ LOST_REPORTS = {"name": "Lost reports", "cause": "a landing need not name a fiel
                 "home": "scripts/work_tickets.py", "home_kind": "refusal"}
 
 
+OLDER_RETRO = ("- **Went well:** the fake door kept it fast.\n"
+               "- **Cost time:** a slow fixture.\n"
+               "- **Proposed improvement:** None.")
+
+
+def test_collect_fills_cells_from_the_older_retro_bullets_and_marks_the_rest_needs_reading(
+        checkout):
+    """retro #1810 finding 18: 244 of 250 field reports answer in the older bullets, which
+    collect did not read, so the matrix stayed blank. Collect takes them, and marks each cell no
+    report answers as one to read, with the pull request to read."""
+    given = answers(checkout)
+    given["pulls.json"][1]["body"] = report(OLDER_RETRO, "None").replace(issue_url(0),
+                                                                         issue_url(11))
+    found = collected(checkout, given)
+    item = next(entry for entry in found.issues if entry.number == 11)
+    assert item.retro == {"goes_well": "the fake door kept it fast.",
+                          "goes_badly": "a slow fixture.", "longest": "a slow fixture."}
+    cells = {entry["cell"]: entry for entry in found.matrix()}
+    assert len(cells) == len(retro.questions().fields) * len(found.chapters())
+    assert cells["goes_well/1"]["source"] == retro.FIELD_REPORT
+    assert cells["goes_well/1"]["answer"] == "#11: the fake door kept it fast."
+    assert cells["real_use/1"] == {
+        "cell": "real_use/1", "question": "real_use", "chapter": 1,
+        "source": retro.NEEDS_READING, "answered": [], "none": [],
+        "read": [{"issue": 11, "pull": 22}], "answer": ""}
+    assert cells["start_stop/1"]["source"] == retro.NEEDS_READING, "an empty bullet answers none"
+    assert cells["real_use/2"] == {**cells["real_use/2"], "source": retro.FIELD_REPORT,
+                                   "none": [12], "answer": "none"}
+    assert cells["real_use/3"]["source"] == retro.NO_SOURCE
+    assert cells["real_use/3"]["answer"].startswith("no evidence: ")
+    text = retro.draft(found)
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in text
+    assert "| `real_use/1` | #11 (pull request #22) |" in text
+    with pytest.raises(work_tickets.QueueError, match="cell real_use/1 has no answer: read #11"):
+        retro.judged(fill_steps(text), 30)
+
+
+def test_the_retro_agent_fills_every_needs_reading_cell_and_takes_a_report_s_answer():
+    agent = (Path(__file__).resolve().parents[1] / "src" / "agents" / "retro.md").read_text(
+        encoding="utf-8")
+    assert "Fill every cell of the matrix before you judge." in agent
+    assert "take it as it stands and do not redo\n   the analysis" in agent
+    assert all(name in agent for name in (retro.FIELD_REPORT, retro.NEEDS_READING, "`cells`"))
+
+
+def test_a_field_report_written_on_windows_answers_as_one_written_anywhere(checkout):
+    """Field reports delivered from Windows end their lines in CRLF, which hid their Retro
+    section from collect."""
+    given = answers(checkout)
+    body = report(OLDER_RETRO, "None").replace(issue_url(0), issue_url(11))
+    given["pulls.json"][1]["body"] = body.replace("\n", "\r\n")
+    item = next(entry for entry in collected(checkout, given).issues if entry.number == 11)
+    assert item.retro["goes_well"] == "the fake door kept it fast."
+
+
 def test_collect_lists_the_windows_answers_to_the_tooling_questions_so_a_gap_named_twice_shows(checkout):
     """The owner, 26 Nov: every field report says what took the longest and what tool it wished was
     present; the retro's collect lists the window's answers by question, so a gap two reports name
@@ -1263,21 +1318,32 @@ def test_collect_lists_the_windows_answers_to_the_tooling_questions_so_a_gap_nam
     assert lines[at + 2:at + 4] == [f"- #11: {WISHED}", f"- #12: {WISHED}"]
 
 
+# The cell the judged findings rest on: what went badly in the window's first chapter.
+CELL = "goes_badly/1"
+
+
+def judged_matrix(cells: list[dict]) -> list[dict]:
+    """`cells` as the judge leaves them: each needs-reading cell answered from what it reads."""
+    return [{**item, "answer": item["answer"] or "The pull request's comments name no friction."}
+            for item in cells]
+
+
 def judged_draft(checkout: Path, **changes: object) -> str:
     """The collect's draft of retro #30 with its block judged: two findings of one class, the
     second controversial; `changes` replace the judgment's lists."""
     data = collected(checkout).data()
+    data["matrix"] = judged_matrix(data["matrix"])
     data.update({
         "classes": [LOST_REPORTS],
         "findings": [
             {"title": "Refuse a landing whose work issue has no field report",
              "body": "#14 closed without one.", "class": "Lost reports",
              "home": "scripts/work_tickets.py", "controversial": False, "check": "field-report",
-             "others": "Gerrit and GitHub both gate a merge on its checks."},
+             "others": "Gerrit and GitHub both gate a merge on its checks.", "cells": [CELL]},
             {"title": "Make the field report a rule of the rule book",
              "body": "A rule, not a habit.", "class": "Lost reports",
              "home": retro.RULE_BOOK, "controversial": True, "why": "it changes a rule",
-             "others": "Gerrit and GitHub both gate a merge on its checks."}],
+             "others": "Gerrit and GitHub both gate a merge on its checks.", "cells": [CELL]}],
         "went_well": ["The fake door kept the tests fast."]})
     data.update(changes)
     text = fill_steps(retro.draft(collected(checkout)))
@@ -1288,7 +1354,7 @@ def judged_draft(checkout: Path, **changes: object) -> str:
 def finding(**changes: object) -> dict:
     return {"title": "Refuse a landing whose work issue has no field report", "body": "#14.",
             "class": "Lost reports", "home": "scripts/work_tickets.py", "controversial": False,
-            **changes}
+            "cells": [CELL], **changes}
 
 
 @pytest.mark.parametrize(("changes", "refusal"), [
@@ -1312,6 +1378,14 @@ def finding(**changes: object) -> dict:
     ({"findings": [finding(check="speed")]}, 'names the check "speed", which is no rule check'),
     ({"findings": [finding(issue=40)]}, "has the unknown field issue"),
     ({"went_well": []}, "`went_well` is empty: record what went well"),
+    ({"findings": [finding(cells=[])]}, 'names no cells: `cells` lists the matrix cells it rests on'),
+    ({"findings": [finding(cells=["goes_well/9"])]},
+     "names the cell goes_well/9, which `matrix` does not hold"),
+    ({"matrix": [{"cell": CELL, "answer": " ", "read": [{"issue": 14, "pull": 26}]}]},
+     "cell goes_badly/1 has no answer: read #14 (pull request #26), their comments and "
+     "transcripts"),
+    ({"matrix": [{"cell": CELL, "answer": "no evidence: "}]},
+     "cell goes_badly/1: `no evidence:` names the source it lacks"),
 ])
 def test_file_refuses_an_incomplete_judgment_and_writes_nothing(checkout, tmp_path, monkeypatch,
                                                                 changes, refusal):
@@ -2035,6 +2109,7 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given = answers(checkout)
     block = {"version": 1, "sizes": {"closed": 7}, "window": {"retro": 5},
              "classes": [{**LOST_REPORTS, "name": "C"}], "went_well": ["Something went well."],
+             "matrix": [{"cell": CELL, "answer": "A slow fixture."}],
              "findings": [
                  finding(**{"class": "C", "title": "Name the fake door in every test"}),
                  finding(**{"class": "C", "check": "check",
@@ -2495,12 +2570,13 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
             "| 3 | 2026-11-04T12:00:00Z | 2026-11-04T12:00:00Z | #14 |") in text
     assert ("| #11 feat/a | 1 | the fake door | landed; 1 refused, 1 escalated, suite 35.4 s |  |"
             in text)
-    # The matrix names the issue whose field report answers a question in its chapter.
+    # The matrix names the issue whose field report answers a question in its chapter, one that
+    # answers None, and a chapter with nothing to read (#14 closed without a pull request).
     assert ("| question | 1 (2026-11-02 10:00) | 2 (2026-11-03 10:00) | 3 (2026-11-04 12:00) |"
             in text)
-    assert "| What goes well, and what makes it go well? | #11 |  |  |" in text
-    assert ("| Which rule, prompt or tool made each bad output, and what change stops it? |  | "
-            "#12 |  |") in text
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in text
+    assert ("| Which rule, prompt or tool made each bad output, and what change stops it? | "
+            "#11 none | #12 | no-source |") in text
     assert all(f"| {retro.cell(question.heading)} |" in text for question in retro.questions().fields)
     assert "Home order, strongest first: check, refusal, gate, prefill, checklist line, command, " \
            "setting, sentence." in text
@@ -2517,7 +2593,7 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
     at = [comment.index(f"\n## {heading}\n") for heading in headings]
     assert at == sorted(at)
     assert "## 1. Collect\n\nThe facts" in comment
-    assert "| What goes well, and what makes it go well? | #11 |  |  |" in comment
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in comment
     assert ("Home: refusal (home 2 of 8), `scripts/work_tickets.py`; tree: open" in comment)
     assert "Open classes: Lost reports." in comment
     assert [finding.fix for finding in templates.check(template, templates.parse(
