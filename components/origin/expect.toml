@@ -1,0 +1,13 @@
+# What origin claims (the Expectations section of kern's docs/tests.md): the names it writes that
+# other components read. SE's wiring check (cmd/se/shared_test.go) meets every expectation pooled
+# under them against kern's git door on its fake, given "origin is owner/repo with a branch main": a
+# checkout whose origin is https://example.com/owner/repo.git and holds main, committed at
+# 2026-11-22T09:00:00Z.
+
+[[claim]]
+name = "origin.branches"
+port = "branches"
+
+[[claim]]
+name = "origin.tracker"
+port = "tracker"
