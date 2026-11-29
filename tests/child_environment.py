@@ -11,14 +11,15 @@ whose environment lacks the git door's variable, naming this helper.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 
-def environment(*, home: Path | str | None = None, path: Iterable[Path | str] | None = None,
-                unset: Iterable[str] = (), **variables: Path | str) -> dict[str, str]:
+def environment(changes: Mapping[str, Path | str] | None = None, *, home: Path | str | None = None,
+                path: Iterable[Path | str] | None = None, unset: Iterable[str] = (),
+                **variables: Path | str) -> dict[str, str]:
     """The test's environment for a child: `unset` removed, `home` as HOME (and USERPROFILE), `path`
-    as the whole PATH, in order, and each of `variables` set, as text."""
+    as the whole PATH, in order, and each of `changes` and then `variables` set, as text."""
     env = dict(os.environ)
     for name in unset:
         env.pop(name, None)
@@ -26,5 +27,5 @@ def environment(*, home: Path | str | None = None, path: Iterable[Path | str] | 
         env["HOME"] = env["USERPROFILE"] = str(home)
     if path is not None:
         env["PATH"] = os.pathsep.join(str(entry) for entry in path)
-    env.update({name: str(value) for name, value in variables.items()})
+    env.update({name: str(value) for name, value in {**(changes or {}), **variables}.items()})
     return env

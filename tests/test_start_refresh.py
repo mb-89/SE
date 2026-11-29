@@ -2,74 +2,34 @@
 moves to the latest release in the same start, and the core starts from the moved tree's pins; a
 remote that cannot be read starts the session with the SE it has, in one line.
 
-The real bootstrap.sh, its git the door's fake behind a state file (`shared_fake_git`); the se
-binary is a fake that logs its calls, moves SE as the Go refresh does and greets with the version
-of the SE it is given, as the Go greeting does (components/start, tested there).
+scripts/se_bootstrap.py in-process on git's fake in memory (`fake_git_door`): the se binary is the
+process door's fake, which logs its calls, moves SE as the Go refresh does and greets with the
+version of the SE it is given, as the Go greeting does (components/start, tested there); the start
+the refresh runs again from the moved tree is the shell door's fake, which runs it in-process.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
-import os
 import shutil
-import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
+
 import fake_git
+import fake_processes as fake_programs
 import git_door
-from shell_paths import BASH, WINDOWS, sh
+import se_bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
-pytestmark = pytest.mark.skipif(BASH is None or shutil.which("uv") is None,
-                                reason="bootstrap.sh runs in bash and runs SE's scripts through uv")
-# What an installed SE's start reads: its scripts, its manifest, lock and release pins (kern's
-# among them, components/go.mod), its layout.
-TREE = ("scripts", "se.toml", "se.lock", ".claude-plugin", "agents", "skills", "components/release.toml",
-        "components/go.mod", ".gitignore")
-# The greeting of the fake se binary below: SE's version from the se.toml of `--se`, and the
-# notes for the session.
-GREET = """import json, sys, tomllib
-from pathlib import Path
-args = sys.argv[2:]
-se = Path(args[args.index("--se") + 1])
-notes = [args[i + 1] for i, word in enumerate(args) if word == "--note"]
-first = "SE " + tomllib.loads((se / "se.toml").read_text(encoding="utf-8"))["project"]["version"] + " started"
-context = "\\n".join([first, "", "For the session, not part of the report:", *notes, ""])
-print(json.dumps({"systemMessage": first, "hookSpecificOutput": {"additionalContext": context}}))
-"""
-
-# The se binary: it logs its calls; its `start-refresh` moves the installed SE (`--se`) to v5.0.1
-# as the Go refresh does (components/start, tested there), through the git door, and fails open
-# where origin cannot be read; its `start-status --hook` greets with the version of the SE it is
-# given (`--se`), the notes handed to the session.
-FAKE_SE = """#!/bin/sh
-if [ "$1" = start-status ]; then exec "@PYTHON@" - "$@" <<'GREET'
-@GREET@GREET
-fi
-if [ "$1" = start-refresh ]; then
-  cd "$3" || exit 1
-  if ! "@PYTHON@" scripts/git_door.py fetch --quiet origin refs/tags/v5.0.1:refs/tags/v5.0.1 >/dev/null 2>&1; then
-    echo "SE: no refresh at start, this session starts with SE 5.0.0: cannot reach $("@PYTHON@" scripts/git_door.py remote get-url origin)"
-    exit 1
-  fi
-  "@PYTHON@" scripts/git_door.py -c advice.detachedHead=false checkout --quiet --detach v5.0.1 || exit 1
-  echo "SE: 5.0.0 -> 5.0.1, refreshed at this start ($(pwd))"
-  exit 0
-fi
-input=""
-[ "$1" = hook ] && input=" <<$(cat)"
-name="${0##*/}"
-echo "${name%.exe} $*$input" >> "$HOME/calls"
-exit 0
-""".replace("@PYTHON@", sh(Path(sys.executable))).replace("@GREET@", GREET)
+EXE = ".exe" if sys.platform == "win32" else ""
+# What an installed SE's start reads: its manifest, lock and release pins (kern's among them,
+# components/go.mod) and its plugin manifest.
+TREE = ("se.toml", "se.lock", ".claude-plugin", "components/release.toml", "components/go.mod", ".gitignore")
 START = '{"session_id":"s1","hook_event_name":"SessionStart"}'
-# The refresh is bootstrap.sh's: it runs the se binary's start-refresh and, where SE moved, runs
-# itself again from the moved tree, whose pins the core starts from. That re-run is shell, so
-# these run the hook as a process; the binary's own refresh is tested in Go
-# (components/start/refresh_test.go).
-REFRESH = pytest.mark.spawns("shell: scripts/bootstrap.sh runs the se binary's start-refresh and "
-                             "re-runs itself from the moved tree, run only as a process")
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -98,8 +58,39 @@ def release(origin: Path, version: str, binary: str) -> None:
     git(origin, "tag", f"v{version}")
 
 
+def se_binary(home: Path, calls: list[str]):
+    """The se binary: it logs its calls; its `start-refresh` moves the installed SE (`--se`) to v5.0.1
+    as the Go refresh does, through the git door, and fails open where origin cannot be read; its
+    `start-status --hook` greets with the version of the SE it is given, the notes handed to the
+    session."""
+    def answer(invocation: fake_programs.Invocation):
+        words = invocation.words
+        args = words[1:]
+        if args[0] in ("start-status", "start-refresh"):
+            se = Path(args[args.index("--se") + 1])
+        if args[0] == "start-status":
+            notes = [args[i + 1] for i, word in enumerate(args) if word == "--note"]
+            version = tomllib.loads((se / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
+            first = f"SE {version} started"
+            context = "\n".join([first, "", "For the session, not part of the report:", *notes, ""])
+            return json.dumps({"systemMessage": first, "hookSpecificOutput": {"additionalContext": context}}) + "\n"
+        if args[0] == "start-refresh":
+            if git_door.run("fetch", "--quiet", "origin", "refs/tags/v5.0.1:refs/tags/v5.0.1", root=se).returncode:
+                url = git_door.run("remote", "get-url", "origin", root=se).stdout.strip()
+                return fake_programs.Answer(1, f"SE: no refresh at start, this session starts with SE 5.0.0: "
+                                               f"cannot reach {url}\n")
+            if git_door.run("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", "v5.0.1",
+                            root=se).returncode:
+                return 1
+            return f"SE: 5.0.0 -> 5.0.1, refreshed at this start ({se.as_posix()})\n"
+        name = Path(words[0]).name.removesuffix(".exe")
+        calls.append(f"{name} {' '.join(args)}".split(" --root ")[0])
+        return 0
+    return answer
+
+
 @pytest.fixture
-def behind(tmp_path, shared_fake_git):
+def behind(tmp_path, fake_git_door, fake_processes, fake_shell, monkeypatch):
     """SE's origin at 5.0.1 (binary se 0.2.0) and a plugin install cloned from it at 5.0.0 (se 0.1.0),
     as a cloud environment's cached setup script left it: one release behind."""
     origin = fake_git.init(tmp_path / "origin", "-b", "main")
@@ -111,7 +102,7 @@ def behind(tmp_path, shared_fake_git):
         else:
             shutil.copy2(source, target)
     release(origin, "5.0.0", "0.1.0")
-    home = tmp_path / "home"
+    home = Path.home()
     plugin = fake_git.clone(origin.as_uri(), home / ".claude" / "skills" / "se", "--depth", "1")
     release(origin, "5.0.1", "0.2.0")
     kern_at_its_lock(plugin)
@@ -119,34 +110,44 @@ def behind(tmp_path, shared_fake_git):
     project.mkdir()
     (project / ".git").mkdir()  # a checkout: the start's core step runs only inside one
     (project / "se.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8", newline="\n")
+    calls: list[str] = []
     for binary in ("0.1.0", "0.2.0"):
-        fake = home / ".se" / "bin" / f"se-{binary}{'.exe' if WINDOWS else ''}"
+        fake = home / ".se" / "bin" / f"se-{binary}{EXE}"
         fake.parent.mkdir(parents=True, exist_ok=True)
-        fake.write_text(FAKE_SE, encoding="utf-8", newline="\n")
+        fake.write_text("the se binary\n", encoding="utf-8")
         fake.chmod(0o755)
-    return home, plugin, project, tmp_path
+    fake_processes.on(lambda invocation: Path(invocation.words[0]).parent == home / ".se" / "bin",
+                      se_binary(home, calls))
+    for script in ("work_tickets.py", "se_templates.py"):  # their steps are tested in tests/test_bootstrap.py
+        fake_processes.on(script, lambda _invocation: 0)
+    fake_shell.on("bash", lambda invocation: fake_programs.run_main(
+        lambda _: se_bootstrap.main(["--hook", "--se", str(Path(invocation.words[1]).parents[1])]), invocation))
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+    for name in ("SE_START_REFRESHED", "CLAUDE_ENV_FILE", "SE_HOOK_CORE", "SE_HOOK_HOST"):
+        monkeypatch.delenv(name, raising=False)
+    return home, plugin, project, calls
 
 
 def kern_at_its_lock(se: Path) -> None:
     """The installed SE's kern clone at the commit its se.lock locks, as a placed one stands, so
-    the start places nothing (bootstrap.sh kern_place reads its HEAD file)."""
-    import tomllib
+    the start places nothing (se_bootstrap.py kern_place reads its HEAD file)."""
     ref = tomllib.loads((se / "se.lock").read_text(encoding="utf-8"))["components"]["kern"]["ref"]
     head = se / ".se" / "modules" / "kern" / ".git" / "HEAD"
     head.parent.mkdir(parents=True)
     head.write_text(f"{ref}\n", encoding="utf-8", newline="\n")
 
 
-def start(home: Path, plugin: Path, project: Path, base: Path) -> dict:
-    """The plugin's SessionStart hook, as Claude Code runs it: its greeting's JSON."""
-    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "CLAUDE_PROJECT_DIR": sh(project),
-           "SE_START_CACHE": str(base / "start-check.json"), "SE_METRICS": str(base / "metrics.jsonl")}
-    env.pop("SE_START_REFRESHED", None)
-    env.pop("CLAUDE_ENV_FILE", None)
-    result = subprocess.run([BASH, sh(plugin / "scripts" / "bootstrap.sh"), "--hook"], env=env, input=START,
-                            capture_output=True, text=True, timeout=120)
-    assert result.returncode == 0, result.stdout + result.stderr
-    return json.loads(result.stdout)
+def start(plugin: Path) -> dict:
+    """The plugin's SessionStart hook, as bootstrap.sh hands it over: its greeting's JSON."""
+    out, saved = io.StringIO(), sys.stdin
+    sys.stdin = io.StringIO(START)
+    try:
+        with contextlib.redirect_stdout(out):
+            code = se_bootstrap.main(["--hook", "--se", str(plugin)])
+    finally:
+        sys.stdin = saved
+    assert code == 0, out.getvalue()
+    return json.loads(out.getvalue())
 
 
 def report(data: dict) -> list[str]:
@@ -154,47 +155,36 @@ def report(data: dict) -> list[str]:
     return data["systemMessage"].splitlines()
 
 
-def calls(home: Path) -> list[str]:
-    """The core's start and the session's start handed to it, by binary (the greeting also asks
-    its status)."""
-    log = home / "calls"
-    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
-    return [line.split(" --root ")[0] for line in lines if " status " not in line]
-
-
-@REFRESH
 def test_a_plugin_one_release_behind_moves_at_start_and_starts_the_core_from_the_new_pins(behind):
     """A fresh clone has no core.hooksPath (git never copies it): the plugin's start has the binary
     of its moved pins set it to the moved SE's hooks, as setup.sh would, so the first commit runs
     the public check. What start-hooks sets, and that a set one stays, is the Go port's
     (components/start/hooks_test.go)."""
-    home, plugin, project, base = behind
+    home, plugin, project, calls = behind
     fake_git.init(project, "-b", "main")
-    data = start(home, plugin, project, base)
+    data = start(plugin)
     greeting = report(data)
     assert tag_at_head(plugin) == "v5.0.1"
     assert greeting[0] == "SE 5.0.1 started"
     assert (f"\nSE: 5.0.0 -> 5.0.1, refreshed at this start ({plugin.resolve().as_posix()})\n"
             in data["hookSpecificOutput"]["additionalContext"])
-    hooks = f"start-hooks --se {plugin.resolve().as_posix()}"
-    assert calls(home) == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
+    hooks = f"start-hooks --se {plugin.resolve()}"
+    assert calls == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
     named = (project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
     assert Path(named).name.startswith("se-0.2.0")
     # The next start has nothing to move and says nothing of it.
-    (home / "calls").unlink()
-    again = report(start(home, plugin, project, base))
+    calls.clear()
+    again = report(start(plugin))
     assert again[0] == "SE 5.0.1 started"
-    assert calls(home) == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
+    assert calls == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
 
 
-@REFRESH
-def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(behind):
-    home, plugin, project, base = behind
-    git(plugin, "remote", "set-url", "origin", (base / "gone").as_uri())
-    data = start(home, plugin, project, base)
+def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(behind, tmp_path):
+    home, plugin, project, calls = behind
+    git(plugin, "remote", "set-url", "origin", (tmp_path / "gone").as_uri())
+    data = start(plugin)
     assert tag_at_head(plugin) == "v5.0.0"
     assert report(data)[0] == "SE 5.0.0 started"
     assert "\nSE: no refresh at start, this session starts with SE 5.0.0: cannot reach " in (
         data["hookSpecificOutput"]["additionalContext"])
-    assert calls(home) == ["se-0.1.0 start", "se-0.1.0 hook SessionStart",
-                           f"se-0.1.0 start-hooks --se {plugin.resolve().as_posix()}"]
+    assert calls == ["se-0.1.0 start", "se-0.1.0 hook SessionStart", f"se-0.1.0 start-hooks --se {plugin.resolve()}"]
