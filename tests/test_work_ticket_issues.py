@@ -2603,6 +2603,34 @@ def test_start_creates_a_worktree_from_the_newest_main_and_marks_the_issue(
             "--repo", "git.example/owner/repo"] in fake.calls
 
 
+def test_a_start_from_a_scratch_clone_puts_the_worktree_under_the_main_checkout_s_root(
+        main_checkout, local_config, monkeypatch, capsys):
+    """integrate run from a scratch clone starts its workers beside the project's main checkout,
+    which ~/.se/local.toml [paths] names, not beside the clone (SE#1869)."""
+    start_fakes(monkeypatch)
+    scratch = main_checkout.parent / "scratch" / "clone"
+    fake_git.clone(main_checkout.parent / "origin.git", scratch)
+    local_config.parent.mkdir(parents=True)
+    local_config.write_text(f'[paths]\nrepo = "{main_checkout.as_posix()}"\n', encoding="utf-8")
+
+    assert run(scratch, "start", "5") == 0
+    worktree = main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"
+    assert f"worktree={worktree}" in capsys.readouterr().out
+    assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
+    assert not (scratch.parent / "clone.worktrees").exists()
+
+
+def test_a_start_from_a_linked_worktree_puts_the_worktree_under_its_primary_s_root(
+        main_checkout, monkeypatch, capsys):
+    start_fakes(monkeypatch)
+    linked = main_checkout.parent / "elsewhere" / "linked"
+    git_ok("-C", str(main_checkout), "worktree", "add", "-q", "--detach", str(linked))
+
+    assert run(linked, "start", "5") == 0
+    worktree = main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"
+    assert f"worktree={worktree}" in capsys.readouterr().out
+
+
 def test_start_makes_the_branch_of_a_short_name_with_that_exact_name(
         main_checkout, monkeypatch, capsys):
     start_fakes(monkeypatch, ready=lambda root, repo, allow_existing_branch=False, allow_shared=False: [

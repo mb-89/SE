@@ -241,7 +241,25 @@ def worktree_root(value: str) -> Path:
 
 
 def default_worktree_root(root: Path) -> Path:
-    return root.parent / f"{root.name}.worktrees"
+    """`<main checkout>.worktrees` beside the project's main checkout (main_checkout), wherever the
+    command runs: a scratch clone or a linked worktree starts its workers' worktrees there too."""
+    main = main_checkout(root)
+    return main.parent / f"{main.name}.worktrees"
+
+
+def main_checkout(root: Path) -> Path:
+    """The project's main checkout on this machine: the one ~/.se/local.toml `[paths]` names for
+    the repository (by its name, as se_modules.py places components), else the primary checkout of
+    `root`'s worktrees, else `root`."""
+    paths = local_config().get("paths")
+    named = paths.get(repository_name(root)) if isinstance(paths, dict) else None
+    if isinstance(named, str) and named:
+        path = (local_config_path().parent / Path(named).expanduser()).resolve()
+        if (path / ".git").exists():
+            return path
+    listing = run_git(root, "worktree", "list", "--porcelain")
+    primary = primary_checkout_path(listing.stdout) if listing.returncode == 0 else None
+    return primary or root
 
 
 def inside_root(root: Path, path: Path) -> None:
@@ -12232,8 +12250,9 @@ INCLUDE_LATE = arg(
 REPO = arg("--repo", help="[HOST/]OWNER/REPO; default: argument, [trackers], then origin")
 WORKTREE_ROOT = arg(
     "--worktree-root",
-    help="directory for new worktrees; default: sibling <checkout>.worktrees or "
-         "[worktree_roots] in ~/.se/local.toml")
+    help="directory for new worktrees; default: [worktree_roots] in ~/.se/local.toml, else "
+         "<main checkout>.worktrees beside the project's main checkout ([paths] in "
+         "~/.se/local.toml, else the primary checkout), also from a scratch clone")
 SESSION_HELP = "integrator session; default: integrator_session in ~/.se/local.toml"
 JSON_OUTPUT = arg("--json", action="store_true", help="emit JSON")
 INTEGRATION_TARGET = arg("--integration-target", help="Git ref containing worker commits")
