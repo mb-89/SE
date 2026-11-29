@@ -3626,6 +3626,39 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
     assert (main_checkout / "worker.txt").read_text(encoding="utf-8") == "worker\n"
 
 
+def test_an_abandoned_landing_that_moved_a_pin_brings_the_components_back_to_main_s(
+        main_checkout, monkeypatch, capsys):
+    """#2121's refused landing left kern at the merged tree's v4 while main was on v3: the abandon
+    path runs the suite's setup again on main, so the components are back at main's pins (SE#2116)."""
+    git_ok("-C", str(main_checkout), "pull", "-q", "origin", "main")
+    (main_checkout / "se.toml").write_text(
+        IDENTITY + '\n[tests]\ncommand = ["true"]\nsetup = ["place-components"]\n', encoding="utf-8")
+    (main_checkout / "se.lock").write_text('[components.kern]\nversion = "3.1.0"\n', encoding="utf-8")
+    git_ok("-C", str(main_checkout), "add", "se.toml", "se.lock")
+    git_ok("-C", str(main_checkout), "commit", "-q", "-m", "pins")
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", "HEAD:main")
+    worker = main_checkout.parent / "worker"
+    git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
+    (worker / "se.lock").write_text('[components.kern]\nversion = "4.0.0"\n', encoding="utf-8")
+    git_ok("-C", str(worker), "commit", "-q", "-am", "kern 4")
+    git_ok("-C", str(worker), "push", "-q", "origin", "feature/worker")
+    head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
+    monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    integration_fakes(monkeypatch, head)
+    placed = []
+    monkeypatch.setattr(work_tickets, "run_suite_setup", lambda root, setup: placed.append(
+        (root / "se.lock").read_text(encoding="utf-8").split('"')[1]))
+
+    def red(root, **_):
+        raise work_tickets.QueueError("Complete suite failed: 1 failed")
+    monkeypatch.setattr(work_tickets, "run_suite", red)
+
+    with pytest.raises(work_tickets.QueueError, match="Complete suite failed"):
+        work_tickets.integrate(main_checkout, 7, None, None)
+    assert placed == ["4.0.0", "3.1.0"]  # the merge's pins, then main's again
+    assert "Components back at main's pins (se.lock moved on the abandoned landing)" in capsys.readouterr().out
+
+
 def test_integrate_refuses_a_stale_local_branch_naming_it_before_merging(main_checkout, monkeypatch):
     """integrate merges the pull request's head: a local branch of that name holding commits the
     head lacks is refused before anything is merged, naming it (SE#1864)."""

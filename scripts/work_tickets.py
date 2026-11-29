@@ -9958,10 +9958,52 @@ def relay_landing_waits(root: Path) -> str:
 
 
 def abandon_landing(root: Path, target: str, landing: str) -> None:
-    """Leave the landing branch: back on the integration branch, the local landing branch gone."""
+    """Leave the landing branch: back on the integration branch, the local landing branch gone,
+    and the checkout's components back at the integration branch's pins where the landing moved
+    one (restore_pins), so the next landing does not start on the abandoned tree's."""
     run_git(root, "merge", "--abort")
+    moved = moved_pins(root, target)
     checked_git(root, "switch", "-q", "--discard-changes", target)
     run_git(root, "branch", "-D", landing)
+    if moved:
+        restore_pins(root, target, moved)
+
+
+def pin_files(root: Path) -> set[str]:
+    """The files that hold the checkout's component pins: se.toml, se.lock and each `go.mod` a
+    `[components.<name>] go` names (docs/modules.md "Modules")."""
+    files = {"se.toml", "se.lock"}
+    components = se_table(root, "components")
+    for table in components.values() if isinstance(components, dict) else ():
+        if isinstance(table, dict) and isinstance(table.get("go"), str):
+            files.add(table["go"])
+    return files
+
+
+def moved_pins(root: Path, target: str) -> list[str]:
+    """The pin files (pin_files) HEAD, a landing's tree, holds otherwise than `target`."""
+    changed = run_git(root, "diff", "--name-status", "-z", f"{target}..HEAD")
+    if changed.returncode != 0:
+        return []
+    return sorted(name_status_paths(changed.stdout) & pin_files(root))
+
+
+def restore_pins(root: Path, target: str, moved: list[str]) -> None:
+    """Bring the checkout's components back to `target`'s pins after an abandoned landing moved
+    `moved`: the suite's `[tests] setup`, which the merge ran on the landing (regenerate_merge),
+    runs again on `target`. A failing one is said, never raised over the landing's own error."""
+    setup = se_table(root, "tests").get("setup")
+    if not is_argument_array(setup):
+        return
+    feedback.phase(f"components back at {target}'s pins: {' '.join(setup)}")
+    try:
+        run_suite_setup(root, list(setup))
+    except QueueError as error:
+        print(f"warning: the landing moved {', '.join(moved)}, and its components could not be "
+              f"brought back to {target}'s pins; run {' '.join(setup)} in {root} before the next "
+              f"landing:\n{error}", file=sys.stderr)
+        return
+    print(f"Components back at {target}'s pins ({', '.join(moved)} moved on the abandoned landing)")
 
 
 def record_steps(remote: str, landing: str, record: dict[str, str] | None) -> tuple[Step, ...]:
