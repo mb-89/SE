@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_processes as fakes
 import git_door
 import se_modules
@@ -430,7 +431,7 @@ def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_s
     overlay.write_text(json.dumps({"Replace": {str(tool): str(reader)}}), encoding="utf-8", newline="\n")
 
     def guard(kinds: str | None) -> subprocess.CompletedProcess:
-        environment = {k: v for k, v in os.environ.items() if k != versions.ENVIRONMENT}
+        environment = child_environment.environment(unset=[versions.ENVIRONMENT])
         environment["GOFLAGS"] = "-buildvcs=false"  # the fake's checkout is no repository Go can stamp
         if kinds is not None:
             environment[versions.ENVIRONMENT] = kinds
