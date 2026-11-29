@@ -412,8 +412,8 @@ GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern v{kern}\n\nreplac
 
 
 @pytest.mark.skipif(shutil.which("go") is None, reason="Go is not installed")
-@pytest.mark.spawns("go: builds and runs kern's release guard (kern/v4/tools/release), a Go program, with "
-                    "`go run`; the one test of the guard on SE's components/go.mod")
+@pytest.mark.spawns("contract: release guard, kern's release tool (kern/v4/tools/release, run with `go run`) "
+                    "refuses a moved require kern of SE's components/go.mod without a stated kind")
 def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_stated_kind(
         tmp_path, shared_fake_git):
     """kern's release guard (kern/v4/tools/release, run as se.toml [tests.beside.release-guard] runs

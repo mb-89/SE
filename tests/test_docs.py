@@ -390,8 +390,8 @@ const opened = async (page, rule) => {
 """
 
 
-@pytest.mark.spawns("tool: node's Playwright measures the built page's rule book at phone width; a browser "
-                    "runs only as a process")
+@pytest.mark.spawns("contract: browser, node's Playwright opens the built documentation at phone width: the "
+                    "rule book's rows fit one line in both views")
 def test_each_rule_book_row_is_one_line_on_a_phone_in_both_views(built):
     """doc-004: at 390 px the rule book's table shows Rule and Name only, never scrolls sideways, keeps
     every rule row and section caption to one line, and opens a rule's row to its sentence."""
