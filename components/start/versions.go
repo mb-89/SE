@@ -137,7 +137,7 @@ func Versions(se, root, binary, host string, env func(string) string) ([]Part, A
 	}
 	if versionRead(running) && versionRead(pinned) && running != pinned {
 		return parts, Agreement{Case: "mismatch", Mismatch: "the " + name + " binary runs " + running + ", SE " + seVersion +
-			" pins " + pinned + " (" + pinSource + "); restart the session, whose start places and runs the pinned binary"}
+			" pins " + pinned + " (" + pinSource + "); " + PinnedRemedy}
 	}
 	var unread []string
 	for _, p := range parts[:len(parts)-1] {

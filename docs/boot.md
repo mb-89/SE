@@ -100,6 +100,8 @@ self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` a
   the session, not part of the report:`: the bootstrap's notes, kern's state (no pid), a stale
   plugin, a check that failed, the project's component listing, a skill the session lacks, a retro
   or overhaul due and the fleet's findings.
+  - Also a binary too old for the checkout's templates
+    ([The engine's version](templates.md#the-engines-version)).
 - **The handover**, where the project's checkout holds `.se/handover.md`, is one line of it: the
   previous SE session on this machine wrote it
   ([catch-up's Close](../src/skills/catch-up/SKILL.md#procedure)).

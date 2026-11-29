@@ -116,6 +116,10 @@ func Status(ctx context.Context, w World, req StatusRequest) (string, int) {
 		lines = []string{Stop + ": the start report cannot be written: " + err.Error()}
 	}
 	session := append(found, SessionLines(report, se, w.Env)...)
+	if len(report.Versions) > 2 {
+		binary := kernBinary(told, kernRoot(se, root))
+		session = append(session, EngineLine(ctx, w.Feed, binary, report.Versions[1].Version, report.Versions[2].Version, root)...)
+	}
 	if req.Hook {
 		return HookOutput(lines, notes, w.Self, se, req.Host, w.Env, session), 0
 	}
