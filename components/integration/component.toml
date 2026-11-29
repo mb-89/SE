@@ -86,16 +86,16 @@ mcp = "Shows the repository's and the machine-local settings in effect for a wor
 
 [commands."work_tickets.py start"]
 usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
-summary = "start a ready work issue: claim it by its Started comment, pushing ..."
+summary = "start a ready work issue: claim it by pushing its branch and posting ..."
 group = "Integration"
-help = "start a ready work issue: claim it by its Started comment, pushing nothing, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
+help = "start a ready work issue: claim it by pushing its branch and posting its Started comment, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
 class = "batch"
 
 [commands."work_tickets.py claim"]
 usage = "work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE]\n                      [--delivered FILE]\n                      issue"
-summary = "claim a ready issue for a session-tool start: its Started comment at ..."
+summary = "claim a ready issue for a session-tool start: push its branch at the ..."
 group = "Integration"
-help = "claim a ready issue for a session-tool start: its Started comment at the newest main, pushing nothing; refused where another start holds it, its branch holds a worker's commits or the landing queue is full"
+help = "claim a ready issue for a session-tool start: push its branch at the newest main, the claim, and post its Started comment; refused where another start holds it, its branch holds a worker's commits or the landing queue is full"
 class = "batch"
 
 [commands."work_tickets.py unclaim"]

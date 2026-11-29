@@ -154,23 +154,6 @@ type Beside struct {
 	Limits   []Finding
 }
 
-// ClaimTimeout is how long a worker's beat keeps in-progress work without a branch working
-// (work_tickets.py CLAIM_TIMEOUT_HOURS, [workers] claim_timeout_hours).
-const ClaimTimeout = 12 * time.Hour
-
-// beat is a worker's beat in an issue's body (work_tickets.py BEAT_PATTERN).
-var beat = regexp.MustCompile(`(?m)^<!-- se:beat ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z) -->[ \t]*(?:\r?\n|\z)`)
-
-// beatOf is the time of the beat a body carries, ok false where it carries none.
-func beatOf(body string) (time.Time, bool) {
-	m := beat.FindStringSubmatch(body)
-	if m == nil {
-		return time.Time{}, false
-	}
-	t, err := time.Parse("2006-01-02T15:04Z", m[1])
-	return t, err == nil
-}
-
 // The kinds listed after Kinds: the sessions stopped on a limit, and the
 // in-progress work within its lease, which is listed but neither stuck nor
 // stray (work_tickets.py LIMIT_KIND, STARTING).
@@ -238,13 +221,6 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		branch := i.Title
 		pushed, ok := in.Branches[branch]
 		if !ok {
-			if at, ok := beatOf(i.Body); ok && now.Sub(at) < ClaimTimeout {
-				minutes := int(math.Floor(math.Max(0, now.Sub(at).Minutes())))
-				add(Finding{Kind: Starting, Issue: n, Branch: &branch,
-					What:   fmt.Sprintf("working, its last beat %d minutes ago; origin has no branch %s yet, as a claim pushes none", minutes, branch),
-					Remedy: "none: its worker's first push is its delivery; listed as no branch once its beat is stale"})
-				continue
-			}
 			since := "and the lease cannot be counted: its comments were not read"
 			if st, read := beside.Started[n]; read {
 				since = "and the lease cannot be counted: " + st.Why

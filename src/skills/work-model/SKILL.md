@@ -188,7 +188,8 @@ pull request carries its field report.
     ([docs/settings.md "Workers"](../../../docs/settings.md#workers)).
   - Nothing frees a stale claim on its own: releasing it (its `Started:` comment answered,
     `in-progress` and the beat line removed, `work_tickets.py unclaim`) is the person's step,
-    which SE prepares.
+    which SE prepares. The branch-cleanup sweep deletes only its branch, where that holds no
+    commit beyond `main`.
   - `file --blocked-by <n>` links the blockers before it adds `ready`.
 - **No dangling references**: `file`, `backlog file` and `route` refuse a body that names an se
   command or subcommand, or an se script file, that se does not have, naming each.
@@ -380,8 +381,8 @@ work tree when you're done. It applies to everything that has to do with SE or i
 One rule, in every project SE works on, whatever it delivers:
 
 - **A worktree** goes after integration, as [Worktrees](references/worktrees.md#worktrees) says.
-- **A branch** exists only once there is work to keep: a claim pushes none, and the worker's
-  first push is its delivery ([the claim](references/worktrees.md#worktrees)).
+- **A branch** is the claim: the claim pushes it, and the branch-cleanup sweep deletes it once the
+  claim is stale and it holds no commit beyond the integration branch ([the claim](references/worktrees.md#worktrees)).
 - **A branch** goes when its pull request closes, through the project's `branch-cleanup` workflow,
   as a cloud session cannot delete a ref itself: the closed pull request's head at once, and in
   its sweep every other branch whose commits are all on the integration branch or that a closed

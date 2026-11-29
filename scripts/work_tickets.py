@@ -1468,6 +1468,28 @@ def relay_issue_read(relay, owner: str, name: str, number: int,
     return issue_record(issue, comments if isinstance(comments, list) else [], associations)
 
 
+def issue_relay(root: Path, repo: str):
+    """kern's relay as a work-issue reader: its steps where this command runs as one call through
+    kern (`relay_door`, `StepReads`), else its snapshots (`relay_for`); None where it serves
+    neither."""
+    door = relay_door(root, repo)
+    return StepReads(root, door) if door is not None else relay_for(root)
+
+
+def read_issue(root: Path, number: int, repo: str,
+               associations: bool = False) -> dict[str, object]:
+    """The work issue and its comments: through gh first; where the host gives gh no account,
+    through kern's relay (`issue_relay`); else the no-gh refusal (MissingGhError)."""
+    keep = {"associations": True} if associations else {}
+    try:
+        return fetch_issue(root, number, repo, **keep)
+    except MissingGhError:
+        relay = issue_relay(root, repo)
+        if relay is None:
+            raise
+        return relay_issue(relay, root, repo, number, **keep)
+
+
 def first_of(item: dict[str, object], *keys: str) -> object:
     """The first of `keys` that `item` holds a value for: gh's camelCase name or the REST API's
     and the GitHub tools' snake_case one."""
@@ -2040,13 +2062,7 @@ def intake(
     if answered is not None:
         issue = answered
     else:
-        try:  # gh first; where the host gives it no account, kern's relay, else the no-gh message
-            issue = fetch_issue(root, number, resolve_repo(root, repo))
-        except MissingGhError:
-            relay = relay_for(root)
-            if relay is None:
-                raise
-            issue = relay_issue(relay, root, resolve_repo(root, repo), number)
+        issue = read_issue(root, number, resolve_repo(root, repo))
     kinds = sibling("issue_kinds")
     kinds.check(issue, kinds.WORK, "work_tickets.py intake", QueueError)
     existing = [ticket.ticket_id for ticket in tickets]
@@ -2407,15 +2423,7 @@ def refresh(root: Path, number: int | None, repo: str | None) -> dict[str, objec
                 "No repository: pass --repo [HOST/]OWNER/REPO or add a git remote origin")
     inside = outside_switch(root)
     feedback.phase(f"read work issue #{number}")
-    try:  # gh first; where the host gives it no account, kern's relay, else the no-gh message
-        issue = (fetch_issue(root, number, repo) if inside is None
-                 else fetch_issue(root, number, repo, associations=True))
-    except MissingGhError:
-        relay = relay_for(root)
-        if relay is None:
-            raise
-        issue = (relay_issue(relay, root, repo, number) if inside is None
-                 else relay_issue(relay, root, repo, number, associations=True))
+    issue = read_issue(root, number, repo, associations=inside is not None)
     kinds = sibling("issue_kinds")
     kinds.check(issue, kinds.WORK, "work_tickets.py refresh", QueueError)
     if previous is not None and previous["number"] != number:
@@ -3823,13 +3831,59 @@ def guard_work_publication(root: Path, branch: str) -> None:
             f"<url>), or correct the work issue's repo: label, then push again")
 
 
+def fetch_whole_history(root: Path) -> None:
+    """Before `push` gates a branch: a shallow clone fetches its whole history from origin, so the
+    public check's range reaches every commit, and says so in one line."""
+    if checked_git(root, "rev-parse", "--is-shallow-repository").strip() != "true":
+        return
+    fetched = run_git(root, "fetch", "--unshallow", "origin")
+    if fetched.returncode != 0:
+        raise QueueError(f"push: cannot fetch the clone's whole history from origin "
+                         f"(git fetch --unshallow origin): {failure_detail(fetched)}; nothing "
+                         "was pushed")
+    print("push: fetched the clone's whole history from origin (git fetch --unshallow)")
+
+
+def merge_current_base(root: Path, branch: str) -> bool:
+    """Once `push` let the work branch `branch` through its gate and its publication guard: where
+    it is checked out here and lags the integration branch as origin holds it now, merge that in
+    (`sync`'s merge, never a rebase of a pushed branch), so it is pushed on current main, and say
+    so in one line; whether it merged. A conflict aborts the merge, leaves the branch as it was and
+    refuses, naming the files."""
+    if current_branch(root) != branch or run_git(root, "remote", "get-url", "origin").returncode != 0:
+        return False
+    base = f"origin/{integration_branch(root)}"
+    fetched = run_git(root, "fetch", "origin", integration_branch(root))
+    if fetched.returncode != 0:
+        raise QueueError(f"push: cannot fetch {base}: {failure_detail(fetched)}; nothing was pushed")
+    behind = run_git(root, "rev-list", "--count", f"HEAD..{base}")
+    count = int(behind.stdout.strip() or 0) if behind.returncode == 0 else 0
+    if not count:
+        return False
+    merged = run_git(root, "merge", "--no-edit", base)
+    if merged.returncode != 0:
+        conflicted = run_git(root, "diff", "--name-only", "--diff-filter=U").stdout.split()
+        run_git(root, "merge", "--abort")
+        raise QueueError(
+            f"push: merging {base} into {branch}, {count} commit(s) behind it, "
+            + (f"conflicts in {', '.join(conflicted)}" if conflicted
+               else f"fails: {failure_detail(merged)}")
+            + "; nothing was pushed. Run work_tickets.py sync, resolve them, commit the merge, "
+            "rerun the focused tests and push again")
+    print(f"push: merged {base} ({checked_git(root, 'rev-parse', '--short', base).strip()}) into "
+          f"{branch}, which was {count} commit(s) behind it")
+    return True
+
+
 def push(root: Path, branch: str | None = None) -> None:
     """Gate `branch` (default: the current one), then push it to origin with its upstream set. It
     releases nothing: only `work_tickets.py release` raises the version (docs/settings.md "Project
     settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
     a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
     integration branch alike, so a push that would fail at landing fails here. A changed file a template claims that breaks it
-    refuses the push before anything else runs (claimed_files_problem). Any other branch is a work
+    refuses the push before anything else runs (claimed_files_problem); a shallow clone is made
+    whole first (`fetch_whole_history`) and a work branch current after its guards
+    (`merge_current_base`). Any other branch is a work
     branch, pushed only where its work issue belongs or its checked field report declares an
     authorized fix (guard_work_publication)."""
     required_identity(root, "push")
@@ -3842,9 +3896,12 @@ def push(root: Path, branch: str | None = None) -> None:
     if files is not None:
         raise QueueError(f"push: {files}")
     landing = branch.startswith(LANDING_PREFIX)
+    fetch_whole_history(root)
     push_gate(root, branch)
     if branch != target and not landing:
         guard_work_publication(root, branch)
+        if merge_current_base(root, branch):
+            push_gate(root, branch)  # the merge commit is gated as every pushed commit is
     if branch == target and (accepted := guard_integration_push(root, branch)):
         print(accepted)
     elif branch != target:
@@ -4194,18 +4251,44 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    door = delivery_door(root, remote)
     run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
     try:
-        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report))
+        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report), door)
     except BaseException:
         sibling("late_push").restore(root / ".se" / "work", before)
         raise
 
 
-def delivered_pull_request(root: Path, remote: str, branch: str, body: str) -> int:
-    """Push `branch` and open or update its pull request with `body`; returns its number."""
+def delivery_door(root: Path, remote: str) -> RelayDoor | None:
+    """Where `deliver` writes its pull request: None through gh; where gh is not usable, kern's
+    relay door, as `deliver` runs as one call through kern. Refused before anything is pushed
+    where neither reaches GitHub."""
+    if gh_usable():
+        return None
+    door = relay_door(root, remote)
+    if door is None:
+        raise QueueError(
+            "deliver: gh is not usable and this call does not run through kern's GitHub relay, so "
+            "it cannot open the pull request; nothing was pushed. In a cloud session run deliver "
+            "with kern, in the background, and run each GitHub step it names; where kern does not "
+            f"serve the checkout, deliver by hand as {WITHOUT_GH} says")
+    return door
+
+
+def delivered_pull_request(root: Path, remote: str, branch: str, body: str,
+                           door: RelayDoor | None = None) -> int:
+    """Push `branch` and open or update its pull request with `body`; returns its number. Through
+    gh, or through kern's relay `door`, each write one GitHub step, the pull request then kept
+    for the Stop hook as `stop-check --pull` keeps it (`keep_delivered_pull`)."""
     push(root, branch)
+    if door is not None:
+        found = door.open_pull(branch, integration_branch(root))
+        number = (int(door.update_pull(int(found["number"]), branch, body)["number"]) if found
+                  else int(door.create_pull(branch, integration_branch(root), branch, body)["number"]))
+        keep_delivered_pull(root, number, body)
+        return number
     pr = open_pull_request_number(root, remote, branch)
     if pr is None:
         output = run_gh_with_body(
@@ -4367,7 +4450,12 @@ def record_delivered_tip(root: Path, branch: str, tip: str | None) -> dict[str, 
 def record_delivered_pull(root: Path, number: int, description: Path) -> None:
     """Keep the pull request the session's GitHub tools opened, the Stop hook's answer file
     without gh: its number, its description as they read it, and the branch it is from."""
-    body = read_file(description, "pull request description")
+    keep_delivered_pull(root, number, read_file(description, "pull request description"))
+
+
+def keep_delivered_pull(root: Path, number: int, body: str) -> None:
+    """Keep pull request #`number` of the current branch with its description `body`, the Stop
+    hook's answer file without gh, and the delivered tip its Branch tip names."""
     path = delivered_pull_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"number": number, "branch": current_branch(root), "body": body},
@@ -4677,75 +4765,43 @@ def newest_integration_commit(root: Path) -> str:
 
 def claim(root: Path, number: int, repo: str, branch: str, commit: str,
           reuse: bool = False) -> tuple[str, str | None]:
-    """Claim work issue #`number` for a worker on `branch` from integration commit `commit`,
-    pushing nothing: its Started comment (`started_comment`) posted through `claim_door`, then the
-    comments read back, and the claim holds only where that comment is the oldest live claim
-    (`live_claims`), so of two starts the first to comment holds it and every other is refused.
-    With `reuse`, for an issue its caller read as not in progress, a live claim made at an older
-    main is an unused claim and holds nothing; one at the newest main is a start's claim in flight.
-    Refused, too, where `branch` already holds commits on the issue's remote (`issue_remote`) and
-    is no unused claim: a worker's. A refused claim leaves its own comment, which the oldest claim
-    outranks, and changes nothing else. Without a door the Started comment is the session's to
-    post, the first step of its plan. The remote the worker's branch goes to at delivery, and the
-    claim's comment id (None where the session posts it)."""
-    remote, tip, _ = claim_tips(root, repo, branch)
-    if tip and not (reuse and unused_claim(root, repo, branch)):
-        raise QueueError(f"Issue #{number} is not startable: its branch {branch} exists on "
-                         f"{remote}, a worker's; nothing was changed")
+    """Claim work issue #`number` for a worker on `branch` from integration commit `commit`: the
+    branch is the claim. It is created at `commit` on the remote that hosts the issue's repository
+    (`issue_remote`) with a push that holds only while the branch does not exist there, so of two
+    starts the host lets the first create it and refuses the second. Only a push that reports the
+    branch new claims it: git passes a branch already at `commit` as up to date before it checks
+    the lease. With `reuse`, for an issue its caller read as not in progress, an unused claim there
+    (`unused_claim`) is taken instead: moved to `commit` with a lease on its tip, so of two starts
+    that both find it only the first moves it. Then its Started comment (`started_comment`) is
+    posted through `claim_door`; without a door it is the session's to post, the first step of its
+    plan. The remote, and the comment's id (None where the session posts it)."""
+    remote = issue_remote(root, repo)
+    ref = f"refs/heads/{branch}"
+    pushed = run_git_push(root, ["--porcelain", f"--force-with-lease={ref}:", remote,
+                                 f"{commit}:{ref}"])
+    if not (pushed.returncode == 0 and pushed_as(pushed.stdout, ref, "*")):
+        listed = run_git(root, "ls-remote", remote, ref)
+        if listed.returncode != 0 or not listed.stdout.strip():
+            raise QueueError(f"Issue #{number} is not startable: its branch {branch} could not be "
+                             f"created on {remote}: {failure_detail(pushed)}; nothing was changed")
+        unused = unused_claim(root, repo, branch) if reuse else None
+        moved = (run_git_push(root, ["--porcelain", f"--force-with-lease={ref}:{unused}", remote,
+                                     f"{commit}:{ref}"])
+                 if unused is not None and merged_into(root, remote, unused, commit) else None)
+        if moved is None or not (moved.returncode == 0 and pushed_as(moved.stdout, ref, " ")):
+            raise QueueError(f"Issue #{number} is not startable: its branch {branch} exists on "
+                             f"{remote}, so another start holds its claim; nothing was changed")
     door = claim_door(root, repo)
     if door is None:
         return remote, None
-
-    def holders() -> list[ClaimComment]:
-        live = live_claims(door.comments(number), branch)
-        return [held for held in live if not reuse or held.commit == commit
-                or not (held.commit and merged_into(root, remote, held.commit, commit))]
-
-    held = holders()
-    if held:
-        raise QueueError(f"Issue #{number} is not startable: {held[0].url or 'its Started comment'} "
-                         "already claims it for another start; nothing was changed")
     posted = door.comment(number, started_comment(branch, commit))
-    mine = str((posted or {}).get("id") or "") if isinstance(posted, dict) else ""
-    held = holders()
-    if not mine or not held or held[0].id != mine:
-        first = held[0].url if held else "another start's Started comment"
-        raise QueueError(f"Issue #{number} is not startable: {first} claimed it first; its own "
-                         "Started comment stays, outranked, and nothing else was changed")
-    return remote, mine
+    return remote, str((posted or {}).get("id") or "") if isinstance(posted, dict) else ""
 
 
-@dataclass(frozen=True)
-class ClaimComment:
-    """One live claim of a work issue: its Started comment's id and URL, and the integration
-    commit it claimed from ('' for a Started comment that names none)."""
-
-    id: str
-    url: str
-    commit: str
-
-
-STARTED_CLAIM = re.compile(r"Started: worker session on branch `(?P<branch>[^`]+)`"
-                           r"(?: at `(?P<commit>[0-9a-f]{7,64})`)?")
-
-
-def live_claims(comments: object, branch: str) -> list[ClaimComment]:
-    """The live claims of `branch` among an issue's comments, oldest first, in the order gh's REST
-    API and the GitHub tools give them: its Started comments after the last `Claim undone:`."""
-    live: list[ClaimComment] = []
-    for comment in comments if isinstance(comments, list) else []:
-        if not isinstance(comment, dict):
-            continue
-        body = str(comment.get("body") or "").lstrip()
-        if body.startswith(UNCLAIMED_MARK):
-            live = []
-            continue
-        found = STARTED_CLAIM.match(body)
-        if found and found["branch"] == branch:
-            live.append(ClaimComment(str(comment.get("id") or ""),
-                                     str(comment.get("html_url") or comment.get("url") or ""),
-                                     found["commit"] or ""))
-    return live
+def pushed_as(porcelain: str, ref: str, flag: str) -> bool:
+    """Whether `git push --porcelain` reports `ref` with `flag` (`*` new, ` ` fast-forward)."""
+    return any(line.startswith(f"{flag}\t") and line.split("\t")[1].endswith(f":{ref}")
+               for line in porcelain.splitlines())
 
 
 def claim_door(root: Path, repo: str) -> "Workflows | None":
@@ -4835,23 +4891,22 @@ def claimed_here(root: Path, number: int) -> bool:
 
 def own_claim(root: Path, number: int, repo: str, branch: str) -> tuple[str, str] | None:
     """This checkout's own claim of work issue #`number`, which `start` takes instead of claiming
-    again: where `claim` recorded it here for `branch` on the issue's remote, and its Started
-    comment is still the oldest live claim (`live_claims`), read through `claim_door`; where the
-    session posted it, the record alone. Its remote and the commit it claimed from; None where no
-    record names it or another claim holds the issue now."""
+    again: where `claim` recorded it here for `branch` on the issue's remote, and that branch there
+    still holds the claimed commit (its tip, or behind the worker's commits). Its remote and the
+    commit it claimed from; None where no record names it or the branch there is no longer that
+    claim's."""
     try:
-        remote, claimed, commit, comment = (
+        remote, claimed, commit, _ = (
             claim_record_path(root, number).read_text(encoding="utf-8").split())
     except (OSError, UnicodeError, ValueError):
         return None
     if claimed != branch or remote != issue_remote(root, repo):
         return None
-    door = claim_door(root, repo) if comment != "-" else None
-    if door is not None:
-        live = live_claims(door.comments(number), branch)
-        if not live or live[0].id != comment:
-            return None
-    return remote, commit
+    fetched = run_git(root, "fetch", remote, f"refs/heads/{branch}")
+    if fetched.returncode != 0:
+        return None
+    held = run_git(root, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
+    return (remote, commit) if held.returncode == 0 else None
 
 
 def take_claim(root: Path, number: int, repo: str, branch: str,
@@ -4880,9 +4935,9 @@ def unclaim(root: Path, number: int, repo: str) -> str:
     cloud made before it started nothing there: its beat line removed, `ready` set where
     `in-progress` is, and its last `Started:` comment answered with one line saying so, each only
     where it is still to do. Refused, changing nothing, where its branch on the issue's remote
-    holds a commit beyond the integration branch: that is a worker's. The answer releases the
-    claim, its Started comment (`live_claims`); a branch an older start pushed stays, an unused
-    claim `start` takes (`unused_claim`). The line naming what it did."""
+    holds a commit beyond the integration branch: that is a worker's. The claim's branch stays, an
+    unused claim `start` takes (`unused_claim`) and the branch-cleanup sweep deletes once main
+    moves past it. The line naming what it did."""
     issue = fetch_issue(root, number, repo)
     branch, where = str(issue["title"]), repo_arguments(repo)
     remote, tip, newest = claim_tips(root, repo, branch)
@@ -5232,14 +5287,25 @@ def record_separate(root: Path, repo: str, number: int, shared: list[tuple[int, 
 
 
 def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_root: str | None,
-                   create: bool) -> tuple[Path, str | None]:
+                   create: bool) -> tuple[Path | None, str | None]:
     """The worker's worktree of `branch`, once work issue #`number` is claimed (`claim`, reusing an
     unused claim, as `start` read the issue ready and not in progress): with `create`, the branch
     and its worktree created here at the newest integration branch, or at the commit this
     checkout's own claim names; without, the one the project's own script created, claimed at its
     commit; synced. Nothing is pushed: the worker's first push is its delivery. The worktree, and
     the commit of the Started comment still the session's to post (None where the claim posted
-    it or an own claim holds the issue)."""
+    it or an own claim holds the issue).
+
+    This checkout's own claim (`claim`, for a worker the session tool starts in a container of its
+    own) with no worktree of `branch` here needs none in a cloud session (`in_cloud`) or without
+    `create`: the worker's session starts on the branch the claim pushed, so the worktree is None
+    and nothing is left here to remove."""
+    own = own_claim(root, number, repo, branch)
+    existing = branch_worktree(root, branch) if own else None
+    if own is not None and existing is None and (in_cloud() or not create):
+        print(f"#{number} is claimed here from {own[1][:12]}: no worktree is created here, the "
+              f"worker's session starts on branch {branch}, which the claim pushed")
+        return None, None
     if create:
         sync(root)
         directory = configured_worktree_root(root, worktree_root)
@@ -5248,8 +5314,6 @@ def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_roo
             if directory is not None else default_worktree_root(root)
         )
         path = directory_path / branch.replace("/", "-")
-        own = own_claim(root, number, repo, branch)
-        existing = branch_worktree(root, branch) if own else None
         if existing is not None:
             sync(existing)
             return existing, None
@@ -5265,11 +5329,11 @@ def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_roo
             directory_path.mkdir(parents=True, exist_ok=True)
         except OSError as error:
             raise QueueError(f"Cannot create worktree root {directory_path}: {error}; #{number} "
-                             "is claimed by its Started comment, its labels unchanged") from error
+                             "is claimed by its branch, its labels unchanged") from error
         added = run_git(root, "worktree", "add", "-b", branch, str(path), commit)
         if added.returncode != 0:
             raise QueueError(f"git worktree failed: {failure_detail(added)}; #{number} is "
-                             "claimed by its Started comment, its labels unchanged")
+                             "claimed by its branch, its labels unchanged")
         return path, to_post
     path = branch_worktree(root, branch)
     if path is None:
@@ -5303,14 +5367,12 @@ def started_comment(branch: str, commit: str) -> str:
 
 
 def claim_step(repo: str, number: int, branch: str, commit: str) -> Step:
-    """The claim as the session's step where no door can post it (`claim_door`): the Started
-    comment, then the comments read back, as `claim` would."""
+    """The claim's Started comment as the session's step where no door can post it
+    (`claim_door`); the branch `claim` pushed is the claim itself."""
     return Step("comment_issue", "add_issue_comment", {
         **owner_repo(repo), "issue_number": number, "body": started_comment(branch, commit)},
-        note="the claim, followed by the host's footer where it requires one on every comment; "
-             "then read the issue's comments (issue_read get_comments): where an older Started "
-             f"comment of `{branch}` follows the last `{UNCLAIMED_MARK}` and was made at this "
-             "commit or one that is not behind it, another start holds the claim: stop here")
+        note=f"the claim's comment, followed by the host's footer where it requires one on every "
+             f"comment; the branch {branch}, pushed, holds the claim")
 
 
 def start_plan(repo: str, number: int, branch: str, agent: str | None, paused: bool,
@@ -5328,7 +5390,7 @@ def start_plan(repo: str, number: int, branch: str, agent: str | None, paused: b
         *((Step("assign", "issue_write", {
             **owner_repo(repo), "method": "update", "issue_number": number,
             "assignees": [agent]}),) if agent else ()),
-    ), f"#{number} is started: claimed by its Started comment, in-progress")
+    ), f"#{number} is started: claimed by its branch, in-progress")
 
 
 def blocker_answers(file: Path) -> dict[int, dict[str, object]]:
@@ -6146,15 +6208,10 @@ def check_issue_read(
         if snapshot is None:
             raise missing
         try:  # gh first; where the host gives it no account, kern's relay
-            number, repo = int(snapshot["number"]), str(snapshot["repo"])
-            fetched = (fetch_issue(root, number, repo) if inside is None
-                       else fetch_issue(root, number, repo, associations=True))
+            fetched = read_issue(root, int(snapshot["number"]), str(snapshot["repo"]),
+                                 associations=inside is not None)
         except MissingGhError:
-            relay = relay_for(root)
-            if relay is None:
-                raise missing from None
-            fetched = (relay_issue(relay, root, repo, number) if inside is None
-                       else relay_issue(relay, root, repo, number, associations=True))
+            raise missing from None
         if current is None:
             comments = fetched["comments"]
             current = comment_state(comments)
@@ -11612,8 +11669,7 @@ FLEET_KINDS = ("no branch", "quiet branch", "failed check", "conflict", "stray b
                "impossible block", "block cycle", "waiting on the person")
 # Listed only from the session tools' answers (fleet-check --sessions): limit_restart.py's KIND.
 LIMIT_KIND = "stopped on a limit"
-# Listed, but neither stuck nor stray: in-progress work without a branch yet, within its lease or
-# beating (a claim pushes no branch; the worker's first push is its delivery).
+# Listed, but neither stuck nor stray: in-progress work without a branch yet, within its lease.
 STARTING = "starting"
 STARTED_PREFIX = "Started:"
 FLEET_LEASE_HOURS = 3
@@ -13120,6 +13176,8 @@ def run_deliver(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("push", "se_templates.py check-files --changed origin/<integration branch> first; "
+                 "a shallow clone fetches its whole history and a work branch merges current "
+                 "origin/<integration branch> where it lags, each named; "
                  "public check's push gate; a work branch only where origin is the repository "
                  "its recorded work issue is for, or its checked field report declares an "
                  "authorized fix without one (docs/fleet.md \"Work publication\"); then git push -u origin <branch>; retries a "
@@ -13170,10 +13228,25 @@ def run_verified(root: Path, args: argparse.Namespace) -> int:
         accepted = guard_integration_push(root, args.commit)
         print(accepted or f"Verified: {args.commit[:12]} carries the verdicts the integration "
                           "branch needs")
+    elif args.remote_ref.startswith("refs/heads/") and (held := integrated_at(root, args.commit)):
+        print(f"Verified: {args.commit[:12]} is on {held}, a claim's branch publishing no commit "
+              "of its own")
     elif args.remote_ref.startswith("refs/heads/"):
         guard_pushed_tree(root, args.commit)
         print(f"Verified: {args.commit[:12]} carries the verdicts the integration branch needs")
     return 0
+
+
+def integrated_at(root: Path, commit: str) -> str | None:
+    """The remote integration branch (`<remote>/<integration branch>`) that already holds `commit`,
+    None where none does: a branch pushed there, a claim (`claim`), publishes no commit that did
+    not pass its landing's acceptance."""
+    remotes = run_git(root, "remote")
+    for remote in remotes.stdout.split() if remotes.returncode == 0 else []:
+        tracked = f"refs/remotes/{remote}/{integration_branch(root)}"
+        if run_git(root, "merge-base", "--is-ancestor", commit, tracked).returncode == 0:
+            return f"{remote}/{integration_branch(root)}"
+    return None
 
 
 @command("pr-body", "print the pull request description deliver writes: Fixes <issue> where the "
@@ -13642,7 +13715,8 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
                      "(default 10) of them carry a complete field report")
 
 
-@command("start", "start a ready work issue: claim it by its Started comment, pushing nothing, "
+@command("start", "start a ready work issue: claim it by pushing its branch and posting its "
+                  "Started comment, "
                   "worktree at the newest main, label in-progress; "
                   "without gh, the claim and the label change as GitHub steps, or "
                   "through kern's relay where it serves the checkout",
@@ -13693,9 +13767,9 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("claim", "claim a ready issue for a session-tool start: its Started comment at the "
-                  "newest main, pushing nothing; refused where another start holds it, its branch "
-                  "holds a worker's commits or the landing queue is full",
+@command("claim", "claim a ready issue for a session-tool start: push its branch at the newest "
+                  "main, the claim, and post its Started comment; refused where another start "
+                  "holds it, its branch holds a worker's commits or the landing queue is full",
          WORKTREE,
          arg("issue", type=int),
          REPO,
@@ -13715,10 +13789,10 @@ def run_claim(root: Path, args: argparse.Namespace) -> int:
     record_claim_here(root, args.issue, remote, branch, commit, comment)
     if comment is None:
         print(Plan(f"claim #{args.issue}", (claim_step(repo, args.issue, branch, commit),),
-                   f"#{args.issue} is claimed by its Started comment").text())
-    print(f"Claimed #{args.issue}: branch {branch} from {commit[:12]}, by its Started comment; "
-          f"nothing pushed, the worker's first push is its delivery to {remote}; start "
-          f"#{args.issue} here takes this claim")
+                   f"#{args.issue} is claimed by its branch").text())
+    print(f"Claimed #{args.issue}: branch {branch} from {commit[:12]}, pushed to {remote} as its "
+          f"claim; the worker's session starts on it, and start #{args.issue} here takes this "
+          "claim")
     return 0
 
 
@@ -14428,7 +14502,7 @@ READ_ONLY_COMMANDS = {
 #: goes through kern's `github.step` (RelayDoor) instead of a plan the session runs and reads back.
 STREAMED_COMMANDS = frozenset(
     {"integrate", "rehearse", "refs request", "refs apply", "file", "file-drafts", "route", "fleet-check",
-     "start", "beat"})
+     "start", "beat", "intake", "refresh", "field-report", "deliver"})
 
 
 def command_declarations(root: Path) -> dict[Path, str]:

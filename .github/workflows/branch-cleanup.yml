@@ -16,8 +16,10 @@
 #   - the branch is none of main, the default branch, se and rehearsal, and starts with neither
 #     `ccr-` nor `claude/`;
 #   - no open pull request has it as its head (the close: no other one);
-#   - no open issue labelled in-progress has it as its title, and it is not at the default branch's
-#     tip, a start's claim in flight (the sweep);
+#   - no open issue labelled in-progress has it as its title, unless that issue's claim is stale
+#     (its beat older than se.toml [workers] claim_timeout_hours, built in 12) and the branch holds
+#     no commit beyond the default branch, and it is not at the default branch's tip, a start's
+#     claim in flight (the sweep);
 #   - it still points at the sha the decision read (the lease).
 # A guard that does not hold deletes nothing and says why in the run's summary; a branch already gone
 # (GitHub's own deletion after a merge) is a success with a note.
@@ -79,10 +81,13 @@ jobs:
           # The guards, then one delete per branch through GitHub's REST API; every outcome is one
           # line in the run's summary. A guard that does not hold, or a branch already gone, ends
           # the run green.
-          import json, os, urllib.error, urllib.parse, urllib.request
+          import base64, json, os, re, tomllib, urllib.error, urllib.parse, urllib.request
+          from datetime import datetime, timedelta, timezone
 
           PROTECTED = {"main", "se", "rehearsal"}
           PREFIXES = ("ccr-", "claude/")
+          CLAIM_TIMEOUT_HOURS = 12  # work_tickets.py's built-in [workers] claim_timeout_hours
+          BEAT = re.compile(r"^<!-- se:beat ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z) -->", re.M)
 
           def api(method, path):
               """(status, JSON body or None) of one REST call; a 404 or 422 is an answer, not an error."""
@@ -156,18 +161,43 @@ jobs:
                           + ", ".join(f"#{n}" for n in others) + ".")
               return delete(branch, sha, of, "the pull request's head ")
 
+          def claim_timeout():
+              """se.toml's [workers] claim_timeout_hours on the default branch, else the built-in."""
+              _, found = api("GET", f"/repos/{repository}/contents/se.toml?ref={urllib.parse.quote(default)}")
+              try:
+                  table = tomllib.loads(base64.b64decode((found or {})["content"]).decode("utf-8"))
+                  return float(table.get("workers", {}).get("claim_timeout_hours", CLAIM_TIMEOUT_HOURS))
+              except (KeyError, TypeError, ValueError, UnicodeError, tomllib.TOMLDecodeError):
+                  return CLAIM_TIMEOUT_HOURS
+
+          def stale(body, hours):
+              """Whether an in-progress issue's claim is stale: its beat older than `hours`."""
+              found = BEAT.search(body or "")
+              if not found:
+                  return False
+              beat = datetime.strptime(found[1], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
+              return datetime.now(timezone.utc) - beat > timedelta(hours=hours)
+
           def sweep():
               """The sweep: every branch whose commits nothing can lose, one line each."""
               branches = {item["name"]: item["commit"]["sha"] for item in pages(f"/repos/{repository}/branches")}
               open_heads = {pull["head"]["ref"] for pull in pages(f"/repos/{repository}/pulls?state=open")
                             if (pull["head"].get("repo") or {}).get("full_name", "").lower() == repository.lower()}
-              working = {issue["title"] for issue in pages(f"/repos/{repository}/issues?state=open&labels=in-progress")
+              working = {issue["title"]: issue.get("body") or ""
+                         for issue in pages(f"/repos/{repository}/issues?state=open&labels=in-progress")
                          if "pull_request" not in issue}
+              hours = claim_timeout() if working else CLAIM_TIMEOUT_HOURS
               newest = branches.get(default, "")
               lines = []
               for branch, sha in sorted(branches.items()):
                   if protected(branch):
                       continue
+                  if branch in working and branch not in open_heads and stale(working[branch], hours):
+                      _, compared = api("GET", f"/repos/{repository}/compare/{urllib.parse.quote(default)}...{sha}")
+                      if (compared or {}).get("ahead_by") == 0:
+                          lines.append(delete(branch, sha, because=f": its claim is stale, no beat for {hours:g} hours, "
+                                                                   f"and every commit is on {default}"))
+                          continue
                   why = ("it is the head of an open pull request" if branch in open_heads else
                          "an in-progress issue works on it" if branch in working else
                          f"it is at {default}'s tip, a start's claim in flight" if sha == newest else None)

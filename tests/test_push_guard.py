@@ -910,3 +910,71 @@ def test_only_a_check_for_origin_records_the_verdict_origin_pushes_need(checkout
                        *(["--remote", remote] if remote else [])])
     tree = git(checkout, "rev-parse", "HEAD^{tree}")
     assert (verdicts.verdict(checkout, "public-check", tree) is not None) is recorded
+
+
+def test_push_makes_a_shallow_clone_whole_first_and_says_so(checkout, tmp_path, capsys):
+    """A cloud clone is shallow: push fetches its whole history before the public check's range
+    reads it, naming the step, and then pushes."""
+    origin = tmp_path / "origin.git"
+    commit(checkout, name="second.txt")
+    git(checkout, "push", "-q", "origin", "main")
+    shallow = fake_git.clone(origin.as_uri(), tmp_path / "shallow", "--depth", "1")
+    git(shallow, "config", "user.name", "alice")
+    git(shallow, "config", "user.email", "alice@example.com")
+    git(shallow, "config", "core.hooksPath", str(tmp_path / "no-hooks"))
+    git(shallow, "remote", "set-url", "origin", str(origin))
+    assert git(shallow, "rev-parse", "--is-shallow-repository") == "true"
+    git(shallow, "switch", "-q", "-c", WORK_BRANCH)
+    tip = accepted(shallow, name="fix.txt")
+    work_issue(shallow, WORK_BRANCH)
+
+    assert work_tickets.main(["push", "--worktree", str(shallow)]) == 0
+
+    assert "fetched the clone's whole history from origin (git fetch --unshallow)" in \
+        capsys.readouterr().out
+    assert git(shallow, "rev-parse", "--is-shallow-repository") == "false"
+    assert git(origin, "rev-parse", WORK_BRANCH) == tip
+
+
+def test_push_brings_a_work_branch_onto_current_main_naming_the_merge(checkout, tmp_path, capsys):
+    """A work branch behind origin's main merges it before the push, never rebases, and says so;
+    the merge is a new tree, so its own verdicts are needed, as for any tree pushed."""
+    git(checkout, "switch", "-q", "-c", WORK_BRANCH)
+    accepted(checkout, name="fix.txt")
+    work_issue(checkout, WORK_BRANCH)
+    landed = fake_git.clone(tmp_path / "origin.git", tmp_path / "landed")
+    git(landed, "config", "user.name", "alice")
+    git(landed, "config", "user.email", "alice@example.com")
+    main_tip = commit(landed, name="landed.txt")
+    git(landed, "push", "-q", "origin", "main")
+
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 1
+    captured = capsys.readouterr()
+    assert (f"push: merged origin/main ({main_tip[:7]}) into {WORK_BRANCH}, which was 1 "
+            "commit(s) behind it") in captured.out
+    assert "suite: no verdict is recorded" in captured.err
+    assert git_door.run("merge-base", "--is-ancestor", main_tip, "HEAD", root=checkout).returncode == 0
+    assert not origin_has(checkout, WORK_BRANCH)
+
+    accept_head(checkout)
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
+    assert "merged origin/main" not in capsys.readouterr().out  # current now: nothing to merge
+    assert git(tmp_path / "origin.git", "rev-parse", WORK_BRANCH) == git(checkout, "rev-parse", "HEAD")
+
+
+def test_the_hook_lets_a_claims_branch_through_and_nothing_with_a_commit_of_its_own(checkout, capsys):
+    """A claim pushes the issue's branch at a commit origin's main already holds: the pre-push
+    guard passes it without a verdict, as it publishes no commit of its own; a commit of the
+    branch's own still needs its verdicts."""
+    git(checkout, "fetch", "-q", "origin")
+    main_tip = git(checkout, "rev-parse", "origin/main")
+    assert verdicts.refusal(checkout, "suite", main_tip, "") is not None  # no verdict on it
+
+    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", main_tip,
+                              "--worktree", str(checkout)]) == 0
+    assert "a claim's branch publishing no commit of its own" in capsys.readouterr().out
+
+    own = commit(checkout, name="own.txt")
+    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", own,
+                              "--worktree", str(checkout)]) == 1
+    assert "suite: no verdict is recorded" in capsys.readouterr().err
