@@ -108,8 +108,8 @@ obs = "~/src/obs"                     # use this checkout of component obs if th
   MCP server off. `SE_KERN=off` is another switch, which keeps commands direct.
 
 Work queue tracker, worktree and mirror settings are documented in the
-[work model](../src/skills/work-model/SKILL.md#what-the-project-provides), the `[outside]` table in its
-[Outside issues](../src/skills/work-model/SKILL.md#outside-issues).
+[work model](../src/skills/work-model/references/project.md#what-the-project-provides), the `[outside]` table in its
+[Outside issues](../src/skills/work-model/references/other-repositories.md#outside-issues).
 
 ## Commands
 
@@ -150,7 +150,7 @@ uv run python <se>/scripts/se_modules.py path <name>
 
 A project calls SE's reusable workflows and actions as local copies, `uses: ./.github/...`, which
 SE writes into it at its SE pin. A call of SE's own files would name SE's home, which differs on
-each remote ([Neutral workflows](../src/skills/work-model/SKILL.md#neutral-workflows)).
+each remote ([Neutral workflows](../src/skills/work-model/references/other-repositories.md#neutral-workflows)).
 
 ```sh
 uv run python <se>/scripts/se_workflows.py write [<path>...]
@@ -163,7 +163,7 @@ uv run python <se>/scripts/se_workflows.py check
   - Every project holds `release-kind`, whichever others it calls (`EVERY_PROJECT`): its required
     check `check` calls it on each pull request (`uses: ./.github/actions/release-kind`), the gate
     that refuses a pull request into the integration branch whose description states no release
-    kind ([Release kind](../src/skills/work-model/SKILL.md#release-kind)). `write` adds it where the
+    kind ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)). `write` adds it where the
     pin ships it, and `check` names it missing.
   - Beside them, the files a project holds as SE has them: `RUNME.sh` and `RUNME.ps1`, the
     installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`, which its owner

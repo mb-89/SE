@@ -219,7 +219,7 @@ what docs/guidance.md refuses in them.
 It withholds the pull request's description (the field report) and its comments, because a
 worker's own account misleads a reviewer most. `--claims` adds them under a heading that calls
 them claims to check, never evidence. Without gh it prints its GitHub steps as a plan and reads
-the answers from files ([Without gh](../src/skills/work-model/SKILL.md#without-gh)).
+the answers from files ([Without gh](../src/skills/work-model/references/without-gh.md#without-gh)).
 
 `review.py file` keeps a reviewer's findings out of the chat and out of the queue: it posts the
 review as one comment on the reviewed pull request and files no issue
@@ -333,13 +333,13 @@ another's folders. Where none is there, they name that path and `retro.py collec
 
 `--sessions <file>` adds the cloud sessions' costs: the file holds each session `list_sessions`
 lists, with its `list_events` result events (kinds `["result"]`) as `"events"`. Each session is
-found by its title, `SE/<repo>/<role>/<topic>` ([Visible sessions](../src/skills/work-model/SKILL.md#visible-sessions)),
+found by its title, `SE/<repo>/<role>/<topic>` ([Visible sessions](../src/skills/work-model/references/sessions.md#visible-sessions)),
 and the draft sums its tokens and cost per issue, role and repository; another title is counted
 as other, never guessed.
 
 Without gh it prints the GitHub steps whose
 answers are still missing, round by round, and reads the answers from the files the session saved
-into `--answers <dir>` ([Without gh](../src/skills/work-model/SKILL.md#without-gh)).
+into `--answers <dir>` ([Without gh](../src/skills/work-model/references/without-gh.md#without-gh)).
 
 `retro.py bless` is the one call after the person checks and blesses the prefilled report:
 it records approval, immediately opens this retro's filing gate, posts the report and closes the

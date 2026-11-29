@@ -40,6 +40,10 @@ each named with its check.
   abstraction level, and past the bound the reason is asked for, not a cut enforced; a generated file
   is left out, as its source carries the reason (`long_files`). It has no baseline: it fails from the
   first file without a reason, and an entry naming no such file is refused.
+- skill-lines: no skill, agent or guidance note (SKILL_FILES) holds more than SKILL_LINES lines of
+  body, its front matter left out (rule book doc-007): a file every role loads whole stays one read,
+  and what a role needs only at one moment moves to a reference file one level below it (the
+  guidance note discover-cheap-load-late). It has no baseline: it fails from the first file over.
 - doors: every reach outside a door the checkout declares (its `scripts/doors/*.toml`) is refused at
   its door's level (`scripts/door_report.py`, which owns what a reach and a level are); a door at
   `warn` prints one warning line and passes; a checkout that declares none skips it, naming why; the
@@ -104,6 +108,11 @@ MAX_BYTES = 200_000
 # reasons, by path or glob (the check long-files).
 LONG_LINES = 1_000
 LONG_TABLE = "long_files"
+
+# The most lines of body a skill, an agent or a guidance note holds (the check skill-lines):
+# Anthropic's skill authoring best practices keep a SKILL.md body under 500 lines.
+SKILL_LINES = 500
+SKILL_FILES = ("src/skills/*/SKILL.md", "src/agents/*.md", "guidance/*.md")
 
 # Tracked binary files, each with the reason it is tracked.
 BINARY_ALLOWED: dict[str, str] = {}
@@ -496,6 +505,29 @@ def long_findings(root: Path, reasons: dict[str, str], limit: int | None = None)
     ]
 
 
+def body_lines(text: str) -> int:
+    """The lines of a Markdown file's body: its text after a leading `---` front matter block."""
+    lines = text.splitlines()
+    if lines and lines[0] == "---" and "---" in lines[1:]:
+        lines = lines[lines.index("---", 1) + 1:]
+    return len(lines)
+
+
+def skill_line_findings(root: Path, limit: int | None = None) -> list[str]:
+    """Each tracked skill, agent or guidance note of `root` (SKILL_FILES) whose body is over
+    `limit` lines (default SKILL_LINES)."""
+    limit = SKILL_LINES if limit is None else limit
+    found = []
+    for name in tracked(root):
+        if not any(fnmatch.fnmatchcase(name, pattern) for pattern in SKILL_FILES):
+            continue
+        if (count := body_lines((root / name).read_text(encoding="utf-8"))) > limit:
+            found.append(f"{name}: {count} lines of body, over {limit}; keep the core every role reads "
+                         "and move each part read at one moment to a reference file one level below it "
+                         "(the guidance note discover-cheap-load-late)")
+    return found
+
+
 def doors_skip(root: Path) -> str:
     """Why the door check cannot run on `root`, or "" where it can."""
     folder = root / "scripts" / "doors"
@@ -694,6 +726,7 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "readme": lambda root: readme_findings(root),
     "ported": lambda root: ported_findings(root),
     "long-files": lambda root: long_findings(root, long_reasons(root)),
+    "skill-lines": lambda root: skill_line_findings(root),
     "doors": lambda root: door_findings(root),
     "code": lambda root: code_findings(root),
     "rule-of-five": lambda root: five_findings(root),

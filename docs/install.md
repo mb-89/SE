@@ -105,7 +105,7 @@ workers included. So each session's first prompt names its role's file, `<se>` b
 
 - SE: `Act as the se agent defined in <se>/agents/se.md.`
 - Worker and integrator: the session prompt the work model's
-  [Without gh](../src/skills/work-model/SKILL.md#without-gh) names.
+  [Without gh](../src/skills/work-model/references/without-gh.md#without-gh) names.
 - Reviewer, started by SE on "review PR #n": the line
   `Act as the reviewer agent defined in <se>/agents/reviewer.md.`, then the pull
   request, its repository and SE's session, one per line.
@@ -118,7 +118,7 @@ which wins. Any other value hands over nothing and the greeting names it.
 A running fleet shows in the sidebar as one section, the tag `SE`: SE's own session `SE`, each
 project's integrator `SE/<project>/integrator` with its workers `SE/<project>/worker/<number>/<ticket name>`
 under it, and SE's reviewers `SE/<project>/reviewer/<number>/<pr-branch-name>` beside it, each title
-printed by `work_tickets.py session-title` ([Visible sessions](../src/skills/work-model/SKILL.md#visible-sessions)).
+printed by `work_tickets.py session-title` ([Visible sessions](../src/skills/work-model/references/sessions.md#visible-sessions)).
 
 The greeting needs no permission rule: the plugin's start hook hands it over, and SE opens its
 first message with it. A session whose permission mode asks before commands, and that no one

@@ -58,7 +58,8 @@ def test_the_greeting_names_the_guards_under_copilot_only(tmp_path):
     assert "[copilot] start_sessions = true: off" in line
 
 
-PROCEDURES = ("agents/se.md", "agents/integrator.md", "skills/catch-up/SKILL.md", "skills/work-model/SKILL.md")
+PROCEDURES = ("agents/se.md", "agents/integrator.md", "skills/catch-up/SKILL.md",
+              "skills/work-model/references/copilot.md")
 
 
 def test_every_role_that_starts_sessions_starts_none_under_copilot_unless_the_setting_says_so():

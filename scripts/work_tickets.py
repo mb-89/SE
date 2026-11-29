@@ -205,7 +205,7 @@ class QueueError(Exception):
 
 
 # Relative to se's checkout: an absolute path would carry a user profile path into logs.
-WITHOUT_GH = "src/skills/work-model/SKILL.md#without-gh"
+WITHOUT_GH = "src/skills/work-model/references/without-gh.md#without-gh"
 
 
 class MissingGhError(QueueError):
@@ -2110,7 +2110,7 @@ def outside_cutoffs(root: Path) -> dict[str, int]:
         f'name each repository and its cut-off in {root / "se.toml"}, as '
         '[outside] "<repo>" (beside the checkout\'s origin) or "<host>/<owner>/<repo>" = <last issue '
         'number before the fleet marker> '
-        '(the se checkout\'s src/skills/work-model/SKILL.md#outside-issues)'
+        '(the se checkout\'s src/skills/work-model/references/other-repositories.md#outside-issues)'
     )
     if not table:
         raise QueueError(f"intake --outside: no [outside] table; {remedy}")

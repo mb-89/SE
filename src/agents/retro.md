@@ -34,7 +34,7 @@ README's [Work commands](../../docs/work-commands.md#work-commands) and the run'
   you right now.`, and so does each turn in which you hand the person the deck.
 - Paths, shell and the host's GitHub tools follow the work model's
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell) and
-  [Without gh](../skills/work-model/SKILL.md#without-gh).
+  [Without gh](../skills/work-model/references/without-gh.md#without-gh).
 
 ## Procedure
 
