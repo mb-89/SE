@@ -249,6 +249,12 @@ TIP = "fedcba9876543210fedcba9876543210fedcba98"
 NOW = datetime(2026, 11, 23, 8, 30, tzinfo=timezone.utc)
 
 
+def with_refs(report: str, number: int = 5) -> str:
+    """A work pull request's description as `work_tickets.py pr-body` writes it: the reference to
+    its work issue first, then the field report, which integrate's issue rule reads (pr_issues.py)."""
+    return f"Refs #{number}\n\n{report}"
+
+
 def reported_at(tip: str) -> str:
     """COMPLETE_REPORT describing the branch at `tip`."""
     return COMPLETE_REPORT.replace("**Branch tip:** `abc1234`", f"**Branch tip:** `{tip}`")
@@ -3331,7 +3337,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     def gh_call(root, args):
         calls.append(args)
         if args[:2] == ["pr", "view"]:
-            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": report["body"],
+            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         return ""
     monkeypatch.setattr(
@@ -3448,7 +3454,7 @@ def test_integrate_accepts_an_empty_discovery_branch(main_checkout, monkeypatch)
     monkeypatch.setattr(
         work_tickets,
         "run_gh",
-        lambda root, args: json.dumps({"headRefName": "feature/discovery", "headRefOid": head, "body": report["body"],
+        lambda root, args: json.dumps({"headRefName": "feature/discovery", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else "",
     )
@@ -3491,7 +3497,7 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
     monkeypatch.setattr(
         work_tickets, "run_gh",
         lambda root, args: json.dumps({"headRefName": "feature/claimed", "headRefOid": head,
-                                       "body": report["body"],
+                                       "body": with_refs(report["body"]),
                                        "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else "")
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: "")
@@ -3520,7 +3526,7 @@ def test_integrate_failure_restores_pre_merge_main_and_escalates(
     def gh_call(root, args):
         calls.append(args)
         if args[:2] == ["pr", "view"]:
-            return json.dumps({"headRefName": "feature/failure", "headRefOid": head, "body": report["body"],
+            return json.dumps({"headRefName": "feature/failure", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         return ""
     monkeypatch.setattr(work_tickets, "run_gh", gh_call)
@@ -3575,7 +3581,7 @@ def test_integrate_refuses_a_failing_kern_test_after_a_passing_suite_and_escalat
         calls.append(args)
         if args[:2] == ["pr", "view"]:
             return json.dumps({"headRefName": "feature/kern", "headRefOid": head,
-                               "body": report["body"], "url": "https://git.example/owner/repo/pull/7"})
+                               "body": with_refs(report["body"]), "url": "https://git.example/owner/repo/pull/7"})
         return ""
     monkeypatch.setattr(work_tickets, "run_gh", gh_call)
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args))
@@ -3639,7 +3645,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     def gh_call(root, args):
         calls.append(args)
         if args[:2] == ["pr", "view"]:
-            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": report["body"],
+            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         return ""
     monkeypatch.setattr(
@@ -3815,7 +3821,7 @@ def test_integrate_conflict_aborts_without_escalating(main_checkout, monkeypatch
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: report)
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (json.dumps({"headRefName": "feature/conflict", "headRefOid": head, "body": report["body"],
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (json.dumps({"headRefName": "feature/conflict", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"}) if args[:2] == ["pr", "view"] else ""))
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args))
     with pytest.raises(work_tickets.QueueError, match="shared.txt"):
@@ -3840,7 +3846,7 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: report)
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (json.dumps({"headRefName": "feature/blocked", "headRefOid": head, "body": report["body"],
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (json.dumps({"headRefName": "feature/blocked", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"}) if args[:2] == ["pr", "view"] else ""))
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args))
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, description: None)
@@ -3862,7 +3868,7 @@ def integration_fakes(monkeypatch, head: str, reported: str | None = None,
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: report)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": report["body"],
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     monkeypatch.setattr(
@@ -3970,10 +3976,18 @@ LANDING_BODY = ("Refs https://git.example/owner/tracker/issues/5\n\n"
                 "\n\n<!-- se:field-report-in 7 -->\n\nRelease-kind: minor\n")
 
 
+def without_verdict(body: str) -> str:
+    """A landing body without the integrator's verdict line (docs/method.md "The landing record"),
+    which names the tree and the SE commit of the run; refused where it carries none."""
+    found = work_tickets.VERDICT_PATTERN.search(body)
+    assert found is not None, f"no verdict line in {body!r}"
+    return body.replace(f"\n{found[0]}\n", "", 1)
+
+
 def landing_body_and_metrics(body: str) -> tuple[str, dict | None]:
-    """A handed-off landing body split into what precedes its last line and the integration's
-    metrics line that last line holds (docs/running.md "Metrics")."""
-    head, _, last = body.rstrip("\n").rpartition("\n")
+    """A handed-off landing body split into what precedes its last line, the verdict line taken
+    out, and the integration's metrics line that last line holds (docs/running.md "Metrics")."""
+    head, _, last = without_verdict(body).rstrip("\n").rpartition("\n")
     return head, work_tickets.metrics.of_text(last)
 
 
@@ -4000,7 +4014,7 @@ def test_integrate_lands_through_a_squash_pull_request_after_waiting_for_check(
         "comment", "close_pull"]
     assert github.calls[1] == ("create_pull", landing, "main", title)
     pull = github.pulls[0]
-    assert pull["body"] == LANDING_BODY  # a link to the work pull request, whose description is the report
+    assert without_verdict(pull["body"]) == LANDING_BODY  # a link to the work pull request, whose description is the report
     assert waits == [30, 30]  # two polls before the run completed
     _, number, sha, squash_title, message = github.calls[5]
     assert (number, squash_title, message) == (20, title, "Release-kind: minor")
@@ -4151,7 +4165,7 @@ def test_integrate_reuses_the_open_landing_pull_request(main_checkout, monkeypat
 
     assert [call[0] for call in github.calls][:3] == ["open_pull", "update_pull", "check_run"]
     assert github.pulls == [github.pulls[0]] and github.pulls[0]["merged"]
-    assert github.pulls[0]["body"] == LANDING_BODY
+    assert without_verdict(github.pulls[0]["body"]) == LANDING_BODY
     assert "Landing pull request reused: https://git.example/owner/repo/pull/31" in capsys.readouterr().out
 
 
@@ -4299,7 +4313,7 @@ def test_a_fast_forward_refused_while_check_runs_waits_for_it_and_pushes_again(
     waited: list[str] = []
     wait_for_check = work_tickets.wait_for_check
     monkeypatch.setattr(work_tickets, "wait_for_check",
-                        lambda door, sha, url: waited.append(sha) or wait_for_check(door, sha, url))
+                        lambda door, sha, url, name: waited.append(sha) or wait_for_check(door, sha, url, name))
 
     commit = work_tickets.integrate(main_checkout, 7, None, None)
 
@@ -4391,7 +4405,7 @@ def handed_off_worker(main_checkout: Path, monkeypatch, github) -> tuple[str, li
                         lambda root, args, body: pytest.fail(f"gh {args}"))
     saved = main_checkout.parent / "saved"
     saved.mkdir()
-    (saved / "pr.md").write_text(reported_at(head), encoding="utf-8")
+    (saved / "pr.md").write_text(with_refs(reported_at(head)), encoding="utf-8")
     (saved / "issue.md").write_text(reported_at(head), encoding="utf-8")
     return head, ["integrate", "7", "--pr-description", str(saved / "pr.md"),
                   "--issue-body", str(saved / "issue.md"), "--branch", "feature/worker"]
@@ -4490,7 +4504,7 @@ def rule_book_worker(main_checkout: Path, monkeypatch, github, gate: str | None
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: pytest.fail(f"gh {args}"))
     saved = main_checkout.parent / "saved"
     saved.mkdir()
-    (saved / "pr.md").write_text(reported_at(head), encoding="utf-8")
+    (saved / "pr.md").write_text(with_refs(reported_at(head)), encoding="utf-8")
     (saved / "issue.md").write_text(reported_at(head), encoding="utf-8")
     return head, ["integrate", "7", "--pr-description", str(saved / "pr.md"),
                   "--issue-body", str(saved / "issue.md"), "--branch", "feature/worker"], saved
@@ -4775,12 +4789,12 @@ class SessionSteps:
         if tool == "pull_request_read" and method == "get" and input_["pullNumber"] == 7:
             assert input_["repo"] == "repo", f"pull request #7 lives on origin: {input_}"
             head = self.github.git("rev-parse", "refs/heads/feature/worker")
-            return {"number": 7, "body": reported_at(head), "html_url": "https://git.example/owner/repo/pull/7",
+            return {"number": 7, "body": with_refs(reported_at(head)), "html_url": "https://git.example/owner/repo/pull/7",
                     "head": {"ref": "feature/worker", "sha": head}}
         if tool == "issue_read" and method in ("get", "get_comments") and input_["repo"] != "tracker":
             raise AssertionError(f"the work issue lives on the tracker, owner/tracker: {input_}")
         if tool == "issue_read" and method == "get" and input_["issue_number"] == 5 and len(self.asked) < 3:
-            return {"number": 5, "title": "feature/worker", "state": "open",
+            return {"number": 5, "title": "feature/worker", "state": "open", "labels": ["work"],
                     "html_url": "https://git.example/owner/tracker/issues/5", "body": reported_at(self.github.git("rev-parse", "refs/heads/feature/worker"))}
         if tool == "list_issues":
             return {"issues": [], "totalCount": 0}
@@ -5068,7 +5082,7 @@ def test_the_hand_off_plan_titles_by_the_goal_and_links_a_report_over_the_body_l
     report = reported_at(head).replace("## Spec gaps\n\nNone.",
                                        "## Spec gaps\n\n" + "A long finding. " * 5000)
     assert len(report) > 65536  # GitHub's limit on a pull request body
-    (saved / "pr.md").write_text(report, encoding="utf-8")
+    (saved / "pr.md").write_text(with_refs(report), encoding="utf-8")
     (saved / "issue.md").write_text(
         "## Goal\n\nLand the worker file on main (SE#3, PR #4). Why it matters.\n\n" + report,
         encoding="utf-8")
@@ -5314,7 +5328,7 @@ def test_integrate_keeps_a_planned_splits_issue_open_and_comments_the_pieces_lef
     the last piece, complete, closes it (the read-back test above)."""
     head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
     saved = main_checkout.parent / "saved" / "pr.md"
-    saved.write_text(planned_split(reported_at(head)), encoding="utf-8")
+    saved.write_text(with_refs(planned_split(reported_at(head))), encoding="utf-8")
     assert run(main_checkout, *arguments) == 0
     commit = session_squash(main_checkout, "refs/heads/land/feature/worker")
     capsys.readouterr()
@@ -5370,8 +5384,8 @@ def test_integrate_read_back_closes_a_partial_whose_every_piece_left_has_its_hom
     none stays open for a remainder."""
     head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
     (main_checkout.parent / "saved" / "pr.md").write_text(
-        partial_without_pieces(reported_at(head),
-                               "- **R8, the off switch:** kern cannot yet; filed as #12."),
+        with_refs(partial_without_pieces(reported_at(head),
+                                         "- **R8, the off switch:** kern cannot yet; filed as #12.")),
         encoding="utf-8")
     assert run(main_checkout, *arguments) == 0
     handoff = main_checkout / ".se" / "handoff" / "feature-worker.json"
@@ -5693,7 +5707,11 @@ def test_a_recorded_fix_commit_on_the_landing_is_tested_and_reads_back_clean(
     assert squash["arguments"]["expectedHeadSha"] == fix
     old = next(step for step in before["plan"]["steps"] if step["tool"] == "create_pull_request")
     new = next(step for step in state["plan"]["steps"] if step["tool"] == "create_pull_request")
-    assert new == old  # the landing pull request keeps its body and metrics line
+    # The landing pull request keeps its body and metrics line; its verdict line names the new tree.
+    old_body, new_body = old["arguments"].pop("body"), new["arguments"].pop("body")
+    assert new == old and without_verdict(new_body) == without_verdict(old_body)
+    tree = git_run(main_checkout, "rev-parse", f"{fix}^{{tree}}", check=True).stdout.strip()
+    assert work_tickets.VERDICT_PATTERN.search(new_body)["tree"] == tree
     assert f"Recorded 1 fix commit(s) on land/feature/worker, now the tested landing at {fix[:12]}" in out
     assert f"the merge now expects {fix[:12]}" in out
     assert git_run(main_checkout, "branch", "--show-current", check=True).stdout.strip() == "main"
@@ -5803,6 +5821,116 @@ def test_integrate_read_back_refuses_a_landing_without_its_metrics_line(
     assert "--read-back needs --landing-description" in capsys.readouterr().err
     assert read_back(main_checkout, landing_as_read(main_checkout)) == 0
     assert squashed_onto_origin(main_checkout, commit)
+
+
+@pytest.mark.parametrize("change", ["drop", "other tree"])
+def test_integrate_read_back_refuses_a_landing_without_its_verdict_line(
+        main_checkout, monkeypatch, github, capsys, change):
+    """SE#1766: the landing pull request carries the integrator's verdict line, the method's checks
+    integrate ran on the landing head for the project's CI (docs/method.md "The landing record");
+    a body without it, or naming another tree, is refused before the close-out."""
+    _, arguments = handed_off_worker(main_checkout, monkeypatch, github)
+    assert run(main_checkout, *arguments) == 0
+    commit = session_squash(main_checkout, "refs/heads/land/feature/worker")
+    description = landing_as_read(main_checkout)
+    body = description.read_text(encoding="utf-8")
+    found = work_tickets.VERDICT_PATTERN.search(body)
+    assert found is not None and "issue rule passed" in found[0] and "field report passed" in found[0]
+    other = found[0].replace(found["tree"], "0" * len(found["tree"]))
+    description.write_text(body.replace(found[0] + "\n", "" if change == "drop" else other + "\n"),
+                           encoding="utf-8")
+    capsys.readouterr()
+
+    assert read_back(main_checkout, description) == 1
+
+    err = capsys.readouterr().err
+    said = ("has no verdict line `SE checks: se <commit> on tree <tree>: ...`" if change == "drop"
+            else f"names tree 000000000000, not the landed tree {found['tree'][:12]}")
+    assert f"The landing pull request #20's description {said}" in err
+    assert "nothing was closed" in err
+    assert read_back(main_checkout, landing_as_read(main_checkout)) == 0
+    assert squashed_onto_origin(main_checkout, commit)
+
+
+def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_checkout, monkeypatch):
+    """SE#1766: integrate runs CI's issue rule (pr_issues.py) on the work pull request, so no
+    project's CI needs to: a description that does not name its work issue lands nothing."""
+    head, calls = delivered_worker(main_checkout, monkeypatch)
+    report = reported_at(head)
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
+        json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": report,
+                    "url": "https://git.example/owner/repo/pull/7"}) if args[:2] == ["pr", "view"] else ""))
+    before = origin_main(main_checkout)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.integrate(main_checkout, 7, None, None)
+
+    message = str(refused.value)
+    assert message.startswith("pull request #7's description fails the issue rule")
+    assert "name the work issue in the description's first line, `Refs <issue url>`" in message
+    assert "nothing was merged" in message and origin_main(main_checkout) == before
+    assert git_run(main_checkout.parent / "origin.git", "rev-parse", "--verify", "--quiet",
+                   "refs/heads/land/feature/worker").returncode != 0, "nothing was pushed"
+
+
+def test_integrate_refuses_a_landing_whose_field_report_fails_its_check_naming_the_finding(
+        main_checkout, monkeypatch):
+    """SE#1766: the field report's check (field-report --check) runs in integrate on the work
+    pull request, as CI's field-report step ran it: a report that fails it lands nothing."""
+    head, calls = delivered_worker(main_checkout, monkeypatch)
+    broken = with_refs(reported_at(head)).replace("**Release kind:** minor — adds an example command",
+                                                  "**Release kind:** sometimes")
+    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
+        json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": broken,
+                    "url": "https://git.example/owner/repo/pull/7"}) if args[:2] == ["pr", "view"] else ""))
+    before = origin_main(main_checkout)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert "Release kind" in str(refused.value), str(refused.value)
+    assert origin_main(main_checkout) == before
+
+
+def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push(main_checkout, monkeypatch):
+    """SE#1766 requirement 5: integrate runs se.toml [tests.checks] (hygiene, the layout, the
+    command reference: every check CI's check job runs) on the merged tree before it pushes, so a
+    tree two landings broke between them is refused here, not first in CI."""
+    head, _ = delivered_worker(main_checkout, monkeypatch)
+    checked: list[str] = []
+
+    def suite(root, **_):
+        checked.append(git_run(root, "rev-parse", "HEAD", check=True).stdout.strip())
+        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run python "
+                                      "scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
+
+    monkeypatch.setattr(work_tickets, "run_suite", suite)
+    before = origin_main(main_checkout)
+
+    with pytest.raises(work_tickets.QueueError, match=r"check hygiene failed"):
+        work_tickets.integrate(main_checkout, 7, None, None)
+
+    landed = checked[0]
+    assert git_run(main_checkout, "merge-base", "--is-ancestor", head, landed).returncode == 0, (
+        "the checks ran on the merged tree, which holds the work branch's head")
+    assert origin_main(main_checkout) == before
+    assert git_run(main_checkout.parent / "origin.git", "rev-parse", "--verify", "--quiet",
+                   "refs/heads/land/feature/worker").returncode != 0, "nothing was pushed"
+
+
+def test_the_landing_waits_for_the_check_se_toml_integrate_names(tmp_path):
+    """SE#1766: the landing waits for the project's own required check, by the name se.toml
+    [integrate] check gives it (built in `check`)."""
+    assert work_tickets.required_check(tmp_path) == "check"
+    (tmp_path / "se.toml").write_text('[integrate]\ncheck = "tests"\n', encoding="utf-8")
+    assert work_tickets.required_check(tmp_path) == "tests"
+    plan = work_tickets.landing_plan("git.example/owner/repo", "land/x", "main", "a" * 40, "b" * 40,
+                                     "t", "m", "d", "then", "git.example/owner/repo", check="tests")
+    waited = next(step for step in plan.steps if step.action == "wait_check")
+    assert "until the check run tests on " in waited.note
+    (tmp_path / "se.toml").write_text('[integrate]\ncheck = ""\n', encoding="utf-8")
+    with pytest.raises(work_tickets.QueueError, match="names the project's required check"):
+        work_tickets.required_check(tmp_path)
 
 
 def test_integrate_chooses_the_hand_off_where_gh_is_not_signed_in(
@@ -7635,7 +7763,7 @@ def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_g
     def gh_call(root, args):
         calls.append(args)
         if args[:2] == ["pr", "view"]:
-            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": report["body"],
+            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": with_refs(report["body"]),
                            "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["issue", "close"]:
             closed.add(args[2])
@@ -7679,7 +7807,7 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
     def gh_call(root, args):
         calls.append(args)
         if args[:2] == ["pr", "view"]:
-            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": report["body"],
+            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": with_refs(report["body"]),
                                "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["issue", "close"]:
             closed.add(args[2])
@@ -7751,7 +7879,7 @@ def test_integrate_leaves_an_issue_with_open_points_of_the_landed_head_open(
         calls.append(args)
         if args[:2] == ["pr", "view"]:
             return json.dumps({"headRefName": "feature/worker", "headRefOid": head,
-                               "body": report["body"], "url": "https://git.example/owner/repo/pull/7"})
+                               "body": with_refs(report["body"]), "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["issue", "view"]:
             return "OPEN\n"
         return ""
@@ -7874,7 +8002,7 @@ class FlowGh:
 
     def __init__(self) -> None:
         self.issue = {"number": 5, "title": BRANCH, "body": BODY, "url": URL, "state": "OPEN",
-                      "updatedAt": "2026-11-04T10:00:00Z", "comments": [], "labels": []}
+                      "updatedAt": "2026-11-04T10:00:00Z", "comments": [], "labels": [{"name": "work"}]}
         self.pulls: list[dict] = []
         self.calls: list[list[str]] = []
 

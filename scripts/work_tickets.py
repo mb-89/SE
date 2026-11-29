@@ -8791,18 +8791,87 @@ def without_tool_footer(body: str) -> str:
 
 
 def landing_description(work_pull_url: str, work_pull_number: int, issue_url: str | None, kind: str,
-                        metrics_line: dict[str, object] | None = None) -> str:
+                        metrics_line: dict[str, object] | None = None,
+                        verdict_line: str | None = None) -> str:
     """The landing pull request's description: short enough for any tool argument, it names the
     work issue and the work pull request whose description is the field report, the marker CI's
     field-report step reads that report by (.github/workflows/check.yml) and the landing's
     `Release-kind: <kind>` line, the kind its squash commit's trailer carries, so CI's release-kind
     gate passes it (pr_issues.py --release-kind); it ends in the integration's metrics line, which
-    outlives a cloud integrator's container for `retro.py collect` (docs/running.md "Metrics")."""
+    outlives a cloud integrator's container for `retro.py collect` (docs/running.md "Metrics").
+    Before it stands the integrator's verdict line (`verdict_line`, `landing_verdict_line`): the
+    method's checks integrate ran on the landing head, in place of a project CI's run of them."""
     return ((f"Refs {issue_url}\n\n" if issue_url is not None else "")
             + f"Lands {work_pull_url}, whose description is the field report.\n\n"
             + FIELD_REPORT_IN.format(number=work_pull_number) + "\n\n"
             + release_kind_line(kind) + "\n"
+            + (f"\n{verdict_line}\n" if verdict_line is not None else "")
             + (f"\n{metrics.text(metrics_line)}\n" if metrics_line is not None else ""))
+
+
+# The integrator's verdict line of a landing (docs/method.md "The landing record"): the method's
+# checks integrate ran on the landing head, which no project's CI runs.
+VERDICT_PREFIX = "SE checks: "
+VERDICT_PATTERN = re.compile(r"^SE checks: se (?P<se>\S+) on tree (?P<tree>[0-9a-f]{40}|[0-9a-f]{64}): "
+                             r"(?P<checks>.+); suite (?P<suite>[0-9a-f]{12})$", re.MULTILINE)
+
+
+def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: int | None,
+                       work_issue: dict[str, object] | None, tracker: str) -> str:
+    """CI's issue rule (pr_issues.py, its one owner; the work model's "Integration branch"), run by
+    integrate on the work pull request, so no project's CI needs to: its description names its open
+    work issue (the one its field report names) by `Refs`, `Closes` or `Fixes`, or declares an
+    authorized fix. The verdict, or a refusal naming the remedy; labels a hand-off from files did
+    not read are said, not assumed."""
+    issues = sibling("pr_issues")
+    body, number = str(pull.get("body") or ""), pull_number
+    host, repository = repo_host(tracker) or "github.com", api_repo(tracker)
+    labels = (work_issue or {}).get("labels")
+
+    class Known:  # the door pr_issues reads through: the work issue integrate read already
+        def __init__(self) -> None:
+            self.repository, self.host = repository, host
+
+        def issue(self, wanted: int) -> dict | None:
+            if wanted != work_number:
+                return None
+            return {"state": "open", "labels": labels if labels is not None else [{"name": issues.WORK_LABEL}]}
+
+    lines: list[str] = []
+    if issues.names_work_issue(Known(), body, lines, lands=False):
+        if work_number is None:
+            return "passed (authorized fix)"
+        return "passed" if labels is not None else "passed (its labels not read)"
+    raise QueueError(
+        f"pull request #{number}'s description fails the issue rule, which integrate runs on the "
+        f"work pull request for the project's CI (pr_issues.py):{' '.join(lines) or ' it names no issue'}; "
+        f"{issues.REMEDY}; nothing was merged")
+
+
+def landing_verdict_line(root: Path, landed: str, issue_rule: str, public_check: bool) -> str:
+    """The verdict line of the landing head `landed`: the SE commit that ran the checks, the
+    landed tree, each check's verdict and the suite's hash (scripts/ci_trust.py suite_hash)."""
+    commit = sibling("public_check").se_commit() or "unknown"
+    return (f"{VERDICT_PREFIX}se {commit[:12]} on tree {tree_of(root, landed)}: issue rule "
+            f"{issue_rule}; field report passed; public check "
+            f"{'passed' if public_check else 'off (project.public_check = false)'}; "
+            f"suite {trust.suite_hash(root, landed)[:12]}")
+
+
+def landed_verdict(root: Path, state: dict[str, object], landing_pull: int, description: str) -> None:
+    """Refuse a landing pull request whose `description` carries no verdict line, or one naming
+    another tree than the landed commit's (docs/method.md "The landing record"); nothing is
+    closed."""
+    found = VERDICT_PATTERN.search(without_tool_footer(description))
+    tree = tree_of(root, str(state["landed"]))
+    if found is None or found["tree"] != tree:
+        what = (f"names tree {found['tree'][:12]}, not the landed tree {tree[:12]}" if found is not None
+                else f"has no verdict line `{VERDICT_PREFIX}se <commit> on tree <tree>: ...`")
+        raise QueueError(
+            f"The landing pull request #{landing_pull}'s description {what}: integrate writes the "
+            "line of the method's checks it ran on the landing head, as the body of the plan's "
+            f"create_pull_request step. Update it to that body (update_pull_request #{landing_pull}), "
+            "save it again and read back again; nothing was closed")
 
 
 def parsed_identity(configured: object, source: str) -> tuple[str, str]:
@@ -8928,6 +8997,18 @@ FAST_FORWARD_REMEDY = (
     "the commit `check` passed is the one way in; then integrate again, which reuses the landing "
     f"pull request. Or set landing = \"{SQUASH}\" in [integrate] of se.toml"
 )
+
+
+def required_check(root: Path) -> str:
+    """se.toml [integrate] check: the name of the project's own required check, the one a landing
+    waits for and merges only on its success; "check" built in (docs/settings.md "Landing on
+    main")."""
+    value = se_table(root, "integrate").get("check", CHECK_NAME)
+    if not isinstance(value, str) or not value.strip():
+        raise QueueError(
+            f"[integrate] check in {root / 'se.toml'} is {value!r}; it names the project's required "
+            f"check, a non-empty string (built in {CHECK_NAME!r}); nothing was merged")
+    return value.strip()
 
 
 def landing_mode(root: Path) -> str:
@@ -9324,27 +9405,28 @@ class GitHub:
                 and pull.get("merged_at") and pull.get("head")] if isinstance(pulls, list) else []
 
 
-def wait_for_check(door: GitHub, sha: str, pull_url: str) -> str:
-    """Wait for the required check `check` on the landing head `sha`; its run's URL once it
-    succeeds, refused when it concludes otherwise or does not finish within CHECK_POLLS polls."""
+def wait_for_check(door: GitHub, sha: str, pull_url: str, name: str = CHECK_NAME) -> str:
+    """Wait for the required check `name` (se.toml [integrate] check, `required_check`) on the
+    landing head `sha`; its run's URL once it succeeds, refused when it concludes otherwise or
+    does not finish within CHECK_POLLS polls."""
     for poll in range(1, CHECK_POLLS + 1):
-        run = door.check_run(sha, CHECK_NAME)
+        run = door.check_run(sha, name)
         if run is not None and run.get("status") == "completed":
             url = str(run.get("html_url") or pull_url)
             if run.get("conclusion") == "success":
-                print(f"Check {CHECK_NAME}: success ({url})")
+                print(f"Check {name}: success ({url})")
                 return url
             raise QueueError(
-                f"The required check {CHECK_NAME} concluded {run.get('conclusion')} on {sha[:12]} "
+                f"The required check {name} concluded {run.get('conclusion')} on {sha[:12]} "
                 f"({url}); nothing was merged into the integration branch. Read the run, fix the "
                 "cause on the work branch, then integrate again"
             )
         state = "not started" if run is None else str(run.get("status"))
-        print(f"Check {CHECK_NAME}: {state} on {sha[:12]} (poll {poll}/{CHECK_POLLS}); "
+        print(f"Check {name}: {state} on {sha[:12]} (poll {poll}/{CHECK_POLLS}); "
               f"waiting {CHECK_POLL_SECONDS} s")
         github_wait(CHECK_POLL_SECONDS)
     raise QueueError(
-        f"The required check {CHECK_NAME} did not finish on {sha[:12]} within "
+        f"The required check {name} did not finish on {sha[:12]} within "
         f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was merged. Look at "
         "the pull request's checks, then integrate again, which reuses the pull request"
     )
@@ -9481,7 +9563,8 @@ def accept_status(door: GitHub, verdict: dict[str, str]) -> str:
 
 def landing_plan(remote: str, landing: str, target: str, base: str, landed: str, title: str,
                  message: str, description: str, then: str, tracker: str,
-                 mode: str = SQUASH, *, verdict: dict[str, str] | None = None) -> Plan:
+                 mode: str = SQUASH, *, verdict: dict[str, str] | None = None,
+                 check: str = CHECK_NAME) -> Plan:
     """The pause search on `tracker`, then open or reuse the landing pull request, wait for `check` on `landed` and, for a squash landing,
     squash-merge it there with exactly `title` and `message`: the GitHub steps of landing on
     `target`. A fast-forward landing ends at the check: the push that moves `target` to `landed`
@@ -9493,7 +9576,7 @@ def landing_plan(remote: str, landing: str, target: str, base: str, landed: str,
     waiting = Step("wait_check", "pull_request_read", {
         **where, "method": "get_check_runs", "pullNumber": number},
         note=f"Every {CHECK_POLL_SECONDS} s, up to {CHECK_POLLS * CHECK_POLL_SECONDS // 60} "
-             f"minutes, until the check run {CHECK_NAME} on {landed} completes; any conclusion "
+             f"minutes, until the check run {check} on {landed} completes; any conclusion "
              "but success: merge nothing, fix the cause on the work branch, integrate again",
         gives=("check run url",))
     if verdict is not None:
@@ -9571,7 +9654,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
                 raise QueueError(f"{landing} is at {landed[:12]}, not the head {verdict['sha'][:12]} "
                                  "the integrator's status is for; nothing was merged")
             return {"check run url": accept_status(door, verdict)}
-        return {"check run url": wait_for_check(door, landed, seen["url"])}
+        return {"check run url": wait_for_check(door, landed, seen["url"], required_check(root))}
 
     def write_status(arguments: dict[str, object], _: str) -> None:
         sha = str(arguments["sha"])
@@ -9615,7 +9698,8 @@ def push_landing(root: Path, door: GitHub, target: str, base: str, landed: str,
     read landing pull request `number` back, which GitHub marks merged at `landed` itself; the
     landed commit. `once` as fast_forward takes it."""
     fast_forward(root, target, base, landed, once,
-                 lambda: wait_for_check(door, landed, f"landing pull request #{number}"))
+                 lambda: wait_for_check(door, landed, f"landing pull request #{number}",
+                                        required_check(root)))
     read = door.pull(number, MERGE_CONFIRMATION.format(number=number))
     if read.get("merged"):
         print(f"Landing pull request #{number}: merged at {str(read.get('merge_commit_sha'))[:12]}")
@@ -9769,11 +9853,12 @@ def relay_work_issue(relay, pull_number: int, tracker: str, report: str, work_nu
     origin), with its comments, its body checked against the field report at project.version
     `version`."""
     owner, name = api_repo(tracker).split("/")
-    body = str(relay_issue_read(relay, owner, name, work_number)["body"])
+    issue = relay_issue_read(relay, owner, name, work_number)
+    body = str(issue["body"])
     problems = field_report_problems(report, body, version)
     if problems:
         raise field_report_error(f"in pull request #{pull_number}", problems)
-    return {"body": body}
+    return {"body": body, "labels": issue.get("labels") or []}
 
 
 def taken_verdict(root: Path, remote: str, head: str) -> str | None:
@@ -9924,6 +10009,8 @@ def integrate(
     issue_body = str(work_issue.get("body") or "") if work_issue is not None else ""
     kind = release_trailer(root, branch, issue_body, report)
     try:
+        feedback.phase("the issue rule on the work pull request")
+        issue_rule = landing_issue_rule(pull, pull_number, work_number, work_issue, tracker)
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
@@ -9986,7 +10073,7 @@ def integrate(
             "pieces": planned_pieces(report), "left": partial_left(report),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
-            "landing_mode": mode, "took": took,
+            "landing_mode": mode, "took": took, "issue_rule": issue_rule,
             **({"landing_once": True} if once else {}),
         }
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
@@ -10002,9 +10089,10 @@ def integrate(
         description = landing_description(
             str(pull.get("url") or pull_url(remote, pull_number)), pull_number,
             issue_url(tracker, work_number) if work_number is not None else None,
-            state["release_kind"], metrics.snapshot())
+            state["release_kind"], metrics.snapshot(),
+            landing_verdict_line(root, landed, issue_rule, public_check_enabled(root)))
         plan = landing_plan(remote, landing, target, base, landed, title, message, description,
-                            then, tracker, mode, verdict=verdict)
+                            then, tracker, mode, verdict=verdict, check=required_check(root))
         door = relay_door(root, remote) if handing_off else None
         if door is not None:  # one call through kern: each GitHub step is a github.step
             feedback.phase("landing plan through kern's relay: the landing pull request, its "
@@ -10015,9 +10103,9 @@ def integrate(
                 given["merge commit sha"] = push_landing(root, door, target, base, landed,
                                                          landing_pull, once)
             feedback.phase("read back the landing pull request and the landed commit")
-            landed_metrics({**state, "plan": plan.data()}, landing_pull,
-                           str(door.pull(landing_pull, LANDING_READ_BACK.format(
-                               number=landing_pull)).get("body") or ""))
+            read = str(door.pull(landing_pull, LANDING_READ_BACK.format(number=landing_pull)).get("body") or "")
+            landed_metrics({**state, "plan": plan.data()}, landing_pull, read)
+            landed_verdict(root, state, landing_pull, read)
             commit = landing_read_back(root, target, base, landed, str(given["merge commit sha"]))
         elif handing_off:
             path = handoff_path(root, branch)
@@ -10209,6 +10297,7 @@ def read_back_integration(root: Path, branch: str, landing_pull: int, check_run:
         description = relayed_landing_description(root, state, landing_pull)
     metrics.note(issue=state["work_number"])
     landed_metrics(state, landing_pull, description)
+    landed_verdict(root, state, landing_pull, description)
     merged = None
     if state.get("landing_mode") == FAST_FORWARD:  # the plan ended at the check: the push is git's
         feedback.phase(f"fast-forward {state['target']} to the landing commit")
@@ -10305,10 +10394,14 @@ def record_fix(root: Path, branch: str) -> str:
     old_plan = state.get("plan") if isinstance(state.get("plan"), dict) else {}
     steps = {step.get("tool"): step.get("arguments") or {} for step in old_plan.get("steps", [])}
     opened, squashed = steps.get("create_pull_request", {}), steps.get("merge_pull_request", {})
+    body = str(opened.get("body") or "")
+    if (found := VERDICT_PATTERN.search(body)) is not None:  # the line names the new head's tree
+        body = body.replace(found[0], landing_verdict_line(
+            root, new, str(state.get("issue_rule") or "passed"), public_check_enabled(root)), 1)
     plan = landing_plan(str(state["remote"]), landing, target, str(state["base"]), new,
                         str(opened.get("title") or ""), str(squashed.get("commit_message") or ""),
-                        str(opened.get("body") or ""), str(old_plan.get("then") or ""),
-                        str(state["tracker"]), SQUASH)
+                        body, str(old_plan.get("then") or ""),
+                        str(state["tracker"]), SQUASH, check=required_check(root))
     state.update(landed=new, suite=suite_result, plan=plan.data(),
                  fixes=[*(state.get("fixes") or []), *fixes])
     path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -13108,7 +13201,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
                         release_description(tag, packages, kind), then, tracker, mode,
-                        verdict=verdict)
+                        verdict=verdict, check=required_check(root))
     door = relay_door(root, remote) if handing_off else None
     if handing_off and door is None:
         path = handoff_path(root, RELEASE_HANDOFF)
