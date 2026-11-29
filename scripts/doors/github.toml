@@ -1,5 +1,5 @@
-# GitHub: gh, its binary's one resolver and the REST API's host. Read by scripts/door_report.py, whose
-# docstring owns the keys.
+# GitHub: gh, its binary's one resolver and the REST API's host. Read by `se doors` (components/checks/doors.go), whose
+# documentation owns the keys.
 #
 # GitHub decides nothing yet: which of today's reaches is the one GitHub door is the owner's question,
 # so `files` is empty and every reach counts, at warn while they move behind the door once it is

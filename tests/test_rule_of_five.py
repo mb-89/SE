@@ -11,7 +11,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import hygiene  # noqa: E402
 import rule_of_five  # noqa: E402
 
 
@@ -97,4 +96,4 @@ def test_a_setting_it_cannot_run_from_is_a_setup_error(tmp_path, capsys, table, 
 
 
 def test_ses_checkout_passes_the_rule_of_five_at_its_level(capsys):
-    assert hygiene.five_findings(ROOT) == []
+    assert rule_of_five.main(["check", "--root", str(ROOT)]) == 0

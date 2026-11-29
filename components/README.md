@@ -63,7 +63,7 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 
 - **The rule.** hygiene's check `ports` refuses a Go package `ports.toml` does not declare, and
   its check `originals` names each original still standing, a warning until the last one goes
-  (`scripts/hygiene.py` `ORIGINALS_LEVEL`).
+  (`checks/hygiene.go` `OriginalsLevel`).
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template <verb>` ([The template engine in Go](#the-template-engine-in-go)) and

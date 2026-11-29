@@ -1,7 +1,7 @@
 # The process door (rule book des-004): every program SE runs as a child process starts through
 # scripts/process_door.py (`run`, or `start` for one that runs beside SE), git through
 # scripts/git_door.py and a shell through scripts/shell_door.py, the three doors that start one.
-# Read by scripts/door_report.py, whose docstring owns the keys.
+# Read by `se doors` (components/checks/doors.go), whose documentation owns the keys.
 #
 # Its ground is the code that runs, not the tests: a test's start is the spawn guard's
 # (scripts/spawn_guard.py), which refuses one outside a contract or entry-point test at runtime.

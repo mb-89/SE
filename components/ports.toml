@@ -7,7 +7,7 @@
 # `<path>` (a whole file) or `<path>:<name>` (a function or class defined at the top of that
 # file), [] for a package that ports nothing; `why`, for [], what the package is instead.
 #
-# Read by scripts/hygiene.py: its check `ports` refuses a Go package declared nowhere here, and its
+# Read by `se hygiene` (checks/hygiene.go): its check `ports` refuses a Go package declared nowhere here, and its
 # check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
 # they go, "error" from the landing that retires the last).
 
@@ -109,3 +109,9 @@ original = ["scripts/timeline.py:read", "scripts/timeline.py:rows", "scripts/tim
 [ports."render/pyjson"]
 original = []
 why = "Python's json as the render component's decks and settings write it, for the bytes the Python build wrote"
+
+[ports.checks]
+# scripts/hygiene.py and scripts/door_report.py stand for SE 24 as deprecated forwards to its verbs
+# (docs/upgrading.md "SE 24"); the originals are their implementation, each named so none comes back.
+original = ["scripts/hygiene.py:checks", "scripts/hygiene.py:HygieneError", "scripts/door_report.py:scan",
+            "scripts/door_report.py:Declaration"]
