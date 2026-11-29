@@ -9781,7 +9781,8 @@ def ci_probe(root: Path, say: bool = True) -> "trust.Probe":
             try:
                 found = trust.probe(
                     lambda path: door.api(path), lambda path, data: door.api(path, "POST", data),
-                    integration_branch(root), time.time(), github_wait, repo_host(remote) or "github.com",
+                    integration_branch(root), utc_now().timestamp(), github_wait,
+                    repo_host(remote) or "github.com",
                     session_id)
             except Exception as error:  # a host that cannot be read decides nothing
                 found = trust.Probe(None, f"the host could not be read: {error}")
