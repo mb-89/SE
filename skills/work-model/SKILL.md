@@ -181,7 +181,8 @@ pull request carries its field report.
     ([docs/settings.md "Workers"](../../docs/settings.md#workers)).
   - Nothing frees a stale claim on its own: releasing it (its `Started:` comment answered,
     `in-progress` and the beat line removed, `work_tickets.py unclaim`) is the person's step,
-    which SE prepares.
+    which SE prepares. The branch-cleanup sweep deletes only its branch, where that holds no
+    commit beyond `main`.
   - `file --blocked-by <n>` links the blockers before it adds `ready`.
 - **No dangling references**: `file`, `backlog file` and `route` refuse a body that names an se
   command or subcommand, or an se script file, that se does not have, naming each.
@@ -678,8 +679,8 @@ work tree when you're done. It applies to everything that has to do with SE or i
 One rule, in every project SE works on, whatever it delivers:
 
 - **A worktree** goes after integration, as [Worktrees](#worktrees) says.
-- **A branch** exists only once there is work to keep: a claim pushes none, and the worker's
-  first push is its delivery ([the claim](#worktrees)).
+- **A branch** is the claim: the claim pushes it, and the branch-cleanup sweep deletes it once the
+  claim is stale and it holds no commit beyond the integration branch ([the claim](#worktrees)).
 - **A branch** goes when its pull request closes, through the project's `branch-cleanup` workflow,
   as a cloud session cannot delete a ref itself: the closed pull request's head at once, and in
   its sweep every other branch whose commits are all on the integration branch or that a closed
@@ -755,24 +756,26 @@ Pull requests built on an old `main` cause most integration trouble.
 
 ## Worktrees
 
-- **The claim**: a work issue is claimed by its `Started:` comment, before any worktree or label;
-  a claim pushes no branch, and the worker's first push is its delivery, so an undone or
-  abandoned claim leaves nothing behind.
-  - The comment names the branch and the newest `main` it starts from. The claim posts it, then
-    reads the comments back: it holds only where its comment is the oldest live one, those after
-    the last `Claim undone:` answer, so of two starts the first to comment holds it.
-  - A refused claim names the comment that holds the issue and changes nothing else; a loser's
-    own comment stays, outranked.
-  - It is also refused where the branch already holds commits on the remote that hosts the
-    issue's repository, a worker's. That remote is found from the issue, not from `origin`: the
-    checkout's remote whose URL names the issue's repository, `origin` first, else that
-    repository's URL on its host.
-  - An unused claim is no claim: of an issue not labelled `in-progress`, a `Started:` comment made
-    at an older `main`, or a branch there with no commit beyond `main` and behind it. `ready`
-    lists its issue, and `claim` and `start` take it with a comment of their own. A comment at the
-    newest `main` is a start's claim in flight and stays refused.
-  - Without gh or kern's relay, the claim is the first step of the plan the session runs: it
-    posts the comment and reads the comments back, as above.
+- **The claim**: the branch is the claim. A work issue is claimed by pushing its branch at the
+  newest `main`, before any worktree or label, to the remote that hosts the issue's repository;
+  creating a branch is atomic, so of two starts the host lets the first create it and refuses the
+  second.
+  - The person, 29 Nov: "I don't get how you can have a claim that others see if you don't push a
+    branch. I think you need to push the branch. And then you just need to have a cleanup."
+  - That remote is found from the issue, not from `origin`: the checkout's remote whose URL names
+    the issue's repository, `origin` first, else that repository's URL on its host.
+  - The claim then posts its `Started:` comment, which names the branch and the `main` it starts
+    from; a refused claim posts none and changes nothing.
+  - The branch publishes no commit of its own, so the pre-push guard lets it through without a
+    verdict: a commit the integration branch on a remote already holds passed its landing.
+  - An unused claim is no claim: of an issue not labelled `in-progress`, a branch with no commit
+    beyond `main` and behind it. `ready` lists its issue, and `claim` and `start` move that branch
+    to the newest `main` with a lease on its tip. A branch at the newest `main` is a start's claim
+    in flight and stays refused.
+  - The branch-cleanup sweep deletes a claim's branch whose claim is stale, its beat older than
+    `[workers] claim_timeout_hours`, and that holds no commit beyond `main`: nothing is lost.
+  - Without gh or kern's relay, the claim's comment is the first step of the plan the session
+    runs; the branch is pushed already.
   - A claim no worker took, such as one a landing made before it started nothing in the cloud,
     is undone with `work_tickets.py unclaim`, for one or more issues: the beat line removed,
     `ready` set where `in-progress` is, and the `Started:` comment answered with one line, which
@@ -790,11 +793,11 @@ Pull requests built on an old `main` cause most integration trouble.
   - A worker started with the session tool (`create_session`) is claimed first with
     `work_tickets.py claim <issue>`, which records the claim in the checkout
     (`.se/claims/<issue>`).
-    - `start` of that issue in the same checkout takes it as its own claim while its `Started:`
-      comment still holds the issue, and runs its worktree and label steps.
-    - A claim pushes no branch, so `start` expects none from it: in a cloud session, or with
-      `--no-create`, it creates no worktree for its own claim and changes only the labels; the
-      worker's session creates the branch and its first push publishes it.
+    - `start` of that issue in the same checkout takes it as its own claim while its branch on
+      the issue's remote still holds the claimed commit, and runs its worktree and label steps.
+    - In a cloud session, or with `--no-create`, `start` creates no worktree for its own claim
+      and changes only the labels: the worker's session starts on the claimed branch in a
+      container of its own.
     - A start in another checkout is refused, as the claim is not its own.
 - Copilot CLI offers a platform-enforced alternative, not the local-worker launch path:
   `copilot --agent worker --no-ask-user --allow-all-tools --prompt "<worker prompt>"`. Keep

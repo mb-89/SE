@@ -960,3 +960,21 @@ def test_push_brings_a_work_branch_onto_current_main_naming_the_merge(checkout, 
     assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
     assert "merged origin/main" not in capsys.readouterr().out  # current now: nothing to merge
     assert git(tmp_path / "origin.git", "rev-parse", WORK_BRANCH) == git(checkout, "rev-parse", "HEAD")
+
+
+def test_the_hook_lets_a_claims_branch_through_and_nothing_with_a_commit_of_its_own(checkout, capsys):
+    """A claim pushes the issue's branch at a commit origin's main already holds: the pre-push
+    guard passes it without a verdict, as it publishes no commit of its own; a commit of the
+    branch's own still needs its verdicts."""
+    git(checkout, "fetch", "-q", "origin")
+    main_tip = git(checkout, "rev-parse", "origin/main")
+    assert verdicts.refusal(checkout, "suite", main_tip, "") is not None  # no verdict on it
+
+    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", main_tip,
+                              "--worktree", str(checkout)]) == 0
+    assert "a claim's branch publishing no commit of its own" in capsys.readouterr().out
+
+    own = commit(checkout, name="own.txt")
+    assert work_tickets.main(["verified", f"refs/heads/{WORK_BRANCH}", own,
+                              "--worktree", str(checkout)]) == 1
+    assert "suite: no verdict is recorded" in capsys.readouterr().err

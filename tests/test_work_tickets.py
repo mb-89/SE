@@ -2026,24 +2026,6 @@ def test_fleet_check_lists_a_fresh_in_progress_issue_as_starting_not_stray(tmp_p
     assert json.loads(work_tickets.fleet_report(starting, as_json=True))["healthy"] is True
 
 
-def test_fleet_check_lists_a_beating_issue_without_a_branch_as_working_not_stuck(tmp_path: Path) -> None:
-    """A claim pushes no branch and a worker's first push is its delivery, so an in-progress issue
-    past its lease with no branch is working while its beat is live, and stuck once it is stale."""
-    hours = work_tickets.timedelta(hours=1)
-    door = FakeFleet(
-        [{**fleet_issue(1, "feat/beating", "work", "in-progress"),
-          "body": work_tickets.with_beat("", NOW - 2 * hours)},
-         {**fleet_issue(2, "feat/stale", "work", "in-progress"),
-          "body": work_tickets.with_beat("", NOW - 13 * hours)}],
-        comments={1: [started_comment(5 * hours)], 2: [started_comment(14 * hours)]})
-    found = fleet_findings(door, tmp_path)
-    assert [(finding.kind, finding.issue) for finding in found] == [("no branch", 2), ("starting", 1)]
-    working = next(finding for finding in found if finding.issue == 1)
-    assert not working.stuck and working.what == (
-        "working, its last beat 120 minutes ago; origin has no branch feat/beating yet, as a claim "
-        "pushes none")
-
-
 def test_fleet_check_reads_a_blocker_it_did_not_list_through_the_door(tmp_path: Path) -> None:
     door = FakeFleet([fleet_issue(7, "feat/waits", "work", "ready", blocked_by=(6,))])
     door.issue_list.append(fleet_issue(6, "feat/old", "work", state="closed", reason="not_planned"))

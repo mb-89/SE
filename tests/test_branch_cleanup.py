@@ -3,11 +3,14 @@ pull request's head branch goes, unless a guard holds it; each outcome is one su
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
+import datetime as datetime_module
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -48,9 +51,11 @@ class GitHub:
 
     def __init__(self, branches: dict[str, str], pulls: list[dict], default: str = "main",
                  closed: list[dict] = (), ahead: dict[str, int] | None = None,
-                 working: tuple[str, ...] = ()) -> None:
+                 working: tuple[str, ...] = (), bodies: dict[str, str] | None = None,
+                 settings: str | None = None) -> None:
         self.branches, self.pulls, self.default = branches, pulls, default
         self.closed, self.ahead, self.working = list(closed), ahead or {}, working
+        self.bodies, self.settings = bodies or {}, settings
         self.calls: list[tuple[str, str]] = []
         self.deleted: list[str] = []
 
@@ -75,7 +80,12 @@ class GitHub:
                                      for name, sha in sorted(self.branches.items())])
         if method == "GET" and path == f"{prefix}/issues":
             assert query["state"] == ["open"] and query["labels"] == ["in-progress"]
-            return self.page(query, [{"number": 1, "title": title} for title in self.working])
+            return self.page(query, [{"number": 1, "title": title, "body": self.bodies.get(title, "")}
+                                     for title in self.working])
+        if method == "GET" and path == f"{prefix}/contents/se.toml":
+            if self.settings is None:
+                raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+            return self.answer(200, {"content": base64.b64encode(self.settings.encode()).decode()})
         if method == "GET" and path == f"{prefix}/pulls":
             pulls = self.pulls if query["state"] == ["open"] else self.closed
             listed = [{"number": pull["number"],
@@ -201,6 +211,44 @@ def test_the_sweep_deletes_only_what_nothing_can_lose(tmp_path):
         "Branch cleanup: kept working: an in-progress issue works on it.",
     ]
     assert sorted(github.deleted) == ["landed", "merged"]
+
+
+NOW = datetime(2031, 6, 1, 12, 0, tzinfo=timezone.utc)
+
+
+class Clock(datetime):
+    """datetime with `now` at NOW, the time the sweep reads: no wall clock (rule tst-002)."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return NOW
+
+
+def beat(hours_ago: float) -> str:
+    """An issue body whose claim beat `hours_ago` hours before NOW."""
+    at = NOW - timedelta(hours=hours_ago)
+    return f"<!-- se:fleet -->\n<!-- se:beat {at.strftime('%Y-%m-%dT%H:%MZ')} -->\n"
+
+
+@pytest.mark.parametrize("settings", [None, "[workers]\nclaim_timeout_hours = 4\n"])
+def test_the_sweep_deletes_a_stale_claims_branch_and_keeps_a_live_or_worked_one(tmp_path, monkeypatch,
+                                                                                 settings):
+    """A claim pushes its issue's branch; one whose beat stopped past the claim timeout (se.toml's,
+    else 12 hours) and that holds no commit beyond main goes, as nothing is lost."""
+    monkeypatch.setattr(datetime_module, "datetime", Clock)
+    timeout = 12 if settings is None else 4
+    stale, live, worked = "1" * 40, "2" * 40, "3" * 40
+    github = GitHub({"main": "c" * 40, "stale": stale, "live": live, "worked": worked}, [],
+                    ahead={stale: 0, live: 0, worked: 2}, working=("stale", "live", "worked"),
+                    bodies={"stale": beat(timeout + 1), "live": beat(timeout - 1),
+                            "worked": beat(timeout + 1)}, settings=settings)
+    assert run(github, tmp_path, number=None).splitlines() == [
+        "Branch cleanup: kept live: an in-progress issue works on it.",
+        f"Branch cleanup: deleted stale at {stale[:12]}: its claim is stale, no beat for {timeout} "
+        "hours, and every commit is on main.",
+        "Branch cleanup: kept worked: an in-progress issue works on it.",
+    ]
+    assert github.deleted == ["stale"]
 
 
 def test_the_sweep_reads_every_page(tmp_path):
