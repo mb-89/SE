@@ -11,13 +11,13 @@ import (
 	"kern/v4/cli"
 	"se/components/fleet"
 	"se/components/template"
+	workqueue "se/components/work-queue"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/v4/components/clock"
 	_ "kern/v4/components/github"
 	_ "kern/v4/components/session"
 	_ "se/components/origin"
 	_ "se/components/retro-due"
-	_ "se/components/work-queue"
 )
 
 // Greeting is what the MCP door's greeting tool reads, the live part of SE's
@@ -39,6 +39,8 @@ func main() {
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
+	workqueue.Page = queuePage
+	cli.Add(workqueue.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

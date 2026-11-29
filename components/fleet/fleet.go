@@ -84,6 +84,9 @@ type In struct {
 	Checks     map[string]github.Snapshot `index:"checks"`
 	IssueLists map[string]github.List     `index:"issue-lists"`
 	PullLists  map[string]github.List     `index:"pull-lists"`
+	// Open are the whole open lists the GitHub component's open-list read (the work queue asks
+	// them): each counts as the repository's open issues and its open pull requests read whole.
+	Open map[string]github.Open `index:"open-lists"`
 	Branches   map[string]time.Time       `index:"branches"`
 	LeaseHours float64                    `index:"config/lease-hours"`
 	Repository string                     `index:"config/repository"`
@@ -101,7 +104,7 @@ var Component = index.Declare(Name, "What is stuck or stray in the fleet, with i
 	index.Config("base", "main", "The integration branch: the pull requests to it are the delivered work."),
 	index.Config("ages", false, "Whether a person ask says how long it has been open: se.toml [fleet] ages."),
 	index.Derived("findings", Findings{Findings: []Finding{}}, "Each stuck or stray piece of work, with its remedy, as fleet-check --json lists it.",
-		func(in In) (Findings, error) { return Check(in, Now().UTC()), nil }),
+		func(in In) (Findings, error) { return Check(WithOpen(in), Now().UTC()), nil }),
 )
 
 func init() { index.Register(Component) }
@@ -129,6 +132,74 @@ func OpenFor(created string, now time.Time) string {
 		return ", open 1 day"
 	}
 	return fmt.Sprintf(", open %d days", days)
+}
+
+// WithOpen is in with each whole open list of the repository added as what it holds: its issues
+// and pull requests as snapshots where the families hold no newer read, and the lists as an
+// unlabelled open issue list and pull list, so a read of them is complete.
+func WithOpen(in In) In {
+	if len(in.Open) == 0 {
+		return in
+	}
+	copyOf := func(m map[string]github.Snapshot) map[string]github.Snapshot {
+		out := map[string]github.Snapshot{}
+		for k, v := range m {
+			out[k] = v
+		}
+		return out
+	}
+	issues, pulls := copyOf(in.Issues), copyOf(in.Pulls)
+	issueLists, pullLists := map[string]github.List{}, map[string]github.List{}
+	for k, v := range in.IssueLists {
+		issueLists[k] = v
+	}
+	for k, v := range in.PullLists {
+		pullLists[k] = v
+	}
+	for key, o := range in.Open {
+		if !ours(o.Repo, in.Repository) {
+			continue
+		}
+		add := func(family map[string]github.Snapshot, items []any, issuesList bool) {
+			for _, d := range items {
+				m, ok := d.(map[string]any)
+				if !ok {
+					continue
+				}
+				if _, pull := m["pull_request"]; pull && issuesList {
+					continue
+				}
+				n, _ := m["number"].(float64)
+				k := "open." + key + "." + strconv.Itoa(int(n))
+				family[k] = github.Snapshot{Repo: o.Repo, Number: int(n), Read: o.Checked, Via: o.Via, Data: m}
+			}
+		}
+		add(issues, o.Issues, true)
+		add(pulls, o.Pulls, false)
+		issueLists["open."+key] = github.List{Repo: o.Repo, State: "open", Read: o.Checked, Via: o.Via, Data: o.Issues}
+		pullLists["open."+key] = github.List{Repo: o.Repo, State: "open", Read: o.Checked, Via: o.Via, Data: o.Pulls}
+	}
+	in.Issues, in.Pulls, in.IssueLists, in.PullLists = dedupe(issues), dedupe(pulls), issueLists, pullLists
+	return in
+}
+
+// dedupe keeps one snapshot of each number of a repository: the newest read.
+func dedupe(family map[string]github.Snapshot) map[string]github.Snapshot {
+	newest := map[string]string{}
+	for k, s := range family {
+		id := strings.ToLower(s.Repo) + "#" + strconv.Itoa(s.Number)
+		if s.Number == 0 {
+			id = k
+		}
+		if old, ok := newest[id]; !ok || family[old].Read.Before(s.Read) {
+			newest[id] = k
+		}
+	}
+	out := map[string]github.Snapshot{}
+	for _, k := range newest {
+		out[k] = family[k]
+	}
+	return out
 }
 
 // Check is the fleet check over in at now, on what the names hold. The names

@@ -143,6 +143,15 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 		strings.Join(byRole["se"], ",") != "Stuck #1" || strings.Join(byRole["person"], ",") != "Needs you #2" {
 		t.Fatalf("work-queue/queue is %+v (%v), and wants alice/SE partly read, SE's no branch #1 and the person's #2", q, byRole)
 	}
+	// From a warm core the head is read and rendered well within half a second.
+	start := time.Now()
+	var warm workqueue.Queue
+	get(workqueue.Wired, &warm)
+	head := workqueue.Text(warm, "se", 1)
+	if took := time.Since(start); took > 500*time.Millisecond || !strings.HasPrefix(head, "partial: ") {
+		t.Fatalf("the head %q took %s, and wants under 0.5 s", head, took)
+	}
+	t.Logf("the head from a warm core in %s", time.Since(start))
 }
 
 // SE's tracked wiring places no instance of the session record, so the `se`

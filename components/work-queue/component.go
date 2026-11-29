@@ -108,7 +108,7 @@ var RootComponent = index.Declare(RootName, "The work root and this machine's lo
 		Name: "work-root read", Usage: "work-root read",
 		Summary: "Read every repository of the work root whole, for the work queue.", Group: "Work queue",
 		Class: index.Interactive,
-		Help: "Asks the GitHub component to read the open issues and open pull requests of each repository of the work root, every page (its verb open-list); the work queue is complete once each is read. It writes nothing on GitHub, in git or in a file. The MCP door offers it as no tool: an agent reads the queue, and se work-queue asks this read where the queue is not complete.",
+		Help:  "Asks the GitHub component to read the open issues and open pull requests of each repository of the work root, every page (its verb open-list); the work queue is complete once each is read. It writes nothing on GitHub, in git or in a file. The MCP door offers it as no tool: an agent reads the queue, and se work-queue asks this read where the queue is not complete.",
 	}, func(_ struct{}, _ []string) (index.Result, error) {
 		rs.mu.Lock()
 		dir := rs.dir
@@ -150,7 +150,7 @@ type In struct {
 // Now is the clock the queue is built at; a test replaces it.
 var Now = time.Now
 
-var queueOut = index.Output("queue", Queue{Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Repositories: []string{}},
+var queueOut = index.Output("queue", Queue{Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, Repositories: []string{}},
 	"Each role's ordered items, each with its place, step, guidance, templates and why; since, complete and the work root.").Served(Served,
 	"Use it to know what to do next: `role` is your role (worker, integrator, reviewer, se or person), `head` 1 for the one next step.")
 
@@ -193,7 +193,7 @@ func init() {
 // the other snapshots for what they add, and the rest of the names as they stand.
 func Derive(in In, now time.Time) Queue {
 	if in.Root.Error != "" {
-		return Queue{Since: now, Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Repositories: []string{}, Error: in.Root.Error}
+		return Queue{Since: now, Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, Repositories: []string{}, Error: in.Root.Error}
 	}
 	s := State{Home: in.Root.Home, Branches: in.Branches, Unused: map[string]bool{}, Base: in.Base,
 		Findings: in.Findings.Findings, RetroDue: in.Due.Due, OverhaulDue: in.Due.OverhaulDue,

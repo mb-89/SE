@@ -73,7 +73,9 @@ type Queue struct {
 	Paused       []int             `json:"paused"`
 	Entries      []Item            `json:"entries"`
 	Lanes        map[string]string `json:"lanes"`
-	Error        string            `json:"error,omitempty"`
+	// Holds are why each open work issue labelled ready is not startable, by its key.
+	Holds map[string]string `json:"holds"`
+	Error string            `json:"error,omitempty"`
 }
 
 // Ticket is a local ticket of a worktree's .se/work, a held one or one in todo.
@@ -303,7 +305,7 @@ type candidate struct {
 // components/README.md "The work queue").
 func Build(s State) Queue {
 	q := Queue{Since: s.Since, Complete: s.Complete, Repositories: append([]string{}, s.Repositories...),
-		Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}}
+		Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}}
 	order := map[string]int{}
 	for i, r := range s.Repositories {
 		order[strings.ToLower(r)] = i
@@ -410,7 +412,10 @@ func Build(s State) Queue {
 		}
 	}
 	for _, i := range issues {
-		if Hold(i, &s, open, known) != "" {
+		if why := Hold(i, &s, open, known); why != "" {
+			if has(i.Labels, ReadyLabel) {
+				q.Holds[key(i.Repo, i.Number)] = why
+			}
 			continue
 		}
 		why := "open, work and ready, unclaimed, and no blocker open"
