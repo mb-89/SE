@@ -29,7 +29,45 @@ func TestAskFillsAndRefusesAsTheVerbDoes(t *testing.T) {
 	if _, err := Ask(context.Background(), "fill", strings.NewReader(`{"template": "retro-deck", "raw": "", "fields": {"title": "T", "subtitle": "S", "decisions": "None."}}`)); err == nil || !strings.Contains(err.Error(), "refused") {
 		t.Fatalf("a fill without the required steps answers %v, and wants its refusal", err)
 	}
-	if _, err := Ask(context.Background(), "accept", bytes.NewReader(nil)); err == nil || !strings.Contains(err.Error(), "fill or check") {
+	if _, err := Ask(context.Background(), "accept", bytes.NewReader(nil)); err == nil || !strings.Contains(err.Error(), "fill, check") {
 		t.Fatalf("an unknown verb answers %v, and wants the verbs it takes", err)
+	}
+}
+
+// The command line's parse, render and show answer as the engine reads, writes and describes a
+// template: the overhaul's nested questions are shown with their sections at the level asked, a
+// body rendered from fields parses back to the same fields, and a field with no nested template
+// is refused, naming it (verbs.go, scripts/template_door.py).
+func TestAskParsesRendersAndShowsATemplate(t *testing.T) {
+	s.mu.Lock()
+	s.root, s.repository, s.se = filepath.Join("..", ".."), SERepository, ""
+	s.mu.Unlock()
+	ask := func(verb, request string) map[string]any {
+		t.Helper()
+		answer, err := Ask(context.Background(), verb, strings.NewReader(request))
+		if err != nil {
+			t.Fatalf("%s %s answers %v", verb, request, err)
+		}
+		out, _ := json.Marshal(answer)
+		var got map[string]any
+		_ = json.Unmarshal(out, &got)
+		return got
+	}
+	shown := ask("show", `{"template": "overhaul", "nested": ["questions"], "level": 3}`)
+	fields, _ := shown["fields"].([]any)
+	first, _ := fields[0].(map[string]any)
+	heading, _ := first["heading"].(string)
+	if sections, _ := shown["sections"].(string); len(fields) == 0 || !strings.HasPrefix(sections, "### "+heading+"\n\n<!-- ") {
+		t.Fatalf("show of overhaul/questions answers %v, and wants its fields and sections at level 3", shown)
+	}
+	rendered := ask("render", `{"template": "retro-deck", "fields": {"title": "Retro #12", "subtitle": "Retro report", "steps": "### Step\n\nIt ran.", "decisions": "None."}}`)
+	document, _ := rendered["document"].(string)
+	request, _ := json.Marshal(map[string]any{"template": "retro-deck", "body": document})
+	parsed := ask("parse", string(request))
+	if got, _ := parsed["fields"].(map[string]any); got["steps"] != "### Step\n\nIt ran." || got["decisions"] != "None." {
+		t.Fatalf("parse of the rendered deck answers %v, and wants its fields back", parsed)
+	}
+	if _, err := Ask(context.Background(), "show", strings.NewReader(`{"template": "retro-deck", "nested": ["steps"]}`)); err == nil || !strings.Contains(err.Error(), "no field steps with a nested template") {
+		t.Fatalf("show of a field without a nested template answers %v, and wants its refusal", err)
 	}
 }

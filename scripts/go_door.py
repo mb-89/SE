@@ -7,7 +7,8 @@ Each call runs `se <verb> <lead> <flags>` through the process door, the request'
 stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
-PATH. Where that binary is older than the verb, or there is none, the door builds the binary from
+PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
+verb, or no such lead of it), or there is none, the door builds the binary from
 SE's own `components/` with `go run`, so a caller never falls back to a Python original.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
@@ -36,11 +37,6 @@ def clock() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def no_verb(verb: str) -> str:
-    """What a binary older than `verb` answers on stderr (kern's cli), with exit code 2."""
-    return f'no command "{verb}"'
-
-
 def binary(root: Path = ROOT) -> str:
     """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
     try:
@@ -62,7 +58,7 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
     try:
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
-        older = done.returncode == 2 and no_verb(words[0]) in (done.stderr or "")
+        older = done.returncode == 2  # a usage error: no such verb, or no such lead of it, as in an older binary
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():

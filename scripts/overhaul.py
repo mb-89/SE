@@ -79,6 +79,7 @@ from pathlib import Path
 import git_door
 import overhaul_scrutiny as scrutiny
 import se_script
+import template_door
 # A duplicate block is at least WINDOW lines alike, MEANINGFUL of them with MIN_CHARS characters
 # or more; a block written more than COMMON times is an idiom, not a copy. Near-duplicate
 # functions have MIN_TOKENS tokens or more and share NEAR_ALIKE percent of their SHINGLE-token
@@ -983,7 +984,7 @@ def code_check(root: Path) -> tuple[list[str], list[str]]:
 
 def question_fields() -> list[tuple[str, str]]:
     """The overhaul's own questions as SE's checkout holds them: each field with its heading."""
-    return [(item.name, item.heading) for item in sibling("templates").own(scrutiny.QUESTIONS_TEMPLATE).fields]
+    return [(item["name"], item["heading"]) for item in template_door.show(scrutiny.QUESTIONS_TEMPLATE)["fields"]]
 
 
 def render(facts: Facts, questions: list[tuple[str, str]] | None = None) -> str:
@@ -1404,11 +1405,10 @@ def draft(found: Gathered) -> str:
             f"{name} {counted.get(name, '?')} then, {value} now" for name, value in now.items())
             + ".", ""]
     lines.append(review.demoted(facts, 1).strip())
-    templates = sibling("templates")
     for name in QUESTION_FIELDS:
-        item = overhaul_template().field(name)
-        lines += ["", f"## {item.heading}", "", f"<!-- {item.name}: {item.says} -->", "",
-                  templates.sections(item.nested, 3).rstrip("\n")]
+        item = template_door.field(overhaul_template(), name)
+        lines += ["", f"## {item['heading']}", "", f"<!-- {item['name']}: {item['says']} -->", "",
+                  template_door.show(TEMPLATE_NAME, nested=[name], level=3)["sections"].rstrip("\n")]
     block = json.dumps(found.data(), indent=2, ensure_ascii=False)
     lines += ["", JUDGE_BEGIN, "## Judgment", "",
               "The judge reads se itself (the README, the agents and skills, the rule book, the "
@@ -1428,9 +1428,15 @@ def draft(found: Gathered) -> str:
     return "\n".join(lines) + "\n"
 
 
-def overhaul_template():
-    """The overhaul's document template, TEMPLATE_NAME, as SE's checkout holds it."""
-    return sibling("templates").own(TEMPLATE_NAME)
+_SHOWN: dict[str, dict] = {}
+
+
+def overhaul_template() -> dict:
+    """The overhaul's document template, TEMPLATE_NAME, as SE's checkout holds it: the Go engine's
+    description of it (template_door.show), asked once per process."""
+    if TEMPLATE_NAME not in _SHOWN:
+        _SHOWN[TEMPLATE_NAME] = template_door.show(TEMPLATE_NAME)
+    return _SHOWN[TEMPLATE_NAME]
 
 
 def question_sections(text: str) -> dict[str, str]:
@@ -1438,7 +1444,7 @@ def question_sections(text: str) -> dict[str, str]:
     next `## ` heading, comments kept for the check."""
     found = {}
     for name in QUESTION_FIELDS:
-        heading = overhaul_template().field(name).heading
+        heading = template_door.field(overhaul_template(), name)["heading"]
         match = re.search(rf"^## {re.escape(heading)}[ \t]*\n(.*?)(?=^## |^{re.escape(JUDGE_BEGIN)}|"
                           rf"^{re.escape(BLOCK_MARKER)}|\Z)", text, re.MULTILINE | re.DOTALL)
         found[name] = match[1].strip() if match else ""
@@ -1448,16 +1454,15 @@ def question_sections(text: str) -> dict[str, str]:
 def question_problems(text: str) -> list[str]:
     """What keeps the draft `text` from answering every standing question and every question of
     the overhaul's own, each block's own refusal; none where it does."""
-    templates = sibling("templates")
     problems = []
     for name, section in question_sections(text).items():
-        item = overhaul_template().field(name)
+        heading = template_door.field(overhaul_template(), name)["heading"]
         if not section:
-            problems.append(f"the draft has no section `## {item.heading}`")
+            problems.append(f"the draft has no section `## {heading}`")
             continue
-        problems += [f"{item.heading}: {finding.fix.replace('`## ', '`### ')}"
-                     for finding in templates.check(item.nested, templates.parse(item.nested, section))
-                     if finding.severity == templates.REFUSE]
+        problems += [f"{heading}: {finding['fix'].replace('`## ', '`### ')}"
+                     for finding in template_door.refusals(
+                         template_door.check(section, template=TEMPLATE_NAME, nested=[name]))]
     return problems
 
 
@@ -1563,7 +1568,6 @@ def report(text: str, block: dict, number: int) -> str:
     overhaul's own, each finding with its kind and what follows, what went well, the facts, then
     the block the next overhaul reads."""
     review = sibling("review")
-    templates = sibling("templates")
     one_line = sibling("retro").one_line
     verdicts = ["| rule | strays | how |", "|---|---|---|"]
     names = {rule["id"]: rule.get("name", "") for rule in block.get("rules") or []}
@@ -1584,7 +1588,7 @@ def report(text: str, block: dict, number: int) -> str:
     work = [item["finding"] for item in block["findings"] if item["kind"] == WORK]
     decisions = [item["finding"] for item in block["findings"] if item["kind"] == DECISION]
     answered = question_sections(text)
-    headings = [overhaul_template().field(name).heading for name in QUESTION_FIELDS]
+    headings = [template_door.field(overhaul_template(), name)["heading"] for name in QUESTION_FIELDS]
     facts_text = re.sub(
         r"^## (?:" + "|".join(map(re.escape, headings)) + r")[ \t]*\n.*?(?=^## |^"
         + re.escape(JUDGE_BEGIN) + "|^" + re.escape(BLOCK_MARKER) + r"|\Z)", "", text,
@@ -1610,7 +1614,7 @@ def report(text: str, block: dict, number: int) -> str:
                  + "\n\n" + BLOCK_MARKER + "\n"
                  + review.fenced(json.dumps(block, indent=2, ensure_ascii=False), "yaml"),
     }
-    body = templates.render(overhaul_template(), fields)
+    body = template_door.render(TEMPLATE_NAME, fields)
     return f"{REPORT_MARKER}\n# Overhaul #{number}: the report\n\n{body.rstrip()}\n"
 
 
@@ -1636,15 +1640,15 @@ def deck_parts(text: str, block: dict, number: int
     chapter (the verdicts, what was looked at, both question blocks, the findings by name, what went
     well and the facts, without the block the next overhaul reads), then one decision chapter per
     finding, which holds it in full."""
-    review, templates = sibling("review"), sibling("templates")
-    fields = templates.parse(overhaul_template(), report(text, block, number)).fields
+    review = sibling("review")
+    fields = template_door.parse(TEMPLATE_NAME, report(text, block, number))
     fields["facts"] = str(fields["facts"]).split(BLOCK_MARKER)[0]
     # Each finding is a decision chapter at the end, so the findings step names them alone (SE#1826,
     # requirement 9: nothing twice).
     fields["findings"] = "\n".join(f"- {item['finding']}. {item['title'].strip()} ({item['kind']})"
                                    for item in block["findings"]) or "None."
-    steps = [(item.heading, review.demoted(str(fields.get(item.name) or "None.").strip(), -1).strip())
-             for item in overhaul_template().fields]
+    steps = [(item["heading"], review.demoted(str(fields.get(item["name"]) or "None.").strip(), -1).strip())
+             for item in overhaul_template()["fields"]]
     return steps, [finding_chapter(item) for item in block["findings"]]
 
 

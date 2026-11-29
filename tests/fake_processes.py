@@ -359,12 +359,38 @@ def se_template(invocation: Invocation) -> Answer:
         if template is None:
             chosen, found = templates.verdict(catalog, request.get("action", ""), request["body"], request.get("title"))
         else:
+            for name in request.get("nested") or []:
+                template = next(f for f in template.fields if f.name == name).nested
             chosen, found = template, templates.check(template, templates.parse(template, request["body"], request.get("title")))
         answer = {"template": chosen.name if chosen else "", "findings": [
             {"field": f.field, "rule": f.rule, "severity": f.severity, "fix": f.fix} for f in found]}
         answer["refused"] = any(f.severity == templates.REFUSE for f in found)
         return Answer(0, json.dumps(answer) + "\n")
-    return Answer(2, "", f'se template {verb}: the verb is fill or check, not "{verb}"\n')
+    if verb in ("parse", "render", "show"):
+        template = catalog.get(request.get("template", ""))
+        if template is None:
+            return Answer(1, "", f"se template {verb}: templates: no template {request.get('template')}\n")
+        walked = template.name
+        for name in request.get("nested") or []:
+            item = next((f for f in template.fields if f.name == name), None)
+            if item is None or item.nested is None:
+                return Answer(1, "", f"se template {verb}: templates: {walked} has no field {name} with a nested template\n")
+            template, walked = item.nested, f"{walked}/{name}"
+        if verb == "parse":
+            fields = templates.parse(template, request["body"], request.get("title")).fields
+            return Answer(0, json.dumps({"template": template.name, "fields": fields}) + "\n")
+        if verb == "render":
+            document = templates.render(template, request.get("fields") or {})
+            return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
+        level = request.get("level") or 2
+        return Answer(0, json.dumps({
+            "template": template.name, "version": template.version, "marker": template.marker_line,
+            "says": template.says, "actions": list(template.actions),
+            "fields": [{"name": f.name, "kind": f.kind, "heading": f.heading, "says": f.says,
+                        "required": f.required, "in_body": f.in_body, "nested": f.nested is not None}
+                       for f in template.fields],
+            "sections": templates.sections(template, level)}) + "\n")
+    return Answer(2, "", f'se template {verb}: the verb is fill, check, parse, render or show, not "{verb}"\n')
 
 
 @dataclass

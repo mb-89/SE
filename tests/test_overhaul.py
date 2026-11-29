@@ -16,7 +16,7 @@ import overhaul
 import overhaul_scrutiny
 import retro
 import retro_deck
-import templates
+import template_door
 import fake_git
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -786,7 +786,7 @@ def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_p
     monkeypatch.setattr(retro_deck, "build", build)
     text = judged_draft(checkout)
     steps, decisions = overhaul.deck_parts(text, overhaul.judged(text, THIS), THIS)
-    assert [heading for heading, _ in steps] == [item.heading for item in overhaul.overhaul_template().fields]
+    assert [heading for heading, _ in steps] == [item["heading"] for item in overhaul.overhaul_template()["fields"]]
     body = dict(steps)
     assert "| gen-001 Mechanize first | none | Holds. |" in body["Verdicts"]
     assert body["Findings"].split("\n") == ["- 1. Prune the three functions only tests reach (work)",
@@ -809,7 +809,7 @@ def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_p
     draft.write_text(text, encoding="utf-8")
     assert overhaul.main(["deck", str(THIS), "--draft", str(draft), "--destination", str(tmp_path / "o.html"),
                           "--host", "claude-app"]) == 0
-    fields = templates.parse(templates.own("retro-deck"), asked["written"]).fields
+    fields = template_door.parse("retro-deck", asked["written"])
     assert fields["title"] == "Overhaul #50" and asked["host"] == "claude-app"
     assert asked["kind"].document_type == "Overhaul report" and "### Anything else?" not in asked["written"]
     assert "a title page, 7 steps and 3 decision chapter(s)" in capsys.readouterr().out
@@ -852,16 +852,14 @@ def test_file_marks_rule_changes_for_the_person_posts_the_report_and_files_nothi
     assert tracker.calls[1][1]["body"].startswith(retro.report_state_comment("blessed", 3))
     comment = tracker.calls[0][1]["body"]
     assert comment.startswith(overhaul.REPORT_MARKER + "\n# Overhaul #50: the report\n")
-    template = overhaul.overhaul_template()
-    headings = [item.heading for item in template.fields if item.in_body]
+    headings = [item["heading"] for item in overhaul.overhaul_template()["fields"] if item["in_body"]]
     at = [comment.index(f"\n## {heading}\n") for heading in headings]
     assert at == sorted(at)
     assert ("## The standing questions\n\n### What came back from real use since the last retro?"
             "\n\nThe suite stays fast.\n") in comment
     assert ("### What does the outside world do, and what can we learn from it?\n\nNone."
             in comment)
-    assert [finding for finding in templates.check(template, templates.parse(template, comment))
-            if finding.severity == templates.REFUSE] == []
+    assert template_door.refusals(template_door.check(comment, template=overhaul.TEMPLATE_NAME)) == []
     assert "| gen-001 Mechanize first | none | Holds. |" in comment
     assert "- **outside**: Nothing to change." in comment
     assert ("- **1. Prune the three functions only tests reach** (work, for SE to file; rule "
@@ -884,7 +882,7 @@ def test_file_marks_rule_changes_for_the_person_posts_the_report_and_files_nothi
 
 
 def test_file_refuses_a_draft_that_leaves_a_question_open(checkout):
-    question = overhaul.overhaul_template().field("overhaul_questions").nested.fields[-1].heading
+    question = template_door.show(overhaul.TEMPLATE_NAME, nested=["overhaul_questions"])["fields"][-1]["heading"]
     text = judged_draft(checkout)
     left = text.replace(f"### {question}\n\nNone.\n", f"### {question}\n\n")
     assert left != text

@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"kern/cli"
 )
 
-// Verb is the command line's door to the engine, `se template <fill|check>`: the request's JSON on
+// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show>`: the request's JSON on
 // stdin, of the shape the verb of that name takes (FillShape, CheckShape), and its answer's JSON on
 // stdout, as the bus carries them. A caller in another language, such as SE's Python scripts
 // through scripts/template_door.py, asks the Go engine through it and keeps no engine of its own.
@@ -19,7 +20,7 @@ import (
 // fill is never another run's filled template.
 var Verb = cli.Verb{
 	Name: "template",
-	Args: "fill|check [--root DIR] [--repository NAME] [--se DIR] < request.json",
+	Args: "fill|check|parse|render|show [--root DIR] [--repository NAME] [--se DIR] < request.json",
 	Doc:  "ask SE's template engine one verb: the request's JSON on stdin, its answer's JSON on stdout",
 	Lead: true,
 	Exit: "0 answered, 1 refused or failed (the reason on stderr), 2 a usage error",
@@ -57,6 +58,9 @@ func runVerb(c *cli.Call) int {
 	return 0
 }
 
+// Verbs are the verbs the command line answers.
+var Verbs = []string{"fill", "check", "parse", "render", "show"}
+
 type usageError string
 
 func (u usageError) Error() string { return string(u) }
@@ -78,6 +82,24 @@ func Ask(ctx context.Context, verb string, in io.Reader) (any, error) {
 			return nil, fmt.Errorf("the request is no %s: %v", CheckShape, err)
 		}
 		return checkVerb(ctx, req)
+	case "parse":
+		var req ParseRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", ParseShape, err)
+		}
+		return parseVerb(ctx, req)
+	case "render":
+		var req RenderRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", RenderShape, err)
+		}
+		return renderVerb(ctx, req)
+	case "show":
+		var req ShowRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no %s: %v", ShowShape, err)
+		}
+		return showVerb(ctx, req)
 	}
-	return nil, usageError(fmt.Sprintf("the verb is fill or check, not %q", verb))
+	return nil, usageError(fmt.Sprintf("the verb is %s, not %q", strings.Join(Verbs, ", "), verb))
 }

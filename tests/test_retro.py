@@ -15,6 +15,7 @@ import pytest
 import retro
 import issue_kinds
 import retro_deck
+import template_door
 import templates
 import se_component
 import se_usage
@@ -1287,8 +1288,8 @@ def test_the_deck_holds_every_step_then_finding_decisions_and_anything_else(chec
     assert "Gerrit and GitHub both gate a merge on its checks." in decision
     # The retro's kind closes the deck: the final default comes after the finding decisions.
     written = retro_deck.text(issue_kinds.RETRO, "example: Retro #30", "", steps, decisions)
-    chapters = retro_deck.chapters(templates.parse(retro_deck.template(), written).fields["decisions"])
-    assert chapters == [*decisions, retro_deck.ANYTHING_ELSE]
+    chapters = retro_deck.chapters(template_door.parse(retro_deck.TEMPLATE_NAME, written)["decisions"])
+    assert chapters == [*decisions, retro_deck.anything_else()]
 
 
 def test_a_retro_without_findings_still_ends_with_anything_else(checkout):
@@ -1314,11 +1315,9 @@ def test_deck_builds_the_one_report_from_the_judged_draft_and_never_waits(checko
     code, asked = built_deck(checkout, tmp_path, monkeypatch, judged_draft(checkout), "--host", "copilot")
     assert code == 0
     assert asked["host"] == "copilot" and asked["answers"] is None
-    template = templates.own("retro-deck")
-    fields = templates.parse(template, asked["written"]).fields
+    fields = template_door.parse("retro-deck", asked["written"])
     assert fields["title"] == "example: Retro #30" and not fields.get("subtitle")
-    assert [finding.fix for finding in templates.check(template, templates.parse(template, asked["written"]))
-            if finding.severity == templates.REFUSE] == []
+    assert template_door.refusals(template_door.check(asked["written"], template="retro-deck")) == []
     assert [path.name for path in (tmp_path / "out").iterdir()] == ["retro-30.html"]
     out = capsys.readouterr().out
     assert "the report is the deck" in out and "a title page, 4 steps and 3 decision chapter(s)" in out
