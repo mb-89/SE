@@ -3298,7 +3298,7 @@ def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, ob
                           "--out", str(vault / "manifest.md"))[0] == 0
     parsed = tmp_path / "document.json"
     # obs's query-list lint (obs#916, its input-model "Query lists and tables") warns of the worked
-    # example's own chapter list in the filled manifest: obs's to fix, by the ticket SE#2148 files.
+    # example's own chapter list in the filled manifest: obs's to fix, obs#942.
     code = build_docs.obs_document(obs, ["--source", str(vault / "manifest.md"), "--document", str(parsed)],
                                    "templates", adapter=False, allowed=(OBS_EXAMPLE_CHAPTER_LIST,))
     assert code == 0, capsys.readouterr().err
