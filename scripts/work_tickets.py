@@ -3807,22 +3807,27 @@ def guard_work_publication(root: Path, branch: str) -> None:
             f"<url>), or correct the work issue's repo: label, then push again")
 
 
-def whole_and_current(root: Path, branch: str, work: bool) -> None:
-    """Before `push` gates `branch`: a shallow clone fetches its whole history from origin, so the
-    public check's range reaches every commit; a `work` branch checked out here merges the
-    integration branch as origin holds it now where it lags (`sync`'s merge, never a rebase of a
-    pushed branch), so it is pushed on current main. Each step it takes is named in one line; a
-    conflict aborts the merge, leaves the branch as it was and refuses, naming the files."""
-    if checked_git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
-        fetched = run_git(root, "fetch", "--unshallow", "origin")
-        if fetched.returncode != 0:
-            raise QueueError(f"push: cannot fetch the clone's whole history from origin "
-                             f"(git fetch --unshallow origin): {failure_detail(fetched)}; nothing "
-                             "was pushed")
-        print("push: fetched the clone's whole history from origin (git fetch --unshallow)")
-    if not work or current_branch(root) != branch \
-            or run_git(root, "remote", "get-url", "origin").returncode != 0:
+def fetch_whole_history(root: Path) -> None:
+    """Before `push` gates a branch: a shallow clone fetches its whole history from origin, so the
+    public check's range reaches every commit, and says so in one line."""
+    if checked_git(root, "rev-parse", "--is-shallow-repository").strip() != "true":
         return
+    fetched = run_git(root, "fetch", "--unshallow", "origin")
+    if fetched.returncode != 0:
+        raise QueueError(f"push: cannot fetch the clone's whole history from origin "
+                         f"(git fetch --unshallow origin): {failure_detail(fetched)}; nothing "
+                         "was pushed")
+    print("push: fetched the clone's whole history from origin (git fetch --unshallow)")
+
+
+def merge_current_base(root: Path, branch: str) -> bool:
+    """Once `push` let the work branch `branch` through its gate and its publication guard: where
+    it is checked out here and lags the integration branch as origin holds it now, merge that in
+    (`sync`'s merge, never a rebase of a pushed branch), so it is pushed on current main, and say
+    so in one line; whether it merged. A conflict aborts the merge, leaves the branch as it was and
+    refuses, naming the files."""
+    if current_branch(root) != branch or run_git(root, "remote", "get-url", "origin").returncode != 0:
+        return False
     base = f"origin/{integration_branch(root)}"
     fetched = run_git(root, "fetch", "origin", integration_branch(root))
     if fetched.returncode != 0:
@@ -3830,7 +3835,7 @@ def whole_and_current(root: Path, branch: str, work: bool) -> None:
     behind = run_git(root, "rev-list", "--count", f"HEAD..{base}")
     count = int(behind.stdout.strip() or 0) if behind.returncode == 0 else 0
     if not count:
-        return
+        return False
     merged = run_git(root, "merge", "--no-edit", base)
     if merged.returncode != 0:
         conflicted = run_git(root, "diff", "--name-only", "--diff-filter=U").stdout.split()
@@ -3843,6 +3848,7 @@ def whole_and_current(root: Path, branch: str, work: bool) -> None:
             "rerun the focused tests and push again")
     print(f"push: merged {base} ({checked_git(root, 'rev-parse', '--short', base).strip()}) into "
           f"{branch}, which was {count} commit(s) behind it")
+    return True
 
 
 def push(root: Path, branch: str | None = None) -> None:
@@ -3851,8 +3857,9 @@ def push(root: Path, branch: str | None = None) -> None:
     settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
     a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
     integration branch alike, so a push that would fail at landing fails here. A changed file a template claims that breaks it
-    refuses the push before anything else runs (claimed_files_problem); then the clone is made
-    whole and a work branch current (`whole_and_current`). Any other branch is a work
+    refuses the push before anything else runs (claimed_files_problem); a shallow clone is made
+    whole first (`fetch_whole_history`) and a work branch current after its guards
+    (`merge_current_base`). Any other branch is a work
     branch, pushed only where its work issue belongs or its checked field report declares an
     authorized fix (guard_work_publication)."""
     required_identity(root, "push")
@@ -3865,10 +3872,12 @@ def push(root: Path, branch: str | None = None) -> None:
     if files is not None:
         raise QueueError(f"push: {files}")
     landing = branch.startswith(LANDING_PREFIX)
-    whole_and_current(root, branch, work=branch != target and not landing)
+    fetch_whole_history(root)
     push_gate(root, branch)
     if branch != target and not landing:
         guard_work_publication(root, branch)
+        if merge_current_base(root, branch):
+            push_gate(root, branch)  # the merge commit is gated as every pushed commit is
     if branch == target and (accepted := guard_integration_push(root, branch)):
         print(accepted)
     elif branch != target:
