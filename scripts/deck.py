@@ -5,7 +5,7 @@
 Reader: the agent that asks the person for decisions, and whoever changes this command. The decision
 skill (src/skills/decision/SKILL.md) says when to use it; this file owns what each subcommand does.
 
-  build FOLDER --destination HTML [--host HOST]   FOLDER holds the decision notes and their manifest (obs's
+  build FOLDER --destination HTML [--host HOST] [--state STATE] [--answers ANSWERS]   FOLDER holds the decision notes and their manifest (obs's
       `manifest.md`, or what the folder's cfg.json names). obs parses them, then builds them into one
       HTML artifact, with se's answers bundle (scripts/deck_answers.js) as its trusted runtime bundle, in
       obs's screens layout (one chapter per phone screen) unless the manifest sets `obsHtml.layout`. A chapter
@@ -33,12 +33,17 @@ skill (src/skills/decision/SKILL.md) says when to use it; this file owns what ea
       the answers as text to copy. `downloads` keeps obs-html's file offers (its download and export
       links) working, which without it do nothing (obs-html's spec/capabilities/file-offers.md). The
       bundle's header owns how Send uses them and how the reader is told.
+      STATE (STATES) is whether anyone still listens for the deck's answers, written into the deck's data,
+      where the answers bundle shows it on every page: `open`, a new deck, watched from its first publish,
+      whose Send reaches the host; `closed`, decided or superseded and no longer watched, whose Send says
+      that its answers reach no one. Built with ANSWERS, the deck is their record and shows them on its
+      pages; the state is then `closed` unless STATE says otherwise, else `open`.
   answers ANSWERS [--record FOLDER --destination HTML]   Prints, per decision, what to act on: the
       verdict, the picked option, the comment and the weights, marks, vetoes, lifted vetoes, datum and
       rulings the person changed.
       An entry with a comment and no verdict reads `<chapter>: comment`: the decision is still open.
       With --record it also builds FOLDER again with the answers (obs-document --answers): that
-      artifact is the decision's record.
+      artifact is the decision's record, closed unless --state says otherwise.
 
 The answers payload's fields are owned by obs's src/obs/answers.schema.json. Exit code 0: done;
 1: the build failed, obs warned, no chapter or no decision asks for a bless, a chapter that asks is no
@@ -74,6 +79,9 @@ BRIEF_NOTICE_MILLISECONDS = 4000
 #: The hosts a deck's answers go back to, one adapter each in the answers bundle (scripts/deck_answers.js,
 #: its header): the Claude app, Claude Code, Copilot, and `local`, which leaves obs-html's own sinks.
 HOSTS = ("claude-app", "claude-code", "copilot", "local")
+#: A deck's states, in the deck's data where the answers bundle shows them on every page (its header):
+#: `open`, whose answers reach the host, and `closed`, whose answers reach no one.
+STATES = ("open", "closed")
 
 
 def default_host(environment: dict[str, str]) -> str:
@@ -105,9 +113,10 @@ def document_path(destination: Path) -> Path:
 
 
 def build(folder: Path, destination: Path, answers: Path | None = None, host: str | None = None,
-          asks: bool = True, quoted: bool = False) -> int:
+          asks: bool = True, quoted: bool = False, state: str | None = None) -> int:
     """Build ``folder`` into ``destination`` with the answers bundle for ``host`` (HOSTS; None, the host
-    this runs under, ``default_host``); with ``answers``, the record.
+    this runs under, ``default_host``) in ``state`` (STATES; None, ``closed`` with ``answers``, else
+    ``open``); with ``answers``, the record.
 
     obs parses the notes into a Document first; its chapters decide the refusals and give the bundle its
     data (``_bundle``). The deck's build writes its own Document beside it (``document_path``), so tests
@@ -117,6 +126,10 @@ def build(folder: Path, destination: Path, answers: Path | None = None, host: st
     warnings build_docs.py ``QUOTED`` names (obs's long-paragraph lint, obs-html's provenance finding of
     an absolute path) refuse nothing there."""
     host = host or default_host(dict(os.environ))
+    state = state or ("closed" if answers else "open")
+    if state not in STATES:
+        print(f"deck: --state {state} is none of {', '.join(STATES)}", file=sys.stderr)
+        return 2
     if host not in HOSTS:
         print(f"deck: --host {host} is none of {', '.join(HOSTS)}", file=sys.stderr)
         return 2
@@ -150,7 +163,7 @@ def build(folder: Path, destination: Path, answers: Path | None = None, host: st
             written.unlink(missing_ok=True)
             print(f"deck: {refusal}", file=sys.stderr)
             return 1
-        (vault / BUNDLE_FILE).write_text(_bundle(document, host), encoding="utf-8", newline="\n")
+        (vault / BUNDLE_FILE).write_text(_bundle(document, host, state), encoding="utf-8", newline="\n")
         code = obs_document(obs, [
             "--source", str(vault), "--document", str(parsed), "--destination", str(destination.resolve()),
             "--adapter-option", f"trusted-runtime-bundle={BUNDLE_ID}={BUNDLE_FILE}", *recorded,
@@ -162,13 +175,13 @@ def build(folder: Path, destination: Path, answers: Path | None = None, host: st
     return 0
 
 
-def _bundle(document: dict, host: str = "claude-app") -> str:
+def _bundle(document: dict, host: str = "claude-app", state: str = "open") -> str:
     """The answers bundle with the deck's own data in front, ``globalThis.seDeck``: the deck's ``title``, its
-    ``decisions``, the ids of the chapters with a ``pugh`` fence, and the ``host`` whose adapter takes the
-    answers (HOSTS; deck_answers.js reads it)."""
+    ``decisions``, the ids of the chapters with a ``pugh`` fence, the ``host`` whose adapter takes the
+    answers (HOSTS) and the deck's ``state`` (STATES); deck_answers.js reads them."""
     data = {"title": document["manifest"]["title"],
             "decisions": [chapter["id"] for chapter in document["chapters"] if _holds_pugh(chapter["content"])],
-            "host": host}
+            "host": host, "state": state}
     # JSON in a script: "<" escaped, so no "</script" or "<!--" ends or changes it.
     text = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     return f"globalThis.seDeck = Object.freeze({text});\n" + BUNDLE.read_text(encoding="utf-8")
@@ -488,14 +501,14 @@ def summary(payload: object) -> str:
     return "\n".join(blocks) if blocks else "no verdicts"
 
 
-def answers(path: Path, record: Path | None, destination: Path | None) -> int:
+def answers(path: Path, record: Path | None, destination: Path | None, state: str | None = None) -> int:
     try:
         text = summary(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError) as error:  # json.JSONDecodeError is a ValueError.
         print(f"deck: {path}: {error}", file=sys.stderr)
         return 1
     print(text)
-    return build(record, destination, path) if record else 0
+    return build(record, destination, path, state=state) if record else 0
 
 
 #: deck.py's commands in the render component timeline.py names (docs/start.md "Commands as
@@ -518,10 +531,14 @@ def make_parser() -> argparse.ArgumentParser:
     built.add_argument("--host", choices=HOSTS, help="the host the answers go back to (default: the one this runs "
                                                      "under: claude-app in Claude's cloud, claude-code under Claude "
                                                      "Code, copilot under Copilot's hooks, else local)")
+    built.add_argument("--state", choices=STATES, help="whether anyone still listens for the deck's answers "
+                                                       "(default: closed with --answers, else open)")
+    built.add_argument("--answers", type=Path, metavar="ANSWERS", help="the answers the deck is the record of")
     read = commands.add_parser("answers", help="print what the answers ask the agent to act on")
     read.add_argument("answers", type=Path)
     read.add_argument("--record", type=Path, metavar="FOLDER", help="build FOLDER again with the answers")
     read.add_argument("--destination", type=Path, help="with --record: the record's HTML file")
+    read.add_argument("--state", choices=STATES, help="with --record: the record's state (default: closed)")
     return parser
 
 
@@ -535,10 +552,13 @@ def main(argv: list[str] | None = None) -> int:
     if routed is not None:
         return routed
     if arguments.command == "build":
-        return build(arguments.folder, arguments.destination, host=arguments.host)
+        return build(arguments.folder, arguments.destination, arguments.answers, host=arguments.host,
+                     state=arguments.state)
     if bool(arguments.record) != bool(arguments.destination):
         parser.error("--record and --destination go together")
-    return answers(arguments.answers, arguments.record, arguments.destination)
+    if arguments.state and not arguments.record:
+        parser.error("--state goes with --record")
+    return answers(arguments.answers, arguments.record, arguments.destination, arguments.state)
 
 
 if __name__ == "__main__":
