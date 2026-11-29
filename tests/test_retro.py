@@ -541,7 +541,7 @@ def test_retro_starts_the_window_where_that_retro_started(checkout):
 
 
 def test_the_countdown_counts_the_landings_as_collect_does_from_the_lists(checkout):
-    """The countdown of the next retro (se_start.py, the filing check) counts the landings of the
+    """The countdown of the next retro (the start's work check, the filing check) counts the landings of the
     work since retro #5 started as collect counts them, from the lists alone; a retro started
     since then resets it."""
     door = FakeDoor(answers(checkout))
@@ -1650,7 +1650,7 @@ def test_the_template_and_the_agent_ask_se_once_and_post_the_report_before_the_d
 
 def test_a_finding_from_se_s_input_is_marked_in_the_deck_and_no_other_source_passes(checkout):
     item = {"finding": 1, "title": "Name the sync a lagging mirror needs", "body": "SE saw it.",
-            "class": "Lost reports", "home": "scripts/se_start.py", "kind": retro.WORK,
+            "class": "Lost reports", "home": "scripts/work_tickets.py", "kind": retro.WORK,
             "source": retro.SE_SOURCE, "others": "Gerrit and GitHub both gate a merge on its checks."}
     title, body = retro.finding_chapter(item, [])
     assert title.endswith("(from SE)") and body.startswith("## Current situation\n\nFrom SE")

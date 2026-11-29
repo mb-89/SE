@@ -15,9 +15,9 @@ import (
 	"se/components/start"
 )
 
-// The start's status, the session's greeting (scripts/se_start.py `status` until it moved here):
-// on a fixture plugin and project on disk, git the door's scripted origins, every program the
-// world's fake, the cache a file the test seeds as `se_start.py check` writes it.
+// The start's status, the session's greeting: on a fixture plugin and project on disk, git the
+// door's scripted origins, every program the world's fake, the cache a file the test seeds as
+// `se start-check` writes it.
 
 const (
 	seURL   = "https://git.example.org/team/se.git"
@@ -406,7 +406,7 @@ func TestUpToDateOutOfDateNewerMajorLocalPathAndCommitPin(t *testing.T) {
 	}
 	lineWith(t, lines, "obs: in use none (pinned to commit aaaaaaa); latest 0.9.0; pinned by commit")
 	lineWith(t, lines, "SE: in use 1.2.0; latest 2.0.0; update due to 1.3.0; 2.0.0 is outside SE's major 1, never applied by refresh; to take it, install SE 2.0.0 again as docs/install.md \"Install\" says, then follow SE's docs/upgrading.md, section \"SE 2\"")
-	lineWith(t, lines, "Refresh: uv run python "+filepath.ToSlash(f.se)+"/scripts/se_start.py refresh")
+	lineWith(t, lines, "Refresh: se refresh --se "+filepath.ToSlash(f.se))
 	equal(t, lines[1], "Update check: 0 min ago")
 }
 
@@ -512,7 +512,7 @@ func TestAFailedCheckIsNamedAndTheGreetingStillAppears(t *testing.T) {
 		libURL: map[string]any{"error": "cannot reach " + libURL + ": Could not resolve host"}}})
 	lines := f.said()
 	equal(t, lines[0], "SE 1.2.0 started")
-	lineWith(t, lines, "Update check not done: lib: cannot reach "+libURL+": Could not resolve host; run it by hand to see the cause: uv run python "+filepath.ToSlash(f.se)+"/scripts/se_start.py check")
+	lineWith(t, lines, "Update check not done: lib: cannot reach "+libURL+": Could not resolve host; run it by hand to see the cause: se start-check --se "+filepath.ToSlash(f.se))
 }
 
 func TestABadManifestIsNamedAndTheGreetingStillAppears(t *testing.T) {
@@ -573,9 +573,7 @@ func TestAStaleCacheAnswersAtOnceAndChecksInTheBackground(t *testing.T) {
 	r := f.report()
 	equal(t, len(f.spawned), 1)
 	argv := f.spawned[0]
-	equal(t, argv[len(argv)-1], "check")
-	equal(t, argv[:7], []string{"uv", "run", "--no-project", "--python", ">=" + start.PythonVersion, "python", filepath.ToSlash(filepath.Join(f.se, "scripts", "se_start.py"))})
-	equal(t, argv[7:len(argv)-1], []string{"--cache", f.cache, "--root", f.project, "--local", f.config})
+	equal(t, argv, []string{"/bin/se", "start-check", "--se", f.se, "--cache", f.cache, "--root", f.project, "--local", f.config})
 	equal(t, states(r)["lib"].Due, &start.Version{1, 4, 1}) // the last check's answer meanwhile
 	f.report()                                              // a second start while the check runs starts no second one
 	equal(t, len(f.spawned), 1)

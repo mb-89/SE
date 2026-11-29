@@ -845,7 +845,7 @@ def test_a_component_that_cannot_reload_refuses_and_the_command_runs_directly(
     code.note()
     loop.write_text("# B\n", encoding="utf-8")
     with pytest.raises(KernError, match=r"its run loop cannot reload itself: the command runs "
-                                        r"directly; se_start.py update restarts the core") as refused:
+                                        r"directly; se update restarts the core") as refused:
         code.enter("reloaddemo", lambda line: None)
 
     class Refusing:

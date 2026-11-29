@@ -236,8 +236,8 @@ func KernTest(required []Loaded) SelfTest {
 }
 
 // versionPairs are the report's fields of its versions and self-tests; a report rendered without
-// the start's facts (Full) reads SE's version alone and runs no self-test, as se_start.py
-// `report_values` fills them for the check.
+// the start's facts (Full) reads SE's version alone and runs no self-test, as the check's report
+// fills them.
 func versionPairs(r Report) []template.Pair {
 	versions, agreement := r.Versions, r.Agreement
 	if agreement.Case == "" {
