@@ -15,7 +15,7 @@ comments RESTARTED on the issue, at most once per issue (docs/fleet.md "Fleet ch
 
 Everything here is pure: `findings` takes the sessions, the issues, the delivered branches, each
 issue's comments, the time and the setting, and answers the findings' facts; `work_tickets.py
-fleet_findings` is the thin wiring that wraps them.
+fleet_answer` hands them to the Go fleet check, which lists them in their place.
 """
 
 from __future__ import annotations

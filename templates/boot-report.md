@@ -3,12 +3,12 @@
 # a snippet, which scripts/se_start.py fills and scripts/interfaces.py writes through the schema
 # generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
 name: boot-report
-version: 1.1.0
+version: 1.2.0
 kind: interface
 reader: owner
-says: "SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, and the one update command."
+says: "SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, the one update command, each part's version with its source and whether they agree, and the self-tests of the hooks and kern."
 tags: ["message", "start"]
-message: "SE {version} started\n[{skills} skills]({skills_page})\n[{rules} rules]({rules_page})\n[{subagents} sub-agents]({subagents_page})\n[Documentation]({docs})\n\n| component | loaded | newest |\n|---|---|---|\n{components}\n\n{update}"
+message: "SE {version} started\n[{skills} skills]({skills_page})\n[{rules} rules]({rules_page})\n[{subagents} sub-agents]({subagents_page})\n[Documentation]({docs})\n\n| component | loaded | newest |\n|---|---|---|\n{components}\n\n{update}\n\nVersions:\n{versions}\n{agreement}\n\nSelf-tests:\n{selftests}"
 applies:
   actions: ["message.send"]
   marker_pattern: "SE \\S+ started"
@@ -67,6 +67,30 @@ fields:
   - name: names
     kind: line
     says: "What the case names: the required components that did not load, or each row SE locks that is behind, with its newest release (`kern 2.2.0 and obs 10.4.0`); empty for the other cases."
+  - name: versions
+    kind: rows
+    required: true
+    row: "- {name}: {version}, from {source}"
+    says: "Each part SE runs on, with its version and where it was read (docs/boot.md \"Versions and self-tests\"): SE, the binary the start ran and the one SE pins, kern's core and the host; a path under SE's root as `<se>/…`, under the project as `<project>/…`."
+  - name: agreement
+    kind: case
+    required: true
+    cases:
+      agree: "Every version agrees."
+      mismatch: "Mismatch: {mismatch}."
+      unread: "Not read: {unread}; whether they agree is unknown."
+    says: "From the versions alone: mismatch where the binary that runs is not the one SE pins; else unread where one of SE's parts has no version; else agree."
+  - name: mismatch
+    kind: line
+    says: "The mismatch with both versions, the pin's source and the remedy; empty for the other cases."
+  - name: unread
+    kind: line
+    says: "The parts whose version was not read; empty for the other cases."
+  - name: selftests
+    kind: rows
+    required: true
+    row: "- {name}: {result}, {detail}"
+    says: "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy."
 example:
   fields:
     version: "12.0.1"
@@ -92,4 +116,29 @@ example:
         newest: "0.5.2"
     update: due_next
     names: "kern 2.2.0"
+    versions:
+      - name: SE
+        version: "12.0.1"
+        source: "<se>/se.toml"
+      - name: "se binary, running"
+        version: "2.10.0"
+        source: "the file name of the binary the start ran, se-2.10.0"
+      - name: "se binary, pinned"
+        version: "2.11.0"
+        source: "<se>/components/release.toml"
+      - name: kern core
+        version: "2.1.0"
+        source: "<se>/se.lock"
+      - name: host
+        version: "Claude Code 2.1.42"
+        source: "the host's CLAUDE_CODE_VERSION"
+    agreement: mismatch
+    mismatch: "the se binary runs 2.10.0, SE 12.0.1 pins 2.11.0 (<se>/components/release.toml); restart the session, whose start places and runs the pinned binary"
+    selftests:
+      - name: hooks
+        result: pass
+        detail: "core.hooksPath names .githooks, which holds se's 5 hook files"
+      - name: kern
+        result: pass
+        detail: "its core answers running, kern 2.1.0"
 ---

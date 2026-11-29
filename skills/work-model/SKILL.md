@@ -124,14 +124,15 @@ delivery path below. The same rules apply to local sessions and cloud agents.
 
 ### Session messages
 
-Before every message, inspect the receiving chat's current status, not just the parent session's.
-This applies upward and downward alike: worker delivery or completion to its integrator,
-integrator reports to SE, and orders sent to a running agent.
+Every message steers, never queues: upward and downward alike, worker delivery or completion to
+its integrator, integrator reports to SE, and orders sent to a running agent. A queued message
+waits unseen behind the recipient's running turn (the person, 24 Nov: "Why don't you just always
+send steer commands and never queues?").
 
-Under Copilot, `get_current_session` lists the current session's chats and their statuses;
-use the host's session metadata for a recipient outside that list. A running (`inProgress`)
-recipient takes `send_message` with `delivery: "steer"`; otherwise use `delivery: "queue"`.
-If steering returns `cannotSteer`, resend the identical message with `queue`.
+Under Copilot, `send_message` takes `delivery: "steer"`; only where the host refuses steering
+(`cannotSteer`) is the identical message resent with `queue`, and the sender says so in its turn.
+Under Claude Code, `send_message` takes `priority: "next"`, which joins the recipient's running
+turn without stopping it.
 
 After sending, verify once with `get_session_context` that the message is not pending.
 Pending means delivery is unconfirmed: report that blocker, rather than claiming receipt or
@@ -1269,12 +1270,10 @@ harnesses.
   `SE runs without kern`, and so does SE in its first message.
 - **Every session costs the person**: each one is model calls they pay for, a worker's whole run
   among them (SE's `docs/copilot.md`, "What a session costs").
-  So a role under Copilot starts no session by itself: it prints the line that starts it (the
-  session tool's call, or the CLI line below), says what it is for, and ends the turn; the person
-  runs it if they choose.
-  - The greeting's `Copilot guards:` line names the setting: only where it reads
-    `[copilot] start_sessions = true` does the role start sessions itself, as the next two points say.
-  - Where the greeting names no guards (no greeting, or an older SE), the guard is on.
+  - A role under Copilot still starts each worker, integrator, reviewer and retro session itself,
+    as on every host: the person wants sessions, never a blocking sub-agent.
+  - Where the session cannot start one, it gives the person the line that starts it and ends the
+    turn.
 - **Starting a session, where the host has a session tool** (`create_session`): use it, as the
   catch-up skill says, titled by `session-title` and tagged `SE`
   ([Visible sessions](#visible-sessions)), and `send_message` for the one message a role sends.

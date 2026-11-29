@@ -53,10 +53,19 @@ each named with its check.
   `warn` it prints one warning line per crowded surface and passes; the commit hook runs the same
   check (se.toml `[commit_checks]`).
 - template-engine: SE's template engine is the Go one (`components/template`), which a script asks
-  through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`)
-  in scripts, tests and the components, outside the engine's own files, is a finding, with no
+  through `scripts/template_door.py`; an import of the Python engine (`templates`, `se_templates`),
+  or a load of it by name (`sibling("templates")`, TEMPLATE_LOADERS), in scripts, tests and the
+  components, outside the engine's own files, is a finding, with no
   baseline. It warns at TEMPLATE_ENGINE_LEVEL "warn" while the callers move, and the landing that
   moves the last one and deletes the Python engine sets "error".
+- ports: every Go package of SE's components (a folder under `components/` holding Go, the module's
+  root aside) is declared in PORTS, `components/ports.toml`, with the Python originals its port
+  retires; a package declared nowhere, a declaration of no such package, and one that names no
+  original without saying why are findings, from the first.
+- originals: each Python original PORTS names that still stands (its file, or its function or class
+  at the top of that file) is a finding, with no baseline: a port retires its original, with no
+  parallel fallback (work issue go-port-replaces-original). It warns at ORIGINALS_LEVEL "warn"
+  while they go, and the landing that retires the last sets "error".
 - spot: every known fact or decision is computed in one place (rule book gen-002): a call that
   computes a fact of KNOWN_FACTS outside its owner function, in scripts, is a finding naming the
   owner to call instead. Each fact has its own level: one declared while a second computation
@@ -159,11 +168,17 @@ SECTIONS_SKIPPED: dict[str, str] = {
 # The Python template engine's own files, which the check template-engine reads no import in.
 TEMPLATE_ENGINE = ("scripts/templates.py", "scripts/se_templates.py")
 TEMPLATE_MODULES = {"templates", "se_templates"}
+# The calls that load a sibling script by its name, as an import does: `sibling("templates")`.
+TEMPLATE_LOADERS = {"sibling", "_sibling", "_load", "import_module"}
 TEMPLATE_SCANNED = ("scripts", "tests", "components")
 # "warn" while the callers move to the Go engine; the landing that moves the last sets "error".
 TEMPLATE_ENGINE_LEVEL = "warn"
+# The declaration of every Go package and the Python originals its port retires.
+PORTS = "components/ports.toml"
+# "warn" while the originals go; the landing that retires the last sets "error".
+ORIGINALS_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
-LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL}
+LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL, "originals": ORIGINALS_LEVEL}
 
 
 
@@ -660,7 +675,12 @@ def template_engine_lines(path: Path) -> list[int]:
             lines.append(node.lineno)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module in TEMPLATE_MODULES:
             lines.append(node.lineno)
-    return sorted(lines)
+        elif (isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant)
+              and node.args[0].value in TEMPLATE_MODULES
+              and (node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", ""))
+              in TEMPLATE_LOADERS):
+            lines.append(node.lineno)
+    return sorted(set(lines))
 
 
 def template_engine_findings(root: Path) -> list[str]:
@@ -674,6 +694,69 @@ def template_engine_findings(root: Path) -> list[str]:
             for line in template_engine_lines(path):
                 found.append(f"{name}:{line}: imports the Python template engine; ask the Go engine through "
                              "scripts/template_door.py (fill, check)")
+    return found
+
+
+def ports(root: Path) -> dict[str, dict]:
+    """PORTS of `root` by package, {} where it declares none; HygieneError where it cannot be read."""
+    path = root / PORTS
+    if not path.is_file():
+        return {}
+    try:
+        found = tomllib.loads(path.read_text(encoding="utf-8")).get("ports", {})
+    except (OSError, tomllib.TOMLDecodeError) as error:
+        raise HygieneError(f"ports: {PORTS}: {error}") from error
+    return found if isinstance(found, dict) else {}
+
+
+def go_packages(root: Path) -> list[str]:
+    """Every folder under `components/` that holds Go, relative to it, the module's root aside."""
+    folder = root / "components"
+    found = {path.parent.relative_to(folder).as_posix() for path in folder.rglob("*.go")
+             if "testdata" not in path.parts and path.parent != folder}
+    return sorted(found)
+
+
+def port_findings(root: Path) -> list[str]:
+    """Each Go package PORTS declares nowhere, each declaration of no such package, and each that
+    names no original and says not why."""
+    if not (root / "components" / "go.mod").is_file():
+        return []
+    declared = ports(root)
+    packages = go_packages(root)
+    found = [f"components/{name}: a Go package {PORTS} does not declare; add [ports.\"{name}\"] with "
+             "the Python originals its port retires, or original = [] and why" for name in packages if name not in declared]
+    for name, entry in declared.items():
+        if name not in packages:
+            found.append(f"{PORTS} [ports.\"{name}\"]: components/{name} holds no Go package; remove it")
+        elif not isinstance(entry, dict) or not isinstance(entry.get("original"), list):
+            found.append(f"{PORTS} [ports.\"{name}\"]: original is no list of Python originals")
+        elif not entry["original"] and not str(entry.get("why") or "").strip():
+            found.append(f"{PORTS} [ports.\"{name}\"]: names no original and says not why")
+    return found
+
+
+def standing(root: Path, original: str) -> bool:
+    """Whether the Python original `<path>` or `<path>:<name>` still stands under `root`."""
+    path, _, name = original.partition(":")
+    file = root / path
+    if not file.is_file():
+        return False
+    if not name:
+        return True
+    tree = ast.parse(file.read_text(encoding="utf-8"), str(file))
+    return any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name
+               for node in tree.body)
+
+
+def original_findings(root: Path) -> list[str]:
+    """Each Python original PORTS names that still stands, with the Go package that retires it."""
+    found = []
+    for name, entry in sorted(ports(root).items()):
+        for original in (entry.get("original") or []) if isinstance(entry, dict) else []:
+            if isinstance(original, str) and standing(root, original):
+                found.append(f"{original}: the Python original of components/{name}; route its callers "
+                             "through the Go port (scripts/go_door.py) and delete it, with no fallback")
     return found
 
 
@@ -704,6 +787,8 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "template-engine": lambda root: template_engine_findings(root),
     "spot": lambda root: spot_findings(root),
     "fixed-count": lambda root: fixed_count_findings(root),
+    "ports": lambda root: port_findings(root),
+    "originals": lambda root: original_findings(root),
     "enums": lambda root: enums.findings(root),
 }
 

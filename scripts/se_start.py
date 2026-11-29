@@ -412,7 +412,7 @@ def work_check(root: Path | None) -> dict | None:
     retro = _load("retro")
     failures = (work_tickets.QueueError, OSError, ValueError, subprocess.SubprocessError)
     work: dict[str, dict] = {}
-    now = datetime.now(timezone.utc)  # one reading for every part
+    now = _load("go_door").clock()  # one reading for every part (pinned in tests, tests/conftest.py)
     try:
         repo = work_tickets.resolve_repo(root, None)
         branch = work_tickets.integration_branch(root)
@@ -433,7 +433,7 @@ def work_check(root: Path | None) -> dict | None:
         if overhaul_on:
             work["overhaul"] = {"error": str(error)}
     try:
-        found = work_tickets.fleet_findings(
+        found = work_tickets.fleet_answer(
             work_tickets.Fleet(root, repo, branch), now,
             work_tickets.fleet_lease(root), work_tickets.repository_name(root))
         work["fleet"] = {"findings": [{"kind": f.kind, "issue": f.issue} for f in found
@@ -559,6 +559,9 @@ class Report:
     components: dict | None = None  # the cached component listing of the project, where it answers
     required: list["Loaded"] = field(default_factory=list)  # SE's required components, as they answered
     required_states: list[State] = field(default_factory=list)  # their update check
+    versions: list[dict] = field(default_factory=list)  # each part's version and its source (`versions`)
+    agreement: dict = field(default_factory=dict)  # the case the versions make (`versions`)
+    hooks: dict | None = None  # the hooks' self-test (`hooks_test`)
 
     @property
     def errors(self) -> list[str]:
@@ -657,7 +660,9 @@ def report_values(report: Report) -> dict[str, object]:
     return {"version": _v(local.se_version), "skills": str(c.skills), "rules": str(c.rules),
             "subagents": str(c.subagents), "docs": local.docs_url or ".",
             **{key: page_link(local.docs_url, page) for key, page in PAGE_OF.items()},
-            "components": [row for row, _ in rows], **update_line(rows)}
+            "components": [row for row, _ in rows], **update_line(rows),
+            "versions": report.versions, **(report.agreement or {"agreement": "unread", "unread": "every part"}),
+            "selftests": [report.hooks or NOT_RUN_HOOKS, kern_test(report.required)]}
 
 
 def greeting(report: Report, se_root: Path) -> list[str]:
@@ -977,6 +982,127 @@ def without_kern(kern: list[str], host: str) -> list[str]:
     return [WITHOUT_KERN] if host == "copilot" and failed else []
 
 
+# The start report's versions and self-tests (docs/boot.md "Versions and self-tests"): each part
+# SE runs on with its version and where it was read, whether they agree, and whether the hooks hold
+# and kern runs.
+
+#: How the report names SE's root, as SE's skills and agents do.
+SE_NAME = "<se>"
+#: Each host's name in the report and the variable it names its own version in; None where the host
+#: names none to its hooks.
+HOST_VERSION = {"claude": ("Claude Code", "CLAUDE_CODE_VERSION"), "copilot": ("Copilot", None)}
+#: The hooks' self-test where none ran: a report rendered without status's facts.
+NOT_RUN_HOOKS = {"name": "hooks", "result": "not run", "detail": "no checkout was read"}
+
+
+def shown_path(path: Path, se_root: Path, root: Path | None) -> str:
+    """A path as the report names it, never a private one: under SE's root `<se>/…`, under the
+    project `<project>/…`, else its last part."""
+    for base, name in ((se_root, SE_NAME), (root, "<project>")):
+        if base is None:
+            continue
+        with contextlib.suppress(ValueError):
+            rest = path.resolve().relative_to(base.resolve()).as_posix()
+            return name if rest == "." else f"{name}/{rest}"
+    return path.name
+
+
+def versions(se_root: Path, root: Path | None, binary: Path | None, host: str,
+             env: Mapping[str, str]) -> tuple[list[dict], dict]:
+    """The report's versions, each with its source: SE, the binary the start ran and the one SE pins,
+    kern's core and the host; then the case they make: `mismatch` where the binary that runs is not
+    the pinned one, else `unread` where one of SE's parts has no version, else `agree`."""
+    app = se_modules.app_root(se_root, root)
+    se = _project(se_root).get("version") or "unknown"
+    rows = [{"name": "SE", "version": se, "source": shown_path(se_root / se_modules.MANIFEST, se_root, root)}]
+    try:
+        pin = se_modules.app_binary(app)
+        pinned, name = pin.version, pin.name
+        pin_source = shown_path(app / (_project_binary(app) or se_modules.MANIFEST), se_root, root)
+    except ModuleError:
+        pinned, name, pin_source = "unknown", "se", f"its pin cannot be read; {SE_NAME}/scripts/se_doctor.py says why"
+    if binary is None:
+        running, run_source = "none", "no binary started at this start"
+    else:
+        running = se_modules.binary_version(binary, name) or "unknown"
+        run_source = f"the file name of the binary the start ran, {binary.name}"
+    rows += [{"name": f"{name} binary, running", "version": running, "source": run_source},
+             {"name": f"{name} binary, pinned", "version": pinned, "source": pin_source}]
+    try:
+        core = kern_version(se_root, root) or "unknown"
+    except ModuleError:
+        core = "unknown"
+    core_source = (f"{shown_path(app / se_modules.MANIFEST, se_root, root)} [components.kern]" if name == se_modules.KERN
+                   else shown_path(app / se_modules.LOCK, se_root, root))
+    rows.append({"name": "kern core", "version": core, "source": core_source})
+    label, variable = HOST_VERSION.get(host, (host, None))
+    found = env.get(variable, "") if variable else ""
+    rows.append({"name": "host", "version": f"{label} {found}" if found else f"{label}, version unknown",
+                 "source": f"the host's {variable}" if found else "the host names no version to SE"})
+    if se_modules.parse_version(running) and se_modules.parse_version(pinned) and running != pinned:
+        return rows, {"agreement": "mismatch",
+                      "mismatch": (f"the {name} binary runs {running}, SE {se} pins {pinned} ({pin_source}); "
+                                   "restart the session, whose start places and runs the pinned binary")}
+    unread = [row["name"] for row in rows[:-1] if not se_modules.parse_version(row["version"])]
+    if unread:
+        return rows, {"agreement": "unread", "unread": _and(unread)}
+    return rows, {"agreement": "agree"}
+
+
+def _project_binary(root: Path) -> str | None:
+    """The release.toml se.toml `[binary] release` names, relative to the root; None for none."""
+    try:
+        binary = tomllib.loads((root / se_modules.MANIFEST).read_text(encoding="utf-8")).get("binary")
+    except (OSError, tomllib.TOMLDecodeError):
+        binary = None
+    release = binary.get("release") if isinstance(binary, dict) else None
+    return release if isinstance(release, str) else None
+
+
+def read_hooks_path(root: Path) -> str | None:
+    """The checkout's `core.hooksPath`, through git's door; None where it is unset."""
+    result = git_door.run("config", "core.hooksPath", root=root, timeout=10)
+    found = git_door.text(result.stdout).strip() if result.returncode == 0 else ""
+    return found or None
+
+
+def hooks_test(se_root: Path, root: Path | None, read: Callable[[Path], str | None]) -> dict:
+    """Whether the hooks hold: the project's checkout runs se's git hooks, its `core.hooksPath`
+    naming a folder that holds every file of `<se>/.githooks`, each executable (AGENTS.md "Public
+    safety", setup.sh sets it)."""
+    test = {"name": "hooks"}
+    if root is None or not (root / ".git").exists():
+        return test | {"result": "not run", "detail": "the session runs in no git checkout"}
+    ours = sorted(path.name for path in (se_root / ".githooks").glob("*") if path.is_file())
+    setup = f"run: sh {SE_NAME}/scripts/setup.sh {shown_path(root, se_root, root)}"
+    configured = read(root)
+    if not configured:
+        return test | {"result": "fail", "detail": f"core.hooksPath is unset, so no commit runs se's checks; {setup}"}
+    folder = Path(configured) if Path(configured).is_absolute() else root / configured
+    missing = [name for name in ours if not (folder / name).is_file()]
+    if missing:
+        return test | {"result": "fail", "detail": f"core.hooksPath names {configured}, which lacks se's "
+                                                    f"{_and(missing)}; {setup}"}
+    idle = [name for name in ours if not os.access(folder / name, os.X_OK)]
+    if idle:
+        return test | {"result": "fail", "detail": f"{_and(idle)} in {configured} cannot run; {setup}"}
+    return test | {"result": "pass", "detail": f"core.hooksPath names {configured}, which holds se's {_plural(len(ours), 'hook file')}"}
+
+
+def kern_test(required: list["Loaded"]) -> dict:
+    """Whether kern runs: its core answered `running` at this start (`load_kern`), with the cause
+    where it did not, and `not run` where the machine switched it off or the start asked none."""
+    test = {"name": "kern"}
+    kern = next((loaded for loaded in required if loaded.name == se_modules.KERN), None)
+    if kern is None:
+        return test | {"result": "not run", "detail": "the start asked no core"}
+    if kern.version == "off":
+        return test | {"result": "not run", "detail": kern.note}
+    if kern.version:
+        return test | {"result": "pass", "detail": f"its core answers running, kern {kern.version}"}
+    return test | {"result": "fail", "detail": kern.cause}
+
+
 # SE's required components (docs/boot.md "Required components"): every start loads each from SE's
 # root, wherever the session starts, and the report shows the version that answered.
 
@@ -1231,6 +1357,8 @@ class World:
     live: Callable[[Path | None], dict | None] = kern_names.live_work
     place: Callable[[Path, object], object] = lambda root, local: se_modules.place_tree(root, local)
     run: Callable[[list[str], Path, float], tuple[int, str, str]] = run_command
+    hooks_path: Callable[[Path], str | None] = read_hooks_path
+    env: Mapping[str, str] = field(default_factory=lambda: os.environ)
 
 
 def status(se_root: Path, root: Path | None, local_config: Path | None, cache_path: Path,
@@ -1251,8 +1379,10 @@ def status(se_root: Path, root: Path | None, local_config: Path | None, cache_pa
         running = True
     remotes = cache.remotes if cache.checked_at is not None else None
     states = [assess(item, remotes) for item in local.items]
+    parts, agreement = versions(se_root, root, kern_binary(Kern(), kern_root(se_root, root)), "claude", world.env)
     return Report(local, states, cache.checked_at, running, now, live_or_cached(world, root, cache.work), root,
-                  components_of(cache, key), required_states=[assess(item, remotes) for item in local.required])
+                  components_of(cache, key), required_states=[assess(item, remotes) for item in local.required],
+                  versions=parts, agreement=agreement, hooks=hooks_test(se_root, root, world.hooks_path))
 
 
 def live_or_cached(world: World, root: Path | None, cached: dict | None) -> dict | None:
@@ -2188,7 +2318,8 @@ def run(args: argparse.Namespace, world: World | None) -> int:
         loaded, stops = load_required(SE_ROOT, root, args.local, told, dataclasses.replace(world, kern=ask))
     except Exception as error:  # noqa: BLE001 - the start fails closed, whatever went wrong
         loaded, stops = [], [f"{STOP}: loading SE's required components failed: {type(error).__name__}: {error}"]
-    report = dataclasses.replace(report, required=loaded)
+    parts, agreement = versions(SE_ROOT, root, kern_binary(told, kern_root(SE_ROOT, root)), args.host, world.env)
+    report = dataclasses.replace(report, required=loaded, versions=parts, agreement=agreement)
     notes = stops + args.note
     lines, session = greeting(report, SE_ROOT), found + session_lines(report, SE_ROOT)
     if args.hook:

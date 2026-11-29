@@ -1,10 +1,9 @@
-// Package fleet is SE's fleet component: the fleet check's rules
-// (scripts/work_tickets.py fleet_findings) as a derivation over kern's
-// GitHub snapshot names and origin's branches, so the greeting and the
-// integrator read what is stuck or stray live. It is SE's, not kern's: the
-// rules are SE's work model. The Python fleet-check stays the path where no
-// core carries this component, and the agreement test holds both to one
-// answer on one snapshot (fleet_test.go).
+// Package fleet is SE's fleet component: the fleet check's rules as a
+// derivation over kern's GitHub snapshot names and origin's branches, so the
+// greeting and the integrator read what is stuck or stray live. It is SE's,
+// not kern's: the rules are SE's work model. Where no core carries it,
+// work_tickets.py fleet-check reads GitHub and asks the same rules through
+// `se fleet check` (cli.go); no Python count stands beside it.
 package fleet
 
 import (
@@ -71,6 +70,9 @@ type Findings struct {
 	Since    time.Time `json:"since"`
 	Healthy  bool      `json:"healthy"`
 	Findings []Finding `json:"findings"`
+	// Unread is the blockers a Blocked by names that neither the names nor
+	// what was read beside them hold: a caller reads them and asks again.
+	Unread []int `json:"unread"`
 }
 
 // In is what the derivation reads: the GitHub families whole (the open
@@ -129,11 +131,58 @@ func OpenFor(created string, now time.Time) string {
 	return fmt.Sprintf(", open %d days", days)
 }
 
-// Check is the fleet check over in at now: work_tickets.py fleet_findings,
-// rule for rule, on what the names hold. The names carry no comments, so the
-// lease of in-progress work without a branch is never counted from a Started
-// comment, as the Python check answers where it read none.
-func Check(in In, now time.Time) Findings {
+// Check is the fleet check over in at now, on what the names hold. The names
+// carry no comments, so the lease of in-progress work without a branch is
+// never counted from a Started comment: CheckWith with nothing beside.
+func Check(in In, now time.Time) Findings { return CheckWith(in, now, Beside{}) }
+
+// Started is when an in-progress issue's newest Started comment was written
+// (At, RFC 3339), or why that cannot be told (Why).
+type Started struct {
+	At  string `json:"at"`
+	Why string `json:"why"`
+}
+
+// Beside is what a caller read beside the names, which the core does not
+// hold: each in-progress issue's Started comment, the issues a Blocked by
+// names outside the lists (read one by one), and the findings of the worker
+// sessions stopped on a usage limit (scripts/limit_restart.py), listed in
+// their place.
+type Beside struct {
+	Started  map[int]Started
+	Blockers map[string]github.Snapshot
+	Limits   []Finding
+}
+
+// ClaimTimeout is how long a worker's beat keeps in-progress work without a branch working
+// (work_tickets.py CLAIM_TIMEOUT_HOURS, [workers] claim_timeout_hours).
+const ClaimTimeout = 12 * time.Hour
+
+// beat is a worker's beat in an issue's body (work_tickets.py BEAT_PATTERN).
+var beat = regexp.MustCompile(`(?m)^<!-- se:beat ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z) -->[ \t]*(?:\r?\n|\z)`)
+
+// beatOf is the time of the beat a body carries, ok false where it carries none.
+func beatOf(body string) (time.Time, bool) {
+	m := beat.FindStringSubmatch(body)
+	if m == nil {
+		return time.Time{}, false
+	}
+	t, err := time.Parse("2006-01-02T15:04Z", m[1])
+	return t, err == nil
+}
+
+// The kinds listed after Kinds: the sessions stopped on a limit, and the
+// in-progress work within its lease, which is listed but neither stuck nor
+// stray (work_tickets.py LIMIT_KIND, STARTING).
+const (
+	LimitKind = "stopped on a limit"
+	Starting  = "starting"
+)
+
+// CheckWith is the fleet check over in and what was read beside it, at now
+// (the fleet check's rules, docs/fleet.md "Fleet check"). Unread is the
+// blockers it needed and found neither in the names nor beside them.
+func CheckWith(in In, now time.Time, beside Beside) Findings {
 	lease := time.Duration(in.LeaseHours * float64(time.Hour))
 	leaseText := strconv.FormatFloat(in.LeaseHours, 'g', 6, 64)
 	open, closed := map[int]issue{}, map[int]issue{}
@@ -189,8 +238,29 @@ func Check(in In, now time.Time) Findings {
 		branch := i.Title
 		pushed, ok := in.Branches[branch]
 		if !ok {
+			if at, ok := beatOf(i.Body); ok && now.Sub(at) < ClaimTimeout {
+				minutes := int(math.Floor(math.Max(0, now.Sub(at).Minutes())))
+				add(Finding{Kind: Starting, Issue: n, Branch: &branch,
+					What:   fmt.Sprintf("working, its last beat %d minutes ago; origin has no branch %s yet, as a claim pushes none", minutes, branch),
+					Remedy: "none: its worker's first push is its delivery; listed as no branch once its beat is stale"})
+				continue
+			}
+			since := "and the lease cannot be counted: its comments were not read"
+			if st, read := beside.Started[n]; read {
+				since = "and the lease cannot be counted: " + st.Why
+				if at, ok := snap.When(st.At); ok {
+					if now.Sub(at) <= lease {
+						minutes := int(math.Max(0, math.Floor(now.Sub(at).Minutes())))
+						add(Finding{Kind: Starting, Issue: n, Branch: &branch,
+							What:   fmt.Sprintf("started %d minutes ago, within the lease of %s hours; origin has no branch %s yet", minutes, leaseText, branch),
+							Remedy: "none: its worker pushes the branch; listed again as no branch once the lease has passed"})
+						continue
+					}
+					since = fmt.Sprintf("%d hours after its Started comment", int(math.Floor(now.Sub(at).Hours())))
+				}
+			}
 			add(Finding{Kind: "no branch", Issue: n, Branch: &branch,
-				What:   fmt.Sprintf("in progress, but origin has no branch %s, and the lease cannot be counted: its comments were not read", branch),
+				What:   fmt.Sprintf("in progress, but origin has no branch %s, %s", branch, since),
 				Remedy: fmt.Sprintf("start a worker on #%d (work_tickets.py start), or take in-progress off and label it ready", n)})
 		} else if now.Sub(pushed) > lease {
 			hours := int(math.Floor(now.Sub(pushed).Hours()))
@@ -252,12 +322,24 @@ func Check(in In, now time.Time) Findings {
 	for n, i := range open {
 		blocked[n] = Blockers(i.Body)
 	}
+	read := map[int]issue{}
+	for _, i := range snap.Issues(beside.Blockers) {
+		read[i.Number] = i
+	}
+	unread := map[int]bool{}
 	for _, n := range sortedKeys(blocked) {
 		for _, b := range blocked[n] {
 			if _, ok := open[b]; ok {
 				continue
 			}
-			if i, ok := closed[b]; ok && i.Reason == "not_planned" {
+			i, ok := closed[b]
+			if !ok {
+				i, ok = read[b]
+			}
+			if !ok {
+				unread[b] = true
+			}
+			if ok && i.Reason == "not_planned" {
 				add(Finding{Kind: "impossible block", Issue: n,
 					What:   fmt.Sprintf("blocked by #%d, closed as not planned", b),
 					Remedy: fmt.Sprintf("take #%d out of #%d's Blocked by and its dependency, or close #%d too", b, n, n)})
@@ -335,8 +417,11 @@ func Check(in In, now time.Time) Findings {
 			Remedy: "SE presents it to the person with the decision skill", Holds: held})
 	}
 
+	for _, f := range beside.Limits {
+		add(f)
+	}
 	rank := map[string]int{}
-	for i, k := range Kinds {
+	for i, k := range append(append([]string{}, Kinds...), LimitKind, Starting) {
 		rank[k] = i
 	}
 	sort.SliceStable(found, func(a, b int) bool {
@@ -348,9 +433,16 @@ func Check(in In, now time.Time) Findings {
 	if found == nil {
 		found = []Finding{}
 	}
-	complete, since := read(in)
+	complete, since := readOf(in)
+	stuck := 0
+	for _, f := range found {
+		if f.Kind != Starting {
+			stuck++
+		}
+	}
 	return Findings{At: now, Issues: len(all), Pulls: len(in.Pulls), Branches: len(in.Branches),
-		Complete: complete, Since: since, Healthy: complete && len(found) == 0, Findings: found}
+		Complete: complete, Since: since, Healthy: complete && stuck == 0, Findings: found,
+		Unread: sortedKeys(unread)}
 }
 
 // Blockers are the issues of the same repository a body's Blocked by names:
@@ -450,11 +542,11 @@ func sortedKeys[V any](m map[int]V) []int {
 	return keys
 }
 
-// read is whether in holds a complete read of the repository's open issues
+// readOf is whether in holds a complete read of the repository's open issues
 // and open pull requests, a whole list of each (any labels a list asked
 // narrow it, so only an unlabelled list counts), and the oldest read time of
 // what the check stands on: those lists where complete, else every snapshot.
-func read(in In) (bool, time.Time) {
+func readOf(in In) (bool, time.Time) {
 	var since time.Time
 	older := func(t time.Time) {
 		if !t.IsZero() && (since.IsZero() || t.Before(since)) {
