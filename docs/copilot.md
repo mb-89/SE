@@ -158,7 +158,9 @@ to the checkout's own `scripts/se_mcp.sh`, so the door still serves it. Where it
 ### Hooks
 
 The plugin's hooks run the plugin's own scripts, `$PLUGIN_ROOT/scripts/bootstrap.sh` and
-`se_hook.sh`, and skip SE's checkout, where `.github/hooks/se.json` runs the checkout's. Where
+`se_hook.sh`, and skip SE's checkout, where `.github/hooks/se.json` runs the checkout's. The events SE
+registers there are those `scripts/se_plugin.py` `COPILOT_HOOKS` lists, the tool call among them. The tool call's hook refuses a raw version-control write as it does under Claude Code
+([templating.md "Templates"](templating.md#templates)). Where
 another repository shows no greeting, start SE by hand inside it:
 `env -u CLAUDE_PROJECT_DIR bash <se>/scripts/bootstrap.sh --hook </dev/null`.
 
