@@ -31,6 +31,37 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
+import importlib.abc
+
+
+class ScriptSnapshot(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    """The scripts beside this one as they stood when the command started, served to every later
+    import of one of them. `integrate` merges a branch into this very checkout and then reads on:
+    a module first imported after the merge would come from the branch while the ones loaded
+    before stay main's, and a branch that changes a door's API together with its callers then
+    breaks the running command (a caller asks the old door for what only the new one has). The
+    whole landing runs main's code; the suites run the merged tree in their own processes."""
+
+    def __init__(self, folder: Path) -> None:
+        self.sources = {path.stem: (path, path.read_bytes()) for path in sorted(folder.glob("*.py"))}
+
+    def find_spec(self, name, path=None, target=None):
+        if path is not None or name not in self.sources:
+            return None
+        return importlib.util.spec_from_loader(name, self, origin=str(self.sources[name][0]))
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module) -> None:
+        location, source = self.sources[module.__name__]
+        module.__file__ = str(location)
+        exec(compile(source, str(location), "exec"), module.__dict__)
+
+
+SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
+sys.meta_path.insert(0, SNAPSHOT)
+
 import git_door
 import go_door
 import process_door
@@ -1053,12 +1084,16 @@ _loading = threading.RLock()
 
 
 def sibling(name: str):
-    """The script `<name>.py` beside this one, loaded once: a thread that asks while another
-    loads it waits for the whole module (concurrently's reads load their doors' modules too)."""
+    """The script `<name>.py` beside this one, loaded once from the snapshot the command started
+    with (ScriptSnapshot): a thread that asks while another loads it waits for the whole module
+    (concurrently's reads load their doors' modules too)."""
     with _loading:
         module = sys.modules.get(name)
         if module is None:
-            spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name(f"{name}.py"))
+            if name in SNAPSHOT.sources:
+                spec = importlib.util.spec_from_loader(name, SNAPSHOT, origin=str(SNAPSHOT.sources[name][0]))
+            else:
+                spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name(f"{name}.py"))
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module
             spec.loader.exec_module(module)
