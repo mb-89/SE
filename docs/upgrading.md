@@ -687,6 +687,25 @@ On main, released as 17.0.0 at the next release.
   "says": "<line>"}' | se template scaffold --root <project>`.
 - **Check:** `git grep -n "templates.py scaffold"` prints nothing.
 
+
+### The rules, the work model and SE's AGENTS.md are guidance notes
+
+- **Change:** every rule is the note `guidance/rules/<section>/<id>.md`, and the rule book file
+  `src/skills/work-model/references/rules.md` is gone ([Moving SE's guidance into
+  notes](guidance.md#moving-ses-guidance-into-notes)).
+  - The work model, catch-up and decision skills are notes under `guidance/work/`,
+    `guidance/se/catch-up/` and `guidance/decision/`; each skill keeps its name, as the note
+    that opens its parts. The agents keep their box; their procedures are notes too.
+  - `rule_book.py --book` is a deprecated alias until the next major; `--tree` checks the notes.
+  - The rules page counts one rule per guidance note: the interface template `rules-page` 2.0.0
+    takes `count` and `rows` alone.
+- **Steps:** in the project, rewrite each link into SE's rule book or work model to the note that
+  holds its text now: a rule's anchor `rules.md#<id>-<name>` to `guidance/rules/<section>/<id>.md`
+  of the se root, a work-model section to its note under `guidance/work/`.
+  - Move the guidance of the project's `AGENTS.md` into its own `guidance/project/` notes, and keep
+    in `AGENTS.md` the setup command and the line that the guidance command comes first.
+- **Check:** `git grep -nE 'references/rules\.md|work-model/SKILL\.md|work-model/references/'`
+  prints nothing, and `uv run python <se>/scripts/se_guidance.py check` exits 0.
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

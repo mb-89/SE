@@ -208,6 +208,7 @@
     "--repo",
 ]
 "rule_book.py" = [
+    "--book (deprecated)",
     "--tree",
 ]
 "rule_of_five.py" = [

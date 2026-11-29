@@ -424,9 +424,25 @@ def documentation(text: str) -> Documentation:
 
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tree", type=Path, default=TREE,
-                        help="the rules' folder of notes, guidance/rules (default: se's)")
+    given = parser.add_mutually_exclusive_group()
+    given.add_argument("--tree", type=Path, default=TREE,
+                       help="the rules' folder of notes, guidance/rules (default: se's)")
+    given.add_argument("--book", type=Path,
+                       help="Deprecated: a rule book in its old form, one file; the rules are notes "
+                            "now, so check their folder with --tree")
     args = parser.parse_args(argv)
+    if args.book is not None:
+        try:
+            text = args.book.read_text(encoding="utf-8")
+        except OSError as error:
+            print(f"rule_book.py: cannot read the rule book {args.book}: {error}", file=sys.stderr)
+            return 2
+        print("rule_book.py: --book is deprecated: the rules are notes, check them with --tree",
+              file=sys.stderr)
+        problems, judgment = check(text)
+        for line, problem in problems:
+            print(f"{args.book}:{line}: {problem}")
+        return report(problems, judgment)
     if not args.tree.is_dir():
         print(f"rule_book.py: there is no folder of rule notes at {args.tree}", file=sys.stderr)
         return 2
@@ -437,6 +453,11 @@ def main(argv: list[str] | None = None) -> int:
     for line, problem in problems:
         print(f"{book.where(line)}: {problem}")
     problems = [*files, *problems]
+    return report(problems, judgment)
+
+
+def report(problems: list, judgment: list[Rule]) -> int:
+    """Print the rules followed by judgment only and the summary; the exit code."""
     for rule in judgment:
         print(f"by judgment only: {rule.id} {rule.name}")
     print(f"rule_book.py: {'failed, ' + str(len(problems)) + ' problem(s)' if problems else 'passed'}; "

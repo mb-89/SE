@@ -151,6 +151,16 @@ def test_a_frozen_line_does_not_count_as_a_live_implementation(tmp_path, capsys)
     assert "p-go-001" not in out
 
 
+def test_the_deprecated_book_still_checks_a_one_file_book(tmp_path, capsys):
+    book = tmp_path / "rules.md"
+    book.write_text("# Rules\n\n## gen: a section\n\n" + rule(statement=""), encoding="utf-8")
+    assert rule_book.main(["--book", str(book)]) == 1
+    captured = capsys.readouterr()
+    assert "--book is deprecated" in captured.err
+    assert "gen-001: missing the one sentence stating the rule" in captured.out
+    assert rule_book.main(["--book", str(tmp_path / "none.md")]) == 2
+
+
 def test_a_missing_tree_is_a_setup_error(tmp_path, capsys):
     assert rule_book.main(["--tree", str(tmp_path / "none")]) == 2
     assert "there is no folder of rule notes" in capsys.readouterr().err
