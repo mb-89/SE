@@ -10,13 +10,13 @@ import (
 
 	"kern/v4/cli"
 	"se/components/fleet"
+	"se/components/origin"
 	"se/components/template"
 	workqueue "se/components/work-queue"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/v4/components/clock"
 	_ "kern/v4/components/github"
 	_ "kern/v4/components/session"
-	_ "se/components/origin"
 	_ "se/components/retro-due"
 )
 
@@ -39,6 +39,7 @@ func main() {
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
+	cli.Add(origin.Verb)
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
 	cli.Bare = bareVerb

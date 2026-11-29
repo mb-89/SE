@@ -2064,7 +2064,7 @@ def test_fleet_check_command_prints_findings_and_exits_one(tmp_path: Path, monke
     door = FakeFleet([fleet_issue(1, "feat/no-branch", "work", "in-progress")], branches={})
     monkeypatch.setattr(work_tickets, "Fleet", door)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     assert work_tickets.main(["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]) == 1
     assert "no branch #1" in capsys.readouterr().out
@@ -2140,7 +2140,7 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
 def test_fleet_check_without_gh_prints_its_plan_then_reads_the_answers(
         tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {"feat/landed": NOW})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {"feat/landed": NOW})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     arguments = ["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]
     assert work_tickets.main(arguments) == 0

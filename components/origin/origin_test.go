@@ -3,6 +3,8 @@ package origin_test
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,5 +60,25 @@ func TestTrackerIsTheHomeOriginNames(t *testing.T) {
 	}
 	if got := origin.Tracker(dir); got != "alice/project" {
 		t.Fatalf("the tracker is %q", got)
+	}
+}
+
+// `se origin branches` fetches where asked and answers what Read answers; a request without its
+// checkout is refused.
+func TestTheVerbFetchesWhereAskedAndReads(t *testing.T) {
+	fetched := ""
+	old := origin.Fetch
+	origin.Fetch = func(dir string) error { fetched = dir; return nil }
+	defer func() { origin.Fetch = old }()
+	dir := t.TempDir()
+	if _, err := git.Run(context.Background(), dir, "init", "-q"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := origin.Branches(strings.NewReader(`{"dir": "` + filepath.ToSlash(dir) + `", "fetch": true}`))
+	if err != nil || fetched != filepath.ToSlash(dir) || len(got) != 0 {
+		t.Fatalf("branches %v, fetched %q, %v", got, fetched, err)
+	}
+	if _, err := origin.Branches(strings.NewReader(`{}`)); err == nil {
+		t.Fatal("a request without its dir answers")
 	}
 }

@@ -142,7 +142,7 @@ def test_intake_outside_reads_each_repository_and_only_the_comments_it_judges_ov
 
 
 def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     rest_gh.issue(SLUG, 1, "feat/no-branch", labels=["work", "in-progress"],
                   comments=[{"body": "Started: worker session s1 on branch `feat/no-branch`",
                              "created_at": "2026-01-01T00:00:00Z"}])
@@ -280,7 +280,7 @@ def test_turn_start_prints_every_part_of_the_turn_s_start_from_one_call(
     (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets, "branch_exists", lambda root, branch, repo: False)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos=False: None)
     rest_gh.issue(SLUG, 2, "feature/ready-20261106", labels=["work", "ready", "repo:repo"])
     rest_gh.issue(SLUG, 3, "feature/stuck-20261106", labels=["work", "escalated", "repo:repo"])
@@ -310,7 +310,7 @@ def test_turn_start_names_a_part_it_could_not_read_and_exits_one_while_paused(
         worktree, rest_gh, monkeypatch, capsys):
     (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos=False: 2)
     rest_gh.issue(SLUG, 3, "Pause the fleet", labels=[work_tickets.PAUSE_LABEL])
     rest_gh.unreachable.add("owner/other")  # outside this session's reach

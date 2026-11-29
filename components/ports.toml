@@ -41,6 +41,10 @@ why = "the greeting's live countdowns over the names, asking review-due"
 original = ["scripts/retro.py:retro_countdown", "scripts/overhaul.py:overhaul_countdown",
             "scripts/retro.py:report_state_comment", "scripts/retro.py:outcome_comment"]
 
+[ports.work-queue]
+original = ["scripts/timeline.py:place", "scripts/work_tickets.py:holding_blockers",
+            "scripts/work_tickets.py:waiting_on_person"]
+
 [ports.snap]
 original = []
 why = "the one reader of kern's GitHub snapshot names that the fleet and retro-due components share"

@@ -11834,17 +11834,14 @@ def blockers_of(issue: dict[str, object]) -> list[int]:
     return sorted({int(number) for number in BLOCKER_PATTERN.findall(blocked)})
 
 
-def fleet_branches(root: Path) -> dict[str, datetime]:
-    """Origin's branches, each with the committer time of its tip, fetched with git."""
-    checked_git(root, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
-    listed = checked_git(root, "for-each-ref", "--format=%(refname:lstrip=3)%09%(committerdate:iso-strict)",
-                         "refs/remotes/origin/")
-    branches = {}
-    for line in listed.splitlines():
-        name, _, when = line.partition("\t")
-        if name and name != "HEAD" and when:
-            branches[name] = datetime.fromisoformat(when)
-    return branches
+def origin_branches(root: Path) -> dict[str, datetime]:
+    """Origin's branches, each with the committer time of its tip, fetched first: SE's Go origin
+    component's read (components/origin, asked `se origin branches` through scripts/go_door.py)."""
+    try:
+        answer = go_door.ask(["origin", "branches"], {"dir": str(root), "fetch": True})
+    except go_door.GoDoorError as error:
+        raise QueueError(f"origin's branches: {error}") from None
+    return {name: datetime.fromisoformat(when.replace("Z", "+00:00")) for name, when in answer.items()}
 
 
 def unlisted(data: object, key: str) -> list[dict[str, object]]:
@@ -11894,7 +11891,7 @@ class Fleet:
         return pulls
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class FileFleet:
@@ -11922,7 +11919,7 @@ class FileFleet:
         return self.pull_list
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class RelayFleet(Fleet):
