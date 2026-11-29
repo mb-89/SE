@@ -4,7 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -141,5 +144,36 @@ func TestAskReadsFrontData(t *testing.T) {
 	}
 	if _, err := Ask(context.Background(), "front", strings.NewReader(`{"text": "a: [\n", "where": "x.yaml"}`)); err == nil || !strings.Contains(err.Error(), "x.yaml") {
 		t.Fatalf("front of a broken text answers %v, and wants its refusal naming where", err)
+	}
+}
+
+func TestAskReadsEachTemplateNoteOfAFolderWithItsOverlaysTags(t *testing.T) {
+	folder := t.TempDir()
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("alpha.md", "---\nname: alpha\nversion: 1.0.0\ntags: [\"issue\"]\n---\n")
+	write("alpha.overlay.md", "---\nextends: alpha\ntags: [\"meeting\"]\n---\n")
+	write("broken.md", "no front matter\n")
+	write("binary.md", "---\nname: \xff\n---\n")
+	request := `{"folder": ` + strconv.Quote(folder) + `, "where": "mod:templates/"}`
+	answer, err := Ask(context.Background(), "notes", strings.NewReader(request))
+	if err != nil {
+		t.Fatalf("notes answers %v", err)
+	}
+	notes := answer.(NotesRead).Notes
+	if len(notes) != 3 {
+		t.Fatalf("notes answers %+v, and wants the three notes, the overlay read with its template", notes)
+	}
+	if notes[0].File != "alpha.md" || notes[0].Name != "alpha" || fmt.Sprint(notes[0].Tags) != "[issue meeting]" || notes[0].Error != "" {
+		t.Fatalf("notes answers %+v for alpha, and wants its name and its tags with its overlay's", notes[0])
+	}
+	if notes[1].File != "binary.md" || !strings.Contains(notes[1].Error, "mod:templates/binary.md: not UTF-8") {
+		t.Fatalf("notes answers %+v for binary.md, and wants it named not UTF-8", notes[1])
+	}
+	if notes[2].File != "broken.md" || !strings.HasPrefix(notes[2].Error, "mod:templates/broken.md: a template opens with its front matter") {
+		t.Fatalf("notes answers %+v for broken.md, and wants its reading's refusal naming where", notes[2])
 	}
 }

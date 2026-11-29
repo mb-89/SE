@@ -229,10 +229,11 @@ def glob(pattern: str) -> re.Pattern[str]:
 
 
 def _front_data():
-    """templates.front_data, the YAML subset SE's own data files are read in."""
-    import templates
+    """The Go engine's reading of the YAML subset SE's own data files are written in
+    (scripts/template_door.py `front_data`), and the error it raises."""
+    import template_door
 
-    return templates.front_data, templates.TemplateError
+    return template_door.front_data, template_door.TemplateDoorError
 
 
 def load(root: Path) -> list[Generator]:

@@ -356,6 +356,8 @@ def se_template(invocation: Invocation) -> Answer:
         except templates.TemplateError as error:
             return Answer(1, "", f"se template front: {error}\n")
         return Answer(0, json.dumps({"data": data}) + "\n")
+    if verb == "notes":  # the notes of one folder, no catalog read
+        return Answer(0, json.dumps({"notes": template_notes(Path(request["folder"]), request["where"])}) + "\n")
     if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
         at = words[words.index("--at") + 1]
         found = templates.own_at(request.get("template", ""), at)
@@ -428,6 +430,32 @@ def se_template(invocation: Invocation) -> Answer:
                        for f in template.fields],
             "sections": templates.sections(template, level), "example": template.example or {}}) + "\n")
     return Answer(2, "", f'se template {verb}: the verb is fill, check, parse, render, show, stamp or answers, not "{verb}"\n')
+
+
+def template_notes(folder: Path, where: str) -> list[dict]:
+    """`se template notes` of `folder`: each `<name>.md` there but an overlay, with the name and
+    the tags its front matter gives (its overlay's added to a list), or why it does not read."""
+    import templates
+
+    found = []
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        if path.name.endswith(templates.OVERLAY_SUFFIX):
+            continue
+        note = {"file": path.name, "name": path.stem, "tags": []}
+        try:
+            data = templates.note_data(path.read_bytes().decode("utf-8"), where + path.name)
+            note["name"] = data["name"] if isinstance(data.get("name"), str) else path.stem
+            note["tags"] = data.get("tags", [])
+            overlay = path.with_name(path.stem + templates.OVERLAY_SUFFIX)
+            if overlay.is_file() and isinstance(note["tags"], list):
+                note["tags"] = [*note["tags"], *templates.overlay_tags(
+                    overlay.read_bytes().decode("utf-8"), where + overlay.name)]
+        except UnicodeDecodeError:
+            note["error"] = f"{where}{path.name}: not UTF-8; fix the template"
+        except templates.TemplateError as error:
+            note["error"] = str(error)
+        found.append(note)
+    return found
 
 
 def is_queue_status(invocation: Invocation) -> bool:

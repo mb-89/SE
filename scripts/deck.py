@@ -67,7 +67,7 @@ import se_script
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hosts  # noqa: E402
 import se_components  # noqa: E402
-import templates  # noqa: E402
+import template_door  # noqa: E402
 from build_docs import QUOTED, obs_dir, obs_document  # noqa: E402
 
 BUNDLE = Path(__file__).resolve().with_name("deck_answers.js")
@@ -320,20 +320,42 @@ def _cross_names(chapter: str, candidates: list[dict]) -> list[str]:
     return warnings
 
 
-DECISION = Path(__file__).resolve().parents[1] / "templates" / "decision.md"
-
-
 @functools.cache
 def sections() -> tuple[str, ...]:
     """The ``##`` sections a decision note writes before its ``pugh`` fence, in order: the headings of
-    the decision template's fields listed before its options node (templates/decision.md)."""
-    data = templates.note_data(DECISION.read_text(encoding="utf-8"), "templates/decision.md")
+    the decision template's in-body fields before its options node (templates/decision.md), as the Go
+    engine shows them."""
     headings = []
-    for entry in data["fields"]:
-        if entry.get("fence"):
+    for field in template_door.ask("show", {"template": "decision"}, **template_door.OWN)["fields"]:
+        if field["kind"] == "node":
             break
-        headings.append(entry["heading"])
+        if field["in_body"]:
+            headings.append(field["heading"])
     return tuple(headings)
+
+
+#: A fence's opening or closing line: three or more backticks or tildes.
+FENCE_LINE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+
+
+def fence_lines(text: str, info: str) -> list[str] | None:
+    """The lines inside the first fence of ``text`` whose info word is ``info``, up to its closing
+    line or the end; None where none opens. A fence of another info word is skipped whole."""
+    open_mark, inside = None, None
+    for line in text.splitlines():
+        found = FENCE_LINE.match(line)
+        if open_mark is None:
+            if found:
+                open_mark = found.group(1)
+                inside = [] if found.group(2).split()[:1] == [info] else None
+            continue
+        if found and found.group(1).startswith(open_mark) and not found.group(2).strip():
+            if inside is not None:
+                return inside
+            open_mark = None
+        elif inside is not None:
+            inside.append(line)
+    return inside
 
 
 def _named_sections() -> str:
@@ -357,12 +379,9 @@ def pugh_problems(text: str) -> list[str]:
     """What SE asks of a ``pugh`` fence, the pugh block template's check (templates/pugh.md): ``text`` holds
     one, whose matrix names its ``criteria`` and at least two options under ``candidates``. Everything
     else in the fence is obs's contract, checked at the build (obs's spec/capabilities/pugh-decisions.md)."""
-    span = templates._fence_span(text, "pugh")
-    if span is None:
+    lines = fence_lines(text, "pugh")
+    if lines is None:
         return ["no `pugh` fence: write the options as obs's ```pugh fence"]
-    lines = text[span[0]:span[1]].splitlines()[1:]
-    if lines and templates.FENCE.match(lines[-1]):
-        lines = lines[:-1]
     problems = []
     for key, least in (("criteria", 1), ("candidates", 2)):
         count = _items(lines, key)

@@ -356,33 +356,29 @@ def read_note(source: Source, path: Path, findings: list[str]) -> Note | None:
 
 
 def read_templates(source: Source, templates: dict[str, Template], findings: list[str]) -> None:
+    """The templates of `source`'s templates/ folder, each by name with its tags (an overlay's
+    added), as the Go engine reads their notes (`se template notes`); a note that does not read is
+    a finding."""
     folder = source.root / TEMPLATES
     if not folder.is_dir():
         return
-    engine = sibling("templates")
-    for path in sorted(folder.glob(f"*{engine.TEMPLATE_SUFFIX}")):
-        if path.name.endswith(engine.OVERLAY_SUFFIX):
-            continue  # read with its template, whose tags it adds to
-        where = source.where(path.relative_to(source.root).as_posix())
-        try:
-            data = engine.note_data(path.read_text(encoding="utf-8"), where)
-            overlay = path.with_name(path.name.removesuffix(engine.TEMPLATE_SUFFIX) + engine.OVERLAY_SUFFIX)
-            if overlay.is_file() and isinstance(data.setdefault("tags", []), list):
-                data["tags"] += engine.overlay_tags(overlay.read_text(encoding="utf-8"),
-                                                    source.where(overlay.relative_to(source.root).as_posix()))
-        except UnicodeDecodeError as error:
-            findings.append(f"{where}: not UTF-8 ({error}); fix the template")
+    door = sibling("template_door")
+    try:
+        notes = door.ask("notes", {"folder": str(folder.resolve()), "where": source.where(f"{TEMPLATES}/")})["notes"]
+    except door.TemplateDoorError as error:
+        findings.append(f"{error}")
+        return
+    for note in notes:
+        if note.get("error"):
+            findings.append(note["error"])
             continue
-        except engine.TemplateError as error:
-            findings.append(f"{error}")
-            continue
-        tags = data.get("tags", [])
+        where = source.where(f"{TEMPLATES}/{note['file']}")
+        tags = note["tags"]
         if not isinstance(tags, list) or not all(isinstance(t, str) and TAG.match(t) for t in tags):
             findings.append(f"{where}: tags is no list of tags, lowercase words joined by "
                             "dashes; fix the template's tags")
             tags = []
-        name = data.get("name") if isinstance(data.get("name"), str) else path.stem
-        templates[name] = Template(name, frozenset(tags), where)
+        templates[note["name"]] = Template(note["name"], frozenset(tags), where)
 
 
 def load(root: Path) -> Loaded:
@@ -500,11 +496,17 @@ def pins(loaded: Loaded) -> dict[str, list[str]]:
             for name, template in sorted(loaded.templates.items())}
 
 
+#: A plain word YAML reads as an integer, and those another YAML reader takes for something else
+#: than a string: `yaml_word` quotes them.
+YAML_INT = re.compile(r"^-?(?:0|[1-9][0-9]*)$")
+YAML_AMBIGUOUS = re.compile(r"^(?:null|~|y|n|yes|no|on|off|true|false|-?[0-9][0-9_]*\.[0-9_]*"
+                            r"|[-+]?\.(?:inf|nan)|0[xo][0-9a-f]+)$", re.IGNORECASE)
+
+
 def yaml_word(word: str) -> str:
     """A template's or a note's name as a YAML scalar: plain, quoted where a reader may take it
     for something else than a string."""
-    engine = sibling("templates")
-    if engine.YAML_INT.match(word) or engine.YAML_AMBIGUOUS.match(word):
+    if YAML_INT.match(word) or YAML_AMBIGUOUS.match(word):
         return json.dumps(word)
     return word
 
@@ -522,12 +524,12 @@ def pin_differences(loaded: Loaded) -> list[str]:
     """Each template whose resolution differs from the committed table, naming both and the
     command that rewrites it; the table missing or not reading is one finding."""
     path = loaded.root / PINS
-    engine = sibling("templates")
+    door = sibling("template_door")
     try:
-        pinned = engine.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
+        pinned = door.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
     except OSError:
         return [f"{PINS.as_posix()}: missing; run `{PIN}`"]
-    except engine.TemplateError as error:
+    except door.TemplateDoorError as error:
         return [f"{error}; run `{PIN}`"]
     found = []
     resolved_now = pins(loaded)
@@ -639,10 +641,10 @@ class Record:
         path = root / RECORD_FOLDER / session / RECORD_FILE
         if not path.is_file():
             return cls(path, {})
-        engine = sibling("templates")
+        door = sibling("template_door")
         try:
-            data = engine.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
-        except (OSError, UnicodeDecodeError, engine.TemplateError) as error:
+            data = door.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
+        except (OSError, UnicodeDecodeError, door.TemplateDoorError) as error:
             raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
                         f"({error}); delete it, and the next call prints every note again") from error
         return cls(path, {str(name): str(value) for name, value in data.items()})
