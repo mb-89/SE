@@ -1907,12 +1907,12 @@ def test_fleet_check_reports_a_worker_stopped_on_a_usage_limit_and_restarts_it_o
     finding, = json.loads(capsys.readouterr().out)["findings"]
     assert (finding["kind"], finding["issue"], finding["branch"]) == (
         "stopped on a limit", 1, "feat/limited")
-    assert finding["remedy"].startswith("none: reported only")
+    assert finding["remedy"].split("; then ", 1)[1].startswith("none: reported only")
 
     (tmp_path / "se.toml").write_text("[fleet]\nrestart_after_limit = true\n", encoding="utf-8", newline="\n")
     assert work_tickets.main([*arguments, "--sessions", str(sessions)]) == 1
     finding, = json.loads(capsys.readouterr().out)["findings"]
-    assert finding["remedy"].startswith("once the limit lifts, resume session session_w")
+    assert finding["remedy"].split("; then ", 1)[1].startswith("once the limit lifts, resume session session_w")
     assert asked == [["fleet/findings"]]
 
 

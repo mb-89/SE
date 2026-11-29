@@ -1274,6 +1274,20 @@ def test_escalate_comments_through_a_body_file_labels_and_prints_the_escalation_
                      "--repo", "git.example/owner/repo"]
 
 
+def test_mark_labels_the_work_issue_with_a_failure_the_review_trigger_counts(worktree, gh, capsys):
+    run(worktree, "intake", "--issue", "5")
+    capsys.readouterr()
+    assert run(worktree, "mark", "--issue", "8", "--failure", "red-main",
+               "--why", "check failed on main: https://git.example/owner/repo/actions/runs/1") == 0
+    assert capsys.readouterr().out.strip() == "Marked #8 red-main: the retro counts it as a failure"
+    comment, label = gh.calls[-2], gh.calls[-1]
+    assert comment[:3] == ["issue", "comment", "8"]
+    assert gh.bodies[-1] == "Marked red-main: check failed on main: https://git.example/owner/repo/actions/runs/1\n"
+    assert label == ["issue", "edit", "8", "--add-label", "red-main", "--repo", "git.example/owner/repo"]
+    assert run(worktree, "mark", "--issue", "8", "--failure", "flaky", "--why", "x") == 1
+    assert "'flaky' is no failure mark; the review trigger counts red-main, limit-stop" in capsys.readouterr().err
+
+
 def test_comments_print_on_a_legacy_console_encoding(worktree, gh, monkeypatch):
     console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
     monkeypatch.setattr(sys, "stdout", console)

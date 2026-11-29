@@ -44,7 +44,8 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
   worker as an escalation.
 - **A red integration branch is yours**: when its `check` run fails on the newest commit, on any
   leg, you act on it at once and wait for no worker or SE. File one work issue for it with
-  `work_tickets.py file`, naming the failing run.
+  `work_tickets.py file`, naming the failing run, and mark the work issue whose landing turned it
+  red with `work_tickets.py mark --failure red-main --why <run url>`, which the retro counts.
   - Where the fix is small, as SE's own [very small changes](se.md) are, deliver it yourself on
     that issue's branch as a worker would and land it with `integrate`.
   - Where it is too big, leave the issue to a worker and name it in your report to SE.

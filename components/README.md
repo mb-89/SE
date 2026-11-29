@@ -27,6 +27,11 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   control loop ([docs/fleet.md "Retro due"](../docs/fleet.md#retro-due)). The retro-due component
   asks it for the greeting; SE's Python asks it through `scripts/review_door.py`, by the binary's
   verb `se review-due` or, from an older binary, its own command `cmd/review-due`.
+- **The filing stage.** The same package's `filing.go` is the review's filing stage, shared by
+  both kinds: a run's state from its comments, the writes of its report, an outcome and a
+  blessing, and the filing check's verdict. SE's Python reads and writes GitHub and asks each
+  decision through the same door, by the verb `se review-filing` or its command
+  `cmd/review-filing`.
 - **Whole families.** fleet and retro-due count across issues, so each reads a GitHub family whole: an
   input of type `map[string]T` bound to a family of `T` reads every key standing, and the
   derivation runs once per change at any key (kern's index, kern's README "Types").

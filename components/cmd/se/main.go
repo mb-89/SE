@@ -37,6 +37,7 @@ func main() {
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
 	cli.Add(reviewDueVerb)
+	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
 	cli.Bare = bareVerb
