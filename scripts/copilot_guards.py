@@ -9,7 +9,8 @@ guard off. docs/copilot.md "What a session costs" owns the costs and their sourc
 
 The project's se.toml can override either default: false enables the guard, true disables it.
 Under Claude Code nothing reads them. A pure module: the project's root in, the settings and
-the lines that name them out.
+the lines that name them out. The start context's line under Copilot, the se binary's greeting,
+reads them in Go as `state` does (components/start `CopilotGuards`).
 """
 
 from __future__ import annotations
@@ -70,12 +71,3 @@ def state(root: Path | None) -> list[str]:
     return [f"[{TABLE}] {name} = {str(value).lower()}: "
             + (f"off, today's behaviour{broken}" if value else f"on, {GUARDS[name]}{broken}")
             for name, value in found.items()]
-
-
-def greeting(root: Path | None, host: str) -> list[str]:
-    """The start context's line under Copilot that names the guards' state; none elsewhere, so
-    Claude Code's greeting stays as it is."""
-    if host != "copilot":
-        return []
-    return ["Copilot guards: " + "; ".join(state(root))
-            + ". docs/copilot.md \"What a session costs\" says what each costs."]

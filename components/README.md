@@ -113,8 +113,9 @@ template, which carries the fill's corrections; the verb `fill` takes either.
 running in a checkout, over its bus as the client user, within 0.3 s each; where no core carries
 them it answers nothing and every reader keeps its own path.
 
-- **The greeting** takes each part over the cached work check and says so: `live from kern`; the
-  fleet part only from a complete read.
+- **The greeting**, the se binary's `start-status`, reads the same names in Go
+  ([components/start](start/live.go) `CoreWork`) and takes each part over the cached work check,
+  saying so: `live from kern`; the fleet part only from a complete read.
 - **`fleet-check`**, which the integrator runs, answers from `fleet/findings` where its read is
   complete, naming how much the core has read and since when; otherwise it says how much the core
   has seen and the Python check reads GitHub as before.

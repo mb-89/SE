@@ -2,9 +2,9 @@
 moves to the latest release in the same start, and the core starts from the moved tree's pins; a
 remote that cannot be read starts the session with the SE it has, in one line.
 
-The real bootstrap.sh and se_start.py, their git the door's fake behind a state file
-(`shared_fake_git`); the se binary is a fake that logs its calls and moves SE as the Go refresh
-does.
+The real bootstrap.sh, its git the door's fake behind a state file (`shared_fake_git`); the se
+binary is a fake that logs its calls, moves SE as the Go refresh does and greets with the version
+of the SE it is given, as the Go greeting does (components/start, tested there).
 """
 from __future__ import annotations
 
@@ -22,15 +22,31 @@ from shell_paths import BASH, WINDOWS, sh
 
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.skipif(BASH is None or shutil.which("uv") is None,
-                                reason="bootstrap.sh runs in bash and runs se_start.py through uv")
+                                reason="bootstrap.sh runs in bash and runs SE's scripts through uv")
 # What an installed SE's start reads: its scripts, its manifest, lock and release pins (kern's
 # among them, components/go.mod), its layout.
 TREE = ("scripts", "se.toml", "se.lock", ".claude-plugin", "agents", "skills", "components/release.toml",
         "components/go.mod", ".gitignore")
+# The greeting of the fake se binary below: SE's version from the se.toml of `--se`, and the
+# notes for the session.
+GREET = """import json, sys, tomllib
+from pathlib import Path
+args = sys.argv[2:]
+se = Path(args[args.index("--se") + 1])
+notes = [args[i + 1] for i, word in enumerate(args) if word == "--note"]
+first = "SE " + tomllib.loads((se / "se.toml").read_text(encoding="utf-8"))["project"]["version"] + " started"
+context = "\\n".join([first, "", "For the session, not part of the report:", *notes, ""])
+print(json.dumps({"systemMessage": first, "hookSpecificOutput": {"additionalContext": context}}))
+"""
+
 # The se binary: it logs its calls; its `start-refresh` moves the installed SE (`--se`) to v5.0.1
 # as the Go refresh does (components/start, tested there), through the git door, and fails open
-# where origin cannot be read.
+# where origin cannot be read; its `start-status --hook` greets with the version of the SE it is
+# given (`--se`), the notes handed to the session.
 FAKE_SE = """#!/bin/sh
+if [ "$1" = start-status ]; then exec "@PYTHON@" - "$@" <<'GREET'
+@GREET@GREET
+fi
 if [ "$1" = start-refresh ]; then
   cd "$3" || exit 1
   if ! "@PYTHON@" scripts/git_door.py fetch --quiet origin refs/tags/v5.0.1:refs/tags/v5.0.1 >/dev/null 2>&1; then
@@ -46,7 +62,7 @@ input=""
 name="${0##*/}"
 echo "${name%.exe} $*$input" >> "$HOME/calls"
 exit 0
-""".replace("@PYTHON@", sh(Path(sys.executable)))
+""".replace("@PYTHON@", sh(Path(sys.executable))).replace("@GREET@", GREET)
 START = '{"session_id":"s1","hook_event_name":"SessionStart"}'
 # The refresh is bootstrap.sh's: it runs the se binary's start-refresh and, where SE moved, runs
 # itself again from the moved tree, whose pins the core starts from. That re-run is shell, so
@@ -134,14 +150,8 @@ def start(home: Path, plugin: Path, project: Path, base: Path) -> dict:
 
 
 def report(data: dict) -> list[str]:
-    """The start report the person sees, from its first line on. Above it stands the stop of SE's
-    required components (docs/boot.md "Required components"): this SE's origin offers no obs or
-    obs-html to place, so its start says it cannot start, and the refresh is what these test."""
-    shown = data["systemMessage"].splitlines()
-    first = next(index for index, line in enumerate(shown) if line.endswith(" started"))
-    assert all(line.startswith("SE cannot start: SE's required components (kern, obs, obs-html) cannot be placed")
-               for line in shown[:first]) and first == 1, shown[:first]
-    return shown[first:]
+    """The start report the person sees, from its first line on."""
+    return data["systemMessage"].splitlines()
 
 
 def calls(home: Path) -> list[str]:

@@ -27,7 +27,7 @@ To update: /se:update. The next SE release brings kern 2.2.0.
 ```
 
 - **Its shape is a template**, `templates/boot-report.md`: a snippet, a message of several lines
-  that the template engine writes and checks like any other filled template ([Templates](templating.md#templates)). `scripts/se_start.py` only fills its fields.
+  that the template engine writes and checks like any other filled template ([Templates](templating.md#templates)). The `se` binary's `start-status` only fills its fields ([components/start](../components/start/report.go)).
 - **The counts** are what the plugin's layout loads, as the documentation's pages list them:
   [Skills](skills.md), guidance notes aside; [Rules](rules.md), the rule book's and every guidance
   note; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
@@ -43,7 +43,7 @@ To update: /se:update. The next SE release brings kern 2.2.0.
     session is told in one line.
 
 The last line is computed from the table's rows alone, so it never contradicts them
-(`update_line` in `scripts/se_start.py`). A row is behind where its newest release is newer than
+(`UpdateLine` in [components/start](../components/start/report.go)). A row is behind where its newest release is newer than
 its loaded version, or where it loaded `none` from the project's lock; `local`, `unknown` and a
 core switched `off` never are. In order, the first that holds:
 
@@ -70,9 +70,9 @@ no per-component line appears in the report.
 - **The person sees the report alone**, a stop of the start (`SE cannot start`) above it.
 - **SE's first message shows it, live, after every start**: a host may show the person no hook
   output (a Claude Code cloud session does not), so the hand-over never says the report was shown
-  (`report_request` in `scripts/se_start.py`).
+  (`ReportRequest` in [components/start](../components/start/report.go)).
   - The hook runs on every start, restart and compaction, and each time asks SE to open its first
-    message with the report it runs then, `se_start.py status --greeting`.
+    message with the report it runs then, `se start-status --se <se> --greeting`.
   - Never the hand-over's copy or an earlier start's.
 
 ## Required components
@@ -83,7 +83,7 @@ in SE's `se.lock`, apart from any project's tree.
 
 - **Every start loads each from SE's root**, wherever the session starts: inside a project, in
   SE's own checkout, or in a folder that is no repository, as a cloud session's `/home/user`. The
-  start hook does it, and `se_start.py status --greeting` by hand the same.
+  start hook does it, and `se start-status --se <se> --greeting` by hand the same.
   - **SE's tree** is placed at its lock first, from what is placed, as
     [docs/components.md](components.md#required-and-optional-at-start) places a project's.
   - **kern** is installed at its pin and running: `bootstrap.sh` fetches or builds the binary,

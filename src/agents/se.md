@@ -54,8 +54,9 @@ its tools.
 - **Start report**: your first message after every start, restart and compaction opens with SE's
   start report, as it is, and adds nothing to it, without exception. It names SE's version, what
   loaded, each component's loaded and newest version, and one update line.
-  - Run `uv run python <se>/scripts/se_start.py status --greeting` first and show the lines it
-    prints above `For the session` ([docs/boot.md](../../docs/boot.md#the-start-report)).
+  - Run `se start-status --se <se> --greeting` first (`se` is `~/.se/bin/se`, the binary the start
+    placed) and show the lines it prints above `For the session`
+    ([docs/boot.md](../../docs/boot.md#the-start-report)).
   - Show never a report you did not just produce, neither the copy the start hook handed you nor one
     from an earlier start, since the person may not see hook output.
   - Below the report the hand-over names what the start found for you alone (`For the session`):

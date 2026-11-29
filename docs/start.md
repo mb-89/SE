@@ -2,11 +2,12 @@
 
 ## Start and refresh
 
-SE's first message is its start report ([docs/boot.md](boot.md#the-start-report)).
-[scripts/se_start.py](../scripts/se_start.py) implements this section:
+SE's first message is its start report ([docs/boot.md](boot.md#the-start-report)). The `se`
+binary's `start-status` writes it ([components/start](../components/start/status.go));
+[scripts/se_start.py](../scripts/se_start.py) implements the rest of this section:
 
 ```sh
-uv run python <se>/scripts/se_start.py status [--greeting]
+se start-status --se <se> [--greeting | --hook]
 uv run python <se>/scripts/se_start.py check
 uv run python <se>/scripts/se_start.py refresh
 uv run python <se>/scripts/se_start.py boot [--upgrade]
@@ -15,8 +16,8 @@ uv run python <se>/scripts/se_start.py update
 
 - Where it runs: in Claude Code, the plugin's start hook (`bootstrap.sh --hook`) shows the greeting
   to the person and hands it to the session, together with SE's root (`SE root: <path>`), where the
-  skills find SE's scripts; elsewhere SE's [instructions](../src/agents/se.md) run `status --greeting`
-  first.
+  skills find SE's scripts; elsewhere SE's [instructions](../src/agents/se.md) run `start-status
+  --greeting` first.
 - At the session's start, before the core starts, the hook moves an installed SE that is a git
   checkout (the cloud's setup-script clone) to the latest release of its major, the `se` binary's
   `se start-refresh` ([components/start](../components/start/refresh.go)): one read of the
@@ -54,9 +55,9 @@ uv run python <se>/scripts/se_start.py update
   - A runtime the tree needs and the machine lacks after `RUNME.conf`'s ways stops it the same way,
     naming the runtime, the components that need it and the remedy
     ([docs/components.md "Runtimes"](components.md#runtimes)).
-- `status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
+- `start-status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
   (`--cache`, or `SE_START_CACHE`), so it answers within a second. A check older than an hour, or
-  none, starts `check` in the background; the next start shows its result.
+  none, starts `check`, still SE's Python, in the background; the next start shows its result.
 - `check` reads the version tags of SE's own remote and of every module's remote, once each and in
   parallel. A failed read is named in the greeting with its remote, its cause and the command to see
   it; the greeting still appears.
@@ -66,7 +67,7 @@ uv run python <se>/scripts/se_start.py update
   - The greeting then names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
     [due or open](fleet.md#overhaul-due) and the fleet's findings by kind and issue, one line each with the
     command to run, and a part whose read failed with its cause.
-  - `status` reads them from the cache, and each part from kern live where the core in the checkout
+  - `start-status` reads them from the cache, and each part from kern live where the core in the checkout
     carries SE's fleet and retro-due components and has read issues: its line then says `live from kern`
     ([components/README.md](../components/README.md#who-reads-them)).
   - Without gh (neither signed in nor answered over REST) the greeting names neither; the
@@ -98,12 +99,13 @@ uv run python <se>/scripts/se_start.py update
   [`update`](running.md#commands) moves it.
 - `refresh` takes no choices. It checks now, then moves each due item: it checks the new version
   out into a temporary worktree first, checks that it starts (its `se.toml` names that version; for
-  SE, `status` runs there) and only then switches. A module's lock moves in `se.lock`; commit it.
+  SE, the se binary's `start-status` runs on it) and only then switches. A module's lock moves in
+  `se.lock`; commit it.
 - SE itself moves the way it was [installed](install.md#install):
   - a git checkout, including the cloud's setup-script clone, is fast-forwarded, or checked out
     where it is detached;
-  - an installed Claude Code plugin is updated with `claude plugin update`, then `status` runs in
-    the new install; where it does not start, Claude Code's record of the plugin is put back to the
+  - an installed Claude Code plugin is updated with `claude plugin update`, then `start-status`
+    runs on the new install; where it does not start, Claude Code's record of the plugin is put back to the
     old install. Restart Claude Code to load the new one;
   - any other copy (a Copilot copy) is checked against the `repository` of its plugin manifest;
     VS Code alone updates it and has no command line for it, so `refresh` names the command to run

@@ -45,7 +45,7 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
    - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
    - `uv run python <se>/scripts/se_start.py boot; echo $?` prints no `Left:` line and `0` last;
    - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
-   - `uv run python <se>/scripts/se_start.py --root . status --greeting` prints no line with
+   - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
 
 For a component, the same reader prints its sections from the guide it keeps, `show --guide
