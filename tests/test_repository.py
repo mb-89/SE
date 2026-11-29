@@ -591,3 +591,59 @@ def test_ses_own_ports_declare_every_go_package():
     assert hygiene.port_findings(hygiene.ROOT) == []
     assert not [line for line in hygiene.original_findings(hygiene.ROOT) if "countdown" in line]
 
+
+
+INVENTORY_PAGE = """# Scripts
+
+## The fates
+
+| fate | what |
+|---|---|
+| `scripts/listed.py` | not the inventory: a row outside its section is no row |
+
+## The inventory
+
+| script | reads | writes | becomes |
+|---|---|---|---|
+| `scripts/listed.py` | the tree | | Go `checks`: a check |
+| `scripts/hook.sh` | a payload | | launcher: a hook |
+| `scripts/doors/` | | | data: declarations |
+| `scripts/gone.py` | | | ad hoc: removed |
+| `scripts/vague.py` | | | someday |
+
+## The order
+"""
+
+
+def test_every_tracked_script_has_its_row_and_what_stands_warns_and_at_the_level_error_fails(
+        tmp_path: Path, fake_git_door, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The checks scripts and scripts-standing (docs/scripts-become-components.md "The rule"): a
+    # tracked script without its row, a row of no tracked entry and a row of no fate are refused
+    # from the first; a script whose fate is work still standing is named, a warning while the
+    # ports land and a refusal once the level is error.
+    repo = fixture_repo(tmp_path, {
+        hygiene.INVENTORY: INVENTORY_PAGE.encode(), "scripts/listed.py": b"", "scripts/hook.sh": b"",
+        "scripts/doors/git.toml": b"", "scripts/vague.py": b"", "scripts/new.py": b"",
+    })
+    assert hygiene.script_findings(repo) == [
+        f'scripts/new.py: a tracked script {hygiene.INVENTORY} "The inventory" does not list; add its row with '
+        f"what it reads and writes and what it becomes ({', '.join(hygiene.FATES)}), or keep an ad hoc script "
+        "untracked",
+        f"{hygiene.INVENTORY}: the row of scripts/gone.py names no tracked entry; remove it",
+        f"{hygiene.INVENTORY}: the row of scripts/vague.py names no fate; start its last column with one of "
+        f"{', '.join(hygiene.FATES)}",
+    ]
+    assert hygiene.standing_script_findings(repo) == [
+        f"scripts/listed.py: still a script; it becomes Go `checks` ({hygiene.INVENTORY})"]
+    found = {"scripts-standing": hygiene.standing_script_findings(repo)}
+    monkeypatch.setattr(hygiene, "checks", lambda root: found)
+    monkeypatch.setattr(hygiene, "home_skip", lambda root: "")
+    assert hygiene.main(["--repo", str(repo)]) == 0
+    monkeypatch.setitem(hygiene.LEVELS, "scripts-standing", "error")
+    assert hygiene.main(["--repo", str(repo)]) == 1
+
+
+def test_a_checkout_without_the_inventory_skips_the_scripts_checks(tmp_path: Path, fake_git_door) -> None:
+    repo = fixture_repo(tmp_path, {"scripts/tool.py": b""})
+    assert hygiene.script_findings(repo) == [] and hygiene.standing_script_findings(repo) == []
+

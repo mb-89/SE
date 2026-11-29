@@ -39,6 +39,8 @@ UNLISTED = {
     "docs/copilot.md": "the owner's guide to installing SE into Copilot, linked from docs/install.md",
     "docs/components.md": "the design of finding components, linked from docs/go-core.md",
     "docs/go-core.md": "the Go core's design, linked from docs/start.md and AGENTS.md",
+    "docs/scripts-become-components.md": "the inventory of SE's tracked scripts and the order of their "
+                                          "ports, linked from docs/go-core.md and AGENTS.md",
     "docs/method.md": "the design of SE's method staying in SE, linked from docs/components.md",
     "docs/guidance.md": "the guidance system's design, read by the workers of its packages",
     "docs/templates.md": "the template system's design, linked from docs/templating.md \"Templates\"",

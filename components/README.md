@@ -6,7 +6,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
   tickets, issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin and template, SE's Go module
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
   Beside them the binary carries kern's GitHub component and kern's clock, whose `clock/second`
@@ -19,6 +19,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
 | `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
+| `queue` | at each call, the ticket queue under the worktree `queue status --worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn`), `root` | nothing: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; its guard tells the agent after a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `error` refuses the write ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
@@ -65,12 +66,16 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template fill|check` ([The template engine in Go](#the-template-engine-in-go)) and
-  `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask; the
+  `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask, and
+  `se queue status` (`queue/component.go`), which `work_tickets.py status`, `close` and a landing's
+  close-out ask, its flags on the command line and its report on stdout; the
   review trigger has its own door, `scripts/review_door.py` (`se review-due`).
 - **In tests.** No test starts the binary: the process door's fake answers a verb from the
   component's recording, `<component>/testdata/answers.json`, which the component's Go test
   answers again word for word (`fleet/answers_test.go`); `tests/go_answers.py` owns how a
-  request is recorded.
+  request is recorded. `se queue status` reads the worktree's disk, which no request names, so it
+  has no recording: a Python test that stands on its report answers it with
+  `tests/fake_processes.py` `queue_status`, and the queue's Go tests own what it reports.
 
 ## The start in Go
 
