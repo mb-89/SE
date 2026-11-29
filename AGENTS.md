@@ -11,6 +11,9 @@
   stays untracked, a script in the scratch directory or an ad hoc Python component `se component add`
   scaffolds under `.se/components/`; what the whole system keeps is a tracked component under
   `components/`, with its declaration and tests ([docs/go-core.md](docs/go-core.md)).
+  Each tracked script under `scripts/` has its row and its fate in
+  [docs/scripts-become-components.md](docs/scripts-become-components.md), which also orders the
+  ports; hygiene refuses one without a row.
 
 ## Agents and skills
 
@@ -133,6 +136,11 @@
       `error` built in, with no baseline.
     - A repeated block becomes one helper, such as `scripts/se_script.py`'s, which every
       script's loader and `main` call.
+  - It also fails on a tracked entry directly under `scripts/` that the inventory of
+    [docs/scripts-become-components.md](docs/scripts-become-components.md) does not list, or whose
+    row names no fate (its check `scripts`), from the first; its check `scripts-standing` warns at
+    each script whose fate is still work (`SCRIPTS_STANDING_LEVEL`), until the landing that moves
+    the last sets `error`.
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it
