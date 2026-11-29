@@ -402,6 +402,23 @@ func loadObsComponent(ctx context.Context, run Run, name, locked, obs string, sa
 	return Loaded{Name: name, Version: pyStr(entry["version"])}
 }
 
+// ObsFolderVariable is the variable that names obs's machine folder, where it installs components.
+const ObsFolderVariable = "OBS_LOCAL_FOLDER"
+
+// ObsFolder is SE's own folder for the components obs installs for it, `<se>/.se/obs-local`, the
+// one the suite uses: one machine folder shared by two SEs that lock different releases (an
+// installed SE and its newer checkout) had each start reinstall the other's, fetch and build
+// included, 30 to 119 s per start (SE#1991).
+func ObsFolder(se string) string { return filepath.Join(se, ".se", "obs-local") }
+
+// ObsContext is ctx with obs's machine folder SE's own (ObsFolder), unless the machine names one.
+func ObsContext(ctx context.Context, se string, env func(string) string) context.Context {
+	if env != nil && env(ObsFolderVariable) != "" {
+		return ctx
+	}
+	return WithEnv(ctx, ObsFolderVariable+"="+ObsFolder(se))
+}
+
 // placeArgv is SE's finder placing SE's own tree at its lock, `se_modules.py sync --quiet`
 // (Finder), with the machine-local configuration where one is named.
 func placeArgv(se, localConfig string) []string {
@@ -468,6 +485,7 @@ func LoadRequired(ctx context.Context, w World, se, root, localConfig string, k 
 		}
 		return loaded, append([]string{fmt.Sprintf("%s: SE's required components (%s) cannot be placed in %s: %s", Stop, strings.Join(names, ", "), se, said[0])}, said[1:]...)
 	}
+	ctx = ObsContext(ctx, se, w.Env)
 	var said Object
 	why, obs := "", ""
 	for _, m := range modules {

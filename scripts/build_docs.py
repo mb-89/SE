@@ -61,9 +61,18 @@ def obs_dir() -> Path:
     return Path(result.stdout.strip().splitlines()[-1])
 
 
+#: SE's own folder for the components obs installs for it, as SE's start uses it (components/start
+#: ObsFolder): one machine folder shared with another SE or project that locks other releases had
+#: each reinstall the other's (SE#1991). The machine's OBS_LOCAL_FOLDER wins.
+OBS_FOLDER = ROOT / ".se" / "obs-local"
+
+
 def child_environment() -> dict[str, str]:
-    """Run obs in its own synced project environment, not the caller's uv project context."""
+    """Run obs in its own synced project environment, not the caller's uv project context, with SE's
+    own obs folder (``OBS_FOLDER``) where the machine names none."""
     environment = dict(os.environ)
+    if not environment.get("OBS_LOCAL_FOLDER"):
+        environment["OBS_LOCAL_FOLDER"] = str(OBS_FOLDER)
     for name in ("VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "UV_NO_PROJECT", "UV_PROJECT",
                  "UV_WORKING_DIR", "UV_ISOLATED", "UV_ENV_FILE"):
         environment.pop(name, None)
