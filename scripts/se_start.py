@@ -436,7 +436,7 @@ def work_check(root: Path | None) -> dict | None:
     try:
         overhaul_on = _load("overhaul").countdown_on(root)
         door = retro.GhDoor(root, repo, work_tickets.remote_repo(root) or repo)
-        found = retro.countdowns(door, repo, branch, root, datetime.now(timezone.utc))
+        found = retro.countdowns(door, repo, branch, root, retro.clock())
         if found is None:
             raise work_tickets.QueueError("the GitHub reads of the countdowns gave no answer")
         work["retro"] = countdown_part(found["retro"])

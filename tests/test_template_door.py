@@ -1,6 +1,7 @@
 """The door to SE's Go template engine (scripts/template_door.py): each call runs `se template
-<verb>` through the process door, the session's binary first, and builds the engine from SE's
-components with `go run` where that binary is older than the verb or missing."""
+<verb>` through SE's door to its Go components (scripts/go_door.py), the session's binary first,
+and builds the engine from SE's components with `go run` where that binary is older than the verb
+or missing."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import go_door
 import template_door
 from fake_processes import Answer
 
@@ -49,13 +51,13 @@ def test_a_refusal_raises_with_the_engines_reason(tmp_path, binary, fake_process
 
 
 def test_the_binary_is_the_sessions_else_the_installed_one(tmp_path, binary, monkeypatch):
-    assert template_door.binary(tmp_path) == str(binary)
+    assert go_door.binary(tmp_path) == str(binary)
     binary.unlink()
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     (tmp_path / ".se" / "bin").mkdir()
     (tmp_path / ".se" / "bin" / "se").write_text("", encoding="utf-8")
-    assert template_door.binary(tmp_path) == str(tmp_path / ".se" / "bin" / "se")
+    assert go_door.binary(tmp_path) == str(tmp_path / ".se" / "bin" / "se")
 
 
 def test_no_binary_at_all_hands_the_call_to_go_run(tmp_path, binary, fake_processes):

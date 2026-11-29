@@ -157,11 +157,12 @@ overhaul) started adds 1, a partial landing among them; each other work issue la
   before it.
 - **Own session.** A [retro agent](../src/agents/retro.md) runs each retro and overhaul in its own
   session; SE presents the completed report deck to the person.
-- **One owner.** `scripts/retro.py` owns the count (`retro_countdown`) and the settings;
-  `retro.py due` prints both countdowns. It reads back to the newest run's start, all with no
-  retro yet (`recent_reads`). The [start greeting](start.md#start-and-refresh) names a run due or
-  open; SE's retro-due component counts the same from kern's GitHub names, for the greeting to
-  read live ([components/README.md](../components/README.md)).
+- **One owner.** SE's Go component retro-due owns the count of both countdowns
+  ([components/README.md](../components/README.md)); `scripts/retro.py` owns the reads and the
+  settings. `retro.py due` reads back to the newest run's start, all with no retro yet
+  (`recent_reads`), asks `se retro-due count` what the reads make due and prints both.
+- **The greeting.** The [start greeting](start.md#start-and-refresh) names a run due or open,
+  from the component's name `retro-due/due` where the core holds it, else the same count.
 - **Not counted yet.** A red `main` and a worker stopped by the usage limit leave no mark on an
   issue, so they add nothing until one does.
 
@@ -181,9 +182,9 @@ not count. It is filed first and holds filing back like a retro ([Retro due](#re
   names no overhaul, and the retro and the overhaul score earlier findings as they did before it.
 - **Too early to score.** With it on, an earlier finding that an issue still open takes is listed
   as `too early to score`, by `retro.py collect` and `overhaul.py read`, not scored as a failure.
-- **One store.** `scripts/overhaul.py` owns the count (`overhaul_countdown`, a pure function of the
-  runs it is given); the retro-due component counts the same into its name, `retro-due/due`, by its
-  configs `overhaul-after` and `overhaul-days`.
+- **One store.** The retro-due component counts it beside the retro's, by its configs
+  `overhaul-after` and `overhaul-days` (`se retro-due count`'s `overhaul_after` and
+  `overhaul_days`), as [Retro due](#retro-due) says.
 
 ## Stop hook
 

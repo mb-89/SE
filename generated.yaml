@@ -5,7 +5,8 @@
 # it offline, is the command that writes its outputs afresh: integrate's merge and the merge's commit
 # hooks run it, so a merge never stops on its outputs (.gitattributes gives them merge=se-generated).
 # The others are left out: se_modules.py sync moves pins over the network, file-seconds measures CI,
-# tests/recorded.py writes only inside its test with SE_RECORD set, and the Go golden needs a build.
+# tests/recorded.py writes only inside its test with SE_RECORD set, and the Go golden and
+# tests/go_answers.py record need a build.
 generators:
   - generator: se_plugin.py build
     source: src/ and guidance/
@@ -60,6 +61,11 @@ generators:
       - components/template/testdata/cases/*.json
     held_by: tests/test_template_cases.py
     regenerate: ["uv", "run", "python", "tests/template_cases.py"]
+  - generator: tests/go_answers.py record
+    source: components/
+    outputs:
+      - components/*/testdata/answers.json
+    held_by: components/retro-due/answers_test.go
   - generator: mcp_surface_test.go -golden
     source: SE's live tool list
     outputs:

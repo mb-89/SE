@@ -143,6 +143,7 @@ def sibling(name: str):
 work_tickets = sibling("work_tickets")
 review = sibling("review")
 se_usage = sibling("se_usage")
+go_door = sibling("go_door")
 QueueError = work_tickets.QueueError
 Step, Plan = work_tickets.Step, work_tickets.Plan
 metrics = work_tickets.metrics
@@ -1098,81 +1099,6 @@ class Countdown:
     open: list[int] = field(default_factory=list)
 
 
-def due_reason(kind: str, count: int, what: str, due_after: int, days: int, elapsed: int) -> str:
-    """Why a countdown is due, or "" where it is not: `count` at or above `due_after` (0: that
-    rule off), or `days` days (0: off) since its start with anything counted."""
-    if due_after and count >= due_after:
-        return f"{count} {what} since the last {kind} (due at {due_after})"
-    if days and count and elapsed >= days:
-        return f"{elapsed} days since the last {kind} with {count} {what} (due after {days} days)"
-    return ""
-
-
-def retro_countdown(closed: list[Issue], opened: list[Issue], pulls: list[Pull], tracker: str,
-                    branch: str, settings: dict[str, int], now: datetime) -> Countdown:
-    """The retro countdown, a pure function of the issues and pull requests it is given: what
-    came back since the newest run, a retro or an overhaul, started (its creation: the counters
-    reset when one starts, so a late retro never makes the next one due at once, and an overhaul,
-    which reads the retros, leaves none due behind it). A work issue that landed adds 1, a partial
-    landing among them (one labelled ESCALATED_LABEL whose pull request merged into the branch);
-    any other work issue labelled ESCALATED_LABEL (an escalation or a refused landing) updated
-    since then adds `failure_weight`. Opening an issue counts nothing. components/retro-due counts
-    the same."""
-    overhaul = sibling("overhaul")
-    runs = [issue for issue in [*closed, *opened]
-            if (is_retro(issue) or overhaul.is_overhaul(issue)) and counted_run(issue)
-            and run_start(issue)]
-    newest = max(runs, key=run_start, default=None)
-    since = run_start(newest) if newest else None
-
-    def after(value: str) -> datetime | None:
-        moment = when(value)
-        return moment if moment and (since is None or moment > since) else None
-
-    naming: dict[int, list[Pull]] = {}
-    for pull in pulls:
-        number = reference(pull, tracker)
-        if number is not None:
-            naming.setdefault(number, []).append(pull)
-    moments: list[datetime] = []
-    landed = failed = 0
-    counted: set[int] = set()
-    for issue in closed:
-        moment = after(issue.closed_at)
-        if (WORK_LABEL in issue.labels and not is_retro(issue) and moment
-                and landed_issue(issue, naming.get(issue.number, []), branch)):
-            landed += 1
-            counted.add(issue.number)
-            moments.append(moment)
-    for issue in [*closed, *opened]:
-        if WORK_LABEL not in issue.labels or ESCALATED_LABEL not in issue.labels or is_retro(issue):
-            continue
-        partial = landing_of(issue, naming.get(issue.number, []), branch)
-        if partial is not None:  # a partial landing is a landing, never a failure
-            moment = after(partial.merged_at)
-            if moment and issue.number not in counted:
-                landed += 1
-                moments.append(moment)
-            continue
-        moment = after(issue.updated_at)
-        if moment:
-            failed += 1
-            moments.append(moment)
-    count = landed + failed * settings["failure_weight"]
-    start = since or min(moments, default=None)
-    elapsed = (now - start).days if start else 0
-    reason = due_reason("retro", count, "came back", settings["due_after"], settings["days"],
-                        elapsed)
-    return Countdown("retro", newest.created_at or newest.closed_at if newest else None,
-                     newest.number if newest else None, landed, failed, count,
-                     settings["due_after"], settings["days"], elapsed, bool(reason), reason,
-                     sorted(issue.number for issue in opened if is_retro(issue)))
-
-
-def landed_issue(issue: Issue, naming: list[Pull], branch: str) -> bool:
-    return landed(issue, landing_of(issue, naming, branch))
-
-
 #: The reads a door offers for the cut-off read of the countdowns (`recent_reads`); a door
 #: without all of them is read whole.
 CUT_OFF_READS = ("closed_issues_labelled", "closed_issues_until", "pulls_until")
@@ -1253,6 +1179,13 @@ def recent_reads(door, opened: list[Issue], overhauls: bool, tracker: str,
     return list(closed.values()), [pull_of(item) for item in door.pulls_until(stop_pull)]
 
 
+def clock() -> datetime:
+    """The moment the countdowns count their days to where a caller names none: now. Tests pin it
+    (tests/conftest.py `countdown_clock`), so the request a test sends the Go component is one
+    its recording holds (tests/go_answers.py)."""
+    return datetime.now(timezone.utc)
+
+
 def countdowns(door, tracker: str, branch: str, root: Path,
                now: datetime) -> dict[str, Countdown] | None:
     """The retro and the overhaul countdowns over what `door` reads: the open issues whole; the
@@ -1285,10 +1218,54 @@ def countdowns(door, tracker: str, branch: str, root: Path,
             issue.created_at = issue.created_at or read.created_at
     if door.missing:
         return None
-    return {"retro": retro_countdown(closed, opened, pulls, tracker, branch,
-                                     settings(root, "retro"), now),
-            "overhaul": overhaul.overhaul_countdown(closed, opened, settings(root, "overhaul"),
-                                                    now)}
+    return count(closed, opened, pulls, tracker, branch,
+                 {kind: settings(root, kind) for kind in SETTINGS}, now, root=root)
+
+
+def count_request(closed: list[Issue], opened: list[Issue], pulls: list[Pull], tracker: str,
+                  branch: str, chosen: dict[str, dict[str, int]], now: datetime) -> dict:
+    """What `se retro-due count` reads (components/retro-due/cli.go Request): the issues read, each
+    with its state as read, the pull requests, and the countdowns' settings `chosen` (SETTINGS'
+    shape)."""
+    def issue(item: Issue, state: str) -> dict:
+        return {"number": item.number, "title": item.title, "state": state,
+                "state_reason": item.state_reason, "labels": [{"name": name} for name in item.labels],
+                "body": item.body, "closed_at": item.closed_at, "created_at": item.created_at,
+                "updated_at": item.updated_at}
+
+    retro, overhaul = chosen["retro"], chosen["overhaul"]
+    return {"now": now.astimezone(timezone.utc).isoformat(),
+            "issues": [*(issue(item, "closed") for item in closed),
+                       *(issue(item, "open") for item in opened)],
+            "pulls": [{"number": pull.number, "title": pull.title, "body": pull.body,
+                       "head": {"ref": pull.head, "sha": pull.head_sha}, "base": {"ref": pull.base},
+                       "merged_at": pull.merged_at} for pull in pulls],
+            "tracker": tracker, "base": branch,
+            "due_after": retro["due_after"], "failure_weight": retro["failure_weight"],
+            "days": retro["days"], "overhaul_after": overhaul["due_after"],
+            "overhaul_days": overhaul["days"]}
+
+
+def count(closed: list[Issue], opened: list[Issue], pulls: list[Pull], tracker: str, branch: str,
+          chosen: dict[str, dict[str, int]], now: datetime, *, root: Path = go_door.ROOT
+          ) -> dict[str, Countdown]:
+    """The retro and the overhaul countdowns of what was read, as SE's Go component counts them
+    (components/retro-due, asked `se retro-due count` through scripts/go_door.py): what came back
+    since the newest run started, a retro or an overhaul, and the retros closed since the newest
+    overhaul started (docs/fleet.md "Retro due"), by the settings `chosen` (SETTINGS' shape); the
+    binary the checkout `root` names. QueueError where the component cannot answer."""
+    try:
+        due = go_door.ask(["retro-due", "count"],
+                          count_request(closed, opened, pulls, tracker, branch, chosen, now), root=root)
+    except go_door.GoDoorError as error:
+        raise QueueError(f"the countdowns: {error}") from None
+    return {"retro": Countdown("retro", due["since"] or None, due["retro"] or None, due["landed"],
+                               due["failed"], due["count"], due["due_after"], due["days"],
+                               due["elapsed_days"], due["due"], due["reason"], due["open"]),
+            "overhaul": Countdown("overhaul", due["overhaul_since"] or None, due["overhaul"] or None,
+                                  0, 0, due["retros"], due["overhaul_after"], due["overhaul_days"],
+                                  due["overhaul_elapsed_days"], due["overhaul_due"],
+                                  due["overhaul_reason"], due["overhaul_open"])}
 
 
 # The countdowns' settings (se.toml [retro] and [overhaul], docs/fleet.md "Retro due"), each with its
@@ -3100,7 +3077,7 @@ def run_due(args: argparse.Namespace) -> int:
     else:
         door = GhDoor(root, tracker, remote)
     found = countdowns(door, tracker, work_tickets.integration_branch(root), root,
-                       datetime.now(timezone.utc))
+                       clock())
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"retro.py due --answers {directory}{' --json' if args.json else ''}"

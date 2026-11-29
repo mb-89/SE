@@ -59,6 +59,7 @@ type Due struct {
 	Reason         string `json:"reason"`
 	Open           []int  `json:"open"`
 	Since          string `json:"since"`
+	Elapsed        int    `json:"elapsed_days"`
 	Retro          int    `json:"retro"`
 	Retros         int    `json:"retros"`
 	OverhaulAfter  int    `json:"overhaul_after"`
@@ -67,6 +68,7 @@ type Due struct {
 	OverhaulReason string `json:"overhaul_reason"`
 	OverhaulOpen   []int  `json:"overhaul_open"`
 	OverhaulSince  string `json:"overhaul_since"`
+	OverhaulElapsed int    `json:"overhaul_elapsed_days"`
 	Overhaul       int    `json:"overhaul"`
 	Issues         int    `json:"issues"`
 	Pulls          int    `json:"pulls"`
@@ -233,13 +235,14 @@ func Count(in In, now time.Time) Due {
 		}
 	}
 	d.Count = d.Landed + d.Failed*in.FailureWeight
-	d.Reason = reason("retro", d.Count, "came back", in.DueAfter, in.Days, elapsedDays(since, hasSince, moments, now))
+	d.Elapsed = elapsedDays(since, hasSince, moments, now)
+	d.Reason = reason("retro", d.Count, "came back", in.DueAfter, in.Days, d.Elapsed)
 	d.Due, d.Open = d.Reason != "", opened(all, isRetro)
 	var retros []time.Time
 	d.Retros, retros, d.OverhaulSince, d.Overhaul = RetrosSince(all)
 	oSince, oOK, _, _ := newestStart(all, isOverhaul)
-	d.OverhaulReason = reason("overhaul", d.Retros, "retros closed", in.OverhaulAfter, in.OverhaulDays,
-		elapsedDays(oSince, oOK, retros, now))
+	d.OverhaulElapsed = elapsedDays(oSince, oOK, retros, now)
+	d.OverhaulReason = reason("overhaul", d.Retros, "retros closed", in.OverhaulAfter, in.OverhaulDays, d.OverhaulElapsed)
 	d.OverhaulDue, d.OverhaulOpen = d.OverhaulReason != "", opened(all, isOverhaul)
 	return d
 }

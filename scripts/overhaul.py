@@ -880,31 +880,6 @@ def countdown_on(root: Path) -> bool:
     return bool(found["due_after"] or found["days"])
 
 
-def overhaul_countdown(closed: list, opened: list, settings: dict[str, int], now: datetime):
-    """The overhaul countdown, a pure function of the runs it is given (retro.py Issues): the
-    retros closed since the newest overhaul started (its creation: the counters reset when it
-    starts), else in the whole history; a retro closed as a duplicate or as not planned does not
-    count. Due at `due_after` retros, or `days` days after that start with a retro closed.
-    components/retro-due counts the same."""
-    retro = sibling("retro")
-    runs = [issue for issue in [*closed, *opened] if is_overhaul(issue)
-            and retro.counted_run(issue) and retro.run_start(issue)]
-    newest = max(runs, key=retro.run_start, default=None)
-    since = retro.run_start(newest) if newest else None
-    moments = [retro.when(issue.closed_at) for issue in closed
-               if retro.is_retro(issue) and retro.when(issue.closed_at)
-               and (since is None or retro.when(issue.closed_at) > since)
-               and retro.counted_run(issue)]
-    start = since or min(moments, default=None)
-    elapsed = (now - start).days if start else 0
-    reason = retro.due_reason("overhaul", len(moments), "retros closed", settings["due_after"],
-                              settings["days"], elapsed)
-    return retro.Countdown("overhaul", newest.created_at or newest.closed_at if newest else None,
-                           newest.number if newest else None, 0, 0, len(moments),
-                           settings["due_after"], settings["days"], elapsed, bool(reason), reason,
-                           sorted(issue.number for issue in opened if is_overhaul(issue)))
-
-
 def door_for(retro, work_tickets, args: argparse.Namespace, root: Path):
     """The read door: the answer files where given, else gh, else the plan's placeholders."""
     tracker = work_tickets.resolve_repo(root, args.repo)

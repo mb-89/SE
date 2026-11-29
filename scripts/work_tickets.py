@@ -7034,8 +7034,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
     retro = sibling("retro")
-    found = retro.countdowns(door, repo, integration_branch(root), root,
-                             now or datetime.now(timezone.utc))
+    found = retro.countdowns(door, repo, integration_branch(root), root, now or retro.clock())
     if found is None:
         raise QueueError(f"work_tickets.py {command}: the filing check could not read GitHub; "
                          f"run `retro.py due --worktree {root.as_posix()}` ({REVIEW_HELP})")

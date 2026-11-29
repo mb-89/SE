@@ -14,12 +14,12 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 
 ## The Go components
 
-| component | reads | writes | port of |
-|---|---|---|---|
-| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` | `work_tickets.py` `fleet_findings` |
-| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `overhaul-after` (3), `overhaul-days` (30), `base` | `retro-due/due`: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due and why, the retros open, where the window starts; the retros closed since the newest overhaul started, whether an overhaul is due and why, the overhauls open | `retro.py` `retro_countdown`, `overhaul.py` `overhaul_countdown` |
-| `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none | `work_tickets.py` `fleet_branches`, without its fetch |
-| `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings | `scripts/templates.py` |
+| component | reads | writes |
+|---|---|---|
+| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
+| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `overhaul-after` (3), `overhaul-days` (30), `base` | `retro-due/due`: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due and why, the retros open, where the window starts; the retros closed since the newest overhaul started, whether an overhaul is due and why, the overhauls open |
+| `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
+| `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **Whole families.** fleet and retro-due count across issues, so each reads a GitHub family whole: an
   input of type `map[string]T` bound to a family of `T` reads every key standing, and the
@@ -40,6 +40,26 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   checkout's root `wiring.toml` names these components beside SE's four Python command groups, and
   the core starts them. [`release.toml`](release.toml) owns the binary's version and its release,
   `se-v<version>`.
+
+## The ports
+
+Each Go package here is a port of SE's Python or names why it is none, and
+[ports.toml](ports.toml) owns which Python originals each one retires. A port routes its callers
+through Go, which calls out to Python only where its own implementation is still missing, such as
+the GitHub list reads kern's GitHub component cannot make yet (kern-lists-on-proxy); the original
+goes when the port takes over, with no parallel fallback (work issue go-port-replaces-original).
+
+- **The rule.** hygiene's check `ports` refuses a Go package `ports.toml` does not declare, and
+  its check `originals` names each original still standing, a warning until the last one goes
+  (`scripts/hygiene.py` `ORIGINALS_LEVEL`).
+- **The way in.** A Python caller asks a component's verb of the `se` binary through
+  [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
+  stdout: `se template fill|check` ([The template engine in Go](#the-template-engine-in-go)) and
+  `se retro-due count` (`retro-due/cli.go`), which `retro.py` asks with what it read.
+- **In tests.** No test starts the binary: the process door's fake answers a verb from the
+  component's recording, `<component>/testdata/answers.json`, which the component's Go test
+  answers again word for word (`retro-due/answers_test.go`); `tests/go_answers.py` owns how a
+  request is recorded.
 
 ## The start in Go
 
@@ -111,7 +131,9 @@ template, which carries the fill's corrections; the verb `fill` takes either.
 
 [scripts/kern_names.py](../scripts/kern_names.py) reads `fleet/findings` and `retro-due/due` (the retro and the overhaul part) from the core
 running in a checkout, over its bus as the client user, within 0.3 s each; where no core carries
-them it answers nothing and every reader keeps its own path.
+them it answers nothing, and a reader reads GitHub itself: the countdowns then ask the same
+component through `se retro-due count`, the fleet check still counts in Python
+(`ports.toml` names `fleet_findings` as an original standing).
 
 - **The greeting** takes each part over the cached work check and says so: `live from kern`; the
   fleet part only from a complete read.

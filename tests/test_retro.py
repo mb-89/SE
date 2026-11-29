@@ -425,8 +425,9 @@ LAST = retro.Issue(1, "retro-due-20261101", ["retro"], "2026-11-01T12:00:00Z", "
 
 
 def countdown(closed, opened=(), pulls=(), now=NOW, settings=SETTINGS) -> retro.Countdown:
-    return retro.retro_countdown([LAST, *closed], list(opened), list(pulls), REPO, "main",
-                                 settings, now)
+    """The retro countdown SE's Go component counts (components/retro-due, `se retro-due count`)."""
+    return retro.count([LAST, *closed], list(opened), list(pulls), REPO, "main",
+                       {"retro": settings, "overhaul": retro.SETTINGS["overhaul"]}, now)["retro"]
 
 
 @pytest.mark.distinct("asserts opened issues count nothing")

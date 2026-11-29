@@ -581,8 +581,8 @@ def test_with_the_countdown_on_a_finding_still_open_is_too_early_to_score(checko
 
 
 def test_an_overhaul_is_due_after_three_retros_or_thirty_days_and_resets_at_its_start(tmp_path):
-    """The countdown retro-due counts too (components/retro-due), a pure function of the runs it
-    is given: the retros closed since the newest overhaul started, a duplicate retro not among
+    """The countdown retro-due counts (components/retro-due, asked `se retro-due count`), a pure
+    function of the runs it is given: the retros closed since the newest overhaul started, a duplicate retro not among
     them; the next overhaul resets it at its start, open or closed. Due at 3 retros or 30 days
     after that start with a retro closed; each rule is off at 0."""
     given = answers()
@@ -593,7 +593,8 @@ def test_an_overhaul_is_due_after_three_retros_or_thirty_days_and_resets_at_its_
     assert built_in == {"due_after": 3, "days": 30} and overhaul.countdown_on(tmp_path)
 
     def counted(closed, opened=(), now=NOW, settings=built_in):
-        return overhaul.overhaul_countdown(closed, list(opened), settings, now)
+        return retro.count(closed, list(opened), [], REPO, "main",
+                           {"retro": retro.SETTINGS["retro"], "overhaul": settings}, now)["overhaul"]
 
     found = counted(closed)
     assert (found.since_run, found.count, found.due) == (40, 3, True)  # #42, #43 and #46
