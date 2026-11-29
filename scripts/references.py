@@ -342,9 +342,11 @@ def subcommand(parser: argparse.ArgumentParser, word: str) -> argparse.ArgumentP
 @cache
 def captured_parser(script: Path) -> argparse.ArgumentParser | None:
     """`script`'s argument parser, captured once per process: its `main` runs only until it parses
-    its arguments, its output swallowed, and never in a script without argparse (git_door.py's
-    main runs git); None where there is no script with a `main` that parses."""
-    if not script.is_file() or script.suffix != ".py" or "argparse" not in script.read_text(encoding="utf-8"):
+    its arguments, its output swallowed, and never in a script that names neither argparse nor
+    se_script, which Go's reading (components/template ScriptTree) skips too (git_door.py's main
+    runs git); None where there is no script with a `main` that parses."""
+    text = script.read_text(encoding="utf-8") if script.is_file() else ""
+    if script.suffix != ".py" or ("argparse" not in text and "se_script" not in text):
         return None
     module = load(script)
     main = getattr(module, "main", None)
