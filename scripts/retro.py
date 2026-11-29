@@ -3142,6 +3142,7 @@ def run_due(args: argparse.Namespace) -> int:
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"retro.py due --answers {directory}{' --json' if args.json else ''}"
+                f"{' --file' if args.file else ''}"
                 f"{f' --repo {args.repo}' if args.repo else ''} --worktree {root}")
         print("gh is not signed in, so the session runs these GitHub steps with its GitHub tools "
               f"and saves their answers into {directory}:")
@@ -3151,7 +3152,21 @@ def run_due(args: argparse.Namespace) -> int:
         print(json.dumps({kind: asdict(item) for kind, item in found.items()}, indent=2))
     else:
         print("\n".join(countdown_lines(found)))
+    if args.file:
+        print(file_due(root, args.repo, found))
     return 0
+
+
+def file_due(root: Path, repo: str | None, found: dict[str, Countdown]) -> str:
+    """`due --file`: file the due run and nothing else, the retro first where both are, as the
+    filing check would before any other issue; nothing while a run is open or none is due."""
+    opened = [f"{kind} #{number}" for kind, item in found.items() for number in item.open]
+    if opened:
+        return f"Filed nothing: {', '.join(opened)} is open."
+    for kind, filing in (("retro", file_new), ("overhaul", sibling("overhaul").file_new)):
+        if found[kind].due:
+            return filing(root, repo).strip()
+    return "Filed nothing: no retro or overhaul is due."
 
 
 #: retro.py's commands as one kern component (docs/start.md "Commands as components"), retro; each
@@ -3298,6 +3313,9 @@ def make_parser() -> argparse.ArgumentParser:
                     "(components/review-due) answers; work_tickets.py file runs the same check "
                     "first.")
     due_command.add_argument("--json", action="store_true", help="the countdowns as JSON")
+    due_command.add_argument("--file", action="store_true",
+                             help="file the due run and nothing else (the retro first where "
+                                  "both are); nothing while a run is open or none is due")
     due_command.add_argument("--answers", type=Path, metavar="DIR",
                              help="without gh: the directory the session saves the plan's "
                                   "answers into")

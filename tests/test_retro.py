@@ -460,6 +460,37 @@ def test_due_prints_each_countdown_and_without_gh_its_plan(checkout, tmp_path, m
     assert lines[1].startswith("overhaul: 1 retros closed in the whole history")
 
 
+def test_due_file_files_only_the_due_run(checkout, tmp_path, monkeypatch, capsys):
+    """`retro.py due --file` files the due run and nothing else, the retro first where both are;
+    nothing while a run is open or none is due (work issue "one-retro-trigger-logic")."""
+    filed = []
+    monkeypatch.setattr(retro, "file_new", lambda root, repo: filed.append("retro") or "Filed retro\n")
+    monkeypatch.setattr(retro.sibling("overhaul"), "file_new",
+                        lambda root, repo: filed.append("overhaul") or "Filed overhaul\n")
+    answers_dir = tmp_path / "answers"
+    answers_dir.mkdir()
+    given = answers(checkout)
+
+    def due(opened=()) -> str:
+        for name in ("issues.json", "pulls.json"):
+            (answers_dir / name).write_text(json.dumps(given[name]), encoding="utf-8")
+        (answers_dir / "open-issues.json").write_text(json.dumps(list(opened)), encoding="utf-8")
+        for item in given["issues.json"]:
+            (answers_dir / f"issue-{item['number']}.json").write_text(json.dumps(item), encoding="utf-8")
+        assert retro.main(["due", "--file", "--answers", str(answers_dir), "--repo", REPO,
+                           "--worktree", str(checkout)]) == 0
+        return capsys.readouterr().out.splitlines()[-1]
+
+    assert due() == "Filed retro" and filed == ["retro"]  # 11 days since #5 with 2 came back
+    filed.clear()
+    open_retro = {**issue(31, "retro-due-20261112", None, labels=("retro",)), "state": "open",
+                  "created_at": "2026-11-12T00:00:00Z"}
+    assert due([open_retro]) == "Filed nothing: retro #31 is open." and filed == []
+    (checkout / "se.toml").write_text("[retro]\ndays = 0\n[overhaul]\ndue_after = 0\ndays = 0\n",
+                                      encoding="utf-8")
+    assert due() == "Filed nothing: no retro or overhaul is due." and filed == []
+
+
 def test_the_countdown_lines_are_the_retro_due_snippet_as_due_printed_them():
     """templates/retro-due.md shapes `retro due`: each state of a countdown keeps its line."""
     def countdown(kind, **changes):
