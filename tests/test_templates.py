@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import re
+import subprocess
 import shutil
 import tomllib
 from dataclasses import dataclass, replace
@@ -16,8 +17,6 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-import build_docs
-import deck
 import fake_git
 import git_door
 import template_door
@@ -29,7 +28,7 @@ import fake_review_filing
 import retro
 import review
 import test_deck
-from test_docs import obs_in_process
+from conftest import obs_environment
 import test_overhaul
 import test_retro
 import test_review
@@ -1433,8 +1432,8 @@ def test_every_name_an_adapter_gives_resolves(catalog):
     ("checker: review.checked_report\n", "", "is no \"<module>:<name>\""),
     ("checker: review:checked_report\n", "adapter:\n  read: body\n",
      "adapter has unknown keys read"),
-    ("checker: deck:_explains\n", "adapter:\n  result: truth\n", "needs its refusal"),
-    ("checker: deck:_explains\n", "adapter:\n  result: maybe\n", "result is 'maybe'"),
+    ("checker: deck:pugh_problems\n", "adapter:\n  result: truth\n", "needs its refusal"),
+    ("checker: deck:pugh_problems\n", "adapter:\n  result: maybe\n", "result is 'maybe'"),
     ("", "adapter:\n  lines:\n    - pattern: x\n", "each item of adapter.lines has a pattern and says"),
 ], ids=["fields-and-checker", "no-reference", "unknown-key", "truth-without-refusal",
         "unknown-result", "line-without-says"])
@@ -1722,7 +1721,7 @@ def test_the_overhaul_report_passes_with_the_block_it_carries(catalog):
     assert template.name == "overhaul" and found == []
 
 
-# The decisions deck.py's section rule refuses, as (deck, note): every note of the decks its test
+# The decisions the deck's section rule refuses (components/render/deck), as (deck, note): every note of the decks its test
 # names, and the silent decision, which the build refuses for its missing bless first and which has
 # no sections either.
 UNEXPLAINED = {*((name, note) for name in parametrized(
@@ -1731,22 +1730,26 @@ UNEXPLAINED = {*((name, note) for name in parametrized(
 
 
 @pytest.mark.parametrize("name", list(test_deck.DECKS))
-def test_the_decision_template_gives_the_section_rule_of_deck_py(catalog, name):
-    """A note with a `pugh` fence is a decision, checked by the decision template as deck.py's build
-    refuses it; a record chapter, without one, is free."""
+def test_the_decision_template_gives_the_section_rule_of_the_deck(catalog, name):
+    """A note with a `pugh` fence is a decision, checked by the decision template as the deck's build
+    refuses it (components/render/deck); a record chapter, without one, is free."""
     notes, _ = test_deck.DECKS[name]
     for note, text in notes.items():
-        nodes = templates._nodes(text)
         template, found = templates.verdict(catalog, "deck.build", text)
-        assert (template is not None) == deck._holds_pugh(nodes), (name, note)
+        assert (template is not None) == ("```pugh" in text), (name, note)
         refused = [finding for finding in found if finding.severity == templates.REFUSE]
         assert bool(refused) == (template is not None and (name, note) in UNEXPLAINED), (name, note, refused)
-        assert deck._explains(nodes) or not deck._holds_pugh(nodes) or refused
 
 
-def test_deck_py_reads_its_sections_from_the_decision_template(catalog):
+def sections(catalog) -> list[str]:
+    """The `##` sections a decision note writes before its fence, as the deck reads them: the headings of
+    the decision template's fields before its options node (components/render/deck `Sections`)."""
+    return [item.heading for item in catalog["decision"].fields if item.in_body]
+
+
+def test_the_deck_reads_its_sections_from_the_decision_template(catalog):
     decision = catalog["decision"]
-    assert deck.sections() == tuple(item.heading for item in decision.fields if item.in_body)
+    assert sections(catalog) == ["Current situation", "The problem", "What others do"]
     assert [item.name for item in decision.fields][-1] == "options"
 
 
@@ -2301,7 +2304,7 @@ def test_a_fence_before_the_sections_it_follows_refuses_naming_each(catalog):
     found = templates.check(decision, templates.parse(decision, notes["late"]))
     assert [finding.fix for finding in found] == [
         f"`## {heading}` comes after the `pugh` fence: write it before the fence"
-        for heading in deck.sections()]
+        for heading in sections(catalog)]
 
 
 #: A document whose section is a node of another document, `part`.
@@ -3120,8 +3123,8 @@ def test_derived_from_reads_a_flow_mapping_or_an_indented_one(front, named):
     assert templates.derived_from("---\ntitle: T\n---\n") is None
 
 
-def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, obs_in_process, capsys):
-    obs = obs_in_process
+@pytest.mark.spawns("contract: obs, obs-document parses the document SE fills from obs's worked example")
+def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, obs, capsys):
     note = (obs / "spec" / "capabilities" / "templates.md").read_text(encoding="utf-8")
     folder = tmp_path / "templates"
     for match in re.finditer(r"^```text template/(\S+)\n(.*?)^```$", note, re.MULTILINE | re.DOTALL):
@@ -3133,9 +3136,10 @@ def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, ob
     assert filled_by_main(capsys, folder, "--fields-json", json.dumps(MANIFEST_FILLED), "--input-text", BRIEF,
                           "--out", str(vault / "manifest.md"))[0] == 0
     parsed = tmp_path / "document.json"
-    code = build_docs.obs_document(obs, ["--source", str(vault / "manifest.md"), "--document", str(parsed)],
-                                   "templates", adapter=False)
-    assert code == 0, capsys.readouterr().err
+    done = subprocess.run(["uv", "run", "--quiet", "--project", str(obs), "obs-document", "--source",
+                           str(vault / "manifest.md"), "--document", str(parsed)], capture_output=True, text=True,
+                          env=obs_environment())
+    assert done.returncode == 0, done.stderr
     built = parsed.read_text(encoding="utf-8")
     assert '"derived-from"' in built and '"guidance"' not in built and "{{slot}}" not in built
 

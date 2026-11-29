@@ -16,8 +16,8 @@ and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 how a decision is laid out by the skill [decision](../skills/decision/SKILL.md), the project's
-commands by the project's `AGENTS.md`. What `research_report.py` fills, checks and builds is owned
-by its docstring; this file is how you use it.
+commands by the project's `AGENTS.md`. What `se render research-report build` fills, checks and
+builds is owned by the render component (components/render/report); this file is how you use it.
 
 ## The box
 
@@ -37,7 +37,7 @@ by its docstring; this file is how you use it.
 
 ## Procedure
 
-`research_report.py` below is `uv run --no-project python <se>/scripts/research_report.py`.
+`se render research-report build` below is the `se` binary's, with `--se <se>` naming SE's checkout.
 
 1. **Restate the question** in one line, and what an answer must settle. This is the report's
    Question.
@@ -51,8 +51,8 @@ by its docstring; this file is how you use it.
    headings sit one level down, `### Current situation` and the rest.
 5. **The work issue**, where the recommendation calls for work: its title and body as
    `templates/work.md` lays them out, for SE to file; `None` where none follows.
-6. **Build the report**: write the fields as one JSON object and run `research_report.py build
-   --fields <file> --destination <scratch>/research-report.html`. A refusal names each field to
+6. **Build the report**: write the fields as one JSON object and run `se render research-report build
+   --se <se> --fields <file> --destination <scratch>/research-report.html`. A refusal names each field to
    fix; fix it and build again. Publish the deck as the decision skill says a deck is published,
    and keep its link.
 7. **Relay to SE**, once: send SE's session the message `templates/research-done.md` writes,

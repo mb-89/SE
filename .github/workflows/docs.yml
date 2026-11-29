@@ -55,15 +55,15 @@ jobs:
       - name: Install obs's adapter component obs-html
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/build_docs.py --install-html
+        run: ~/.se/bin/se render docs --se . --install-html
       - name: Build the documentation
         run: |
           mkdir -p "$RUNNER_TEMP/site"
-          python3 scripts/build_docs.py --destination "$RUNNER_TEMP/site/index.html"
+          ~/.se/bin/se render docs --se . --destination "$RUNNER_TEMP/site/index.html"
       - name: Build the Timeline
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/timeline.py --destination "$RUNNER_TEMP/site/timeline.html"
+        run: ~/.se/bin/se render timeline --se . --destination "$RUNNER_TEMP/site/timeline.html"
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site

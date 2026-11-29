@@ -75,7 +75,7 @@ so a component's release never changes a consumer's build without a change in th
 - SE's `check` and `docs` workflows sync so (`.github/workflows/check.yml`, `docs.yml`).
 - obs's adapter `obs-html` and the components it requires install at the versions `se.lock`
   locks, requirements first, and an installed one at another version is replaced
-  (`scripts/build_docs.py` `locked_components`); a lock that lacks one refuses the build.
+  (components/render/obs `LockedComponents`); a lock that lacks one refuses the build.
 - The set moves only through a machine: the start's update moves each lock to the newest release
   its pin admits ([docs/boot.md](boot.md#the-update)), and the branch that commits it lands only
   after CI passed on exactly that lock.

@@ -1,0 +1,197 @@
+{
+ "read_at": "2026-11-11T15:00:00+00:00",
+ "repositories": {
+  "o/a": {
+   "issues": [
+    {
+     "number": 1,
+     "title": "Caf\u00e9 <b>&amp;</b> \u65e5\u672c \ud83d\ude00 \"quoted\" back\\slash",
+     "url": "https://github.com/o/a/issues/1",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "in-progress",
+      "work"
+     ],
+     "body": "## Goal\n\nA **bold** goal with `code` and [[note]] and <tag> & \u00e9.\n\nMore.\n"
+    },
+    {
+     "number": 2,
+     "title": "Delivered [[#^x]] `[[y]]`",
+     "url": "https://github.com/o/a/issues/2",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "in-progress"
+     ],
+     "body": "Planned: 2026-11-20\n\n## Goal\n\nShip it.\n"
+    },
+    {
+     "number": 3,
+     "title": "Needs a person\ttab",
+     "url": "https://github.com/o/a/issues/3",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-10-02T08:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "se-person"
+     ],
+     "body": "Planned: 2026-11-01\r\n\r\n# Goal\r\n\r\nDecide __this__.\r\n"
+    },
+    {
+     "number": 4,
+     "title": "Ready one",
+     "url": "https://github.com/o/a/issues/4",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-03T10:00:00-05:00",
+     "closed_at": null,
+     "labels": [
+      "ready",
+      "work"
+     ],
+     "body": "No goal heading here.\n\nSecond."
+    },
+    {
+     "number": 5,
+     "title": "Backlog idea",
+     "url": "https://github.com/o/a/issues/5",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-09-01T00:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "backlogged",
+      "se-person"
+     ],
+     "body": ""
+    },
+    {
+     "number": 6,
+     "title": "Done thing",
+     "url": "https://github.com/o/a/issues/6",
+     "state": "closed",
+     "state_reason": "completed",
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": "2026-11-09T23:30:00Z",
+     "labels": [
+      "work"
+     ],
+     "body": ""
+    },
+    {
+     "number": 7,
+     "title": "Not planned",
+     "url": "https://github.com/o/a/issues/7",
+     "state": "closed",
+     "state_reason": "not_planned",
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": "2026-11-09T10:00:00Z",
+     "labels": [],
+     "body": ""
+    },
+    {
+     "number": 8,
+     "title": "A report",
+     "url": "https://github.com/o/a/issues/8",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "field-report"
+     ],
+     "body": ""
+    },
+    {
+     "number": 9,
+     "title": "Unlabelled",
+     "url": "https://github.com/o/a/issues/9",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": null,
+     "labels": [],
+     "body": ""
+    },
+    {
+     "number": 10,
+     "title": "Control \u0001 char and \u007f del",
+     "url": "https://github.com/o/a/issues/10",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-01T09:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "ready"
+     ],
+     "body": "## Goal\n\nx\u2028y\u00a0z\n"
+    }
+   ],
+   "releases": [
+    {
+     "tag": "v1.2.0",
+     "url": "https://github.com/o/a/releases/tag/v1.2.0",
+     "published_at": "2026-11-08T09:00:00Z"
+    },
+    {
+     "tag": "v1.10.0",
+     "url": "https://github.com/o/a/releases/tag/v1.10.0",
+     "published_at": "2026-11-08T09:00:00Z"
+    }
+   ],
+   "integration_branch": "next",
+   "pull_requests": [
+    {
+     "number": 21,
+     "url": "https://github.com/o/a/pull/21",
+     "base": "next",
+     "work_issue": 2,
+     "field_report": true
+    },
+    {
+     "number": 22,
+     "url": "https://github.com/o/a/pull/22",
+     "base": "main",
+     "work_issue": 1,
+     "field_report": true
+    },
+    {
+     "number": 23,
+     "url": "https://github.com/o/a/pull/23",
+     "base": "next",
+     "work_issue": null,
+     "field_report": false
+    }
+   ]
+  },
+  "o/b": {
+   "issues": [
+    {
+     "number": 11,
+     "title": "Other lane \u00fcn\u00efcode",
+     "url": "https://github.com/o/a/issues/11",
+     "state": "open",
+     "state_reason": null,
+     "created_at": "2026-11-05T09:00:00Z",
+     "closed_at": null,
+     "labels": [
+      "ready"
+     ],
+     "body": ""
+    }
+   ],
+   "releases": [],
+   "integration_branch": "main",
+   "pull_requests": []
+  }
+ },
+ "unreadable": {
+  "o/c": "GitHub refused the read: Could not resolve to a Repository with the name 'o/c'."
+ }
+}
