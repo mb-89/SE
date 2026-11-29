@@ -26,18 +26,23 @@ guide (`upgrade_guide.py show --json`).
   to the person and hands it to the session, together with SE's root (`SE root: <path>`), where the
   skills find SE's scripts; elsewhere SE's [instructions](../src/agents/se.md) run `start-status
   --greeting` first.
-- At the session's start, before the core starts, the hook moves an installed SE that is a git
-  checkout (the cloud's setup-script clone) to the latest release of its major, the `se` binary's
-  `se start-refresh` ([components/start](../components/start/refresh.go)): one read of the
-  remote's tags and, where it is behind, one fetch of that tag.
+- At the session's start, before anything else and before the agent gets control, the hook runs
+  [the update](boot.md#the-update) for every session, whatever its agent, with the `se` binary's
+  `se start-update` ([components/start](../components/start/startupdate.go)): the project's
+  checkout brought to the newest tip of its branch and of the integration branch, SE to its newest
+  release across a major too, and the project's pins and locks to the newest releases.
+  - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
+    refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
   - The binary is put in place for it first, as for the components step below; where it cannot
-    be, the refresh fails open in one line.
-  - The move is `refresh`'s, trial start included; the start then runs again from the moved tree,
-    so the core starts from its pins, and the greeting names both versions.
-  - It fails open: a remote that cannot be read, or a move that fails, starts the session with the
-    SE it has, saying so in one line. A development checkout (local changes, a branch other than
-    `main`, or commits no remote branch or tag holds), the session's own working tree and a plugin
-    Claude Code installed are left to `refresh`.
+    be, the update fails open in one line.
+  - Its lines go to the session, each opening `Update at start:`; where it hands over sections of
+    the upgrade guide, its whole answer is in `<project>/.se/.runtime/start-update.md`, for the
+    session to follow and to commit what moved, as `/se:update` does.
+  - Where SE moved, the start then runs again from the moved tree, so the core starts from its
+    pins, the session reads the new agent file and the greeting names the new version.
+  - It fails open: a remote that cannot be read, a checkout it stops at (local changes, a
+    conflict) or a move that fails starts the session with what is in place, saying so. A
+    development checkout of SE stays, as the update leaves it.
   - Where the session's working tree is SE's own checkout, the core runs that checkout's release
     pins, not the installed SE's, so a session on `main` runs `main`'s.
 - Then, still before the core starts, the hook resolves the tree of the project's components with

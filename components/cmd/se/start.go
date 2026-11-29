@@ -85,25 +85,23 @@ var startComponentsVerb = cli.Verb{
 	},
 }
 
-// startRefreshVerb is the refresh at the session's start, bootstrap.sh's first step: exit code 0
+// startUpdateVerb is the update at the session's start, bootstrap.sh's first step for every
+// session (docs/start.md "Start and refresh"): the update's lines for the session; exit code 0
 // where SE moved, and the start runs again from the moved tree.
-var startRefreshVerb = cli.Verb{
-	Name:  "start-refresh",
-	Args:  "--se DIR [--root DIR]",
+var startUpdateVerb = cli.Verb{
+	Name:  "start-update",
+	Args:  checkArgs,
 	Hosts: true,
-	Doc:   "move an installed SE that is a git checkout to its latest release within its major; exit code 0 where it moved",
-	Flags: func(fs *flag.FlagSet) {
-		fs.String("se", "", "the installed SE's checkout")
-		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
-	},
+	Doc:   "the update at the session's start, before the agent gets control: the update's lines for the session, the guide's sections in " + sestart.StartUpdateFile + "; exit code 0 where SE moved",
+	Flags: checkFlags,
 	Run: func(c *cli.Call) int {
-		if c.String("se") == "" {
-			fmt.Fprintln(c.Stderr, "se start-refresh: --se names SE's checkout")
+		req, ok := checkRequest(c, "start-update")
+		if !ok {
 			return 2
 		}
-		line, moved := sestart.StartRefresh(context.Background(), c.String("se"), sestart.Project(c.String("root")), sestart.Program)
-		if line != "" {
-			fmt.Fprintln(c.Stdout, line)
+		lines, moved := sestart.StartUpdate(context.Background(), sestart.Real(), req)
+		if len(lines) > 0 {
+			fmt.Fprintln(c.Stdout, strings.Join(lines, "\n"))
 		}
 		if moved {
 			return 0

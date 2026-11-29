@@ -1,6 +1,6 @@
 ---
 name: update
-description: 'Update SE and everything the project relies on to the newest releases, across breaking releases too, then follow the upgrade guide between the versions: the one command SE''s start report names, /se:update. Use when the person runs /se:update, says yes to the report''s update line, or asks to update SE or the components; in a cloud session, as the first action after the start report.'
+description: 'Update SE and everything the project relies on to the newest releases, across breaking releases too, then follow the upgrade guide between the versions: the one command SE''s start report names, /se:update. Use when the person runs /se:update, says yes to the report''s update line, or asks to update SE or the components. Every session''s start already runs it before the agent gets control; by hand where the start''s lines say it stopped or failed.'
 ---
 
 # Update (SE)

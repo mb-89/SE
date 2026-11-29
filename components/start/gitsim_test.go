@@ -329,3 +329,13 @@ func (s *sim) changedSince(name, mine, theirs string) bool {
 	was := s.commits[base].files[name]
 	return s.commits[mine].files[name] != was && s.commits[theirs].files[name] != was
 }
+
+// has is whether a call of calls starts with prefix.
+func has(calls []string, prefix string) bool {
+	for _, call := range calls {
+		if strings.HasPrefix(call, prefix) {
+			return true
+		}
+	}
+	return false
+}

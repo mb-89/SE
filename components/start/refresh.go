@@ -14,7 +14,6 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"kern/git"
-	"se/components/template"
 )
 
 // ReadTimeout bounds each network read of the refresh at start: the tags and the tag's fetch.
@@ -158,55 +157,6 @@ func Development(ctx context.Context, seRoot string) bool {
 	}
 	own, err := git.Run(ctx, seRoot, "rev-list", "--count", "HEAD", "--not", "--remotes", "--tags")
 	return err != nil || strings.TrimSpace(own) != "0"
-}
-
-// StartRefresh is the refresh at the session's start (docs/start.md "Start and refresh"): it
-// moves an installed SE that is a git checkout (the cloud's setup-script clone) at seRoot to the
-// latest release of its major, in one read of its origin's tags and one fetch, so the start runs
-// the moved tree. It answers the line to show and whether SE moved; it fails open, every failure
-// a line saying the session starts with the SE it has. It leaves alone what the start cannot move
-// in place: a development checkout, the session's own working tree root, a local path, a copy
-// without a git checkout or an origin (refresh updates it). Its trial start runs the moved
-// release's start through run.
-func StartRefresh(ctx context.Context, seRoot, root string, run Run) (string, bool) {
-	version, ok, err := CheckoutVersion(seRoot)
-	ok = ok && err == nil // a version SE cannot read is none: nothing to move from
-	stays := "this session starts with SE none"
-	if ok {
-		stays = "this session starts with SE " + version.String()
-	}
-	paths, err := template.LocalPaths()
-	if err != nil {
-		return "SE: no refresh at start, " + stays + ": " + err.Error(), false
-	}
-	if !ok || (paths["se"] != "" && same(paths["se"], seRoot)) || !exists(filepath.Join(seRoot, ".git")) ||
-		(root != "" && same(root, seRoot)) {
-		return "", false
-	}
-	origin, err := git.Run(ctx, seRoot, "remote", "get-url", "origin")
-	url := strings.TrimSpace(origin)
-	if err != nil || url == "" || Development(ctx, seRoot) {
-		return "", false
-	}
-	versions, err := RemoteTags(ctx, seRoot, url)
-	if err != nil {
-		return "SE: no refresh at start, " + stays + ": " + err.Error(), false
-	}
-	next := Version{version[0] + 1, 0, 0}
-	var due *Version
-	for _, v := range versions {
-		if version.less(v) && v.less(next) && (due == nil || due.less(v)) {
-			found := v
-			due = &found
-		}
-	}
-	if due == nil {
-		return "", false
-	}
-	if err := RefreshSE(ctx, seRoot, root, *due, run, ReadTimeout); err != nil {
-		return "SE: no refresh at start to " + due.String() + ", " + stays + ": " + err.Error(), false
-	}
-	return fmt.Sprintf("SE: %s -> %s, refreshed at this start (%s)", version, *due, filepath.ToSlash(seRoot)), true
 }
 
 // RefreshSE brings the se checkout at seRoot to the tag v<version>, after that release started

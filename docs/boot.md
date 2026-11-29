@@ -189,5 +189,6 @@ each named in its line.
    guide or else SE's, in order. The skill follows each, every step and then its check.
 
 It exits 0 where every step ran, and 1 where it stopped or a move failed. Run again, it moves
-nothing and prints `the update is done`. In a cloud session the [se agent](../src/agents/se.md#tools)
-runs it as its first action after the report; on a local machine on the person's yes.
+nothing and prints `the update is done`. Every session's start runs it before the agent gets
+control, `se start-update` ([Start and refresh](start.md#start-and-refresh)); by hand it runs where
+the start's lines say it stopped or failed, or on the person's `/se:update`.
