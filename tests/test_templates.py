@@ -830,7 +830,7 @@ def test_a_work_issue_rendered_from_fields_reads_as_the_hand_written_one(catalog
     rendered = templates.render(catalog["work"], fields)
 
     def issue(body: str) -> dict:
-        return {"title": "feat/x-20261116", "url": "https://example.com/1", "body": body, "labels": []}
+        return {"number": 1, "title": "feat/x-20261116", "url": "https://example.com/1", "body": body, "labels": []}
     assert work_tickets.requirement_items(rendered) == work_tickets.requirement_items(HAND_WRITTEN)
     assert work_tickets.planned_tickets(issue(rendered)) == work_tickets.planned_tickets(issue(HAND_WRITTEN))
     assert work_tickets.blockers_of(issue(rendered)) == work_tickets.blockers_of(issue(HAND_WRITTEN)) == [7, 9]
