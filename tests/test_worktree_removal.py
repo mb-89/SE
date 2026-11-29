@@ -1,28 +1,19 @@
-"""SE's worktree clean-up leaves every link alone.
+"""SE's worktree clean-up forces no removal it does not name.
 
 Holds the bullet "Removal happens only after integration" of `src/skills/work-model/SKILL.md`
 "Worktrees", and its words "never `git worktree remove --force` (it follows links into other
-checkouts)", for SE's own clean-up steps and forced removals:
+checkouts)", for SE's own forced removals: every forced worktree removal in SE's scripts is one of
+`FORCED_REMOVALS`, each with its reason. The two steps before `git worktree remove`, which change
+nothing outside the worktree through a link, are `se queue close --remove`'s, held by the queue's Go
+tests (components/queue tickets_test.go).
 
-- the two steps before `git worktree remove`, `work_tickets.remove_private_queue` and
-  `work_tickets.make_worktree_removable`, change nothing outside the worktree through a symbolic
-  link or, on Windows, a directory junction, also when a deletion is retried;
-- every forced worktree removal in SE's scripts is one of `FORCED_REMOVALS`, each with its reason.
-
-It runs no git: a worktree here is a plain folder under `tmp_path`.
+It runs no git: it reads the scripts' source.
 """
 
 from __future__ import annotations
 
 import ast
-import os
-import stat
-from collections.abc import Iterator
 from pathlib import Path
-
-import pytest
-
-import work_tickets
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCRIPTS = PROJECT / "scripts"
@@ -34,112 +25,6 @@ FORCED_REMOVALS = {
         "removed in a `finally`"
     ),
 }
-
-LINK_KINDS = [
-    "symlink",
-    pytest.param("junction", marks=pytest.mark.skipif(os.name != "nt", reason="junctions are Windows'")),
-]
-
-
-def make_link(kind: str, link: Path, target: Path) -> None:
-    """A link of `kind` at `link` to the folder `target`, or the case is skipped."""
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if kind == "symlink":
-        try:
-            os.symlink(target, link, target_is_directory=True)
-        except (OSError, NotImplementedError):
-            pytest.skip("directory symlinks are unavailable")
-        return
-    # A junction made in this process, as tests/test_work_tickets.py
-    # test_symlinked_state_directory_cannot_escape_worktree makes it: no PowerShell starts.
-    import _winapi
-
-    try:
-        _winapi.CreateJunction(str(target), str(link))
-    except OSError as error:
-        pytest.skip(f"directory junctions are unavailable: {error}")
-
-
-def snapshot(outside: Path) -> dict[str, object]:
-    held = outside / "held.txt"
-    return {
-        "mode": stat.S_IMODE(os.stat(outside).st_mode),
-        "entries": sorted(os.listdir(outside)),
-        "bytes": held.read_bytes(),
-        "file mode": stat.S_IMODE(os.stat(held).st_mode),
-    }
-
-
-@pytest.fixture
-def outside(tmp_path: Path) -> Iterator[Path]:
-    """A read-only folder beside the worktree that holds one read-only file."""
-    folder = tmp_path / "outside"
-    folder.mkdir()
-    held = folder / "held.txt"
-    held.write_bytes(b"another checkout's object\n")
-    held.chmod(stat.S_IREAD)
-    folder.chmod(stat.S_IREAD | stat.S_IEXEC)
-    try:
-        yield folder
-    finally:
-        # Write access back, so tmp_path can be cleaned whatever the step did.
-        folder.chmod(stat.S_IRWXU)
-        held.chmod(stat.S_IREAD | stat.S_IWRITE)
-
-
-@pytest.fixture
-def root(tmp_path: Path) -> Path:
-    folder = tmp_path / "worktree"
-    folder.mkdir()
-    return folder
-
-
-@pytest.mark.parametrize("kind", LINK_KINDS)
-def test_removing_the_private_folder_leaves_a_linked_folder_alone(kind: str, root: Path, outside: Path) -> None:
-    make_link(kind, root / ".se" / "linked", outside)
-    before = snapshot(outside)
-    work_tickets.remove_private_queue(root / ".se")
-    assert not os.path.lexists(root / ".se")
-    assert snapshot(outside) == before
-
-
-@pytest.mark.parametrize("kind", LINK_KINDS)
-def test_a_deletion_that_fails_once_leaves_a_linked_folder_alone(
-    kind: str, root: Path, outside: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    link = root / ".se" / "linked"
-    make_link(kind, link, outside)
-    real_unlink = os.unlink
-    failed: list[str] = []
-
-    def unlink_failing_once(path, *args, **kwargs):
-        if Path(os.fsdecode(path)).name == link.name and not failed:
-            failed.append(os.fsdecode(path))
-            raise PermissionError(f"{path}: refused once by the test")
-        return real_unlink(path, *args, **kwargs)
-
-    monkeypatch.setattr(os, "unlink", unlink_failing_once)
-    before = snapshot(outside)
-    try:
-        work_tickets.remove_private_queue(root / ".se")
-    except OSError:
-        pass  # the outside folder is unchanged whether or not the step raises
-    finally:
-        monkeypatch.undo()
-    assert failed, "the deletion of the link never failed: the error handler did not run"
-    assert snapshot(outside) == before
-
-
-@pytest.mark.parametrize("kind", LINK_KINDS)
-def test_making_the_worktree_removable_leaves_a_linked_folder_alone(kind: str, root: Path, outside: Path) -> None:
-    make_link(kind, root / "sub" / "linked", outside)
-    own = root / "sub" / "own.txt"
-    own.write_text("the worktree's own\n", encoding="utf-8")
-    own.chmod(stat.S_IREAD)
-    before = snapshot(outside)
-    work_tickets.make_worktree_removable(root)
-    assert snapshot(outside) == before
-    assert os.stat(own).st_mode & stat.S_IWUSR, "the step still makes the worktree's own files writable"
 
 
 def forced_removals(source: str, name: str) -> list[tuple[str, str, int]]:
