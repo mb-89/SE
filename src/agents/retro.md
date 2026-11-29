@@ -104,5 +104,6 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    and the overhaul's last finding outcome closes it.
 8. **Hand back.** Send SE's session one message, the one
    [templates/run-closed.md](../../templates/run-closed.md) writes.
-   SE files the work findings as work issues, each naming every finding it takes as the message
-   `templates/finding-ref.md` writes it.
+   SE files the work findings as work issues, one per part they touch, each naming every finding
+   it takes as the message `templates/finding-ref.md` writes it; so the report groups its findings
+   by part ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").

@@ -2642,7 +2642,7 @@ def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
                        else '{"body": ""}' if arguments[:2] == ["issue", "view"]
                        else "[]" if arguments[:2] == ["pr", "list"] else None)
     read: list[int] = []
-    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False:
+    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, allow_shared=False:
                         read.append(1) or [{"number": 5, "title": "feat/five"}])
     monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
     monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")

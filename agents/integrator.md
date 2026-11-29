@@ -225,10 +225,16 @@ order never drives a merge or a start.
    as a claim in the cloud starts no worker session. You start each worker yourself, as below.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
-   `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, file
-   ownership that does not clash with running workers) gets a fresh worktree from the newest
+   `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
+   part a running worker touches) gets a fresh worktree from the newest
    integration branch (`work_tickets.py start`, see
    [Worktrees](../skills/work-model/references/worktrees.md#worktrees)).
+
+   An issue on the part of a running worker is not started: `start` names the running issue, and
+   you send the new issue to that worker as a message
+   ([Session messages](../skills/work-model/references/sessions.md#session-messages)), or start it
+   with `--separate "<reason>"` where it stands alone
+   ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").
 
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none

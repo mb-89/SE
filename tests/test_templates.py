@@ -2129,6 +2129,9 @@ CONTRACT = {
     "work_tickets:beat": ("beat", beat_edit),
     "work_tickets:start_handed_off.assign": ("start", no_body()),
     "work_tickets:unclaim": ("unclaim", unclaimed),
+    "work_tickets:attach_to": ("file --attach", comment(work_tickets.attach_comment(WORK_TITLE, WORK_BODY))),
+    "work_tickets:record_separate": ("file --separate and start --separate", comment(
+        work_tickets.separate_comment([(3, "other-work", ["scripts/work_tickets.py"])], "its own command"))),
     "work_tickets:claim_step": ("claim and start", plan_of(
         lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
                                                                        CLAIMED_AT),)),

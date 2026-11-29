@@ -113,6 +113,9 @@ its tools.
   `work_tickets.py file`, labelled as the work model's [Issues](../skills/work-model/SKILL.md#issues)
   says: title = branch name, carrying only the task (goal, the user's requirement verbatim, design owner, numbered
   requirements, file ownership when packages share files, acceptance, verification).
+  - Work on one part is one issue ([Same part, one issue](../skills/work-model/SKILL.md#issues)):
+    before filing, check the open work issues for one on the same part and add to it; where
+    `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
   - Write its body file, `.se/issues/<name>.md`, with `templates.py fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../docs/templating.md#templates)).
@@ -153,7 +156,8 @@ its tools.
     It runs `retro.py collect`, judges and prepares the deck, then files the report with
     `retro.py file`.
 
-    When the report is in, file each accepted work finding with `work_tickets.py file --finding`;
+    When the report is in, group the accepted work findings by the part they touch, one issue per
+    part, and file each with `work_tickets.py file --finding`;
     record declined or merged findings with `retro.py outcome`. A work issue names each finding it takes as the message
     `templates/finding-ref.md` writes it, so the next retro scores it.
 - **Overhaul issues**, to ask whether the design is still right, fall due after enough retros or

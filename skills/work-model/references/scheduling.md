@@ -49,8 +49,8 @@ Pull requests built on an old `main` cause most integration trouble.
   - The label change follows the [claim](worktrees.md#worktrees) and is no lock: two starters can both read
     `ready`, and only the claim refuses the second.
 - After each integration the integrator starts every startable work issue that has no branch yet
-  (or only an [unused claim](worktrees.md#worktrees)) and whose file ownership does not clash with running
-  workers, starts its session itself and comments on the landed issue what it started.
+  (or only an [unused claim](worktrees.md#worktrees)) and that touches no part a running worker
+  touches ([Same part, one issue](../SKILL.md#issues)), starts its session itself and comments on the landed issue what it started.
 - A startable issue also waits on no person: none labelled `se-person` or `escalated`, none
   assigned to someone (`work_tickets.py ready`).
 - **Dispatcher**: where no integrator runs, a four-hourly workflow with no model fires the
