@@ -433,6 +433,9 @@ of the whole suite is judged against the shards times it; otherwise it is the wh
     name.
   - An authored-content file inside the folder is held the same way: each of its sentences the
     moved file holds there passes, and every other is named as `<path>: <sentence>`.
+- A suite never mutates its checkout
+  ([tst-006](references/rules.md#tst-006-a-suite-never-mutates-its-checkout)): a test writes into
+  its own temporary folder, and `suite` refuses a run that changed the checkout, naming each file.
 - Leave the worktree alone while the complete suite runs: tests that read the checkout (the
   generated layouts, the references, the public check) would see an edit made mid-run and fail or
   pass on files the run never started with.

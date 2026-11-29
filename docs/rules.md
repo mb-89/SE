@@ -2,7 +2,7 @@
 
 # Rules
 
-The 82 rules in force: the rule book's 70 and 12 guidance notes, the notes after the book.
+The 83 rules in force: the rule book's 71 and 12 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -37,6 +37,7 @@ The 82 rules in force: the rule book's 70 and 12 guidance notes, the notes after
 | `tst-003` | Measured performance, no blind waits |
 | `tst-004` | Every mechanical rule is a check |
 | `tst-005` | Counts are queries |
+| `tst-006` | A suite never mutates its checkout |
 | `doc-001` | Talk only about what you own |
 | `doc-002` | Write for your reader |
 | `doc-003` | No inside baseball for readers |

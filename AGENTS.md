@@ -74,6 +74,12 @@
     <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `warn` while
     the tests that still start processes are converted, and the landing that converts the last
     sets `error`.
+- Checkout: a suite never mutates its checkout
+  ([tst-006](src/skills/work-model/references/rules.md#tst-006-a-suite-never-mutates-its-checkout));
+  a test writes into its own temporary folder, and `work_tickets.py suite` refuses a run that
+  changed the checkout, naming each file. The setup's writes (`tests/conftest.py`: the layout,
+  kern, obs, the `se` binary) hold the checkout's lock, `scripts/checkout_lock.py`, which `suite`
+  and `integrate` hold for their whole run.
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
