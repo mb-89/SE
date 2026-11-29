@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"kern/cli"
-	"kern/index"
+	"kern/v4/cli"
+	"kern/v4/index"
 )
 
 // Name is the component's name, which the wiring's instance names; kern's MCP door serves its

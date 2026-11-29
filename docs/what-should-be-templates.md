@@ -57,7 +57,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 - **Searched, no document shape: configuration and machine state.** They write TOML, JSON or
   lines that a program reads and no template should shape, since their format is the reading
   program's (settings files, locks, caches, logs, verdicts): `adapter_sync.py`, `ci_trust.py`,
-  `claude_settings.py`, `copilot.py` (`.github` settings, the `[components.se]` pin),
+  `claude_settings.py`, `copilot.py` (`.github` settings),
   `host_size.py`, `se_switches.py`, `se_usage.py`, `verdicts.py`, `se_relay.py` (relay
   snapshots), `se_runtimes.py` (`RUNME.conf`), `se_modules.py` (`se.lock`), `gh_rest.py`
   (gh's own output shape), `rewrite_history.py` (a commit map).

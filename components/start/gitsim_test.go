@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // sim is a git door backend over repositories held in memory, their files written to disk at each

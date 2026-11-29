@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"kern/cli"
+	"kern/v4/cli"
 	reviewdue "se/components/review-due"
 )
 
