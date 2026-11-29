@@ -18,13 +18,6 @@ func FillDocument(t *Template, values Object, raw string, title *string, existin
 	return f.document, f.found, f.corrections, err
 }
 
-// FillBodyDocument is FillDocument of a whole document the agent wrote, in place of its fields:
-// corrected (CorrectBody), its fields are its parse's, and it is filled as an existing text.
-func FillBodyDocument(t *Template, body, raw string, title *string) (string, []Finding, []Correction, error) {
-	f, err := fill(t, nil, raw, title, "", &body)
-	return f.document, f.found, f.corrections, err
-}
-
 // fill is templates.py `fill`: body, where given, takes the place of values.
 func fill(t *Template, values Object, raw string, title *string, existing string, body *string) (filling, error) {
 	if t.IsAdapter() {

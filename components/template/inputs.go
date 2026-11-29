@@ -20,22 +20,11 @@ var inputsPattern = regexp.MustCompile(`(?m)^(?:<!-- se:inputs |se_inputs_)([\w-
 // default, without the runtime ones (rule, path, source root, example, code).
 func inputData(t *Template) Object {
 	o := Object{}
-	set := func(key string, value any, skip bool) {
-		if !skip {
-			o = append(o, Pair{key, value})
-		}
-	}
-	strs := func(list []string) []any {
-		out := make([]any, len(list))
-		for i, s := range list {
-			out[i] = s
-		}
-		return out
-	}
+	set := o.setter()
 	set("name", t.Name, false)
 	set("reader", t.Reader, false)
 	set("says", t.Says, false)
-	set("actions", strs(t.Actions), false)
+	set("actions", anyList(t.Actions), false)
 	fields := make([]any, len(t.Fields))
 	for i, f := range t.Fields {
 		fields[i] = fieldData(f)
@@ -50,7 +39,7 @@ func inputData(t *Template) Object {
 	set("marker", t.Marker, t.Marker == "")
 	set("title_pattern", t.TitlePattern, t.TitlePattern == "")
 	set("keep_unknown", t.KeepUnknown, t.KeepUnknown)
-	set("actors", strs(t.Actors), len(t.Actors) == 0)
+	set("actors", anyList(t.Actors), len(t.Actors) == 0)
 	set("scope", t.Scope, len(t.Scope) == 0)
 	terms := make([]any, len(t.Terms))
 	for i, term := range t.Terms {
@@ -58,36 +47,43 @@ func inputData(t *Template) Object {
 	}
 	set("terms", terms, len(t.Terms) == 0)
 	set("marker_pattern", t.MarkerPattern, t.MarkerPattern == "")
-	set("labels", strs(t.Labels), len(t.Labels) == 0)
+	set("labels", anyList(t.Labels), len(t.Labels) == 0)
 	set("base", t.Base, t.Base == "")
 	set("fallback", t.Fallback, !t.Fallback)
 	set("checker", t.Checker, t.Checker == "")
 	set("adapter", t.Adapter, len(t.Adapter) == 0)
-	set("paths", strs(t.Paths), len(t.Paths) == 0)
+	set("paths", anyList(t.Paths), len(t.Paths) == 0)
 	set("repository", t.Repository, t.Repository == "se")
 	set("version", t.Version, t.Version == "")
 	set("kind", t.Kind, t.Kind == "document")
-	set("tags", strs(t.Tags), len(t.Tags) == 0)
+	set("tags", anyList(t.Tags), len(t.Tags) == 0)
 	set("digest", t.Digest, t.Digest == "")
 	set("message", t.Message, t.Message == "")
 	set("manifest", t.Manifest, !t.Manifest)
 	return o
 }
 
+// setter is a function that appends a key and its value to o, unless skip.
+func (o *Object) setter() func(key string, value any, skip bool) {
+	return func(key string, value any, skip bool) {
+		if !skip {
+			*o = append(*o, Pair{key, value})
+		}
+	}
+}
+
+// anyList is a list of strings as a JSON list.
+func anyList(items []string) []any {
+	out := make([]any, len(items))
+	for i, s := range items {
+		out[i] = s
+	}
+	return out
+}
+
 func fieldData(f *Field) Object {
 	o := Object{}
-	set := func(key string, value any, skip bool) {
-		if !skip {
-			o = append(o, Pair{key, value})
-		}
-	}
-	list := func(items []string) []any {
-		out := make([]any, len(items))
-		for i, s := range items {
-			out[i] = s
-		}
-		return out
-	}
+	set := o.setter()
 	set("name", f.Name, false)
 	set("kind", f.Kind, false)
 	set("heading", f.Heading, f.Heading == "")
@@ -98,7 +94,7 @@ func fieldData(f *Field) Object {
 	set("verbatim", f.Verbatim, !f.Verbatim)
 	set("source", f.Source, f.Source == "")
 	set("label", f.Label, f.Label == "")
-	set("choices", list(f.Choices), len(f.Choices) == 0)
+	set("choices", anyList(f.Choices), len(f.Choices) == 0)
 	set("numbered", f.Numbered, !f.Numbered)
 	set("continue_numbers", f.ContinueNumbers, !f.ContinueNumbers)
 	set("markers", f.Markers, !f.Markers)
@@ -115,7 +111,7 @@ func fieldData(f *Field) Object {
 	set("node", f.Node, f.Node == "")
 	set("pin", f.Pin, f.Pin == "")
 	set("since", f.Since, f.Since == "")
-	set("carried", list(f.Carried), len(f.Carried) == 0)
+	set("carried", anyList(f.Carried), len(f.Carried) == 0)
 	set("fence", f.Fence, f.Fence == "")
 	set("row", f.Row, f.Row == "")
 	cases := make([]any, len(f.Cases))

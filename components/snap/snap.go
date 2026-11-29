@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kern/v4/components/github"
+	"se/components/ghread"
 )
 
 // Issue is an issue as SE's components read it.
@@ -32,14 +33,7 @@ type Issue struct {
 }
 
 // Has says whether the issue carries the label, as written.
-func (i Issue) Has(label string) bool {
-	for _, l := range i.Labels {
-		if l == label {
-			return true
-		}
-	}
-	return false
-}
+func (i Issue) Has(label string) bool { return ghread.HasLabel(i.Labels, label) }
 
 // Pull is a pull request as SE's components read it.
 type Pull struct {
@@ -114,17 +108,8 @@ func Conclusion(s github.Snapshot, name string) string {
 	return ""
 }
 
-// When reads a time as GitHub writes it; ok is false for none.
-func When(s string) (time.Time, bool) {
-	if s == "" {
-		return time.Time{}, false
-	}
-	t, err := time.Parse(time.RFC3339Nano, s)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return t, true
-}
+// When reads a time as GitHub writes it; ok is false for none (ghread's When).
+func When(s string) (time.Time, bool) { return ghread.When(s) }
 
 func number(d map[string]any, s github.Snapshot) int {
 	if n, ok := d["number"].(float64); ok {

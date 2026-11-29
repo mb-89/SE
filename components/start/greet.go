@@ -1,9 +1,7 @@
 package start
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -54,17 +52,7 @@ func loader(ctx context.Context, dir string, argv []string, stdin io.Reader) (st
 		env = append(env, "UV_SYSTEM_CERTS=1")
 	}
 	cmd.Env = env
-	var out, errs bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errs
-	err := cmd.Run()
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return out.String(), errs.String(), exit.ExitCode(), nil
-	}
-	if err != nil {
-		return out.String(), errs.String(), -1, err
-	}
-	return out.String(), errs.String(), 0, nil
+	return outcome(cmd)
 }
 
 // resolved is path absolute, its links followed, as Python's Path.resolve answers it.

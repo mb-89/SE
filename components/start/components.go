@@ -24,6 +24,12 @@ type Run func(ctx context.Context, dir string, argv []string) (stdout, stderr st
 func Program(ctx context.Context, dir string, argv []string) (string, string, int, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = dir
+	return outcome(cmd)
+}
+
+// outcome runs cmd and answers its standard output, its standard error and its exit code; err is
+// set only where it could not run at all.
+func outcome(cmd *exec.Cmd) (string, string, int, error) {
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err := cmd.Run()

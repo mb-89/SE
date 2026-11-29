@@ -2,6 +2,7 @@ package template
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -56,6 +57,16 @@ func CatalogAt(root, repository, se string) (Catalog, error) {
 	return Load(layers...)
 }
 
+// addTemplateFile reads the template file name of folder into files, its newlines normalized.
+func addTemplateFile(files map[string]string, folder, name string) error {
+	data, err := os.ReadFile(filepath.Join(folder, name))
+	if err != nil {
+		return err
+	}
+	files[name] = normalizeNewlines(string(data))
+	return nil
+}
+
 func templateFile(name string) bool {
 	return strings.HasSuffix(name, templateSuffix) || name == TermsFile
 }
@@ -97,11 +108,9 @@ func folderFiles(folder string) (map[string]string, error) {
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(folder, name))
-		if err != nil {
+		if err := addTemplateFile(files, folder, name); err != nil {
 			return nil, err
 		}
-		files[name] = normalizeNewlines(string(data))
 	}
 	for _, entry := range entries { // each template manifest's notes, as <folder>/<note>
 		sub := filepath.Join(folder, entry.Name())
@@ -255,16 +264,36 @@ var localConfig = func() string {
 	return filepath.Join(home, ".se", "local.toml")
 }
 
-func readTOML(path string) (map[string]any, error) {
+// TOMLError is a TOML file that does not parse: its path and why.
+type TOMLError struct {
+	Path string
+	Err  error
+}
+
+func (e *TOMLError) Error() string { return fmt.Sprintf("%s: %v", e.Path, e.Err) }
+
+// ReadTOML is a TOML file as a map: the read's error, or a *TOMLError where it does not parse;
+// SE's one reader of a TOML file as a map, which the start asks too.
+func ReadTOML(path string) (map[string]any, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	found := map[string]any{}
 	if err := toml.Unmarshal(data, &found); err != nil {
-		return nil, moduleFail("%s: %v", path, err)
+		return nil, &TOMLError{path, err}
 	}
 	return found, nil
+}
+
+// readTOML is ReadTOML with a file that does not parse refused as a module's.
+func readTOML(path string) (map[string]any, error) {
+	found, err := ReadTOML(path)
+	var parse *TOMLError
+	if errors.As(err, &parse) {
+		return nil, moduleFail("%s", parse)
+	}
+	return found, err
 }
 
 func isFile(path string) bool {
@@ -743,12 +772,9 @@ func componentFolder(root, name string) string {
 	return filepath.Join(root, ".se", "modules", name)
 }
 
-// LocalPaths is the machine's `[paths]` of ~/.se/local.toml, each checkout by its component's
-// name, resolved as se_modules.py `load_local` resolves them.
-func LocalPaths() (map[string]string, error) { return localPaths() }
-
-// LocalPathsAt is LocalPaths of the machine-local configuration at config, as se_modules.py
-// `load_local(config)` reads it; none where config is no file.
+// LocalPathsAt is the machine's `[paths]` of the machine-local configuration at config, each
+// checkout by its component's name, as se_modules.py `load_local(config)` reads it; none where
+// config is no file.
 func LocalPathsAt(config string) (map[string]string, error) { return localPathsAt(config) }
 
 // LocalConfig is where the machine-local configuration lies, ~/.se/local.toml.

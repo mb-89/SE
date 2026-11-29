@@ -342,24 +342,7 @@ func componentLines(r Report, se string) []string {
 	return out
 }
 
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case json.Number:
-		f, _ := x.Float64()
-		return f != 0
-	case []any:
-		return len(x) > 0
-	case map[string]any:
-		return len(x) > 0
-	}
-	return true
-}
+func truthy(v any) bool { return template.Truthy(v) }
 
 func plural(count any, word string) string {
 	text := pyStr(count)
@@ -647,14 +630,8 @@ func pyString(text string) string {
 		switch {
 		case r == '"':
 			b.WriteString(`\"`)
-		case r == '\\':
-			b.WriteString(`\\`)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
+		case template.ShortEscape(r) != "":
+			b.WriteString(template.ShortEscape(r))
 		case r == '\b':
 			b.WriteString(`\b`)
 		case r == '\f':

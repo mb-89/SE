@@ -18,6 +18,7 @@ import (
 
 	"kern/v4/components/github"
 	"kern/v4/index"
+	"se/components/ghread"
 	"se/components/snap"
 )
 
@@ -213,7 +214,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		return false
 	}
 
-	for _, n := range sortedKeys(open) {
+	for _, n := range ghread.Numbers(open) {
 		i := open[n]
 		if !i.Has(InProgress) || !here(i) {
 			continue
@@ -253,7 +254,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		if m := workIssue.FindStringSubmatch(p.Body); m != nil {
 			number, _ = strconv.Atoi(m[1])
 		} else {
-			for _, n := range sortedKeys(open) {
+			for _, n := range ghread.Numbers(open) {
 				if open[n].Title == p.Head {
 					number = n
 					break
@@ -284,7 +285,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 	for _, p := range pulls {
 		inUse[p.Head] = true
 	}
-	for _, n := range sortedKeys(closed) {
+	for _, n := range ghread.Numbers(closed) {
 		i := closed[n]
 		branch := i.Title
 		if _, ok := in.Branches[branch]; ok && !inUse[branch] && here(i) {
@@ -303,7 +304,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		read[i.Number] = i
 	}
 	unread := map[int]bool{}
-	for _, n := range sortedKeys(blocked) {
+	for _, n := range ghread.Numbers(blocked) {
 		for _, b := range blocked[n] {
 			if _, ok := open[b]; ok {
 				continue
@@ -323,7 +324,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		}
 	}
 	cycles := map[int]bool{}
-	for _, start := range sortedKeys(blocked) {
+	for _, start := range ghread.Numbers(blocked) {
 		path, seen := []int{start}, map[int]bool{start: true}
 		for len(path) > 0 {
 			var following []int
@@ -362,7 +363,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		}
 	}
 
-	for _, n := range sortedKeys(open) {
+	for _, n := range ghread.Numbers(open) {
 		if !open[n].Has(Person) {
 			continue
 		}
@@ -377,7 +378,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 				}
 			}
 		}
-		held := sortedKeys(holds)
+		held := ghread.Numbers(holds)
 		what := fmt.Sprintf("waits for the person (%s)", Person)
 		if in.Ages {
 			what += OpenFor(open[n].CreatedAt, now)
@@ -418,7 +419,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 	}
 	return Findings{At: now, Issues: len(all), Pulls: len(in.Pulls), Branches: len(in.Branches),
 		Complete: complete, Since: since, Healthy: complete && stuck == 0, Findings: found,
-		Unread: sortedKeys(unread)}
+		Unread: ghread.Numbers(unread)}
 }
 
 // Blockers are the issues of the same repository a body's Blocked by names:
@@ -450,7 +451,7 @@ func Blockers(body string) []int {
 		n, _ := strconv.Atoi(string(r[i+1 : j]))
 		set[n] = true
 	}
-	return sortedKeys(set)
+	return ghread.Numbers(set)
 }
 
 func word(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
@@ -507,15 +508,6 @@ func contains(list []int, n int) bool {
 		}
 	}
 	return false
-}
-
-func sortedKeys[V any](m map[int]V) []int {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-	return keys
 }
 
 // readOf is whether in holds a complete read of the repository's open issues

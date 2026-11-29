@@ -240,6 +240,17 @@ type Layer struct {
 	Where      func(name string) string
 }
 
+// shownName is the name a finding gives the field: its heading, else its label, else its name.
+func (f *Field) shownName() string {
+	switch {
+	case f.Heading != "":
+		return f.Heading
+	case f.Label != "":
+		return f.Label
+	}
+	return f.Name
+}
+
 // Load reads the templates of the layers, first first: a name, and the term list, are the first
 // layer's that holds it (scripts/templates.py `_loaded`).
 func Load(layers ...Layer) (Catalog, error) {
@@ -951,20 +962,8 @@ func checkMessage(message, kind any, fields []*Field, parent *Template, where st
 	if kind != interfaceKind || parent != nil || len(fields) == 0 {
 		return fail("%s: message is an interface's own line: kind interface, with fields, extending no template", where)
 	}
-	named := placeholders(s)
-	names := make([]string, len(fields))
-	for i, f := range fields {
-		names[i] = f.Name
-	}
-	a, b := append([]string{}, named...), append([]string{}, names...)
-	sort.Strings(a)
-	sort.Strings(b)
-	if strings.Join(a, "\x00") != strings.Join(b, "\x00") || len(a) != len(b) {
-		n := "no field"
-		if len(named) > 0 {
-			n = joinStrings(named)
-		}
-		return fail("%s: message names %s; it names each field once: %s", where, n, joinStrings(names))
+	if once, n, names := namesEachField(placeholders(s), fields); !once {
+		return fail("%s: message names %s; it names each field once: %s", where, n, names)
 	}
 	for _, f := range fields {
 		if (f.Kind != "line" && f.Kind != "choice") || f.Source != "" || f.Label != "" || f.Node != "" {

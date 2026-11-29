@@ -244,6 +244,24 @@ func hex4(r []rune) (rune, bool) {
 	return rune(n), true
 }
 
+// separator reads what follows a member of an object or an array, from at: its end, where it is
+// closed, else the comma and the space after it, refused where the comma is a trailing one.
+func (d *jsonReader) separator(at int, end rune, what string) (int, bool, error) {
+	at = d.space(at)
+	if d.at(at) == end {
+		return at, true, nil
+	}
+	if d.at(at) != ',' {
+		return 0, false, d.fail("Expecting ',' delimiter", at)
+	}
+	comma := at
+	at = d.space(at + 1)
+	if d.at(at) == end {
+		return 0, false, d.fail("Illegal trailing comma before end of "+what, comma)
+	}
+	return at, false, nil
+}
+
 func (d *jsonReader) object(at int) (any, int, error) {
 	obj := Object{}
 	at = d.space(at)
@@ -266,17 +284,11 @@ func (d *jsonReader) object(at int) (any, int, error) {
 				return nil, 0, err
 			}
 			obj.Set(key.(string), v)
-			at = d.space(next)
-			if d.at(at) == '}' {
+			var done bool
+			if at, done, err = d.separator(next, '}', "object"); err != nil {
+				return nil, 0, err
+			} else if done {
 				break
-			}
-			if d.at(at) != ',' {
-				return nil, 0, d.fail("Expecting ',' delimiter", at)
-			}
-			comma := at
-			at = d.space(at + 1)
-			if d.at(at) == '}' {
-				return nil, 0, d.fail("Illegal trailing comma before end of object", comma)
 			}
 		}
 	}
@@ -293,17 +305,11 @@ func (d *jsonReader) array(at int) (any, int, error) {
 				return nil, 0, err
 			}
 			list = append(list, v)
-			at = d.space(next)
-			if d.at(at) == ']' {
+			var done bool
+			if at, done, err = d.separator(next, ']', "array"); err != nil {
+				return nil, 0, err
+			} else if done {
 				break
-			}
-			if d.at(at) != ',' {
-				return nil, 0, d.fail("Expecting ',' delimiter", at)
-			}
-			comma := at
-			at = d.space(at + 1)
-			if d.at(at) == ']' {
-				return nil, 0, d.fail("Illegal trailing comma before end of array", comma)
 			}
 		}
 	}

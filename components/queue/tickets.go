@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kern/v4/git"
+	"se/components/template"
 )
 
 // The ticket commands, ported from scripts/work_tickets.py (components/ports.toml `[ports.queue]`):
@@ -45,36 +46,6 @@ var DiscoveryDefault = filepath.Join(".se", "work", "probe")
 
 var beatPattern = regexp.MustCompile(`(?m)^<!-- se:beat ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z) -->[ \t]*(?:\r?\n|\z)`)
 
-// pyRepr quotes s as Python's repr does, the form the refusals name an id in.
-func pyRepr(s string) string {
-	quote := "'"
-	if strings.Contains(s, "'") && !strings.Contains(s, `"`) {
-		quote = `"`
-	}
-	var b strings.Builder
-	b.WriteString(quote)
-	for _, r := range s {
-		switch {
-		case r == '\\':
-			b.WriteString(`\\`)
-		case string(r) == quote:
-			b.WriteString(`\` + quote)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r < 0x20 || r == 0x7f:
-			fmt.Fprintf(&b, `\x%02x`, r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteString(quote)
-	return b.String()
-}
-
 func oneLine(s string) bool { return !strings.ContainsAny(s, "\r\n") }
 
 // lines splits content as Python's splitlines does for the queue's text: at \n, \r\n and \r.
@@ -95,11 +66,6 @@ func exists(path string) bool {
 func isFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
-}
-
-func isLink(path string) bool {
-	info, err := os.Lstat(path)
-	return err == nil && info.Mode()&os.ModeSymlink != 0
 }
 
 // writeNew writes data to path, refusing where the file exists.
@@ -294,7 +260,7 @@ func ReviewNote(root, name, disposition string, backlogRef *string) error {
 // acceptance (none: the placeholder, which keeps it from done).
 func Create(root, id, title string, acceptance []string) error {
 	if !ValidID(id) {
-		return refuse("Unsafe ticket ID: %s", pyRepr(id))
+		return refuse("Unsafe ticket ID: %s", template.ReprString(id))
 	}
 	title = strings.TrimSpace(title)
 	if title == "" || !oneLine(title) {
@@ -540,7 +506,7 @@ var transitions = map[string][]string{"todo": {"held", "done"}, "held": {"todo",
 // answers what the move printed before its own line.
 func Move(root, id, to, issueFile string, evidence []string, checked []int) (string, error) {
 	if !ValidID(id) {
-		return "", refuse("Unsafe ticket ID: %s", pyRepr(id))
+		return "", refuse("Unsafe ticket ID: %s", template.ReprString(id))
 	}
 	valid := false
 	for _, state := range States {
@@ -625,16 +591,22 @@ func Move(root, id, to, issueFile string, evidence []string, checked []int) (str
 // Closing is the close command's report: the queue's status with whether close removed the
 // worktree, its JSON keys sorted as `work_tickets.py close --json` printed them.
 type Closing struct {
-	CleanupEligible bool                `json:"cleanup_eligible"`
-	CleanupReasons  []string            `json:"cleanup_reasons"`
-	Complete        bool                `json:"complete"`
-	Counts          map[string]int      `json:"counts"`
-	Errors          []string            `json:"errors"`
-	Initialized     bool                `json:"initialized"`
-	NoteCounts      map[string]int      `json:"note_counts"`
-	Notes           []string            `json:"notes"`
-	Removed         bool                `json:"removed"`
-	Tickets         map[string][]string `json:"tickets"`
+	Report
+	Removed bool `json:"removed"`
+}
+
+// MarshalJSON writes the report's keys and `removed` in one sorted object.
+func (c Closing) MarshalJSON() ([]byte, error) {
+	data, err := json.Marshal(c.Report)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]json.RawMessage{}
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return nil, err
+	}
+	keys["removed"], _ = json.Marshal(c.Removed)
+	return json.Marshal(keys)
 }
 
 // Text is the report as a person reads it.
@@ -663,9 +635,7 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 		return Closing{}, refuse("--remove requires --integration-target")
 	}
 	r := Status(ctx, root, target)
-	c := Closing{CleanupEligible: r.CleanupEligible, CleanupReasons: r.CleanupReasons, Complete: r.Complete,
-		Counts: r.Counts, Errors: r.Errors, Initialized: r.Initialized, NoteCounts: r.NoteCounts,
-		Notes: r.Notes, Tickets: r.Tickets}
+	c := Closing{Report: r}
 	if c.CleanupEligible && remove {
 		if why := RemoveWorktree(ctx, root); why != "" {
 			c.CleanupEligible, c.CleanupReasons = false, []string{why}

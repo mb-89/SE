@@ -165,7 +165,7 @@ func Fill(t *Template, values Object, raw string, title *string, existing string
 	return made(t, f, title, err)
 }
 
-// FillBody is Fill of a whole document the agent wrote in place of its fields (FillBodyDocument).
+// FillBody is Fill of a whole document the agent wrote in place of its fields.
 func FillBody(t *Template, body, raw string, title *string) (Filled, error) {
 	f, err := fill(t, nil, raw, title, "", &body)
 	return made(t, f, title, err)

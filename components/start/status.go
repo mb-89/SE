@@ -12,8 +12,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/pelletier/go-toml/v2"
-
 	"kern/v4/git"
 	"kern/v4/home"
 	"se/components/template"
@@ -171,17 +169,7 @@ func parseVersion(v any) *Version {
 }
 
 // readTOML is a TOML file as a map; an error where it does not parse or read.
-func readTOML(path string) (map[string]any, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	found := map[string]any{}
-	if err := toml.Unmarshal(data, &found); err != nil {
-		return nil, fmt.Errorf("%s: %v", path, err)
-	}
-	return found, nil
-}
+func readTOML(path string) (map[string]any, error) { return template.ReadTOML(path) }
 
 // project is `[project]` of root's se.toml; none where it has none or does not read.
 func project(root string) map[string]any {
@@ -688,12 +676,7 @@ func ReadStatus(ctx context.Context, w World, se, root, localConfig, cachePath s
 	local := ReadLocal(ctx, se, root, localConfig, w.Env)
 	now := w.Now()
 	cache := ReadCache(cachePath)
-	var urls []string
-	for _, item := range append(append([]Item(nil), local.Items...), local.Required...) {
-		if item.URL != "" {
-			urls = append(urls, item.URL)
-		}
-	}
+	urls := urlsOf(local)
 	running := cache.running(now)
 	key := listingKey(root)
 	if !offline && !cache.fresh(urls, now, key) && !running {

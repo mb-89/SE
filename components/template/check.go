@@ -363,13 +363,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 		}
 		if why != "" && item.Required {
 			text := map[string]string{"missing": "is missing", "empty": "is empty", "placeholder": "holds a placeholder", "says": "repeats its own description"}[why]
-			name := item.Heading
-			if name == "" {
-				name = item.Label
-			}
-			if name == "" {
-				name = item.Name
-			}
+			name := item.shownName()
 			add("required", item.Name, fmt.Sprintf("%s %s: write %s: %s (or `%s` where the input does not say)", name, text, where, item.Says, NotInInput))
 			continue
 		}
@@ -379,13 +373,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 		filled.Set(item.Name, value)
 		text := plain(value)
 		if holdsSlot(text) {
-			name := item.Heading
-			if name == "" {
-				name = item.Label
-			}
-			if name == "" {
-				name = item.Name
-			}
+			name := item.shownName()
 			found = append(found, Finding{item.Name, slotRule, Refuse, fmt.Sprintf("section %s still holds the fill slot %s: write the section in its place", name, slot)})
 		}
 		if item.Node != "" { // its own template checks it, by its own rules, from its since on
@@ -457,13 +445,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 			_, isList := value.([]any)
 			for number, entry := range entryTexts(value) {
 				if problem := uncheckable(entry); problem != "" {
-					name := item.Heading
-					if name == "" {
-						name = item.Label
-					}
-					if name == "" {
-						name = item.Name
-					}
+					name := item.shownName()
 					if isList {
 						name += fmt.Sprintf(" item %d", number+1)
 					}
