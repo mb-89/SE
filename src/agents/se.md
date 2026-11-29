@@ -151,6 +151,9 @@ its tools.
     have an outcome, or at its blessing. An overhaul's report is its blessing; its findings are filed
     the same way and its last outcome closes it ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due));
     running work goes on.
+  - Start a due retro or overhaul at once, in any repository you serve, without asking the person.
+    They see only the finished deck with its findings. The person, 29 Nov: "Always run the retros
+    when they are due. Don't ask me. You run it, you present to me the findings."
   - Start one [retro agent](retro.md) session for it, titled `session-title retro <project> <its
     name> --number <issue>` and tagged `SE`; its prompt names only that agent, the issue, the main checkout and your
     session.
