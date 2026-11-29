@@ -580,7 +580,7 @@ def repos(tmp_path, isolated_git, fake_processes, monkeypatch):
     `se_binary`, so a released tree whose start cannot name its binary fails here. The door names
     the fake's `se` itself: the checkout's own `.se/.runtime/kern.path` names the session's binary,
     which no test may reach (rule book tst-006)."""
-    monkeypatch.setattr(se_start._load("go_door"), "binary", lambda root=None: "se")
+    monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: "se")
     fake_processes.on("se", trial_start)
     scripts = {f"scripts/{name}": (ROOT / "scripts" / name).read_text(encoding="utf-8")
                for name in ("se_start.py", "git_door.py", "process_door.py", "se_modules.py", "se_home.py",

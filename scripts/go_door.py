@@ -20,7 +20,10 @@ Tests answer it through the process door's fake (`tests/fake_processes.py`).
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -67,6 +70,35 @@ def binary(root: Path = ROOT) -> str:
     if installed.is_file():
         return str(installed)
     return shutil.which("se") or "se"
+
+
+def release_binary(root: Path = ROOT) -> str | None:
+    """The `se` binary of `root`'s own release, the version its `components/release.toml` declares:
+    `~/.se/bin/se-<version>`, where bootstrap.sh places a release's binary. Where it is not placed,
+    `root`'s own `scripts/bootstrap.sh --release-binary` places it there (fetched from its release,
+    else built with go) and links nothing, so a trial start of a release never runs an older
+    installed binary that lacks a verb it needs, and never switches the machine's `~/.se/bin/se`
+    before the switch is decided. None where `root` declares no release or its binary cannot be
+    placed."""
+    try:
+        version = tomllib.loads((root / "components" / "release.toml").read_text(encoding="utf-8"))["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return None
+    placed = Path.home() / ".se" / "bin" / f"se-{version}{'.exe' if os.name == 'nt' else ''}"
+    script = root / "scripts" / "bootstrap.sh"
+    if not placed.is_file() and script.is_file():
+        try:
+            process_door.run(["bash", str(script), "--release-binary"], cwd=root, capture_output=True,
+                             text=True, encoding="utf-8", timeout=300)
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return str(placed) if placed.is_file() else None
+
+
+def start_binary(root: Path = ROOT) -> str:
+    """The binary a start of `root` runs: its own release's (`release_binary`), else the session's or
+    the machine's (`binary`)."""
+    return release_binary(root) or binary(root)
 
 
 def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
