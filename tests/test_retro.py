@@ -670,6 +670,17 @@ def test_the_draft_ends_in_the_block_that_parses_back(checkout):
         "work-issue": False, "check": False, "outside-pr": False, "field-report": False}
 
 
+def test_an_expectation_found_mid_work_is_counted_as_a_planning_miss():
+    """Requirement 6 of the expectations work: a "Not delivered" item that opens with
+    `Expectation:` is a need found mid-work from another module, counted as a planning miss."""
+    entries = [(11, "Expectation: numbers of counter, to total the tally"), (12, "The live run"),
+               (13, "Expectation: issue-close of github")]
+    assert retro.expectation_miss_lines(entries) == [
+        "", "Expectations found mid-work, each a planning miss: 2 (#11, #13); its design named no "
+        "interface the work needed (work model \"Expectations between modules\")."]
+    assert retro.expectation_miss_lines(entries[1:2]) == []
+
+
 def run_line(start: str, wall: float, issue: int) -> dict:
     return {"command": "work_tickets.py integrate", "start": start, "wall_seconds": wall,
             "gh_calls": 3, "gh_refusals": 0, "gh_wait_seconds": 0.0, "exit_code": 0, "issue": issue}

@@ -43,8 +43,8 @@ project's commands and hot files by the project's `AGENTS.md`.
   each change comment as fields, so the worker and the integrator see the requirements it added
   before their next step.
 - Every message, upward or downward, follows
-  [Session messages](../work-model/references/sessions.md#session-messages): steer always, never queue, and
-  verify once.
+  [Session messages](../work-model/references/sessions.md#session-messages): the receiving chat's status
+  picks the mode, and verify once.
 - Look at workers only when the user asks ("status") or a pull request is delivered (`queue` lists
   the open ones with a complete field report): `list_sessions`, then the git state of their branch.
 - **In autopilot, put everything the user must read into the `task_complete` summary.** Text written

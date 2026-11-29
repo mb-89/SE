@@ -95,7 +95,8 @@ each named with its check.
   what it becomes. It warns at SCRIPTS_STANDING_LEVEL "warn" while the ports land, and the landing
   that moves the last sets "error".
 
-A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
+A check at the level "warn" (LEVELS) prints its findings as warnings and passes; one that finds
+nothing is refused, naming the step to "error" (`warn_left_behind`, rule book tst-007).
 
 An allow list's entry that no longer names such a file is refused, so the lists stay true.
 """
@@ -645,9 +646,10 @@ def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
 
 def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]:
     """What the check spot refuses in `root`: each second computation of a fact at "error", and
-    each fact whose owner function is gone; the findings of a fact at "warn" are printed."""
+    each fact whose owner function is gone; the findings of a fact at "warn" are printed, and a
+    fact at "warn" with none left is refused, naming the step to "error" (rule book tst-007)."""
     facts = KNOWN_FACTS if facts is None else facts
-    refused, owners = [], set()
+    refused, owners, warned = [], set(), set()
     by_call = {call: name for name, fact in facts.items() for call in fact.computes}
     for folder in SPOT_SCANNED:
         for path in sorted((root / folder).rglob("*.py")):
@@ -666,9 +668,13 @@ def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]
                            f"({call}); call its owner {fact.owner} instead (rule book gen-002)")
                 if fact.level == "warn":
                     print(f"hygiene: spot: warning: {finding}")
+                    warned.add(fact_name)
                 else:
                     refused.append(finding)
     for fact_name, fact in facts.items():
+        if fact.level == "warn" and fact_name not in warned:
+            refused.append(f"{fact_name}: no second computation left at level warn: set its level "
+                           "to \"error\" in KNOWN_FACTS (scripts/hygiene.py; rule book tst-007)")
         if fact.owner not in owners:
             refused.append(f"{fact_name}: its owner {fact.owner} is gone; name the function that "
                            "computes it now in KNOWN_FACTS (scripts/hygiene.py)")
@@ -921,6 +927,16 @@ def checks(root: Path) -> dict[str, list[str]]:
     return {name: check(root) for name, check in CHECKS.items()}
 
 
+def warn_left_behind(found: dict[str, list[str]], levels: dict[str, str] | None = None) -> dict[str, str]:
+    """Each check at the level "warn" that found nothing, with its refusal: a warning level is the
+    rule's day-one path while the cases are fixed, never a resting place (rule book tst-007), so
+    once none is left the step to "error" is due and named."""
+    levels = LEVELS if levels is None else levels
+    return {name: f"no finding left at level warn: set its level to \"error\" in LEVELS "
+                  "(scripts/hygiene.py; rule book tst-007)"
+            for name, level in levels.items() if level == "warn" and not found.get(name)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(
         prog="hygiene.py", description="SE's own checkout's hygiene: the checks of the repository, "
@@ -940,7 +956,12 @@ def main(argv: list[str] | None = None) -> int:
     for name, findings in found.items():
         for finding in findings:
             print(f"hygiene: {name}: {'warning: ' if LEVELS.get(name) == 'warn' else ''}{finding}")
-    failed = [name for name, findings in found.items() if findings and LEVELS.get(name, "error") == "error"]
+    # The levels are SE's own migrations, so only SE's own checkout can have left one behind.
+    behind = warn_left_behind(found) if root == ROOT.resolve() else {}
+    for name, refusal in behind.items():
+        print(f"hygiene: {name}: {refusal}")
+    failed = [name for name, findings in found.items()
+              if (findings and LEVELS.get(name, "error") == "error") or name in behind]
     if failed:
         refused = sum(len(found[name]) for name in failed)
         print(f"hygiene: refused by {', '.join(failed)} ({refused} finding(s)) in {root}")

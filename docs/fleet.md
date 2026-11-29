@@ -280,6 +280,9 @@ What it judges:
 - What it refuses: the stop, while the branch has no open pull request whose description carries a
   field report that passes `field-report --check` at the branch tip. The refusal names what is
   missing and the commands that deliver.
+- What counts as delivered too: with none open, a pull request of the branch that landed at the
+  branch tip, merged itself or closed by the merged landing pull request `land/<branch>` that
+  names it. One that landed behind the tip is refused, naming the commits after it.
 - `refusals` is how often in a row it refuses, built in 5; then it lets the turn end and says so,
   and counts afresh. A passing stop resets the count.
 - Under Copilot it never refuses unless `[copilot] refuse_stop` is true: it names what is
