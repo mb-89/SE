@@ -316,6 +316,20 @@ def test_the_suite_gives_the_release_guard_the_work_branch_s_stated_kinds(
     assert versions.ENVIRONMENT not in work_tickets.os.environ
 
 
+def test_every_suite_run_states_the_kinds_so_deliver_s_push_gives_them_to_the_guard(monkeypatch):
+    """deliver's and push's suite is run_suite itself, not the suite command: it states the kinds."""
+    stated = []
+    monkeypatch.setattr(work_tickets, "refuse_leftover_folders", lambda root: None)
+    monkeypatch.setattr(work_tickets, "stated_component_kinds", lambda root: stated.append(root))
+
+    def stop(root):
+        raise work_tickets.QueueError("stop")
+    monkeypatch.setattr(work_tickets, "suite_budget", stop)
+    with pytest.raises(work_tickets.QueueError, match="stop"):
+        work_tickets.run_suite(Path("checkout"))
+    assert stated == [Path("checkout")]
+
+
 def test_field_report_check_appends_the_guard_s_environment_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(work_tickets, "check_field_report", lambda *arguments: None)  # passes
     body = tmp_path / "body.md"

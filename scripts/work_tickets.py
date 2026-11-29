@@ -8474,8 +8474,11 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders)."""
+    holds a moved folder's ignored output (refuse_leftover_folders), and gives the release guard
+    the kinds a work branch's field report states (stated_component_kinds), so `deliver` and
+    `push` run it as `suite` does."""
     refuse_leftover_folders(root)
+    stated_component_kinds(root)
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     if budget.setup:
@@ -12580,8 +12583,8 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
     if args.compare and args.keep_test_reports is not None:
         raise QueueError("suite: --keep-test-reports keeps one budget run's reports; --compare "
                          "times several runs, so they cannot be given together")
-    stated_component_kinds(root)
     if args.compare:
+        stated_component_kinds(root)
         print(f"Verdict: {compare_suites(root, args.compare, args.runs)}")
         return 0
     record = args.record_file_seconds.resolve() if args.record_file_seconds else None
