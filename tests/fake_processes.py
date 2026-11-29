@@ -45,6 +45,8 @@ from typing import Any
 
 import pytest
 
+import go_answers
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 OWNER = "tests/fake_processes.py"
@@ -298,6 +300,18 @@ def se_hook(invocation: Invocation) -> Path | None:
     return None
 
 
+def is_se(invocation: Invocation) -> bool:
+    """A call of the `se` binary, or of `go run ./cmd/se` in SE's components (scripts/go_door.py)."""
+    words = invocation.words
+    return len(words) > 1 and Path(words[0]).name.split(".")[0].split("-")[0] == "se"
+
+
+def se_recorded(invocation: Invocation) -> Answer:
+    """`se <verb> <lead>` of a Go component, answered from its recording (tests/go_answers.py),
+    which the component's Go test holds to the component's answers."""
+    return Answer(*go_answers.answer(invocation.words[1:], invocation.stdin))
+
+
 def is_se_template(invocation: Invocation) -> bool:
     """A call of the Go template engine's command line, `se template <verb>` (scripts/template_door.py)."""
     words = invocation.words
@@ -383,6 +397,8 @@ class FakeProcesses:
             return se_template
         if se_review_verb(invocation):
             return se_review
+        if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
+            return se_recorded
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]

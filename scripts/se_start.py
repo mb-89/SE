@@ -412,7 +412,7 @@ def work_check(root: Path | None) -> dict | None:
     retro = _load("retro")
     failures = (work_tickets.QueueError, OSError, ValueError, subprocess.SubprocessError)
     work: dict[str, dict] = {}
-    now = datetime.now(timezone.utc)  # one reading for every part
+    now = _load("go_door").clock()  # one reading for every part (pinned in tests, tests/conftest.py)
     try:
         repo = work_tickets.resolve_repo(root, None)
         branch = work_tickets.integration_branch(root)
@@ -433,7 +433,7 @@ def work_check(root: Path | None) -> dict | None:
         if overhaul_on:
             work["overhaul"] = {"error": str(error)}
     try:
-        found = work_tickets.fleet_findings(
+        found = work_tickets.fleet_answer(
             work_tickets.Fleet(root, repo, branch), now,
             work_tickets.fleet_lease(root), work_tickets.repository_name(root))
         work["fleet"] = {"findings": [{"kind": f.kind, "issue": f.issue} for f in found

@@ -7,7 +7,7 @@ rule of their own (work issues "one-retro-trigger-logic", "review-stages-in-go")
 
 Each call runs `se <verb>` (`components/cmd/se/review.go`) through the process door, the
 request's JSON on its stdin and the answer's JSON on its stdout. The binary is the session's,
-found as scripts/template_door.py finds it. Where that binary is older than the verb, or there is
+found as scripts/go_door.py finds it. Where that binary is older than the verb, or there is
 none, the door runs the verb's own command from SE's `components/` with `go run`
 (`components/cmd/<verb>`, the standard library only, so it builds in a moment).
 
@@ -22,7 +22,7 @@ import json
 from pathlib import Path
 
 import process_door
-import template_door
+import go_door
 
 ROOT = Path(__file__).resolve().parents[1]
 TRIGGER, FILING = "review-due", "review-filing"
@@ -41,7 +41,7 @@ def ask(request: dict, verb: str = TRIGGER) -> dict:
     ReviewDoorError with its reason where it refuses or fails."""
     data = json.dumps(request)
     try:
-        done = process_door.run([template_door.binary(), verb], input=data,
+        done = process_door.run([go_door.binary(), verb], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         older = done.returncode == 2 and NO_VERB.format(verb=verb) in (done.stderr or "")
     except FileNotFoundError:
