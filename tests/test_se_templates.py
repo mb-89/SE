@@ -13,6 +13,7 @@ import pytest
 
 import templates
 import se_templates
+import git_door
 import version_control
 import work_tickets
 from test_work_ticket_issues import IDENTITY, FakeGh, templates_home, worktree  # noqa: F401 (fixtures)
@@ -276,6 +277,7 @@ def test_file_reads_the_version_the_body_as_given_records(recorded, filed_code, 
 # The gate (se_templates.py gate): SE's PreToolUse hook's judge of a write through the GitHub tools.
 
 import datetime  # noqa: E402
+import os  # noqa: E402
 import io  # noqa: E402
 import shlex  # noqa: E402
 import subprocess  # noqa: E402
@@ -630,7 +632,11 @@ FAKE_KERN = '#!/bin/sh\necho "$* <<$(cat)" >> "$HOME/calls"\necho \'{"kern": "an
 
 
 def hooked(tmp_path: Path, text: str, **variables: str) -> subprocess.CompletedProcess:
-    """The plugin's own hook line, with python3 the one Python (no uv) and kern a fake."""
+    """The plugin's own hook line, with python3 the one Python (no uv), kern a fake and git the test's
+    shared fake (`shared_fake_git`'s SE_GIT_DOOR): the gate reads its templates at origin's integration
+    branch where git shows one, so a child on real git judged this tree by whatever the checkout's
+    origin held at the time, and passed a call unjudged where that held a template this tree's code
+    cannot read."""
     home = tmp_path / "hook-home"
     tools = home / "bin"
     tools.mkdir(parents=True, exist_ok=True)
@@ -639,6 +645,9 @@ def hooked(tmp_path: Path, text: str, **variables: str) -> subprocess.CompletedP
                       encoding="utf-8", newline="\n")
     python.chmod(0o755)
     env = {"HOME": sh(home), "PATH": f"{sh(tools)}:/usr/bin:/bin", **variables}
+    door = os.environ.get(git_door.VARIABLE, "")
+    assert door.startswith("fake:"), "the hook tests take shared_fake_git, so the hook's children share its fake"
+    env[git_door.VARIABLE] = door
     return subprocess.run([BASH, "-c", f'bash "{sh(HOOK)}" PreToolUse || true'], env=env,
                           input=text, capture_output=True, text=True, timeout=60)
 

@@ -271,3 +271,15 @@ def test_the_suite_gate_prints_the_guards_total() -> None:
               "file, each to convert: tests/test_a.py 1\n9 passed in 1.00s\n")
     assert work_tickets.spawns_line(output).startswith("spawns: 3 processes started by 2 of 9 tests")
     assert work_tickets.spawns_line("9 passed in 1.00s\n") == ""
+
+
+def test_a_child_whose_environment_the_test_built_keeps_the_tests_git_door(monkeypatch):
+    """A test that builds a child's environment from scratch still hands it the test's git door, so
+    the child cannot run real git past the suite's guard; one that names the door keeps its own."""
+    seen = []
+    start = spawn_guard.keeping(lambda self, *arguments, **options: seen.append(options.get("env")), "SE_GIT_DOOR")
+    monkeypatch.setenv("SE_GIT_DOOR", "fake:/state")
+    start(None, ["child"], env={"HOME": "/home"})
+    start(None, ["child"], env={"SE_GIT_DOOR": "refused"})
+    start(None, ["child"])
+    assert seen == [{"HOME": "/home", "SE_GIT_DOOR": "fake:/state"}, {"SE_GIT_DOOR": "refused"}, None]

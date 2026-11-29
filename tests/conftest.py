@@ -259,7 +259,9 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem):
             shell_door.use(shell_backend(item)), \
             network_guard.running(item.nodeid), pytest.MonkeyPatch.context() as patch:
         patch.setenv(git_door.VARIABLE, door_variable(item))
+        patch.setattr(subprocess.Popen, "__init__", spawn_guard.keeping(subprocess.Popen.__init__, git_door.VARIABLE))
         yield
+
 
 
 # The fake behind a state file (`shared_fake_git`) is for a test whose child processes run git, or
