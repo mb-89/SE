@@ -219,6 +219,8 @@ is due, unless its min gap holds it.
   scripts ask it through `scripts/review_door.py` (`se review-due`), the greeting through the
   retro-due component ([components/README.md](../components/README.md)). `retro.py due` prints
   both countdowns; it reads back to the older kind's start, all with no retro yet (`recent_reads`).
+- **One filing stage.** The filing stage in Go owns a run's state, its markers and the filing
+  check's verdict (`se review-filing`); SE's scripts read and write GitHub around it.
 
 ## Overhaul due
 

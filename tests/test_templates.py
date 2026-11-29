@@ -24,6 +24,7 @@ import templates
 import template_cases
 import outside_text
 import overhaul
+import fake_review_filing
 import retro
 import review
 import test_deck
@@ -2043,8 +2044,8 @@ def retro_steps(catalog, monkeypatch) -> list[Case]:
 
 
 def retro_outcome(catalog, monkeypatch) -> list[Case]:
-    return [Case("comment.create", FREE, retro.outcome_comment(1, "declined", "not needed")),
-            Case("comment.create", FREE, retro.report_state_comment("done", 1)),
+    return [Case("comment.create", FREE, fake_review_filing.outcome_marker(1, "declined", "not needed")),
+            Case("comment.create", FREE, fake_review_filing.state_marker("done", 1)),
             Case("issue.edit", NO_BODY)]
 
 
@@ -2104,7 +2105,6 @@ def without_beats(plan):
 
 #: Each function in scripts/ that sends a body, and what the command it serves sends.
 CONTRACT = {
-    "retro:bless": ("retro.py bless", retro_steps),
     "work_tickets:work_issue_filing": ("file", work_issue),
     "work_tickets:stamp": ("stamp", stamped_issue),
     "work_tickets:filing_plan": ("file, backlog file and route", filing),
@@ -2134,6 +2134,7 @@ CONTRACT = {
                                                                        CLAIMED_AT),)),
         {"comment_issue": FREE})),
     "work_tickets:escalate": ("escalate", comment("Which of the two templates wins here?\n")),
+    "work_tickets:mark_failure": ("mark", comment("Marked red-main: check failed on main, run 1\n")),
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),
     "work_tickets:label_step": ("start and integrate", no_body()),
@@ -2160,7 +2161,8 @@ CONTRACT = {
     "review:file_steps": ("review.py file", review_steps),
     "review:run_file": ("review.py file", review_run),
     "retro:file_steps": ("retro.py file and overhaul.py file", retro_steps),
-    "retro:record_outcome": ("retro.py outcome and work_tickets.py file --finding", retro_outcome),
+    "retro:stage_steps": ("retro.py file, bless and outcome, and work_tickets.py file --finding: the "
+                          "filing stage's writes", lambda c, m: retro_steps(c, m) + retro_outcome(c, m)),
 }
 
 

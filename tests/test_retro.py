@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import fake_review_filing
 import retro
 import issue_kinds
 import retro_deck
@@ -1422,7 +1423,7 @@ def blessing(checkout, monkeypatch):
                 self.calls.append((name, arguments))
                 if name == "comment_issue":
                     self.given.append({"body": arguments["body"]})
-                    if retro.BLESSED_DRAFT.search(arguments["body"]):
+                    if fake_review_filing.BLESSED.search(arguments["body"]):
                         work_tickets.filing_check(root, REPO, "file", self,
                                                  datetime(2026, 11, 26, 9, 1, tzinfo=timezone.utc))
                         self.gate_open_at_bless = not self.closed
@@ -1593,7 +1594,7 @@ def test_record_outcome_closes_only_after_last_finding(monkeypatch, capsys):
         missing = []
 
         def __init__(self):
-            self.given = [{"body": retro.report_state_comment("report", 2)}]
+            self.given = [{"body": fake_review_filing.state_marker("report", 2)}]
             self.closed = False
 
         def comments(self, number):
@@ -1666,7 +1667,7 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
     url = f"https://github.com/owner/repo/blob/{sha}/docs/retro-30.md"
     assert f"committed retro doc [docs/retro-30.md]({url}), at {sha[:12]}." in comment
     assert comment.endswith(retro.DOC_MARKER.format(sha=sha, path="docs/retro-30.md") + "\n")
-    assert calls[1][1]["body"] == retro.report_state_comment("report", 2) + "\n" + (
+    assert calls[1][1]["body"] == fake_review_filing.state_marker("report", 2) + "\n" + (
         "The report is in; record an outcome for each of its 2 findings.")
     assert "#### Sizes" not in comment and retro.BLOCK_MARKER not in comment  # in the doc
     assert retro.JUDGE_BEGIN not in comment and "## Judgment" not in comment
@@ -1715,14 +1716,14 @@ def test_the_finding_reference_is_the_finding_ref_message_that_collect_finds():
 
 
 def test_filing_state_is_done_only_after_every_outcome_is_recorded():
-    comments = [{"body": retro.report_state_comment("report", 2)}]
+    comments = [{"body": fake_review_filing.state_marker("report", 2)}]
     assert retro.filing_state(comments).phase == "report"
-    comments.append({"body": retro.outcome_comment(1, "declined", "not needed")})
+    comments.append({"body": fake_review_filing.outcome_marker(1, "declined", "not needed")})
     assert retro.filing_state(comments).phase == "report"
-    comments.append({"body": retro.outcome_comment(2, "merged", "1")})
+    comments.append({"body": fake_review_filing.outcome_marker(2, "merged", "1")})
     assert retro.filing_state(comments).phase == "done"
     with pytest.raises(work_tickets.QueueError, match="marked done with 0 of 2"):
-        retro.filing_state([{"body": retro.report_state_comment("done", 2)}])
+        retro.filing_state([{"body": fake_review_filing.state_marker("done", 2)}])
 
 
 def test_finding_argument_is_a_positive_run_and_finding_pair():
@@ -1970,11 +1971,11 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given["comments-5.json"] = [
         {"body": tracker.calls[0][1]["body"]},
         {"body": tracker.calls[1][1]["body"]},
-        {"body": retro.outcome_comment(1, "issue", "11")},
-        {"body": retro.outcome_comment(2, "declined", "duplicate")},
-        {"body": retro.outcome_comment(3, "merged", "2")},
-        {"body": retro.outcome_comment(4, "issue", "16")},
-        {"body": retro.report_state_comment("done", 4)},
+        {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
+        {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
+        {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
+        {"body": fake_review_filing.outcome_marker(4, "issue", "16")},
+        {"body": fake_review_filing.state_marker("done", 4)},
     ]
     found = collected(checkout, given)
     assert found.previous["sizes"] == {"closed": 7}
@@ -2005,11 +2006,11 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given["comments-5.json"] = [
         {"body": tracker.calls[0][1]["body"]},
         {"body": tracker.calls[1][1]["body"]},
-        {"body": retro.outcome_comment(1, "issue", "11")},
-        {"body": retro.outcome_comment(2, "declined", "duplicate")},
-        {"body": retro.outcome_comment(3, "merged", "2")},
-        {"body": retro.outcome_comment(4, "issue", "16")},
-        {"body": retro.report_state_comment("done", 4)},
+        {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
+        {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
+        {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
+        {"body": fake_review_filing.outcome_marker(4, "issue", "16")},
+        {"body": fake_review_filing.state_marker("done", 4)},
     ]
 
     given["comments-5.json"] = [{"body": retro.DOC_MARKER.format(sha="f" * 40,

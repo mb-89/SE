@@ -129,7 +129,6 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, unquote
 import se_script
 
 
@@ -177,12 +176,7 @@ def finding_pattern(kind: str) -> re.Pattern:
 
 FINDING_REFERENCE = finding_pattern("retro")
 FINDING_REF_ARGUMENT = re.compile(r"([1-9]\d*):([1-9]\d*)\Z")
-RETRO_STATE = re.compile(r"<!-- se:retro-state (report|done|blessed) findings=(\d+) -->")
-BLESSED_DRAFT = re.compile(r"<!-- se:retro-blessed sha256=([a-f0-9]{64}) -->")
 BLESS_SECONDS = 60
-RETRO_OUTCOME = re.compile(
-    r"<!-- se:retro-outcome finding=(\d+) kind=(issue|declined|merged) "
-    r"value=([A-Za-z0-9._~%-]+) -->")
 FINDING_TEMPLATE = "finding-ref"
 FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "check", "source", "others")
 #: The one `source` a finding may name: the top-level SE session's input, marked in the deck.
@@ -388,54 +382,39 @@ def issue_of(item: dict) -> Issue:
         created_at=str(first(item, "created_at", "createdAt") or ""))
 
 
+def filing(ask: str, **request: object) -> object:
+    """The review's filing stage in Go (components/review-due filing.go), asked through
+    scripts/review_door.py: the decision `ask` names over `request`; its refusal as QueueError."""
+    review_door = sibling("review_door")
+    try:
+        return review_door.filing(ask, **request)
+    except review_door.ReviewDoorError as error:
+        raise QueueError(str(error).removeprefix("se review-filing: ")) from error
+
+
+def bodies(comments: list[dict]) -> list[str]:
+    return [str(item.get("body") or "") for item in comments]
+
+
 def filing_state(comments: list[dict]) -> RetroState:
-    """The report/finding state recorded on a retro issue, from its machine-marked comments."""
-    states = [match for item in comments
-              if (match := RETRO_STATE.search(str(item.get("body") or "")))]
-    outcomes: dict[int, tuple[str, str]] = {}
-    for item in comments:
-        body = str(item.get("body") or "")
-        for match in RETRO_OUTCOME.finditer(body):
-            finding, kind, value = int(match[1]), match[2], unquote(match[3])
-            previous = outcomes.get(finding)
-            if previous is not None and previous != (kind, value):
-                raise QueueError(f"Retro finding {finding} has conflicting recorded outcomes")
-            outcomes[finding] = (kind, value)
-    if not states:
-        if outcomes:
-            raise QueueError("Retro finding outcomes exist without a recorded report state")
-        return RetroState("running", None, {}, None)
-    phase, total = states[-1][1], int(states[-1][2])
-    if total < 0:
-        raise QueueError("The retro report state has a negative finding count")
-    invalid = sorted(finding for finding in outcomes if finding < 1 or finding > total)
-    if invalid:
-        raise QueueError(f"Retro finding outcome(s) {', '.join(map(str, invalid))} are outside "
-                         f"the report's 1..{total} findings")
-    if phase == "done" and len(outcomes) != total:
-        raise QueueError(f"The retro is marked done with {len(outcomes)} of {total} finding "
-                         "outcomes")
-    return RetroState("blessed" if phase == "blessed" else
-                      "done" if phase == "done" or len(outcomes) == total else "report",
-                      total, outcomes, phase)
+    """The report/finding state a run's machine-marked comments record, as the filing stage reads
+    them."""
+    state = filing("state", comments=bodies(comments))
+    return RetroState(state["phase"], state["findings"],
+                      {int(k): (v["kind"], v["value"]) for k, v in state["outcomes"].items()},
+                      state["marker_phase"] or None)
 
 
-def report_state_comment(phase: str, findings: int) -> str:
-    """The machine-readable state comment on a retro issue."""
-    return f"<!-- se:retro-state {phase} findings={findings} -->"
-
-
-def outcome_comment(finding: int, kind: str, value: str) -> str:
-    """The machine-readable record and readable text for one finding's outcome."""
-    encoded = quote(value, safe="")
-    if kind == "issue":
-        detail = f"Finding {finding}: filed as #{value}."
-    elif kind == "declined":
-        detail = f"Finding {finding}: declined — {value}."
-    else:
-        detail = f"Finding {finding}: merged into finding {value}."
-    return (f"<!-- se:retro-outcome finding={finding} kind={kind} value={encoded} -->\n"
-            f"{detail}")
+def stage_steps(tracker: str, number: int, steps: list[dict]) -> tuple[Step, ...]:
+    """The filing stage's writes on run `number` as GitHub steps: each comment, and the close."""
+    issues = work_tickets.owner_repo(tracker)
+    return tuple(
+        Step("close_issue", "issue_write", {
+            **issues, "method": "update", "issue_number": number, "state": "closed",
+            "state_reason": "completed"}) if step.get("close") else
+        Step("comment_issue", "add_issue_comment", {
+            **issues, "issue_number": number, "body": step["comment"]})
+        for step in steps)
 
 
 def pull_of(item: dict) -> Pull:
@@ -2726,12 +2705,9 @@ def posted_block(texts: list[str], number: int, show) -> dict | None:
 
 def file_steps(tracker: str, number: int, comments: list[str], findings: int,
                what: str = "retro") -> Plan:
-    """The writes for the report of run `number` of kind `what` (RUN_KINDS): its parts, then its
-    state, which opens `file --finding` for its findings. The kind's filing rule is issue_kinds
-    KINDS' `report_blesses`: a retro's report is in report state until
-    its blessing (`bless`) or its last outcome; an overhaul's report is its blessing, so it holds
-    no filing from then on, and it stays open for its findings until the last outcome closes it
-    (`record_outcome`); a report with no finding is done at once and closes the run."""
+    """The writes for the report of run `number` of kind `what` (RUN_KINDS): its parts, then what
+    the filing stage writes after them (filing.go ReportSteps) by the kind's rule, issue_kinds
+    KINDS' `report_blesses`."""
     if what not in RUN_KINDS:
         raise ValueError(f"{what!r} is no run kind ({', '.join(RUN_KINDS)})")
     blesses = sibling("issue_kinds").KINDS[what].report_blesses
@@ -2740,28 +2716,8 @@ def file_steps(tracker: str, number: int, comments: list[str], findings: int,
         **issues, "issue_number": number, "body": comment},
         note=f"Part {index} of {len(comments)}: post the parts in order" if len(comments) > 1
         else "") for index, comment in enumerate(comments, 1))
-    close = Step("close_issue", "issue_write", {
-        **issues, "method": "update", "issue_number": number,
-        "state": "closed", "state_reason": "completed"})
-    if blesses and findings:
-        posts += (Step("comment_issue", "add_issue_comment", {
-            **issues, "issue_number": number,
-            "body": (report_state_comment("blessed", findings) + "\n"
-                     f"The report is in and blesses the overhaul; the filing gate is open. File "
-                     f"each of its {findings} findings with `work_tickets.py file --finding "
-                     f"{number}:<k>`, or record it with `retro.py outcome`; the last outcome "
-                     "closes it.")}),)
-        return Plan(f"the report of {what} #{number}", posts)
-    posts += (Step("comment_issue", "add_issue_comment", {
-        **issues, "issue_number": number,
-        "body": (report_state_comment("report", findings) + "\n"
-                 f"The report is in; record an outcome for each of its {findings} findings.")}),)
-    if findings == 0:
-        posts += (
-            Step("comment_issue", "add_issue_comment", {
-                **issues, "issue_number": number,
-                "body": report_state_comment("done", findings)}), close)
-    return Plan(f"the report of {what} #{number}", posts)
+    after = filing("report", report={"number": number, "findings": findings, "blesses": blesses})
+    return Plan(f"the report of {what} #{number}", posts + stage_steps(tracker, number, after))
 
 
 def issue_actions(root: Path, tracker: str, door) -> dict:
@@ -2778,18 +2734,19 @@ def issue_actions(root: Path, tracker: str, door) -> dict:
 def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str, value: str,
                    door=None) -> None:
     """Record one finding outcome on its report-in run, a retro or an overhaul (RUN_KINDS),
-    closing it after the last outcome."""
+    closing it after the last outcome: the filing stage decides the writes (filing.go
+    RecordOutcome), this reads and writes GitHub."""
     door = door if door is not None else work_tickets.filing_door(root, tracker)
     if door is None:
-        print(f"Record the outcome on run #{reference.run}: post "
-              f"`{outcome_comment(reference.finding, outcome, value)}`; when every finding has an "
-              "outcome, post its done state marker and close it. Run `retro.py due` afterwards.")
+        print(f"Record the outcome on run #{reference.run}: post the outcome marker "
+              f"`<!-- se:retro-outcome finding={reference.finding} kind={outcome} value=<value> -->`; "
+              "when every finding has an outcome, post its done state marker and close it. Run "
+              "`retro.py due` afterwards.")
         return
     comments = door.comments(reference.run)
     if getattr(door, "missing", []):
         raise QueueError(f"retro.py outcome: GitHub comments for run #{reference.run} are "
                          "missing; read them before recording an outcome")
-    state = filing_state(comments)
     run_issue = door.issue(reference.run)
     if not run_issue:
         raise QueueError(f"retro.py outcome: run issue #{reference.run} does not exist")
@@ -2797,63 +2754,19 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
     if kind is None:
         raise QueueError(f"retro.py outcome: #{reference.run} is no run of "
                          f"{' or '.join(RUN_KINDS)}")
-    run = f"{kind.name} #{reference.run}"
-    issue_open = str(run_issue.get("state") or "").lower() == "open"
-    if state.findings is None:
-        raise QueueError(f"retro.py outcome: {run} is still running; its report "
-                         "must be in before recording outcomes")
-    if reference.finding > state.findings:
-        raise QueueError(f"retro.py outcome: finding {reference.finding} is not in "
-                         f"{run}'s report (1..{state.findings})")
-    if outcome == "issue":
-        issue_number = int(value)
-        work_issue = door.issue(issue_number)
-        if not work_issue:
-            raise QueueError(f"retro.py outcome: work issue #{issue_number} does not exist")
-        labels = {label.lower() for label in label_names(work_issue)}
-        if (str(work_issue.get("state") or "").lower() != "open" or "work" not in labels
-                or not any(int(match[1]) == reference.run
-                           and int(match[2]) == reference.finding
-                           for match in kind.reference.finditer(str(work_issue.get("body") or "")))):
-            raise QueueError(f"retro.py outcome: #{issue_number} must be an open work issue that "
-                             f"names `{run} finding {reference.finding}`")
-    if outcome == "merged":
-        target = int(value)
-        if target == reference.finding or target > state.findings:
-            raise QueueError(f"retro.py outcome: finding {reference.finding} must merge into a "
-                             f"different finding in 1..{state.findings}")
-    desired = (outcome, value)
-    previous = state.outcomes.get(reference.finding)
-    if previous is not None and previous != desired:
-        raise QueueError(f"retro.py outcome: finding {reference.finding} already has outcome "
-                         f"{previous[0]} {previous[1]!r}")
-    issues = work_tickets.owner_repo(tracker)
-    steps = []
-    outcomes = dict(state.outcomes)
-    if previous is None:
-        steps.append(Step("comment_issue", "add_issue_comment", {
-            **issues, "issue_number": reference.run,
-            "body": outcome_comment(reference.finding, outcome, value)}))
-        outcomes[reference.finding] = desired
-    complete = len(outcomes) == state.findings
-    if complete:  # a blessed run still open (an overhaul) closes on its last outcome too
-        if state.marker_phase not in ("done", "blessed"):
-            steps.append(Step("comment_issue", "add_issue_comment", {
-                **issues, "issue_number": reference.run,
-                "body": report_state_comment("done", state.findings)}))
-        if issue_open:
-            steps.append(Step("close_issue", "issue_write", {
-                **issues, "method": "update", "issue_number": reference.run,
-                "state": "closed", "state_reason": "completed"}))
-    if not steps:
-        print(f"{run[0].upper()}{run[1:]} finding {reference.finding} already has this outcome")
+    work = door.issue(int(value)) if outcome == "issue" else None
+    answer = filing("outcome", outcome={
+        "run": reference.run, "kind": kind.name,
+        "open": str(run_issue.get("state") or "").lower() == "open",
+        "comments": bodies(comments), "finding": reference.finding, "outcome": outcome,
+        "value": value,
+        "issue": {"state": str(work.get("state") or ""), "labels": label_names(work),
+                  "body": str(work.get("body") or "")} if work else None})
+    if not answer["steps"]:
+        print(answer["then"])
         return
-    plan = Plan(f"record {run} finding {reference.finding}'s outcome",
-                tuple(steps), (f"{run} is done and closed" if complete and issue_open
-                               else f"{run} stays blessed; filing gate open"
-                               if state.marker_phase == "blessed" else
-                               f"{run} is done and closed" if complete
-                               else f"{run} remains open for its other findings"))
+    plan = Plan(f"record {kind.name} #{reference.run} finding {reference.finding}'s outcome",
+                stage_steps(tracker, reference.run, answer["steps"]), answer["then"])
     if not isinstance(door, (ToolDoor, GhDoor)):
         print("gh is not signed in, so the session runs these GitHub steps with its GitHub tools:")
         print(plan.text())
@@ -2939,37 +2852,15 @@ def bless(args: argparse.Namespace, deadline: float) -> int:
         raise QueueError(f"bless: retro #{args.retro}'s issue or comments are missing; "
                          "nothing was written")
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    marker = (report_state_comment("blessed", len(block["findings"])) + "\n"
-              f"<!-- se:retro-blessed sha256={digest} -->\n"
-              "Blessed: the filing gate is open. Finding outcomes are tracked separately.")
-    approvals = [item for item in given if BLESSED_DRAFT.search(str(item.get("body") or ""))]
-    if approvals and approvals[-1].get("body") != marker:
-        raise QueueError(f"bless: retro #{args.retro} was blessed with a different draft; "
-                         "restore that answered draft before retrying")
-    closed = str(issue.get("state") or "").lower() == "closed"
-    if closed and not approvals and filing_state(given).phase == "done":
+    answer = filing("bless", bless={
+        "run": args.retro, "comments": bodies(given),
+        "closed": str(issue.get("state") or "").lower() == "closed", "parts": comments,
+        "findings": len(block["findings"]), "digest": digest})
+    if answer["done"]:
         print(f"Retro #{args.retro}: its report closed it with no findings; it is done and the "
               "filing gate is open.")
         return 0
-    if closed and not approvals:
-        raise QueueError(f"bless: retro #{args.retro} is already closed without this blessing; "
-                         "nothing was written")
-    # Resume the same approved report after a partial write, including a lost API response.
-    written = [str(item.get("body") or "") for item in given]
-    pending = iter(written[written.index(marker) + 1:] if approvals else [])
-    remaining = []
-    for comment in comments:
-        if not any(item == comment for item in pending):
-            remaining.append(comment)
-    report_steps = tuple(Step("comment_issue", "add_issue_comment", {
-        **work_tickets.owner_repo(tracker), "issue_number": args.retro, "body": comment})
-        for comment in remaining)
-    approval_step = Step("comment_issue", "add_issue_comment", {
-        **work_tickets.owner_repo(tracker), "issue_number": args.retro, "body": marker})
-    close_step = Step("close_issue", "issue_write", {
-        **work_tickets.owner_repo(tracker), "method": "update", "issue_number": args.retro,
-        "state": "closed", "state_reason": "completed"})
-    steps = (() if approvals else (approval_step,)) + report_steps + (() if closed else (close_step,))
+    steps = stage_steps(tracker, args.retro, answer["steps"])
     actions = issue_actions(root, tracker, door)
     for step in steps:
         if time.monotonic() >= deadline:

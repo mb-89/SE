@@ -1,5 +1,5 @@
 // Package reviewdue is SE's one review trigger: when a review of SE's own
-// work falls due. A review has two kinds, the retro and the overhaul; they
+// work falls due; filing.go is the review's filing stage. A review has two kinds, the retro and the overhaul; they
 // share this trigger and its inhibitor, and a kind adds only what it counts
 // and its share of the time (docs/fleet.md "Retro due").
 //

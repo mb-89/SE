@@ -304,20 +304,26 @@ def is_se_template(invocation: Invocation) -> bool:
     return len(words) > 2 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == "template"
 
 
-def is_se_review_due(invocation: Invocation) -> bool:
-    """A call of SE's review trigger (scripts/review_door.py): the binary's `se review-due`, or its
-    own command built from SE's components, `go run ./cmd/review-due`."""
+def se_review_verb(invocation: Invocation) -> str | None:
+    """The verb of a call of SE's review in Go (scripts/review_door.py), `review-due` or
+    `review-filing`: the binary's `se <verb>`, or its own command built from SE's components, `go
+    run ./cmd/<verb>`; None for any other call."""
     words = invocation.words
-    binary = len(words) > 1 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == "review-due"
-    return binary or words[:3] == ["go", "run", "./cmd/review-due"]
+    for verb in ("review-due", "review-filing"):
+        binary = len(words) > 1 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == verb
+        if binary or words[:3] == ["go", "run", f"./cmd/{verb}"]:
+            return verb
+    return None
 
 
-def se_review_due(invocation: Invocation) -> Answer:
-    """`se review-due` answered in-process by the review door's fake, which the door's contract
-    (tests/test_review_door.py) holds to the Go trigger."""
+def se_review(invocation: Invocation) -> Answer:
+    """`se review-due` and `se review-filing` answered in-process by the review door's fakes, which
+    the door's contract (tests/test_review_door.py) holds to the Go review."""
     import fake_review_due
+    import fake_review_filing
 
-    code, out, err = fake_review_due.answer_text(invocation.stdin.decode("utf-8"))
+    fake = fake_review_due if se_review_verb(invocation) == "review-due" else fake_review_filing
+    code, out, err = fake.answer_text(invocation.stdin.decode("utf-8"))
     return Answer(code, out, err)
 
 
@@ -375,8 +381,8 @@ class FakeProcesses:
                 return handler
         if is_se_template(invocation):
             return se_template
-        if is_se_review_due(invocation):
-            return se_review_due
+        if se_review_verb(invocation):
+            return se_review
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]
