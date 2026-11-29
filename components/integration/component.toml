@@ -4,7 +4,7 @@ contract = 1
 help = "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the generated docs."
 
 [commands."work_tickets.py integrate"]
-usage = "work_tickets.py integrate --worktree WORKTREE [--repo REPO] [--pr-description FILE]\n                          [--issue-body FILE] [--branch BRANCH] [--pr-comments FILE]\n                          [--read-back BRANCH] [--record-fix BRANCH]\n                          [--landing {squash,fast-forward}] [--landing-pull LANDING_PULL]\n                          [--check-run CHECK_RUN] [--landing-description FILE]\n                          [--build-command BUILD_COMMAND] [--include-late REASON]\n                          [--check-command JSON] [--check-command-temporary-directory]\n                          [pull_request]"
+usage = "work_tickets.py integrate --worktree WORKTREE [--repo REPO] [--pr-description FILE]\n                          [--issue-body FILE] [--branch BRANCH] [--pr-comments FILE]\n                          [--read-back BRANCH] [--record-fix BRANCH]\n                          [--landing {squash,fast-forward}] [--scope N[,N...]]\n                          [--landing-pull LANDING_PULL] [--check-run CHECK_RUN]\n                          [--landing-description FILE] [--build-command BUILD_COMMAND]\n                          [--include-late REASON] [--check-command JSON]\n                          [--check-command-temporary-directory]\n                          [pull_request]"
 summary = "validate the field report a pull request's description carries, ..."
 group = "Integration"
 help = "validate the field report a pull request's description carries, merge it on land/<branch>, test, land it through a squash pull request once check passes, and close the work issue when one is named. An authorized fix without one still gets the same checks and closes only its pull request. Where gh is not signed in it pushes land/<branch> and prints the GitHub steps as a plan for the session's GitHub tools; --read-back <branch> then checks the landing through git and finishes the close-out"
@@ -99,7 +99,7 @@ read-only = true
 mcp = "Shows the repository's and the machine-local settings in effect for a worktree. Use it when a command does not behave as expected, to see which settings it read."
 
 [commands."work_tickets.py start"]
-usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
+usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--separate REASON] [--issue-body FILE] [--blockers FILE]\n                      [--running FILE] [--delivered FILE]\n                      issue"
 summary = "start a ready work issue: claim it by pushing its branch and posting ..."
 group = "Integration"
 help = "start a ready work issue: claim it by pushing its branch and posting its Started comment, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"

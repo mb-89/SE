@@ -5329,22 +5329,30 @@ def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_roo
             return existing, None
         if path.exists():
             raise QueueError(f"Worktree path already exists: {path}")
-        if own is not None:
-            commit, to_post = own[1], None
-        else:
-            commit = newest_integration_commit(root)
-            to_post = commit if claim(root, number, repo, branch, commit, reuse=True)[1] is None \
-                else None
+        # The worktree first, the claim last: a start that cannot make its worker's worktree
+        # leaves nothing on origin, no claim and no label (SE#1864).
+        commit = own[1] if own is not None else newest_integration_commit(root)
+        made_root = not directory_path.exists()
         try:
             directory_path.mkdir(parents=True, exist_ok=True)
         except OSError as error:
             raise QueueError(f"Cannot create worktree root {directory_path}: {error}; #{number} "
-                             "is claimed by its branch, its labels unchanged") from error
+                             "is not claimed and nothing was changed") from error
         added = run_git(root, "worktree", "add", "-b", branch, str(path), commit)
         if added.returncode != 0:
-            raise QueueError(f"git worktree failed: {failure_detail(added)}; #{number} is "
-                             "claimed by its branch, its labels unchanged")
-        return path, to_post
+            raise QueueError(f"git worktree failed: {failure_detail(added)}; #{number} is not "
+                             "claimed and nothing was changed")
+        if own is not None:
+            return path, None
+        try:
+            posted = claim(root, number, repo, branch, commit, reuse=True)[1]
+        except QueueError:
+            run_git(root, "worktree", "remove", "--force", str(path))
+            run_git(root, "branch", "-D", branch)
+            if made_root:
+                shutil.rmtree(directory_path, ignore_errors=True)
+            raise
+        return path, commit if posted is None else None
     path = branch_worktree(root, branch)
     if path is None:
         raise QueueError(f"No worktree exists for branch {branch}")
@@ -10367,6 +10375,7 @@ def integrate(
     head_branch: str | None = None,
     pr_comments: Path | None = None,
     landing_choice: str | None = None,
+    scope: list[int] | None = None,
 ) -> str | None:
     """Land a delivered pull request's branch on the integration branch through a landing pull
     request: merge it into the newest integration branch on `land/<branch>`, run the checks,
@@ -10539,7 +10548,7 @@ def integrate(
             "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
-            "landing_mode": mode, "took": took,
+            "landing_mode": mode, "took": took, "scope": scope,
             **({"landing_once": True} if once else {}),
         }
         record = integrator_record(root, landed, tested)
@@ -11019,35 +11028,57 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if door is None or getattr(door, "relayed", False):
         print(f"{STARTED_NONE_HERE} ({WITHOUT_GH})")
         return short
-    if in_cloud():  # a cloud claim starts no session: the integrator starts its own (SE#1881)
-        print(STARTED_NONE_HERE)
-        return short
-    started, waiting = start_startable(root, tracker)
-    print(f"Started: {started}" + (f"; {waiting} startable wait for capacity or for the landing "
-                                   "queue ([workers] queue_limit), the next landing starts them"
-                                   if waiting else ""))
+    print(STARTED_NONE_HERE)
+    print(startable_lines(*startable_issues(root, tracker, scope_of(state)), scope_of(state)))
     return short
 
 
-# What the close-out prints where it starts nothing itself: without a door, through kern's relay,
-# and in the cloud, where a claim starts no worker session and the integrator starts its own.
+# What the close-out prints: it claims and starts nothing itself, anywhere (SE#1864): a claim with
+# no worker session is work nobody does, which only a branch deletion undoes. The integrator starts
+# each issue it lists with `start` (or `claim` in the cloud) and that issue's worker session at once.
 STARTED_NONE_HERE = "Started: none here; start what is unblocked with the host's session tool"
 
 
-def start_startable(root: Path, repo: str) -> tuple[int, int]:
-    """Start every startable work issue while capacity is left (`capacity`: the worker limit, on a
-    local device also its cores and memory), as `integrate` does after each landing, so a worker
-    that finished frees its place for the next; none while more delivered pull requests wait
-    than the queue limit (`queue_limit`). How many started, and how many wait."""
-    startable = ready_issues(root, repo)
-    if startable and len(delivered_pull_requests(root, repo)) > queue_limit(root):
-        return 0, len(startable)
-    for index, candidate in enumerate(startable):
-        slots = capacity(root, repo)
-        if slots is not None and slots <= 0:
-            return index, len(startable) - index
-        start(root, int(candidate["number"]), repo, None, True)
-    return len(startable), 0
+def scope_of(state: dict[str, object]) -> list[int] | None:
+    """The integrator's scope a landing's state keeps (`integrate --scope`), None for none."""
+    scope = state.get("scope")
+    return [int(number) for number in scope] if isinstance(scope, list) else None
+
+
+def startable_issues(root: Path, repo: str, scope: list[int] | None = None
+                     ) -> tuple[list[int], list[int], list[int]]:
+    """What the integrator may start after a landing, claiming nothing: the startable work issues
+    in `scope` (every one without a scope) within capacity (`capacity`: the worker limit, on a
+    local device also its cores and memory), none while more delivered pull requests wait than the
+    queue limit (`queue_limit`); those in scope that wait; and the startable ones the scope left
+    out."""
+    startable = [int(candidate["number"]) for candidate in ready_issues(root, repo)]
+    left = [number for number in startable if scope is not None and number not in scope]
+    taken = [number for number in startable if number not in left]
+    if not taken:
+        return [], [], left
+    if len(delivered_pull_requests(root, repo)) > queue_limit(root):
+        return [], taken, left
+    slots = capacity(root, repo)
+    room = len(taken) if slots is None else max(slots, 0)
+    return taken[:room], taken[room:], left
+
+
+def startable_lines(start: list[int], waiting: list[int], left: list[int],
+                    scope: list[int] | None) -> str:
+    """The close-out's lines of what to start (startable_issues): each issue with the command
+    that claims it as its worker starts, those that wait, and those the scope left out."""
+    def issues(numbers: list[int]) -> str:
+        return ", ".join(f"#{number}" for number in numbers)
+    lines = [f"Start each with `work_tickets.py start <n>` (in the cloud `claim <n>`, then `start "
+             f"<n>`) and its worker session at once: {issues(start)}" if start
+             else "Startable: none"]
+    if waiting:
+        lines.append(f"Waiting for capacity or for the landing queue ([workers] queue_limit): "
+                     f"{issues(waiting)}; the next landing lists them again")
+    if left:
+        lines.append(f"Left out of the scope ({', '.join(map(str, scope or []))}): {issues(left)}")
+    return "\n".join(lines)
 
 
 REF_WORKFLOW = "ref-maintenance.yml"
@@ -12253,6 +12284,23 @@ WORKTREE_ROOT = arg(
     help="directory for new worktrees; default: [worktree_roots] in ~/.se/local.toml, else "
          "<main checkout>.worktrees beside the project's main checkout ([paths] in "
          "~/.se/local.toml, else the primary checkout), also from a scratch clone")
+
+
+def issue_scope(value: str) -> list[int]:
+    """`--scope`'s issue numbers, `<n>[,<n>...]`, each with or without its `#`."""
+    try:
+        numbers = [int(part.strip().lstrip("#")) for part in value.split(",") if part.strip()]
+    except ValueError:
+        numbers = []
+    if not numbers or any(number < 1 for number in numbers):
+        raise argparse.ArgumentTypeError(f"expected issue numbers as <n>[,<n>...], not {value!r}")
+    return numbers
+
+
+SCOPE = arg("--scope", type=issue_scope, metavar="N[,N...]",
+            help="the integrator's scope, the work issues it was given: integrate's close-out lists "
+                 "only the startable issues in it and names the ones it left out; start refuses an "
+                 "issue outside it (default: no scope, every startable issue)")
 SESSION_HELP = "integrator session; default: integrator_session in ~/.se/local.toml"
 JSON_OUTPUT = arg("--json", action="store_true", help="emit JSON")
 INTEGRATION_TARGET = arg("--integration-target", help="Git ref containing worker commits")
@@ -13517,6 +13565,7 @@ def run_release_trailer(root: Path, args: argparse.Namespace) -> int:
          arg("--landing", choices=LANDINGS,
              help="with a pull request: land this run by squash or fast-forward over se.toml "
                   "[integrate] landing; the hand-off keeps it for --read-back"),
+         SCOPE,
          arg("--landing-pull", type=int, help="with --read-back: the landing pull request's number"),
          arg("--check-run", help="with --read-back: the URL of its passed check run"),
          arg("--landing-description", type=Path, metavar="FILE",
@@ -13559,6 +13608,7 @@ def integrate_held(root: Path, args: argparse.Namespace) -> int:
         root, args.pull_request, args.repo, args.build_command,
         args.check_command, args.check_command_temporary_directory, args.include_late,
         args.pr_description, args.issue_body, args.branch, args.pr_comments, args.landing,
+        args.scope,
     )
     if commit is None:
         print(f"Run the plan's steps, then its last line for pull request #{args.pull_request}")
@@ -13916,6 +13966,7 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
          arg("--no-create", dest="create", action="store_false",
              help="only change the labels; the project's own script created the worktree"),
          arg("--cloud-agent", help="GitHub login for a cloud worker"),
+         SCOPE,
          arg("--separate", metavar="REASON",
              help="start it although it touches the same part as an issue in progress, recording "
                   "why it stands alone on the issue"),
@@ -13935,6 +13986,11 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
                   "run as the limit"),
          DELIVERED)
 def run_start(root: Path, args: argparse.Namespace) -> int:
+    if args.scope is not None and args.issue not in args.scope:
+        raise QueueError(f"Issue #{args.issue} is outside the scope "
+                         f"{', '.join(f'#{number}' for number in args.scope)}; start only the "
+                         "issues the integrator was given, or ask SE to widen its scope; nothing "
+                         "was changed")
     repo = resolve_repo(root, args.repo)
     if hand_off():
         path, url, branch = start_handed_off(root, args.issue, repo, args.worktree_root,

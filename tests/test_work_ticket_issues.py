@@ -2225,14 +2225,37 @@ def test_six_startable_issues_with_a_limit_of_four_start_four_and_a_fifth_when_o
     monkeypatch.setattr(work_tickets, "start_worktree",
                         lambda root, number, repo, branch, worktree_root, create: (worktree / branch, None))
 
-    assert work_tickets.start_startable(worktree, "git.example/owner/repo") == (4, 2)
+    # The close-out claims nothing: it lists four within the limit, and the integrator starts each.
+    assert work_tickets.startable_issues(worktree, "git.example/owner/repo") == ([1, 2, 3, 4], [5, 6], [])
+    assert fleet.running() == []
+    for number in (1, 2, 3, 4):
+        work_tickets.start(worktree, number, "git.example/owner/repo", None, True)
     assert fleet.running() == [1, 2, 3, 4]
     with pytest.raises(work_tickets.QueueError, match="#5 is not startable: capacity is exhausted"):
         work_tickets.start(worktree, 5, "git.example/owner/repo", None, True)
 
-    fleet.finish(2)  # its landing closes it, and integrate then starts what is unblocked
-    assert work_tickets.start_startable(worktree, "git.example/owner/repo") == (1, 1)
-    assert fleet.running() == [1, 3, 4, 5]
+    fleet.finish(2)  # its landing closes it, and integrate then lists what is unblocked
+    assert work_tickets.startable_issues(worktree, "git.example/owner/repo") == ([5], [6], [])
+
+
+def test_with_a_scope_of_one_the_close_out_lists_only_it_and_names_the_two_left_out(
+        worktree, monkeypatch):
+    """The person scoped the integrator to one issue: of three ready, the close-out lists only it,
+    names the other two, and claims none (SE#1864)."""
+    (worktree / "se.toml").write_text(f"{IDENTITY}[workers]\nlocal = 4\n", encoding="utf-8")
+    fleet = StartableFleet(3)
+    monkeypatch.setattr(work_tickets.os, "cpu_count", lambda: 64)
+    monkeypatch.setattr(work_tickets.sys, "platform", "not-windows")
+    monkeypatch.setattr(work_tickets, "run_gh", fleet.gh)
+    monkeypatch.setattr(work_tickets, "ready_issues", fleet.ready)
+    found = work_tickets.startable_issues(worktree, "git.example/owner/repo", [2])
+    assert found == ([2], [], [1, 3])
+    assert work_tickets.startable_lines(*found, [2]) == (
+        "Start each with `work_tickets.py start <n>` (in the cloud `claim <n>`, then `start <n>`) "
+        "and its worker session at once: #2\nLeft out of the scope (2): #1, #3")
+    assert fleet.running() == []
+    assert work_tickets.main(["start", "3", "--scope", "2", "--worktree", str(worktree)]) == 1
+    assert fleet.running() == []
 
 
 def startable_fleet(worktree: Path, monkeypatch, delivered: int, table: str = "") -> StartableFleet:
@@ -2261,13 +2284,13 @@ def test_start_refuses_while_more_than_ten_delivered_pull_requests_wait_and_star
         "the queue limit of 10 ([workers] queue_limit in se.toml); start it once the integrator "
         "has landed 1")
     assert fleet.running() == []  # nothing claimed or labelled
-    assert work_tickets.start_startable(worktree, "git.example/owner/repo") == (0, 3)
+    assert work_tickets.startable_issues(worktree, "git.example/owner/repo") == ([], [1, 2, 3], [])
     assert fleet.running() == []
 
     fleet.delivered = 10  # the integrator landed one
     assert work_tickets.start(worktree, 1, "git.example/owner/repo", None, True) == worktree / "feature-1"
     assert fleet.running() == [1]
-    assert work_tickets.start_startable(worktree, "git.example/owner/repo") == (2, 0)
+    assert work_tickets.startable_issues(worktree, "git.example/owner/repo") == ([2, 3], [], [])
 
 
 def test_a_queue_limit_of_three_is_read_and_applied_by_start_claim_and_queue(
@@ -3453,7 +3476,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     commit = work_tickets.integrate(main_checkout, 7, None, "build", [["check"]])
     assert (main_checkout / "worker.txt").is_file()
     assert squashed_onto_origin(main_checkout, commit)
-    assert commit and started == ([] if cloud else [9])
+    assert commit and started == []  # the close-out claims and starts nothing itself
     message = git_run(main_checkout, "log", "-1", "--format=%B").stdout
     assert "work issue #5, PR #7" in message
     assert message.rstrip().endswith("Co-authored-by: Agent <agent@users.noreply.github.com>")
@@ -3465,8 +3488,9 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     output = capsys.readouterr().out
     assert "Suite: 214 passed" in output
     assert "Cleanup: worker worktree removed" in output
-    assert ("Started: none here; start what is unblocked with the host's session tool\n" if cloud
-            else "Started: 1; 2 startable wait for capacity") in output
+    assert "Started: none here; start what is unblocked with the host's session tool\n" in output
+    assert ("its worker session at once: #9\nWaiting for capacity or for the landing queue "
+            "([workers] queue_limit): #10, #11") in output
     closes = [call for call in calls if call[:2] == ["issue", "close"]]
     assert closes == [["issue", "close", "5", "--repo", "git.example/owner/tracker"]]  # only the work issue
     pause = ["issue", "list", "--state", "open", "--label", "pause"]
@@ -3771,7 +3795,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     assert (main_checkout / "worker.txt").is_file()
     assert fast_forwarded_onto_origin(main_checkout, commit)
     assert not [call for call in github.calls if call[0] == "squash"]
-    assert commit and started == [9]
+    assert commit and started == []
     message = git_run(main_checkout, "log", "-1", "--format=%B").stdout
     assert message.startswith("Integrate feature/worker: Ship the worker file to main.\n\n")
     assert "\n\nRelease-kind: minor\n" in message  # the trailer push releases by
@@ -3786,7 +3810,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     output = capsys.readouterr().out
     assert "Suite: 214 passed" in output
     assert "Cleanup: worker worktree removed" in output
-    assert "Started: 1" in output
+    assert "its worker session at once: #9\n" in output
     mirror_head = git_run(mirror, "rev-parse", "main")
     assert mirror_head.returncode == 0
     assert mirror_head.stdout.strip() == git_run(main_checkout, "rev-parse", "HEAD").stdout.strip()

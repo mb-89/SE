@@ -225,9 +225,18 @@ order never drives a merge or a start.
    absence rather than retry; the `branch-cleanup` workflow deletes it when its pull request closes.
 7. **Start what is unblocked**, after each landing, before the next delivered pull request.
 
-   A landing in the cloud starts nothing on its own: `integrate`'s close-out claims no issue
-   there and prints `Started: none here; start what is unblocked with the host's session tool`,
-   as a claim in the cloud starts no worker session. You start each worker yourself, as below.
+   A landing starts nothing on its own: `integrate`'s close-out claims no issue, anywhere, and
+   prints `Started: none here; start what is unblocked with the host's session tool`, then the
+   startable issues it lists for you within capacity, those that wait, and those your scope left
+   out.
+
+   A claim with no worker session is work nobody does, so you start each issue it lists
+   yourself, with `start` (in the cloud `claim`, then `start`) and its worker session at once.
+
+   Where your prompt holds `Scope:` rows, the person gave you those issues alone: pass them to
+   every `integrate` and `start` as `--scope <n>[,<n>...]`. `integrate` then lists only the
+   startable issues in it and names the ones it left out, and `start` refuses any other; report
+   the ones left out to SE, and start none of them.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
    `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
