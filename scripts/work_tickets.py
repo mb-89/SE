@@ -9798,8 +9798,12 @@ class GitHub:
 
     def check_run(self, sha: str, name: str) -> dict[str, object] | None:
         """The newest check run `name` on commit `sha`, or None before one exists."""
-        runs = self.api(f"commits/{sha}/check-runs?check_name={name}").get("check_runs") or []
+        runs = self.check_runs_named(sha, name)
         return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
+
+    def check_runs_named(self, sha: str, name: str) -> list[dict[str, object]]:
+        """Every check run `name` on commit `sha`, a second run of a required check among them."""
+        return list(self.api(f"commits/{sha}/check-runs?check_name={name}").get("check_runs") or [])
 
     def check_runs(self, sha: str) -> list[dict[str, object]]:
         """Every check run on commit `sha`, the newest of each name."""
@@ -9881,6 +9885,41 @@ def wait_for_check(door: GitHub, sha: str, pull_url: str) -> str:
         f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was merged. Look at "
         "the pull request's checks, then integrate again, which reuses the pull request"
     )
+
+
+def wait_for_every_check(door: GitHub, sha: str, pull_url: str) -> None:
+    """Before a landing commit is pushed: wait until every run of the required check `check` on
+    `sha` has finished, and refuse unless each passed. A second run (a re-run, or one a later
+    event started) that still runs would have origin refuse the push (GH013), so it is waited for
+    first (SE#2116). Where none ran (a landing on the integrator's status, without CI), the plan's
+    verdict step stands and nothing is waited for; so it is where the door lists no runs by name,
+    and the push's own wait on a refusal (fast_forward) stands."""
+    runs_of = getattr(door, "check_runs_named", None)
+    if runs_of is None:
+        return
+    for poll in range(1, CHECK_POLLS + 1):
+        runs = runs_of(sha, CHECK_NAME)
+        running = [run for run in runs if run.get("status") != "completed"]
+        if not runs:
+            return
+        if not running:
+            failed = [run for run in runs if run.get("conclusion") != "success"]
+            if failed:
+                raise QueueError(
+                    f"A run of the required check {CHECK_NAME} on {sha[:12]} concluded "
+                    f"{failed[0].get('conclusion')} ({failed[0].get('html_url') or pull_url}); "
+                    "nothing was pushed to the integration branch. Read the run, fix the cause "
+                    "on the work branch, then integrate again")
+            print(f"Check {CHECK_NAME}: all {len(runs)} run(s) on {sha[:12]} passed")
+            return
+        print(f"Check {CHECK_NAME}: {len(running)} run(s) of {len(runs)} still "
+              f"running on {sha[:12]} (poll {poll}/{CHECK_POLLS}); waiting {CHECK_POLL_SECONDS} s "
+              "before the push")
+        github_wait(CHECK_POLL_SECONDS)
+    raise QueueError(
+        f"The runs of the required check {CHECK_NAME} did not all finish on {sha[:12]} within "
+        f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was pushed. Look "
+        "at the pull request's checks, then integrate again, which reuses the pull request")
 
 
 #: The conclusions of a check run that pass a wait.
@@ -10242,6 +10281,7 @@ def push_landing(root: Path, door: GitHub, target: str, base: str, landed: str,
     """A fast-forward landing's merge step: move origin's `target` to `landed` (fast_forward) and
     read landing pull request `number` back, which GitHub marks merged at `landed` itself; the
     landed commit. `once` as fast_forward takes it."""
+    wait_for_every_check(door, landed, f"landing pull request #{number}")
     fast_forward(root, target, base, landed, once,
                  lambda: wait_for_check(door, landed, f"landing pull request #{number}"))
     read = door.pull(number, MERGE_CONFIRMATION.format(number=number))
@@ -11356,12 +11396,15 @@ class RelayDoor(Workflows):
         self.ask("update_pull_request", {"pullNumber": number, "state": "closed"})
 
     def check_run(self, sha: str, name: str) -> dict[str, object] | None:
+        runs = self.check_runs_named(sha, name)
+        return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
+
+    def check_runs_named(self, sha: str, name: str) -> list[dict[str, object]]:
         if self.pull_number is None:
             raise QueueError("The relay reads check runs by pull request: open it first")
-        runs = [run for run in tool_items(self.ask("pull_request_read", {
+        return [run for run in tool_items(self.ask("pull_request_read", {
                     "method": "get_check_runs", "pullNumber": self.pull_number}), "check_runs")
                 if run.get("name") == name and str(run.get("head_sha") or sha) == sha]
-        return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
 
     def squash(self, number: int, sha: str, title: str, message: str) -> str:
         merged = self.ask("merge_pull_request", {

@@ -2437,6 +2437,7 @@ class FakeGitHub:
         self.calls: list[tuple] = []
         self.checks: list[dict | None] = [{"id": 1, "status": "completed", "conclusion": "success",
                                            "html_url": "https://git.example/owner/repo/runs/1"}]
+        self.runs: list[list[dict]] = []
         self.origin: Path | None = None
         self.login = "owner"  # the account gh is signed in as: the creator of each status written
         self.status_list: dict[str, list[dict]] = {}  # commit statuses by commit, as written
@@ -2497,6 +2498,12 @@ class FakeGitHub:
     def check_run(self, sha: str, name: str) -> dict | None:
         self.calls.append(("check_run", sha, name))
         return self.checks.pop(0) if len(self.checks) > 1 else self.checks[0]
+
+    def check_runs_named(self, sha: str, name: str) -> list[dict]:
+        """Every run of `name` on `sha`: `runs`, one list per poll, the last repeated; none set,
+        none listed, so the landing's own check stands."""
+        self.calls.append(("check_runs_named", sha, name))
+        return self.runs.pop(0) if len(self.runs) > 1 else (self.runs[0] if self.runs else [])
 
     def statuses(self, sha: str) -> list[dict]:
         self.calls.append(("statuses", sha))
@@ -4543,6 +4550,41 @@ def test_a_fast_forward_refused_while_check_runs_waits_for_it_and_pushes_again(
     out = capsys.readouterr().out
     assert "Push refused (check in progress); waiting for the check to finish" in out
     assert "ruleset" not in out.lower() and "Require a pull request" not in out
+
+
+def test_a_fast_forward_waits_for_every_run_of_the_check_on_the_landing_commit_before_it_pushes(
+        main_checkout, monkeypatch, github, capsys):
+    """#2121's landing pushed while a second `check` run on its commit still ran, and origin refused
+    (GH013): the push waits until both runs finished, and passed (SE#2116)."""
+    fast_forward_landings(main_checkout)
+    delivered_worker(main_checkout, monkeypatch)
+    done = {"id": 1, "status": "completed", "conclusion": "success", "html_url": "run/1"}
+    github.runs = [[done, {"id": 2, "status": "in_progress"}], [done, {"id": 2, "status": "in_progress"}],
+                   [done, {**done, "id": 2, "html_url": "run/2"}]]
+    pushes: list[int] = []
+    push = work_tickets.run_git_push
+    monkeypatch.setattr(work_tickets, "run_git_push", lambda root, arguments: (
+        pushes.append(len(github.runs)) if arguments[-1].endswith(":refs/heads/main") else None)
+        or push(root, arguments))
+
+    commit = work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert origin_main(main_checkout).startswith(commit)
+    assert pushes == [1]  # pushed once, after the last poll found both runs finished
+    out = capsys.readouterr().out
+    assert "Check check: 1 run(s) of 2 still running on" in out
+    assert "Check check: all 2 run(s) on" in out
+
+
+def test_a_failed_second_run_of_the_check_pushes_nothing(main_checkout, monkeypatch, github):
+    fast_forward_landings(main_checkout)
+    delivered_worker(main_checkout, monkeypatch)
+    base = origin_main(main_checkout)
+    github.runs = [[{"id": 1, "status": "completed", "conclusion": "success"},
+                    {"id": 2, "status": "completed", "conclusion": "failure", "html_url": "run/2"}]]
+    with pytest.raises(work_tickets.QueueError, match="concluded failure .run/2.; nothing was pushed"):
+        work_tickets.integrate(main_checkout, 7, None, None)
+    assert origin_main(main_checkout) == base
 
 
 def test_a_push_refused_while_check_runs_is_waited_on_never_answered_with_a_rule_change(
