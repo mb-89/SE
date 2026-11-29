@@ -568,10 +568,11 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** every session's start runs the update before its agent gets control, `se
   start-update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)): the checkout
-  current, SE to its newest release across a major too, the pins and locks moved, its lines
-  opening `Update at start:` and the guide's sections in `.se/.runtime/start-update.md`. The
-  refresh within a major, `se start-refresh`, is gone, and so is any step that asks an agent to
-  run `/se:update` first.
+  current, SE to its newest release across a major too, the pins and locks moved.
+  - Its lines open `Update at start:`, and the guide's sections are in
+    `.se/.runtime/start-update.md`.
+  - The refresh within a major, `se start-refresh`, is gone, and so is any step that asks an
+    agent to run `/se:update` first.
 - **Steps:** remove from the project's agent files, session prompts and instructions every step
   that runs `/se:update` or `se_start.py update` at a session's start; keep `/se:update` for a
   start whose lines say the update stopped or failed.

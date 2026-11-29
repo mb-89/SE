@@ -28,9 +28,10 @@ guide (`upgrade_guide.py show --json`).
   --greeting` first.
 - At the session's start, before anything else and before the agent gets control, the hook runs
   [the update](boot.md#the-update) for every session, whatever its agent, with the `se` binary's
-  `se start-update` ([components/start](../components/start/startupdate.go)): the project's
-  checkout brought to the newest tip of its branch and of the integration branch, SE to its newest
-  release across a major too, and the project's pins and locks to the newest releases.
+  `se start-update` ([components/start](../components/start/startupdate.go)).
+  - It brings the project's checkout to the newest tip of its branch and of the integration
+    branch, SE to its newest release across a major too, and the project's pins and locks to the
+    newest releases.
   - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
     refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
   - The binary is put in place for it first, as for the components step below; where it cannot
