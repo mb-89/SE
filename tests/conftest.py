@@ -156,18 +156,18 @@ def own_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
         yield home
 
 
-# The moment the countdowns count to in every test (scripts/retro.py `clock`).
-COUNTDOWN_NOW = datetime(2026, 11, 12, 12, 0, tzinfo=timezone.utc)
+# The moment a request to a Go component counts to in every test (scripts/go_door.py `clock`).
+GO_NOW = datetime(2026, 11, 12, 12, 0, tzinfo=timezone.utc)
 
 
 @pytest.fixture(autouse=True)
-def countdown_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The countdowns' clock at COUNTDOWN_NOW, so the request a test sends SE's Go component
-    retro-due is one its recording holds (tests/go_answers.py); a test that names its moment
-    passes it to the countdowns itself."""
-    import retro
+def go_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Go components' clock at GO_NOW, so the request a test sends one (`se retro-due count`,
+    `se fleet check`) is one its recording holds (tests/go_answers.py); a test that names its
+    moment passes it itself."""
+    import go_door
 
-    monkeypatch.setattr(retro, "clock", lambda: COUNTDOWN_NOW)
+    monkeypatch.setattr(go_door, "clock", lambda: GO_NOW)
 
 
 @pytest.fixture(autouse=True)

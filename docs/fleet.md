@@ -25,8 +25,10 @@ writes them.
 Where the core running in the checkout carries SE's fleet component and has read the open issues
 and the open pull requests each as a whole list, it answers from the core's `fleet/findings`
 instead, live, naming how many issues and pull requests the core has read and since when
-([components/README.md](../components/README.md#who-reads-them)); the Python check stays the path
-everywhere else.
+([components/README.md](../components/README.md#who-reads-them)).
+
+Everywhere else the check reads GitHub itself and asks the same component, `se fleet check`, what
+the reads hold.
 
 A partial view is no verdict: where the core holds only some issues or pull requests, the check
 says how many it has seen and since when, and reads the fleet itself.

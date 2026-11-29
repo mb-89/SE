@@ -9,13 +9,13 @@ import (
 	"os"
 
 	"kern/cli"
+	"se/components/fleet"
 	retrodue "se/components/retro-due"
 	"se/components/template"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/components/clock"
 	_ "kern/components/github"
 	_ "kern/components/session"
-	_ "se/components/fleet"
 	_ "se/components/origin"
 )
 
@@ -35,6 +35,7 @@ func main() {
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
 	cli.Add(retrodue.Verb)
+	cli.Add(fleet.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

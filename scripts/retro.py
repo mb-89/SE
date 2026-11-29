@@ -1258,13 +1258,6 @@ def recent_reads(door, opened: list[Issue], overhauls: bool, tracker: str,
     return list(closed.values()), [pull_of(item) for item in door.pulls_until(stop_pull)]
 
 
-def clock() -> datetime:
-    """The moment the countdowns count their days to where a caller names none: now. Tests pin it
-    (tests/conftest.py `countdown_clock`), so the request a test sends the Go component is one
-    its recording holds (tests/go_answers.py)."""
-    return datetime.now(timezone.utc)
-
-
 def countdowns(door, tracker: str, branch: str, root: Path,
                now: datetime) -> dict[str, Countdown] | None:
     """The retro and the overhaul countdowns over what `door` reads: the open issues whole; the
@@ -3198,7 +3191,7 @@ def run_due(args: argparse.Namespace) -> int:
     else:
         door = GhDoor(root, tracker, remote)
     found = countdowns(door, tracker, work_tickets.integration_branch(root), root,
-                       clock())
+                       go_door.clock())
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"retro.py due --answers {directory}{' --json' if args.json else ''}"

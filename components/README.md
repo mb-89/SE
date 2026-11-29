@@ -28,8 +28,8 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   lands, and the token backend refreshes what it holds, but nothing lists a repository's issues. So
   each output names how many issues it read, and a reader takes it only where that is above 0.
 - **No comments.** The names carry no issue comments, so the lease of in-progress work without a
-  branch is never counted from its `Started:` comment: it is `no branch` at once, as the Python check
-  answers where it read no comments ([docs/fleet.md "Fleet check"](../docs/fleet.md#fleet-check)).
+  branch is never counted from its `Started:` comment: it is `no branch` at once, as `se fleet
+  check` answers where its caller read none ([docs/fleet.md "Fleet check"](../docs/fleet.md#fleet-check)).
 - **The binary.** `cmd/se` is the `se` binary: kern's command line carrying kern's GitHub
   component and these three, and SE's start, `se agent`: it starts the SE agent in the caller's
   folder with SE loaded from its clone, Claude Code's directory marketplace `se` (`--host copilot`:
@@ -55,10 +55,11 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template fill|check` ([The template engine in Go](#the-template-engine-in-go)) and
-  `se retro-due count` (`retro-due/cli.go`), which `retro.py` asks with what it read.
+  `se retro-due count` (`retro-due/cli.go`), which `retro.py` asks with what it read, and
+  `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask.
 - **In tests.** No test starts the binary: the process door's fake answers a verb from the
   component's recording, `<component>/testdata/answers.json`, which the component's Go test
-  answers again word for word (`retro-due/answers_test.go`); `tests/go_answers.py` owns how a
+  answers again word for word (`retro-due/answers_test.go`, `fleet/answers_test.go`); `tests/go_answers.py` owns how a
   request is recorded.
 
 ## The start in Go
@@ -131,15 +132,16 @@ template, which carries the fill's corrections; the verb `fill` takes either.
 
 [scripts/kern_names.py](../scripts/kern_names.py) reads `fleet/findings` and `retro-due/due` (the retro and the overhaul part) from the core
 running in a checkout, over its bus as the client user, within 0.3 s each; where no core carries
-them it answers nothing, and a reader reads GitHub itself: the countdowns then ask the same
-component through `se retro-due count`, the fleet check still counts in Python
-(`ports.toml` names `fleet_findings` as an original standing).
+them it answers nothing, and a reader reads GitHub itself and asks the same component what the
+reads hold: the countdowns through `se retro-due count`, the fleet check through `se fleet check`
+(`fleet/cli.go`), with the Started comments, the blockers read one by one and the usage-limit
+sessions it read beside the lists.
 
 - **The greeting** takes each part over the cached work check and says so: `live from kern`; the
   fleet part only from a complete read.
 - **`fleet-check`**, which the integrator runs, answers from `fleet/findings` where its read is
   complete, naming how much the core has read and since when; otherwise it says how much the core
-  has seen and the Python check reads GitHub as before.
+  has seen, reads GitHub and asks `se fleet check`.
 
 ## Tests
 
@@ -147,9 +149,10 @@ component through `se retro-due count`, the fleet check still counts in Python
 cd components && go vet ./... && go test ./...
 ```
 
-Each component is tested against kern's Go fake core. `agreement/` feeds the Go components and SE's
-Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape) and
-compares every finding word for word, so the two paths cannot drift. `cmd/se` starts the real core
+Each component is tested against kern's Go fake core. `agreement/` feeds the Go components one
+snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape) that holds every kind
+of finding; each verb's recording (`<component>/testdata/answers.json`) holds the answers SE's
+Python tests stand on to the component ([The ports](#the-ports)). `cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`

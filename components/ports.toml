@@ -13,14 +13,14 @@
 
 [ports.agreement]
 original = []
-why = "the agreement test of the fleet's Go component and its Python original, until that original goes"
+why = "the Go components' tests on one GitHub snapshot, and the Go reading of SE's scripts' commands held to Python's"
 
 [ports."cmd/se"]
 original = []
 why = "the se binary, which carries the components and their command-line verbs"
 
 [ports.fleet]
-original = ["scripts/work_tickets.py:fleet_findings"]
+original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]
 
 [ports.origin]
 original = ["scripts/work_tickets.py:fleet_branches"]

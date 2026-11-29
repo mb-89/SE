@@ -34,7 +34,7 @@ VARIABLE = "SE_RECORD"
 ROUNDS = 10
 GENERATOR = "tests/go_answers.py"
 #: The verbs answered from a recording, each `[<verb>, <lead>]`, its component the folder `<verb>`.
-VERBS = (("retro-due", "count"),)
+VERBS = (("retro-due", "count"), ("fleet", "check"))
 
 #: The requests the fake was asked and found no recording of, while SE_RECORD is set.
 pending: list[tuple[list[str], dict]] = []

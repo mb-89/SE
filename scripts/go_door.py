@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 import process_door
@@ -26,6 +27,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class GoDoorError(RuntimeError):
     """The component refused the request or could not answer it: its reason, as it said it."""
+
+
+def clock() -> datetime:
+    """The moment a request to a Go component counts to where its caller names none: now. Tests pin
+    it (tests/conftest.py `go_clock`), so the request a test sends is one the component's recording
+    holds (tests/go_answers.py)."""
+    return datetime.now(timezone.utc)
 
 
 def no_verb(verb: str) -> str:
