@@ -24,6 +24,8 @@ both.
 | `templates/boot-report.md` | SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, and the one update command. |
 | `templates/claim-undone.md` | The answer to a Started comment whose claim was undone: that comment and the branch the next start takes. |
 | `templates/delivery-notice.md` | A worker's delivery: the pull request whose description is its field report, and its branch. |
+| `templates/enum.md` | An enum note: type enum, its name and description, and the query that lists its entry notes by referring to itself. |
+| `templates/enum-entry.md` | An enum's entry note: type enum-entry, the link to its enum, the enum's property set to its own name, and its description. |
 | `templates/escalation.md` | An escalation to SE: the escalated issue and its question, the options, the recommendation, and who decides: the person, whom SE brings it to, or SE. |
 | `templates/generated-marker.md` | A generated file's marker words. |
 | `templates/field-report.md` | A work pull request's description: the field report between its markers. |

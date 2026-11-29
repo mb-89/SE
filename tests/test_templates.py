@@ -146,7 +146,7 @@ INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker"
 FILES = ("work-file", "handover")
 #: The code templates (docs/templates.md "Code templates"): adapters whose body is the files their
 #: scaffold writes, each claiming the scripts or modules it shapes.
-CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module")
+CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module", "enum", "enum-entry")
 EVERY = (*ISSUE_TEMPLATES, *ADAPTERS, *NESTING, *DECKS, *INTERFACES, *FILES, *CODE_TEMPLATES)
 
 
@@ -370,8 +370,9 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
     yaml = pytest.importorskip("yaml")
     notes = sorted((ROOT / "templates").glob("*.md"))
     assert sorted(path.stem for path in notes) == sorted(EVERY)
+    # beside the notes, the term list and the enums' folder (scripts/enums.py), which no loader reads as templates
     assert sorted(path.name for path in (ROOT / "templates").iterdir()) == sorted(
-        [path.name for path in notes] + [templates.TERMS_FILE])
+        [path.name for path in notes] + [templates.TERMS_FILE, "enums"])
     for path in notes:
         text = path.read_text(encoding="utf-8")
         front = text.split("---\n", 2)[1]
@@ -1074,7 +1075,8 @@ def test_list_owned_names_each_glob_a_template_owns_with_its_template(capsys, tm
     assert capsys.readouterr().out == ("**/go.mod: go-module\n.se/components/*/__init__.py: python-component\n"
                                        ".se/handover.md: handover\n.se/issues/*.md: work-file\n"
                                        "go.mod: go-module\n"
-                                       "scripts/*.py: python-module\nscripts/*.py: python-script\n")
+                                       "scripts/*.py: python-module\nscripts/*.py: python-script\n"
+                                       "templates/enums/*/*.md: enum\ntemplates/enums/*/*.md: enum-entry\n")
     write_template(tmp_path, "steps", MINIMAL.format(
         name="steps", extra='applies:\n  actions: ["file.write"]\n  paths: ["book/*/steps/*.md", "a/*.md"]\n'))
     assert templates.main(["list", "--owned", "--templates", str(tmp_path / "templates")]) == 0
@@ -2318,7 +2320,7 @@ def missing_from_readme(readme: str) -> list[str]:
     after = re.search(r"\n#{1,2} ", readme[start + 1:])
     section = " ".join(readme[start:start + 1 + after.start() if after else None].split())
     missing = []
-    for path in sorted((ROOT / "templates").iterdir()):
+    for path in sorted(path for path in (ROOT / "templates").iterdir() if path.is_file()):
         text = path.read_text(encoding="utf-8")
         data = tomllib.loads(text) if path.suffix == ".toml" else templates.note_data(text, path.name)
         says = " ".join(data["says"].split())

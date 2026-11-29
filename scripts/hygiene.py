@@ -65,6 +65,9 @@ each named with its check.
 - fixed-count: a count that is not fixed is a query (rule book tst-005): a comparison of
   `len(<registry>)`, an UPPER_CASE constant, with a whole-number literal in scripts and tests is a
   finding. Its landing found none, so it refuses from the first, with no baseline.
+- enums: every enum under `templates/enums/` holds its enum note and its entry notes in their
+  templates' shape, and every front matter field named like an enum holds one of its entries
+  (`scripts/enums.py`, which owns the notes and the scope); it has no baseline.
 
 A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
 
@@ -84,6 +87,7 @@ import tomllib
 from pathlib import Path
 
 import door_report
+import enums
 import generated
 import git_door
 import overhaul
@@ -700,6 +704,7 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "template-engine": lambda root: template_engine_findings(root),
     "spot": lambda root: spot_findings(root),
     "fixed-count": lambda root: fixed_count_findings(root),
+    "enums": lambda root: enums.findings(root),
 }
 
 

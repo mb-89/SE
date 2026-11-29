@@ -994,12 +994,13 @@ def test_check_files_usage_errors(capsys):
 
 def test_check_files_changed_reads_no_git_where_no_template_claims_a_path(capsys, tmp_path):
     """No git checkout at all: where no template claims a path outside .se/ (SE's templates without
-    work-file and the code templates that claim scripts and modules; python-component claims under
-    .se/ alone), it answers before it reads one."""
+    work-file and the code templates that claim scripts, modules and enum notes; python-component
+    claims under .se/ alone), it answers before it reads one."""
     folder = tmp_path / "templates"
     folder.mkdir()
     for note in (ROOT / "templates").iterdir():
-        if note.name not in ("work-file.md", "python-script.md", "python-module.md", "go-module.md"):
+        if note.is_file() and note.name not in ("work-file.md", "python-script.md", "python-module.md",
+                                                "go-module.md", "enum.md", "enum-entry.md"):
             (folder / note.name).write_bytes(note.read_bytes())
     assert run(capsys, "check-files", "--changed", "origin/main", "--root", str(tmp_path),
                "--templates", str(folder))[:2] == (
@@ -1010,7 +1011,8 @@ WORK_FILE_GLOB = ".se/issues/*.md"
 #: Every glob SE's own templates own: the work issue body file's and the code templates' (sorted).
 SE_OWNED = [("**/go.mod", "go-module"), (".se/components/*/__init__.py", "python-component"),
             (".se/handover.md", "handover"), (WORK_FILE_GLOB, "work-file"), ("go.mod", "go-module"), ("scripts/*.py", "python-module"),
-            ("scripts/*.py", "python-script")]
+            ("scripts/*.py", "python-script"), ("templates/enums/*/*.md", "enum"),
+            ("templates/enums/*/*.md", "enum-entry")]
 
 
 def test_ses_owned_paths_are_the_work_issue_body_file_and_the_code_templates_and_no_switch_turns_the_file_gate():

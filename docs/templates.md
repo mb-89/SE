@@ -269,6 +269,8 @@ SE's code templates, each with what it shapes:
 | `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
+| `templates/enum.md` | An enum note: `type: enum`, its name and description, and the query that lists its entry notes by referring to itself. |
+| `templates/enum-entry.md` | An enum's entry note: the link to its enum, the enum's property set to its own name, and its description. |
 
 The Go engine loads a code template and checks a claimed file by its lines as Python does, held to
 the same cases; it scaffolds nothing. The docstring of `scripts/code_templates.py` owns the
@@ -339,6 +341,25 @@ derives from: `--template <name>`, else the one a new issue with its labels woul
 the gate's refusal names. It writes only where the stamped body passes that template's check with
 the checks a filing runs, and it changes nothing but the marker line; without gh it prints the
 edit as a step for the GitHub tools.
+
+## Enums
+
+The person decided on 29 Nov (work issue enums-as-notes) that a front matter field's allowed
+values are an enum: a note, and one note per value, so no list of them is kept by hand.
+
+- **The notes.** An enum's folder, `templates/enums/<enum>/`, holds its note `<enum>.md` (the code
+  template `enum`) and one entry note per value (`enum-entry`). The enum's query lists the entry
+  notes that link it, referring to the note itself; each entry carries the enum's property with
+  its own name, so Obsidian suggests it wherever that property is filled.
+- **The check.** `scripts/enums.py check`, hygiene's check `enums`, refuses an enum off its shape and
+  a front matter field named like an enum whose value is none of its entries, naming them.
+- **In a template.** A choice field names an enum as `choices: ["enums:<enum>"]`; its fill refuses
+  a value outside the enum. The Go engine holds the same entries in its References, which the
+  shared cases hold to the Python engine's.
+- **SE's own.** The template note's `kind` and `reader`, and the RAID entry's `status`, are enums;
+  `tests/test_enums.py` holds the engines' own lists of kinds and readers to them.
+- **obs's part.** obs's parse and language server take the same check for every vault; its ticket
+  is filed with obs.
 
 ## Template repositories
 
@@ -493,6 +514,8 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/python-module.md` | `python-module`: a module other scripts import, `scripts/*.py` | code | SE |
 | `templates/python-component.md` | `python-component`: an ad hoc component, what `se component add` writes | code | SE |
 | `templates/go-module.md` | `go-module`: a Go module, its `go.mod`, package and test | code | SE |
+| `templates/enum.md` | `enum`: an enum note, `templates/enums/<enum>/<enum>.md` | code | SE |
+| `templates/enum-entry.md` | `enum-entry`: an enum's entry note, `templates/enums/<enum>/<value>.md` | code | SE |
 | `templates/retro.md` | `retro`: the five steps, whose answers node is the `standing-questions` block | document | SE |
 | `templates/retro-judgment.md` | `retro-judgment`: the retro draft's judged block, checked by `judgment_problems` | block | SE |
 | `templates/retro-deck.md` | `retro-deck`: a retro's or an overhaul's one report, a deck: the title page's lines, the steps, then the decisions | document | SE |

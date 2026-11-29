@@ -84,6 +84,11 @@
     "--list",
     "--root",
 ]
+"enums.py" = [
+    "--root",
+    "check",
+    "list",
+]
 "generated.py" = [
     "--commit",
     "--merging",
