@@ -115,7 +115,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
 | `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
 | `scripts/se_bootstrap.py` | the release pin, the hook's payload, the release | `~/.se/bin`, `.se/.runtime` | launcher: the session's start after the shell, which places the `se` binary and runs the start's steps through its verbs |
-| `scripts/se_component.py` | | an ad hoc component's scaffold | Go `start`: `se component add` |
 | `scripts/se_components.py` | `components/*/component.toml`, the scripts' parsers | the Python components' runner | Python `components`: the runner of every Python component, kern's Python SDK beside it |
 | `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |
 | `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
