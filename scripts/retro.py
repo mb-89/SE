@@ -131,6 +131,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
 import se_script
+import template_door
 
 
 sibling = se_script.loader(__file__)
@@ -778,12 +779,9 @@ def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def templates():
-    return sibling("templates")
-
-
-def questions():
-    """The standing questions, the block the retro, the overhaul and the field report nest."""
+def questions() -> dict:
+    """Where the Go engine reads the standing questions, the block the retro, the overhaul and the
+    field report nest (work_tickets.py `standing_questions`)."""
     return work_tickets.standing_questions()
 
 
@@ -792,7 +790,7 @@ def retro_entries(report: str) -> dict[str, str]:
     field; a question left out or answered None is not in it."""
     text = section(report, work_tickets.QUESTIONS_SECTION)
     return {name: one_line(answer)
-            for name, answer in templates().answers(questions(), text).items()}
+            for name, answer in template_door.answers(work_tickets.STANDING_QUESTIONS, text, **questions()).items()}
 
 
 def not_delivered(report: str) -> list[str]:
@@ -1952,40 +1950,42 @@ def scored_findings(previous: dict | None, retro: int, window: list[Issue],
 STARTED = re.compile(r"^Window: .*? up to (\d{4}-\d\d-\d\dT[\d:]+Z?)", re.MULTILINE)
 
 
-def template_version_at(template, when: str) -> str:
-    """The version `template` had in SE's history at `when`; "" where the history does not tell."""
-    if not template.source_root:
-        return ""
-    door, root = sibling("git_door"), Path(template.source_root)
-    name = f"templates/{template.name}.md"
-    found = door.run("log", "-1", "--first-parent", "--format=%H", f"--before={when}", "--", name, root=root)
-    revision = found.stdout.strip() if found.returncode == 0 else ""
-    shown = door.run("show", f"{revision}:{name}", root=root) if revision else None
-    match = re.search(r"(?m)^version: *(\S+)", shown.stdout) if shown and shown.returncode == 0 else None
-    return match[1] if match else ""
+def template_revision_at(when: str) -> str:
+    """The commit of SE's history whose retro template stood at `when`; "" where the history does not
+    tell."""
+    found = sibling("git_door").run("log", "-1", "--first-parent", "--format=%H", f"--before={when}", "--",
+                                    f"templates/{TEMPLATE_NAME}.md", root=template_door.ROOT)
+    return found.stdout.strip() if found.returncode == 0 else ""
 
 
-def retro_template(text: str = ""):
-    """The retro's document template, TEMPLATE_NAME, as SE's checkout holds it; for a draft `text`,
-    the inputs it was started with (frozen inputs): those it records, else, for a draft collected
-    before drafts recorded them, the template as it stood at its window's end, when it was collected."""
-    engine = templates()
-    template = engine.own(TEMPLATE_NAME)
-    if not text:
-        return template
-    started = STARTED.search(text)
-    if started and not engine.marked_version(template, text) and not any(
-            match[1] == template.name for match in engine.INPUTS_PATTERN.finditer(text)):
-        version = template_version_at(template, started[1])
-        if version and version != template.version:
-            return engine.historical_inputs(template, version) or template
-    return engine.inputs_for(template, text)
+def retro_where(text: str = "") -> dict:
+    """Where the Go engine reads the retro's document template, TEMPLATE_NAME, as `template_door`'s
+    `where`: SE's checkout as it holds it; for a draft `text` collected before drafts recorded their
+    inputs (no marker of the template, no inputs), SE's checkout as it stood at its window's end,
+    when it was collected. A draft that records its inputs is read with them by the engine itself."""
+    started = STARTED.search(text) if text else None
+    if started and not template_door.marked_version(TEMPLATE_NAME, text) and not template_door.records_inputs(
+            TEMPLATE_NAME, text):
+        revision = template_revision_at(started[1])
+        if revision:
+            return {"root": template_door.ROOT, "at": revision}
+    return template_door.OWN
+
+
+def retro_fields(text: str = "") -> list[dict]:
+    """The retro template's fields, as the Go engine describes them: for a draft `text`, those of
+    the inputs it was started with (frozen inputs, `retro_where`)."""
+    return template_door.show(TEMPLATE_NAME, inputs=text, **retro_where(text))["fields"]
+
+
+def retro_field(name: str, text: str = "") -> dict:
+    return next(item for item in retro_fields(text) if item["name"] == name)
 
 
 def step(name: str, body: list[str]) -> list[str]:
     """The retro template's section `name`: its heading, its instruction, then `body`."""
-    item = retro_template().field(name)
-    return ["", f"## {item.heading}", "", f"<!-- {item.name}: {item.says} -->", *(
+    item = retro_field(name)
+    return ["", f"## {item['heading']}", "", f"<!-- {item['name']}: {item['says']} -->", *(
         ["", *body] if body else [])]
 
 
@@ -2036,20 +2036,20 @@ def matrix_lines(found: Collected) -> list[str]:
     by_number = {item.number: item for item in found.issues}
     lines = ["| question | " + " | ".join(chapter_label(chapter) for chapter in chapters) + " |",
              "|---|" + "---|" * len(chapters)]
-    for question in questions().fields:
+    for question in work_tickets.standing_fields():
         cells = [", ".join(f"#{number}" for number in chapter["issues"]
-                           if question.name in by_number[number].retro) for chapter in chapters]
-        lines.append(f"| {cell(question.heading)} | " + " | ".join(cells) + " |")
+                           if question["name"] in by_number[number].retro) for chapter in chapters]
+        lines.append(f"| {cell(question['heading'])} | " + " | ".join(cells) + " |")
     return lines
 
 
 def answer_lines(found: Collected) -> list[str]:
     """Step 1's part of the field reports: each standing question with each work issue's answer."""
     lines = [f"### {ANSWERS_SECTION}"]
-    for question in questions().fields:
-        entries = [(item.number, item.retro[question.name]) for item in found.issues
-                   if question.name in item.retro]
-        lines += ["", f"#### {question.heading}", ""]
+    for question in work_tickets.standing_fields():
+        entries = [(item.number, item.retro[question["name"]]) for item in found.issues
+                   if question["name"] in item.retro]
+        lines += ["", f"#### {question['heading']}", ""]
         lines += [f"- #{number}: {text}" for number, text in entries] or ["None."]
     return lines
 
@@ -2177,7 +2177,8 @@ def draft(found: Collected) -> str:
     """The draft as the judging agent reads it: the retro template's five steps, what collect read
     filled in, then the block `read_block` parses."""
     window = found.window
-    answers = templates().sections(questions(), 3).rstrip("\n").split("\n")
+    answers = template_door.show(work_tickets.STANDING_QUESTIONS, level=3,
+                                 **questions())["sections"].rstrip("\n").split("\n")
     lines = [f"# Retro draft for #{window.retro}"]
     lines += step("collect", collect_lines(found))
     lines += step("timeline", timeline_lines(found))
@@ -2203,7 +2204,7 @@ def draft(found: Collected) -> str:
               "went well. Step 5 leaves the person's decisions open for the deck; the report and "
               "deck are prepared without waiting for them. This part is not posted.",
               JUDGE_END, "", BLOCK_MARKER, review.fenced(block, "yaml")]
-    return templates().stamped(retro_template(), "\n".join(lines) + "\n")
+    return template_door.stamp(TEMPLATE_NAME, "\n".join(lines) + "\n", **template_door.OWN)
 
 
 def class_lines(found: Collected) -> list[str]:
@@ -2385,11 +2386,8 @@ def is_object(value: object) -> bool:
 def adapter_problems(name: str, text: str) -> list[str]:
     """What SE's adapter template `name` refuses in `text`, each without the `<name>: ` every
     adapter's finding opens with."""
-    engine = templates()
-    template = engine.own(name)
-    return [finding.fix.removeprefix(f"{template.name}: ")
-            for finding in engine.check(template, engine.parse(template, text))
-            if finding.severity == engine.REFUSE]
+    return [finding["fix"].removeprefix(f"{name}: ")
+            for finding in template_door.refusals(template_door.check(text, template=name, **template_door.OWN))]
 
 
 def judged(text: str, number: int, filed: bool = False) -> dict:
@@ -2433,18 +2431,22 @@ def facts_of(text: str, marker: str = BLOCK_MARKER,
     return review.demoted("\n".join(lines)).strip()
 
 
-def steps_of(text: str):
+def steps_text(text: str) -> str:
+    """The draft `text` without its block: the document of the retro template it is."""
+    return text[:text.rfind(BLOCK_MARKER)] if BLOCK_MARKER in text else text
+
+
+def steps_of(text: str) -> dict:
     """The draft `text` read as a document of the retro template: its five steps and the answers
-    to the standing questions (templates.py `parse`)."""
-    return templates().parse(retro_template(text), text[:text.rfind(BLOCK_MARKER)]
-                             if BLOCK_MARKER in text else text)
+    to the standing questions, by field (template_door.parse)."""
+    return template_door.parse(TEMPLATE_NAME, steps_text(text), **retro_where(text))
 
 
 def steps_problems(text: str) -> list[str]:
     """What keeps the draft `text` from holding every step the retro template requires, the
     steps and each answer to the standing questions among them; none where it does."""
-    found = templates().check(retro_template(text), steps_of(text))
-    return [finding.fix for finding in found if finding.severity == templates().REFUSE]
+    found = template_door.check(steps_text(text), template=TEMPLATE_NAME, **retro_where(text))
+    return [finding["fix"] for finding in template_door.refusals(found)]
 
 
 STEP_COMMENT = re.compile(r"\s*<!-- ([a-z_]+): [^\n]*?-->")
@@ -2459,7 +2461,7 @@ def current_form(text: str) -> str | None:
     nothing changes or a step it would move has no next step to go to."""
     cut = min((index for index in (text.find(JUDGE_BEGIN), text.find(BLOCK_MARKER)) if index >= 0),
               default=len(text))
-    headings = {field.name: field.heading for field in retro_template().fields}
+    headings = {field["name"]: field["heading"] for field in retro_fields()}
     out, carry = [], ""
     for section in re.split(r"(?m)^(?=## )", text[:cut]):
         title, newline, rest = section.partition("\n")
@@ -2495,11 +2497,11 @@ def read_draft(path: Path | None, tracker: str, number: int, command: str) -> tu
         raise QueueError(f"retro.py {command}: no draft of retro #{number} at {path}; write it "
                          f"with `retro.py collect {number}` (it writes there), or pass --draft")
     text = work_tickets.read_file(path, "the retro draft")
-    if not templates().INPUTS_PATTERN.search(text) and steps_problems(text):
+    if not template_door.INPUTS_PATTERN.search(text) and steps_problems(text):
         converted = current_form(text)
         if converted is not None and not steps_problems(converted):
             print(f"retro.py {command}: the draft {path} follows an older retro template; read "
-                  f"it in the current form ({retro_template().path or TEMPLATE_NAME})")
+                  f"it in the current form (templates/{TEMPLATE_NAME}.md)")
             return path, converted
     return path, text
 
@@ -2569,8 +2571,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
     to the committed retro doc `doc` at commit `sha` (`url`), which holds the facts and block the
     next collect reads; where no commit holds the draft (`doc` None), the drafted facts
     themselves, the block following in its own comments (`block_parts`)."""
-    template = retro_template(text)
-    drafted = steps_of(text).fields
+    drafted = steps_of(text)
     classes = judged_classes(block, root)
     lines = judged_class_lines(classes, block)
     work = [item["finding"] for item in block["findings"] if item["kind"] == WORK]
@@ -2600,7 +2601,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
         "classes": "\n".join(lines).strip(),
         "decisions": "\n\n".join(part for part in decided if part),
     }
-    body = templates().render(template, fields)
+    body = template_door.render(TEMPLATE_NAME, fields, inputs=text, **retro_where(text))
     return (f"{REPORT_MARKER}\n# Retro #{number}: the report\n\n{body.rstrip()}\n"
             + (f"\n{doc_marker(sha, doc)}\n" if doc else ""))
 
@@ -2624,10 +2625,10 @@ def parts(text: str, number: int, limit: int = COMMENT_LIMIT) -> list[str]:
     is taken for a whole report: `file` checked the whole before it cut it."""
     if len(text) <= limit:
         return [text]
-    unmarked = {REPORT_MARKER, templates().FLEET_MARKER}
+    unmarked = {REPORT_MARKER, template_door.FLEET_MARKER}
     text = "".join(line for line in text.splitlines(keepends=True)
                    if line.strip() not in unmarked
-                   and not templates().TEMPLATE_MARKER_PATTERN.fullmatch(line.rstrip("\n")))
+                   and not template_door.TEMPLATE_MARKER_PATTERN.fullmatch(line.rstrip("\n")))
     size = limit - PART_ROOM
     chunks = [""]
     for line in text.splitlines(keepends=True):
@@ -2863,11 +2864,11 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
 
 
 def public_draft(root: Path, text: str) -> None:
-    found = templates().private_findings(retro_template(), "", text, root)
+    found = template_door.private_findings(TEMPLATE_NAME, "", text, root, **template_door.OWN)
     if found:
         raise QueueError("The retro draft contains private material; nothing was written or posted. "
                          "Remove it from the draft and repeat the command: "
-                         + "; ".join(f"{item.field}: {item.fix}" for item in found))
+                         + "; ".join(f"{item['field']}: {item['fix']}" for item in found))
 
 
 def prepared_report(args: argparse.Namespace, root: Path, tracker: str,
@@ -2878,15 +2879,14 @@ def prepared_report(args: argparse.Namespace, root: Path, tracker: str,
     open_steps = steps_problems(text)
     if open_steps:
         raise QueueError(f"The draft of retro #{args.retro} leaves a step of the retro template "
-                         f"({retro_template().path or TEMPLATE_NAME}) open, so nothing was written: "
+                         f"(templates/{TEMPLATE_NAME}.md) open, so nothing was written: "
                          + "; ".join(open_steps))
     linked = committed_doc(root, draft, text, work_tickets.integration_ref(root)) if link_doc else None
     doc, sha = linked if linked else (None, "")
     url = doc_url(work_tickets.remote_repo(root) or tracker, sha, doc) if doc else ""
     posted = report(block, args.retro, doc, url, sha, text, root, blessed=args.command == "bless")
-    template = retro_template(text)
-    refused = [finding.fix for finding in templates().check(template, templates().parse(
-        template, posted)) if finding.severity == templates().REFUSE]
+    refused = [finding["fix"] for finding in template_door.refusals(
+        template_door.check(posted, template=TEMPLATE_NAME, **retro_where(text)))]
     if refused:
         raise QueueError(f"The report of retro #{args.retro} breaks the retro template, so nothing "
                          "was written: " + "; ".join(refused))
@@ -3080,14 +3080,13 @@ def deck_parts(block: dict, text: str, root: Path | None = None
     - the table of what happened, its one table the chapters of the window (STEP_TABLE left out);
     - the standing questions: the one matrix, then the retro's answer to each question;
     - the classes with their causes, fixes and homes, each naming its findings, and what went well."""
-    template = retro_template(text)
-    drafted = steps_of(text).fields
+    drafted = steps_of(text)
     classes = judged_classes(block, root)
 
     def body(name: str) -> str:
         return review.demoted(str(drafted.get(name) or "None."), -1).strip()
 
-    heading = {name: re.sub(r"^\d+\.\s*", "", template.field(name).heading) for name in
+    heading = {name: re.sub(r"^\d+\.\s*", "", retro_field(name, text)["heading"]) for name in
                ("collect", "timeline", "matrix", "answers", "classes")}
     answers = re.sub(r"<!--.*?-->\s*", "", str(drafted.get("answers") or "None."), flags=re.DOTALL).strip()
     steps = [(heading["collect"], without_sections(body("collect"), (LANDED_SECTION, ANSWERS_SECTION))),
@@ -3106,7 +3105,7 @@ def run_deck(args: argparse.Namespace) -> int:
     open_steps = steps_problems(text)
     if open_steps:
         raise QueueError(f"The draft of retro #{args.retro} leaves a step of the retro template "
-                         f"({retro_template().path or TEMPLATE_NAME}) open, so no deck was built: "
+                         f"(templates/{TEMPLATE_NAME}.md) open, so no deck was built: "
                          + "; ".join(open_steps))
     deck = sibling("retro_deck")
     try:

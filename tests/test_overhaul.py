@@ -678,7 +678,7 @@ def answered(text: str) -> str:
     """The draft `text` with every standing question and every question of the overhaul's own
     answered: the first "The suite stays fast.", each "None" does not answer "The tests.", the rest
     None."""
-    open_ended = {item.name for item in retro.questions().fields if not item.none_ok}
+    open_ended = {item["name"] for item in work_tickets.standing_fields() if not item["none_ok"]}
     text = re.sub(r"^(### [^\n]+\n\n)<!-- (\w+): [^\n]*-->$",
                   lambda match: match[1] + ("The tests." if match[2] in open_ended else "None."),
                   text, flags=re.MULTILINE)

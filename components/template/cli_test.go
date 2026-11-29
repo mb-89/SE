@@ -71,3 +71,47 @@ func TestAskParsesRendersAndShowsATemplate(t *testing.T) {
 		t.Fatalf("show of a field without a nested template answers %v, and wants its refusal", err)
 	}
 }
+
+// stamp marks a body as a document of its template, once, and answers reads a fielded template's
+// answered fields only: the standing questions answered `None` are left out (verbs.go).
+func TestAskStampsAndAnswers(t *testing.T) {
+	s.mu.Lock()
+	s.root, s.repository, s.se, s.tree = filepath.Join("..", ".."), SERepository, "", true
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); s.tree = false; s.mu.Unlock() }()
+	answer, err := Ask(context.Background(), "stamp", strings.NewReader(`{"template": "retro", "body": "# Draft\n"}`))
+	if err != nil {
+		t.Fatalf("stamp answers %v", err)
+	}
+	stamped := answer.(Stamped).Document
+	if !strings.HasPrefix(stamped, FleetMarker+"\n<!-- se:template se/retro ") || !strings.HasSuffix(stamped, "\n# Draft\n") {
+		t.Fatalf("stamp answers %q, and wants the fleet marker, the retro's marker, then the body", stamped)
+	}
+	again, _ := Ask(context.Background(), "stamp", strings.NewReader(`{"template": "retro", "body": `+string(mustJSON(stamped))+`}`))
+	if again.(Stamped).Document != stamped {
+		t.Fatalf("a stamped body stamped again answers %q, and wants it unchanged", again.(Stamped).Document)
+	}
+	shown := Show(mustTemplate(t, "standing-questions"), 3)
+	body := "### " + shown.Fields[0].Heading + "\n\nThe tests.\n\n### " + shown.Fields[1].Heading + "\n\nNone.\n"
+	answered, err := Ask(context.Background(), "answers", strings.NewReader(`{"template": "standing-questions", "body": `+string(mustJSON(body))+`}`))
+	if err != nil {
+		t.Fatalf("answers answers %v", err)
+	}
+	if got := answered.(Parsed).Fields; len(got.Keys()) != 1 || got.Value(shown.Fields[0].Name) != "The tests." {
+		t.Fatalf("answers answers %v, and wants the one answered question", got)
+	}
+}
+
+func mustJSON(v any) []byte {
+	out, _ := json.Marshal(v)
+	return out
+}
+
+func mustTemplate(t *testing.T, name string) *Template {
+	t.Helper()
+	templates, err := catalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return templates[name]
+}

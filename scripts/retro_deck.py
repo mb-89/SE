@@ -88,7 +88,7 @@ def decision_note(situation: str, problem: str, others: str, criteria: list[dict
         return "\n".join(f"  - {json.dumps(item, ensure_ascii=False)}" for item in items)
     texts = dict(zip(("situation", "problem", "others"), (situation, problem, others)))
     sections = [f"## {field['heading']}\n\n{' '.join(str(texts[field['name']]).split())}".rstrip()
-                for field in template_door.show(DECISION_TEMPLATE)["fields"] if field["name"] in texts]
+                for field in template_door.show(DECISION_TEMPLATE, **template_door.OWN)["fields"] if field["name"] in texts]
     fence = (f"```pugh\ncriteria:\n{lines(criteria)}\ncandidates:\n{lines(candidates)}\n"
              f"datum: {json.dumps({'prefer': [datum]})}\n```")
     return "\n\n".join([*sections, fence])
@@ -141,7 +141,7 @@ def anything_else() -> tuple[str, str]:
 
 def decision_problems(body: str) -> list[str]:
     """What the decision template refuses in a decision chapter's `body`."""
-    return [finding["fix"] for finding in template_door.refusals(template_door.check(body, template=DECISION_TEMPLATE))]
+    return [finding["fix"] for finding in template_door.refusals(template_door.check(body, template=DECISION_TEMPLATE, **template_door.OWN))]
 
 
 def chapters(text: str) -> list[tuple[str, str]]:
@@ -232,7 +232,7 @@ def vault(kind: issue_kinds.Kind, written: str, folder: Path, home: str | None =
     a note per step, then a note per decision asking for a bless; the ids of the decisions' notes. The
     build machine's home folder (`home`, by default this one's) is written as `~` (`homeless`)."""
     written = times(homeless(written, str(Path.home()) if home is None else home))
-    fields = template_door.parse(TEMPLATE_NAME, written)
+    fields = template_door.parse(TEMPLATE_NAME, written, **template_door.OWN)
     steps = chapters(fields["steps"])
     decisions = [] if fields["decisions"].strip() == NONE else chapters(fields["decisions"])
     folder.mkdir(parents=True, exist_ok=True)

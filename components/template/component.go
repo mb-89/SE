@@ -124,6 +124,8 @@ type state struct {
 	root       string
 	repository string
 	se         string
+	tree       bool   // the checkout's own templates from its working tree, not origin's branch
+	at         string // the checkout's own templates as they stood at this commit
 }
 
 var s = state{root: ".", repository: SERepository}

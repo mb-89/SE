@@ -984,7 +984,7 @@ def code_check(root: Path) -> tuple[list[str], list[str]]:
 
 def question_fields() -> list[tuple[str, str]]:
     """The overhaul's own questions as SE's checkout holds them: each field with its heading."""
-    return [(item["name"], item["heading"]) for item in template_door.show(scrutiny.QUESTIONS_TEMPLATE)["fields"]]
+    return [(item["name"], item["heading"]) for item in template_door.show(scrutiny.QUESTIONS_TEMPLATE, **template_door.OWN)["fields"]]
 
 
 def render(facts: Facts, questions: list[tuple[str, str]] | None = None) -> str:
@@ -1408,7 +1408,7 @@ def draft(found: Gathered) -> str:
     for name in QUESTION_FIELDS:
         item = template_door.field(overhaul_template(), name)
         lines += ["", f"## {item['heading']}", "", f"<!-- {item['name']}: {item['says']} -->", "",
-                  template_door.show(TEMPLATE_NAME, nested=[name], level=3)["sections"].rstrip("\n")]
+                  template_door.show(TEMPLATE_NAME, nested=[name], level=3, **template_door.OWN)["sections"].rstrip("\n")]
     block = json.dumps(found.data(), indent=2, ensure_ascii=False)
     lines += ["", JUDGE_BEGIN, "## Judgment", "",
               "The judge reads se itself (the README, the agents and skills, the rule book, the "
@@ -1435,7 +1435,7 @@ def overhaul_template() -> dict:
     """The overhaul's document template, TEMPLATE_NAME, as SE's checkout holds it: the Go engine's
     description of it (template_door.show), asked once per process."""
     if TEMPLATE_NAME not in _SHOWN:
-        _SHOWN[TEMPLATE_NAME] = template_door.show(TEMPLATE_NAME)
+        _SHOWN[TEMPLATE_NAME] = template_door.show(TEMPLATE_NAME, **template_door.OWN)
     return _SHOWN[TEMPLATE_NAME]
 
 
@@ -1462,7 +1462,7 @@ def question_problems(text: str) -> list[str]:
             continue
         problems += [f"{heading}: {finding['fix'].replace('`## ', '`### ')}"
                      for finding in template_door.refusals(
-                         template_door.check(section, template=TEMPLATE_NAME, nested=[name]))]
+                         template_door.check(section, template=TEMPLATE_NAME, nested=[name], **template_door.OWN))]
     return problems
 
 
@@ -1614,7 +1614,7 @@ def report(text: str, block: dict, number: int) -> str:
                  + "\n\n" + BLOCK_MARKER + "\n"
                  + review.fenced(json.dumps(block, indent=2, ensure_ascii=False), "yaml"),
     }
-    body = template_door.render(TEMPLATE_NAME, fields)
+    body = template_door.render(TEMPLATE_NAME, fields, **template_door.OWN)
     return f"{REPORT_MARKER}\n# Overhaul #{number}: the report\n\n{body.rstrip()}\n"
 
 
@@ -1641,7 +1641,7 @@ def deck_parts(text: str, block: dict, number: int
     well and the facts, without the block the next overhaul reads), then one decision chapter per
     finding, which holds it in full."""
     review = sibling("review")
-    fields = template_door.parse(TEMPLATE_NAME, report(text, block, number))
+    fields = template_door.parse(TEMPLATE_NAME, report(text, block, number), **template_door.OWN)
     fields["facts"] = str(fields["facts"]).split(BLOCK_MARKER)[0]
     # Each finding is a decision chapter at the end, so the findings step names them alone (SE#1826,
     # requirement 9: nothing twice).

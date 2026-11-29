@@ -114,20 +114,20 @@ def report(retro_section: str, not_delivered: str) -> str:
 
 def answered(**answers: str) -> str:
     """A field report's Retro section: each standing question, `answers` by its field, else None."""
-    return "\n".join(f"### {item.heading}\n\n{answers.get(item.name, 'None.')}\n"
-                     for item in retro.questions().fields)
+    return "\n".join(f"### {item['heading']}\n\n{answers.get(item['name'], 'None.')}\n"
+                     for item in work_tickets.standing_fields())
 
 
 def steps() -> str:
     """The five steps of the retro template, filled from its example."""
-    template = retro.retro_template()
-    return retro.templates().render(template, template.example["fields"])
+    shown = template_door.show(retro.TEMPLATE_NAME, **template_door.OWN)
+    return template_door.render(retro.TEMPLATE_NAME, shown["example"]["fields"], **template_door.OWN)
 
 
 def fill_steps(text: str) -> str:
     """The draft `text` with every standing question answered None ("The tests." where None does not
     answer it) and decisions left open."""
-    open_ended = {item.name for item in retro.questions().fields if not item.none_ok}
+    open_ended = {item["name"] for item in work_tickets.standing_fields() if not item["none_ok"]}
     text = re.sub(r"^(### [^\n]+\n\n)<!-- (\w+): [^\n]*-->$",
                   lambda match: match[1] + ("The tests." if match[2] in open_ended else "None."),
                   text, flags=re.MULTILINE)
@@ -621,7 +621,8 @@ def test_the_draft_ends_in_the_block_that_parses_back(checkout):
     text = retro.draft(found)
 
     assert "# Retro draft for #30\n" in text
-    assert retro.templates().marked_version(retro.retro_template(), text) == retro.retro_template().version
+    assert (template_door.marked_version(retro.TEMPLATE_NAME, text)
+            == template_door.show(retro.TEMPLATE_NAME, **template_door.OWN)["version"])
     assert "| landed | 2 | 5 |" in text
     assert "| #11 feat/a | 1 | 1 | 35.4 s | #22 |" in text
     assert "- **check**: " in text and "broken 1 of 3\n  - #23: check failure" in text
@@ -1153,9 +1154,9 @@ def test_collect_lists_the_windows_answers_to_the_tooling_questions_so_a_gap_nam
     present; the retro's collect lists the window's answers by question, so a gap two reports name
     stands together."""
     lines = retro.answer_lines(collected(checkout))
-    names = [item.name for item in retro.questions().fields]
+    names = [item["name"] for item in work_tickets.standing_fields()]
     assert names[-3:] == ["longest", "wished_tool", "tooling_starfish"]
-    heading = retro.questions().field("wished_tool").heading
+    heading = next(item["heading"] for item in work_tickets.standing_fields() if item["name"] == "wished_tool")
     at = lines.index(f"#### {heading}")
     assert lines[at + 2:at + 4] == [f"- #11: {WISHED}", f"- #12: {WISHED}"]
 
@@ -1446,7 +1447,7 @@ def test_bless_goes_from_answered_draft_to_closed_with_gate_open_in_one_call(
         checkout, tmp_path, monkeypatch, blessing, old_form, capsys):
     text = judged_draft(checkout)
     if old_form:
-        text = retro.templates().INPUTS_PATTERN.sub("", text)
+        text = template_door.INPUTS_PATTERN.sub("", text)
         text = re.sub(r"^## ([1-5])\.", lambda match: f"## {int(match[1]) + 1}.",
                       text, flags=re.MULTILINE)
         text = text.replace("## 2. Collect", "## 1. Field feedback\n\n"
@@ -1759,7 +1760,7 @@ def test_a_report_proper_over_the_limit_posts_in_numbered_parts(checkout, monkey
     assert all_comments[-1].startswith("<!-- se:retro-state report findings=")
     # Each part is unmarked, so the gate takes none for a whole report; file checked the whole.
     assert comments[0].startswith("# Retro #30: the report\n")
-    assert not any(retro.REPORT_MARKER in comment or retro.templates().FLEET_MARKER in comment
+    assert not any(retro.REPORT_MARKER in comment or template_door.FLEET_MARKER in comment
                    for comment in comments)
     label = "\n\n_Part {} of %d of the report of retro #30._\n" % total
     assert all(comment.endswith(label.format(index)) for index, comment in
@@ -1815,7 +1816,7 @@ def test_file_reads_a_draft_of_the_older_six_step_template_in_the_current_form(
                 "## 3. Table of what happened", "## 3. The standing questions":
                 "## 4. The standing questions", "## 4. Classes and homes": "## 5. Classes and homes",
                 "## 5. The person decides": "## 6. The person decides"}
-    old = retro.templates().INPUTS_PATTERN.sub("", text)
+    old = template_door.INPUTS_PATTERN.sub("", text)
     for new, before in headings.items():
         old = old.replace(f"\n{new}\n", f"\n{before}\n", 1)
     first = old.index("## 2. Collect")
@@ -1841,13 +1842,13 @@ def test_file_reads_a_draft_of_the_older_six_step_template_in_the_current_form(
 def test_file_checks_the_template_inputs_recorded_at_collection_not_the_newest_form(
         checkout, tmp_path, monkeypatch):
     text = judged_draft(checkout)
-    engine = retro.templates()
-    old = retro.retro_template()
+    engine = templates
+    old = engine.own("retro")
     assert engine.marked_version(old, text) == old.version
     latest = dataclasses.replace(old, version="99.0.0", fields=(*old.fields, engine.Field(
         name="later", kind="text", heading="Added after the answers", required=True)))
-    own = engine.own
-    monkeypatch.setattr(engine, "own", lambda name: latest if name == "retro" else own(name))
+    load = engine.load
+    monkeypatch.setattr(engine, "load", lambda *a, **k: {**load(*a, **k), "retro": latest})
     tracker = FakeTracker()
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
@@ -1866,19 +1867,18 @@ def test_file_checks_the_template_inputs_recorded_at_collection_not_the_newest_f
 def test_a_draft_that_records_no_version_is_judged_by_the_template_at_its_start(checkout, monkeypatch):
     """A draft collected before drafts recorded their inputs, then the standing questions grew: the
     deck refused it for the new questions. It is judged by the template of its window's end."""
-    engine = retro.templates()
-    old = retro.retro_template()
+    engine = templates
+    old = engine.own("retro")
     text = judged_draft(checkout)
     legacy = engine.TEMPLATE_MARKER_PATTERN.sub("", engine.INPUTS_PATTERN.sub("", text))
-    assert not engine.marked_version(old, legacy)
+    assert not template_door.marked_version(retro.TEMPLATE_NAME, legacy)
     latest = dataclasses.replace(old, version="99.0.0", fields=(*old.fields, engine.Field(
         name="later", kind="text", heading="Added after the start", required=True)))
-    own = engine.own
-    monkeypatch.setattr(engine, "own", lambda name: latest if name == "retro" else own(name))
+    load = engine.load
+    monkeypatch.setattr(engine, "load", lambda *a, **k: {**load(*a, **k), "retro": latest})
     asked = []
-    monkeypatch.setattr(retro, "template_version_at", lambda template, when: asked.append(when) or old.version)
-    monkeypatch.setattr(engine, "historical_inputs",
-                        lambda template, version: old if version == old.version else None)
+    monkeypatch.setattr(retro, "template_revision_at", lambda when: asked.append(when) or "abc1234")
+    monkeypatch.setattr(engine, "own_at", lambda name, commit: old if (name, commit) == ("retro", "abc1234") else None)
     assert not retro.steps_problems(legacy)
     assert asked and asked[0].startswith("20")
     assert any("Added after the start" in problem for problem in retro.steps_problems(engine.renew(latest, text)))
@@ -2375,8 +2375,7 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
     posts from it are documents of the retro template, its five steps in order, the standing
     questions against the timeline's chapters in step 3's matrix, and in step 4 each class with
     its home in the home order and its state against the tree."""
-    template = retro.retro_template()
-    headings = [item.heading for item in template.fields]
+    headings = [item["heading"] for item in retro.retro_fields()]
     assert headings == ["1. Collect", "2. Table of what happened", "3. The standing questions",
                         "Answers to the standing questions", "4. Classes and homes",
                         "5. The person decides"]
@@ -2396,7 +2395,7 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
     assert "| What goes well, and what makes it go well? | #11 |  |  |" in text
     assert ("| Which rule, prompt or tool made each bad output, and what change stops it? |  | "
             "#12 |  |") in text
-    assert all(f"| {retro.cell(question.heading)} |" in text for question in retro.questions().fields)
+    assert all(f"| {retro.cell(question['heading'])} |" in text for question in work_tickets.standing_fields())
     assert "Home order, strongest first: check, refusal, gate, prefill, checklist line, command, " \
            "setting, sentence." in text
 
@@ -2415,8 +2414,7 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
     assert "| What goes well, and what makes it go well? | #11 |  |  |" in comment
     assert ("Home: refusal (home 2 of 8), `scripts/work_tickets.py`; tree: open" in comment)
     assert "Open classes: Lost reports." in comment
-    assert [finding.fix for finding in templates.check(template, templates.parse(
-        template, comment)) if finding.severity == templates.REFUSE] == []
+    assert template_door.refusals(template_door.check(comment, template=retro.TEMPLATE_NAME, **template_door.OWN)) == []
 
 
 def result_event(cost: float | None, input_tokens: int, output_tokens: int) -> dict:
