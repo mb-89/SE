@@ -554,6 +554,22 @@ integration branch past a failing one.
   - Go line (frozen): the battery, with SE's own rules as checks.
 - **Related:** gen-001, wrk-006
 
+### tst-005 Counts are queries
+
+A count that is not fixed by its nature, such as how many checks, rules or commands there are, is
+read from its source wherever a test or a check needs it, never written down as a number.
+
+- **Why:** a list that has four entries today has five tomorrow, and a number written beside it
+  breaks the next change that adds one.
+- **Without it:** every addition fails a test that only counted, and another round fixes a number.
+- **Prevents:** a test pinned to a registry's current size; a count that drifts from its source.
+- **Implementations:**
+  - se: [`<se>/scripts/hygiene.py`](../../../../scripts/hygiene.py)'s check `fixed-count` refuses
+    a comparison of a registry's length (`len(<UPPER_CASE constant>)`) with a whole-number literal
+    in scripts and tests; its checks are one registry, `CHECKS`, that its tests count.
+  - A count written in prose or in a string: by judgment.
+- **Related:** gen-002, tst-004
+
 ## doc: documentation and surfaces
 
 ### doc-001 Talk only about what you own
@@ -822,6 +838,26 @@ equivalent final report, saying None only when there truly was none.
     and the field report's Retro instructions in
     [the pull request template](../../../../.github/pull_request_template.md).
 - **Related:** gen-003, gen-006, des-019, wrk-009
+
+### wrk-011 Small merge conflicts are the integrator's
+
+A small merge conflict at landing, one that is mechanical, keeps both sides or is in a regenerated
+file, is resolved by the integrator, and only a conflict that changes behaviour goes back to the
+worker.
+
+- **Why:** the integrator merges for a living; a round back to the worker for a mechanical
+  conflict costs a session and lands later than the fix it holds.
+- **Without it:** every parallel landing that touches the same lines sends a worker another round.
+- **Prevents:** rounds spent on mechanical conflicts; a pull request sent back for a regenerated
+  file.
+- **Implementations:**
+  - se: `integrate` takes the integration branch's side of a regenerated file and regenerates it,
+    and merges component versions past their claims (`<se>/scripts/component_versions.py`);
+    `deliver` merges the newest integration branch first, so the worker sees its conflicts before
+    it pushes ([Integration branch](../SKILL.md#integration-branch)).
+  - se: the integrator resolves any other small conflict by hand, by judgment
+    ([the integrator's procedure](../../../agents/integrator.md)).
+- **Related:** wrk-005, gen-002
 
 ## dec: decisions
 

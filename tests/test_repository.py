@@ -147,6 +147,20 @@ def test_ses_known_facts_have_one_computation_each() -> None:
     assert {fact.level for fact in hygiene.KNOWN_FACTS.values()} <= {"warn", "error"}
 
 
+def test_fixed_count_refuses_a_registry_length_held_to_a_fixed_number(tmp_path: Path) -> None:
+    """Rule book tst-005: `len(<UPPER_CASE registry>)` compared with a whole number is a finding;
+    a count read from the registry, and the length of a local list, are not."""
+    repo = spot_repo(tmp_path, {"tests/test_x.py": (
+        "import hygiene\n"
+        "assert len(hygiene.CHECKS) == 14\n"
+        "assert 3 < len(RULES)\n"
+        "assert len(found) == 1\n"
+        "assert f'{len(hygiene.CHECKS)} checks'\n")})
+    assert hygiene.fixed_count_findings(repo) == [
+        f"tests/test_x.py:{line}: compares the length of a registry with a fixed number; derive "
+        "the count from the registry itself (rule book tst-005)" for line in (2, 3)]
+
+
 def test_the_allow_lists_say_why() -> None:
     assert all(reason.strip() for reason in [*hygiene.BINARY_ALLOWED.values(), *hygiene.LARGE_ALLOWED.values(),
                                              *(reason for _, reason in hygiene.GIT_ALLOWED.values())])
@@ -176,7 +190,7 @@ def test_hygiene_passes_a_clean_checkout(repo: Path, no_allow_lists: None, capsy
                   "scripts/tool.py": "import git_door\ngit_door.run('status')\n"})
     assert hygiene.main(["--repo", str(repo)]) == 0, capsys.readouterr().out
     out = capsys.readouterr().out.splitlines()
-    assert out[-1].startswith("hygiene: passed (15 checks) in ")
+    assert out[-1].startswith(f"hygiene: passed ({len(hygiene.CHECKS)} checks) in ")
     assert out[0].startswith("hygiene: neutral-home: skipped: ") and "no origin remote" in out[0]
     assert out[1] == "hygiene: doors: skipped: the checkout declares no door in scripts/doors"
 

@@ -2,7 +2,7 @@
 
 # Rules
 
-The 78 rules in force: the rule book's 66 and 12 guidance notes, the notes after the book.
+The 80 rules in force: the rule book's 68 and 12 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -35,6 +35,7 @@ The 78 rules in force: the rule book's 66 and 12 guidance notes, the notes after
 | `tst-002` | Fast tests |
 | `tst-003` | Measured performance, no blind waits |
 | `tst-004` | Every mechanical rule is a check |
+| `tst-005` | Counts are queries |
 | `doc-001` | Talk only about what you own |
 | `doc-002` | Write for your reader |
 | `doc-003` | No inside baseball for readers |
@@ -51,6 +52,7 @@ The 78 rules in force: the rule book's 66 and 12 guidance notes, the notes after
 | `wrk-008` | Neutral by construction |
 | `wrk-009` | Visible sessions |
 | `wrk-010` | Report all friction |
+| `wrk-011` | Small merge conflicts are the integrator's |
 | `dec-001` | Class or case |
 | `dec-002` | Is the problem real |
 | `dec-003` | Keep what we have |
