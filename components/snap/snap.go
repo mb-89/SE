@@ -29,6 +29,12 @@ type Issue struct {
 	ClosedAt  string
 	CreatedAt string
 	UpdatedAt string
+	// Assignees are the logins it is assigned to.
+	Assignees []string
+	// BlockedBy and Blocking are GitHub's issue dependencies: how many open
+	// issues block it, and how many it blocks (issue_dependencies_summary).
+	BlockedBy int
+	Blocking  int
 }
 
 // Has says whether the issue carries the label, as written.
@@ -45,6 +51,10 @@ func (i Issue) Has(label string) bool {
 type Pull struct {
 	Number    int
 	Repo      string
+	Title     string
+	URL       string
+	CreatedAt string
+	Labels    []string
 	State     string // lower case
 	Head      string
 	HeadSHA   string
@@ -67,10 +77,64 @@ func Issues(family map[string]github.Snapshot) []Issue {
 			State: strings.ToLower(str(d, "state")), Reason: strings.ToLower(str(d, "state_reason", "stateReason")),
 			Labels: labels(d["labels"]), Body: str(d, "body"), URL: str(d, "html_url", "url"),
 			ClosedAt: str(d, "closed_at", "closedAt"), CreatedAt: str(d, "created_at", "createdAt"),
-			UpdatedAt: str(d, "updated_at", "updatedAt"),
+			UpdatedAt: str(d, "updated_at", "updatedAt"), Assignees: logins(d["assignees"]),
+			BlockedBy: count(d, "blocked_by"), Blocking: count(d, "blocking"),
 		})
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Number < out[b].Number })
+	return out
+}
+
+// IssueOf reads one issue as a list read holds it, its repository repo.
+func IssueOf(repo string, data any) (Issue, bool) {
+	d, ok := data.(map[string]any)
+	if !ok {
+		return Issue{}, false
+	}
+	list := Issues(map[string]github.Snapshot{"one": {Repo: repo, Data: d}})
+	return list[0], true
+}
+
+// PullOf reads one pull request as a list read holds it, its repository repo.
+func PullOf(repo string, data any) (Pull, bool) {
+	d, ok := data.(map[string]any)
+	if !ok {
+		return Pull{}, false
+	}
+	list := Pulls(map[string]github.Snapshot{"one": {Repo: repo, Data: d}})
+	return list[0], true
+}
+
+// IsPull says whether an issues-list item is a pull request, as GitHub's
+// issues list holds those too.
+func IsPull(data any) bool {
+	d, _ := data.(map[string]any)
+	_, ok := d["pull_request"]
+	return ok
+}
+
+// count reads one count of an issue's issue_dependencies_summary.
+func count(d map[string]any, key string) int {
+	s, _ := d["issue_dependencies_summary"].(map[string]any)
+	n, _ := s[key].(float64)
+	return int(n)
+}
+
+// logins reads the logins of a list of users, or of GraphQL's {"nodes": [...]}.
+func logins(v any) []string {
+	if d, ok := v.(map[string]any); ok {
+		v = d["nodes"]
+	}
+	list, _ := v.([]any)
+	var out []string
+	for _, u := range list {
+		switch u := u.(type) {
+		case map[string]any:
+			out = append(out, str(u, "login"))
+		case string:
+			out = append(out, u)
+		}
+	}
 	return out
 }
 
@@ -85,7 +149,9 @@ func Pulls(family map[string]github.Snapshot) []Pull {
 		head, _ := d["head"].(map[string]any)
 		base, _ := d["base"].(map[string]any)
 		out = append(out, Pull{
-			Number: number(d, s), Repo: s.Repo, State: strings.ToLower(str(d, "state")),
+			Number: number(d, s), Repo: s.Repo, Title: str(d, "title"), URL: str(d, "html_url", "url"),
+			CreatedAt: str(d, "created_at", "createdAt"), Labels: labels(d["labels"]),
+			State: strings.ToLower(str(d, "state")),
 			Head: or(str(head, "ref"), str(d, "headRefName")), HeadSHA: or(str(head, "sha"), str(d, "headRefOid")),
 			Base: or(str(base, "ref"), str(d, "baseRefName")), Body: str(d, "body"),
 			Mergeable: strings.ToLower(str(d, "mergeable_state", "mergeStateStatus")),
