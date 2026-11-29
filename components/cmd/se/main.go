@@ -54,6 +54,7 @@ func main() {
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delegation.Verb)
+	cli.Add(delegation.StartsVerb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }
