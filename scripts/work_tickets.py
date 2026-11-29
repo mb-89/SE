@@ -144,7 +144,7 @@ ISSUE_SNAPSHOT = "issue.json"
 COMMENTS_READ = "comments-read.json"
 BODY_READ = "body-read.json"
 # Written by an intake from files (without gh): the first move out of todo reads the issue again
-# (se queue move, components/queue/write.go).
+# (reread_before_hold).
 REREAD = "reread-before-hold.json"
 # The issue templates belong to se, wherever a project keeps it; messages name them relative to it.
 TEMPLATE_DIRECTORY = ".github/ISSUE_TEMPLATE"
