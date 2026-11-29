@@ -288,6 +288,30 @@ def test_an_untagged_version_is_tagged_as_it_is(checkout, capsys):
     assert "Released v2.0.0 as it is: tagged " in out
 
 
+def test_a_release_tags_no_tree_whose_suite_failed_however_it_is_called(checkout, capsys):
+    """v23.0.0 was tagged after a landing failed the suite: release asks the one acceptance logic
+    for a passing verdict on the very tree it tags and refuses without one (SE#2116)."""
+    (checkout / "se.toml").write_text(settings("2.0.0"), encoding="utf-8", newline="\n")
+    git(checkout, "commit", "-q", "-am", "start at 2.0.0")
+    integrate(checkout, "feature/topic-20261106")
+    assert push(checkout) == 0
+    work_tickets.sibling("verdicts").record(checkout, "suite", "HEAD", False)
+    with pytest.MonkeyPatch.context() as patch:
+        as_integrator(patch, checkout)
+        assert work_tickets.main(["release", "--repo", REMOTE, "--worktree", str(checkout)]) == 1
+    err = capsys.readouterr().err
+    assert "Cannot release v2.0.0: the tree of " in err and "nothing was tagged" in err
+    assert "v2.0.0" not in origin_tags(checkout)
+
+
+def test_the_release_s_tag_step_refuses_a_commit_whose_tree_has_no_verdict(checkout):
+    commit_on(checkout, "fix/untested", "never tested")
+    untested = git(checkout, "rev-parse", "fix/untested")
+    with pytest.raises(work_tickets.QueueError, match=r"Cannot release v9\.9\.9: the tree of \w+, "
+                       r"which it would tag, is not accepted; nothing was tagged:\n  suite: "):
+        work_tickets.refuse_untested_release(checkout, "v9.9.9", untested)
+
+
 def test_other_branches_and_merges_release_nothing(checkout, capsys):
     integrate(checkout, "feature/topic-20261106")
     git(checkout, "switch", "-q", "-c", "fix/other-20261106")

@@ -13915,6 +13915,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
         if released is None:
             return f"Nothing to release: {target} at {base[:12]} holds no integration since the last release"
         tag = released[0]
+        refuse_untested_release(root, tag, base)
         if release_by_workflow(root):
             workflow_tags(tag)
             return (f"{tag} is on {target} without its tag: the release workflow tags it on its "
@@ -14001,6 +14002,17 @@ def read_back_release(root: Path, tag: str) -> str:
     return short
 
 
+def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
+    """Refuse to tag `commit` as `tag` unless its exact tree carries the passing verdicts the one
+    acceptance logic asks (`acceptance`), however the release is called: a release chained after a
+    failed landing tags nothing (SE#2116, v23.0.0)."""
+    refusals = acceptance(root, commit)
+    if refusals:
+        raise QueueError(
+            f"Cannot release {tag}: the tree of {commit[:12]}, which it would tag, is not accepted; "
+            "nothing was tagged:\n" + "\n".join(f"  {refusal}" for refusal in refusals))
+
+
 def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     """After the read-back: the checkout at the landed release commit, its tag pushed or left to
     the release workflow, the landing branch gone."""
@@ -14008,6 +14020,7 @@ def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     checked_git(root, "switch", "-q", target)
     checked_git(root, "merge", "-q", "--ff-only", commit)
     run_git(root, "branch", "-D", landing)
+    refuse_untested_release(root, tag, commit)
     if release_by_workflow(root):
         workflow_tags(tag)
     else:
