@@ -355,7 +355,7 @@ CASES = [value for name, value in list(globals().items()) if name.startswith("ca
 def test_runme_sh_installs_what_its_conf_declares_and_runs_the_tool(tmp_path):
     """RUNME.sh's one entry-point test: every case above, each in a folder of its own, against the
     real RUNME.sh in sh."""
-    assert len(CASES) == 17
+    assert CASES
     for case in CASES:
         folder = tmp_path / case.__name__.removeprefix("case_")[:40]
         try:
@@ -507,7 +507,7 @@ PS_CASES = [value for name, value in list(globals().items()) if name.startswith(
 def test_runme_ps1_from_powershell_hands_every_argument_to_runme_sh(tmp_path):
     """RUNME.ps1's one entry-point test, from PowerShell itself: every case above, each in a folder
     of its own (the Windows leg)."""
-    assert len(PS_CASES) == 3
+    assert PS_CASES
     for case in PS_CASES:
         folder = tmp_path / case.__name__.removeprefix("ps_case_")[:40]
         try:

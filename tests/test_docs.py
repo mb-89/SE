@@ -687,8 +687,9 @@ def test_setup_and_ci_install_html_before_they_build():
                                  ("check.yml", "work_tickets.py suite")):
         text = (workflows / workflow).read_text(encoding="utf-8")
         assert text.index("build_docs.py --install-html") < text.index(build_step), workflow
-    for setup in ("setup.sh", "setup.ps1"):
-        assert "build_docs.py --install-html" in (ROOT / "scripts" / setup).read_text(encoding="utf-8")
+    for setup in ("setup.sh", "setup.ps1"):  # each hands its steps to se_setup.py
+        assert "se_setup.py" in (ROOT / "scripts" / setup).read_text(encoding="utf-8")
+    assert "build_docs.install_html(" in (ROOT / "scripts" / "se_setup.py").read_text(encoding="utf-8")
 
 
 def test_ci_installs_obs_html_with_the_runners_token_into_the_suites_obs_folder():
