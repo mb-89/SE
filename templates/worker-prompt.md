@@ -22,7 +22,7 @@ fields:
   - name: se
     kind: line
     required: true
-    says: "The root of the SE checkout the agent file lives under, `<se>` in SE's texts; `work_tickets.py message write` fills it with its own SE's root where it is not given."
+    says: "The root of the SE checkout the agent file lives under, `<se>` in SE's texts; `work_tickets.py message write` fills it where it is not given: with a cloud session's, `~/.claude/skills/se`, where `place` is `branch`, else with its own SE's root."
   - name: issue
     kind: line
     required: true

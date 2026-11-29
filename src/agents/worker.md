@@ -273,6 +273,10 @@ report, and then we collect it in the retros."
    `templates/delivery-notice.md`. No questions, no other messages. A worker whose prompt names
    none sends nothing: the integrator's `queue` lists the delivered pull request.
 
+   What you want the retro to read goes in your field report; `se note` keeps a note until you
+   write it there. Your session's end runs `se cleanup` (the SessionEnd hook), which removes what
+   you left ([Notes, reports and cleanup](../skills/work-model/SKILL.md#notes-reports-and-cleanup)).
+
 Every push goes through `work_tickets.py push` (`deliver` runs it): it runs the public check's push
 gate and retries a transient GitHub refusal once a minute, ten attempts. Never `git push` by hand.
 
