@@ -55,6 +55,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
 | `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
+| `scripts/ci_steps.py` | the check job's step variables, git, GitHub, processes | each step's verdict and annotations | Go `integration`: the check job's steps |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
 | `scripts/code_templates.py` | a code template's files | the scaffold | Go `template`: code templates |
@@ -128,14 +129,15 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_relay.py` | kern's GitHub relay | the relayed steps | Go `delegation`: kern's GitHub component serves the steps itself |
 | `scripts/se_runtimes.py` | a component tree's runtimes, processes | the runtimes' verdict | Go `start`: the runtimes check |
 | `scripts/se_script.py` | | the scripts' help and logging | door: the shared part of every Python script, which goes with the last one |
+| `scripts/se_setup.py` | git, the se binary, processes | the hooks, the merge driver, the identity, the local list's ignore line | Go `start`: a clone's hook setup |
 | `scripts/se_start.py` | the se binary | the deprecated forward to the start's verbs, and the trial-start entrance (`status --offline`) every released SE runs | Go `start`: the steps are ported (`components/start`); the forward goes once no supported SE trial-starts through it |
 | `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
 | `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |
 | `scripts/se_workflows.py` | git, the project's workflows | their generated local copies | Go `start`: the workflows |
 | `scripts/session_cost.py` | session transcripts | what sessions spend | ad hoc: written nowhere, called by nothing |
-| `scripts/setup.ps1` | git | the hooks, the identity, the local list | launcher: a clone's setup on Windows |
-| `scripts/setup.sh` | git | the hooks, the identity, the local list | launcher: a clone's setup |
+| `scripts/setup.ps1` | | | launcher: a clone's setup on Windows, handed to `se_setup.py` |
+| `scripts/setup.sh` | | | launcher: a clone's setup, handed to `se_setup.py` |
 | `scripts/shell_door.py` | | the shell's answers | door: the shell's |
 | `scripts/spawn_guard.py` | the tests' process starts | refused starts | Python `components`: a pytest plugin, which wraps Python itself; it moves beside the tests' fakes |
 | `scripts/story_check.py` | a story deck | its findings | Python `render`: with the decks it checks |

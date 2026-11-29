@@ -95,7 +95,10 @@ def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() 
     assert "    needs: [trust, kern-platforms, showcase]\n" in check
     # A required check that is skipped counts as passed: check runs whatever kern-platforms answered.
     assert "    if: ${{ !cancelled() }}\n" in check
-    assert re.search(r'if \[ "\$PLATFORMS" != success \]; then\n.*\n\s+exit 1', check), "check fails unless kern-platforms passed"
+    import ci_steps  # the step's one line runs it (tests/test_ci_reuse.py holds each answer)
+    assert "PLATFORMS: ${{ needs.kern-platforms.result }}" in check
+    assert "        run: python3 scripts/ci_steps.py platforms\n" in check
+    assert ci_steps.platforms({"PLATFORMS": "failure", "SUITE": "run"}) == 1, "check fails unless kern-platforms passed"
     assert "      - name: SE's start, hook and setup scripts passed on Windows\n" in check
 
 

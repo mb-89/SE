@@ -282,6 +282,9 @@
     "--step",
     "next",
 ]
+"se_setup.py" = [
+    "--copilot",
+]
 "se_start.py" = [
     "--cache (deprecated)",
     "--greeting (deprecated)",

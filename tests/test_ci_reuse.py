@@ -2,13 +2,15 @@
 landing (scripts/ci_reuse.py, docs/tests.md "One suite run per tree"): which earlier run counts, that a
 failed one keeps `check` failed, when everything runs, and the workflow steps that act on the decision.
 GitHub is a fake door, or for the end-to-end decision a local HTTP server; the workflow is read as
-text and its decision steps run as its runner runs them."""
+text and the steps that act on the decision, one line of scripts/ci_steps.py each, run in
+this process."""
 
 from __future__ import annotations
 
+import contextlib
 import http.server
+import io
 import json
-import os
 import re
 import subprocess
 import threading
@@ -19,6 +21,7 @@ import pytest
 import fake_git
 
 import ci_reuse  # scripts/ is on the path (tests/conftest.py)
+import ci_steps
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / ".github" / "workflows" / "check.yml"
@@ -274,6 +277,7 @@ def test_the_trust_jobs_steps_decide_through_the_rest_api(checkout: Path, tmp_pa
         assert ci_reuse.main(["decide", "--worktree", str(checkout), "--trusted", "false"], env) == 0
     finally:
         server.shutdown()
+        server.server_close()
     answered = outputs(env)
     assert (answered["suite"], answered["result"]) == ("reused", suite)
     assert answered["source"] == "https://github.com/alice/project/actions/runs/100"
@@ -337,6 +341,7 @@ def test_a_landing_of_a_passed_tree_runs_no_suite_on_its_pull_request_or_on_main
             decided[where] = outputs(env)
     finally:
         server.shutdown()
+        server.server_close()
     for where, answered in decided.items():
         assert (answered["suite"], answered["result"]) == ("reused", "success"), where
         assert answered["source"] == "https://github.com/alice/project/actions/runs/100", where
@@ -379,60 +384,69 @@ def test_the_suite_the_go_checks_and_the_legs_run_only_where_the_decision_says_r
     assert "needs.trust.outputs.trusted" not in CHECK.read_text(encoding="utf-8")
 
 
-def step_script(name: str) -> str:
-    """The shell of the check job's step `name`, its `run: |` block."""
-    lines = CHECK.read_text(encoding="utf-8").splitlines()
-    named = lines.index(f"      - name: {name}")
-    start = next(index for index in range(named, len(lines)) if lines[index].strip() == "run: |")
-    block = []
-    for line in lines[start + 1:]:
-        if line.strip() and not line.startswith(" " * 10):
-            break
-        block.append(line[10:])
-    return "\n".join(block)
+def run_step(step: str, **env: str) -> subprocess.CompletedProcess[str]:
+    """The check job's step `step`, `ci_steps.py <step>` as its one line runs it, in this process
+    with the variables its `env:` block hands it: its exit code and what it printed."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = ci_steps.main([step], env)
+    return subprocess.CompletedProcess(["ci_steps.py", step], code, out.getvalue(), "")
 
 
-def run_step(name: str, **env: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["bash", "-e", "-c", step_script(name)], env={**os.environ, **env},
-                          capture_output=True, text=True, check=False)
+def step_block(name: str) -> str:
+    """The check job's step `name`, up to the next step or comment."""
+    return re.split(r"\n      [-#]", re.search(rf"(?ms)- name: {re.escape(name)}.*", jobs_of_workflow()["check"])[0])[0]
 
 
 REUSED_STEP = "The suite, the Go checks and kern-platforms of an earlier run of this tree"
 PLATFORM_STEP = "SE's start, hook and setup scripts passed on Windows"
+SHOWCASE_STEP = "The README's one command ran green on a fresh runner"
 SOURCE = "https://github.com/alice/project/actions/runs/100"
-# The check job's steps are bash in .github/workflows/check.yml, which runs them as its runner
-# does: shell, run only as a process (the guidance note tests-spawn-no-processes).
-RUNS_A_STEP = pytest.mark.spawns("shell: a step of check.yml's check job is bash, run only as a process, as the "
-                                 "runner runs it")
 
 
-@RUNS_A_STEP
+def test_the_steps_that_act_on_the_decision_are_one_line_of_their_script() -> None:
+    for name, step, variables in ((REUSED_STEP, "reused", ("SOURCE", "RESULT", "WHY")),
+                                  (PLATFORM_STEP, "platforms", ("PLATFORMS", "SUITE")),
+                                  (SHOWCASE_STEP, "showcase", ("SHOWCASE", "SUITE"))):
+        block = step_block(name)
+        assert block.rstrip().endswith(f"run: python3 scripts/ci_steps.py {step}"), name
+        for variable in variables:
+            assert f"          {variable}: ${{{{ " in block, (name, variable)
+
+
 def test_a_reused_pass_passes_naming_the_run_it_took() -> None:
-    result = run_step(REUSED_STEP, SOURCE=SOURCE, RESULT="success", WHY="the run passed")
+    result = run_step("reused", SOURCE=SOURCE, RESULT="success", WHY="the run passed")
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.startswith("::notice title=se reused check::")
     assert SOURCE in result.stdout
     block = re.search(rf"(?ms)- name: {re.escape(REUSED_STEP)}.*?\n(?=      - )",
                       jobs_of_workflow()["check"])[0]
     assert "if: needs.trust.outputs.suite == 'reused'" in block
-    platforms = run_step(PLATFORM_STEP, SUITE="reused", PLATFORMS="skipped")
+    platforms = run_step("platforms", SUITE="reused", PLATFORMS="skipped")
     assert platforms.returncode == 0 and "the earlier run's" in platforms.stdout
 
 
-@RUNS_A_STEP
 def test_a_reused_failure_fails_check_naming_the_run_and_the_remedy() -> None:
-    result = run_step(REUSED_STEP, SOURCE=SOURCE, RESULT="failure", WHY="the run failed the suite")
+    result = run_step("reused", SOURCE=SOURCE, RESULT="failure", WHY="the run failed the suite")
     assert result.returncode == 1
     assert result.stdout.startswith("::error title=se reused check::the run failed the suite "
                                     f"({SOURCE})")
     assert "re-run all jobs of this run, which runs everything" in result.stdout
 
 
-@RUNS_A_STEP
 @pytest.mark.parametrize(("suite", "platforms", "passes"), [
     ("run", "success", True), ("run", "failure", False), ("run", "skipped", False),
     ("trusted", "skipped", True), ("reused", "skipped", True), ("", "skipped", False),
 ])
 def test_the_platform_step_passes_only_on_run_legs_or_an_earlier_answer(suite, platforms,
                                                                         passes) -> None:
-    assert (run_step(PLATFORM_STEP, SUITE=suite, PLATFORMS=platforms).returncode == 0) is passes
+    assert (run_step("platforms", SUITE=suite, PLATFORMS=platforms).returncode == 0) is passes
+
+
+@pytest.mark.parametrize(("suite", "showcase", "passes"), [
+    ("run", "success", True), ("run", "failure", False), ("run", "skipped", False),
+    ("trusted", "skipped", True), ("reused", "skipped", True), ("reused", "failure", False),
+])
+def test_the_showcase_step_passes_only_on_a_green_run_or_a_run_the_decision_skipped(suite, showcase,
+                                                                                   passes) -> None:
+    assert (run_step("showcase", SUITE=suite, SHOWCASE=showcase).returncode == 0) is passes

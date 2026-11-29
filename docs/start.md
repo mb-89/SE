@@ -179,8 +179,8 @@ no Go components. The plugin's hooks start the binary and post every session eve
   the Go port of the step), as `setup.sh` does, so a fresh clone's first commit runs the public
   check; a set one stays, and the line names the checkout's own hooks that stop running.
   - Where the binary is not in place yet, it sets nothing and says so in one line; the next start
-    sets them. `setup.sh` and `setup.ps1` name the stopped hooks with `se stopped-hooks`, placing
-    the binary with `bootstrap.sh --binary` where it is missing.
+    sets them. `setup.sh` and `setup.ps1`, through `se_setup.py`, name the stopped hooks with
+    `se stopped-hooks`, placing the binary with `bootstrap.sh --binary` where it is missing.
 - **RUNME** places the binary once, with `bootstrap.sh --binary` (RUNME.conf's `get se` line): it
   fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and starts nothing.
 - **Every other event** (SessionEnd, SubagentStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop

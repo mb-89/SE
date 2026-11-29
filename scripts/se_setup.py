@@ -1,0 +1,140 @@
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
+"""The hook setup of a repository, all of what scripts/setup.sh and setup.ps1 hand it.
+
+`se_setup.py [<repository>] [--copilot]` installs se's git hooks (the public-safety check, AGENTS.md
+"Public safety") into a repository: se itself by default, or the repository given, such as a project
+that uses se as a module. In order:
+
+- it names the checkout's own hooks that stop running once core.hooksPath names se's, by the se
+  binary SE's checkout pins (`se stopped-hooks`, components/start), which `bootstrap.sh --binary`
+  places in ~/.se/bin where it is missing;
+- it sets core.hooksPath to se's `.githooks` (relative in se's own checkout) and the merge driver of
+  generated files, merge.se-generated (scripts/generated.py "The merge");
+- it adds the public check's local list, `.public-check.local`, to the repository's .gitignore once,
+  after a newline where the file lacks its last;
+- it sets the repository's commit identity as `work_tickets.py sync` does, so its first commit
+  already carries it;
+- in se's own checkout it installs obs's adapter component obs-html where it is missing
+  (`build_docs.py --install-html`), which the docs and decks build with;
+- with `--copilot` (opt-in) it then installs SE for GitHub Copilot there (`copilot.py install`,
+  docs/copilot.md "Another repository").
+
+Its git goes through se's git door (scripts/git_door.py), the bootstrap's bash through the shell door
+and the se binary through the process door, so its tests run it in-process. Exit code 0 done, 1 a
+step failed, naming it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import git_door
+import process_door
+import se_script
+import shell_door
+
+SE_ROOT = Path(__file__).resolve().parents[1]
+LOCAL_LIST = ".public-check.local"
+MERGE_DRIVER_NAME = "a generated file: keep ours, the merge's commit hooks regenerate it"
+
+
+class SetupError(Exception):
+    """A step that failed, with what it says."""
+
+
+def toplevel(folder: Path) -> Path:
+    found = git_door.run("rev-parse", "--show-toplevel", root=folder)
+    if found.returncode != 0:
+        raise SetupError(f"{folder} is no git repository: {found.stderr.strip()}")
+    return Path(found.stdout.strip())
+
+
+def config(repo: Path, key: str, value: str) -> None:
+    done = git_door.run("config", key, value, root=repo)
+    if done.returncode != 0:
+        raise SetupError(f"git config {key} in {repo} failed: {done.stderr.strip()}")
+
+
+def se_binary(se_root: Path) -> Path:
+    """The se binary SE's checkout pins, in ~/.se/bin, placed by `bootstrap.sh --binary` where it is
+    missing."""
+    import se_modules
+    binary = se_modules.app_binary(se_modules.app_root(se_root, se_root))
+    placed = Path.home() / ".se" / "bin" / f"{binary.name}-{binary.version}{'.exe' if os.name == 'nt' else ''}"
+    if not placed.is_file():
+        done = shell_door.run(["bash", str(se_root / "scripts" / "bootstrap.sh"), "--binary"],
+                              stdout=subprocess.PIPE, text=True, check=False)
+        sys.stderr.write(done.stdout or "")
+        if done.returncode != 0:
+            raise SetupError(f"bootstrap.sh --binary exited {done.returncode}")
+    return placed
+
+
+def name_stopped_hooks(se_root: Path, repo: Path, hooks: str) -> None:
+    """Print the checkout's own hooks that stop running once core.hooksPath names `hooks`."""
+    done = process_door.run([str(se_binary(se_root)), "stopped-hooks", "--repo", str(repo), "--hooks", hooks],
+                            capture_output=True, text=True, check=False)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+
+
+def ignore_local_list(repo: Path) -> None:
+    """Add the local list to the repository's .gitignore where no line names it yet."""
+    ignore = repo / ".gitignore"
+    text = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
+    lines = text.splitlines()
+    if LOCAL_LIST in lines or f"/{LOCAL_LIST}" in lines:
+        return
+    if text and not text.endswith("\n"):
+        text += "\n"
+    ignore.write_text(f"{text}{LOCAL_LIST}\n", encoding="utf-8", newline="\n")
+    print(f"{LOCAL_LIST} added to {ignore.as_posix()}")
+
+
+def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
+    se_root = toplevel(se_root)
+    repo = toplevel(target or se_root)
+    hooks = ".githooks" if repo == se_root else f"{se_root.as_posix()}/.githooks"
+    name_stopped_hooks(se_root, repo, hooks)
+    config(repo, "core.hooksPath", hooks)
+    print(f"core.hooksPath of {repo.as_posix()} set to {hooks}")
+    config(repo, "merge.se-generated.name", MERGE_DRIVER_NAME)
+    config(repo, "merge.se-generated.driver", "true")
+    print(f"merge driver se-generated of {repo.as_posix()} set")
+    ignore_local_list(repo)
+    import work_tickets
+    try:
+        work_tickets.run_identity(repo, argparse.Namespace())
+    except work_tickets.QueueError as error:
+        raise SetupError(str(error)) from error
+    if repo == se_root:
+        import build_docs
+        code = build_docs.install_html(build_docs.obs_dir())
+        if code:
+            return code
+    if copilot:
+        import copilot as copilot_install
+        return copilot_install.install(repo, copilot_install.sync)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = se_script.parser(prog="se_setup.py", description=__doc__.splitlines()[0])
+    parser.add_argument("repository", nargs="?", type=Path,
+                        help="the repository to set up (default: se's own checkout)")
+    parser.add_argument("--copilot", action="store_true", help="then install SE for GitHub Copilot there")
+    args = parser.parse_args(argv)
+    try:
+        return setup(args.repository, args.copilot)
+    except SetupError as error:
+        print(f"se_setup.py: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

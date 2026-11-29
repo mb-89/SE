@@ -107,8 +107,14 @@
     tests, kern and the components; a test that needs git uses the door's fake (`fake_git_door`
     fixture, `tests/fake_git.py`), which `tests/test_git_door.py` holds to real git. Its allow
     list of other git subprocesses is empty.
-  - A shell script runs git through the door as a command, `git_door.py <git arguments>`: the
-    hooks, `scripts/setup.sh`, `setup.ps1` and the `check` job's gate. The check reads no shell.
+  - A shell script runs git through the door as a command, `git_door.py <git arguments>`, such as
+    the hooks. The check reads no shell.
+  - A shell script and a workflow step stay as lean as they can: `scripts/setup.sh` and
+    `setup.ps1` hand every argument to `scripts/se_setup.py`, and each step of the `check` job is
+    one line of `scripts/ci_steps.py`, both tested in-process.
+  - Each shell script keeps its one entry-point test (`@pytest.mark.spawns("entry: <script>")`).
+    RUNME's logic stays shell, as it runs before Python is there
+    ([docs/running.md "Workflows"](docs/running.md#workflows)).
   - A test whose scripts or kern binaries run as child processes takes `shared_fake_git`: the
     fake behind a state file that `SE_GIT_DOOR=fake:<file>` names to both doors
     (`scripts/git_door.py`, kern's Go door `kern/git` in kern's repository).
@@ -300,6 +306,7 @@ pass it; they refuse:
   `.githooks`: pre-commit checks the staged content and then runs the project's own
   [commit checks](docs/settings.md#commit-checks) on the staged tree, commit-msg the message and
   identity, pre-push every pushed commit the destination remote does not hold yet.
+  - Each hands its steps to `scripts/se_setup.py`, whose docstring owns them.
   - They also set the merge driver of generated files, and post-merge regenerates them after a
     merge (the guidance note generated-files-are-marked, "The merge").
   - A repository that uses se as a module runs `scripts/setup.ps1 -Repo <path>` (or

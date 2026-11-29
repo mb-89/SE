@@ -175,6 +175,9 @@ uv run python <se>/scripts/se_workflows.py check
   - Beside them, the files a project holds as SE has them: `RUNME.sh` and `RUNME.ps1`, the
     installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`, which its owner
     triggers by hand; each keeps its triggers (`WHOLE`).
+  - RUNME's logic stays shell: it runs before Python and uv are on the machine, uv among what it
+    installs, and the same file serves projects that hold no Python. So each file of the pair keeps
+    one entry-point test, which runs its table of cases (`tests/test_runme.py`).
 - `write` writes the files it names, or regenerates those the project holds. Each is a generated
   file whose marker (the guidance note
   [generated-files-are-marked](../guidance/generated-files-are-marked.md)) names `se_workflows.py
