@@ -272,6 +272,10 @@ SE's code templates, each with what it shapes:
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
 | `templates/enum.md` | An enum note: `type: enum`, its name and description, and the query that lists its entry notes by referring to itself. |
 | `templates/enum-entry.md` | An enum's entry note: the link to its enum, the enum's property set to its own name, and its description. |
+| `templates/software.md` | What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings. |
+| `templates/software-python-library.md` | A Python library: its README, RUNME.conf, se.toml, package with its command line, tests, check and hot workflows, and its templates folder. |
+| `templates/software-go-library.md` | A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder. |
+| `templates/software-templates.md` | A template repository: its README, RUNME.conf, se.toml, templates folder with the test of its shape, and its check and hot workflows. |
 
 The Go engine loads a code template, checks a claimed file by its lines as Python does, held to
 the same cases, and scaffolds: `components/template/scaffold.go` owns the format.
@@ -516,6 +520,10 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/go-module.md` | `go-module`: a Go module, its `go.mod`, package and test | code | SE |
 | `templates/enum.md` | `enum`: an enum note, `templates/enums/<enum>/<enum>.md` | code | SE |
 | `templates/enum-entry.md` | `enum-entry`: an enum's entry note, `templates/enums/<enum>/<value>.md` | code | SE |
+| `templates/software.md` | `software`: what every repository holds, its `.github/settings.toml`, what `se new repo` writes | code | SE |
+| `templates/software-python-library.md` | `software-python-library`: a Python library's own files beside `software` | code | SE |
+| `templates/software-go-library.md` | `software-go-library`: a Go library's own files beside `software` | code | SE |
+| `templates/software-templates.md` | `software-templates`: a template repository's own files beside `software` | code | SE |
 | `templates/retro.md` | `retro`: the five steps, whose answers node is the `standing-questions` block | document | SE |
 | `templates/retro-judgment.md` | `retro-judgment`: the retro draft's judged block, checked by `judgment_problems` | block | SE |
 | `templates/retro-deck.md` | `retro-deck`: a retro's or an overhaul's one report, a deck: the title page's lines, the steps, then the decisions | document | SE |

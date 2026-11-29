@@ -214,12 +214,15 @@
     "check",
 ]
 "se.py" = [
+    "--kind",
     "--path",
     "--root",
+    "--says",
     "add",
     "app",
     "component",
     "new",
+    "repo",
 ]
 "se_components.py" = [
     "--json",

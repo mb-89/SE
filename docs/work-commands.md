@@ -170,13 +170,14 @@ builds a deck of decisions and reads its answers.
 
 #### Scaffold
 
-`components/scaffold`: What SE scaffolds: a new application on kern, and an ad hoc component in a
-checkout.
+`components/scaffold`: What SE scaffolds: a new application on kern, a new repository on GitHub, and
+an ad hoc component in a checkout.
 
 | Command | Usage | What it does |
 |---|---|---|
 | `se.py component add` | `se.py component add [--root ROOT] name` | scaffold an ad hoc component under the ignored .se/components/ |
 | `se.py new app` | `se.py new app --path PATH name` | create an application on kern from kern's template at SE's kern pin |
+| `se.py new repo` | `se.py new repo --kind {python-library,go-library,templates,app} [--says SAYS] repository` | fill an existing, empty GitHub repository from the software template and apply its settings |
 
 #### Templates
 
