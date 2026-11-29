@@ -345,3 +345,23 @@ func TestTheLeftoverKindsAreWorkTicketsOwn(t *testing.T) {
 	}
 	equal(t, found, start.LeftoverKinds)
 }
+
+// The work queue's head for SE comes from a complete read of the queue only, and the greeting
+// names it with its step and the command that lists the rest.
+func TestTheGreetingNamesTheWorkQueuesHeadForSE(t *testing.T) {
+	n := func(v int) json.Number { return json.Number(fmt.Sprint(v)) }
+	queue := map[string]any{"complete": false, "entries": []any{
+		map[string]any{"role": "worker", "place": "Next", "repo": "alice/app", "number": n(3), "title": "w", "step": "work it"},
+		map[string]any{"role": "se", "place": "Escalations", "repo": "alice/app", "number": n(2), "title": "decide", "step": "present it"}}}
+	names := start.Object{"work-queue/queue": queue}
+	if start.LiveWork(names) != nil {
+		t.Fatal("a partial queue names a head")
+	}
+	queue["complete"] = true
+	head := map[string]any{"place": "Escalations", "repo": "alice/app", "number": n(2), "title": "decide", "step": "present it", "from": "kern"}
+	equal(t, start.LiveWork(names)["queue"], head)
+	f := setup(t)
+	f.seedWork(map[string]any{"queue": head})
+	equal(t, filtered(f.said(), "Next for SE"), []string{
+		"Next for SE: Escalations: alice/app#2 decide, live from kern; present it; the queue: se work-queue --role se"})
+}
