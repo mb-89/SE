@@ -1083,7 +1083,7 @@ def test_done_work_leaves_nothing_behind_is_one_rule_the_roles_follow():
                  "**A session** goes when its work has landed or it is drained",
                  "SE archives each session it started",
                  "an integrator archives each worker it landed, right after the landing",
-                 "`Leftovers:` line"):
+                 "`Leftovers:` line", "a claim pushes none, and the worker's first push is its delivery"):
         assert rule in text, rule
     for path in (AGENTS / "se.md", AGENTS / "integrator.md"):
         assert "#done-work-leaves-nothing-behind" in path.read_text(encoding="utf-8"), path

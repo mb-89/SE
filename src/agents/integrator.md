@@ -270,9 +270,9 @@ order never drives a merge or a start.
    ([the claim](../skills/work-model/SKILL.md#worktrees)); where it refuses, start nothing for
    that issue.
 
-   Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim as its own,
-   creates or reuses the worktree on the claimed branch, changes the labels and posts the
-   `Started:` comment. Remove `in-progress` when you close the issue, as the work model's
+   Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim, its
+   `Started:` comment, as its own, creates or reuses the worktree on the claimed branch and
+   changes the labels; nothing is pushed until the worker delivers. Remove `in-progress` when you close the issue, as the work model's
    [scheduling](../skills/work-model/SKILL.md#freshness-dependencies-and-scheduling) says.
 
    Do not judge a worker by its session status right after starting it: a new session reads as

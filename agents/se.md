@@ -106,8 +106,8 @@ its tools.
   - Without gh (exit code 2) it prints the queue's and the fleet check's plans instead: run them
     with your GitHub tools, and the outside issues by hand.
   - Stale claims, which it names (without gh, `ready --claimed` on the queue plan's read), go to
-    the person. Releasing one is the person's step: prepare its
-    branch's deletion and the removal of `in-progress` and the beat line, and run them on the
+    the person. Releasing one is the person's step: prepare its `work_tickets.py unclaim`, which
+    answers its `Started:` comment and removes `in-progress` and the beat line, and run it on the
     person's yes ([docs/settings.md "Workers"](../docs/settings.md#workers)).
 - **Work issues** from [work.md](../.github/ISSUE_TEMPLATE/work.md), filed with
   `work_tickets.py file`, labelled as the work model's [Issues](../skills/work-model/SKILL.md#issues)
