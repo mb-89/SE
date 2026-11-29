@@ -22,7 +22,7 @@ kind is refused before anything is written, naming the command that takes it.
   whether its deck closes with the field-feedback question "Anything else?" (`anything_else`: a
   retro asks for field feedback, an overhaul is about drift, the person's rule of 27 Nov) and its
   filing rule (`report_blesses`: an overhaul's report is its blessing and opens filing at once, a
-  retro's waits for `retro.py bless`). retro_deck.py and retro.py's `file_steps` read them here,
+  retro's waits for `retro.py bless`). retro.py's deck (through `se render run-deck`) and its `file_steps` read them here,
   never a run's name; retro.py RUN_KINDS names which issues are runs and their finding references.
 
 Everything here is pure.
