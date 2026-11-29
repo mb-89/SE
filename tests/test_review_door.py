@@ -46,6 +46,16 @@ def test_a_binary_older_than_the_verb_hands_the_call_to_go_run_in_ses_components
     assert answer["retro"]["settings"]["budget"] == 7 and answer["overhaul"]["settings"]["budget"] == 3
 
 
+def test_an_answer_without_a_needed_field_hands_the_call_to_go_run(binary, fake_processes):
+    """A released binary older than a field (`failure_marks`, SE#1747) answers without it: the door
+    asks SE's components, as the real `work_tickets.py mark` needed on its first run."""
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "review-due"],
+                      lambda call: Answer(0, json.dumps({"retro": {}, "overhaul": {}})))
+    answer = review_door.ask(REQUEST, needs=("failure_marks",))
+    assert fake_processes.calls[-1].words == ["go", "run", "./cmd/review-due"]
+    assert answer["failure_marks"] == ["red-main", "limit-stop"]
+
+
 def test_a_refusal_names_the_triggers_reason(binary, fake_processes):
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "review-due"],
                       lambda call: Answer(1, "", "se review-due: retro.budget and overhaul.budget take 11% "

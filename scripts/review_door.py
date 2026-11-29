@@ -34,16 +34,20 @@ class ReviewDoorError(RuntimeError):
     """The trigger refused the request or could not answer it: its reason, as it said it."""
 
 
-def ask(request: dict, verb: str = TRIGGER) -> dict:
+def ask(request: dict, verb: str = TRIGGER, needs: tuple[str, ...] = ()) -> dict:
     """The answer of `verb` to `request`: for TRIGGER both countdowns (components/review-due
     Request: `now`, `tracker`, `base`, `settings`, `issues`, `pulls`, and `run` for a run's
     window), for FILING the decision its `ask` names (filing.go FilingRequest);
-    ReviewDoorError with its reason where it refuses or fails."""
+    ReviewDoorError with its reason where it refuses or fails. An answer without a key of `needs`
+    comes from a binary older than that field (a released `se` before it): the door asks the
+    verb's own command from SE's components instead, as for a binary older than the verb."""
     data = json.dumps(request)
     try:
         done = process_door.run([go_door.binary(), verb], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         older = done.returncode == 2 and NO_VERB.format(verb=verb) in (done.stderr or "")
+        if needs and not done.returncode:
+            older = any(key not in json.loads(done.stdout or "{}") for key in needs)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if older and (ROOT / "components" / "go.mod").is_file():

@@ -7368,7 +7368,8 @@ def failure_marks() -> list[str]:
     FailureMarks), as it answers them: it owns the list."""
     review_door = sibling("review_door")
     try:
-        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"})["failure_marks"])
+        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"},
+                                    needs=("failure_marks",))["failure_marks"])
     except review_door.ReviewDoorError as error:
         raise QueueError(f"the review trigger refused: {error}") from error
 
