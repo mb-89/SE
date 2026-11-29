@@ -5218,14 +5218,25 @@ def start(
 
 
 def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_root: str | None,
-                   create: bool) -> tuple[Path, str | None]:
+                   create: bool) -> tuple[Path | None, str | None]:
     """The worker's worktree of `branch`, once work issue #`number` is claimed (`claim`, reusing an
     unused claim, as `start` read the issue ready and not in progress): with `create`, the branch
     and its worktree created here at the newest integration branch, or at the commit this
     checkout's own claim names; without, the one the project's own script created, claimed at its
     commit; synced. Nothing is pushed: the worker's first push is its delivery. The worktree, and
     the commit of the Started comment still the session's to post (None where the claim posted
-    it or an own claim holds the issue)."""
+    it or an own claim holds the issue).
+
+    This checkout's own claim (`claim`, for a worker the session tool starts in a container of its
+    own) with no worktree of `branch` here needs none in a cloud session (`in_cloud`) or without
+    `create`: the worker creates the branch from the claimed commit and its first push publishes
+    it, so the worktree is None and nothing is left here to remove."""
+    own = own_claim(root, number, repo, branch)
+    existing = branch_worktree(root, branch) if own else None
+    if own is not None and existing is None and (in_cloud() or not create):
+        print(f"#{number} is claimed here from {own[1][:12]}: no worktree is created here, the "
+              f"worker's session creates branch {branch} and its first push publishes it")
+        return None, None
     if create:
         sync(root)
         directory = configured_worktree_root(root, worktree_root)
@@ -5234,8 +5245,6 @@ def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_roo
             if directory is not None else default_worktree_root(root)
         )
         path = directory_path / branch.replace("/", "-")
-        own = own_claim(root, number, repo, branch)
-        existing = branch_worktree(root, branch) if own else None
         if existing is not None:
             sync(existing)
             return existing, None

@@ -791,6 +791,9 @@ Pull requests built on an old `main` cause most integration trouble.
     (`.se/claims/<issue>`).
     - `start` of that issue in the same checkout takes it as its own claim while its `Started:`
       comment still holds the issue, and runs its worktree and label steps.
+    - A claim pushes no branch, so `start` expects none from it: in a cloud session, or with
+      `--no-create`, it creates no worktree for its own claim and changes only the labels; the
+      worker's session creates the branch and its first push publishes it.
     - A start in another checkout is refused, as the claim is not its own.
 - Copilot CLI offers a platform-enforced alternative, not the local-worker launch path:
   `copilot --agent worker --no-ask-user --allow-all-tools --prompt "<worker prompt>"`. Keep
@@ -807,7 +810,8 @@ Pull requests built on an old `main` cause most integration trouble.
   its `AGENTS.md`; it creates the worktree from the newest `main` with its script.
   - Then `start --no-create` verifies the linked worktree for the issue's branch, claims the
     issue at that branch's commit, merges `main` into it, then changes `ready` to `in-progress` and prints
-    the launch line; without a worktree it refuses.
+    the launch line; without a worktree it refuses, unless the checkout's own claim holds the
+    issue (above).
 - Removal happens only after integration, with `work_tickets.py close --remove
   --integration-target main --worktree <worktree>` or the project's removal script, never
   `git worktree remove --force` (it follows links into other checkouts). Removal refuses while

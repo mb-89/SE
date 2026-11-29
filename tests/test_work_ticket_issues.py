@@ -2952,8 +2952,10 @@ def test_a_cloud_start_after_its_own_claim_takes_it_and_assigns_the_worker(
     assert not any(call[:3] == ["issue", "comment", "5"] for call in fake.calls)
 
 
-def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_comment(
+def test_a_cloud_start_without_gh_after_its_own_claim_plans_the_labels_and_creates_no_worktree(
         tmp_path, fake_git_door, monkeypatch, capsys):
+    """In the cloud a claim pushes no branch and its worker runs in a container of its own: start
+    takes the claim without expecting a worktree or a branch from it, and leaves none behind."""
     _, _, first, _ = two_checkouts(tmp_path, fake_git_door, monkeypatch)
     claim_fakes(monkeypatch)
     repo = ("--repo", "git.example/owner/repo")
@@ -2964,8 +2966,31 @@ def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_com
     out = capsys.readouterr().out
     steps = [line.split(" ", 2)[1] for line in out.splitlines() if line[:1].isdigit()]
     assert steps == ["list_issues", "issue_write", "issue_write", "issue_write"]  # claimed before
-    worktree = first.parent / "main.worktrees" / "feature-example-20261104"
-    assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
+    assert "no worktree is created here" in out and "Launch worker:" not in out
+    assert not (first.parent / "main.worktrees").exists()
+    assert work_tickets.branch_worktree(first, BRANCH) is None
+    assert not work_tickets.claimed_here(first, 5)
+
+
+def test_start_no_create_takes_its_own_claim_without_a_worktree(
+        tmp_path, fake_git_door, monkeypatch, capsys):
+    """`start --no-create` after this checkout's own claim changes the labels and expects no
+    worktree: the claim pushes no branch, the worker's first push does."""
+    _, _, first, _ = two_checkouts(tmp_path, fake_git_door, monkeypatch)
+    fake = claim_fakes(monkeypatch)
+    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False: (
+        [{"number": 5, "title": BRANCH}] if allow_existing_branch else []))
+    repo = ("--repo", "git.example/owner/repo")
+    assert run(first, "claim", "5", *repo) == 0
+
+    assert run(first, "start", "5", *repo, "--no-create") == 0
+    out = capsys.readouterr().out
+    assert "no worktree is created here" in out and "Started #5" in out
+    assert "Launch worker:" not in out
+    assert work_tickets.branch_worktree(first, BRANCH) is None
+    assert ["issue", "edit", "5", "--remove-label", "ready", "--add-label", "in-progress",
+            *repo] in fake.calls
+    assert len(fake.posted) == 1  # the claim's Started comment, once
 
 
 def test_the_issue_remote_is_the_remote_naming_the_issue_repository_else_its_url(
