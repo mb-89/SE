@@ -1,0 +1,40 @@
+# Every Go package of SE's components/ and the Python originals its port retires (work issue
+# "go-port-replaces-original", from overhaul #1993 finding 10). A port routes its callers through
+# Go, which calls out to Python only where its own implementation is still missing; the original
+# goes when the port takes over, with no parallel fallback (components/README.md "The ports").
+#
+# `[ports.<package>]`: the folder under components/; `original`, each Python original as
+# `<path>` (a whole file) or `<path>:<name>` (a function or class defined at the top of that
+# file), [] for a package that ports nothing; `why`, for [], what the package is instead.
+#
+# Read by scripts/hygiene.py: its check `ports` refuses a Go package declared nowhere here, and its
+# check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
+# they go, "error" from the landing that retires the last).
+
+[ports.agreement]
+original = []
+why = "the agreement test of the fleet's Go component and its Python original, until that original goes"
+
+[ports."cmd/se"]
+original = []
+why = "the se binary, which carries the components and their command-line verbs"
+
+[ports.fleet]
+original = ["scripts/work_tickets.py:fleet_findings"]
+
+[ports.origin]
+original = ["scripts/work_tickets.py:fleet_branches"]
+
+[ports.retro-due]
+original = []
+why = "its originals, retro.py retro_countdown and overhaul.py overhaul_countdown, are retired: retro.py asks `se retro-due count`"
+
+[ports.snap]
+original = []
+why = "the one reader of kern's GitHub snapshot names that the fleet and retro-due components share"
+
+[ports.start]
+original = ["scripts/se_start.py"]
+
+[ports.template]
+original = ["scripts/templates.py", "scripts/se_templates.py"]

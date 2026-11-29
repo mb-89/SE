@@ -118,7 +118,7 @@ def test_hygiene_passes_a_clean_checkout(repo: Path, no_allow_lists: None, capsy
                   "scripts/tool.py": "import git_door\ngit_door.run('status')\n"})
     assert hygiene.main(["--repo", str(repo)]) == 0, capsys.readouterr().out
     out = capsys.readouterr().out.splitlines()
-    assert out[-1].startswith("hygiene: passed (13 checks) in ")
+    assert out[-1].startswith("hygiene: passed (15 checks) in ")
     assert out[0].startswith("hygiene: neutral-home: skipped: ") and "no origin remote" in out[0]
     assert out[1] == "hygiene: doors: skipped: the checkout declares no door in scripts/doors"
 
@@ -413,3 +413,49 @@ def test_an_import_of_the_python_template_engine_warns_and_at_the_level_error_fa
     assert hygiene.main(["--repo", str(tmp_path)]) == 0
     monkeypatch.setitem(hygiene.LEVELS, "template-engine", "error")
     assert hygiene.main(["--repo", str(tmp_path)]) == 1
+
+
+def test_every_go_package_declares_its_port_and_a_standing_original_warns_and_at_the_level_error_fails(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The checks ports and originals (work issue go-port-replaces-original): every Go package of the
+    # components declares the Python originals its port retires in components/ports.toml, from the
+    # first; each original still standing is a finding with no baseline, a warning while they go and
+    # a refusal once the level is error.
+    components = tmp_path / "components"
+    for package in ("fleet", "snap", "cmd/se"):
+        (components / package).mkdir(parents=True)
+        (components / package / "x.go").write_text("package x\n", encoding="utf-8")
+    (components / "go.mod").write_text("module se/components\n", encoding="utf-8")
+    (components / "offline_test.go").write_text("package components\n", encoding="utf-8")
+    (components / "fleet" / "testdata").mkdir()
+    (components / "fleet" / "testdata" / "y.go").write_text("package y\n", encoding="utf-8")
+    (components / "ports.toml").write_text(
+        '[ports.fleet]\noriginal = ["scripts/work.py:fleet_findings", "scripts/gone.py", "scripts/work.py:kept"]\n'
+        '[ports.snap]\noriginal = []\n[ports.origin]\noriginal = []\nwhy = "a reader"\n', encoding="utf-8")
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "work.py").write_text(
+        "def fleet_findings():\n    def kept():\n        pass\n", encoding="utf-8")
+    assert hygiene.port_findings(tmp_path) == [
+        'components/cmd/se: a Go package components/ports.toml does not declare; add [ports."cmd/se"] with '
+        "the Python originals its port retires, or original = [] and why",
+        'components/ports.toml [ports."snap"]: names no original and says not why',
+        'components/ports.toml [ports."origin"]: components/origin holds no Go package; remove it',
+    ]
+    # A name nested in a function is no original at the top of its file, and a file gone is retired.
+    assert hygiene.original_findings(tmp_path) == [
+        "scripts/work.py:fleet_findings: the Python original of components/fleet; route its callers "
+        "through the Go port (scripts/go_door.py) and delete it, with no fallback"]
+    found = {"originals": hygiene.original_findings(tmp_path)}
+    monkeypatch.setattr(hygiene, "checks", lambda root: found)
+    monkeypatch.setattr(hygiene, "home_skip", lambda root: "")
+    assert hygiene.main(["--repo", str(tmp_path)]) == 0
+    monkeypatch.setitem(hygiene.LEVELS, "originals", "error")
+    assert hygiene.main(["--repo", str(tmp_path)]) == 1
+
+
+def test_ses_own_ports_declare_every_go_package():
+    # SE's own declaration holds every Go package of its components, and names the retired
+    # countdowns nowhere as standing.
+    assert hygiene.port_findings(hygiene.ROOT) == []
+    assert not [line for line in hygiene.original_findings(hygiene.ROOT) if "countdown" in line]
+
