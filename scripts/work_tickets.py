@@ -3786,6 +3786,21 @@ def intended_repository(root: Path, issue: dict[str, object]) -> str:
     return held.rsplit("/", 1)[-1]
 
 
+def merges_only(root: Path, branch: str) -> bool:
+    """Whether pushing `branch` adds to origin's `branch` only merges of the integration branch:
+    origin holds the branch (it was delivered there), and every commit the push adds is a merge or
+    already on origin's integration branch, so the push authors nothing, as the integrator's merge
+    of main onto a delivered branch (SE#1864). Its publication was decided when it was delivered."""
+    remote = f"refs/remotes/origin/{branch}"
+    if run_git(root, "rev-parse", "--verify", "--quiet", remote).returncode != 0:
+        return False
+    if run_git(root, "merge-base", "--is-ancestor", remote, branch).returncode != 0:
+        return False
+    added = run_git(root, "rev-list", "--no-merges", branch, f"^{remote}",
+                    f"^refs/remotes/origin/{integration_branch(root)}")
+    return added.returncode == 0 and not added.stdout.strip()
+
+
 def guard_work_publication(root: Path, branch: str) -> None:
     """Refuse to push a work branch to origin unless origin is the repository its recorded work
     issue is for (intended_repository), or its checked field report declares an authorized fix
@@ -3793,6 +3808,10 @@ def guard_work_publication(root: Path, branch: str) -> None:
     issue = load_snapshot(root)
     refused = f"nothing was pushed to origin; {branch} is a work branch, published only to the " \
               "repository its work issue is for"
+    if issue is None and merges_only(root, branch):
+        print(f"push: {branch} is on origin already and gains only merges of "
+              f"{integration_branch(root)}, the integrator's update of a delivered branch")
+        return
     if issue is None:
         report_file = root / ".se" / "work" / "field-report.md"
         if not report_file.is_file():
