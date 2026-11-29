@@ -166,9 +166,10 @@ def artifact_text(page: str) -> str:
 
 
 def files(pattern: str) -> list[Path]:
-    """The checkout's files matching ``pattern``, outside .git and .se."""
+    """The checkout's files matching ``pattern``, outside the folders no commit holds: .git, .se, the
+    environment and the host's .claude, where its agents' worktrees live."""
     return [path for path in ROOT.rglob(pattern) if path.is_file()
-            and path.relative_to(ROOT).parts[0] not in (".git", ".se")]
+            and path.relative_to(ROOT).parts[0] not in (".git", ".se", ".venv", ".claude")]
 
 
 def nodes(items):
