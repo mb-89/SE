@@ -10664,7 +10664,19 @@ def regenerate_merge(root: Path, target: str, landing: str, branch: str) -> None
     files the suite's build writes (a plugin manifest carrying the project version) and fresh
     generated files where both sides changed their source (scripts/generated.py "The merge"): a
     branch never goes stale by them, and the suite's verdict is recorded on the merge's tree. A
-    failing run abandons the landing with its output."""
+    failing run abandons the landing with its output. The suite's `[tests] setup` runs on the merge
+    first, as `suite` runs it before the suite: a generator that builds or reads the merged tree's
+    components (SE's template cases build the se binary on kern) needs them at the merge's pins,
+    not at the target's, as a branch that moves kern's major found."""
+    setup = se_table(root, "tests").get("setup")
+    if is_argument_array(setup):
+        feedback.phase(f"merge setup: {' '.join(setup)}")
+        try:
+            run_suite_setup(root, list(setup))
+        except QueueError as error:
+            abandon_landing(root, target, landing)
+            raise QueueError(f"Cannot merge {branch}: the suite's setup failed on the merge; nothing was "
+                             f"merged:\n{error}") from None
     command = release_build(root)
     commands = [("project.release_build", tuple(command))] if command is not None else []
     commands += [(name, regenerate) for name, regenerate in generated_files.declared_commands(root)
