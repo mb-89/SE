@@ -670,9 +670,9 @@ def test_probe_without_intake_creates_the_default_evidence_index(worktree):
     )
 
 
-def test_grouped_intake_keys_tickets_by_issue(worktree, gh):
+def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
     """Three work issues with the same requirement wording, taken by one worker: each keeps its
-    own tickets."""
+    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
     for number in (5, 6, 7):
         gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
         assert run(worktree, "intake", "--issue", str(number)) == 0
@@ -684,6 +684,13 @@ def test_grouped_intake_keys_tickets_by_issue(worktree, gh):
     assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
     assert sorted(path.stem for path in todo.iterdir()) == names
 
+    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
+    assert ticket.is_file()
+    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
+    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
 
 
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):

@@ -110,7 +110,8 @@ ISSUE_FIELDS = "number,title,body,url,updatedAt,comments,labels"
 ISSUE_SNAPSHOT = "issue.json"
 COMMENTS_READ = "comments-read.json"
 BODY_READ = "body-read.json"
-# Written by an intake from files (without gh): the first hold reads the issue again (reread_before_hold).
+# Written by an intake from files (without gh): the first move out of todo reads the issue again
+# (reread_before_hold).
 REREAD = "reread-before-hold.json"
 # The issue templates belong to se, wherever a project keeps it; messages name them relative to it.
 TEMPLATE_DIRECTORY = ".github/ISSUE_TEMPLATE"
@@ -479,7 +480,7 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
         raise QueueError(f"Ticket not found: {ticket_id}")
     ticket = matches[0]
     allowed = {
-        "todo": {"held"},
+        "todo": {"held", "done"},
         "held": {"todo", "done"},
         "done": set(),
     }
@@ -487,7 +488,7 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
         raise QueueError(f"Invalid transition: {ticket.state} -> {destination}")
     if errors:
         raise QueueError("; ".join(errors))
-    if destination == "held":
+    if ticket.state == "todo":  # todo -> done is one move: the hold's re-read, then done's checks
         reread_before_hold(root, issue_file)
     if destination == "done":
         problems = checklist_and_evidence_errors(ticket.content)
@@ -2019,9 +2020,10 @@ def reread_path(root: Path) -> Path:
 
 
 def reread_before_hold(root: Path, issue_file: Path | None) -> None:
-    """Without gh, the first hold after an intake from files reads the issue again: `issue_file`,
-    the issue as the session's GitHub tools read it now, is compared with intake's `updated_at`.
-    A changed body refuses the hold until intake has read it; any other update passes, named.
+    """Without gh, the first move out of todo (to held or done) after an intake from files reads the
+    issue again: `issue_file`, the issue as the session's GitHub tools read it now, is compared
+    with intake's `updated_at`.
+    A changed body refuses the move until intake has read it; any other update passes, named.
     The read is done once: the record intake wrote is removed."""
     path = reread_path(root)
     if not path.is_file():
@@ -2030,7 +2032,7 @@ def reread_before_hold(root: Path, issue_file: Path | None) -> None:
     issue = f"#{snapshot['number']}"
     if issue_file is None:
         raise QueueError(
-            f"Before the first ticket is held, read the work issue again with your GitHub tools "
+            f"Before the first ticket leaves todo, read the work issue again with your GitHub tools "
             f"(issue_read, method get), save the answer to a file and pass it: move --issue-body "
             f"<file>; a body edited after intake read {issue} is caught there (work-model skill, "
             "\"Without gh\")")
@@ -2048,7 +2050,7 @@ def reread_before_hold(root: Path, issue_file: Path | None) -> None:
                 f"The work issue {issue} was updated at {updated}, after intake read it ({read}), "
                 "and its body changed: apply the change to the tickets, then run intake again "
                 "with this answer and its comments (intake --issue-body <file> --comments-file "
-                "<file>) and hold the ticket again")
+                "<file>) and move the ticket again")
         print(f"The work issue {issue} was updated at {updated}, after intake read it; its body "
               "is unchanged: read its comments and labels for what changed")
     path.unlink()
@@ -11590,14 +11592,15 @@ def run_create(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("move", "move a ticket between states",
+@command("move", "move a ticket between states; todo goes to held or straight to done",
          WORKTREE,
          arg("--id", required=True, help="ticket ID"),
          arg("--to", required=True, choices=STATES),
          arg("--issue-body", type=Path, metavar="FILE",
-             help="without gh, for the first hold after an intake from files: the work issue as "
+             help="without gh, for the first move out of todo after an intake from files: the work "
+                  "issue as "
                   "your GitHub tools read it now (issue_read, method get), its JSON saved to "
-                  "FILE; a body changed since intake refuses the hold"))
+                  "FILE; a body changed since intake refuses the move"))
 def run_move(root: Path, args: argparse.Namespace) -> int:
     move_ticket(root, args.id, args.to, args.issue_body)
     print(f"Moved ticket {args.id} to {args.to}")
