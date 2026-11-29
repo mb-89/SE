@@ -84,16 +84,22 @@ func SetRange(root, name string, version Version) (string, error) {
 	return old, os.WriteFile(path, []byte(moved), 0o644)
 }
 
-// goVersion is version as a go.mod's require spells it for a module path without /v<major>:
-// v<version>, +incompatible above major 1 (se_modules.py `go_version`).
-func goVersion(v Version) string {
-	if v[0] > 1 {
+// majorSuffix is a Go module path's major, /v<major> from 2 on (se_modules.py `MAJOR_SUFFIX`).
+var majorSuffix = regexp.MustCompile(`/v([2-9]|[1-9][0-9]+)$`)
+
+// goVersion is version as a go.mod's require spells it (se_modules.py `go_version`): v<version>,
+// with +incompatible above major 1 for a module path without /v<major>; a path that carries its
+// major (kern/v4, kern from 4 on) takes it plain.
+func goVersion(v Version, path string) string {
+	if v[0] > 1 && !majorSuffix.MatchString(path) {
 		return "v" + v.String() + "+incompatible"
 	}
 	return "v" + v.String()
 }
 
 // SetRequire sets the require of name in the go.mod its go pin names to version; the old version.
+// A path that carries its major carries the new one, whose imports the component's upgrade guide
+// rewrites.
 func SetRequire(root, name, pin string, version Version) (string, error) {
 	relative, old, err := template.GoRequire(root, name, pin)
 	if err != nil {
@@ -104,12 +110,16 @@ func SetRequire(root, name, pin string, version Version) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	pattern := regexp.MustCompile(`(?m)^(\s*(?:require\s+)?` + regexp.QuoteMeta(name) + `\s+)v\S+`)
+	pattern := regexp.MustCompile(`(?m)^(\s*(?:require\s+)?)(` + regexp.QuoteMeta(name) + `(?:/v\d+)?)(\s+)v\S+`)
 	at := pattern.FindSubmatchIndex(data)
 	if at == nil {
 		return "", fmt.Errorf("%s: no require %s to move", filepath.ToSlash(path), name)
 	}
-	moved := string(data[:at[3]]) + goVersion(version) + string(data[at[1]:])
+	module := string(data[at[4]:at[5]])
+	if majorSuffix.MatchString(module) {
+		module = majorSuffix.ReplaceAllString(module, fmt.Sprintf("/v%d", version[0]))
+	}
+	moved := string(data[:at[3]]) + module + string(data[at[5]:at[7]]) + goVersion(version, module) + string(data[at[1]:])
 	return old, os.WriteFile(path, []byte(moved), 0o644)
 }
 
@@ -255,7 +265,7 @@ func ownGuide(ctx context.Context, w World, se, root, name string) string {
 
 // Update is `se update`, the update the start report names (docs/boot.md "The update"), each step
 // decided from versions alone: the checkout current; SE to its newest release, across a major
-// too, the project's `[components.se]` pin moved with it; each of the project's own pins whose
+// too (a project holds no se pin); each of the project's own pins whose
 // newest release lies beyond it moved to that release; every lock to the newest release its pin
 // admits; then the sections of the upgrade guides between the old and the new versions, of SE and
 // of each component, for the agent to follow in order. The lines, and ok false where a step
@@ -276,15 +286,7 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 		failed = true
 		out = append(out, "SE: "+s.Error)
 	case s.Newest != nil && (oldSE == nil || oldSE.less(*s.Newest)) && s.Stays == "":
-		if s.Pin != "" && !admits("se", s.Pin, *s.Newest) {
-			if old, err := SetRange(root, "se", *s.Newest); err != nil {
-				failed = true
-				out = append(out, "se: pin not moved: "+err.Error())
-			} else {
-				out = append(out, fmt.Sprintf("se: pin %s -> ^%s (se.toml; commit it)", old, s.Newest))
-			}
-		}
-		moved, broke := upgradeSE(ctx, w, se, root, SEState{Item: s.Item, Newest: s.Newest, Due: s.Newest, Pin: s.Pin})
+		moved, broke := upgradeSE(ctx, w, se, root, SEState{Item: s.Item, Newest: s.Newest, Due: s.Newest})
 		failed = failed || broke
 		out = append(out, moved)
 		if !broke {

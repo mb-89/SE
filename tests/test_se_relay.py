@@ -162,7 +162,7 @@ def test_the_relay_reads_the_work_issue_from_the_tracker_not_origin(served, monk
     relay = work_tickets.relay_for(worktree)
     _, _, work_issue, _ = work_tickets.relay_pull_request(
         relay, worktree, 9, "alice/demo", "git.example/alice/tracker")
-    assert work_issue == {"body": "Tracker's body."}
+    assert work_issue == {"body": "Tracker's body.", "labels": []}  # the issue rule reads its labels
     with pytest.raises(se_relay.RelayError, match="no work issue of alice/demo#42"):
         work_tickets.relay_pull_request(relay, worktree, 9, "alice/demo", "alice/demo")
 

@@ -13,7 +13,7 @@ import (
 	"testing/fstest"
 
 	// This test binary, too, runs with the network cut.
-	_ "kern/offline"
+	_ "kern/v4/offline"
 )
 
 // SE's Go suite runs with the network cut (components/README.md "Tests"):
@@ -54,7 +54,7 @@ func uncut(fsys fs.FS) ([]string, error) {
 			return err
 		}
 		for _, imp := range f.Imports {
-			if v, _ := strconv.Unquote(imp.Path.Value); v == "kern/offline" {
+			if v, _ := strconv.Unquote(imp.Path.Value); v == "kern/v4/offline" {
 				cut[dir] = true
 			}
 		}
@@ -76,7 +76,7 @@ func TestEveryPackageWithTestsRunsWithTheNetworkCut(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(missing) > 0 {
-		t.Fatalf("these folders hold tests and import no kern/offline, so their test binaries reach the network: %v; add an offline_test.go with `import _ \"kern/offline\"`", missing)
+		t.Fatalf("these folders hold tests and import no kern/offline, so their test binaries reach the network: %v; add an offline_test.go with `import _ \"kern/v4/offline\"`", missing)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestEveryPackageWithTestsRunsWithTheNetworkCut(t *testing.T) {
 // testdata, .se and another module's folders alone.
 func TestTheCheckNamesAnUncutFolder(t *testing.T) {
 	fsys := fstest.MapFS{
-		"cut/a_test.go":              {Data: []byte("package cut\n\nimport _ \"kern/offline\"\n")},
+		"cut/a_test.go":              {Data: []byte("package cut\n\nimport _ \"kern/v4/offline\"\n")},
 		"cut/b_test.go":              {Data: []byte("package cut\n")},
 		"open/a_test.go":             {Data: []byte("package open\n\nimport \"testing\"\n")},
 		"open/a.go":                  {Data: []byte("package open\n")},

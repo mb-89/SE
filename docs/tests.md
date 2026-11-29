@@ -26,7 +26,7 @@ paths = ["components/", "se.lock"] # optional: run only where the change touches
 | `setup` | optional | of the same form as `command`; it installs the test dependencies (packages, browsers) and runs first. The gate prints its time and its last lines apart, and that time does not count against the budget. A failing setup stops the run before the suite, naming the command and its output. |
 | `target_seconds` | 60 | above it the run is recorded as slow. |
 | `limit_seconds` | 120 | the budget; above it too the run is recorded as slow, never refused. |
-| `shards` | 1 | how many shards CI's `check` runs the suite in, side by side (below). SE's own suite, unsharded, keeps the default: its limit is the whole suite's. |
+| `shards` | 1 | how many shards the project's own CI runs the suite in, side by side (below). SE's own suite, unsharded, keeps the default: its limit is the whole suite's. |
 | `beside.<name>` | optional | a suite in another toolchain, such as SE's Go components' tests on kern at its pin (`setup` places it); kern's own tests run in kern's repository. Its `command` runs in `directory` (relative to the root, default `.`) after the complete suite, wherever the suite runs: `integrate`, `work_tickets.py suite` and CI's `check`. |
 
 - `shards`:
@@ -34,8 +34,8 @@ paths = ["components/", "se.lock"] # optional: run only where the change touches
     measured against.
   - A run of the whole suite (`integrate`, a worker's `suite`) is measured against `shards` times
     each.
-  - It must be the `shards:` a workflow passes the `suite-time` action: `se_workflows.py check`
-    fails on another literal number, naming both files and both numbers ([Workflows](running.md#workflows)).
+  - How the project's CI shards and times its suite is the project's own: SE ships no CI
+    machinery for it (docs/method.md "What a project keeps").
 - `beside.<name>`:
   - Its `setup`, optional, runs first in the same folder, outside its budget, as the suite's
     does: for a Go suite, `go test -run '^$' ./...` builds every test binary, so a cold build
@@ -93,56 +93,9 @@ cloud hosts differ by about 25 s for the same tree. Every CI run reports its tim
 time` notice on its check run, and a time over the target or the limit as a `::notice`
 annotation.
 
-CI's suite time is the wall time of the run the budget judges. For an unsharded suite it is the
-whole run's, the `suite` step of `check`. For a sharded suite, whose shards run side by side as
-parallel jobs, it is the slowest shard's: that is the time `check` waits for, while the shards' sum
-would count work nobody waits for.
-
-A sharded project records it with SE's two actions, as the copies SE writes into it at the se
-pin ([Workflows](running.md#workflows)), which the module command's `update se` moves with the pin:
-
-```yaml
-jobs:
-  shard:
-    strategy:
-      matrix:
-        shard: [one, two]
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/suite-shard
-        with:
-          name: ${{ matrix.shard }}
-          command: uv run pytest -q tests/${{ matrix.shard }}
-  check:
-    needs: shard
-    if: always()
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/suite-time
-        with:
-          shards: 2
-```
-
-- [`suite-shard`](../.github/actions/suite-shard/action.yml) runs in each shard:
-  `work_tickets.py suite-shard` runs the shard's command, times it and writes its record, which
-  the action uploads, also when the shard fails.
-- [`suite-time`](../.github/actions/suite-time/action.yml) runs in `check`: `work_tickets.py
-  suite-time` collects the records, lists each shard and prints the slowest shard's time as the
-  `se suite time` notice, `Suite time: 66.1 s (limit 120 s; slowest of 2 shards: 66.1 s (shard
-  1))`.
-  - It fails `check` where a shard's record is missing; a time over the target or the limit is
-    recorded as above.
-  - Where a shard failed, it prints no time: the run failed, and a failed run's shorter time
-    never stands as CI's.
-  - Its refusals are `::error` annotations on the check run, printed after the shards' list, and
-    a slow time a `::notice`.
-- Both actions run SE's scripts with the runner's `python3`, which must be Python 3.11 or later
-  (they read `se.toml` with `tomllib`); `ubuntu-26.04` has it, another runner sets it up first,
-  for example with `actions/setup-python`. The actions they use run on Node 24.
-- `check` runs with `if: always()`, so a failed shard fails the check the ruleset requires instead
-  of skipping it.
+CI's suite time is the wall time of the run the budget judges: for SE, the `suite` step of its
+own `check`, which prints it as the `se suite time` notice. A project's CI runs its own tests its
+own way, sharded or not, with no SE action (docs/method.md "What goes with the second run").
 
 Every other run (`integrate`, a worker's `suite`) runs the complete suite too. `integrate` also
 reads CI's suite time on the integration branch through github.com's API without an account (a
@@ -227,86 +180,15 @@ it. That is a block from a `<!-- generated by <generator>: begin -->` line to a
 `<!-- generated by <generator>: end -->` line (the command reference below), and the whole of a
 file that holds the notice `se_plugin.py build` opens each generated Markdown file with.
 
-## Trusted landings
+## CI minutes
 
-`integrate` runs the complete suite on exactly the tree it lands, and CI's `check` would run it
-again. For a private repository, billed by the minute, a project may trust that run instead:
+`integrate` runs the complete suite on exactly the tree it lands, and SE's own `check` runs it once
+per tree: every later run of that tree takes that run's result
+([One suite run per tree](#one-suite-run-per-tree)).
 
-```toml
-[tests]
-trust_integrator = true # default false: CI runs everything, as SE and obs do
-full_every = 10 # optional: every 10th landing runs the full suite anyway
-integrator = "<login>" # optional: the account that records; default the repository's owner
-```
-
-- **The record.** Where it is on, `integrate`'s landing plan dispatches the workflow
-  `se-pass-record.yml` on `land/<branch>` before it opens the landing pull request, and waits for
-  its run.
-  - The run writes the check run `se integrator pass` on the landing head: the tree, the test
-    command, the suite's hash (`[tests]` and the se pin), the result, the time and the integrator
-    session (`SE_SESSION`, else `CLAUDE_CODE_SESSION_ID`).
-  - Through `gh` the door dispatches it; in the cloud the plan carries it as two steps the GitHub
-    tools make: `actions_run_trigger` (`method` `run_workflow`, `workflow_id`
-    `se-pass-record.yml`, `ref` the landing branch, `inputs` the record) and `actions_list`
-    (`list_workflow_runs` of that workflow, event `workflow_dispatch`) until the run completes.
-  - A record that does not arrive stops nothing: `check` then runs the full suite.
-- **The shortcut.** `check`'s job `trust` runs `ci_trust.py lookup` (the action
-  [`integrator-pass`](../.github/actions/integrator-pass/action.yml)) and the suite runs only where it
-  answers false. It trusts the newest record on the pull request's head, or on a push the head of
-  the pull request that landed the commit, only where its tree is exactly the tree checked out, and
-  names the record it trusted.
-- **The trust boundary.** Only the integrator may write a record: `lookup` trusts one written by
-  github-actions in a run of `se-pass-record.yml`, dispatched by the integrator's account, whose run
-  name and head name the record's commit and tree. The record step itself refuses another account's
-  dispatch, and inputs the commit it checked out does not bear out.
-  - A record of another tree (a main that moved since, so a merge onto it), of another suite hash
-    or record format (stale), by any other writer or with any other result is not trusted, and
-    the full suite runs (`tests/test_ci_trust.py`).
-- **The safety net.** The full suite runs every night on main (`check`'s `schedule`), and on
-  every landing whose first-parent number on main is a multiple of `full_every`. After a full pass
-  `full-pass` marks the commit with the check run `se full pass`.
-  - After a failed full run `finding` reports the finding as an error annotation on the run: the
-    trusted records of the landings since the last full pass, the records that let the change
-    through.
-
-A project's own `check` uses the action's copy at the se pin, as the sharded suite does
-([Workflows](running.md#workflows)); its copy of `se-pass-record.yml` calls the same copy,
-`./.github/actions/integrator-pass`, with `mode: record`:
-
-```yaml
-jobs:
-  trust:
-    runs-on: ubuntu-26.04
-    outputs:
-      trusted: ${{ steps.lookup.outputs.trusted }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: lookup
-        uses: ./.github/actions/integrator-pass
-        with:
-          mode: lookup
-  check:
-    needs: trust
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - if: needs.trust.outputs.trusted != 'true'
-        run: uv run python <se>/scripts/work_tickets.py suite --worktree .
-```
-
-Its permissions are `checks: write` (the marks) and `actions: read` (the record's run). SE keeps
-`trust_integrator` off: its `check` runs the full suite and kern-platforms once per tree, and
-every later run of that tree takes that run's result ([One suite run per tree](#one-suite-run-per-tree)).
-
-A kern application gets the same shortcut from its battery: its copy of `kern-battery.yml`'s job
-`trust` runs the action from SE at the pin the copy names ([Workflows](running.md#workflows)), and the vet
-and tests run only where it answers false.
-
-To turn it on, the application also grants those two permissions, adds the `schedule` and copies
-`se-pass-record.yml` with the action's copy beside the battery's. kern's template keeps it off
-(kern's README "The battery").
+A project's CI runs no SE step and trusts no record of the integrator's: it runs its own tests its
+own way, and a project that wants fewer minutes trims its own CI (docs/method.md "What goes with
+the second run").
 
 Free minutes for a private repository, which the owner sets up:
 
@@ -317,13 +199,12 @@ Free minutes for a private repository, which the owner sets up:
 - Never on data-only pushes: `paths-ignore` for the files no test reads.
 - An Actions budget of $0 in the account's billing settings, so a month past the free minutes
   stops the runs instead of billing them.
-- Each run's job is billed by the started minute: a trusted `check` and the record's run cost a
-  minute each, against the full suite's own minutes.
+- Each run's job is billed by the started minute.
 
 ### Landing without CI
 
 Some hosts give a repository no runners (the host's administrator turned Actions off): no
-`check` ever runs, and no record can be dispatched, so nothing lands. There the integrator's own
+`check` ever runs, so nothing lands. There the integrator's own
 complete run is the verdict, through the same landing and the same code path:
 
 ```toml
@@ -336,14 +217,12 @@ ci = false # default true: CI's check is the verdict, wherever the host has runn
   - It is read from se.toml on the integration branch the landing starts from, and for the
     pre-push gate on the pushed commit's first parent, never from the branch landed: no branch
     switches its own verdict source.
-  - `trust_integrator = true` beside it is refused, as the record needs a runner.
 - **The verdict.** Once the complete suite, the project's checks and the public check passed on
   the landing head, the landing plan writes the commit status `se integrator verdict` on that
   head through the host's API, before it opens the landing pull request. No workflow, no runner.
   - Its state is `success` and its description `passed tree <tree> suite <suite hash>`: the
-    tree and the suite's hash (`[tests]` and the se pin) as the [record](#trusted-landings)
-    names them, the hash by its first 40 digits, so a sha256 tree fits the host's 140
-    characters too.
+    tree and the hash of `[tests]` (`scripts/ci_trust.py` `suite_hash`), the hash by its first
+    40 digits, so a sha256 tree fits the host's 140 characters too.
   - The host and its API come from origin (`gh api`, with origin's host), as every step does.
 - **Its check.** The plan's check step reads the newest status of that context on the head
   instead of the check run `check`, and merges only once it is accepted. The pause, the pull
@@ -396,7 +275,7 @@ it can change and takes the rest from an earlier run of the same tree
 
 - **What runs again.** The gate of the commits, the issue rule, the field report and every other
   cheap step run as always, on every event.
-- **What is taken.** The suite, the Go checks, kern-platforms and showcase: the job `trust` reads
+- **What is taken.** The suite, the Go checks, kern-platforms and showcase: the job `reuse` reads
   the runs of `check` of the landing's own pull requests, newest first, and takes the first result
   of the same reuse key.
   - On a pull request: its head's runs, and those of the work pull request its landing description
