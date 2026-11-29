@@ -5,15 +5,20 @@ How sessions message each other, and how every session is named, tagged and foun
 
 ## Session messages
 
-Every message steers, never queues: upward and downward alike, worker delivery or completion to
-its integrator, integrator reports to SE, and orders sent to a running agent. A queued message
-waits unseen behind the recipient's running turn (the person, 24 Nov: "Why don't you just always
-send steer commands and never queues?").
+The receiving chat's status picks how a message is delivered, upward and downward alike: worker
+delivery or completion to its integrator, integrator reports to SE, and orders sent to an agent.
+Look at the receiver's status first (`get_session` or `list_sessions`), then:
 
-Under Copilot, `send_message` takes `delivery: "steer"`; only where the host refuses steering
-(`cannotSteer`) is the identical message resent with `queue`, and the sender says so in its turn.
-Under Claude Code, `send_message` takes `priority: "next"`, which joins the recipient's running
-turn without stopping it.
+- **Idle:** queue it (`delivery: "queue"` under Copilot): the host rejects a steer to an idle
+  chat with `cannotSteer`.
+- **Running:** steer it (`delivery: "steer"`): a queued message waits unseen behind the running
+  turn, once over ten minutes.
+- **Refused:** a steer answered `cannotSteer` (the turn ended meanwhile) is resent, identical,
+  with `queue`, and the sender says so in its turn.
+
+Under Claude Code, `send_message` takes `priority: "next"` for a running chat, which joins its
+turn without stopping it, and no priority for an idle one. No role names a fixed mode: each cites
+this rule.
 
 After sending, verify once with `get_session_context` that the message is not pending.
 Pending means delivery is unconfirmed: report that blocker, rather than claiming receipt or

@@ -6985,7 +6985,10 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders)."""
+    holds a moved folder's ignored output (refuse_leftover_folders).
+    The checks, the suite and the suites beside read the expectations against the integration
+    branch (expectation_base), and a pending expectation of the checkout's own refuses the run,
+    naming its claimer and itself (pending_expectations): `integrate` refuses its landing so."""
     refuse_leftover_folders(root)
     stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
@@ -6994,6 +6997,78 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
         feedback.phase(f"suite setup: {' '.join(budget.setup)}")
         run_suite_setup(root, budget.setup)
     commit = clean_commit(root)
+    with expectation_base(root) as pending_file:
+        return suite_against_base(root, budget, tier_of, commit, pending_file, slowest_count,
+                                  read_ci, full, ci_skipped, record_file_seconds, keep_reports)
+
+
+EXPECT_BASE_VARIABLE = "KERN_EXPECT_BASE"  # kern's kerntest.BaseVariable
+PENDING_VARIABLE = "KERN_PENDING"  # kern's kerntest.ReportVariable
+
+
+@contextmanager
+def expectation_base(root: Path):
+    """The suite's expectations read against the integration branch (kern's pending expectations,
+    in kern's own test documentation; the work model's "Expectations between modules"): `KERN_EXPECT_BASE` names
+    `origin/<integration branch>` unless the caller set it, and `KERN_PENDING` a file of the run's
+    own, where each claimer's test and each reader's check append a pending expectation. Yields
+    that file; both variables are restored afterwards."""
+    saved = {name: os.environ.get(name) for name in (EXPECT_BASE_VARIABLE, PENDING_VARIABLE)}
+    with tempfile.TemporaryDirectory(prefix="se-pending-") as directory:
+        pending = Path(directory) / "pending.jsonl"
+        if not saved[EXPECT_BASE_VARIABLE]:
+            os.environ[EXPECT_BASE_VARIABLE] = integration_ref(root)
+        os.environ[PENDING_VARIABLE] = str(pending)
+        try:
+            yield pending
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+
+
+def pending_expectations(root: Path, pending: Path) -> list[str]:
+    """One refusal per pending expectation of this checkout's own readers in `pending` (kern's
+    `kerntest.Report` lines, each once), naming the claimer that must meet it and the expectation;
+    a reader's file outside the checkout is a test's own and is left out, as kern's `expect
+    pending` leaves it out."""
+    try:
+        lines = pending.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return []
+    top, seen, refusals = root.resolve(), set(), []
+    for line in filter(str.strip, lines):
+        report = json.loads(line)
+        path = Path(report.get("file", ""))
+        try:
+            reader = (path if path.is_absolute() else top / path).resolve().relative_to(top).as_posix()
+        except ValueError:
+            continue
+        key = (report.get("claimer"), reader, report.get("n"))
+        if key in seen:
+            continue
+        seen.add(key)
+        refusals.append(
+            f"pending expectation: {report.get('claimer')} must meet {reader}'s expectation "
+            f"{report.get('n')}, name {report.get('name')!r}: {report.get('line')}")
+    return refusals
+
+
+PENDING_REMEDY = (
+    "A reader's expectation its claimer does not meet yet lands only after the claimer's "
+    "own work meets it; the reader never changes the claimer (work model \"Expectations between "
+    "modules\"): report it under Not delivered with a drafted ticket for the claimer's module")
+
+
+def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str | None,
+                       pending_file: Path, slowest_count: int, read_ci: bool, full: bool,
+                       ci_skipped: str, record_file_seconds: Path | None,
+                       keep_reports: Path | None) -> str:
+    """`measured_suite`'s checks, suite and suites beside, run with the expectations read against
+    the integration branch (expectation_base); a pending expectation of the checkout's own refuses
+    the run, its verdict recorded as failed, naming each (pending_expectations)."""
     if checks_failed := run_tree_checks(root, budget.checks):
         record_suite_verdict(root, commit, False, 0.0)
         raise QueueError("The suite did not run: " + "\n".join(checks_failed))
@@ -7026,7 +7101,12 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
                                               for run in beside}} if beside else {}),
                  **({"measured_over": measured_over} if measured_over else {}))
     beside_failed = [run for run in beside if run.refusal()]
-    record_suite_verdict(root, commit, result.returncode == 0 and not beside_failed, seconds)
+    pending = pending_expectations(root, pending_file)
+    record_suite_verdict(root, commit, result.returncode == 0 and not beside_failed
+                         and not pending, seconds)
+    if pending:
+        raise QueueError("The suite refuses a pending expectation:\n" + "\n".join(pending)
+                         + f"\n{PENDING_REMEDY}")
     slowest = slowest_tests(output, parts, slowest_count)
     summary = result.refuse_failed(budget)
     if beside_failed and reference:
