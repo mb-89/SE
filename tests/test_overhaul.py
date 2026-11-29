@@ -346,7 +346,7 @@ def test_near_duplicates_takes_each_functions_tokens_as_its_lines_did(monkeypatc
     of a file's tokens took them, on the fixture's edges and on two of SE's scripts; so its pairs
     are those the filter gave."""
     scripts = {"edges.py": EDGES, "app.py": APP}
-    for path in ("scripts/overhaul.py", "scripts/public_check.py"):
+    for path in ("scripts/overhaul.py", "scripts/hygiene.py"):
         scripts[path] = (ROOT / path).read_text(encoding="utf-8")
     trees = {path: ast.parse(source) for path, source in scripts.items()}
     expected = []

@@ -6,5 +6,5 @@
 # failure of any refuses the commit.
 hooks="$(dirname "$0")"
 "$hooks/se-script" generated.py --root . regenerate --merging --warn || exit $?
-"$hooks/se-script" public_check.py --staged || exit $?
+"$hooks/se-check" --staged || exit $?
 exec "$hooks/se-script" commit_checks.py

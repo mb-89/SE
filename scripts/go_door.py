@@ -10,7 +10,8 @@ stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/templat
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
-`components/` with `go run`, so a caller never falls back to a Python original. So it does
+`components/` with `go run`, so a caller never falls back to a Python original; first it asks the
+next binary of that order, which may carry the verb. So it does
 where the binary is older than the checkout's templates: it refuses to load them over an action, a
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
@@ -54,18 +55,22 @@ def older_than_tree(stderr: str) -> bool:
     return any(marker in stderr for marker in OLDER_THAN_TREE) and "templates/" in stderr
 
 
-def binary(root: Path = ROOT) -> str:
-    """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+def binaries(root: Path = ROOT) -> list[str]:
+    """The `se` binaries the door may run, in its order: the session's (`kern.path`),
+    `~/.se/bin/se`, PATH's; each once, `se` alone where none is placed."""
     try:
         named = (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
     except OSError:
         named = ""
-    if named and Path(named).is_file():
-        return named
     installed = Path.home() / ".se" / "bin" / "se"
-    if installed.is_file():
-        return str(installed)
-    return shutil.which("se") or "se"
+    found = [named if named and Path(named).is_file() else "", str(installed) if installed.is_file() else "",
+             shutil.which("se") or ""]
+    return list(dict.fromkeys(item for item in found if item)) or ["se"]
+
+
+def binary(root: Path = ROOT) -> str:
+    """The `se` binary the door runs first: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+    return binaries(root)[0]
 
 
 def release_binary(root: Path = ROOT) -> str | None:
@@ -103,13 +108,17 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
     chosen for the checkout `root`; GoDoorError with the component's reason where it exits with a code
     `answered` does not name, or no binary answers."""
     data = "" if request is None else json.dumps(request)
-    try:
-        done = process_door.run([binary(root), *words], input=data,
-                                capture_output=True, text=True, encoding="utf-8")
-        # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
-    except FileNotFoundError:
-        older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+    older, done = True, None
+    for placed in binaries(root):  # the next placed binary where one is older than the call
+        try:
+            done = process_door.run([placed, *words], input=data,
+                                    capture_output=True, text=True, encoding="utf-8")
+            # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
+            older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
+        except FileNotFoundError:
+            older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+        if not older:
+            break
     if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")

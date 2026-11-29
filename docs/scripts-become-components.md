@@ -99,8 +99,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
-| `scripts/public-check-terms.toml` | | | data: the public list, with `public_check.py` |
-| `scripts/public_check.py` | the tree, the commits and identities through git | the public check's verdict | Go `public-check`: on every commit and push hook, where an interpreter costs most |
+| `scripts/public_check_door.py` | the `se` binary's `public-check` | the public check's verdict and its text verbs' answers | door: the public check's, `components/public-check` |
 | `scripts/readme.py` | README.md | its verdict, its one command | Go `checks`: the one-page README |
 | `scripts/references.py` | the tree's text, the scripts' parsers | dangling references | Go `checks`: dangling references, which `template`'s rule `dangling` already ports |
 | `scripts/research_report.py` | a researcher's report fields, the template engine | its deck and HTML file | Python `render`: it renders a deck |
@@ -262,7 +261,8 @@ port whole with its tests and its callers moved, its original deleted:
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
 5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
    `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.
-6. **`public-check`:** `public_check.py` and `rewrite_history.py`, on every commit and push hook.
+6. **`public-check`:** `public_check.py` (landed: `components/public-check`, its public list
+   `terms.toml` with it, the hooks run it through `.githooks/se-check`) and `rewrite_history.py`.
 7. **`integration`:** the rest of the `integration` group, `ci_*.py`, `component_versions.py`,
    `metrics.py`, `suite_runs.py`, `verdicts.py`, `adapter_sync.py`; `work_tickets.py` is gone.
 8. **`fleet`:** `fleet-check`, `leftovers`, `settings-check`, `parity`, `fleet_settings.py`,

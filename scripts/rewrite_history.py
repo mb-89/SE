@@ -11,7 +11,7 @@ only):
   web-flow committer included, so no account login remains;
 - every commit and tag message loses its attribution trailers (`Co-Authored-By:`,
   `Claude-Session:`, any case) and its tracker references, with the same detectors as the commit
-  gates (scripts/public_check.py, AGENTS.md "Public safety"), and every body line that holds an
+  gates (components/public-check, asked through scripts/public_check_door.py, AGENTS.md "Public safety"), and every body line that holds an
   email address, with the public list's `email-address` term read without its accept filter, so
   service and noreply addresses go too; an address in the subject line is cut out of it;
 - every tag moves to its commit's rewritten commit; trees, dates and tag names stay as they are,
@@ -32,7 +32,7 @@ address or foreign identity left, 1 rewritten but some remain, 2 setup error.
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import functools
 import re
 import subprocess
 import sys
@@ -45,33 +45,29 @@ from typing import BinaryIO
 import git_door
 import se_script
 
-def _public_check():
-    """scripts/public_check.py beside this script, whose detectors the commit gates apply."""
-    name = "rewrite_history_public_check"
-    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name("public_check.py"))
-    module = sys.modules[name] = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-public_check = _public_check()
+import public_check_door as public_check  # the detectors the commit gates apply, asked of Go
 
 MAP_FILE = "rewrite-commit-map"
 IDENTITY_LINE = re.compile(rb"^(author|committer|tagger) (.*?) ?<([^>]*)> (\S+ \S+)\n$")
-REFERENCE = f"(?:{public_check.TRACKER_REFERENCE.pattern})"
-# A reference and the punctuation that only existed for it: "(#5)", "#5, ", ", #5", then "#5".
-REFERENCE_FORMS = (
-    re.compile(rf"[ \t]*\([ \t]*{REFERENCE}[ \t]*\)"),
-    re.compile(rf"{REFERENCE}[ \t]*,[ \t]*"),
-    re.compile(rf"[ \t]*,[ \t]*{REFERENCE}"),
-    re.compile(rf"[ \t]*{REFERENCE}"),
-)
-# The public list's email-address term; every match counts, its accept filter only sorts them.
-EMAIL = next(pattern for pattern in public_check.GENERIC_PATTERNS if pattern.label == "email-address")
-# An address cut out of a subject line, with the brackets and the space that only existed for it.
-SUBJECT_ADDRESS = re.compile(rf"[ \t]*<?(?:{EMAIL.regex.pattern.removeprefix('(?i)')})>?",
-                             EMAIL.regex.flags & re.IGNORECASE)
-GITHUB_NOREPLY = "users.noreply.github.com"
+
+
+@functools.cache
+def forms() -> tuple[tuple[re.Pattern[str], ...], re.Pattern[str], re.Pattern[str]]:
+    """The public check's sources (`patterns`) as the rewrite cuts with them: a reference and the
+    punctuation that only existed for it ("(#5)", "#5, ", ", #5", then "#5"); an address cut out of
+    a subject line, with the brackets and the space that only existed for it (the public list's
+    email-address term, whose every match counts); an attribution trailer's line."""
+    sources = public_check.patterns()
+    reference = f"(?:{sources['tracker_reference']})"
+    references = (
+        re.compile(rf"[ \t]*\([ \t]*{reference}[ \t]*\)"),
+        re.compile(rf"{reference}[ \t]*,[ \t]*"),
+        re.compile(rf"[ \t]*,[ \t]*{reference}"),
+        re.compile(rf"[ \t]*{reference}"),
+    )
+    address = re.compile(rf"[ \t]*<?(?:{sources['email_address'].removeprefix('(?i)')})>?", re.IGNORECASE)
+    return references, address, re.compile(sources["attribution_trailer"])
+
 PLACES = ("author", "committer", "tagger", "commit-message", "tag-message")
 KINDS = ("personal", "github-noreply", "other")
 
@@ -80,15 +76,7 @@ def addresses(text: str) -> list[str]:
     """The kind of every email address in `text`: `personal` where the public check's accept filter
     flags it, `github-noreply` for a GitHub account's noreply address, `other` for the rest (a
     service's fixed address, an example domain, an SSH remote's user)."""
-    kinds = []
-    for match in EMAIL.regex.finditer(text):
-        if EMAIL.accept(match):
-            kinds.append("personal")
-        elif match.group(2).lower() == GITHUB_NOREPLY:
-            kinds.append("github-noreply")
-        else:
-            kinds.append("other")
-    return kinds
+    return [kind for _, kind in public_check.emails(text)]
 
 
 class SetupError(Exception):
@@ -142,14 +130,15 @@ def clean_message(message: str) -> tuple[str, int, int, int]:
         return message, 0, 0, 0
     cleaned = []
     for number, line in enumerate(message.split("\n")):
-        if public_check.ATTRIBUTION_TRAILER.match(line):
+        reference_forms, subject_address, attribution_trailer = forms()
+        if attribution_trailer.match(line):
             continue
         if addresses(line):
             if number:
                 continue
-            line = SUBJECT_ADDRESS.sub("", line).rstrip()
+            line = subject_address.sub("", line).rstrip()
         if public_check.tracker_references(line):
-            for form in REFERENCE_FORMS:
+            for form in reference_forms:
                 line = form.sub("", line)
             line = line.rstrip()
         cleaned.append(line)
@@ -280,10 +269,12 @@ def check_fresh(repo: Path) -> None:
 def project_identity(repo: Path, given: str | None) -> tuple[str, str]:
     text = given
     if text is None:
+        work_tickets = se_script.loader(__file__)("work_tickets")
         try:
-            text = public_check.project_identity(repo)
-        except public_check.SetupError as error:
+            identity = work_tickets.commit_identity(repo)
+        except work_tickets.QueueError as error:
             raise SetupError(str(error)) from error
+        text = None if identity is None else f"{identity[0]} <{identity[1]}>"
     match = re.fullmatch(r"(.+?) <([^<>]+)>", text or "")
     if match is None:
         raise SetupError(f"no project identity for {repo}: set se.toml [project] identity "

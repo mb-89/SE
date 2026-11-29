@@ -854,8 +854,8 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
         se_like_history(tmp_path / "origin")
         clone = fake_git.clone(tmp_path / "origin", tmp_path / "clone", "--no-local")
         git(clone, "branch", "-q", "feature", "origin/feature")
-        gate = ["--repo", str(clone), "--range", "main feature"]
-        assert rewrite_history.public_check.main(gate) == 1  # the history as published fails the gates
+        before = rewrite_history.census(clone, ("mb", "mb"))
+        assert before.total() and before.foreign  # the history as published carries both
         old_head, old_tree = git(clone, "rev-parse", "main"), git(clone, "rev-parse", "main^{tree}")
         old_side_tree = git(clone, "rev-parse", "origin/side^{tree}")
         old_tags = {name: git(clone, "rev-parse", f"{name}^{{commit}}") for name in git(clone, "tag").split()}
@@ -864,7 +864,8 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
         assert rewrite_history.main(["--repo", str(clone)]) == 0
         out = capsys.readouterr().out
 
-        assert rewrite_history.public_check.main(gate) == 0, capsys.readouterr()
+        after = rewrite_history.census(clone, ("mb", "mb"))
+        assert (after.total(), after.foreign) == (0, 0), capsys.readouterr()
         messages = [m.lstrip("\n") for m in git(clone, "log", "--format=%B%x00", "main").split("\x00")]
         assert not any("co-authored-by" in m.lower() or "claude-session" in m.lower() for m in messages)
         assert "Add the feature (requirement 3)\n\nIt follows as asked.\n" in messages

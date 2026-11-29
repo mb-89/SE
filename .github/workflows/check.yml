@@ -47,35 +47,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Gate the commits
-        # A scheduled run gates nothing new: its commits were gated when they were pushed.
-        if: github.event_name != 'schedule'
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
-        run: |
-          # A pull request: its commits, those its head holds and its base branch does not, and the
-          # tree of the checked-out merge of its head into its base, the tree its landing lands,
-          # judged by that tree's allow list. A push: the pushed tree and the commits
-          # public_check.py's push_range takes. To the integration branch, those after its old tip,
-          # or where that tip is unknown those no other branch holds, gated whole. To a work branch,
-          # where the integration branch is the default branch and origin's ref for it exists,
-          # those after its old tip, or all its commits where that tip is unknown, without those
-          # the integration branch holds; otherwise as to the integration branch. Its git goes
-          # through se's git door (scripts/git_door.py).
-          refused="::error::public-check (scripts/public_check.py, AGENTS.md 'Public safety') refused the commits it names: amend each named commit as its line says (for a Co-authored-by line, without the line, and turn off the editor's co-author setting, docs/install.md 'Install'), then push again"
-          if [ -n "$BASE_REF" ]; then
-            range="refs/remotes/origin/$BASE_REF..$AFTER"
-            echo "public-check: gating $range, the commits of the pull request into $BRANCH"
-            if ! python3 scripts/public_check.py --rev HEAD --range "$range"; then
-              echo "$refused"; exit 1
-            fi
-          elif ! python3 scripts/public_check.py --rev "$AFTER" --push "$BEFORE" --branch "$BRANCH" --default-branch "$DEFAULT"; then
-            echo "$refused"; exit 1
-          fi
       # The work model's issue rule (src/skills/work-model/references/delivery.md "Integration branch"): the
       # description names an open work issue, a landing's through the work pull request it lands.
       - name: The pull request names an open work issue
@@ -96,6 +67,43 @@ jobs:
       # First, as the command reference (kern's SDK) and the suite read it.
       - name: kern at the pin components/go.mod requires
         run: uv run python scripts/se_modules.py sync --frozen kern
+      # SE's Go components, on the Go their go.mod pins: the commit gate below is one of them.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: components/go.mod
+          cache-dependency-path: components/go.sum
+      - name: Build the se binary the commit gate runs
+        if: github.event_name != 'schedule'
+        run: go -C components build -o "$RUNNER_TEMP/se" ./cmd/se
+      - name: Gate the commits
+        # A scheduled run gates nothing new: its commits were gated when they were pushed.
+        if: github.event_name != 'schedule'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          # A pull request: its commits, those its head holds and its base branch does not, and the
+          # tree of the checked-out merge of its head into its base, the tree its landing lands,
+          # judged by that tree's allow list. A push: the pushed tree and the commits
+          # se public-check's PushRange takes. To the integration branch, those after its old tip,
+          # or where that tip is unknown those no other branch holds, gated whole. To a work branch,
+          # where the integration branch is the default branch and origin's ref for it exists,
+          # those after its old tip, or all its commits where that tip is unknown, without those
+          # the integration branch holds; otherwise as to the integration branch. Its git goes
+          # through kern's git door, the check being se's Go component components/public-check.
+          refused="::error::public-check (components/public-check, AGENTS.md 'Public safety') refused the commits it names: amend each named commit as its line says (for a Co-authored-by line, without the line, and turn off the editor's co-author setting, docs/install.md 'Install'), then push again"
+          if [ -n "$BASE_REF" ]; then
+            range="refs/remotes/origin/$BASE_REF..$AFTER"
+            echo "public-check: gating $range, the commits of the pull request into $BRANCH"
+            if ! "$RUNNER_TEMP/se" public-check --se . --rev HEAD --range "$range"; then
+              echo "$refused"; exit 1
+            fi
+          elif ! "$RUNNER_TEMP/se" public-check --se . --rev "$AFTER" --push "$BEFORE" --branch "$BRANCH" --default-branch "$DEFAULT"; then
+            echo "$refused"; exit 1
+          fi
       - name: The pull request's field report follows the template
         if: github.event_name == 'pull_request'
         env:
@@ -149,12 +157,6 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: uv run python scripts/se_templates.py check-files --changed "origin/$BASE_REF"
-      # SE's Go components, on the Go their go.mod pins.
-      - if: needs.reuse.outputs.suite == 'run'
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: components/go.mod
-          cache-dependency-path: components/go.sum
       # The budget's reference run (docs/tests.md "Test budget"): over a limit here, check fails. The
       # nightly run is full: it runs every suite beside, also one whose paths the change does not
       # touch.

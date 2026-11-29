@@ -110,6 +110,7 @@ import generated
 import git_door
 import overhaul
 import process_door
+import public_check_door
 import readme
 import references
 import rule_of_five
@@ -232,8 +233,9 @@ SPOT_SCANNED = ("scripts",)
 REGISTRY_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 FIXED_COUNT_SCANNED = ("scripts", "tests")
 
-# The file whose presence in a commit's tree marks SE's own line (`se_line`).
-SE_LINE_MARKER = "scripts/public_check.py"
+# The files whose presence in a commit's tree marks SE's own line (`se_line`): the public check's
+# Python original, then, from its port to Go, its public list.
+SE_LINE_MARKERS = ("scripts/public_check.py", "components/public-check/terms.toml")
 
 
 class HygieneError(Exception):
@@ -357,7 +359,7 @@ def reference_findings(root: Path) -> list[str]:
 
 def se_line(root: Path) -> str:
     """The history revisions of SE's own line in `root`: every commit reachable from HEAD whose
-    tree carries the public check itself (SE_LINE_MARKER), stopping at the parents that do not.
+    tree carries the public check itself (SE_LINE_MARKERS), stopping at the parents that do not.
 
     main keeps the old Go line below SE's switch commit, by the owner's decision. That line never
     carried the public check, was published before it existed, and publishes an address this
@@ -370,9 +372,11 @@ def se_line(root: Path) -> str:
     if listed.returncode != 0:
         raise HygieneError(f"git rev-list in {root}: {listed.stderr.strip()}")
     parents = {line.split()[0]: line.split()[1:] for line in listed.stdout.splitlines()}
-    query = "".join(f"{sha}:{SE_LINE_MARKER}\n" for sha in parents)
+    query = "".join(f"{sha}:{marker}\n" for sha in parents for marker in SE_LINE_MARKERS)
     found = git_door.run("cat-file", "--batch-check", root=root, stdin=query.encode()).stdout.splitlines()
-    own = {sha for sha, line in zip(parents, found) if not line.endswith(" missing")}
+    markers = len(SE_LINE_MARKERS)
+    own = {sha for index, sha in enumerate(parents)
+           if any(not line.endswith(" missing") for line in found[index * markers:(index + 1) * markers])}
     tips = sorted({parent for sha in own for parent in parents[sha] if parent not in own})
     return " ".join(["HEAD", "--not", *tips]) if tips else "HEAD"
 
@@ -380,13 +384,11 @@ def se_line(root: Path) -> str:
 def public_findings(root: Path) -> list[str]:
     """The public check's verdict on `root` with SE's own line of history, where it refuses: its
     lines, which name locations and pattern labels, never the matched text."""
-    done = process_door.run(
-        [sys.executable, str(ROOT / "scripts" / "public_check.py"), "--repo", str(root),
-         "--history", se_line(root)], capture_output=True, text=True, check=False)
-    if done.returncode == 0:
+    code, output = public_check_door.check(root, ["--history", se_line(root)])
+    if code == 0:
         return []
-    return [line for line in (done.stdout + done.stderr).splitlines() if line.strip()] or [
-        f"public_check.py exited with {done.returncode}"]
+    return [line for line in output.splitlines() if line.strip()] or [
+        f"se public-check exited with {code}"]
 
 
 def home_pattern(home: se_home.Home) -> re.Pattern[str]:

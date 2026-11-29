@@ -141,21 +141,6 @@
     "--repository",
     "--work-issue",
 ]
-"public_check.py" = [
-    "--branch",
-    "--built",
-    "--default-branch",
-    "--digests",
-    "--history",
-    "--message-file",
-    "--no-history",
-    "--push",
-    "--range",
-    "--remote",
-    "--repo",
-    "--rev",
-    "--staged",
-]
 "readme.py" = [
     "--branch",
     "--root",

@@ -13,7 +13,7 @@ process starts through the one `runner` handed in, so tests pass a fake.
 
     host_validate.py [--root <dir>] [--skips-pass] [--timeout <seconds>]
 
-Exit codes, as public_check.py uses them: 0 every validator that ran passed, 1 a host refused a
+Exit codes, as the public check uses them: 0 every validator that ran passed, 1 a host refused a
 layout (the file and the host's own message are printed), 2 a validator could not run (tool absent,
 older than its pinned version, timed out). `--skips-pass` answers 0 where the only shortfall is an
 absent tool. A host without a validator is listed and never counted as passed.

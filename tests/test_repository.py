@@ -237,7 +237,13 @@ def test_hygiene_passes_a_clean_checkout(repo: Path, no_allow_lists: None, capsy
 
 @pytest.mark.usefixtures("fake_git_door")
 def test_hygiene_refuses_what_each_check_finds_naming_the_check(
-        repo: Path, no_allow_lists: None, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+        repo: Path, no_allow_lists: None, monkeypatch: pytest.MonkeyPatch, capsys, fake_processes) -> None:
+    """Each check refuses what it finds; the public check's refusal is its Go tests' to find
+    (components/public-check), so its fake refuses here, as the check would the README's path."""
+    import fake_processes as fake_processes_module
+
+    fake_processes.on(fake_processes_module.is_public_check, fake_processes_module.public_check(
+        hits=["README.md:3:23: user-profile-path"]))
     monkeypatch.setattr(hygiene, "MAX_BYTES", 100)
     marker = "TO" + "DO"
     commit(repo, {"tool.bin": b"\x7fELF\0\0", "dump.json": "x" * 101,

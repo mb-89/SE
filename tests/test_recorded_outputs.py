@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import deck
-import public_check
+import public_check_door
 import recorded as r
 import se_doctor
 import test_se_doctor
@@ -103,9 +103,9 @@ def test_the_output_obs_builds_is_its_recording(name, tmp_path, obs):
 
 
 @pytest.mark.parametrize("name", RECORDINGS)
-def test_a_recording_passes_the_public_check(name):
+def test_a_recording_passes_the_public_check(name, tmp_path):
     text = (r.RECORDINGS / f"{name}.txt").read_text(encoding="utf-8")
-    assert public_check.find(text, public_check.load_public_terms()) == []
+    assert public_check_door.find(tmp_path, text) == []  # the public list: tmp_path holds no local one
     assert str(r.ROOT) not in text and r.ROOT.as_posix() not in text
 
 

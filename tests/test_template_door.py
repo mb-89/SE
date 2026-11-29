@@ -21,6 +21,7 @@ def binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     named.write_text("", encoding="utf-8")
     (tmp_path / ".se" / ".runtime").mkdir(parents=True)
     (tmp_path / ".se" / ".runtime" / "kern.path").write_text(f"{named}\n", encoding="utf-8")
+    monkeypatch.setattr(go_door.shutil, "which", lambda name: None)  # no other se binary is placed
     return named
 
 
@@ -41,6 +42,18 @@ def test_a_binary_older_than_the_verb_hands_the_call_to_go_run_in_ses_components
     ran = fake_processes.calls[-1]
     assert ran.words[:5] == ["go", "run", "./cmd/se", "template", "fill"]
     assert ran.cwd == template_door.ROOT / "components"
+
+
+def test_a_binary_older_than_the_verb_hands_the_call_to_the_next_placed_binary_first(
+        tmp_path, binary, fake_processes, monkeypatch):
+    placed = tmp_path / "bin" / "se"
+    monkeypatch.setattr(go_door.shutil, "which", lambda name: str(placed) if name == "se" else None)
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(2, "", 'se: no command "template"\n'))
+    fake_processes.on(lambda call: call.words[:2] == [str(placed), "template"],
+                      lambda call: Answer(0, json.dumps({"document": "# Placed\n"})))
+    assert template_door.fill("retro-deck", {"title": "T"}, root=tmp_path) == "# Placed\n"
+    assert not any(call.words[:1] == ["go"] for call in fake_processes.calls)
 
 
 def test_a_binary_older_than_the_checkouts_templates_hands_the_call_to_go_run(tmp_path, binary, fake_processes):

@@ -45,7 +45,7 @@ one follows them by hand.
    - `uv run python <se>/scripts/se_modules.py sync` exits 0;
    - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
    - `se boot --se <se>; echo $?` prints no `Left:` line and `0` last;
-   - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
+   - `se public-check --repo .; echo $?` prints `0` or `1`, never `2`;
    - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
 

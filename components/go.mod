@@ -4,6 +4,7 @@ module se/components
 go 1.25.14
 
 require (
+	github.com/dlclark/regexp2 v1.11.5
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/nats-io/nats.go v1.45.0
 	github.com/pelletier/go-toml/v2 v2.4.3

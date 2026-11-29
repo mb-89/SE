@@ -3044,30 +3044,23 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
     print(plan.then)
 
 
-PROFILE_PATH = "user-profile-path"  # the public list's label of a user's home folder
 
 
 def masked(root: Path, text: str) -> str:
     """`text` as a draft may show it: the home folder and every user's home folder as `~`, and
     each term of the public check's
     lists (the public list, and the local list of `root` where it holds one) as `<label>`
-    (public_check.py `redact`). A field report quotes the paths and addresses of the machine it ran
+    (the public check's `mask`). A field report quotes the paths and addresses of the machine it ran
     on; the draft repeats none of them."""
     home = str(Path.home())
     if home.strip("/\\"):
         text = re.sub(rf"{re.escape(home)}(?![\w.-])", "~", text)
         text = re.sub(rf"{re.escape(json.dumps(home)[1:-1])}(?![\w.-])", "~", text)
-    check = sibling("public_check")
-    for pattern in check.GENERIC_PATTERNS:  # a generic one too, such as /home/user: still local
-        if pattern.label == PROFILE_PATH:
-            text = pattern.regex.sub("~", text)
-    try:
-        local = check.load_local(root)
+    check = sibling("public_check_door")
+    try:  # a generic profile path too, such as /home/user: still local
+        return check.mask(root, text)
     except check.SetupError as error:
         raise QueueError(f"retro.py: {error}") from error
-    patterns = [pattern for pattern in check.GENERIC_PATTERNS
-                if local is None or pattern.label not in local.off]
-    return check.redact(text, patterns + list(local.terms if local is not None else []))
 
 
 def public_draft(root: Path, text: str) -> None:
