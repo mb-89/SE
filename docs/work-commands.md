@@ -46,7 +46,7 @@ escalation, filing, routing, the backlog, blockers and the fleet's pause.
 | `work_tickets.py body-read` | `work_tickets.py body-read --worktree WORKTREE [--body-file FILE]` | record the work issue's body as read (intake records it; field-report --check and deliver refuse a body changed after it) |
 | `work_tickets.py comments-read` | `work_tickets.py comments-read --worktree WORKTREE --count COUNT --newest NEWEST` | record the work issue's comments as read: their count and the newest one's id (intake records them; field-report --check and deliver refuse comments after it) |
 | `work_tickets.py escalate` | `work_tickets.py escalate --worktree WORKTREE --issue ISSUE --file FILE [--repo REPO]` | comment a question on an issue, label it escalated and print the escalation message to send SE, its first line the question (templates/escalation.md) |
-| `work_tickets.py file` | `work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE \| --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING] [--label LABEL] [--repo REPO]` | for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked |
+| `work_tickets.py file` | `work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE \| --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING] [--label LABEL] [--attach N \| --separate REASON] [--repo REPO]` | for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked |
 | `work_tickets.py file-drafts` | `work_tickets.py file-drafts --worktree WORKTREE [--repo REPO] drafts` | for SE: file a list of work issues as one operation: each as file files it, one line per issue as it goes, its labels read back, stopping at the first failure with its cause |
 | `work_tickets.py intake` | `work_tickets.py intake --worktree WORKTREE (--issue ISSUE \| --issue-body FILE \| --outside) [--comments-file FILE] [--repo REPO] [--discovery] [--probe-root PROBE_ROOT]` | read the work issue with gh, or from the files your GitHub tools' answers were saved to, and write its tickets into todo; it lists the comments, each with its author, a line ending [not the repository owner] where the repository's owner account did not write it (scripts/comment_authors.py) |
 | `work_tickets.py paused` | `work_tickets.py paused [--worktree WORKTREE] [--repo REPO]` | whether the fleet is paused: exit code 1 and the issue while an issue labelled pause is open in the repository (the owner's switch; closing it resumes), exit code 0 while none is. queue, start, integrate and route refuse while paused. Without gh it prints the search as a plan for the session's GitHub tools, exit code 2 |
@@ -104,7 +104,7 @@ settings checks and the generated docs.
 | `work_tickets.py release-trailer` | `work_tickets.py release-trailer [--worktree WORKTREE] --issue-body ISSUE_BODY [--pr-description FILE] [--include-late REASON] branch` | print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind (a re-integration's from its Re-integration kind); push requires it |
 | `work_tickets.py session-title` | `work_tickets.py session-title [--number NUMBER] {se,integrator,worker,reviewer,retro,researcher,spike} [project] [topic]` | print the title of a session a role starts: `SE`, `SE/<project>/integrator[/<area>]` or `SE/<project>/<role>/<number>/<topic>` (work model, Visible sessions) |
 | `work_tickets.py settings-check` | `work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--ruleset FILE] [--scheduled-tasks FILE] [--environment FILE] [--strict]` | compare the fleet's settings the repository records (fleet/settings.toml) with the live ones, each difference in one line: main's ruleset through gh where it is signed in or from --ruleset, the scheduled tasks and the cloud environment from the answers of the session's list_triggers and get_environment tools; a part whose door is missing and a value recorded as unchecked are reported unchecked, never as a difference. Advisory: exit code 0 whatever it finds, 1 for a difference only with --strict. It only reads |
-| `work_tickets.py start` | `work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue` | start a ready work issue: claim it by its Started comment, pushing nothing, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout |
+| `work_tickets.py start` | `work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue` | start a ready work issue: claim it by its Started comment, pushing nothing, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout |
 | `work_tickets.py suite` | `work_tickets.py suite --worktree WORKTREE [--slowest N] [--compare REF] [--runs N] [--full] [--record-file-seconds PATH] [--keep-test-reports DIR]` | run se.toml's complete suite and measure it against its [tests] time budget, as integrate does; exit code 1 when tests fail; a time over the budget is recorded, never refused (docs/tests.md "Test budget") |
 | `work_tickets.py suite-shard` | `work_tickets.py suite-shard --worktree WORKTREE --name NAME --record DIR ...` | on CI, run one shard of a sharded suite, the COMMAND after --, show its output, time it and write its record DIR/NAME.json for suite-time; exit code the command's (docs/tests.md "Test budget") |
 | `work_tickets.py suite-time` | `work_tickets.py suite-time --worktree WORKTREE --shards DIR [--expect N]` | in CI's check job, judge a sharded suite: its time is its slowest shard's, from the records suite-shard wrote; prints it as the notice CI's suite time is read from, and no time when a shard failed; refusals are error annotations and a time over the target or limit a notice, never refused; exit code 1 when a shard failed or is missing (docs/tests.md "Test budget") |
@@ -219,7 +219,7 @@ what docs/guidance.md refuses in them.
 It withholds the pull request's description (the field report) and its comments, because a
 worker's own account misleads a reviewer most. `--claims` adds them under a heading that calls
 them claims to check, never evidence. Without gh it prints its GitHub steps as a plan and reads
-the answers from files ([Without gh](../src/skills/work-model/SKILL.md#without-gh)).
+the answers from files ([Without gh](../src/skills/work-model/references/without-gh.md#without-gh)).
 
 `review.py file` keeps a reviewer's findings out of the chat and out of the queue: it posts the
 review as one comment on the reviewed pull request and files no issue
@@ -333,13 +333,13 @@ another's folders. Where none is there, they name that path and `retro.py collec
 
 `--sessions <file>` adds the cloud sessions' costs: the file holds each session `list_sessions`
 lists, with its `list_events` result events (kinds `["result"]`) as `"events"`. Each session is
-found by its title, `SE/<repo>/<role>/<topic>` ([Visible sessions](../src/skills/work-model/SKILL.md#visible-sessions)),
+found by its title, `SE/<repo>/<role>/<topic>` ([Visible sessions](../src/skills/work-model/references/sessions.md#visible-sessions)),
 and the draft sums its tokens and cost per issue, role and repository; another title is counted
 as other, never guessed.
 
 Without gh it prints the GitHub steps whose
 answers are still missing, round by round, and reads the answers from the files the session saved
-into `--answers <dir>` ([Without gh](../src/skills/work-model/SKILL.md#without-gh)).
+into `--answers <dir>` ([Without gh](../src/skills/work-model/references/without-gh.md#without-gh)).
 
 `retro.py bless` is the one call after the person checks and blesses the prefilled report:
 it records approval, immediately opens this retro's filing gate, posts the report and closes the

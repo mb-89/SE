@@ -545,7 +545,7 @@ file (step 6):
 No token reaches code in a cloud session; the session's GitHub tools reach GitHub, and `git`
 and `gh api` reach it through the session's proxy, which signs REST calls and refuses GraphQL.
 SE's Python commands take that REST path first, so they need none of the backends below (the
-work model's [Without gh](../src/skills/work-model/SKILL.md#without-gh)). The GitHub component is
+work model's [Without gh](../src/skills/work-model/references/without-gh.md#without-gh)). The GitHub component is
 one I/O component with three backends, chosen at start; its output `backend` names the choice
 (kern's components/github/README.md "The backends" owns the details):
 

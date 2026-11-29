@@ -1,6 +1,6 @@
 ---
 # The trailer every integration merge carries, the one source of its release kind
-# (src/skills/work-model/SKILL.md "Release kind", templates/merge-message.md). Its schema is
+# (src/skills/work-model/references/delivery.md "Release kind", templates/merge-message.md). Its schema is
 # generated into scripts/interfaces/, which work_tickets.py release_trailer writes it through;
 # RELEASE_TRAILER_PATTERN reads it. scripts/templates.py's docstring owns this note's format.
 name: release-trailer

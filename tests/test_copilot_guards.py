@@ -70,7 +70,10 @@ def test_the_greeting_names_the_guards_under_copilot_only(tmp_path):
 
 
 PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", "skills/catch-up/SKILL.md",
-              "skills/work-model/SKILL.md")
+              "skills/work-model/SKILL.md", *sorted(
+                  f"skills/work-model/references/{path.name}"
+                  for path in (ROOT / "src" / "skills" / "work-model" / "references").glob("*.md")
+                  if path.name != "rules.md"))
 
 
 @pytest.mark.parametrize("name", PROCEDURES)
@@ -86,6 +89,6 @@ def test_the_built_procedures_start_sessions_by_default_and_always_steer(name):
 
 
 def test_the_messaging_rule_steers_always():
-    text = " ".join((ROOT / "skills/work-model/SKILL.md").read_text(encoding="utf-8").split())
-    rule = text[text.index("### Session messages"):text.index("## Issues")]
+    text = " ".join((ROOT / "skills/work-model/references/sessions.md").read_text(encoding="utf-8").split())
+    rule = text[text.index("## Session messages"):text.index("## Visible sessions")]
     assert "Every message steers, never queues" in rule and 'delivery: "steer"' in rule

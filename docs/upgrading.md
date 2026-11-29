@@ -386,7 +386,7 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** CI's release-kind gate refuses a pull request into the integration branch whose
   description states no release kind: a field report's `**Release kind:** <kind> — <reason>`, or a
-  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/SKILL.md#release-kind)).
+  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
   - The owner's housekeeping pull request is not exempt.
   - SE ships the gate as the action `release-kind`, which every project holds:
     `se_workflows.py check` fails while a project holding SE's copies lacks it.

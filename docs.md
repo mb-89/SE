@@ -32,6 +32,14 @@ document type: Documentation
 - [[src/skills/fill-templates/SKILL|Fill templates]]
 - [[src/skills/timeline/SKILL|Timeline]]
 - [[src/skills/decision/references/decision-deck|A decision note]]
+- [[src/skills/work-model/references/sessions|Sessions]]
+- [[src/skills/work-model/references/delivery|Delivery]]
+- [[src/skills/work-model/references/scheduling|Scheduling]]
+- [[src/skills/work-model/references/worktrees|Worktrees and tickets]]
+- [[src/skills/work-model/references/other-repositories|Other repositories]]
+- [[src/skills/work-model/references/project|What the project provides]]
+- [[src/skills/work-model/references/without-gh|Without gh]]
+- [[src/skills/work-model/references/copilot|Host procedure under Copilot]]
 - [[src/skills/work-model/references/rules|Rule book]]
 
 se's documentation, built from its own prose: every chapter is one of its notes.
