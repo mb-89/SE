@@ -15,7 +15,7 @@ The person's decision of 29 Nov, so metadata stops drifting:
   (`choices: ["enums:<enum>"]`), its fill takes one of that enum's entries and refuses any other.
 - **Look for an enum first.** Before you add a front matter field, read the enums,
   `templates/enums/<enum>/`: where one fits, name the field like it and use its entries.
-  `uv run python <se>/scripts/enums.py list <enum>` prints them.
+  `uv run --no-project python <se>/scripts/enums.py list <enum>` prints them.
 - **Make an enum where a field will be reused.** A field with a fixed set of values that more than
   one note or template will carry becomes an enum: `se template scaffold` of `enum` at
   `templates/enums/<enum>/<enum>.md`, then one of `enum-entry` at
