@@ -535,3 +535,30 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
     landed = {path: git_run(main_checkout, "show", f"origin/main:{path}", check=True).stdout
               for path in fresh_cases(merged)}
     assert landed == fresh_cases(merged)
+
+
+def test_the_merge_runs_the_suites_setup_before_its_generators(tmp_path, monkeypatch):
+    """A generator that builds the merged tree's components (SE's template cases build the se binary
+    on kern) sees them at the merge's pins: the suite's `[tests] setup` runs on the merge first."""
+    (tmp_path / "se.toml").write_text('[tests]\nsetup = ["setup-the-tree"]\ncommand = ["run"]\n', encoding="utf-8")
+    order = []
+    monkeypatch.setattr(work_tickets, "run_suite_setup", lambda root, setup: order.append(("setup", setup)))
+    monkeypatch.setattr(work_tickets, "release_build", lambda root: None)
+    monkeypatch.setattr(work_tickets.generated_files, "declared_commands", lambda root: [("gen", ("gen",))])
+    monkeypatch.setattr(work_tickets.generated_files, "regenerate",
+                        lambda root, commands: order.append(("generators", commands)) or [])
+    work_tickets.regenerate_merge(tmp_path, "main", "land/x", "x")
+    assert order == [("setup", ["setup-the-tree"]), ("generators", [("gen", ("gen",))])]
+
+
+def test_a_merge_whose_setup_fails_is_abandoned_naming_it(tmp_path, monkeypatch):
+    (tmp_path / "se.toml").write_text('[tests]\nsetup = ["setup-the-tree"]\ncommand = ["run"]\n', encoding="utf-8")
+    abandoned = []
+
+    def fails(root, setup):
+        raise work_tickets.QueueError("Suite setup failed (exit code 1)")
+    monkeypatch.setattr(work_tickets, "run_suite_setup", fails)
+    monkeypatch.setattr(work_tickets, "abandon_landing", lambda root, target, landing: abandoned.append(landing))
+    with pytest.raises(work_tickets.QueueError, match="the suite's setup failed on the merge; nothing was merged"):
+        work_tickets.regenerate_merge(tmp_path, "main", "land/x", "x")
+    assert abandoned == ["land/x"]
