@@ -99,11 +99,11 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
-         ) -> tuple[int, str]:
-    """The exit code and stdout of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary
-    chosen for the checkout `root`; GoDoorError with the component's reason where it exits with a code
-    `answered` does not name, or no binary answers."""
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
+              ) -> subprocess.CompletedProcess:
+    """`se <words>` as it completed, its stdout and stderr captured, `request`'s JSON on its stdin
+    (none: empty), the binary chosen for the checkout `root`; GoDoorError with the component's reason
+    where it exits with a code `answered` does not name, or no binary answers."""
     data = "" if request is None else json.dumps(request)
     try:
         done = process_door.run([binary(root), *words], input=data,
@@ -121,6 +121,13 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
                           "to build it from; install SE's binary (docs/install.md)")
     if done.returncode not in answered:
         raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
+    return done
+
+
+def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
+         ) -> tuple[int, str]:
+    """The exit code and stdout of `se <words>` (`completed`)."""
+    done = completed(words, request, root=root, answered=answered)
     return done.returncode, done.stdout
 
 

@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"kern/v4/cli"
 )
@@ -131,7 +133,11 @@ func Run(lead string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 		}
 		return 2
 	}
+	seen := &watched{}
+	stdout, stderr = seen.wrap(stdout), seen.wrap(stderr)
+	stop := seen.watch(stderr, "work_tickets.py "+lead)
 	err := cmd.run(context.Background(), &call{fs: fs, stdin: stdin, stdout: stdout, stderr: stderr})
+	stop()
 	var r *Refusal
 	switch {
 	case err == nil:
@@ -144,6 +150,57 @@ func Run(lead string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	default:
 		fmt.Fprintf(stderr, "error: %s\n", strings.TrimSpace(err.Error()))
 		return 1
+	}
+}
+
+// firstLine is how long a command may show nothing (docs/running.md "Feedback budgets"): where it
+// has written nothing by half of it, the command says it is working, as scripts/feedback.py
+// `watched` says it of a Python command.
+const firstLine = time.Second
+
+// watched notes whether a command wrote anything to its streams.
+type watched struct {
+	mu   sync.Mutex
+	seen bool
+}
+
+type seenWriter struct {
+	w io.Writer
+	s *watched
+}
+
+func (s seenWriter) Write(p []byte) (int, error) {
+	if len(p) > 0 {
+		s.s.mu.Lock()
+		s.s.seen = true
+		s.s.mu.Unlock()
+	}
+	return s.w.Write(p)
+}
+
+func (s *watched) wrap(w io.Writer) io.Writer { return seenWriter{w, s} }
+
+// watch prints `<command>: working, nothing to show yet` on stderr where nothing was written by
+// half of firstLine; the returned stop ends the watch.
+func (s *watched) watch(stderr io.Writer, command string) (stop func()) {
+	done := make(chan struct{})
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		select {
+		case <-done:
+		case <-time.After(firstLine / 2):
+			s.mu.Lock()
+			quiet := !s.seen
+			s.mu.Unlock()
+			if quiet {
+				fmt.Fprintf(stderr, "%s: working, nothing to show yet\n", command)
+			}
+		}
+	}()
+	return func() {
+		close(done)
+		<-finished
 	}
 }
 

@@ -256,8 +256,10 @@ func TestWithoutCITheGuardAsksCiTrustOfTheStatusesOfEachHead(t *testing.T) {
 // itself, as the setting is read from its parent.
 func TestWithCITheGuardReadsNoStatus(t *testing.T) {
 	for name, setting := range map[string]func(f *fixture){
-		"ci on":           func(f *fixture) { f.commit(map[string]string{"later.txt": "later"}, "Later") },
-		"ci off with it": func(f *fixture) { f.commit(map[string]string{"se.toml": identityToml + "[tests]\nci = false\n"}, "Setting") },
+		"ci on": func(f *fixture) { f.commit(map[string]string{"later.txt": "later"}, "Later") },
+		"ci off with it": func(f *fixture) {
+			f.commit(map[string]string{"se.toml": identityToml + "[tests]\nci = false\n"}, "Setting")
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t, "")

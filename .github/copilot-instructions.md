@@ -25,7 +25,8 @@
   `work_tickets.py push` or `deliver` path; never invent an issue snapshot or bypass the hooks.
 - Prefer `work_tickets.py guard` when checking a report's removed tests and prose, rather than
   composing long inline probes. If introspection is necessary, read the helper's actual name
-  first: the test-removal helper is `deleted_test_places`, not `deleted_tests`.
+  first: the guard is Go's, `components/delivery/guard.go`, whose test-removal helper is
+  `deletedTestPlaces`, not `deletedTests`.
 - Check the field-report draft gate before starting issue-free work: without an intake snapshot it
   refuses. Report that refusal rather than inventing a snapshot or bypassing the gate.
 - Run focused tests with `-n 0` when another session is running the complete suite, unless testing
