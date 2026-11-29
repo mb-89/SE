@@ -6,7 +6,7 @@
 [[switch]]
 name = "[templates] enforce"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "off"
 layers = ["se.toml"]
 key = "templates.enforce"
@@ -18,7 +18,7 @@ note = "off (or unset): filing as without templates, byte for byte; warn prints 
 [[switch]]
 name = "[templates] refusals"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "set"
 layers = ["se.toml"]
 key = "templates.refusals"
@@ -28,7 +28,7 @@ note = "set: 2 unless se.toml names another count, the refusals of one issue in 
 [[switch]]
 name = "[templates] gate"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "off"
 layers = ["se.toml"]
 key = "templates.gate"

@@ -58,6 +58,9 @@ type Document struct {
 	Recorded string    // the template version the body records; "" for none
 	inputs   *Template // the template it was read with: its recorded inputs, else the one given
 	err      error     // why its recorded inputs cannot be read with; Check and Render give it
+	// foreignScripts: a bare `scripts/…` path in it may be its repository's own, not SE's, so the
+	// rule dangling checks only `<se>/scripts/…` (templates.py check's bare_scripts false).
+	foreignScripts bool
 }
 
 func norm(text string) string {

@@ -44,6 +44,13 @@ type CheckRequest struct {
 	Title    *string  `json:"title,omitempty"`
 	Labels   []string `json:"labels,omitempty"`
 	Nested   []string `json:"nested,omitempty"`
+	// Recorded, with a named template: the text as the filer gave it, where it is another than the
+	// body; its recorded version is checked against the template's first (rule version), as a
+	// filing checks the text it rendered again (work_tickets.py `template_findings`).
+	Recorded *string `json:"recorded,omitempty"`
+	// BareScripts false: a bare `scripts/…` path may be the repository's own, so the rule dangling
+	// reads only `<se>/scripts/…` (an issue of another repository than SE's); true where unset.
+	BareScripts *bool `json:"bare_scripts,omitempty"`
 }
 
 // AcceptRequest is what the verb accept asks: the value a target was handed, and the template it
@@ -226,9 +233,26 @@ func checkVerb(_ context.Context, req CheckRequest) (Checked, error) {
 		if t, err = nestedOf(t, req.Nested); err != nil {
 			return Checked{}, err
 		}
-		if found, err = CheckText(t, Parse(t, req.Body, req.Title), nil); err != nil {
+		doc := Parse(t, req.Body, req.Title)
+		doc.foreignScripts = req.BareScripts != nil && !*req.BareScripts
+		if req.Recorded != nil {
+			read := t
+			if doc.inputs != nil {
+				read = doc.inputs
+			}
+			recorded := Parse(read, *req.Recorded, req.Title)
+			if recorded.err != nil {
+				return Checked{}, recorded.err
+			}
+			if !read.IsAdapter() {
+				found = provenance(read, recorded)
+			}
+		}
+		checked, err := CheckText(t, doc, nil)
+		if err != nil {
 			return Checked{}, err
 		}
+		found = append(found, checked...)
 	case req.Action != "":
 		if t, found, err = Verdict(templates, req.Action, req.Body, req.Title, Where{Labels: req.Labels}); err != nil {
 			return Checked{}, err

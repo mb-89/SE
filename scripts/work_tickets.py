@@ -6493,22 +6493,24 @@ def refuse_unchecked_filing(repo: str, command: str, body: str) -> None:
         raise QueueError(f"{command}: the work issue is not ready to file:\n" + "\n".join(problems))
 
 
-def template_of(name: str):
-    """The template `name` of SE's templates (`templates.load`), a QueueError where they do not load."""
-    templates = sibling("templates")
+def template_of(name: str) -> dict:
+    """The template `name` of SE's templates as the Go engine shows it (`template_door.show`): its
+    `template` name, `version`, `marker` line, `actions` and whether it is an `adapter`; a QueueError
+    where they do not load."""
+    door = sibling("template_door")
     try:
-        return templates.load(SE_ROOT)[name]
-    except templates.TemplateError as error:
+        return door.show(name, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
-def enforcement(root: Path):
-    """se.toml `[templates]` as `templates.enforcement` reads it for `root`, a QueueError where it is
-    wrong."""
-    templates = sibling("templates")
+def enforcement(root: Path) -> dict:
+    """se.toml `[templates]` of `root` as the Go engine reads it at origin's integration branch
+    (`template_door.enforcement`), a QueueError where it is wrong."""
+    door = sibling("template_door")
     try:
-        return templates.enforcement(root)
-    except templates.TemplateError as error:
+        return door.enforcement(root)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
@@ -6516,23 +6518,22 @@ def template_body(root: Path, template: str, command: str, file: Path | None, fi
               read: Callable[[Path], str]) -> tuple[str, str]:
     """The body a filing command files and the body as given (what `--hold` files): from
     `fields` always rendered through the template; from `file` (`read` reads it) as it stands with
-    `[templates] enforce` off, else parsed and rendered again (docs/templating.md "Templates"). Every
-    body it gives carries the template's marker: the body as given is stamped with it
-    (`templates.stamped`), so even an unchecked or a held filing names the template it derives
-    from (docs/templates.md "The filled template is a type")."""
-    templates = sibling("templates")
+    `[templates] enforce` off, else read and rendered again through it (docs/templating.md
+    "Templates"). Every body it gives carries the template's marker: the body as given is stamped
+    with it (`template_door.stamp`), so even an unchecked or a held filing names the template it
+    derives from (docs/templates.md "The filled template is a type")."""
+    door = sibling("template_door")
     if (file is None) == (fields is None):
         raise QueueError(f"{command} takes exactly one of --body-file and --fields")
     try:
         if fields is not None:
-            rendered = templates.render(template_of(template), templates.fields_file(fields, command))
+            rendered = door.render(template, door.fields_file(fields, command), root=SE_ROOT)
             return rendered, rendered
-        given = templates.stamped(template_of(template), read(file))
-        gate = enforcement(root)
-        if gate.enforce == templates.OFF:
+        given = door.stamp(template, read(file), root=SE_ROOT)
+        if enforcement(root)["enforce"] == door.OFF:
             return given, given
-        return templates.filled(template_of(template), body=given, enforce=gate.enforce), given
-    except templates.TemplateError as error:
+        return door.render_body(template, given, root=SE_ROOT), given
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
@@ -6541,29 +6542,45 @@ def held_labels(labels: list[str]) -> list[str]:
     return [*(label for label in labels if label != "ready"), OFF_TEMPLATE_LABEL]
 
 
-def template_findings(root: Path, repo: str, chosen, title: str, body: str,
-                  given: str | None = None, recorded: str | None = None) -> tuple[list, list]:
-    """The checks a filing runs against the template `chosen` (docs/templating.md "Templates"), one owner for
-    `template_check` and `unhold`: the private terms of the title and the body (and of the text as
-    `given`, where it is another), then the template's own checks of the body, and the version the
-    text as `recorded` was filled from, where it is another than the body that `render` marked
-    with the template's version now (`templates.provenance`). Gives the private findings and every
-    finding."""
-    templates = sibling("templates")
+def template_findings(root: Path, repo: str, chosen: dict, title: str, body: str,
+                  given: str | None = None, recorded: str | None = None) -> tuple[list[dict], list[dict]]:
+    """The checks a filing runs against the template `chosen` (`template_of`; docs/templating.md
+    "Templates"), one owner for `template_check`, `stamp` and `unhold`: the private terms of the
+    title and the body (and of the text as `given`, where it is another), then the Go engine's
+    check of the body, which reads first the version the text as `recorded` was filled from, where
+    it is another than the body the engine marked with the template's version now. Gives the
+    private findings and every finding, each a finding as the engine answers one."""
+    door, check = sibling("template_door"), sibling("public_check")
+    name = chosen["template"]
     try:
-        chosen = templates.inputs_for(chosen, body)
-        private = templates.private_findings(chosen, title, body, root)
+        private = door.private_findings(name, title, body, root, root=SE_ROOT)
         if given is not None:
-            private += [finding for finding in templates.private_findings(chosen, title, given, root)
+            private += [finding for finding in door.private_findings(name, title, given, root, root=SE_ROOT)
                         if finding not in private]
-        moved = (templates.provenance(chosen, templates.parse(chosen, recorded, title))
-                 if recorded is not None and without_beat(recorded) != without_beat(body)
-                 and not chosen.is_adapter else [])  # a beat is no change to the text
-        return private, private + moved + templates.check(
-            chosen, templates.parse(chosen, body, title), root=SE_ROOT,
-            bare_scripts=own_scripts(repo))
-    except templates.TemplateError as error:
+        moved = (recorded is not None and without_beat(recorded) != without_beat(body)
+                 and not chosen["adapter"])  # a beat is no change to the text
+        checked = door.check(body, template=name, title=title, recorded=recorded if moved else None,
+                             bare_scripts=own_scripts(repo), root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
+    except check.SetupError as error:
+        raise QueueError(f"templates: {error}") from error
+    return private, private + checked["findings"]
+
+
+def template_report(command: str, chosen: dict, found: list[dict], *, refused: bool, hold: str = "") -> str:
+    """The text a filing prints for `found` against the template `chosen`, as the Go engine writes
+    it (`template_door.report`); a QueueError where it cannot."""
+    door = sibling("template_door")
+    try:
+        return door.report(chosen["template"], command, found, refused=refused, hold=hold, root=SE_ROOT)
+    except door.TemplateDoorError as error:
+        raise QueueError(str(error)) from error
+
+
+def refuses(found: list[dict]) -> bool:
+    """Whether a finding of `found` refuses."""
+    return any(finding["severity"] == sibling("template_door").REFUSE for finding in found)
 
 
 def issue_read(root: Path, repo: str, number: int, issue_file: Path | None, command: str,
@@ -6589,41 +6606,43 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
           issue_file: Path | None) -> str:
     """Stamp issue `number`, whose body names no template, with the marker of the template it
     derives from (docs/templates.md "Stamp an issue filed without a marker"): `template`, else the
-    one a new issue with its labels would take (`templates.select`), which the template gate's
+    one a new issue with its labels would take (the Go engine's check by the action `issue.edit`), which the template gate's
     refusal names. It writes only
     where the stamped body passes that template's check with the checks a filing runs (the name
     rule, the private terms, the template's own), whatever `[templates] enforce` says, and changes
-    nothing but the marker line (`templates.stamped`). Without gh, the issue is `issue_file` as
+    nothing but the marker line (`template_door.stamp`). Without gh, the issue is `issue_file` as
     the GitHub tools read it and the edit is printed as a plan. Gives the line naming the result."""
     repo = resolve_repo(root, repo)
     handing_off = hand_off()
     issue = issue_read(root, repo, number, issue_file, "stamp", handing_off)
-    templates = sibling("templates")
+    door = sibling("template_door")
     title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
-    named = templates.TEMPLATE_MARKER_PATTERN.search(body)
+    named = door.TEMPLATE_MARKER_PATTERN.search(body)
     if named:
         return f"#{number} names its template already, nothing stamped: {named.group(0).strip()}"
     if template is None:
-        chosen = templates.select(templates.load(SE_ROOT), "issue.edit", body, title,
-                                  labels=sorted(issue_labels(issue))).template
-        if chosen is None:
+        try:
+            template = door.check(body, action="issue.edit", title=title, labels=sorted(issue_labels(issue)),
+                                  root=SE_ROOT)["template"]
+        except door.TemplateDoorError as error:
+            raise QueueError(str(error)) from error
+        if not template:
             raise QueueError(f"stamp: no template takes #{number}: name the one it derives from "
                              "with --template")
-    else:
-        chosen = template_of(template)
-    if "issue.edit" not in chosen.actions or chosen.is_adapter:
-        raise QueueError(f"stamp: the {chosen.name} template does not shape an issue's body "
+    chosen = template_of(template)
+    if "issue.edit" not in chosen["actions"] or chosen["adapter"]:
+        raise QueueError(f"stamp: the {chosen['template']} template does not shape an issue's body "
                          "with its marker; name the template the issue derives from with --template")
     try:
-        stamped = templates.stamped(chosen, body)
-    except templates.TemplateError as error:
+        stamped = door.stamp(chosen["template"], body, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(f"stamp: #{number}: {error}") from error
     checked_name("stamp", title)
     _, found = template_findings(root, repo, chosen, title, stamped)
-    if any(finding.severity == templates.REFUSE for finding in found):
-        raise QueueError(templates.report(f"stamp #{number}", chosen, found, refused=True)
+    if refuses(found):
+        raise QueueError(template_report(f"stamp #{number}", chosen, found, refused=True)
                          + f"\nNothing was stamped: fix the issue's body until it passes, then stamp it")
-    marker = chosen.marker_line
+    marker = chosen["marker"]
     step = Step("stamp", "issue_write", {**owner_repo(repo), "method": "update",
                                          "issue_number": number, "body": stamped},
                 note="the body as it stands with the template's marker line added; nothing else changes")
@@ -6635,7 +6654,7 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
 
 
 # The routing `routed_body` writes: HANDLED_MARKER on a line of its own, then the routed template's
-# marker where the filing stamped or rendered it (`templates.stamped`, `templates.render`), then the
+# marker where the filing stamped or rendered it (`template_door.stamp`, `template_door.render`), then the
 # Routing heading; a body that names the marker in prose (in a code span, say) is not routed.
 ROUTED_PATTERN = re.compile(
     rf"^{re.escape(HANDLED_MARKER)}[ \t]*\r?\n(?:[ \t]*<!-- se:template [^\n]*-->[ \t]*\r?\n)?"
@@ -6673,13 +6692,12 @@ def unhold(root: Path, number: int, repo: str | None, issue_file: Path | None) -
     title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
     checked_name("unhold", title)
     refuse_dangling(repo, "unhold", body)
-    templates = sibling("templates")
     chosen = template_of(template)
     _, found = template_findings(root, repo, chosen, title, body)
-    if any(finding.severity == templates.REFUSE for finding in found):
-        raise QueueError(templates.report("unhold", chosen, found, refused=True))
+    if refuses(found):
+        raise QueueError(template_report("unhold", chosen, found, refused=True))
     if found:
-        print(templates.report("unhold", chosen, found, refused=False).replace(
+        print(template_report("unhold", chosen, found, refused=False).replace(
             "([templates] enforce = warn); filed anyway", "(none refuses); unheld"), file=sys.stderr)
     work = "work" in labels
     done = f"{OFF_TEMPLATE_LABEL} removed" + (", ready added" if work else "")
@@ -6705,45 +6723,50 @@ def template_check(root: Path, repo: str, command: str, title: str, body: str, t
     enforce` off nothing; `warn` prints the findings on stderr; `refuse` raises the refusal and
     counts it for this session. Gives whether the issue is filed held: `hold` past the count of
     refusals, never with a private term in the title, the body or the text as `given`."""
-    templates = sibling("templates")
+    door = sibling("template_door")
     gate = enforcement(root)
-    if gate.enforce == templates.OFF:
+    if gate["enforce"] == door.OFF:
         if hold:
-            raise QueueError(f"{command} --hold: [templates] enforce is off in {gate.where}, so "
+            raise QueueError(f"{command} --hold: [templates] enforce is off in {gate['where']}, so "
                              "nothing refuses; run it without --hold")
         return False
     chosen = template_of(template)
     private, found = template_findings(root, repo, chosen, title, body,
                                    given if hold and given != body else None, recorded=given)
-    refused = [finding for finding in found if finding.severity == templates.REFUSE]
-    if gate.enforce == templates.WARN:
+    if gate["enforce"] == door.WARN:
         if found:
-            print(templates.report(command, chosen, found, refused=False), file=sys.stderr)
+            print(template_report(command, chosen, found, refused=False), file=sys.stderr)
         if hold:
-            raise QueueError(f"{command} --hold: [templates] enforce is warn in {gate.where}, so "
+            raise QueueError(f"{command} --hold: [templates] enforce is warn in {gate['where']}, so "
                              "nothing refuses; run it without --hold")
         return False
-    if not refused:
+    if not refuses(found):
         if hold:
             raise QueueError(f"{command} --hold: the {template} template refuses nothing here; run it "
                              "without --hold")
         if found:
-            print(templates.report(command, chosen, found, refused=False).replace(
+            print(template_report(command, chosen, found, refused=False).replace(
                 "([templates] enforce = warn); filed anyway", "(none refuses); filed"),
                 file=sys.stderr)
         return False
     action = "issue.edit" if existing is not None else "issue.create"
-    key = templates.target(template, api_repo(repo), action, number=existing, title=title)
-    if hold and not private and templates.refusals(key) >= gate.refusals:
+
+    def refusals(count: bool = False) -> int:
+        try:
+            return door.refusal_count(template, api_repo(repo), action, number=existing, title=title, count=count)
+        except door.TemplateDoorError as error:
+            raise QueueError(str(error)) from error
+
+    if hold and not private and refusals() >= gate["refusals"]:
         return True
     if hold:
         why = ("--hold never files a text with a private term" if private else
                "--hold opens only after this issue was refused more than once in this session")
         raise QueueError(f"{command} --hold: {why}; fix it first.\n"
-                         + templates.report(command, chosen, found, refused=True))
-    count = templates.count_refusal(key)
-    offer = OFF_TEMPLATE_LABEL if count >= gate.refusals and not private else ""
-    raise QueueError(templates.report(command, chosen, found, refused=True, hold=offer))
+                         + template_report(command, chosen, found, refused=True))
+    count = refusals(count=True)
+    offer = OFF_TEMPLATE_LABEL if count >= gate["refusals"] and not private else ""
+    raise QueueError(template_report(command, chosen, found, refused=True, hold=offer))
 
 
 def filed_once(root: Path, repo: str, command: str, title: str, body: str, filing: Step,
@@ -7131,14 +7154,14 @@ def routed_fields(body: str, title: str, fields: Path, kind: str) -> str:
     """The body unchanged, then the routing block rendered through the routed template from `fields`:
     "Routed from" the original title and, where the fields name none, the Package kind `kind`,
     as `routed_body` states them."""
-    templates = sibling("templates")
+    door = sibling("template_door")
     try:
-        values = templates.fields_file(fields, "route")
+        values = door.fields_file(fields, "route")
         values.setdefault("routed_from", title.strip())
         if not values.get("package_kind"):
             values["package_kind"] = kind
-        return f"{body.rstrip()}\n\n" + templates.render(template_of("routed"), values)
-    except templates.TemplateError as error:
+        return f"{body.rstrip()}\n\n" + door.render("routed", values, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 

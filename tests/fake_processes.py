@@ -356,6 +356,8 @@ def se_template(invocation: Invocation) -> Answer:
         except templates.TemplateError as error:
             return Answer(1, "", f"se template front: {error}\n")
         return Answer(0, json.dumps({"data": data}) + "\n")
+    if verb in ("enforcement", "refusals"):  # se.toml's [templates], the session's counts: no catalog read
+        return template_filing(verb, root, request)
     if verb == "notes":  # the notes of one folder, no catalog read
         return Answer(0, json.dumps({"notes": template_notes(Path(request["folder"]), request["where"])}) + "\n")
     if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
@@ -378,16 +380,25 @@ def se_template(invocation: Invocation) -> Answer:
     if verb == "check":
         template = catalog.get(request.get("template", "")) if request.get("template") else None
         if template is None:
-            chosen, found = templates.verdict(catalog, request.get("action", ""), request["body"], request.get("title"))
+            chosen, found = templates.verdict(catalog, request.get("action", ""), request["body"], request.get("title"),
+                                              **({"labels": request["labels"]} if request.get("labels") else {}))
         else:
             for name in request.get("nested") or []:
                 template = next(f for f in template.fields if f.name == name).nested
-            chosen, found = template, templates.check(template, templates.parse(template, request["body"], request.get("title")))
+            chosen, found = template, []
+            if request.get("recorded") is not None and not template.is_adapter:
+                try:
+                    found = templates.provenance(template, templates.parse(templates.inputs_for(
+                        template, request["body"]), request["recorded"], request.get("title")))
+                except templates.TemplateError as error:
+                    return Answer(1, "", f"se template check: {error}\n")
+            found += templates.check(template, templates.parse(template, request["body"], request.get("title")),
+                                     bare_scripts=request.get("bare_scripts", True))
         answer = {"template": chosen.name if chosen else "", "findings": [
             {"field": f.field, "rule": f.rule, "severity": f.severity, "fix": f.fix} for f in found]}
         answer["refused"] = any(f.severity == templates.REFUSE for f in found)
         return Answer(0, json.dumps(answer) + "\n")
-    if verb in ("parse", "render", "show", "stamp", "answers"):
+    if verb in ("parse", "render", "show", "stamp", "answers", "report"):
         template = catalog.get(request.get("template", ""))
         if template is None:
             return Answer(1, "", f"se template {verb}: templates: no template {request.get('template')}\n")
@@ -418,18 +429,48 @@ def se_template(invocation: Invocation) -> Answer:
                                              "document": templates.stamped(template, request["body"])}) + "\n")
             return Answer(0, json.dumps({"template": template.name,
                                          "fields": templates.answers(template, request["body"])}) + "\n")
+        if verb == "report":
+            found = [templates.Finding(f["field"], f["rule"], f["severity"], f["fix"]) for f in request.get("findings") or []]
+            scripts = Path(request["scripts"]) if request.get("scripts") else templates.ROOT / "scripts"
+            return Answer(0, json.dumps({"template": template.name, "text": templates.report(
+                request["command"], template, found, refused=request.get("refused", False), hold=request.get("hold", ""),
+                gate=request.get("gate", False), scripts=scripts)}) + "\n")
+        if verb == "render" and request.get("body") is not None:
+            try:
+                document = templates.filled(template, body=request["body"], enforce=templates.REFUSE)
+            except templates.TemplateError as error:
+                return Answer(1, "", f"se template render: {error}\n")
+            return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
         if verb == "render":
             document = templates.render(template, request.get("fields") or {})
             return Answer(0, json.dumps({"template": template.name, "document": document}) + "\n")
         level = request.get("level") or 2
         return Answer(0, json.dumps({
             "template": template.name, "version": template.version, "marker": template.marker_line,
-            "says": template.says, "actions": list(template.actions),
+            "says": template.says, "actions": list(template.actions), "adapter": template.is_adapter,
             "fields": [{"name": f.name, "kind": f.kind, "heading": f.heading, "says": f.says,
                         "required": f.required, "none_ok": f.none_ok, "in_body": f.in_body, "nested": f.nested is not None}
                        for f in template.fields],
             "sections": templates.sections(template, level), "example": template.example or {}}) + "\n")
     return Answer(2, "", f'se template {verb}: the verb is fill, check, parse, render, show, stamp or answers, not "{verb}"\n')
+
+
+def template_filing(verb: str, root: Path, request: dict) -> Answer:
+    """`se template enforcement` of the checkout `root` and `se template refusals`, the filing gate's
+    settings and the session's count of refusals, as the Go verbs answer them."""
+    import templates
+
+    if verb == "enforcement":
+        try:
+            gate = templates.enforcement(root)
+        except templates.TemplateError as error:
+            return Answer(1, "", f"se template enforcement: {error}\n")
+        return Answer(0, json.dumps({"enforce": gate.enforce, "refusals": gate.refusals, "gate": gate.gate,
+                                     "where": gate.where}) + "\n")
+    key = templates.target(request["template"], request["repo"], request["action"], number=request.get("number"),
+                           title=request.get("title", ""))
+    count = templates.count_refusal(key) if request.get("count") else templates.refusals(key)
+    return Answer(0, json.dumps({"key": key, "count": count}) + "\n")
 
 
 def template_notes(folder: Path, where: str) -> list[dict]:

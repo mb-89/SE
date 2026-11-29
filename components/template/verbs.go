@@ -81,10 +81,13 @@ func Spans(doc *Document) []Span {
 	return spans
 }
 
-// RenderRequest is what the verb render asks: the document the fields fill, unchecked.
+// RenderRequest is what the verb render asks: the document the fields fill, unchecked; or, with
+// Body, that body read with the template and written again, its unknown sections kept (an
+// adapter's body as it stands), as a filing renders the text it was given (templates.py `filled`).
 type RenderRequest struct {
 	Address
-	Fields Object `json:"fields"`
+	Fields Object  `json:"fields"`
+	Body   *string `json:"body,omitempty"`
 }
 
 // Rendered is what the verb render answers.
@@ -112,7 +115,8 @@ type ShownField struct {
 	Nested   bool   `json:"nested"`
 }
 
-// Shown is what the verb show answers: the template's name, version, marker line, actions, fields,
+// Shown is what the verb show answers: the template's name, version, marker line, actions, whether
+// it is an adapter (its own check judges a text, no skeleton shapes it), fields,
 // and its sections as a document nests them at the level asked, each field's heading and its
 // instruction comment (`<!-- <field>: <says> -->`).
 type Shown struct {
@@ -121,6 +125,7 @@ type Shown struct {
 	Marker   string       `json:"marker"`
 	Says     string       `json:"says"`
 	Actions  []string     `json:"actions"`
+	Adapter  bool         `json:"adapter"`
 	Fields   []ShownField `json:"fields"`
 	Sections string       `json:"sections"`
 	Example  Object       `json:"example"`
@@ -178,6 +183,20 @@ func renderVerb(_ context.Context, req RenderRequest) (Rendered, error) {
 	if err != nil {
 		return Rendered{}, err
 	}
+	if req.Body != nil {
+		if t.IsAdapter() {
+			return Rendered{Template: t.Name, Document: *req.Body}, nil
+		}
+		doc := Parse(t, *req.Body, nil)
+		if doc.err != nil {
+			return Rendered{}, doc.err
+		}
+		document, err := Render(t, doc)
+		if err != nil {
+			return Rendered{}, err
+		}
+		return Rendered{Template: t.Name, Document: document}, nil
+	}
 	fields := req.Fields
 	if fields == nil {
 		fields = Object{}
@@ -204,7 +223,7 @@ func showVerb(_ context.Context, req ShowRequest) (Shown, error) {
 // Show describes a template as the verb show answers it, its sections at level.
 func Show(t *Template, level int) Shown {
 	shown := Shown{Template: t.Name, Version: t.Version, Marker: t.MarkerLine(), Says: t.Says,
-		Actions: append([]string{}, t.Actions...), Fields: []ShownField{}, Example: t.Example}
+		Actions: append([]string{}, t.Actions...), Adapter: t.IsAdapter(), Fields: []ShownField{}, Example: t.Example}
 	if shown.Example == nil {
 		shown.Example = Object{}
 	}

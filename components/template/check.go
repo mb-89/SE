@@ -390,7 +390,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 		}
 		if item.Node != "" { // its own template checks it, by its own rules, from its since on
 			if !before(t, doc, item.Since) {
-				found = append(found, nestedFindings(item, text, raw, value, t.Name)...)
+				found = append(found, nestedFindings(item, text, raw, value, t.Name, doc.foreignScripts)...)
 			}
 			continue
 		}
@@ -531,7 +531,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 	}
 	found = append(found, fenceOrder(t, doc)...)
 	if doc.Source != "" {
-		for _, f := range Dangling(doc.Source, seCheckout(), true) {
+		for _, f := range Dangling(doc.Source, seCheckout(), !doc.foreignScripts) {
 			add("dangling", fieldAt(doc, f.Line), f.String()+": correct it, or say in Requirements that this issue adds it")
 		}
 	}
@@ -601,7 +601,7 @@ func title(t *Template, item *Field, text string, doc *Document, add func(rule, 
 // nestedFindings is templates.py `nested_findings`: the findings of node field item's text by the
 // template it names, each under the field, its fix led by its path from the document (within) down
 // to the part: a node's as one document, a register's entry by entry, a list's item by item (value).
-func nestedFindings(item *Field, text string, raw *string, value any, within string) []Finding {
+func nestedFindings(item *Field, text string, raw *string, value any, within string, foreignScripts bool) []Finding {
 	nested := item.nested
 	titled := false
 	for _, f := range nested.Fields {
@@ -614,7 +614,9 @@ func nestedFindings(item *Field, text string, raw *string, value any, within str
 		if !titled {
 			title = nil
 		}
-		return Check(nested, Parse(nested, body, title), raw)
+		doc := Parse(nested, body, title)
+		doc.foreignScripts = foreignScripts
+		return Check(nested, doc, raw)
 	}
 	head := item.Heading
 	if head == "" {
