@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Hooks is the folder of se's git hooks, beside the se-script they run (AGENTS.md "Public safety").

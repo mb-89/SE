@@ -1413,3 +1413,17 @@ def test_the_deprecated_status_hands_its_options_to_the_se_binarys_start_status(
     assert calls == [[binary, "start-status", "--se", str(se_start.SE_ROOT), "--root", str(tmp_path),
                       "--kern-failed", "boom", "--hook", "--host", "copilot", "--note", "a note"]]
     assert out.err.startswith("se_start.py status is deprecated and goes in the next major release; run: ")
+
+
+def test_a_require_whose_path_carries_its_major_moves_to_the_new_major(tmp_path):
+    # kern 4 on carries its major in the path (`kern/v4`); the update's move keeps that form and
+    # names the new major, and the old form keeps its +incompatible (SE#1767's comment).
+    root = tmp_path / "app"
+    write(root / "go.mod", "module app\n\nrequire kern/v4 v4.0.0\n")
+    write(root / "se.toml", "[components.kern]\ngo = true\n")
+    module = se_modules.load_manifest(root)[0]
+    assert se_start.set_require(root, module, (5, 1, 0)) == "4.0.0"
+    assert "require kern/v5 v5.1.0\n" in (root / "go.mod").read_text(encoding="utf-8")
+    write(root / "go.mod", "module app\n\nrequire kern v3.0.0+incompatible\n")
+    se_start.set_require(root, se_modules.load_manifest(root)[0], (3, 1, 0))
+    assert "require kern v3.1.0+incompatible\n" in (root / "go.mod").read_text(encoding="utf-8")

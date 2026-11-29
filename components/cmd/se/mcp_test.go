@@ -13,10 +13,10 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-	"kern/cli"
-	"kern/host"
-	"kern/index"
-	"kern/mcp"
+	"kern/v4/cli"
+	"kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 )
 
 // SE's own catalog, its root wiring.toml and its components' declarations as

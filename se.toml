@@ -124,7 +124,7 @@ limit_seconds = 60
 # tag not fetched yet refuses nothing.
 [tests.beside.release-guard]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+command = ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
 directory = "components"
 target_seconds = 10
 limit_seconds = 30

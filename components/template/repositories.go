@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
-	"kern/git"
+	"kern/v4/git"
 )
 
 // Template repositories (docs/templates.md "Template repositories") and the read at origin's
@@ -384,7 +384,7 @@ func goRequireIn(root, where, name string, value any) (string, string, error) {
 		if block {
 			bare = "require " + bare
 		}
-		if m := goRequire.FindStringSubmatch(bare); m != nil && m[1] == name {
+		if m := goRequire.FindStringSubmatch(bare); m != nil && namesModule(m[1], name) {
 			if _, ok := parseVersion(m[2]); !ok {
 				return "", "", moduleFail("module %s: %s requires %s v%s, not vMAJOR.MINOR.PATCH", name, relative, name, m[2])
 			}
@@ -392,6 +392,15 @@ func goRequireIn(root, where, name string, value any) (string, string, error) {
 		}
 	}
 	return "", "", moduleFail("module %s: %s has no require %s v<version>; add one", name, relative, name)
+}
+
+// majorSuffix is se_modules.py `MAJOR_SUFFIX`: a Go module path's `/v<major>`, major 2 or more.
+var majorSuffix = regexp.MustCompile(`/v([2-9]|[1-9][0-9]+)$`)
+
+// namesModule is se_modules.py `names_module`: whether the Go module path is the component name's,
+// name itself or name/v<major>.
+func namesModule(path, name string) bool {
+	return path == name || (majorSuffix.MatchString(path) && majorSuffix.ReplaceAllString(path, "") == name)
 }
 
 // readLock is se_modules.py `read_lock`: se.lock's (version, commit) per component.

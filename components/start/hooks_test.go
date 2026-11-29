@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
-	"kern/git/gitfake"
+	"kern/v4/git"
+	"kern/v4/git/gitfake"
 	"se/components/start"
 )
 

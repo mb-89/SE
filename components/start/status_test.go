@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 	"se/components/start"
 )
 

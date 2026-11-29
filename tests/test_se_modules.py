@@ -989,6 +989,16 @@ def test_a_go_pin_above_major_1_reads_the_version_go_spells_as_incompatible(go_p
     assert [se_modules.go_version(v) for v in ("1.5.0", "2.1.0")] == ["v1.5.0", "v2.1.0+incompatible"]
 
 
+def test_a_go_pin_whose_path_carries_its_major_reads_the_plain_version(go_pinned):
+    """From kern 4 on, kern's module path carries its major (`kern/v4`): the require names
+    `<name>/v<major>` at a plain version, which pins the component `<name>` (SE#1767's comment)."""
+    go_pinned.gomod.write_text("module x\n\nrequire lib/v4 v4.0.0\n\nreplace lib/v4 => ../lib\n")
+    assert se_modules.load_manifest(go_pinned.root)[0].version == "4.0.0"
+    assert se_modules.go_version("4.0.0", "lib/v4") == "v4.0.0"
+    assert se_modules.names_module("lib/v4", "lib") and not se_modules.names_module("lib/v1", "lib")
+    assert not se_modules.names_module("library", "lib") and se_modules.major_suffix("lib") is None
+
+
 @pytest.mark.parametrize(("gomod", "message"), [
     ("module x\n\nrequire other v1.0.0\n", "components/go.mod has no require lib v<version>; add one"),
     ("module x\n\nrequire lib v0.0.0-20260101000000-abcdefabcdef\n", "not vMAJOR.MINOR.PATCH"),

@@ -6751,7 +6751,7 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     # The released binary holds what the checkout builds (kern's README "Release"): se's alone.
     assert (release_guard.name, release_guard.directory, release_guard.setup) == (
         "release-guard", "components", ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"])
-    assert release_guard.command == ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+    assert release_guard.command == ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
     assert release_guard.target_seconds < release_guard.limit_seconds < budget.limit_seconds
     assert (new_app.name, new_app.command[-1]) == ("new-app", "tests/beside_new_app.py")
     assert new_app.target_seconds < new_app.limit_seconds < budget.limit_seconds

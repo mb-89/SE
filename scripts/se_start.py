@@ -1505,11 +1505,20 @@ def set_require(root: Path, module, version: Version) -> str:
     relative, old = se_modules.go_require(root, module.name, module.go)
     path = root / relative
     text = path.read_text(encoding="utf-8")
-    pattern = re.compile(rf"(?m)^(?P<head>\s*(?:require\s+)?{re.escape(module.name)}\s+)v\S+")
+    pattern = re.compile(rf"(?m)^(?P<lead>\s*(?:require\s+)?)(?P<path>{re.escape(module.name)}(?:/v\d+)?)"
+                         rf"(?P<gap>\s+)v\S+")
     if not pattern.search(text):
         raise ModuleError(f"{path.as_posix()}: no require {module.name} to move")
-    path.write_text(pattern.sub(lambda m: m["head"] + se_modules.go_version(_v(version)), text, count=1),
-                    encoding="utf-8", newline="")
+
+    def moved(match: re.Match) -> str:
+        """The require at `version`: a path that carries its major carries the new one, whose
+        imports the component's upgrade guide rewrites."""
+        target = match["path"]
+        if se_modules.major_suffix(target) is not None:
+            target = se_modules.MAJOR_SUFFIX.sub(f"/v{version[0]}", target)
+        return match["lead"] + target + match["gap"] + se_modules.go_version(_v(version), target)
+
+    path.write_text(pattern.sub(moved, text, count=1), encoding="utf-8", newline="")
     return old
 
 

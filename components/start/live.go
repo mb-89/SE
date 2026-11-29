@@ -8,8 +8,8 @@ import (
 
 	"github.com/nats-io/nats.go"
 
-	"kern/bus"
-	"kern/host"
+	"kern/v4/bus"
+	"kern/v4/host"
 )
 
 // What is due in the work, live from the core that runs in the project's checkout: SE's Go

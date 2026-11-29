@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // marketplaceFile is what makes a folder an SE to load: Claude Code's

@@ -61,7 +61,7 @@ def test_a_committed_lock_that_lags_the_require_fails_the_check_naming_the_sync(
     assert ("      - name: kern at the pin components/go.mod requires\n"
             "        run: uv run python scripts/se_modules.py sync --frozen kern\n") in workflow
     replace = (PROJECT / "components" / "go.mod").read_text(encoding="utf-8")
-    assert re.search(r"(?m)^replace kern => \.\./\.se/modules/kern$", replace)
+    assert re.search(r"(?m)^replace kern/v4 => \.\./\.se/modules/kern$", replace)  # kern 4 on: the major in the path
 
 
 def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() -> None:
@@ -214,8 +214,8 @@ def test_the_release_is_reusable_built_on_every_change_and_published_only_from_m
     plan, archives = step(build, "The release the folder names"), step(build, "Six binaries and SHA256SUMS")
     for each in (plan, archives):
         assert each["working-directory"] == "${{ inputs.directory }}", "kern's tool runs from the binary's module"
-    assert plan["run"].startswith('go run kern/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
-    assert 'go run kern/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
+    assert plan["run"].startswith('go run kern/v4/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
+    assert 'go run kern/v4/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
     assert "sha256sum -c SHA256SUMS" in archives["run"]
     assert build["outputs"]["binary"] == "${{ steps.plan.outputs.binary }}", "the artifact and title carry the binary's name"
     publish = release["jobs"]["publish"]
