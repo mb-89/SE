@@ -3575,7 +3575,7 @@ def push(root: Path, branch: str | None = None) -> None:
     target = integration_branch(root)
     try:
         files = claimed_files_problem(root)
-    except sibling("templates").TemplateError as error:
+    except QueueError as error:
         raise QueueError(f"push: {error}") from error
     if files is not None:
         raise QueueError(f"push: {files}")
@@ -4273,14 +4273,22 @@ def copilot_advises(root: Path, event: dict[str, object]) -> bool:
 
 
 def claimed_files_problem(root: Path) -> str | None:
-    """What the claimed files refuse in the checkout `root`: the lines of `se_templates.py
-    check-files --changed origin/<integration branch>`; None where no template claims a path
-    outside .se/ or every changed claimed file passes. Errors raise."""
-    lines = sibling("se_templates").changed_refusal(root, f"origin/{integration_branch(root)}")
-    if lines is None:
+    """What the claimed files refuse in the checkout `root`, as the Go engine checks the files
+    changed since origin's integration branch (`se template files`, the lines of `se_templates.py
+    check-files --changed origin/<integration branch>`); None where no template claims a path
+    outside .se/, where that ref shares no merge base with HEAD (no such ref yet: a checkout with
+    nothing published to compare with, whose pull request CI's check job checks against its base),
+    or where every changed claimed file passes. An error is a QueueError."""
+    door = sibling("template_door")
+    try:
+        answer = door.ask("files", {"changed": f"origin/{integration_branch(root)}", "se": str(SE_ROOT)},
+                          root=root)
+    except door.TemplateDoorError as error:
+        raise QueueError(str(error)) from error
+    if not answer["carried"] or answer.get("unbased") or not answer["code"]:
         return None
     return ("A changed file a template claims breaks its template; fix every finding:\n"
-            + "\n".join(lines))
+            + "\n".join(answer["lines"]))
 
 
 def stop_verdict(path: Path, event: dict[str, object], count: bool = True) -> StopVerdict:

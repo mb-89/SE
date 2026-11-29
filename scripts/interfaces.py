@@ -316,11 +316,11 @@ def make_parser() -> argparse.ArgumentParser:
     parser = se_script.parser(prog="interfaces.py", description="write or check the interface templates' "
                               "generated schemas, scripts/interfaces/<name>.json")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, said in (("write", "write each generated schema from the working tree's templates/, removing "
-                                 "those no template makes"),
-                       ("check", "name each generated schema that differs from its template, is missing or "
-                                 "is stray; exit code 1 where one does")):
-        command = commands.add_parser(name, help=said)
+    writing = commands.add_parser("write", help="write each generated schema from the working tree's "
+                                  "templates/, removing those no template makes")
+    checking = commands.add_parser("check", help="name each generated schema that differs from its "
+                                   "template, is missing or is stray; exit code 1 where one does")
+    for command in (writing, checking):
         command.add_argument("--root", type=Path, default=ROOT, help="the checkout whose templates/ and "
                              "scripts/interfaces/ are read (default: SE's)")
     return parser

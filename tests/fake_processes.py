@@ -358,6 +358,8 @@ def se_template(invocation: Invocation) -> Answer:
         return Answer(0, json.dumps({"data": data}) + "\n")
     if verb in ("enforcement", "refusals"):  # se.toml's [templates], the session's counts: no catalog read
         return template_filing(verb, root, request)
+    if verb == "files":  # the claimed files, against the templates that claim them
+        return claimed_files(root, request)
     if verb == "notes":  # the notes of one folder, no catalog read
         return Answer(0, json.dumps({"notes": template_notes(Path(request["folder"]), request["where"])}) + "\n")
     if "--at" in words:  # SE's own template as it stood at a commit (templates.py `own_at`)
@@ -475,6 +477,36 @@ def template_filing(verb: str, root: Path, request: dict) -> Answer:
                            title=request.get("title", ""))
     count = templates.count_refusal(key) if request.get("count") else templates.refusals(key)
     return Answer(0, json.dumps({"key": key, "count": count}) + "\n")
+
+
+def claimed_files(root: Path, request: dict) -> Answer:
+    """`se template files` of the checkout `root`: the claimed files given, or changed since a ref,
+    checked against the templates that claim them, as the Go verb answers."""
+    import git_door
+    import se_templates
+    import templates
+
+    try:
+        folder = Path(request["templates"]) if request.get("templates") else None
+        catalog, source = se_templates.claim_templates(root, folder)
+        answer = {"carried": se_templates.claims_a_carried_path(catalog), "lines": [], "code": 0}
+        ref = request.get("changed")
+        if ref:
+            if not answer["carried"]:
+                return Answer(0, json.dumps(answer) + "\n")
+            base = git_door.run("merge-base", ref, "HEAD", root=root)
+            if base.returncode != 0 or not base.stdout.strip():
+                why = (base.stderr.strip().splitlines() or ["no merge base"])[0]
+                answer["unbased"] = (f"{se_templates.CHECK_FILES}: --changed {ref}: no merge base with HEAD in "
+                                     f"{root} ({why}); fetch {ref}, or name another ref")
+                return Answer(0, json.dumps(answer) + "\n")
+            paths = se_templates.changed_files(root, ref)
+        else:
+            paths = [Path(path) for path in request.get("paths") or []]
+        answer["lines"], answer["code"] = se_templates.file_lines(catalog, root, paths, source, claimed_only=bool(ref))
+    except templates.TemplateError as error:
+        return Answer(1, "", f"se template files: {error}\n")
+    return Answer(0, json.dumps(answer) + "\n")
 
 
 def template_notes(folder: Path, where: str) -> list[dict]:

@@ -191,3 +191,111 @@ func TestRenderWritesAGivenBodyAgainThroughItsTemplate(t *testing.T) {
 		t.Fatalf("render of a body answers\n%s\nand wants\n%s", got, rendered)
 	}
 }
+
+const noteTemplate = `---
+name: note
+version: 1.0.0
+kind: document
+tags: ["test"]
+reader: owner
+says: "A note: its risks."
+applies:
+  actions: ["file.write"]
+  paths: ["notes/*.md"]
+rules:
+  required: refuse
+fields:
+  - name: risks
+    kind: list
+    required: true
+---
+
+## Risks
+
+<!-- risks: One item per risk, or None. -->
+`
+
+// filesGit is a checkout at root whose merge base with the ref is known, nothing committed since,
+// and the working tree's untracked files as given; every other command fails.
+type filesGit struct {
+	root      string
+	untracked []string
+}
+
+func (g filesGit) Run(_ context.Context, cmd git.Command) (string, error) {
+	args := cmd.Args
+	if len(args) > 1 && args[0] == "-C" {
+		args = args[2:]
+	}
+	switch {
+	case len(args) == 3 && args[0] == "merge-base" && args[1] == "origin/main":
+		return "0123\n", nil
+	case len(args) == 2 && args[0] == "rev-parse" && args[1] == "--show-toplevel":
+		return g.root + "\n", nil
+	case len(args) > 0 && args[0] == "diff":
+		return "", nil
+	case len(args) > 0 && args[0] == "status":
+		listed := ""
+		for _, name := range g.untracked {
+			listed += "?? " + name + "\x00"
+		}
+		return listed, nil
+	}
+	return "", &git.Error{Command: cmd, Code: 128, Stderr: "fatal: unknown revision\n", Err: os.ErrInvalid}
+}
+
+// A file a template claims is checked against it, as given or as changed since a ref: off its
+// template it refuses, naming the file, the template and the finding; on it, it passes; a ref with
+// no merge base is answered as such, for the caller to refuse or let pass (scripts/se_templates.py
+// check-files, work_tickets.py push and stop-check).
+func TestAClaimedFileIsCheckedAgainstTheTemplateThatClaimsIt(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"templates/note.md": noteTemplate,
+		"notes/off.md": "---\nderived_from: {template: note, version: \"1.0.0\"}\n---\n\n# A note\n\n## Risks\n\n",
+		"notes/on.md":  "---\nderived_from: {template: note, version: \"1.0.0\"}\n---\n\n# A note\n\n## Risks\n\n- The scan misses a tool.\n",
+		"other.md":     "free text\n"} {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	se, _ := filepath.Abs(filepath.Join("..", ".."))
+	s.mu.Lock()
+	s.root, s.repository, s.se = root, ProjectRepository, se
+	s.mu.Unlock()
+	t.Cleanup(func() {
+		s.mu.Lock()
+		s.root, s.repository, s.se = filepath.Join("..", ".."), SERepository, ""
+		s.mu.Unlock()
+	})
+	ask := func(g filesGit, req FilesRequest) FilesChecked {
+		defer git.Use(g)()
+		req.SE = se
+		data, _ := json.Marshal(req)
+		answer, err := Ask(context.Background(), "files", strings.NewReader(string(data)))
+		if err != nil {
+			t.Fatalf("files answers %v", err)
+		}
+		return answer.(FilesChecked)
+	}
+	given := ask(filesGit{root: root}, FilesRequest{Paths: []string{filepath.Join(root, "notes", "off.md"), filepath.Join(root, "other.md")}})
+	if given.Code != 1 || !given.Carried || len(given.Lines) != 2 || !strings.HasPrefix(given.Lines[0], "notes/off.md (note): Risks: empty") ||
+		!strings.HasPrefix(given.Lines[1], "The empty template of each: ") || !strings.HasSuffix(given.Lines[1], "--templates "+filepath.Join(root, "templates")) {
+		t.Fatalf("files of a note off its template answers %+v", given)
+	}
+	passing := ask(filesGit{root: root}, FilesRequest{Paths: []string{filepath.Join(root, "notes", "on.md")}})
+	if passing.Code != 0 || strings.Join(passing.Lines, "\n") != CheckFiles+": 1 claimed file passes its template" {
+		t.Fatalf("files of a note on its template answers %+v", passing)
+	}
+	changed := ask(filesGit{root: root, untracked: []string{"notes/off.md", "other.md"}}, FilesRequest{Changed: "origin/main"})
+	if changed.Code != 1 || len(changed.Lines) != 2 || !strings.HasPrefix(changed.Lines[0], "notes/off.md (note): Risks") {
+		t.Fatalf("files changed since origin/main answers %+v", changed)
+	}
+	unbased := ask(filesGit{root: root}, FilesRequest{Changed: "origin/other"})
+	if !strings.Contains(unbased.Unbased, "--changed origin/other: no merge base with HEAD") || len(unbased.Lines) != 0 {
+		t.Fatalf("files changed since a ref without a merge base answers %+v", unbased)
+	}
+}
