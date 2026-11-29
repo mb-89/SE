@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import subprocess
@@ -20,10 +19,7 @@ pytestmark = pytest.mark.usefixtures("door_fake")
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "se_modules.py"
 
-_spec = importlib.util.spec_from_file_location("se_modules", SCRIPT)
-se_modules = importlib.util.module_from_spec(_spec)
-sys.modules["se_modules"] = se_modules
-_spec.loader.exec_module(se_modules)
+import se_modules  # noqa: E402  the one copy every module holds (scripts/ is on the path, tests/conftest.py)
 
 SHA_A = "a" * 40
 

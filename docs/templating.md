@@ -156,7 +156,7 @@ refusal names the file, the template and each finding.
 - SE's template gate parses the file each file tool's write leaves, never the edit text, and
   denies one that breaks its template, naming each finding and `templates.py fill <template> --path`.
   - SE's start writes `.se/.runtime/templates-files` where a template claims a path, `claimed`
-    and each owned glob, so `scripts/se_hook.sh` picks with builtins only calls on a path a glob
+    and each owned glob, so the session hook (`components/hook`) picks in-process only calls on a path a glob
     matches; a template added during a session is guarded from the next session's start. `scripts/se_templates.py`'s docstring (The
     file tools) owns the rest.
 
@@ -231,7 +231,8 @@ to the same checks, where se.toml `[templates] gate` says so.
 The gate is `off` (the default), `warn` (the agent gets the findings) or `refuse` (the call is
 denied, naming the template, every finding and the templates tool).
 
-- `scripts/se_hook.sh` picks the guarded calls with bash builtins and runs `se_templates.py gate` for
+- The session hook, the `se` binary's `session-hook` (`components/hook`), picks the guarded calls
+  in-process by the lists of `components/hook/triggers.toml` and runs `se_templates.py gate` for
   them alone, whose docstring owns the table, the answers and the failure rule.
 - A shell call that names `gh` is guarded too: the gate reads each `gh issue`, `gh pr` and `gh api`
   write in it as the same write through the GitHub tools; its docstring owns the commands it reads.

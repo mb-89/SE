@@ -275,16 +275,27 @@ def test_the_check_job_runs_the_rule_on_pull_requests_with_the_actions_token() -
     assert "issues: read" in text
 
 
-def test_the_field_report_job_skips_issue_body_fetch_for_the_authorized_fix_sentinel() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
-    start = text.index("- name: The pull request's field report follows the template")
-    end = text.index("\n      - name:", start + 1)
-    step = text[start:end]
-    authorized = step.index('if [ "$issue" = none ]; then')
-    issue_fetch = step.index('gh api "repos/$REPOSITORY/issues/$issue"')
-    issue_argument = step.index('issue_args=(--issue-body "$RUNNER_TEMP/issue-body.md")')
+def test_the_field_report_job_skips_issue_body_fetch_for_the_authorized_fix_sentinel(
+        tmp_path: Path, fake_processes, capsys: pytest.CaptureFixture[str]) -> None:
+    """The workflow's field-report step (scripts/ci_steps.py field-report, its one line): an
+    authorized fix fetches no issue body and hands the check no --issue-body."""
+    import ci_steps
+    made = []
 
-    assert authorized < issue_fetch < issue_argument
+    def recorded(invocation):
+        made.append(invocation.words)
+        return 0
+    fake_processes.on("gh", recorded).on("work_tickets.py", recorded).on("api_surface.py", recorded)
+    body = ("Work issue: none, authorized fix\n\n" + pr_issues.FIELD_REPORT_BEGIN
+            + "\n**Work issue:** none, authorized fix  **Branch:** fix\n" + pr_issues.FIELD_REPORT_END + "\n")
+    assert pr_issues.authorized_fix(body, REPO), "the sentinel body this test sends"
+    env = {"PR_BODY": body, "RUNNER_TEMP": str(tmp_path), "REPOSITORY": REPO, "BASE_REF": "main",
+           "GITHUB_ENV": str(tmp_path / "env")}
+
+    assert ci_steps.main(["field-report"], env) == 0
+    assert "field-report: authorized fix without a work issue" in capsys.readouterr().out
+    assert [words[0] for words in made] == ["uv", "uv"], "no gh api of an issue"
+    assert "--issue-body" not in made[0]
 
 
 @pytest.mark.parametrize("first_line, number", [
