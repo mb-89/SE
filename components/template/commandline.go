@@ -21,11 +21,12 @@ import (
 // list names the templates, draft prints a template's empty draft, schema its JSON Schema, check a
 // text's findings or the Markdown to file, fill a template's document from the raw input, renew a
 // document's new input phase, stale the documents an older template version made, and documents
-// checks every document of a folder. The flags come before the template's name.
+// checks every document of a folder; check-files checks the files a template claims, and backstop
+// plans what a GitHub event's off-template text gets. Flags may come before or after the template.
 var Commands = cli.Verb{
 	Name: "templates",
-	Args: "list|draft|schema|check|fill|renew|stale|documents [flags] [template]",
-	Doc:  "SE's templates on the command line: list, draft, schema, check, fill, renew, stale, documents",
+	Args: "list|draft|schema|check|fill|renew|stale|documents|check-files|backstop [flags] [template | path ...]",
+	Doc:  "SE's templates on the command line: list, draft, schema, check, fill, renew, stale, documents, check-files, backstop",
 	Lead: true,
 	Exit: "0 done (check: nothing refuses), 1 refused, 2 a usage error",
 	Flags: func(fs *flag.FlagSet) {
@@ -57,6 +58,10 @@ var Commands = cli.Verb{
 		fs.String("worktree", "", "--filing, --guidance: the project whose private terms and guidance trees are read (default: the working directory)")
 		fs.String("session", "", "--guidance, fill --filing: the session whose record names the guidance notes already printed to it")
 		fs.Int("page", 1, "--guidance, fill --filing without --session: the page of a longer answer")
+		fs.String("changed", "", "check-files: check the files changed since this ref, untracked ones too, not the files given")
+		fs.String("event-name", "", "backstop: the GitHub event's name, as GITHUB_EVENT_NAME gives it")
+		fs.String("event", "", "backstop: the event's JSON file, as GITHUB_EVENT_PATH names it")
+		fs.String("backstop", "", "backstop: off or on, in place of se.toml [templates] backstop")
 	},
 	Run: runCommand,
 }
@@ -110,6 +115,16 @@ func runCommand(call *cli.Call) int {
 
 func (c *command) run() (int, error) {
 	args := c.positional
+	switch c.name {
+	case "check-files":
+		return c.checkFiles(args)
+	case "backstop":
+		root := c.worktree()
+		s.mu.Lock()
+		s.root, s.repository, s.se, s.tree, s.at = root, SERepository, c.str("se"), false, ""
+		s.mu.Unlock()
+		return c.backstop()
+	}
 	if len(args) > 1 {
 		return 0, c.fail("one template at most, after the flags; got %s", strings.Join(args, " "))
 	}

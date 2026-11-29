@@ -1759,7 +1759,7 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # and the one acceptance reads the verdicts after it.
     steps = ["scripts/ci_steps.py gate", "scripts/se_modules.py sync --frozen kern",
              "scripts/ci_steps.py field-report",
-             "scripts/se_templates.py check-files --changed",
+             "scripts/ci_steps.py claimed-files",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]
@@ -2279,3 +2279,19 @@ def test_built_excludes_the_other_sources(tmp_path: Path, option: str) -> None:
     with pytest.raises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
         public_check.parse_args(["--built", str(tmp_path), option])
     assert raised.value.code == 2
+
+
+def test_the_claimed_files_step_asks_the_go_engines_check_files_of_the_changes_since_the_base(
+        fake_processes, capsys) -> None:
+    """CI's step for the changed files a template claims runs SE's Go template engine through the
+    door to its components (scripts/ci_steps.py claimed-files): its lines, and its exit code."""
+    import ci_steps
+    import fake_processes as fakes
+
+    asked = []
+    fake_processes.on(lambda call: call.words[1:3] == ["templates", "check-files"],
+                      lambda call: asked.append(call.words[3:]) or fakes.Answer(
+                          1, "scripts/x.py (no template): body: no template takes this file\n"))
+    assert ci_steps.main(["claimed-files"], {"BASE_REF": "main"}) == 1
+    assert asked == [["--changed", "origin/main", "--root", str(SE_ROOT), "--se", str(SE_ROOT)]]
+    assert capsys.readouterr().out == "scripts/x.py (no template): body: no template takes this file\n"

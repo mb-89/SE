@@ -190,3 +190,26 @@ func TestTheFilingModesAnswerAsTheFilingCommandsWouldAndDraftHandsTheGuidanceFir
 		t.Fatalf("draft --guidance answers %d:\n%s", code, out)
 	}
 }
+
+// check-files checks the files given against the templates that claim them; backstop plans the
+// label an off-template fleet issue gets and the failed run of an off-template marked comment.
+func TestTheCICommandsCheckClaimedFilesAndPlanTheBackstop(t *testing.T) {
+	se, _ := filepath.Abs(filepath.Join("..", ".."))
+	out, _, code := run(t, "check-files", "--root", se, filepath.Join(se, "scripts", "deck.py"), filepath.Join(se, "templates", "work.md"))
+	if code != 0 || strings.TrimSpace(out) != CheckFiles+": 1 claimed file passes its template" {
+		t.Fatalf("check-files answers %d:\n%s", code, out)
+	}
+	folder := t.TempDir()
+	event := writeFile(t, filepath.Join(folder, "event.json"), `{"action": "opened", "repository": {"full_name": "o/r"},
+		"issue": {"number": 5, "title": "thin-issue", "body": "<!-- se:fleet -->\n## Goal\n\nA thing.\n", "labels": [{"name": "work"}]}}`)
+	out, _, code = run(t, "backstop", "--event-name", "issues", "--event", event, "--backstop", "on", "--worktree", folder)
+	if code != 0 || !strings.Contains(out, `"add_labels": [
+    "off-template"
+  ],`) || !strings.Contains(out, `"summary": "se templates backstop, issue #5 in o/r: the work template refuses this text; fix every finding on GitHub:`) {
+		t.Fatalf("backstop of an off-template issue answers %d:\n%s", code, out)
+	}
+	out, _, _ = run(t, "backstop", "--event-name", "issues", "--event", event, "--backstop", "off", "--worktree", folder)
+	if !strings.Contains(out, `"summary": "",`) {
+		t.Fatalf("backstop switched off answers:\n%s", out)
+	}
+}

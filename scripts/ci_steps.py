@@ -21,6 +21,9 @@ in this process, and no step's logic is shell (the guidance note tests-spawn-no-
   GITHUB_ENV (docs/settings.md "Component versions"); a landing's release commit carries the
   versions, so it sets none. Then SE's own surface, its release proof (docs/modules.md "SE's own
   surface"): `api_surface.py check` against the base.
+- `claimed-files` (BASE_REF): a pull request's changed files that a template claims follow their
+  templates, as SE's Go template engine checks them (`se templates check-files --changed
+  origin/<base>`, through SE's door to its Go components, scripts/go_door.py).
 - `reused` (SOURCE, RESULT, WHY): a run that took an earlier run's result of this tree (the job
   trust's decision, scripts/ci_reuse.py) passes or fails as that run did, naming it.
 - `platforms` (PLATFORMS, SUITE): kern-platforms passed, or did not run as the trust job decided.
@@ -158,8 +161,24 @@ def showcase(env: Mapping[str, str]) -> int:
     return 0
 
 
-STEPS = {"gate": gate, "field-report": field_report, "reused": reused, "platforms": platforms,
-         "showcase": showcase}
+def claimed_files(env: Mapping[str, str]) -> int:
+    """The claimed files changed since the pull request's base follow their templates: the Go
+    engine's check-files lines, and its exit code."""
+    import go_door
+
+    words = ["templates", "check-files", "--changed", f"origin/{env.get('BASE_REF', '')}", "--root", str(ROOT),
+             "--se", str(ROOT)]
+    try:
+        code, out = go_door.call(words, None, root=ROOT, answered=(0, 1))
+    except go_door.GoDoorError as error:
+        print(f"::error::claimed-files: {error}")
+        return 1
+    print(out, end="")
+    return code
+
+
+STEPS = {"gate": gate, "field-report": field_report, "claimed-files": claimed_files, "reused": reused,
+         "platforms": platforms, "showcase": showcase}
 
 
 def main(argv: list[str] | None = None, environ: Mapping[str, str] | None = None) -> int:
