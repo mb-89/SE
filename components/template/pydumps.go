@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// pyDumps writes v as Python's json.dumps(v, indent=indent) does: keys in their order, ", " and
-// ": " between items, every character outside ASCII escaped.
+// pyDumps writes v as Python's json.dumps(v, indent=indent) does (indent below 0: json.dumps(v), one
+// line): keys in their order, ", " and ": " between items, every character outside ASCII escaped.
 func pyDumps(v any, indent int) string {
 	var b strings.Builder
 	writeJSON(&b, v, indent, 0)
@@ -18,6 +18,9 @@ func pyDumps(v any, indent int) string {
 
 func writeJSON(b *strings.Builder, v any, indent, depth int) {
 	newline := func(level int) {
+		if indent < 0 { // json.dumps without indent: one line, ", " between items
+			return
+		}
 		b.WriteByte('\n')
 		b.WriteString(strings.Repeat(" ", indent*level))
 	}
@@ -47,6 +50,9 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 		for i, pair := range value {
 			if i > 0 {
 				b.WriteByte(',')
+				if indent < 0 {
+					b.WriteByte(' ')
+				}
 			}
 			newline(depth + 1)
 			b.WriteString(asciiQuote(pair.Key))
@@ -64,6 +70,9 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 		for i, item := range value {
 			if i > 0 {
 				b.WriteByte(',')
+				if indent < 0 {
+					b.WriteByte(' ')
+				}
 			}
 			newline(depth + 1)
 			writeJSON(b, item, indent, depth+1)

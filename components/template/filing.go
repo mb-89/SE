@@ -241,13 +241,14 @@ func RefusalKey(req RefusalsRequest) string {
 
 // countsFile is the session's count of refusals, `~/.se/templates/<digest>.json`, never inside a
 // checkout.
-func countsFile() (string, error) {
-	session := "unknown"
+func countsFile(session string) (string, error) {
 	for _, name := range SessionVariables {
-		if value := os.Getenv(name); value != "" {
+		if value := os.Getenv(name); session == "" && value != "" {
 			session = value
-			break
 		}
+	}
+	if session == "" {
+		session = "unknown"
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -258,7 +259,12 @@ func countsFile() (string, error) {
 }
 
 func refusalsVerb(_ context.Context, req RefusalsRequest) (Refusals, error) {
-	path, err := countsFile()
+	return countedRefusals("", req)
+}
+
+// countedRefusals is the verb refusals' answer for the session named (empty: SessionVariables').
+func countedRefusals(session string, req RefusalsRequest) (Refusals, error) {
+	path, err := countsFile(session)
 	if err != nil {
 		return Refusals{}, err
 	}

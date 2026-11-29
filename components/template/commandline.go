@@ -64,6 +64,8 @@ var Commands = cli.Verb{
 		fs.String("event-name", "", "backstop: the GitHub event's name, as GITHUB_EVENT_NAME gives it")
 		fs.String("event", "", "backstop: the event's JSON file, as GITHUB_EVENT_PATH names it")
 		fs.String("backstop", "", "backstop: off or on, in place of se.toml [templates] backstop")
+		fs.String("gate", "", "gate: off, warn or refuse, in place of se.toml [templates] gate")
+		fs.String("runtime", "", "gate: write the runtime file of the claimed paths under this project root, and judge nothing")
 	},
 	Run: runCommand,
 }
@@ -127,6 +129,12 @@ func (c *command) run() (int, error) {
 	switch c.name {
 	case "check-files":
 		return c.checkFiles(args)
+	case "gate":
+		var stdin io.Reader = strings.NewReader("")
+		if c.call.Stdin != nil {
+			stdin = c.call.Stdin
+		}
+		return c.gateCommand(stdin)
 	case "backstop":
 		root := c.worktree()
 		s.mu.Lock()
