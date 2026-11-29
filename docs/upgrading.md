@@ -548,6 +548,19 @@ On main, released as 17.0.0 at the next release.
   sys.path.insert(0, '<se>/scripts'); import retro;
   print(retro.judgment_problems(retro.read_block(open('<draft>').read())))"` prints `[]`.
 
+## SE 23
+
+### A code template is scaffolded by `se template scaffold`
+
+- **Change:** `templates.py scaffold` is gone; the se binary's `se template scaffold` writes a code
+  template's files from its request on stdin (`{"template", "path", "says"}`), and the hook's and
+  the check's refusal of a claimed file without its marker names that call
+  ([docs/templates.md "Code templates"](templates.md#code-templates)).
+- **Steps:** replace each `templates.py scaffold <template> --path <path> --says <line>` the
+  project's scripts, notes or prompts run with `echo '{"template": "<template>", "path": "<path>",
+  "says": "<line>"}' | se template scaffold --root <project>`.
+- **Check:** `git grep -n "templates.py scaffold"` prints nothing.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
