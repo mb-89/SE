@@ -271,6 +271,16 @@
     "--step",
     "next",
 ]
+"se_start.py" = [
+    "--cache (deprecated)",
+    "--local (deprecated)",
+    "--root (deprecated)",
+    "--upgrade (deprecated)",
+    "boot (deprecated)",
+    "check (deprecated)",
+    "refresh (deprecated)",
+    "update (deprecated)",
+]
 "se_switches.py" = [
     "--drift",
     "--json",

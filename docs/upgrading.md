@@ -553,10 +553,11 @@ On main, released as 17.0.0 at the next release.
 
 ### The start's checks and moves are the `se` binary's verbs
 
-- **Change:** `scripts/se_start.py` is gone: its `check`, `refresh`, `boot` and `update` are the
-  `se` binary's `start-check`, `refresh`, `boot` and `update`, each taking `--se <se>` with the
-  `--root`, `--local` and `--cache` the script took ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
-  Its deprecated `status` goes too: the greeting is `se start-status`.
+- **Change:** `scripts/se_start.py`'s `check`, `refresh`, `boot` and `update` are the `se`
+  binary's `start-check`, `refresh`, `boot` and `update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
+  - The script stands for this release as a deprecated forward to them and goes in the next
+    major. Each verb takes `--se <se>` with the `--root`, `--local` and `--cache` the script took.
+  - Its deprecated `status` is gone: the greeting is `se start-status`.
 - **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
   replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
   `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 23's has
