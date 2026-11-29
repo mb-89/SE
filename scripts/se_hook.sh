@@ -29,8 +29,8 @@
 # The template gate (docs/templating.md "Templates"): a PreToolUse whose tool is one of SE's guarded GitHub writes
 # (GATE_TOOLS below, the table of scripts/se_templates.py's docstring) runs `se_templates.py gate` with the
 # payload, through uv without a Python download, else python3 where it is 3.11 or later; its answer,
-# a JSON deny or nothing, is the hook's whole stdout, and kern still gets the payload, its answer
-# discarded. The gate also runs for a shell call: a tool whose input holds a string `command`,
+# a JSON deny or nothing, is the hook's whole stdout, and kern still gets the payload, its answer the
+# hook's stdout where the gate answers nothing. The gate also runs for a shell call: a tool whose input holds a string `command`,
 # `input` or `script` in which `gh` stands as a word followed by a space (shelled below), so
 # `se_templates.py gate` reads its gh writes (its docstring: The shell reader), and for a git write
 # or a GitHub tool the command layer refuses (committed and VC_TOOLS below). The tests are builtins
@@ -256,7 +256,10 @@ Stop | SubagentStop) ;;
   if [ "$event" = PreToolUse ] && { shelled "$payload" || committed "$payload" ||
     guarded "$payload" "${VC_TOOLS[@]}" || { ! $gate_off && { guarded "$payload" || filed "$payload"; }; }; }; then
     said="$(gate "$payload")"
-    [ -n "$bin" ] && [ -x "$bin" ] && "$bin" hook "$event" --root "$project" >/dev/null 2>&1 <<<"$payload"
+    heard=""
+    [ -n "$bin" ] && [ -x "$bin" ] && heard="$("$bin" hook "$event" --root "$project" 2>/dev/null <<<"$payload")"
+    # The gate's answer wins; where it lets the call pass, kern's answer stands, a guard's deny among them.
+    [ -n "$said" ] || said="$heard"
     [ -n "$said" ] && printf '%s\n' "$said"
     exit 0
   fi

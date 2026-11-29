@@ -685,7 +685,7 @@ def test_the_hook_runs_no_gate_for_another_call_nor_with_the_switch_off(tmp_path
     thin = payload("mcp__github__issue_write", root, method="create", title=TITLE,
                    labels=["work"], body=THIN)
     result = hooked(tmp_path, thin, CLAUDE_PROJECT_DIR=sh(root))
-    assert result.returncode == 0 and result.stdout == ""
+    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'  # the gate passed: kern's answer stands
     pythons = tmp_path / "hook-home" / "pythons"
     assert pythons.read_text(encoding="utf-8").count(" gate") == 1
     for text, variables in ((payload("mcp__github__get_me", root, body=THIN), {}),
@@ -884,12 +884,15 @@ def test_the_hook_gates_a_gh_shell_call_and_no_other(tmp_path, shared_fake_git):
     assert result.returncode == 0 and "the work template refuses" in denial(result.stdout)
     pythons = tmp_path / "hook-home" / "pythons"
     assert pythons.read_text(encoding="utf-8").count(" gate") == 1
+    result = hooked(tmp_path, shell_payload("gh pr view 5", root), CLAUDE_PROJECT_DIR=sh(root))
+    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'  # the gate passed: kern's stands
+    assert pythons.read_text(encoding="utf-8").count(" gate") == 2
     for text in (shell_payload("echo through high enough ", root),
                  shell_payload("ls -la", root), shell_payload("git status", root, tool="bash"),
                  shell_payload("cat ./thigh", root, key="script")):
         result = hooked(tmp_path, text, CLAUDE_PROJECT_DIR=sh(root))
         assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
-    assert pythons.read_text(encoding="utf-8").count(" gate") == 1
+    assert pythons.read_text(encoding="utf-8").count(" gate") == 2
 
 
 # check-files: the files a template claims (the module docstring: Claimed files).

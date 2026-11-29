@@ -76,7 +76,8 @@ and says `free: no template applies (<action>)` (on stderr with `--render`, the 
 **The gate.** `se_templates.py gate` reads one PreToolUse payload on stdin (Claude Code's, or
 Copilot's with `toolName` and `toolArgs`) and answers on stdout one JSON object or nothing; it
 exits 0. `scripts/se_hook.sh` runs it only for a guarded call (docs/templating.md "Templates"), with
-`--no-python-downloads`, and the hook prints its answer as its whole stdout. The file tools are
+`--no-python-downloads`, and the hook prints its answer as its whole stdout; where it answers
+nothing, kern's answer to the same call is the hook's stdout, a guard's deny among them. The file tools are
 judged by their own rules (The file tools, below). The command layer comes first: a raw
 version-control write the doors' block list refuses is denied before any template is read
 (scripts/version_control.py), and this template layer judges only what it lets pass.
