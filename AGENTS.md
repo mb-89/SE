@@ -48,7 +48,7 @@
 | Suite | Command | When it runs |
 |---|---|---|
 | Focused | `uv run pytest -q tests/<file>.py` (add `-k <name>` for one test) | the tests of what changed |
-| SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; their recordings hold the answers SE's Python tests stand on to the Go components ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
+| SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
 | Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/SKILL.md#one-acceptance)) |
 | Repository hygiene | `uv run python scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
 | Dangling references | the same command | it fails where the agents, the skills (the rule book among them), README.md or AGENTS.md name what the repository lacks |
@@ -125,6 +125,14 @@
     - A door at `error` refuses each reach; one at `warn` prints one warning line while its
       reaches move behind it, and is refused once none is left, naming the step to `error`.
     - No door keeps a baseline.
+  - It also fails on a block of six lines or more written twice in `scripts/`, and on a
+    definition there that nothing reaches, not even a test (`scripts/overhaul.py check`, which
+    owns what each is; its check `code`); the commit hook runs the same check (`se.toml`
+    `[commit_checks]`).
+    - Each class has its level in `se.toml` `[overhaul]`, `duplicate_blocks` and `dead_code`,
+      `error` built in, with no baseline.
+    - A repeated block becomes one helper, such as `scripts/se_script.py`'s, which every
+      script's loader and `main` call.
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it

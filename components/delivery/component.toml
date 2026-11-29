@@ -66,6 +66,13 @@ group = "Delivery"
 help = "print the pull request description deliver writes: Fixes <issue> where the report is complete and all its acceptance shows before the merge, else Refs <issue> (every partial, and acceptance seen only after the merge), then the field report between its markers; without a work issue, the report states `Work issue: none, authorized fix`"
 class = "batch"
 
+[commands."work_tickets.py checks"]
+usage = "work_tickets.py checks --worktree WORKTREE [--name PREFIX] [--polls POLLS] [--repo REPO]\n                       pull_request"
+summary = "wait for a pull request's check runs as one background operation: ..."
+group = "Delivery"
+help = "wait for a pull request's check runs as one background operation: one line per poll, then each run's verdict with its URL; exit code 0 once every run passed, 1 at the first that failed or when they do not finish in time"
+class = "batch"
+
 [commands."work_tickets.py stop-check"]
 usage = "work_tickets.py stop-check [--worktree WORKTREE] [--pull NUMBER] [--pr-description FILE]\n                           [--hook JSON]"
 summary = "the plugin's Stop and SubagentStop hook: in a checkout whose ticket ..."

@@ -47,6 +47,7 @@ escalation, filing, routing, the backlog, blockers and the fleet's pause.
 | `work_tickets.py comments-read` | `work_tickets.py comments-read --worktree WORKTREE --count COUNT --newest NEWEST` | record the work issue's comments as read: their count and the newest one's id (intake records them; field-report --check and deliver refuse comments after it) |
 | `work_tickets.py escalate` | `work_tickets.py escalate --worktree WORKTREE --issue ISSUE --file FILE [--repo REPO]` | comment a question on an issue, label it escalated and print the escalation message to send SE, its first line the question (templates/escalation.md) |
 | `work_tickets.py file` | `work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE \| --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING] [--label LABEL] [--repo REPO]` | for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked |
+| `work_tickets.py file-drafts` | `work_tickets.py file-drafts --worktree WORKTREE [--repo REPO] drafts` | for SE: file a list of work issues as one operation: each as file files it, one line per issue as it goes, its labels read back, stopping at the first failure with its cause |
 | `work_tickets.py intake` | `work_tickets.py intake --worktree WORKTREE (--issue ISSUE \| --issue-body FILE \| --outside) [--comments-file FILE] [--repo REPO] [--discovery] [--probe-root PROBE_ROOT]` | read the work issue with gh, or from the files your GitHub tools' answers were saved to, and write its tickets into todo; it lists the comments, each with its author, a line ending [not the repository owner] where the repository's owner account did not write it (scripts/comment_authors.py) |
 | `work_tickets.py paused` | `work_tickets.py paused [--worktree WORKTREE] [--repo REPO]` | whether the fleet is paused: exit code 1 and the issue while an issue labelled pause is open in the repository (the owner's switch; closing it resumes), exit code 0 while none is. queue, start, integrate and route refuse while paused. Without gh it prints the search as a plan for the session's GitHub tools, exit code 2 |
 | `work_tickets.py refresh` | `work_tickets.py refresh --worktree WORKTREE [--issue ISSUE] [--repo REPO] [--json]` | re-read the work issue and its comments and report changes; each new or edited comment with its author, marked as intake marks it (--json: byOwner) |
@@ -63,6 +64,7 @@ gated push and the pull request, the Stop hook's check and the claim's beat.
 |---|---|---|
 | `work_tickets.py accept` | `work_tickets.py accept --worktree WORKTREE [--rev REV] [--run]` | say whether a commit's tree is acceptable on the integration branch, the one decision deliver, push, the pre-push hook, integrate and CI's check job read (work model "One acceptance"): exit code 0 with one line, 1 naming each verdict it misses and its remedy |
 | `work_tickets.py beat` | `work_tickets.py beat --worktree WORKTREE` | the worker's claim heartbeat, which the plugin's hook (scripts/se_hook.sh) starts on a tool call once the beat record intake wrote is due: it sets the work issue's beat line to now while the issue is open and in progress, and the next is due half the claim timeout later ([workers] claim_timeout_hours); before that it reads and writes nothing |
+| `work_tickets.py checks` | `work_tickets.py checks --worktree WORKTREE [--name PREFIX] [--polls POLLS] [--repo REPO] pull_request` | wait for a pull request's check runs as one background operation: one line per poll, then each run's verdict with its URL; exit code 0 once every run passed, 1 at the first that failed or when they do not finish in time |
 | `work_tickets.py deliver` | `work_tickets.py deliver --worktree WORKTREE [--integrator-session INTEGRATOR_SESSION]` | sync, check the field report, push, and create or update the pull request whose description carries it; files no issue. It first refuses an se outside the project's se pin ([components.se]), naming both versions, and never exits non-zero without a message |
 | `work_tickets.py field-report` | `work_tickets.py field-report [--worktree WORKTREE] (--draft FILE \| --check FILE) [--authorized-fix] [--issue-body FILE] [--comment-count N] [--newest-comment ID] [--check-runs FILE] [--component-kinds-to FILE]` | draft or check the field report a pull request description carries, laid out as .github/pull_request_template.md lays it out |
 | `work_tickets.py guard` | `work_tickets.py guard --worktree WORKTREE --branch BRANCH --pr-description FILE` | require the field report to name removed protected content, against origin/<integration branch> as sync fetched it (the local branch without origin) |
@@ -132,7 +134,7 @@ finding's disposition, and due says whether a retro or an overhaul is due or ope
 | `retro.py bless` | `retro.py bless [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | bless an answered draft, open the filing gate and close the retro in one call |
 | `retro.py collect` | `retro.py collect [--since DATE \| --retro ISSUE] [--out FILE] [--json] [--signals FILE [FILE ...]] [--refusals] [--sessions FILE] [--answers DIR] [--worktree WORKTREE] [--repo REPO] retro` | read a retro's window from GitHub and write its draft |
 | `retro.py deck` | `retro.py deck [--draft FILE] --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] [--worktree WORKTREE] retro` | build the retro's one report, a deck, from its judged draft |
-| `retro.py due` | `retro.py due [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO]` | say whether a retro or an overhaul is due or open |
+| `retro.py due` | `retro.py due [--json] [--file] [--answers DIR] [--worktree WORKTREE] [--repo REPO]` | say whether a retro or an overhaul is due or open |
 | `retro.py file` | `retro.py file [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | check a judged retro draft and move the retro issue to report state |
 | `retro.py outcome` | `retro.py outcome (--issue ISSUE \| --declined REASON \| --merged-into FINDING) [--worktree WORKTREE] [--repo REPO] RUN:FINDING` | record a finding's issue, declined or merged outcome on its retro or overhaul |
 
@@ -141,10 +143,11 @@ finding's disposition, and due says whether a retro or an overhaul is due or ope
 `components/overhaul`: An overhaul: new files its issue, read writes its draft, deck builds its one
 report, a deck, from the judged draft, file checks the judged draft and posts its report, which
 blesses the overhaul until its last finding outcome closes it, facts lists a checkout's pruning
-facts, and coverage measures the suite per test for them.
+facts, check refuses copies and dead code, and coverage measures the suite per test.
 
 | Command | Usage | What it does |
 |---|---|---|
+| `overhaul.py check` | `overhaul.py check [--repo REPO]` | refuse a duplicate block or dead code in a checkout's scripts |
 | `overhaul.py coverage` | `overhaul.py coverage [--repo REPO] [--source SOURCE]` | measure the suite's coverage per test for the facts |
 | `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
 | `overhaul.py facts` | `overhaul.py facts [--repo REPO] [--json]` | list the pruning facts of a checkout |
@@ -514,12 +517,16 @@ directory). It only reads, uses the standard library alone and judges nothing: e
 and its neighbours. It lists:
 
 - the functions, classes and methods in `scripts/` that nothing but tests reaches, each marked with
-  whether the tests reach it: a name-based call graph (`ast`) from each script's import-time code,
-  the handlers a decorator registers by name and the names authored text writes as code (a
-  documented interface such as `preflight`); it errs towards missing dead code, never towards
-  naming live code;
-- duplicate blocks, six or more lines written alike in two places, and near-duplicate functions,
-  75% or more of their shape (names and literals aside) alike;
+  whether the tests reach it; it errs towards missing dead code, never towards naming live code.
+  A definition that a later undecorated one of its name replaces in its scope is unreached,
+  whoever calls the name. It is a name-based call graph (`ast`) from
+  - each script's import-time code and the handlers a decorator registers by name;
+  - the names authored text writes as code (a documented interface such as `preflight`);
+  - the pytest hooks a plugin's manager calls by name (`pytest_<hook>`);
+  - each `<script>:<name>` a template names for templates.py to resolve;
+- duplicate blocks, six or more lines written alike in two places, imports and the python-script
+  template's entry aside, and the helpers to make, one per group of places those blocks join;
+- near-duplicate functions, 75% or more of their shape (names and literals aside) alike;
 - the lines of code and of tests per script, a test file counting for the script it imports or runs;
 - the ten longest functions, files and parameter lists, and the ten files untouched longest (git);
 - each script command (argparse's and `work_tickets.py`'s registry) that no line of the authored
@@ -541,6 +548,16 @@ and its neighbours. It lists:
   question names neither.
 
 `--json` prints the same facts as data.
+
+`overhaul.py check` holds the code to two of those facts, with no baseline:
+
+- it refuses each block of six lines or more written twice in `scripts/` (`duplicate_blocks`)
+  and each definition there that nothing reaches, not even a test (`dead_code`), naming every
+  case and its remedy, one helper each place calls or the definition deleted;
+- each class has its level in `se.toml` `[overhaul]`: `error`, built in, fails the check; `warn`
+  names the cases and passes while they are fixed;
+- it reads the files, not git, so the commit hook runs it on its copy of the index (`se.toml`
+  `[commit_checks]`), and `scripts/hygiene.py` runs it as its check `code`.
 
 `overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,
 for that run only) and keeps the run in `.se/overhaul/coverage/`, which `facts` and `read` list;

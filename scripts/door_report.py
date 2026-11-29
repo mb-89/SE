@@ -5,8 +5,9 @@
 Each door declares in a data file (`scripts/doors/<door>.toml`) what it guards: `door` (its name),
 `level`, `files` (its own files), `contract_tests`, `ground` (the scanned folders it checks, default
 all of them), and the reach patterns `commands`, `imports`,
-`calls`, `names` and `literals` (rule book des-004, one door per outside thing). Every key but
-`door` and `level` may be left out.
+`calls`, `names` and `literals` (rule book des-004, one door per outside thing), and `refused`, the
+raw writes the door refuses an agent's shell or tool call (`[[refused]]`, whose keys
+scripts/version_control.py owns). Every key but `door` and `level` may be left out.
 
 The level is the rule's day-one path (no grandfathering): a new door starts at `warn` while the
 reaches it finds move behind it, and is set to `error` once they are gone.
@@ -52,6 +53,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import se_script
+import version_control
 
 ROOT = Path(__file__).resolve().parents[1]
 DOORS = ROOT / "scripts" / "doors"
@@ -62,7 +64,7 @@ SKIPPED = frozenset({".venv", "testdata", "__pycache__"})
 SUBPROCESS_CALLS = frozenset({"run", "Popen", "check_output", "check_call", "call"})
 PATTERNS = ("commands", "imports", "calls", "names", "literals")
 LISTS = ("files", "contract_tests", "ground", *PATTERNS)
-KEYS = ("door", "level", *LISTS)
+KEYS = ("door", "level", "refused", *LISTS)
 ERROR, WARN = "error", "warn"
 LEVELS = (ERROR, WARN)
 GO_STRING = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`')
@@ -84,6 +86,7 @@ class Declaration:
     calls: tuple[str, ...] = ()
     names: tuple[str, ...] = ()
     literals: tuple[str, ...] = ()
+    refused: tuple[version_control.Refused, ...] = ()
 
 
 @dataclass(frozen=True, order=True)
@@ -123,7 +126,11 @@ def declaration(name: str, data: Mapping[str, object]) -> Declaration:
     if unknown := [folder for folder in lists["ground"] if folder not in SCANNED]:
         raise DeclarationError(f"{name}: key 'ground' names {', '.join(unknown)}, not one of {', '.join(SCANNED)}")
     lists["ground"] = lists["ground"] or SCANNED
-    return Declaration(door=door, level=level, **lists)
+    try:
+        refused = version_control.parse(door, data.get("refused", []))
+    except ValueError as error:
+        raise DeclarationError(f"{name}: {error}") from error
+    return Declaration(door=door, level=level, refused=refused, **lists)
 
 
 def load(path: Path) -> Declaration:

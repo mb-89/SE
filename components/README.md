@@ -17,10 +17,15 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | component | reads | writes |
 |---|---|---|
 | `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
-| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `overhaul-after` (3), `overhaul-days` (30), `base` | `retro-due/due`: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due and why, the retros open, where the window starts; the retros closed since the newest overhaul started, whether an overhaul is due and why, the overhauls open |
+| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
+- **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
+  library only, not a component on the bus: when a retro or an overhaul is due, its min gap and its
+  control loop ([docs/fleet.md "Retro due"](../docs/fleet.md#retro-due)). The retro-due component
+  asks it for the greeting; SE's Python asks it through `scripts/review_door.py`, by the binary's
+  verb `se review-due` or, from an older binary, its own command `cmd/review-due`.
 - **Whole families.** fleet and retro-due count across issues, so each reads a GitHub family whole: an
   input of type `map[string]T` bound to a family of `T` reads every key standing, and the
   derivation runs once per change at any key (kern's index, kern's README "Types").
@@ -55,11 +60,11 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
   stdout: `se template fill|check` ([The template engine in Go](#the-template-engine-in-go)) and
-  `se retro-due count` (`retro-due/cli.go`), which `retro.py` asks with what it read, and
-  `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask.
+  `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask; the
+  review trigger has its own door, `scripts/review_door.py` (`se review-due`).
 - **In tests.** No test starts the binary: the process door's fake answers a verb from the
   component's recording, `<component>/testdata/answers.json`, which the component's Go test
-  answers again word for word (`retro-due/answers_test.go`, `fleet/answers_test.go`); `tests/go_answers.py` owns how a
+  answers again word for word (`fleet/answers_test.go`); `tests/go_answers.py` owns how a
   request is recorded.
 
 ## The start in Go
@@ -133,7 +138,7 @@ template, which carries the fill's corrections; the verb `fill` takes either.
 [scripts/kern_names.py](../scripts/kern_names.py) reads `fleet/findings` and `retro-due/due` (the retro and the overhaul part) from the core
 running in a checkout, over its bus as the client user, within 0.3 s each; where no core carries
 them it answers nothing, and a reader reads GitHub itself and asks the same component what the
-reads hold: the countdowns through `se retro-due count`, the fleet check through `se fleet check`
+reads hold: the countdowns through `se review-due`, the fleet check through `se fleet check`
 (`fleet/cli.go`), with the Started comments, the blockers read one by one and the usage-limit
 sessions it read beside the lists.
 
@@ -149,10 +154,12 @@ sessions it read beside the lists.
 cd components && go vet ./... && go test ./...
 ```
 
-Each component is tested against kern's Go fake core. `agreement/` feeds the Go components one
-snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape) that holds every kind
-of finding; each verb's recording (`<component>/testdata/answers.json`) holds the answers SE's
-Python tests stand on to the component ([The ports](#the-ports)). `cmd/se` starts the real core
+Each component is tested against kern's Go fake core. `agreement/` feeds the Go components and SE's
+Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape): the
+fleet finds every kind on it, and the greeting, `retro.py due` and `retro.py collect` give the same
+count from the same start, Python asking the trigger through its real door. The fleet's recording
+(`fleet/testdata/answers.json`) holds the answers SE's Python tests stand on to the component
+([The ports](#the-ports)). `cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`

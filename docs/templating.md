@@ -56,7 +56,7 @@ both.
 | `templates/review-done.md` | A cold review's end: the reviewed pull request, the verdict and the review comment's link. |
 | `templates/routed.md` | The routing block SE appends to an outside issue: where it came from and what it lacks. |
 | `templates/rules-page.md` | The page `docs/rules.md`. |
-| `templates/run-closed.md` | A retro's or an overhaul's hand-back: the run's kind and issue number and its report's link. |
+| `templates/run-closed.md` | A retro's or an overhaul's hand-back, a report: the run's kind and issue number, its report's link on the issue, and what it waits for. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
 | `templates/started-comment.md` | A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from. |
@@ -195,6 +195,16 @@ always rendered through the template.
   private `.public-check.local`, which nothing committed refers to, where it holds one.
   - A hit names the field and the list, never the term: stop and ask the owner. `--hold` never
     files such a text.
+
+Before any template is read, the gate's command layer refuses a raw version-control write and
+names the `work_tickets.py` command that replaces it:
+
+- a hand-typed `git push` or `--no-verify`, and `gh pr create`, `gh pr merge`, `gh pr
+  update-branch` or `gh issue create`;
+- a `gh api` write to refs, merges, pull requests or issues, and the GitHub tools SE has a command for.
+
+The doors' block list holds them (`[[refused]]` in `scripts/doors/*.toml`), and
+`scripts/version_control.py` owns its keys. `SE_TEMPLATES_GATE=off` leaves this layer on.
 
 SE's template gate holds the writes an agent sends through the GitHub MCP tools (`issue_write`,
 `add_issue_comment`, `create_pull_request` and the other five of `scripts/se_templates.py`'s table)

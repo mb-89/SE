@@ -161,8 +161,9 @@ def test_an_open_overhaul_holds_filing_back_too(tmp_path, filed):
 
 def test_a_due_overhaul_is_filed_first_and_a_due_retro_before_it(tmp_path, filed):
     """Three retros closed since the last overhaul started (#1, #20, #21) make one due; where a retro is due as
-    well, the retro is filed first, as the overhaul reads the closed retros."""
-    retros = [issue(n, f"retro-due-202611{n}", f"2026-11-{n}T12:00:00Z", f"2026-11-{n}T00:00:00Z",
+    well, the retro is filed first, as the overhaul reads the closed retros. Each retro blocked an hour,
+    so the retro's min gap is at its floor, a day, and holds nothing back two days on."""
+    retros = [issue(n, f"retro-due-202611{n}", f"2026-11-{n}T01:00:00Z", f"2026-11-{n}T00:00:00Z",
                     ("retro",)) for n in (20, 21)]
     with pytest.raises(work_tickets.ReviewDueError, match=r"^work_tickets.py file: an overhaul is "
                        r"due \(3 retros closed since the last overhaul \(due at 3\)\)"):

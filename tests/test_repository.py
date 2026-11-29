@@ -247,6 +247,22 @@ def test_hygiene_refuses_what_each_check_finds_naming_the_check(
         "sections, readme, doors (")
 
 
+# A block of six lines a script wrote twice, which the code check refuses (scripts/overhaul.py).
+TWICE = "".join(f"    total = total + {n} * weight_of_item\n" for n in range(6))
+
+
+@pytest.mark.usefixtures("fake_git_door")
+def test_hygiene_refuses_a_block_written_twice_in_scripts(repo: Path, no_allow_lists: None, capsys) -> None:
+    commit(repo, {"README.md": ONE_PAGE, "AGENTS.md": "# Agents\n",
+                  "scripts/one.py": f"def one(total, weight_of_item):\n{TWICE}    return total\n\n\none(0, 1)\n",
+                  "scripts/two.py": f"def two(total, weight_of_item):\n{TWICE}    return total\n\n\ntwo(0, 1)\n"})
+    assert hygiene.main(["--repo", str(repo)]) == 1
+    out = capsys.readouterr().out
+    assert "hygiene: code: error: duplicate_blocks: 1 found; make one helper each place calls" in out
+    assert "hygiene: code:   7 lines: scripts/one.py:2-8 and scripts/two.py:2-8" in out
+    assert out.splitlines()[-1].startswith("hygiene: refused by code (")
+
+
 class Item:
     """What tests/conftest.py's door_backend reads of a collected test."""
 

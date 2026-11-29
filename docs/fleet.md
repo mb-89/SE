@@ -25,10 +25,8 @@ writes them.
 Where the core running in the checkout carries SE's fleet component and has read the open issues
 and the open pull requests each as a whole list, it answers from the core's `fleet/findings`
 instead, live, naming how many issues and pull requests the core has read and since when
-([components/README.md](../components/README.md#who-reads-them)).
-
-Everywhere else the check reads GitHub itself and asks the same component, `se fleet check`, what
-the reads hold.
+([components/README.md](../components/README.md#who-reads-them)); the Python check stays the path
+everywhere else.
 
 A partial view is no verdict: where the core holds only some issues or pull requests, the check
 says how many it has seen and since when, and reads the fleet itself.
@@ -140,24 +138,48 @@ The same holds for the fix a partial landing leaves: it rides as a comment on a 
 
 ## Retro due
 
+A retro and an overhaul are the two kinds of one review of SE's own work. They share one trigger,
+its inhibitor, the filing, the gate and the hand-over; a kind adds only what it counts and its
+share of the time.
+
+The one trigger is [components/review-due](../components/review-due/review.go): the greeting,
+`retro.py due`, `retro.py collect`, `overhaul.py read` and the filing check all ask it, and no
+other place computes when a review is due.
+
+The person, 29 Nov: "There's one place that calculates the retro triggers. So basically we have
+triggers that are how many things landed. We have kind of an inhibitor that is don't trigger it too
+often. And it's only one logic."
+
 ```toml
 [retro]
 due_after = 20      # what came back, weighed: a landing 1, a failure failure_weight
 failure_weight = 5  # an escalated work issue: an escalation or a refused landing
 days = 7            # or this many days after the last retro started, with anything come back; 0: off
+budget = 7          # its share of the time in percent, which its min gap holds; 0: no inhibitor
 ```
 
 A retro falls due by what comes back to the project, never by what is opened: filing 20 issues in
 one session makes none due.
 
-Each work issue that landed since the newest run (a retro or an
-overhaul) started adds 1, a partial landing among them; each other work issue labelled `escalated`
-(an escalation, a refused landing) updated since then adds `failure_weight`. At `due_after`, or
-`days` days after that start with anything counted, one is due.
+Each work issue that landed since the newest retro started adds 1, a partial landing among them;
+each other work issue labelled `escalated` (an escalation, a refused landing) updated since then
+adds `failure_weight`. At `due_after`, or `days` days after that start with anything counted, one
+is due, unless its min gap holds it.
 
+- **The min gap.** No run of a kind is due before its `min_gap` since that kind's newest run
+  started. It starts at 2 days and is derived from the recorded runs, never stored.
+  - After each closed run, its share is its blocking time (filed to closed)
+    over its window (the previous run's start to its start).
+  - The gap becomes `gap × share ÷ budget`, never under 1 day: above its budget it grows, below it
+    shrinks, proportionally to the error.
+- **Ten percent.** The budgets are retro 7% and overhaul 3%; together they may take at most 10% of
+  the time, and the trigger refuses budgets that take more. Each kind's loop holds its own share.
+  The person, 29 Nov: "So overall, our review of our own work should not eat more than 10%."
+  Scrum's events take about 12% of a sprint, its retrospective about 2%.
 - **Filed first.** `work_tickets.py file` and `backlog file` run the filing check before they file
   anything: a due retro or overhaul is filed first, from its issue template (labelled `retro` or
-  `discovery`, not `ready`), and the filing asked for is refused, naming it.
+  `discovery`, not `ready`), and the filing asked for is refused, naming it. `retro.py due --file`
+  files only the due run, the retro first where both are, and nothing while a run is open.
 - **Blocking.** Every run kind that holds filing, a retro and an overhaul alike, files its own
   findings, so no run can deadlock the filing it holds: `scripts/retro.py` `RUN_KINDS` is their one
   table, which the filing check and `retro.py outcome` read.
@@ -175,19 +197,20 @@ overhaul) started adds 1, a partial landing among them; each other work issue la
   overhaul's last finding outcome closes it. A blessed run's findings stay fileable with `file
   --finding <run>:<finding>` and `retro.py outcome`, open or closed; they do not hold the gate. The older `retro.py file` path
   still leaves a report-state retro open until its outcomes are recorded.
-- **Scope and reset.** A retro covers everything up to its start, what came back after it fell
-  due included, and a first retro, where none has closed, the whole history from the project's
-  first issue; its counters reset when it starts (its issue's creation), so a late retro never
-  makes the next one due at once. An overhaul's start resets them too, as it reads the retros
-  before it.
+- **Scope and reset.** Each kind counts from the start of its own newest run (its issue's
+  creation), so a late retro never makes the next one due at once.
+  - A run's window is the count the trigger made at its start: from the previous run of its kind's
+    start up to its own, a first one the whole history.
+  - `retro.py collect` writes that count into the draft, the number `due` and the greeting gave.
+- **Hand-over.** The run posts its report and outcomes on its issue, where SE reads them, and
+  sends SE one short report message, `templates/run-closed.md`; it never asks SE for the person's
+  decisions ([retro agent](../src/agents/retro.md)).
 - **Own session.** A [retro agent](../src/agents/retro.md) runs each retro and overhaul in its own
   session; SE presents the completed report deck to the person.
-- **One owner.** SE's Go component retro-due owns the count of both countdowns
-  ([components/README.md](../components/README.md)); `scripts/retro.py` owns the reads and the
-  settings. `retro.py due` reads back to the newest run's start, all with no retro yet
-  (`recent_reads`), asks `se retro-due count` what the reads make due and prints both.
-- **The greeting.** The [start greeting](start.md#start-and-refresh) names a run due or open,
-  from the component's name `retro-due/due` where the core holds it, else the same count.
+- **One owner.** The trigger owns what counts, the min gap, the built-ins and the ranges; SE's
+  scripts ask it through `scripts/review_door.py` (`se review-due`), the greeting through the
+  retro-due component ([components/README.md](../components/README.md)). `retro.py due` prints
+  both countdowns; it reads back to the older kind's start, all with no retro yet (`recent_reads`).
 - **Not counted yet.** A red `main` and a worker stopped by the usage limit leave no mark on an
   issue, so they add nothing until one does.
 
@@ -197,19 +220,18 @@ overhaul) started adds 1, a partial landing among them; each other work issue la
 [overhaul]
 due_after = 3  # retros closed since the last overhaul started; 0: off
 days = 30      # or this many days after it started, with a retro closed; 0: off
+budget = 3     # its share of the time in percent, which its min gap holds; 0: no inhibitor
 ```
 
 An overhaul falls due after `due_after` retros closed since the newest overhaul started, or `days`
 days after that start with a retro closed; a retro closed as a duplicate or as not planned does
-not count. It is filed first and holds filing back like a retro ([Retro due](#retro-due)).
+not count. It is the review's other kind: the same trigger, min gap and filing as a retro
+([Retro due](#retro-due)), and `overhaul.py read` reads the retros its countdown counted.
 
 - **On unless both are 0.** With `due_after` and `days` both 0 the countdown is off: the greeting
   names no overhaul, and the retro and the overhaul score earlier findings as they did before it.
 - **Too early to score.** With it on, an earlier finding that an issue still open takes is listed
   as `too early to score`, by `retro.py collect` and `overhaul.py read`, not scored as a failure.
-- **One store.** The retro-due component counts it beside the retro's, by its configs
-  `overhaul-after` and `overhaul-days` (`se retro-due count`'s `overhaul_after` and
-  `overhaul_days`), as [Retro due](#retro-due) says.
 
 ## Stop hook
 

@@ -45,6 +45,13 @@ group = "Issues"
 help = "for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked"
 class = "batch"
 
+[commands."work_tickets.py file-drafts"]
+usage = "work_tickets.py file-drafts --worktree WORKTREE [--repo REPO] drafts"
+summary = "for SE: file a list of work issues as one operation: each as file ..."
+group = "Issues"
+help = "for SE: file a list of work issues as one operation: each as file files it, one line per issue as it goes, its labels read back, stopping at the first failure with its cause"
+class = "batch"
+
 [commands."work_tickets.py route"]
 usage = "work_tickets.py route --worktree WORKTREE [--title TITLE] [--type TYPE]\n                      (--routing-file ROUTING_FILE | --fields FILE) [--hold]\n                      [--issue-title ISSUE_TITLE] [--issue-body ISSUE_BODY]\n                      [--issue-association ISSUE_ASSOCIATION] [--repo REPO]\n                      issue"
 summary = "for SE: route a checked outside issue as a work issue in one edit: ..."

@@ -76,8 +76,11 @@ and says `free: no template applies (<action>)` (on stderr with `--render`, the 
 **The gate.** `se_templates.py gate` reads one PreToolUse payload on stdin (Claude Code's, or
 Copilot's with `toolName` and `toolArgs`) and answers on stdout one JSON object or nothing; it
 exits 0. `scripts/se_hook.sh` runs it only for a guarded call (docs/templating.md "Templates"), with
-`--no-python-downloads`, and the hook prints its answer as its whole stdout. The file tools are
-judged by their own rules (The file tools, below).
+`--no-python-downloads`, and the hook prints its answer as its whole stdout; where it answers
+nothing, kern's answer to the same call is the hook's stdout, a guard's deny among them. The file tools are
+judged by their own rules (The file tools, below). The command layer comes first: a raw
+version-control write the doors' block list refuses is denied before any template is read
+(scripts/version_control.py), and this template layer judges only what it lets pass.
 
 - The tool table (GATE_TOOLS): the tool is the last part of the name, after `__` (Claude Code,
   `mcp__<server>__<tool>`, a plugin's `mcp__plugin_<plugin>_<server>__<tool>`), else after `/`
@@ -254,7 +257,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import importlib
 import json
 import os
 import re
@@ -726,12 +728,7 @@ CHECK_FILES = "se_templates.py check-files"
 CHECK_FILES_LINES = 10
 
 
-def sibling(name: str):
-    """The script `<name>.py` beside this one, imported when a command needs it."""
-    here = str(HERE)
-    if here not in sys.path:
-        sys.path.append(here)
-    return importlib.import_module(name)
+sibling = se_script.loader(__file__)
 
 
 #: se_templates.py's commands as one kern component (docs/start.md "Commands as components"); each command's
@@ -972,17 +969,7 @@ def given_text(options: argparse.Namespace) -> tuple[str | None, dict | None]:
     """The body or the field values `check` was given, by whichever of its four options."""
     templates = sibling("templates")
     try:
-        if options.body is not None:
-            return options.body, None
-        if options.body_file is not None:
-            try:
-                return options.body_file.read_text(encoding="utf-8"), None
-            except OSError as error:
-                raise Usage(f"{COMMAND}: cannot read --body-file {options.body_file} "
-                            f"({error})") from error
-        if options.fields_json is not None:
-            return None, templates.fields_data(options.fields_json, "--fields-json", COMMAND)
-        return None, templates.fields_file(options.fields, COMMAND)
+        return templates.given_text(options, COMMAND)
     except templates.TemplateError as error:
         raise Usage(str(error)) from error
 
@@ -1253,6 +1240,7 @@ class Write:
         self.tool, part = tool_parts(name)
         if isinstance(server, dict) and server.get("name"):
             part = str(server["name"])
+        self.server = part
         github = GATE_SERVER in part.casefold()
         self.guarded = self.tool in GATE_TOOLS and github
         self.files = name in FILE_TOOLS or (self.tool in GITHUB_FILE_TOOLS and github)
@@ -1550,6 +1538,8 @@ def judge(text: str, switch: str | None, seen: dict,
             raise ValueError("the payload is no JSON object")
         write = Write(payload)
         project = seen["project"] = checkout(write.cwd)
+        if refused := sibling("version_control").refusal(write):  # the command layer comes first
+            return deny(refused)
         calls = [] if write.files else [write] if write.guarded else shell_writes(write, project)
     except Exception as error:  # it cannot judge: the write passes, and the log says why
         log_line(project, error)
@@ -2083,15 +2073,9 @@ def main(argv: list[str] | None = None) -> int:
     args = make_parser().parse_args(argv)
     if args.command == "gate":
         return args.run(args)
-    words = [args.command]
-    routed = sibling("se_components").routed(
-        Path(__file__), words, list(sys.argv[1 + len(words):] if argv is None else argv[len(words):]),
-        args.command in INTERACTIVE_COMMANDS,
-        streamed=args.command == "fill" and getattr(args, "repo", None) is not None)
-    if routed is not None:
-        return routed
     try:
-        return args.run(args)
+        return se_script.dispatch(__file__, args, argv, INTERACTIVE_COMMANDS,
+                                  streamed=args.command == "fill" and getattr(args, "repo", None) is not None)
     except Usage as error:
         print(error)
         return 2

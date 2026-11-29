@@ -10,13 +10,13 @@ import (
 
 	"kern/cli"
 	"se/components/fleet"
-	retrodue "se/components/retro-due"
 	"se/components/template"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/components/clock"
 	_ "kern/components/github"
 	_ "kern/components/session"
 	_ "se/components/origin"
+	_ "se/components/retro-due"
 )
 
 // Greeting is what the MCP door's greeting tool reads, the live part of SE's
@@ -34,7 +34,7 @@ func main() {
 	cli.Add(startComponentsVerb)
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
-	cli.Add(retrodue.Verb)
+	cli.Add(reviewDueVerb)
 	cli.Add(fleet.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))

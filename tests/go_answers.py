@@ -4,7 +4,7 @@ A script asks a Go component through scripts/go_door.py (`se <verb> <lead>`, the
 on stdin). In a test the process door's fake answers it from the component's recording,
 `components/<verb>/testdata/answers.json`: each request a test asked, keyed by its digest, with the
 answer the component gave it (`answer`). The component's Go test answers every recorded request
-again and fails where an answer differs (`components/retro-due/answers_test.go`), so a recording
+again and fails where an answer differs (`components/fleet/answers_test.go`), so a recording
 never lags the Go code it stands for, and no Python twin of the component answers in its place
 (work issue "go-port-replaces-original").
 
@@ -34,7 +34,7 @@ VARIABLE = "SE_RECORD"
 ROUNDS = 10
 GENERATOR = "tests/go_answers.py"
 #: The verbs answered from a recording, each `[<verb>, <lead>]`, its component the folder `<verb>`.
-VERBS = (("retro-due", "count"), ("fleet", "check"))
+VERBS = (("fleet", "check"),)
 
 #: The requests the fake was asked and found no recording of, while SE_RECORD is set.
 pending: list[tuple[list[str], dict]] = []

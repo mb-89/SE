@@ -44,6 +44,10 @@ each named with its check.
   its door's level (`scripts/door_report.py`, which owns what a reach and a level are); a door at
   `warn` prints one warning line and passes; a checkout that declares none skips it, naming why; the
   commit hook runs the same check (se.toml `[commit_checks]`).
+- code: no block of six lines or more written twice in `scripts/` and no definition there that
+  nothing reaches, not even a test, each class at its level (`scripts/overhaul.py check`, which
+  owns what each is; se.toml `[overhaul]`); a class at `warn` prints its lines and passes; the
+  commit hook runs the same check (se.toml `[commit_checks]`).
 - rule-of-five: each surface a person sees holds at most five visible files and five visible
   folders (rule book doc-006, `scripts/rule_of_five.py`, which owns the surfaces and the level); at
   `warn` it prints one warning line per crowded surface and passes; the commit hook runs the same
@@ -91,6 +95,7 @@ from pathlib import Path
 import door_report
 import generated
 import git_door
+import overhaul
 import process_door
 import readme
 import references
@@ -263,11 +268,6 @@ def marker_findings(repo: Path) -> list[str]:
     return found
 
 
-def called_name(call: ast.Call) -> str:
-    function = call.func
-    return function.id if isinstance(function, ast.Name) else getattr(function, "attr", "")
-
-
 def git_subprocess_lines(path: Path) -> list[int]:
     """The lines of `path` (Python or Go) that start a git subprocess: a command list that starts
     with "git" (not one announced with `.reading`), a command string that does, or Go's
@@ -277,13 +277,13 @@ def git_subprocess_lines(path: Path) -> list[int]:
         return [number for number, line in enumerate(text.splitlines(), 1) if GO_GIT.search(line)]
     tree = ast.parse(text, str(path))
     announced = {id(argument) for node in ast.walk(tree)
-                 if isinstance(node, ast.Call) and called_name(node) == "reading" for argument in node.args}
+                 if isinstance(node, ast.Call) and door_report.called_name(node) == "reading" for argument in node.args}
     lines = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.List, ast.Tuple)) and node.elts and isinstance(node.elts[0], ast.Constant) \
                 and node.elts[0].value == "git" and id(node) not in announced:
             lines.append(node.lineno)
-        elif isinstance(node, ast.Call) and called_name(node) in SUBPROCESS_CALLS and node.args \
+        elif isinstance(node, ast.Call) and door_report.called_name(node) in SUBPROCESS_CALLS and node.args \
                 and isinstance(node.args[0], ast.Constant) and str(node.args[0].value).startswith("git "):
             lines.append(node.lineno)
     return sorted(lines)
@@ -533,6 +533,18 @@ def door_findings(root: Path) -> list[str]:
     return refused
 
 
+def code_findings(root: Path) -> list[str]:
+    """What the code check refuses in `root` (overhaul.py `code_check`); its warnings are printed."""
+    try:
+        lines, refused = overhaul.code_check(root)
+    except (OSError, ValueError, SyntaxError) as error:
+        raise HygieneError(f"code: {error}") from error
+    for line in lines:
+        if line not in refused:
+            print(f"hygiene: code: {line}")
+    return refused
+
+
 def five_findings(root: Path) -> list[str]:
     """What the rule of five refuses in `root` at its level; its warnings are printed."""
     try:
@@ -554,7 +566,7 @@ def dotted_call(call: ast.Call) -> str:
     receiver = function.value
     if isinstance(receiver, ast.Name):
         return f"{receiver.id}.{function.attr}"
-    if (isinstance(receiver, ast.Call) and called_name(receiver) == "sibling" and receiver.args
+    if (isinstance(receiver, ast.Call) and door_report.called_name(receiver) == "sibling" and receiver.args
             and isinstance(receiver.args[0], ast.Constant) and isinstance(receiver.args[0].value, str)):
         return f"{receiver.args[0].value}.{function.attr}"
     return ""
@@ -766,6 +778,7 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "ported": lambda root: ported_findings(root),
     "long-files": lambda root: long_findings(root, long_reasons(root)),
     "doors": lambda root: door_findings(root),
+    "code": lambda root: code_findings(root),
     "rule-of-five": lambda root: five_findings(root),
     "template-engine": lambda root: template_engine_findings(root),
     "spot": lambda root: spot_findings(root),

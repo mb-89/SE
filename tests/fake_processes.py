@@ -318,6 +318,23 @@ def is_se_template(invocation: Invocation) -> bool:
     return len(words) > 2 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == "template"
 
 
+def is_se_review_due(invocation: Invocation) -> bool:
+    """A call of SE's review trigger (scripts/review_door.py): the binary's `se review-due`, or its
+    own command built from SE's components, `go run ./cmd/review-due`."""
+    words = invocation.words
+    binary = len(words) > 1 and Path(words[0]).name.split(".")[0].split("-")[0] == "se" and words[1] == "review-due"
+    return binary or words[:3] == ["go", "run", "./cmd/review-due"]
+
+
+def se_review_due(invocation: Invocation) -> Answer:
+    """`se review-due` answered in-process by the review door's fake, which the door's contract
+    (tests/test_review_door.py) holds to the Go trigger."""
+    import fake_review_due
+
+    code, out, err = fake_review_due.answer_text(invocation.stdin.decode("utf-8"))
+    return Answer(code, out, err)
+
+
 def se_template(invocation: Invocation) -> Answer:
     """`se template fill|check` answered in-process. While SE's Python engine stands, it answers as
     the Go engine does: tests/template_cases.py holds the two to one answer (work issue
@@ -372,6 +389,8 @@ class FakeProcesses:
                 return handler
         if is_se_template(invocation):
             return se_template
+        if is_se_review_due(invocation):
+            return se_review_due
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return se_recorded
         hook = se_hook(invocation) if self.hooks else None

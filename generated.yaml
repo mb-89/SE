@@ -34,6 +34,12 @@ generators:
       - scripts/interfaces/*.json
     check: ["uv", "run", "python", "scripts/templates.py", "interfaces", "--check"]
     regenerate: ["uv", "run", "python", "scripts/templates.py", "interfaces"]
+  - generator: api_surface.py write
+    source: scripts/*.py
+    outputs:
+      - docs/api-surface.toml
+    check: ["uv", "run", "python", "scripts/api_surface.py", "check"]
+    regenerate: ["uv", "run", "python", "scripts/api_surface.py", "write"]
   - generator: se_modules.py sync
     source: se.toml
     outputs:
@@ -61,7 +67,7 @@ generators:
       - components/template/testdata/cases/*.json
     held_by: tests/test_template_cases.py
     regenerate: ["uv", "run", "python", "tests/template_cases.py"]
-  # Each component's answers_test.go holds its recording; fleet's is named, retro-due's is its twin.
+  # Each component's answers_test.go holds its recording.
   - generator: tests/go_answers.py record
     source: components/
     outputs:
