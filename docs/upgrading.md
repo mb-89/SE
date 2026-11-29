@@ -535,6 +535,19 @@ On main, released as 17.0.0 at the next release.
   where it holds nothing else.
 - **Check:** `grep -c start_sessions se.toml` prints 0.
 
+### A retro's matrix is filled before it is judged
+
+- **Change:** a retro draft's block holds a `matrix`, one cell per standing question and chapter,
+  each with an `answer`; every finding names the cells it rests on in `cells`
+  (`<question>/<chapter>`). `retro.py file`, `deck` and `bless` refuse a blank cell and a finding
+  without `cells`.
+- **Steps:** collect each open retro's draft again with `retro.py collect <retro issue>`, fill
+  each `needs-reading` cell's `answer` from the pull requests, comments and transcripts its `read`
+  names, and add `cells` to each finding.
+- **Check:** for each open retro's draft `<draft>`, `uv run python -c "import sys;
+  sys.path.insert(0, '<se>/scripts'); import retro;
+  print(retro.judgment_problems(retro.read_block(open('<draft>').read())))"` prints `[]`.
+
 ### A session starts with its role's prompt template
 
 - **Change:** every session SE's roles start takes its prompt from its role's template,

@@ -24,7 +24,7 @@ var (
 	choiceSplit = regexp.MustCompile(`[\s,.;:]+`)
 	quoteSpans  = regexp.MustCompile(`"([^"\n]+)"|“([^”\n]+)”`)
 	quoteLine   = regexp.MustCompile(`^[ \t]*>[ \t]?(.*?)[ \t]*$`)
-	placeholder = set("", noResponse, "tbd", "tba", "...", "…", "-", "?", "n/a", ">", "1.")
+	placeholder = set("", noResponse, "tbd", "tba", "...", "…", "-", "–", "—", "?", "n/a", ">", "1.")
 )
 
 const noneWord = "none"
@@ -154,7 +154,7 @@ func emptiness(item *Field, value any, present bool) string {
 			return "placeholder"
 		}
 	}
-	if placeholder[squashed] {
+	if bare := strings.TrimRight(squashed, "."); placeholder[squashed] || (bare != "" && placeholder[bare]) { // `N/A.` too
 		if squashed == "" || squashed == noResponse || squashed == ">" || squashed == "1." {
 			return "empty"
 		}

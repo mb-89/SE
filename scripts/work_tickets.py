@@ -1343,7 +1343,17 @@ def set_commit_identity(root: Path, command: str) -> tuple[str, str, str] | None
     return identity
 
 
+SYNC_COMMAND = "work_tickets.py sync"  # its progress budget's key (feedback.PROGRESS)
+
+
 def sync(root: Path) -> str:
+    """Fetch and merge the integration branch (and each fetched mirror) into the checkout,
+    saying past its progress budget that a fetch or merge still runs (feedback.ticking)."""
+    with feedback.ticking(SYNC_COMMAND, "fetching and merging"):
+        return synced(root)
+
+
+def synced(root: Path) -> str:
     set_commit_identity(root, "sync")
     remote = remote_repo(root)
     if remote is not None:
@@ -7967,13 +7977,17 @@ class SuiteRun:
         return summary
 
 
+SUITE_COMMAND = "work_tickets.py suite"  # its progress budget's key (feedback.PROGRESS)
+
+
 def time_suite(checkout: Path, command: list[str], keep_reports: Path | None = None) -> SuiteRun:
     """Run the suite command once in `checkout` and time it; its JUnit reports become its parts.
 
     With `keep_reports`, each XML report the run wrote is copied there at its path under the
     run's report folder, before the folder goes and whatever the run's result (keep_test_reports);
     the run's `kept` names them."""
-    with tempfile.TemporaryDirectory(prefix="se-test-reports-") as reports:
+    with tempfile.TemporaryDirectory(prefix="se-test-reports-") as reports, feedback.ticking(
+            SUITE_COMMAND, f"the suite {' '.join(command[:4])}"):
         started = clock()
         result = process_door.run(
             command, cwd=checkout, shell=False, capture_output=True,
@@ -8040,10 +8054,11 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
     that is not installed fails the step, naming it."""
     started = clock()
     try:
-        result = process_door.run(
-            command, cwd=root / suite.directory, shell=False, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", check=False,
-        )
+        with feedback.ticking(SUITE_COMMAND, f"{suite.name} {' '.join(command[:4])}"):
+            result = process_door.run(
+                command, cwd=root / suite.directory, shell=False, capture_output=True,
+                text=True, encoding="utf-8", errors="replace", check=False,
+            )
     except OSError as error:
         return (clock() - started, 127, f"cannot run {command[0]}: {error}; install it (the "
                 "project's AGENTS.md names its setup)")
@@ -8474,11 +8489,9 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders), and gives the release guard
-    the kinds a work branch's field report states (stated_component_kinds), so `deliver` and
-    `push` run it as `suite` does."""
+    holds a moved folder's ignored output (refuse_leftover_folders)."""
     refuse_leftover_folders(root)
-    stated_component_kinds(root)
+    stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     if budget.setup:
@@ -12583,8 +12596,8 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
     if args.compare and args.keep_test_reports is not None:
         raise QueueError("suite: --keep-test-reports keeps one budget run's reports; --compare "
                          "times several runs, so they cannot be given together")
+    stated_component_kinds(root)
     if args.compare:
-        stated_component_kinds(root)
         print(f"Verdict: {compare_suites(root, args.compare, args.runs)}")
         return 0
     record = args.record_file_seconds.resolve() if args.record_file_seconds else None
