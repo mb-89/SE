@@ -192,7 +192,10 @@ breaks one is refused before it is committed, not first at landing.
 - **The refusal.** A check that exits non-zero refuses the commit, naming the check, its exit
   code and its command, with its output below; one that cannot start refuses it too. Each passing
   one prints `commit check <name>: passed`.
-- **Every project.** A repository that runs se's hooks from se as a module runs its own table
+- **SE's scripts.** `<se>` in an argument stands for the se that runs, so a project's check names
+  se's scripts with no se clone and no pin, such as `readme = ["uv", "run", "--no-project",
+  "python", "<se>/scripts/readme.py", "check"]`; se's `scripts/` leads every check's `PYTHONPATH`.
+- **Every project.** A repository whose checkout runs se's hooks runs its own table
   ([Public safety](../AGENTS.md#public-safety), "Hooks"); unset, the hook runs nothing more.
   `scripts/commit_checks.py` owns the table and the run.
 
@@ -235,9 +238,13 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
      description names its open work issue, labelled `work`, or declares an authorized fix. A
      failure merges nothing and names the finding.
+   - In a project that declares its generated files (`generated.yaml`), it runs se's
+     generated-files check on the merged tree (`generated.py check`), which the project's CI no
+     longer runs; se's own runs inside its hygiene.
    - The suite runs `[tests.checks]` first on the merged tree (in SE the layout, the command
      reference and the hygiene), so a tree two landings broke between them is refused before any
-     push.
+     push. In a project, se's `scripts/` leads the suite's `PYTHONPATH`, so its tests reach se's
+     modules, the spawn guard among them, at the se that runs.
    - Where `gh` is signed in and a run of `check` on the work pull request's head passed exactly
      the merge's tree, the suite does not run again: that run is its verdict, recorded and named
      ([One suite run per tree](tests.md#one-suite-run-per-tree)).

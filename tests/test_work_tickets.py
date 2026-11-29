@@ -1880,7 +1880,9 @@ def test_fleet_check_finds_each_kind_once_with_its_remedy(tmp_path: Path) -> Non
     assert (by_kind["conflict"].issue, by_kind["conflict"].pull) == (4, 21)
     assert "merge origin/main" in by_kind["conflict"].remedy and "never rebase" in by_kind["conflict"].remedy
     assert (by_kind["stray branch"].issue, by_kind["stray branch"].branch) == (5, "feat/landed")
-    assert "git push origin --delete feat/landed" in by_kind["stray branch"].remedy
+    # The cleanup workflow's sweep removes it, never a raw delete, which SE's git door refuses (SE#1768).
+    assert "branch-cleanup workflow's sweep deletes feat/landed" in by_kind["stray branch"].remedy
+    assert "git push origin --delete" not in by_kind["stray branch"].remedy
     assert by_kind["impossible block"].issue == 7 and "#6" in by_kind["impossible block"].what
     assert by_kind["block cycle"].issue == 8 and "#8 -> #9 -> #8" in by_kind["block cycle"].what
     assert (by_kind["waiting on the person"].issue, by_kind["waiting on the person"].holds) == (11, (12, 13))
@@ -3190,3 +3192,35 @@ def test_claimed_files_join_a_workers_undelivered_refusal_and_an_error_lets_the_
     answer = stop_hook(other, monkeypatch, capsys)
     assert "decision" not in answer
     assert answer["systemMessage"].startswith("se Stop hook: cannot check the claimed files")
+
+
+def test_a_projects_suite_runs_with_ses_scripts_first_on_its_path(tmp_path, monkeypatch, fake_processes):
+    # SE#1766, from obs#904: a project's suite reaches SE's modules (the spawn guard among them) at
+    # the SE that runs, with no hand-set PYTHONPATH; SE's own checkout runs as it is.
+    project = tmp_path / "project"
+    project.mkdir()
+    seen = {}
+    fake_processes.on("suite", lambda call: seen.update(env=call.env) or 0)
+    monkeypatch.setenv("PYTHONPATH", "/elsewhere")
+    work_tickets.time_suite(project, ["suite"])
+    first, *rest = seen["env"]["PYTHONPATH"].split(os.pathsep)
+    assert Path(first) == PROJECT / "scripts" and rest == ["/elsewhere"]
+    assert work_tickets.project_environment(PROJECT)["PYTHONPATH"] == "/elsewhere"
+
+
+def test_integrate_runs_ses_generated_check_on_a_project_that_declares_its_generated_files(
+        tmp_path, monkeypatch):
+    # SE#1766, from obs#904: obs's CI no longer runs SE's generated.py check, so integrate does.
+    project = tmp_path / "project"
+    project.mkdir()
+    assert work_tickets.landing_generated_check(project) == "none declared"
+    assert work_tickets.landing_generated_check(PROJECT) == "in hygiene"
+    (project / "generated.yaml").write_text("generators: []\n", encoding="utf-8")
+    monkeypatch.setattr(work_tickets.generated_files, "findings", lambda root: [])
+    assert work_tickets.landing_generated_check(project) == "passed"
+    monkeypatch.setattr(work_tickets.generated_files, "findings",
+                        lambda root: ["out.txt: no marker; mark it"])
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.landing_generated_check(project)
+    assert "generated-files check" in str(refused.value) and "out.txt: no marker" in str(refused.value)
+    assert "nothing was merged" in str(refused.value)

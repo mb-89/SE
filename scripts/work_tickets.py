@@ -1388,6 +1388,20 @@ def is_se_checkout(root: Path) -> bool:
     return (root / "scripts" / PUBLIC_CHECK.name).is_file()
 
 
+def project_environment(root: Path, environ: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment a project's suite, setup, tree checks and suites beside run in: in a
+    project other than SE, SE's `scripts/` leads `PYTHONPATH`, so a project's tests and checks
+    reach SE's modules (the spawn guard among them) at the SE that runs, with no clone and no pin;
+    SE's own checkout runs as it is."""
+    environment = dict(os.environ if environ is None else environ)
+    if is_se_checkout(root):
+        return environment
+    scripts = str(PUBLIC_CHECK.parent)
+    paths = [part for part in environment.get("PYTHONPATH", "").split(os.pathsep) if part]
+    environment["PYTHONPATH"] = os.pathsep.join([scripts, *(part for part in paths if part != scripts)])
+    return environment
+
+
 def check_starting_tree(root: Path, start: str) -> None:
     """The start check of a managed project: SE's public check of the tree `start` names, the
     integration branch sync merges, before SE commits on top of it; a hit stops sync, naming each
@@ -7513,7 +7527,8 @@ def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
             try:
                 result = process_door.run(
                     command, cwd=root / check.directory, shell=False, capture_output=True,
-                    text=True, encoding="utf-8", errors="replace", check=False)
+                    text=True, encoding="utf-8", errors="replace", check=False,
+                    env=project_environment(root))
                 code, output = result.returncode, (result.stdout + result.stderr).strip()
             except OSError as error:
                 code, output = 127, f"cannot run {command[0]}: {error}; install it"
@@ -7703,7 +7718,7 @@ def run_suite_setup(root: Path, setup: list[str]) -> None:
     started = clock()
     result = process_door.run(
         setup, cwd=root, shell=False, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", check=False,
+        encoding="utf-8", errors="replace", check=False, env=project_environment(root),
     )
     seconds = clock() - started
     output = (result.stdout + result.stderr).strip()
@@ -7885,7 +7900,7 @@ def time_suite(checkout: Path, command: list[str], keep_reports: Path | None = N
         result = process_door.run(
             command, cwd=checkout, shell=False, capture_output=True,
             text=True, encoding="utf-8", errors="replace", check=False,
-            env={**os.environ, TEST_REPORTS_VARIABLE: reports},
+            env={**project_environment(checkout), TEST_REPORTS_VARIABLE: reports},
         )
         seconds = clock() - started
         kept = keep_test_reports(Path(reports), keep_reports) if keep_reports is not None else None
@@ -7950,6 +7965,7 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
         result = process_door.run(
             command, cwd=root / suite.directory, shell=False, capture_output=True,
             text=True, encoding="utf-8", errors="replace", check=False,
+            env=project_environment(root),
         )
     except OSError as error:
         return (clock() - started, 127, f"cannot run {command[0]}: {error}; install it (the "
@@ -8848,12 +8864,31 @@ def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: i
         f"{issues.REMEDY}; nothing was merged")
 
 
-def landing_verdict_line(root: Path, landed: str, issue_rule: str, public_check: bool) -> str:
+def landing_generated_check(root: Path) -> str:
+    """SE's generated-files check (scripts/generated.py, the guidance note
+    generated-files-are-marked) on the landing tree of a project that declares its generated files
+    (`generated.yaml`), with the fresh runs, as the project's CI ran it before it dropped SE's
+    steps: the verdict, or a refusal naming each finding. SE's own runs inside its hygiene, a
+    `[tests.checks]` of its suite; a project that declares none is not checked."""
+    if is_se_checkout(root):
+        return "in hygiene"
+    if not (root / "generated.yaml").is_file():
+        return "none declared"
+    found = generated_files.findings(root)
+    if found:
+        raise QueueError("The landing tree fails SE's generated-files check, which integrate runs "
+                         "for the project's CI (generated.py check): " + "; ".join(found)
+                         + "; nothing was merged")
+    return "passed"
+
+
+def landing_verdict_line(root: Path, landed: str, issue_rule: str, public_check: bool,
+                         generated: str = "none declared") -> str:
     """The verdict line of the landing head `landed`: the SE commit that ran the checks, the
     landed tree, each check's verdict and the suite's hash (scripts/ci_trust.py suite_hash)."""
     commit = sibling("public_check").se_commit() or "unknown"
     return (f"{VERDICT_PREFIX}se {commit[:12]} on tree {tree_of(root, landed)}: issue rule "
-            f"{issue_rule}; field report passed; public check "
+            f"{issue_rule}; field report passed; generated files {generated}; public check "
             f"{'passed' if public_check else 'off (project.public_check = false)'}; "
             f"suite {trust.suite_hash(root, landed)[:12]}")
 
@@ -10011,6 +10046,8 @@ def integrate(
     try:
         feedback.phase("the issue rule on the work pull request")
         issue_rule = landing_issue_rule(pull, pull_number, work_number, work_issue, tracker)
+        feedback.phase("the generated-files check on the landing tree")
+        generated = landing_generated_check(root)
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
@@ -10073,7 +10110,7 @@ def integrate(
             "pieces": planned_pieces(report), "left": partial_left(report),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
-            "landing_mode": mode, "took": took, "issue_rule": issue_rule,
+            "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
             **({"landing_once": True} if once else {}),
         }
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
@@ -10090,7 +10127,7 @@ def integrate(
             str(pull.get("url") or pull_url(remote, pull_number)), pull_number,
             issue_url(tracker, work_number) if work_number is not None else None,
             state["release_kind"], metrics.snapshot(),
-            landing_verdict_line(root, landed, issue_rule, public_check_enabled(root)))
+            landing_verdict_line(root, landed, issue_rule, public_check_enabled(root), generated))
         plan = landing_plan(remote, landing, target, base, landed, title, message, description,
                             then, tracker, mode, verdict=verdict, check=required_check(root))
         door = relay_door(root, remote) if handing_off else None
@@ -10397,7 +10434,8 @@ def record_fix(root: Path, branch: str) -> str:
     body = str(opened.get("body") or "")
     if (found := VERDICT_PATTERN.search(body)) is not None:  # the line names the new head's tree
         body = body.replace(found[0], landing_verdict_line(
-            root, new, str(state.get("issue_rule") or "passed"), public_check_enabled(root)), 1)
+            root, new, str(state.get("issue_rule") or "passed"), public_check_enabled(root),
+            str(state.get("generated") or "none declared")), 1)
     plan = landing_plan(str(state["remote"]), landing, target, str(state["base"]), new,
                         str(opened.get("title") or ""), str(squashed.get("commit_message") or ""),
                         body, str(old_plan.get("then") or ""),

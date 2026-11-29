@@ -108,6 +108,8 @@ project's CI ran:
   pull request template and the standing questions at its **Tested against** commit, as a piece of
   work's inputs are frozen at its start: a template changed after it fails no queued delivery,
   and a commit se does not hold reads today's (`work_tickets.py frozen_at`).
+- **The generated files** (`generated.py check`) of a project that declares them in
+  `generated.yaml`.
 - **The suite in budget** (`work_tickets.py suite`), as today, and the project's own check
   commands (`--check-command`).
 
