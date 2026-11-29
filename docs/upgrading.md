@@ -586,16 +586,6 @@ On main, released as 17.0.0 at the next release.
 
 ## SE 24
 
-### The work root is `[work] repositories`
-
-- **Change:** SE's work queue (`se work-queue`) and the Timeline read the repositories being worked
-  on from the host's folders, and where a host opens none, as on CI, from `se.toml`
-  `[work] repositories`; `[timeline] repositories` is gone.
-- **Steps:** rename `[timeline] repositories` to `[work] repositories` in `se.toml`, keeping its
-  list; `[timeline] ages` stays where it is.
-- **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
-  `se work-queue --roots` prints each repository with its source.
-
 ### A project holds no SE pin
 
 - **Change:** SE works on every project at the SE version that runs ([docs/method.md "The
@@ -724,6 +714,18 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** replace each command that runs `<se>/scripts/se.py component add <name>` in the
   project's scripts, notes or prompts with `se component add <name> --se <se>`.
 - **Check:** `git grep -n "se.py component add"` prints nothing.
+
+## SE 25
+
+### The work root is `[work] repositories`
+
+- **Change:** SE's work queue (`se work-queue`) and the Timeline read the repositories being worked
+  on from the host's folders, and where a host opens none, as on CI, from `se.toml`
+  `[work] repositories`; `[timeline] repositories` is gone.
+- **Steps:** rename `[timeline] repositories` to `[work] repositories` in `se.toml`, keeping its
+  list; `[timeline] ages` stays where it is.
+- **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
+  `se work-queue --roots` prints each repository with its source.
 
 ## obs 6
 
