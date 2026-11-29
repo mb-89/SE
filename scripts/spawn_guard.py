@@ -25,6 +25,13 @@ The shell is a door (scripts/shell_door.py): a start that runs a shell, a comman
 (`shell_door.is_shell`), is refused in every test but the shell door's contract (`contract: shell,
 <what it proves>`) and a shell script's one entry-point test (`entry: scripts/<name>.sh`).
 
+A browser is a door too: Playwright starts Chromium (or another browser) from its own driver
+process, so no start of this process shows it. The guard counts each launch through Playwright's
+Python API, sync and async alike (both reach `BrowserType.launch` and
+`launch_persistent_context` of `playwright._impl._browser_type`, wrapped where that module is
+importable or once a test has imported it), as `browser: <name>`, and refuses it in every test
+but the browser door's contract (`contract: browser, <what it proves>`).
+
 The level (`--spawn-guard`, else the `spawn_guard` ini value, else `error`): under `error` a
 refused start fails its test; under `warn`, for a suite whose tests are still being converted, it
 is named in the test's report and the summary, and the test passes. There is no baseline: a
@@ -43,9 +50,11 @@ as the guidance note shows. It needs nothing but pytest.
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import os
 import subprocess
+import sys
 import sysconfig
 import threading
 import traceback
@@ -65,6 +74,12 @@ PROPERTY = "spawns"
 OWNER = "scripts/spawn_guard.py"
 NOTE = "the guidance note tests-spawn-no-processes"
 SHELL_CONTRACT = "contract: shell"
+BROWSER_CONTRACT = "contract: browser"
+BROWSER_MODULE = "playwright._impl._browser_type"  # where both of Playwright's APIs launch a browser
+BROWSER_LAUNCHES = ("launch", "launch_persistent_context")
+BROWSER_REMEDY = (f"a browser is a door and a test never starts one: check the page the code under test "
+                  f"writes, or hand it a fake Playwright; for the browser door's contract, mark the test "
+                  f"@pytest.mark.{MARK}(\"{BROWSER_CONTRACT}, <what it proves>\"); {NOTE} says how")
 SHELL_REMEDY = (f"the shell is a door (scripts/shell_door.py) and a test never starts one: run the code "
                 f"under test with the door's fake (the fake_shell fixture), or, for the shell door's "
                 f"contract, mark the test @pytest.mark.{MARK}(\"{SHELL_CONTRACT}, <what it proves>\"); {NOTE} "
@@ -74,17 +89,20 @@ REMEDY = (f"call the code in-process (a script through its `main(argv)`, git thr
           f"@pytest.mark.{MARK}(\"contract: <door>\" or \"entry: <script>\"); {NOTE} says how")
 
 
-def keeping(start, variable: str):
-    """`Popen.__init__` that hands a child the test's own `variable` where the test built the child's
-    environment from scratch (tests/conftest.py passes the git door's, SE_GIT_DOOR): without it a
-    child ran real git past the suite's guard and read whatever the checkout's origin held. It lives
-    here, so the place a start names stays the test's line, as this file's frames are skipped."""
+def door_environment(start, variable: str, test: str, helper: str):
+    """`Popen.__init__` that fails `test` where it hands a child an environment built without
+    `variable`, the door's variable that names the test's fake (the git door's, SE_GIT_DOOR): such a
+    child reached the real program past the suite's guard. The remedy is `helper`, the suite's one
+    builder of a child's environment. It lives here, so the place a start names stays the test's
+    line, as this file's frames are skipped."""
     def init(self, *arguments, **options):
         env = options.get("env")
         if env is not None and variable not in env and variable in os.environ:
-            options["env"] = {**env, variable: os.environ[variable]}
+            pytest.fail(f"{test} hands a child an environment built by hand, without {variable}, so the child "
+                        f"leaves the test's fake: build it with {helper}", pytrace=False)
         start(self, *arguments, **options)
     return init
+
 
 # The os functions that start a process, beside subprocess.Popen, where this platform has them.
 OS_STARTS = ("system", "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp",
@@ -113,25 +131,30 @@ class Counter:
 
     calls: list[str] = field(default_factory=list)
     shells: list[str] = field(default_factory=list)  # the calls among them that started a shell
+    browsers: list[str] = field(default_factory=list)  # the calls among them that launched a browser
     active: bool = False
     paused: int = 0
 
-    def record(self, command: str, shell: bool = False) -> None:
+    def record(self, command: str, shell: bool = False, browser: bool = False) -> None:
         if self.active and not self.paused:
             self.calls.append(f"{command} ({where()})")
             if shell:
                 self.shells.append(self.calls[-1])
+            if browser:
+                self.browsers.append(self.calls[-1])
 
-    def take(self) -> tuple[list[str], list[str]]:
-        """The calls since the last take, and the shells among them."""
-        calls, shells, self.calls, self.shells = self.calls, self.shells, [], []
-        return calls, shells
+    def take(self) -> tuple[list[str], list[str], list[str]]:
+        """The calls since the last take, and the shells and the browsers among them."""
+        calls, shells, browsers = self.calls, self.shells, self.browsers
+        self.calls, self.shells, self.browsers = [], [], []
+        return calls, shells, browsers
 
 
 # The counters of the sessions running in this process, innermost last: a test that runs pytest
 # in-process (pytester) opens a session of its own, whose tests count their own starts.
 COUNTERS: list[Counter] = []
 _original: dict[str, object] = {}  # the starts `install` replaced, by name
+_browsers: list[tuple[type, str, object]] = []  # the Playwright launches wrapped: class, name, start
 POPEN = "Popen._execute_child"
 _depth = threading.local()
 
@@ -220,6 +243,11 @@ def install() -> None:
     """Count the process starts of this process from now on; installing twice changes nothing."""
     if _original:
         return
+    try:
+        if importlib.util.find_spec("playwright") is not None:
+            install_browsers(importlib.import_module(BROWSER_MODULE))
+    except ImportError:
+        pass
     _original[POPEN] = subprocess.Popen._execute_child
     subprocess.Popen._execute_child = counted(POPEN, lambda arguments: command_text(arguments[1]), popen_shell)
     for name in OS_STARTS:
@@ -243,6 +271,36 @@ def install() -> None:
         setattr(os, name, counted(name, command, shell))
 
 
+def launched(name: str, start):
+    """Playwright's `BrowserType.<name>` `start`, each call recorded on the innermost counter as
+    `browser: <the browser's name>`; it returns what `start` returns (the coroutine of the async
+    implementation both APIs call), so the launch itself goes on as before."""
+
+    def wrapper(self, *arguments, **options):
+        if COUNTERS:
+            COUNTERS[-1].record(f"browser: {getattr(self, 'name', 'unknown')} {name}", browser=True)
+        return start(self, *arguments, **options)
+
+    wrapper.__wrapped__ = start
+    return wrapper
+
+
+def install_browsers(module=None) -> bool:
+    """Count the browser launches of Playwright's BROWSER_MODULE, `module` or the one loaded, once;
+    whether it is wrapped now."""
+    module = module if module is not None else sys.modules.get(BROWSER_MODULE)
+    kind = getattr(module, "BrowserType", None)
+    if kind is None:
+        return False
+    for name in BROWSER_LAUNCHES:
+        start = getattr(kind, name, None)
+        if start is None or getattr(start, "__wrapped__", None) is not None:
+            continue
+        _browsers.append((kind, name, start))
+        setattr(kind, name, launched(name, start))
+    return True
+
+
 def uninstall() -> None:
     """Undo `install`."""
     for name, start in _original.items():
@@ -251,6 +309,9 @@ def uninstall() -> None:
         else:
             setattr(os, name, start)
     _original.clear()
+    for kind, name, start in reversed(_browsers):
+        setattr(kind, name, start)
+    _browsers.clear()
 
 
 def shell_contract(text: str | None) -> bool:
@@ -290,7 +351,13 @@ def reason(item: pytest.Item) -> str | None:
     return str(text).strip()
 
 
-def refusals(text: str | None, calls: list[str], shells: list[str]) -> list[str]:
+def browser_contract(text: str | None) -> bool:
+    """Whether a spawns reason marks the browser door's contract (`contract: browser, ...`)."""
+    return bool(text) and (text == BROWSER_CONTRACT or text.startswith(
+        tuple(BROWSER_CONTRACT + mark for mark in (",", ";", ":", " "))))
+
+
+def refusals(text: str | None, calls: list[str], shells: list[str], browsers: list[str] = ()) -> list[str]:
     """Why a test phase with these starts, under a mark of reason `text` (None: unmarked), is
     refused: each rule it breaks, its calls listed; none where the guard keeps it."""
     found = []
@@ -301,6 +368,9 @@ def refusals(text: str | None, calls: list[str], shells: list[str]) -> list[str]
     if shells and not shell_kept(text):
         found.append((f"started {len(shells)} shell(s)", "only the shell door's contract starts one", shells,
                       SHELL_REMEDY))
+    if browsers and not browser_contract(text):
+        found.append((f"launched {len(browsers)} browser(s)", "only the browser door's contract launches one",
+                      browsers, BROWSER_REMEDY))
     return [f"{what}, and {why}:\n" + "\n".join(f"  {call}" for call in listed) + f"\nRemedy: {remedy}."
             for what, why, listed, remedy in found]
 
@@ -355,6 +425,8 @@ class SpawnGuard:
 
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_setup(self, item):
+        if not _browsers:
+            install_browsers()  # Playwright imported after the guard installed
         self.counter.take()
         self.counter.active = True
         yield
@@ -363,7 +435,7 @@ class SpawnGuard:
     def pytest_runtest_makereport(self, item: pytest.Item, call):
         outcome = yield
         report = outcome.get_result()
-        calls, shells = self.counter.take()
+        calls, shells, browsers = self.counter.take()
         if call.when == "teardown":
             self.counter.active = False
         item.stash[STARTS] = item.stash.get(STARTS, 0) + len(calls)
@@ -372,7 +444,7 @@ class SpawnGuard:
         if text == "" and call.when == "call":
             self.fail(report, f"{item.nodeid} carries @pytest.mark.{MARK} without a reason; give one "
                               f"(`{CONTRACT}<door>` or `{ENTRY}<script>`)")
-        for message in refusals(text, calls, shells):
+        for message in refusals(text, calls, shells, browsers):
             item.stash[REFUSED] = True
             message = f"{item.nodeid} {message.replace(', and', f' in its {call.when}, and', 1)}"
             if self.level == ERROR:

@@ -51,8 +51,8 @@ def test_the_cover_names_retro_report_once_as_its_document_type(tmp_path):
     assert f'document type: "{RETRO.document_type}"' in front and "subtitle" not in front
 
 
-@pytest.mark.spawns("tool: the retro's deck builds with the real obs, obs-document in obs's own Python "
-                    "environment, which runs only as a process")
+@pytest.mark.spawns("contract: obs, obs-document builds the retro's deck, its template filled by the se "
+                    "binary, with a cover of the title and one Retro report")
 def test_the_built_cover_is_exactly_the_title_and_retro_report_once(tmp_path, obs):
     """Retro #20's cover, checked in a browser: the title and one "Retro report", nothing else."""
     destination = tmp_path / "retro-30.html"

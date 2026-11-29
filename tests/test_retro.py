@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_review_filing
 import retro
 import issue_kinds
@@ -54,7 +55,7 @@ def build_checkout(tmp_path: Path) -> None:
         (work / "file.txt").write_text(f"{index}\n", encoding="utf-8")
         git(work, "add", "-A")
         git(work, "commit", "-q", "-m", subject,
-            env={**os.environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date})
+            env=child_environment.environment({"GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date}))
     git(work, "push", "-q", "origin", "main")
     fake_git.clone(origin, root, "-b", "main")
 
