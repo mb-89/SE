@@ -56,7 +56,7 @@ both.
 | `templates/review-done.md` | A cold review's end: the reviewed pull request, the verdict and the review comment's link. |
 | `templates/routed.md` | The routing block SE appends to an outside issue: where it came from and what it lacks. |
 | `templates/rules-page.md` | The page `docs/rules.md`. |
-| `templates/run-closed.md` | A retro's or an overhaul's hand-back: the run's kind and issue number and its report's link. |
+| `templates/run-closed.md` | A retro's or an overhaul's hand-back, a report: the run's kind and issue number, its report's link on the issue, and what it waits for. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
 | `templates/started-comment.md` | A work issue's Started comment: the branch its worker works on. |

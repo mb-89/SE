@@ -283,8 +283,8 @@ def test_the_release_trailer_is_the_line_written_by_hand_its_pattern_reads_and_r
 @pytest.mark.parametrize("name, stated, placeholders", [
     ("review-done", "review of PR #<n>: <verdict>, <comment URL>",
      {"pr": "<n>", "verdict": "<verdict>", "url": "<comment URL>"}),
-    ("run-closed", "<retro|overhaul> #<n> closed: <report link>",
-     {"kind": "<retro|overhaul>", "number": "<n>", "link": "<report link>"}),
+    ("run-closed", "<retro|overhaul> #<n> closed: report and outcomes on its issue, <report link>; <waiting>",
+     {"kind": "<retro|overhaul>", "number": "<n>", "link": "<report link>", "waiting": "<waiting>"}),
 ])
 def test_an_agent_s_end_message_is_the_line_its_agent_text_stated_and_its_example_renders_it(
         catalog, name, stated, placeholders):
