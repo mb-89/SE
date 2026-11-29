@@ -278,13 +278,13 @@ def test_the_marker_names_the_repository_the_template_its_version_and_its_digest
         (ROOT / "templates" / "requirement.md").read_text(encoding="utf-8").encode("utf-8") + b"\0"
     ).hexdigest()
     nested = hashlib.sha256(f"sha256:{digest}\0sha256:{requirement}\0".encode("utf-8")).hexdigest()
-    assert work.marker_line == f"<!-- se:template se/work 1.3.0 sha256:{nested} -->"
+    assert work.marker_line == f"<!-- se:template se/work 1.4.0 sha256:{nested} -->"
     assert templates.render(work, work_fields(catalog)).splitlines()[1] == work.marker_line
     assert templates.TEMPLATE_MARKER_PATTERN.findall(work.marker_line) == ["work"]
     assert templates.TEMPLATE_MARKER_PATTERN.findall("<!-- se:template work -->\n<!-- se:form work -->") == []
     shutil.copytree(ROOT / "templates", tmp_path / "templates")
     own = templates.load(tmp_path, tree=True)["work"]
-    assert own.marker_line == f"<!-- se:template project/work 1.3.0 sha256:{nested} -->"
+    assert own.marker_line == f"<!-- se:template project/work 1.4.0 sha256:{nested} -->"
 
 
 @pytest.mark.distinct("asserts the approach field's rules")
@@ -385,7 +385,7 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
 
 def test_a_note_s_skeleton_gives_each_field_its_heading_and_its_instruction(catalog):
     work = catalog["work"]
-    assert (work.version, work.kind, work.tags) == ("1.3.0", "document", ("issue", "work"))
+    assert (work.version, work.kind, work.tags) == ("1.4.0", "document", ("issue", "work"))
     assert catalog["routed"].kind == "block" and catalog["merge-message"].kind == "interface"
     goal = work.field("goal")
     assert goal.heading == "Goal" and goal.says.startswith("What is true once this is done")

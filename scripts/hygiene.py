@@ -96,7 +96,8 @@ each named with its check.
   what it becomes. It warns at SCRIPTS_STANDING_LEVEL "warn" while the ports land, and the landing
   that moves the last sets "error".
 
-A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
+A check at the level "warn" (LEVELS) prints its findings as warnings and passes; one that finds
+nothing is refused, naming the step to "error" (`warn_left_behind`, rule book tst-007).
 
 An allow list's entry that no longer names such a file is refused, so the lists stay true.
 """
@@ -135,8 +136,6 @@ MAX_BYTES = 200_000
 # The most lines a tracked text file holds without a stated reason, and se.toml's table of the
 # reasons, by path or glob (the check long-files).
 LONG_LINES = 1_000
-# The line `go run` adds where the program it built exits non-zero (go_door.py builds a verb so).
-GO_RUN_EXIT = re.compile(r"exit status \d+")
 LONG_TABLE = "long_files"
 
 # The most lines of body a skill, an agent or a guidance note holds (the check skill-lines):
@@ -601,21 +600,14 @@ def code_findings(root: Path) -> list[str]:
         raise HygieneError(f"code: {error}") from error
     if done.returncode not in (0, 1):
         raise HygieneError(f"code: {(done.stderr or done.stdout).strip()}")
-    # `go run`, where the door built the verb, adds its own `exit status <n>` line.
-    said = [line for line in (done.stdout + done.stderr).splitlines()
-            if line and not line.startswith("se overhaul check: passed") and not GO_RUN_EXIT.fullmatch(line)]
-    groups: list[list[str]] = []
-    for line in said:
-        if line.startswith("  ") and groups:
-            groups[-1].append(line)
-        else:
-            groups.append([line])
-    refused = []
-    for group in groups:
-        if group[0].startswith("error: "):
-            refused += group
-        else:
-            print(*(f"hygiene: code: {line}" for line in group), sep="\n")
+    refused, level = [], ""
+    for line in (done.stdout + done.stderr).splitlines():
+        if not line.startswith("  "):  # a class's line, or the pass line, or go run's own exit line
+            level = line.split(":", 1)[0]
+        if level == "error":
+            refused.append(line)
+        elif level == "warn":
+            print(f"hygiene: code: {line}")
     return refused
 
 
@@ -665,9 +657,10 @@ def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
 
 def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]:
     """What the check spot refuses in `root`: each second computation of a fact at "error", and
-    each fact whose owner function is gone; the findings of a fact at "warn" are printed."""
+    each fact whose owner function is gone; the findings of a fact at "warn" are printed, and a
+    fact at "warn" with none left is refused, naming the step to "error" (rule book tst-007)."""
     facts = KNOWN_FACTS if facts is None else facts
-    refused, owners = [], set()
+    refused, owners, warned = [], set(), set()
     by_call = {call: name for name, fact in facts.items() for call in fact.computes}
     for folder in SPOT_SCANNED:
         for path in sorted((root / folder).rglob("*.py")):
@@ -686,9 +679,13 @@ def spot_findings(root: Path, facts: dict[str, Fact] | None = None) -> list[str]
                            f"({call}); call its owner {fact.owner} instead (rule book gen-002)")
                 if fact.level == "warn":
                     print(f"hygiene: spot: warning: {finding}")
+                    warned.add(fact_name)
                 else:
                     refused.append(finding)
     for fact_name, fact in facts.items():
+        if fact.level == "warn" and fact_name not in warned:
+            refused.append(f"{fact_name}: no second computation left at level warn: set its level "
+                           "to \"error\" in KNOWN_FACTS (scripts/hygiene.py; rule book tst-007)")
         if fact.owner not in owners:
             refused.append(f"{fact_name}: its owner {fact.owner} is gone; name the function that "
                            "computes it now in KNOWN_FACTS (scripts/hygiene.py)")
@@ -941,17 +938,14 @@ def checks(root: Path) -> dict[str, list[str]]:
     return {name: check(root) for name, check in CHECKS.items()}
 
 
-def print_long_files(root: Path) -> int:
-    """Print the files over LONG_LINES of `root` with their reasons as JSON (`--long-files`)."""
-    try:
-        reasons = long_reasons(root)
-        files = [{"at": path, "lines": count, "reason": long_reason(path, reasons)}
-                 for path, count in sorted(long_files(root).items())]
-    except HygieneError as error:
-        print(f"hygiene: could not run: {error}", file=sys.stderr)
-        return 2
-    print(json.dumps({"bound": LONG_LINES, "files": files}, indent=2))
-    return 0
+def warn_left_behind(found: dict[str, list[str]], levels: dict[str, str] | None = None) -> dict[str, str]:
+    """Each check at the level "warn" that found nothing, with its refusal: a warning level is the
+    rule's day-one path while the cases are fixed, never a resting place (rule book tst-007), so
+    once none is left the step to "error" is due and named."""
+    levels = LEVELS if levels is None else levels
+    return {name: f"no finding left at level warn: set its level to \"error\" in LEVELS "
+                  "(scripts/hygiene.py; rule book tst-007)"
+            for name, level in levels.items() if level == "warn" and not found.get(name)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -964,9 +958,13 @@ def main(argv: list[str] | None = None) -> int:
                              "se.toml [long_files] states, and the bound, then exit: what se overhaul facts reads")
     args = parser.parse_args(argv)
     root = args.repo.resolve()
-    if args.long_files:
-        return print_long_files(root)
     try:
+        if args.long_files:  # what se overhaul facts reads: each long file with its stated reason
+            reasons = long_reasons(root)
+            print(json.dumps({"bound": LONG_LINES, "files": [
+                {"at": path, "lines": count, "reason": long_reason(path, reasons)}
+                for path, count in sorted(long_files(root).items())]}, indent=2))
+            return 0
         found = checks(root)
     except HygieneError as error:
         print(f"hygiene: could not run: {error}")
@@ -978,7 +976,12 @@ def main(argv: list[str] | None = None) -> int:
     for name, findings in found.items():
         for finding in findings:
             print(f"hygiene: {name}: {'warning: ' if LEVELS.get(name) == 'warn' else ''}{finding}")
-    failed = [name for name, findings in found.items() if findings and LEVELS.get(name, "error") == "error"]
+    # The levels are SE's own migrations, so only SE's own checkout can have left one behind.
+    behind = warn_left_behind(found) if root == ROOT.resolve() else {}
+    for name, refusal in behind.items():
+        print(f"hygiene: {name}: {refusal}")
+    failed = [name for name, findings in found.items()
+              if (findings and LEVELS.get(name, "error") == "error") or name in behind]
     if failed:
         refused = sum(len(found[name]) for name in failed)
         print(f"hygiene: refused by {', '.join(failed)} ({refused} finding(s)) in {root}")

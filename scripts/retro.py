@@ -24,7 +24,8 @@ template's. Step 1, collect, holds
   names;
 - the field reports' answers to the standing questions (their Retro section, the block
   work_tickets.py `standing_questions` nests; `retro_entries`) by question, and their "Not
-  delivered" items, the planning misses;
+  delivered" items, the planning misses, with those that are expectations found mid-work
+  (EXPECTATION_MISS) counted;
 - the rule checks (RULE_CHECKS), each broken one with what broke it, and each item a read of
   its stopped early as unknown, never broken (`Unread`); the `check` rule judges a landing by its
   last `check` run completed before it merged (`gating_run`), not by a later one, from every page
@@ -2343,6 +2344,7 @@ def collect_lines(found: Collected) -> list[str]:
     lines += ["", "### Planning misses", "", "What the field reports did not deliver:", ""]
     entries = [(item.number, text) for item in found.issues for text in item.not_delivered]
     lines += [f"- #{number}: {text}" for number, text in entries] or ["None."]
+    lines += expectation_miss_lines(entries)
     others = [item for item in found.issues if not item.landed]
     if others:
         lines += ["", "Closed without landing: " + ", ".join(
@@ -2352,6 +2354,23 @@ def collect_lines(found: Collected) -> list[str]:
     if extra:
         lines += sibling("review").demoted("\n".join(extra), 1).split("\n")
     return lines
+
+
+# A "Not delivered" item of a need found mid-work from another module (the work model's
+# "Expectations between modules"): it opens with this word, and each is a planning miss.
+EXPECTATION_MISS = "Expectation:"
+
+
+def expectation_miss_lines(entries: list[tuple[int, str]]) -> list[str]:
+    """The planning misses among `entries` that are expectations found mid-work, counted: each is
+    a design that named no interface the work needed (work model "Expectations between
+    modules"); none where there is none."""
+    misses = [(number, text) for number, text in entries if text.startswith(EXPECTATION_MISS)]
+    if not misses:
+        return []
+    return ["", f"Expectations found mid-work, each a planning miss: {len(misses)} ("
+            + ", ".join(f"#{number}" for number, _ in misses) + "); its design named no "
+            "interface the work needed (work model \"Expectations between modules\")."]
 
 
 def transcript_lines(transcripts: dict) -> list[str]:
@@ -3636,10 +3655,8 @@ def make_parser() -> argparse.ArgumentParser:
     overhaul_new.set_defaults(run=sibling("overhaul_run").run_new)
     overhaul_read = commands.add_parser(
         "overhaul-read", help="write an overhaul's draft",
-        description="Write the overhaul's draft: every rule with what checks it, the retros since the "
-                    "last overhaul, the previous overhaul's findings with their issues' state, and the "
-                    "pruning facts (se overhaul facts), ending in a "
-                    "<!-- se:overhaul-yaml --> block for the judgment.")
+        description="Write the overhaul's draft, ending in its block for the judgment "
+                    "(scripts/overhaul_run.py).")
     overhaul_read.add_argument("overhaul", type=int, help="the overhaul issue's number")
     overhaul_read.add_argument("--out", type=Path, metavar="FILE",
                                help="write the draft to FILE (default: print it)")
@@ -3652,11 +3669,8 @@ def make_parser() -> argparse.ArgumentParser:
     overhaul_read.set_defaults(run=sibling("overhaul_run").run_read)
     overhaul_deck = commands.add_parser(
         "overhaul-deck", help="build the overhaul's one report, a deck, from its judged draft",
-        description="Check the judged draft as overhaul-file does, then build the overhaul's one "
-                    "report: a deck from the retro-deck template (templates/retro-deck.md) with a "
-                    "title page, every step of its report as a chapter and one decision chapter "
-                    "per finding, last, each asking the person for a bless. It writes the one HTML "
-                    "file DESTINATION and nothing beside it, and never waits for the answers.")
+        description="Check the judged draft as overhaul-file does, then build the overhaul's deck, "
+                    "the retro's template, into the one HTML file DESTINATION.")
     overhaul_deck.add_argument("overhaul", type=int, help="the overhaul issue's number")
     overhaul_deck.add_argument("--draft", type=Path, required=True, metavar="FILE",
                                help="the draft overhaul-read wrote, its block judged")
@@ -3664,14 +3678,9 @@ def make_parser() -> argparse.ArgumentParser:
     overhaul_deck.set_defaults(run=sibling("overhaul_run").run_deck)
     overhaul_file = commands.add_parser(
         "overhaul-file", help="check a judged overhaul draft and post its report on the overhaul issue",
-        description="Check the judgment in the draft's block, refusing an incomplete one and "
-                    "writing nothing; post the report (the verdicts, what was looked at, each "
-                    f"finding with its kind, {WORK} or {DECISION}, a rule change always a "
-                    f"{DECISION}, then the facts and the block) on the overhaul issue, then its "
-                    "blessed state: the report is its blessing, the filing gate open. It files no "
-                    "issue: SE files each finding with work_tickets.py file --finding "
-                    "<overhaul>:<k> or records it with retro.py outcome; the last outcome closes "
-                    "the overhaul, and a report with no finding closes it at once.")
+        description="Check the judged draft, refusing an incomplete one and writing nothing; post "
+                    "its report on the overhaul issue, its blessing, filing no issue "
+                    "(scripts/overhaul_run.py).")
     overhaul_file.add_argument("overhaul", type=int, help="the overhaul issue's number")
     overhaul_file.add_argument("--draft", type=Path, required=True, metavar="FILE",
                                help="the draft overhaul-read wrote, its block judged")
