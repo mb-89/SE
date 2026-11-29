@@ -183,6 +183,7 @@ type Env struct {
 	Root   string
 	SE     string
 	Door   Door
+	Gate   Gate
 	Now    func() time.Time
 	Stdout io.Writer
 	Stderr io.Writer

@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -33,12 +35,56 @@ type recordedCall struct {
 }
 
 type recordedGit struct {
+	Dir    string   `json:"dir"`
 	Args   []string `json:"args"`
 	Code   int      `json:"code"`
 	Stdout string   `json:"stdout"`
 }
 
+type recordedGate struct {
+	Step    string          `json:"step"`
+	Request json.RawMessage `json:"request"`
+	Answer  json.RawMessage `json:"answer"`
+	Error   *string         `json:"error"`
+	Printed string          `json:"printed"`
+	Stderr  string          `json:"stderr"`
+}
+
+// replayGate answers each step of the filing gate from the recording, in order, and fails the test
+// at a request that differs.
+type replayGate struct {
+	t              *testing.T
+	step           int
+	events         []recordedGate
+	next           int
+	norm, fill     func(string) string
+	stdout, stderr io.Writer
+}
+
+func (r *replayGate) Ask(_ context.Context, step string, request *Obj) (*Obj, error) {
+	if r.next >= len(r.events) {
+		r.t.Fatalf("step %d: an unrecorded gate step %s %s", r.step, step, Dumps(request, false))
+	}
+	want := r.events[r.next]
+	r.next++
+	got := r.norm(Dumps(request, false))
+	if step != want.Step || !sameJSON(r.t, got, string(want.Request)) {
+		r.t.Fatalf("step %d: gate step %d is %s %s, the recording's %s %s", r.step, r.next, step, got, want.Step, want.Request)
+	}
+	fmt.Fprint(r.stdout, r.fill(want.Printed))
+	fmt.Fprint(r.stderr, r.fill(want.Stderr))
+	if want.Error != nil {
+		return nil, &Refusal{r.fill(*want.Error)}
+	}
+	v, err := Loads(r.fill(string(want.Answer)))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return v.(*Obj), nil
+}
+
 type recordedStep struct {
+	Gate   []recordedGate    `json:"gate"`
 	Argv   []string          `json:"argv"`
 	Usable bool              `json:"usable"`
 	Inputs map[string]string `json:"inputs"`
@@ -54,13 +100,15 @@ type recordedStep struct {
 type replayGit struct {
 	t    *testing.T
 	base string
+	se   string
 	runs []recordedGit
 }
 
 func (r *replayGit) Run(_ context.Context, c git.Command) (string, error) {
 	got := strings.Join(c.Args, "\x00")
+	dir := strings.ReplaceAll(strings.ReplaceAll(c.Dir, r.base, "<base>"), r.se, "<se>")
 	for _, run := range r.runs {
-		if strings.Join(run.Args, "\x00") == strings.ReplaceAll(got, r.base, "<base>") {
+		if strings.Join(run.Args, "\x00") == strings.ReplaceAll(got, r.base, "<base>") && (run.Dir == "" || run.Dir == dir) {
 			out := strings.ReplaceAll(run.Stdout, "<base>", r.base)
 			if run.Code != 0 {
 				return out, &git.Error{Command: c, Code: run.Code, Err: errors.New("exit status")}
@@ -232,7 +280,7 @@ func replay(t *testing.T, scenario, se string) {
 				t.Fatal(err)
 			}
 		}
-		restore := git.Use(&replayGit{t, base, step.Git})
+		restore := git.Use(&replayGit{t, base, se, step.Git})
 		gh := &replayGh{t: t, step: n, usable: step.Usable, calls: step.Calls}
 		door := &Gh{Root: root, Run: gh.run, look: func(string) (string, error) {
 			if !step.Usable {
@@ -250,15 +298,16 @@ func replay(t *testing.T, scenario, se string) {
 			command, words = "backlog "+words[1], words[1:]
 		}
 		now := func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }
-		code := Run(context.Background(), Env{SE: se, Door: door, Now: now, Stdout: &stdout, Stderr: &stderr}, command, words[1:])
-		restore()
 		norm := func(text string) string {
 			return strings.ReplaceAll(strings.ReplaceAll(text, base, "<base>"), se, "<se>")
 		}
+		gate := &replayGate{t: t, step: n, events: step.Gate, norm: norm, fill: fill, stdout: &stdout, stderr: &stderr}
+		code := Run(context.Background(), Env{SE: se, Door: door, Gate: gate, Now: now, Stdout: &stdout, Stderr: &stderr}, command, words[1:])
+		restore()
 		got := map[string]any{"code": code, "stdout": norm(stdout.String()), "stderr": norm(withoutReading(stderr.String())),
-			"files": worktreeFiles(t, root, base, se), "calls": gh.next}
+			"files": worktreeFiles(t, root, base, se), "calls": gh.next, "gate": gate.next}
 		want := map[string]any{"code": step.Code, "stdout": step.Stdout, "stderr": step.Stderr,
-			"files": step.Files, "calls": len(step.Calls)}
+			"files": step.Files, "calls": len(step.Calls), "gate": len(step.Gate)}
 		if want["files"] == nil {
 			want["files"] = map[string]string{}
 		}

@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import fnmatch
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -6598,14 +6600,33 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
     repo = resolve_repo(root, repo)
     handing_off = hand_off()
     issue = issue_read(root, repo, number, issue_file, "stamp", handing_off)
-    templates = sibling("templates")
     title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
+    stamping = stamp_template(root, repo, number, title, body, sorted(issue_labels(issue)), template)
+    if "named" in stamping:
+        return f"#{number} names its template already, nothing stamped: {stamping['named']}"
+    stamped, marker = stamping["stamped"], stamping["marker"]
+    step = Step("stamp", "issue_write", {**owner_repo(repo), "method": "update",
+                                         "issue_number": number, "body": stamped},
+                note="the body as it stands with the template's marker line added; nothing else changes")
+    if handing_off:
+        print(Plan(f"stamp #{number}", (step,), f"#{number} is stamped: {marker}").text())
+        return f"Run the GitHub plan above to stamp #{number}"
+    run_gh_with_body(root, ["issue", "edit", str(number), *repo_arguments(repo)], stamped)
+    return f"Stamped #{number} {web_url(issue) or issue_url(repo, number)}: {marker}"
+
+
+def stamp_template(root: Path, repo: str, number: int, title: str, body: str, labels: list[str],
+                   template: str | None) -> dict[str, str]:
+    """The template part of `stamp` (the filing gate's step `stamp`, which the Go commands ask): the
+    marker the body names already (`named`), else the body stamped with the marker of the template it
+    derives from and that marker, refused where the stamped body does not pass that template's check."""
+    templates = sibling("templates")
     named = templates.TEMPLATE_MARKER_PATTERN.search(body)
     if named:
-        return f"#{number} names its template already, nothing stamped: {named.group(0).strip()}"
+        return {"named": named.group(0).strip()}
     if template is None:
         chosen = templates.select(templates.load(SE_ROOT), "issue.edit", body, title,
-                                  labels=sorted(issue_labels(issue))).template
+                                  labels=labels).template
         if chosen is None:
             raise QueueError(f"stamp: no template takes #{number}: name the one it derives from "
                              "with --template")
@@ -6623,15 +6644,7 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
     if any(finding.severity == templates.REFUSE for finding in found):
         raise QueueError(templates.report(f"stamp #{number}", chosen, found, refused=True)
                          + f"\nNothing was stamped: fix the issue's body until it passes, then stamp it")
-    marker = chosen.marker_line
-    step = Step("stamp", "issue_write", {**owner_repo(repo), "method": "update",
-                                         "issue_number": number, "body": stamped},
-                note="the body as it stands with the template's marker line added; nothing else changes")
-    if handing_off:
-        print(Plan(f"stamp #{number}", (step,), f"#{number} is stamped: {marker}").text())
-        return f"Run the GitHub plan above to stamp #{number}"
-    run_gh_with_body(root, ["issue", "edit", str(number), *repo_arguments(repo)], stamped)
-    return f"Stamped #{number} {web_url(issue) or issue_url(repo, number)}: {marker}"
+    return {"stamped": stamped, "marker": chosen.marker_line}
 
 
 # The routing `routed_body` writes: HANDLED_MARKER on a line of its own, then the routed template's
@@ -6640,6 +6653,20 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
 ROUTED_PATTERN = re.compile(
     rf"^{re.escape(HANDLED_MARKER)}[ \t]*\r?\n(?:[ \t]*<!-- se:template [^\n]*-->[ \t]*\r?\n)?"
     rf"## {ROUTING_SECTION}[ \t]*$", re.MULTILINE)
+
+
+def unhold_template(root: Path, repo: str, template: str, title: str, body: str) -> None:
+    """The template part of `unhold` (the filing gate's step `unhold`, which the Go commands ask):
+    the held issue checked against `template` with the checks a filing runs, refused where one
+    refuses; a finding that only warns is printed on stderr."""
+    templates = sibling("templates")
+    chosen = template_of(template)
+    _, found = template_findings(root, repo, chosen, title, body)
+    if any(finding.severity == templates.REFUSE for finding in found):
+        raise QueueError(templates.report("unhold", chosen, found, refused=True))
+    if found:
+        print(templates.report("unhold", chosen, found, refused=False).replace(
+            "([templates] enforce = warn); filed anyway", "(none refuses); unheld"), file=sys.stderr)
 
 
 def held_template(number: int, issue: dict[str, object]) -> str:
@@ -6673,14 +6700,7 @@ def unhold(root: Path, number: int, repo: str | None, issue_file: Path | None) -
     title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
     checked_name("unhold", title)
     refuse_dangling(repo, "unhold", body)
-    templates = sibling("templates")
-    chosen = template_of(template)
-    _, found = template_findings(root, repo, chosen, title, body)
-    if any(finding.severity == templates.REFUSE for finding in found):
-        raise QueueError(templates.report("unhold", chosen, found, refused=True))
-    if found:
-        print(templates.report("unhold", chosen, found, refused=False).replace(
-            "([templates] enforce = warn); filed anyway", "(none refuses); unheld"), file=sys.stderr)
+    unhold_template(root, repo, template, title, body)
     work = "work" in labels
     done = f"{OFF_TEMPLATE_LABEL} removed" + (", ready added" if work else "")
     plan = Plan(f"unhold #{number}", (
@@ -13735,6 +13755,72 @@ def run_message_read(root: None, args: argparse.Namespace) -> int:
         print(f"message read: no {args.template} message in the text", file=sys.stderr)
         return 1
     print(json.dumps(found, indent=2, ensure_ascii=False))
+    return 0
+
+
+FILING_GATE_STEPS = ("body", "check", "due", "outcome", "stamp", "unhold", "routed")
+
+
+def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, object]:
+    """One step of a filing the Go issues commands (components/delegation) ask, where the Go port of
+    its owner is still missing: the template gate (`template_body`, `template_check`, the template
+    parts of `stamp` and `unhold`, `routed_fields`), which the Go template engine's cut-over takes,
+    and the filing check and a finding's outcome (`filing_check`, retro.py `record_outcome`), which
+    the port of retro.py takes. Its answer, with what the step printed on stdout (`printed`)."""
+    def text(key: str) -> str | None:
+        value = request.get(key)
+        return None if value is None else str(value)
+
+    def path(key: str) -> Path | None:
+        return None if request.get(key) is None else Path(str(request[key]))
+
+    repo = str(request.get("repo") or "")
+    finding = None if request.get("finding") is None else finding_ref(str(request["finding"]))
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        if step == "body":
+            given = text("text")
+            body, as_given = template_body(root, str(request["template"]), str(request["command"]),
+                                           None if given is None else Path("-"), path("fields"),
+                                           lambda _: str(given))
+            answer: dict[str, object] = {"body": body, "given": as_given}
+        elif step == "check":
+            existing = request.get("existing")
+            answer = {"held": template_check(
+                root, repo, str(request["command"]), str(request["title"]), str(request["body"]),
+                str(request["template"]), None if existing is None else int(str(existing)),
+                bool(request.get("hold")), text("given"))}
+        elif step == "due":
+            answer = {"kind": filing_check(root, repo, str(request["command"]), finding=finding,
+                                           body=text("body"))}
+        elif step == "outcome":
+            sibling("retro").record_outcome(root, repo, finding, "issue", str(request["issue"]),
+                                            filing_door(root, repo))
+            answer = {}
+        elif step == "stamp":
+            answer = dict(stamp_template(root, repo, int(str(request["number"])), str(request["title"]),
+                                         str(request["body"]), [str(label) for label in request["labels"]],
+                                         text("template")))
+        elif step == "unhold":
+            unhold_template(root, repo, str(request["template"]), str(request["title"]),
+                            str(request["body"]))
+            answer = {}
+        else:
+            answer = {"body": routed_fields(str(request["text"]), str(request["title"]),
+                                            Path(str(request["fields"])), str(request["kind"]))}
+    return {**answer, "printed": printed.getvalue()}
+
+
+@command("filing-gate", "for the Go issues commands: one step of a filing whose owner's Go port is "
+                        "still missing, the template gate or the filing check, its request's JSON on "
+                        "stdin and its answer's JSON on stdout (components/delegation gate.go)",
+         WORKTREE, arg("step", choices=FILING_GATE_STEPS))
+def run_filing_gate(root: Path, args: argparse.Namespace) -> int:
+    try:
+        request = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError as error:
+        raise QueueError(f"filing-gate {args.step}: the request is no JSON: {error}") from error
+    print(json.dumps(filing_gate(root, args.step, request), ensure_ascii=False))
     return 0
 
 
