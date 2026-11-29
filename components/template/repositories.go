@@ -223,6 +223,8 @@ var (
 	shaPattern    = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 	versionText   = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	rangeText     = regexp.MustCompile(`^([\^~=]?)(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?$`)
+	// boundsText is se_modules.py `BOUNDS_RE`: a range as pyproject.toml declares one, `>=1.2,<2`.
+	boundsText    = regexp.MustCompile(`^>=(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?\s*,\s*<(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?$`)
 	goRequire     = regexp.MustCompile(`^(?:require` + pyS + `+)?(` + pyNotS + `+)` + pyS + `+v(` + pyNotS + `+?)(\+incompatible)?(?:` + pyS + `*//.*)?$`)
 	tableHeader   = regexp.MustCompile(`(?m)^[ \t]*\[[ \t]*components[ \t]*\.[ \t]*("?)([^\]"\s]+)("?)[ \t]*\]`)
 	componentKeys = []string{"ref", "version", "path", "go", "optional"}
@@ -306,9 +308,20 @@ func less(a, b version) bool {
 
 // versionBounds is se_modules.py `version_bounds`: the versions [low, high) a range admits.
 func versionBounds(name, text string) (version, version, error) {
+	if b := boundsText.FindStringSubmatch(text); b != nil {
+		var parts [6]int
+		for i := range parts {
+			parts[i], _ = strconv.Atoi(b[i+1])
+		}
+		low, high := version{parts[0], parts[1], parts[2]}, version{parts[3], parts[4], parts[5]}
+		if !less(low, high) {
+			return low, high, moduleFail("module %s: version %s admits no release; its upper bound must exceed its lower", name, repr(text))
+		}
+		return low, high, nil
+	}
 	m := rangeText.FindStringSubmatch(text)
 	if m == nil {
-		return version{}, version{}, moduleFail("module %s: version must be a semver range such as ^1.4, ~1.4.2 or 1.4.2, got %s", name, repr(text))
+		return version{}, version{}, moduleFail("module %s: version must be a semver range such as ^1.4, ~1.4.2, 1.4.2 or >=1.2,<2, got %s", name, repr(text))
 	}
 	operator := m[1]
 	major, _ := strconv.Atoi(m[2])
