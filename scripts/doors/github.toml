@@ -13,3 +13,83 @@ commands = ["gh"]
 imports = []
 calls = ["gh_executable"]
 literals = ["api.github.com"]
+
+# The raw GitHub writes an agent's shell or tool call is refused before it runs: gh's commands, the
+# REST endpoints `gh api` writes, GraphQL's mutations and the GitHub tools SE has a command for
+# (scripts/version_control.py owns the keys and the command layer).
+[[refused]]
+shell = ["gh", "pr", "create"]
+use = "`work_tickets.py deliver`, which runs every gate first and writes the field report as the description"
+
+[[refused]]
+shell = ["gh", "pr", "merge"]
+use = "`work_tickets.py integrate`, the one landing step, under the project identity"
+
+[[refused]]
+shell = ["gh", "pr", "update-branch"]
+use = "`work_tickets.py sync`, which merges the newest integration branch under the project identity, then `work_tickets.py deliver`"
+
+[[refused]]
+shell = ["gh", "issue", "create"]
+use = "`work_tickets.py file` (`backlog`, `escalate` and `retro.py file` for theirs), which checks the template, the labels and the open retro"
+
+[[refused]]
+shell = ["gh", "release", "create"]
+use = "`work_tickets.py release`"
+
+[[refused]]
+shell = ["gh", "repo", "sync"]
+use = "`work_tickets.py sync`, and `work_tickets.py integrate`, which pushes main to each mirror"
+
+[[refused]]
+api = "git/refs(/.*)?"
+methods = ["POST", "PATCH", "DELETE"]
+use = "`work_tickets.py refs`, through the repository's ref-maintenance workflow"
+
+[[refused]]
+api = "git/(commits|trees|blobs|tags)"
+methods = ["POST"]
+use = "a commit in the checkout, pushed with `work_tickets.py push`"
+
+[[refused]]
+api = "contents/.+"
+methods = ["PUT", "DELETE"]
+use = "a commit in the checkout, pushed with `work_tickets.py push`"
+
+[[refused]]
+api = "merges|merge-upstream|pulls/\\d+/merge"
+methods = ["POST", "PUT"]
+use = "`work_tickets.py integrate`, the one landing step, under the project identity"
+
+[[refused]]
+api = "pulls/\\d+/update-branch"
+methods = ["PUT"]
+use = "`work_tickets.py sync`, which merges the newest integration branch under the project identity, then `work_tickets.py deliver`"
+
+[[refused]]
+api = "pulls"
+methods = ["POST"]
+use = "`work_tickets.py deliver`, which runs every gate first and writes the field report as the description"
+
+[[refused]]
+api = "issues"
+methods = ["POST"]
+use = "`work_tickets.py file` (`backlog`, `escalate` and `retro.py file` for theirs), which checks the template, the labels and the open retro"
+
+[[refused]]
+api = "releases"
+methods = ["POST"]
+use = "`work_tickets.py release`"
+
+[[refused]]
+graphql = ["mergePullRequest", "enablePullRequestAutoMerge", "updatePullRequestBranch", "createPullRequest",
+           "createIssue", "createRef", "updateRef", "updateRefs", "deleteRef", "createCommitOnBranch"]
+use = "the matching `work_tickets.py` command: `integrate`, `sync`, `deliver`, `file`, `refs` or `push`"
+
+[[refused]]
+tool = "update_pull_request_branch"
+use = "`work_tickets.py sync`, which merges the newest integration branch under the project identity, then `work_tickets.py deliver`"
+
+[[refused]]
+tool = "enable_pr_auto_merge"
+use = "`work_tickets.py integrate`, the one landing step, under the project identity"

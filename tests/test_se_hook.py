@@ -556,6 +556,24 @@ def test_file_tools_run_no_gate_without_the_starts_line_and_only_in_the_project_
     line.write_text("write\n", encoding="utf-8", newline="\n")  # the retired switch's line
     assert hook(home, project, "PreToolUse", event=calls[0]).returncode == 0
     assert gate_runs(home) == 5
+    # The command layer (scripts/version_control.py) has no switch: a `git` call holding a word of
+    # GIT_WRITES, a `gh` call and a GitHub tool of VC_TOOLS reach the gate with SE_TEMPLATES_GATE=off
+    # too, while a git read and a guarded template write under the switch cost what they did.
+    git = "gi" + "t"
+    writes = [file_event("Bash", command=f"cd /w && {git} push -u origin x"),
+              file_event("Bash", command=f"{git} commit -nm wip"),
+              file_event("bash", command=f"{git} merge --no-verify main"),
+              file_event("Bash", command="gh pr merge 5"),
+              file_event("mcp__github__update_pull_request_branch", owner="o", repo="r", pullNumber=5)]
+    for event in writes:
+        assert hook(home, project, "PreToolUse", event=event, SE_TEMPLATES_GATE="off").returncode == 0
+    assert gate_runs(home) == 5 + len(writes)
+    reads = [file_event("Bash", command=f"{git} status"), file_event("Bash", command=f"{git} log -3"),
+             file_event("Bash", command="echo pushed"),
+             file_event("mcp__github__create_pull_request", owner="o", repo="r", body="x")]
+    for event in reads:
+        assert hook(home, project, "PreToolUse", event=event, SE_TEMPLATES_GATE="off").returncode == 0
+    assert gate_runs(home) == 5 + len(writes)
 
 
 @GATE
@@ -643,3 +661,4 @@ def test_a_tool_call_starts_the_claims_beat_once_it_is_due_and_before_reads_the_
     assert settled_hook(home, project).returncode == 0
     BELLS[home].wait(lambda heard: len(heard) >= 2)
     assert len(beats.read_text(encoding="utf-8").splitlines()) == 2
+

@@ -9445,6 +9445,16 @@ class GitHub:
         runs = self.api(f"commits/{sha}/check-runs?check_name={name}").get("check_runs") or []
         return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
 
+    def check_runs(self, sha: str) -> list[dict[str, object]]:
+        """Every check run on commit `sha`, the newest of each name."""
+        runs = self.api(f"commits/{sha}/check-runs?per_page=100").get("check_runs") or []
+        newest: dict[str, dict[str, object]] = {}
+        for run in runs:
+            name = str(run.get("name") or "")
+            if name not in newest or int(run.get("id") or 0) > int(newest[name].get("id") or 0):
+                newest[name] = run
+        return [newest[name] for name in sorted(newest)]
+
     def check_workflow_runs(self, head: str) -> list[dict[str, object]]:
         """The pull_request runs of the workflow `check` for the head commit `head`, of any status."""
         listed = self.api(f"actions/runs?head_sha={head}&event=pull_request&per_page=100")
@@ -9515,6 +9525,39 @@ def wait_for_check(door: GitHub, sha: str, pull_url: str) -> str:
         f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was merged. Look at "
         "the pull request's checks, then integrate again, which reuses the pull request"
     )
+
+
+#: The conclusions of a check run that pass a wait.
+PASSING_CONCLUSIONS = frozenset({"success", "skipped", "neutral"})
+
+
+def wait_for_checks(door: GitHub, sha: str, prefixes: list[str], polls: int = CHECK_POLLS,
+                    seconds: float = CHECK_POLL_SECONDS) -> int:
+    """Wait for the check runs on `sha` whose names start with one of `prefixes` (all where none
+    is given), printing one progress line per poll; exit code 0 once every one passed, 1 at the
+    first that concludes otherwise or where they do not finish within `polls` polls, each verdict
+    line naming the run's URL."""
+    for poll in range(1, polls + 1):
+        runs = [run for run in door.check_runs(sha)
+                if not prefixes or any(str(run.get("name") or "").startswith(p) for p in prefixes)]
+        done = [run for run in runs if run.get("status") == "completed"]
+        failed = [run for run in done if run.get("conclusion") not in PASSING_CONCLUSIONS]
+        if failed:
+            for run in failed:
+                print(f"checks: {run.get('name')} concluded {run.get('conclusion')} ({run.get('html_url')})")
+            print(f"checks: failed on {sha[:12]}")
+            return 1
+        if runs and len(done) == len(runs):
+            for run in runs:
+                print(f"checks: {run.get('name')} {run.get('conclusion')} ({run.get('html_url')})")
+            print(f"checks: passed on {sha[:12]}, {len(runs)} check run(s)")
+            return 0
+        waiting = ", ".join(str(run.get("name")) for run in runs if run not in done) or "none started"
+        print(f"checks: {len(done)} of {len(runs)} done on {sha[:12]} (poll {poll}/{polls}); "
+              f"waiting {seconds:g} s for {waiting}", flush=True)
+        github_wait(seconds)
+    print(f"checks: not finished on {sha[:12]} within {polls} polls")
+    return 1
 
 
 def remote_head(root: Path, branch: str) -> str:
@@ -12308,6 +12351,104 @@ def run_file(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("checks", "wait for a pull request's check runs as one background operation: one line "
+                   "per poll, then each run's verdict with its URL; exit code 0 once every run "
+                   "passed, 1 at the first that failed or when they do not finish in time",
+         WORKTREE,
+         arg("pull_request", type=int, help="the pull request whose head's check runs to wait for"),
+         arg("--name", action="append", default=[], metavar="PREFIX",
+             help="only the check runs whose names start with it, repeatable (default: every run)"),
+         arg("--polls", type=positive_int, default=CHECK_POLLS,
+             help=f"the polls to wait, {CHECK_POLL_SECONDS} s apart (default {CHECK_POLLS})"),
+         REPO)
+def run_checks(root: Path, args: argparse.Namespace) -> int:
+    repo = resolve_repo(root, args.repo)
+    door = GitHub(root, repo)
+    head = str((door.pull(args.pull_request).get("head") or {}).get("sha") or "")
+    if not head:
+        raise QueueError(f"checks: pull request #{args.pull_request} names no head commit")
+    return wait_for_checks(door, head, args.name, args.polls)
+
+
+@command("file-drafts", "for SE: file a list of work issues as one operation: each as file files it, "
+                        "one line per issue as it goes, its labels read back, stopping at the first "
+                        "failure with its cause",
+         WORKTREE,
+         arg("drafts", type=Path,
+             help="a JSON list of drafts, each an object with title, body_file or fields, and "
+                  "optional labels and blocked_by; paths relative to the list's folder"),
+         REPO)
+def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
+    return file_drafts(root, args.drafts, args.repo)
+
+
+FILED_NUMBER = re.compile(r"/issues/(\d+)\b")
+
+
+def file_drafts(root: Path, listing: Path, repo: str | None) -> int:
+    """File each draft of `listing` as `file` files it, printing one line per draft as it goes; where
+    gh files it, read its labels back. Stops at the first draft that fails, naming it and the
+    cause, exit code 1; the drafts after it are not filed. Exit code 0 once every draft is filed."""
+    drafts = read_drafts(listing)
+    target = resolve_repo(root, repo)
+    total = len(drafts)
+    for index, draft in enumerate(drafts, 1):
+        said = f"draft {index} of {total} ({draft['title']})"
+        try:
+            line = file_work_issue(root, draft["title"], draft["body_file"], draft["blocked_by"], repo,
+                                   tuple(draft["labels"]), draft["fields"])
+            if line.startswith("Filed ") and not hand_off() and (found := FILED_NUMBER.search(line)):
+                missing = missing_labels(root, target, int(found[1]), draft["labels"])
+                if missing:
+                    raise QueueError(f"#{found[1]} was filed without the labels {', '.join(missing)}")
+        except QueueError as error:
+            print(f"{said}: stopped: {error}", flush=True)
+            print(f"file-drafts: stopped at {said}; {total - index} draft(s) after it not filed", flush=True)
+            return 1
+        print(f"{said}: {line}", flush=True)
+    print(f"file-drafts: {total} draft(s) filed", flush=True)
+    return 0
+
+
+def missing_labels(root: Path, repo: str, number: int, extra: list[str]) -> list[str]:
+    """The labels a filed work issue lacks, read back: `work`, its repository's and the draft's,
+    compared without case."""
+    wanted = [label for label in work_labels(root, repo) if label != "ready"] + list(extra)
+    read = json.loads(run_gh(root, ["issue", "view", str(number), "--json", "labels",
+                                    *repo_arguments(repo)]) or "{}")
+    have = {str(label.get("name", "")).casefold() for label in read.get("labels", [])
+            if isinstance(label, dict)}
+    return [label for label in wanted if label.casefold() not in have]
+
+
+def read_drafts(listing: Path) -> list[dict]:
+    """The drafts of the JSON list `listing`, each with title, body_file or fields (paths resolved
+    against the list's folder), labels and blocked_by; QueueError names the first wrong one."""
+    try:
+        data = json.loads(read_text_file(listing, "draft list"))
+    except json.JSONDecodeError as error:
+        raise QueueError(f"file-drafts: {listing} is no JSON ({error})") from error
+    if not isinstance(data, list) or not data:
+        raise QueueError(f"file-drafts: {listing} must hold a non-empty JSON list of drafts")
+    drafts = []
+    for index, item in enumerate(data, 1):
+        where = f"file-drafts: draft {index} of {listing}"
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not item["title"].strip():
+            raise QueueError(f"{where} needs a title")
+        if unknown := sorted(set(item) - {"title", "body_file", "fields", "labels", "blocked_by"}):
+            raise QueueError(f"{where}: unknown key {unknown[0]!r}")
+        if ("body_file" in item) == ("fields" in item):
+            raise QueueError(f"{where} needs exactly one of body_file and fields")
+        labels, blocked = item.get("labels", []), item.get("blocked_by", [])
+        if not isinstance(labels, list) or not all(isinstance(label, str) for label in labels):
+            raise QueueError(f"{where}: labels must be a list of strings")
+        if not isinstance(blocked, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in blocked):
+            raise QueueError(f"{where}: blocked_by must be a list of issue numbers")
+        paths = {key: listing.parent / str(item[key]) if key in item else None for key in ("body_file", "fields")}
+        drafts.append({"title": item["title"], **paths, "labels": labels, "blocked_by": blocked})
+    return drafts
+
+
 @command("route", "for SE: route a checked outside issue as a work issue in one edit: retitle it "
                   "to its name, label it work, ready and repo:<name>, and append the "
                   "routing section with the handled record to its body",
@@ -14208,12 +14349,13 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",
-     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "route",
+     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "file-drafts", "route",
       "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",
      ("field-report", "guard", "sync", "identity", "deliver", "push", "verified", "accept", "pr-body",
+      "checks",
       "stop-check", "beat")),
     ("integration", "Integration",
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
@@ -14260,7 +14402,7 @@ READ_ONLY_COMMANDS = {
 #: checkout (se_components' streamed_call): progress streams, and each GitHub step of their plans
 #: goes through kern's `github.step` (RelayDoor) instead of a plan the session runs and reads back.
 STREAMED_COMMANDS = frozenset(
-    {"integrate", "rehearse", "refs request", "refs apply", "file", "route", "fleet-check",
+    {"integrate", "rehearse", "refs request", "refs apply", "file", "file-drafts", "route", "fleet-check",
      "start", "beat"})
 
 

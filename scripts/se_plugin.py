@@ -117,6 +117,10 @@ COPILOT_HOOKS = {
     # The delivery check (docs/fleet.md "Stop hook"): kern's answer within 10 s, else stop-check reading gh.
     # It also fires for the se agent; stop-check lets any checkout without a work issue end.
     "Stop": ("scripts/se_hook.sh Stop", 60),
+    # The command and template gates (scripts/version_control.py, docs/templating.md "Templates"): a
+    # raw version-control write refused, a write off its template denied; kern hears the call too.
+    # The gate answers within its own 10 s, after uv's and kern's start.
+    "PreToolUse": ("scripts/se_hook.sh PreToolUse", 40),
 }
 # The events whose hook may end with WARN, Copilot's warning: the person sees the hook's stderr and the
 # run goes on (docs/copilot.md "What a session costs"). The Stop hook advises so under Copilot rather
