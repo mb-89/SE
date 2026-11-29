@@ -143,7 +143,7 @@ its inhibitor, the filing, the gate and the hand-over; a kind adds only what it 
 share of the time.
 
 The one trigger is [components/review-due](../components/review-due/review.go): the greeting,
-`retro.py due`, `retro.py collect`, `overhaul.py read` and the filing check all ask it, and no
+`retro.py due`, `retro.py collect`, `retro.py overhaul-read` and the filing check all ask it, and no
 other place computes when a review is due.
 
 The person, 29 Nov: "There's one place that calculates the retro triggers. So basically we have
@@ -204,7 +204,7 @@ is due, unless its min gap holds it.
   the report and closes the issue, without a landing or another session. Network calls share one
   minute; retrying the same command resumes partial writes without duplicate comments.
 
-  An overhaul's report is its blessing: `overhaul.py file` posts it, the gate open, and the
+  An overhaul's report is its blessing: `retro.py overhaul-file` posts it, the gate open, and the
   overhaul's last finding outcome closes it. A blessed run's findings stay fileable with `file
   --finding <run>:<finding>` and `retro.py outcome`, open or closed; they do not hold the gate. The older `retro.py file` path
   still leaves a report-state retro open until its outcomes are recorded.
@@ -237,12 +237,12 @@ budget = 3     # its share of the time in percent, which its min gap holds; 0: n
 An overhaul falls due after `due_after` retros closed since the newest overhaul started, or `days`
 days after that start with a retro closed; a retro closed as a duplicate or as not planned does
 not count. It is the review's other kind: the same trigger, min gap and filing as a retro
-([Retro due](#retro-due)), and `overhaul.py read` reads the retros its countdown counted.
+([Retro due](#retro-due)), and `retro.py overhaul-read` reads the retros its countdown counted.
 
 - **On unless both are 0.** With `due_after` and `days` both 0 the countdown is off: the greeting
   names no overhaul, and the retro and the overhaul score earlier findings as they did before it.
 - **Too early to score.** With it on, an earlier finding that an issue still open takes is listed
-  as `too early to score`, by `retro.py collect` and `overhaul.py read`, not scored as a failure.
+  as `too early to score`, by `retro.py collect` and `retro.py overhaul-read`, not scored as a failure.
 
 ## Stop hook
 

@@ -96,8 +96,8 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/limit_restart.py` | the sessions stopped on a usage limit | their findings | Go `fleet`: the fleet check's limits |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
 | `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data |
-| `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
-| `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
+| `scripts/overhaul_run.py` | git, GitHub, the rule book, the overhaul's facts (`se overhaul facts`) | the overhaul's draft, report and deck's input | Go `retro`: the overhaul's run, the review's stages it shares with the retro (work issue review-stages-in-go) |
+| `scripts/overhaul.py` | the se binary, `retro.py` | the deprecated forward to `se overhaul` and to `retro.py`'s overhaul commands | Go `overhaul`: the facts, their scrutiny and the code check are ported (`components/overhaul`, Python read with tree-sitter's grammar, Go with go/ast), the run is `retro.py`'s commands and `overhaul_run.py`'s code; the forward goes in the next major release |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
 | `scripts/public-check-terms.toml` | | | data: the public list, with `public_check.py` |
@@ -105,7 +105,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/readme.py` | README.md | its verdict, its one command | Go `checks`: the one-page README |
 | `scripts/references.py` | the tree's text, the scripts' parsers | dangling references | Go `checks`: dangling references, which `template`'s rule `dangling` already ports |
 | `scripts/research_report.py` | a researcher's report fields, the template engine | its deck and HTML file | Python `render`: it renders a deck |
-| `scripts/retro.py` | git, GitHub, the transcripts, the review trigger | the retro's facts and its deck's input | Go `retro`: collect, bless, file, outcome and due |
+| `scripts/retro.py` | git, GitHub, the transcripts, the review trigger | the retro's facts and its deck's input; the overhaul's commands | Go `retro`: collect, bless, file, outcome and due, and the overhaul's commands, the review's stages |
 | `scripts/retro_deck.py` | a retro's report, the template engine | its deck | Python `render`: it renders a deck |
 | `scripts/review.py` | a pull request, GitHub | the reviewer's brief, the review comment | Go `review`: brief and file |
 | `scripts/review_door.py` | the review trigger's binary | when a retro or an overhaul is due | door: the review trigger's |
@@ -167,7 +167,7 @@ run them today.
 | `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
 | `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check` and `parity` to `fleet` |
 
-The other scripts' groups (`review`, `retro`, `overhaul`, `render`, `scaffold`, `templates`,
+The other scripts' groups (`review`, `retro`, `render`, `scaffold`, `templates`,
 `guidance`) go as their rows in [The inventory](#the-inventory) say.
 
 ### One API, two adapters
@@ -282,6 +282,6 @@ port whole with its tests and its callers moved, its original deleted:
 10. **`checks`:** hygiene and every check it runs, the plugin build, `commit_checks.py`.
 11. **`start`, `template`, `guidance`:** the rest of `se_start.py`, `se_modules.py`, the doctor and
     the setup scripts' Python, the template engine's last callers, `se_guidance.py`.
-12. **The Python components and the ad hoc reports:** `render`, `overhaul` and the runner move
+12. **The Python components and the ad hoc reports:** `render` and the runner move
     under `components/`; the ad hoc reports leave the tree; the doors go with their last callers,
     and `SCRIPTS_STANDING_LEVEL` becomes `error`.

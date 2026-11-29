@@ -85,7 +85,7 @@ the time:
 Slow, recorded: the complete suite took 130.0 s, over its limit of 120 s ([tests] limit_seconds in se.toml); not refused, the overhaul's facts collect it
 ```
 
-The overhaul's facts (`overhaul.py facts`) list each recorded overrun and the slowest test files,
+The overhaul's facts (`se overhaul facts`) list each recorded overrun and the slowest test files,
 and the overhaul turns the slowest into work; a retro does not optimize performance.
 
 The budget's reference is the suite of the CI `check` job, on the same runner type every time, as

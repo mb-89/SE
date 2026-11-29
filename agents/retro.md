@@ -14,7 +14,7 @@ main checkout and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 the rule book by its [rules](../skills/work-model/references/rules.md), the project's commands by
-the project's `AGENTS.md`. What `retro.py` and `overhaul.py` read, check and post is owned by the
+the project's `AGENTS.md`. What `retro.py` and `se overhaul` read, check and post is owned by the
 README's [Work commands](../docs/work-commands.md#work-commands) and the run's issue template
 ([retro.md](../.github/ISSUE_TEMPLATE/retro.md),
 [overhaul.md](../.github/ISSUE_TEMPLATE/overhaul.md)); this file is how you run them.
@@ -45,14 +45,14 @@ that's really not acceptable, so it needs to be quicker this time." So the repor
 the deck, the deck stays lean, and the run makes no extra investigation and no polish loop. A
 retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runners.
 
-`retro.py` and `overhaul.py` below run as `uv run python <se>/scripts/<name>.py` with `--worktree
-<main checkout>`.
+`retro.py` below runs as `uv run python <se>/scripts/retro.py` with `--worktree <main checkout>`;
+`se overhaul` is the se binary's verb.
 
 1. **Collect.** A retro: `retro.py collect <issue>`, which writes the draft at its known path,
    `~/.se/retros/<owner>/<repo>/retro-<issue>.md`, where `deck`, `file` and `bless` read it.
    The draft records the template version and effective rules it starts with. An overhaul:
-   `overhaul.py coverage --repo <main checkout>`, which records each test's coverage, then
-   `overhaul.py read <issue> --out <draft>`. Without gh, run each plan they print as the work
+   `se overhaul coverage --repo <main checkout>`, which records each test's coverage, then
+   `retro.py overhaul-read <issue> --out <draft>`. Without gh, run each plan they print as the work
    model says.
    **Ask SE for its input** in the same step: send the SE session your prompt names one message,
    worded as a report: what you collect, where (the run's issue link), and what you need, a file
@@ -85,7 +85,7 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    it posts the report and moves the issue to report state before any deck exists. No extra
    investigation and no polish loop come between judging and this step.
 4. **A lean deck, the run's one report to the person.** Build it from the judged draft: `retro.py deck <issue>
-   --destination <deck>.html --host <host>` (`overhaul.py deck --draft <draft>` for an overhaul),
+   --destination <deck>.html --host <host>` (`retro.py overhaul-deck <issue> --draft <draft>` for an overhaul),
    the host whose adapter takes the answers back (`claude-app`, `claude-code` or `copilot`). It
    holds a title page, every step the run ran, records of fixes applied, decision chapters for
    real choices, and, for a retro, the final `Anything else?` chapter with `Nothing else` as its
@@ -110,7 +110,7 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    the retro, with one shared minute for network calls. It needs no landing, update or other
    session; repeating it resumes partial writes. Older drafts migrate automatically; a draft
    carrying frozen inputs keeps its recorded form and rules. Finding outcomes do not hold the
-   gate. An overhaul's `overhaul.py file` is its blessing: it posts the report, the gate open,
+   gate. An overhaul's `retro.py overhaul-file` is its blessing: it posts the report, the gate open,
    and the overhaul's last finding outcome closes it.
 8. **Hand back.** The report and the outcomes are on the run's issue, where SE reads them; send
    SE's session one short report message, the one

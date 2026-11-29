@@ -14,7 +14,7 @@ marker a rendered document carries, `<!-- se:template <repository>/<name> <versi
 The templates own the shape of issues; the GitHub issue templates in `.github/ISSUE_TEMPLATE/`
 are advice beside them.
 
-The texts `overhaul.py` and `retro.py` file pass the work template as they stand, and the GitHub
+The texts `retro.py` files, a retro's and an overhaul's, pass the work template as they stand, and the GitHub
 issue template `work.md` has a section for every part the work template requires; the tests check
 both.
 

@@ -42,7 +42,7 @@ Overruns: 1
 
 The lines are per machine; the retro reads the report of the machine its integrations ran on
 ([retro.md](../.github/ISSUE_TEMPLATE/retro.md)). An overrun refuses nothing: the overhaul's facts
-(`overhaul.py facts`) list the machine's overruns and turn the slowest into work
+(`se overhaul facts`) list the machine's overruns and turn the slowest into work
 ([Test budget](tests.md#test-budget)).
 
 ## Feedback budgets
