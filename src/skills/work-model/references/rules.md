@@ -68,7 +68,7 @@ needs it, and agents keep only judgment.
   - se: the work model's [Mechanical first](../SKILL.md#rules-for-all-roles), the commands of
     [`<se>/scripts/work_tickets.py`](../../../../scripts/work_tickets.py) with their tests.
   - se, ad hoc: an ad hoc solution stays untracked — a script, or a component
-    [`se component add`](../../../../scripts/se_component.py) scaffolds under `.se/components/`,
+    [`se component add`](../../../../docs/applications.md#ad-hoc-components) scaffolds under `.se/components/`,
     whose uses kern counts so [`retro.py collect`](../../../../scripts/retro.py) names what to
     promote to a tracked `components/` (`docs/go-core.md` weighs Python against a port to Go).
   - Go line (frozen): the retro counted `by-hand` answers and the scripts in the Go line's

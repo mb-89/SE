@@ -531,7 +531,7 @@ built and changes:
 | the start's placed check, its stop message and its optional line | unchanged, but the message names the mark instead of the topic, and a lock that disagrees names `se components update <name>` | se 4 |
 | the start's finding of a missing component through `se_modules.py` | `se components sync`, with the binary placed in the foreground first ([The one owner](#the-one-owner)) | se 4 |
 | `[project] components`, the project's listing command, whose table the greeting parses | gone: the greeting reads `<main> components list --json`, the main command from `RUNME.conf` | se 4 |
-| `se.py component add`, which scaffolds an ad hoc component ([docs/applications.md "Ad hoc components"](applications.md#ad-hoc-components)) | `se components new <name>`, so one verb owns components and `add` means one thing, as `uv init` and `uv add` differ | se 4 |
+| `se component add`, which scaffolds an ad hoc component ([docs/applications.md "Ad hoc components"](applications.md#ad-hoc-components)) | `se components new <name>`, so one verb owns components and `add` means one thing, as `uv init` and `uv add` differ | se 4 |
 
 ## Steps only the person takes
 
@@ -582,7 +582,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
      placed first, calls kern's finder in place of `se_modules.py sync --quiet`, as
      [The one owner](#the-one-owner) says.
    - The greeting reads `se components list --json`, and `[project] components` goes.
-   - `se.py component add` becomes `se components new`; `build_docs.py` adds the html adapter with
+   - `se component add` becomes `se components new`; `build_docs.py` adds the html adapter with
      `obs components add obs-html` at obs's new major; `RUNME.conf` declares `service github`.
    - docs/modules.md "Modules", "Start and refresh", "Ad hoc components" and "Project settings";
      `tests/test_se_modules.py`, `tests/test_start_components.py`.
