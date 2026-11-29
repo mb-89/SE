@@ -14021,18 +14021,23 @@ MESSAGE = command_group(
     dest="message_action")
 #: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
 SE_ROOT_FIELD = "se"
+#: The SE root of a cloud session, where its plugin is installed: a prompt for a session on a
+#: branch (`place` `branch`, the work model's Without gh) names it, not the writer's own root.
+CLOUD_SE_ROOT = "~/.claude/skills/se"
 
 
 def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
-    """`given` with the SE root this script runs from as SE_ROOT_FIELD, where interface `template`
-    has that field and `given` leaves it out."""
+    """`given` with an SE root as SE_ROOT_FIELD, where interface `template` has that field and
+    `given` leaves it out: a cloud session's, CLOUD_SE_ROOT, for a prompt whose `place` is
+    `branch`, else the root this script runs from."""
     interfaces = sibling("interfaces")
     try:
         properties = interfaces.generated(template)["schema"].get("properties", {})
     except interfaces.InterfaceError as error:
         raise QueueError(str(error)) from error
     if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
-        return {**given, SE_ROOT_FIELD: SE_ROOT.as_posix()}
+        root = CLOUD_SE_ROOT if given.get("place") == "branch" else SE_ROOT.as_posix()
+        return {**given, SE_ROOT_FIELD: root}
     return given
 
 
@@ -14060,7 +14065,7 @@ def message_values(args: argparse.Namespace) -> dict[str, object]:
 
 @command("write", "print the text of an interface template from its fields, refused where a field "
                   "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
-                  "SE's root",
+                  "SE's root, a cloud session's (~/.claude/skills/se) on a branch",
          arg("template", help="the interface template, such as worker-prompt or landing-report"),
          Exclusive((arg("--fields-json", help="the fields as one JSON object"),
                     arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
