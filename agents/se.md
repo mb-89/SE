@@ -129,6 +129,9 @@ its tools.
     was checked, the file and line read or the command run, as the
     [work template](../templates/work.md)'s Approach says; `file` refuses one that names none.
   - Generic rules live in [worker.md](worker.md) and are never repeated in issues.
+  - Acceptance holds only what the worker checks before delivery: never "main is green after the
+    merge", which the integrator checks after every landing, and never a step only the person
+    takes, which is an issue of its own labelled `se-person`; `file` refuses the first.
   - Change a filed work issue only through a change template, a comment of `scope-change`,
     `planned-split`, `re-scope` or `reopen`, as the
     [catch-up skill](../skills/catch-up/SKILL.md#hard-rules) says.

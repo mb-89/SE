@@ -277,13 +277,13 @@ def test_the_marker_names_the_repository_the_template_its_version_and_its_digest
         (ROOT / "templates" / "requirement.md").read_text(encoding="utf-8").encode("utf-8") + b"\0"
     ).hexdigest()
     nested = hashlib.sha256(f"sha256:{digest}\0sha256:{requirement}\0".encode("utf-8")).hexdigest()
-    assert work.marker_line == f"<!-- se:template se/work 1.2.0 sha256:{nested} -->"
+    assert work.marker_line == f"<!-- se:template se/work 1.3.0 sha256:{nested} -->"
     assert templates.render(work, work_fields(catalog)).splitlines()[1] == work.marker_line
     assert templates.TEMPLATE_MARKER_PATTERN.findall(work.marker_line) == ["work"]
     assert templates.TEMPLATE_MARKER_PATTERN.findall("<!-- se:template work -->\n<!-- se:form work -->") == []
     shutil.copytree(ROOT / "templates", tmp_path / "templates")
     own = templates.load(tmp_path, tree=True)["work"]
-    assert own.marker_line == f"<!-- se:template project/work 1.2.0 sha256:{nested} -->"
+    assert own.marker_line == f"<!-- se:template project/work 1.3.0 sha256:{nested} -->"
 
 
 @pytest.mark.distinct("asserts the approach field's rules")
@@ -384,7 +384,7 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
 
 def test_a_note_s_skeleton_gives_each_field_its_heading_and_its_instruction(catalog):
     work = catalog["work"]
-    assert (work.version, work.kind, work.tags) == ("1.2.0", "document", ("issue", "work"))
+    assert (work.version, work.kind, work.tags) == ("1.3.0", "document", ("issue", "work"))
     assert catalog["routed"].kind == "block" and catalog["merge-message"].kind == "interface"
     goal = work.field("goal")
     assert goal.heading == "Goal" and goal.says.startswith("What is true once this is done")
@@ -3637,3 +3637,26 @@ def test_the_correction_pass_reaches_inside_nested_items_as_at_the_top(tmp_path)
     assert [fix.kinds for fix in fixes] == [("whitespace",)]
     rendered = templates.render(spec, {"purpose": "It pumps.", **values})
     assert "1. The pump stops.\n   Acceptance: A test.\n   Source: The brief.\n" in rendered
+
+
+# The work template's Acceptance holds only what the worker checks before delivery (rule
+# `after-merge`, the person of 29 Nov): the integrator checks the merge after every landing.
+
+@pytest.mark.parametrize("item", ["main's `check` is green after the merge.", "Once merged, the docs build passes.",
+                                  "The release workflow tags it after the landing."])
+def test_a_work_issue_whose_acceptance_waits_for_the_merge_is_refused(item):
+    catalog = templates.load(ROOT, tree=True)
+    template = catalog["work"]
+    fields = {**template.example["fields"], "acceptance": [{"done": False, "text": item}]}
+    document = templates.parse(template, templates.render(template, fields), template.example.get("title"))
+    refused = [finding for finding in templates.check(template, document) if finding.severity == templates.REFUSE]
+    assert [finding.rule for finding in refused] == ["after-merge"]
+    assert "only the merge can check" in refused[0].fix and "se-person" in refused[0].fix
+    assert "integrator checks after every landing" in refused[0].why
+
+
+def test_an_acceptance_the_worker_checks_before_delivery_passes_and_the_rule_reads_words_alone():
+    assert templates.after_merge("A test files an issue and reads its title.") == ""
+    assert templates.after_merge("The mainstream example is green.") == ""
+    # code and comments are no prose: a quoted command or a note to the reader says nothing to check
+    assert templates.after_merge("`main is green` <!-- after the merge -->") == ""

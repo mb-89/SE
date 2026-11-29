@@ -180,6 +180,9 @@ order never drives a merge or a start.
    branch directly.
    - Every push goes through `work_tickets.py` (`integrate`), which retries a transient GitHub refusal once a minute, ten attempts; never `git push`
      by hand, and never tell a worker to retry.
+   - After every landing, check once that the merge worked and main's `check` is green: your one
+     standard check, which no work issue's Acceptance carries (the work template refuses an item
+     only the merge can check), so a worker's field report never waits on it.
 5. **Close** through `integrate`: it closes the work pull request with a line naming the landing
    one, and the work issue with a comment that links both pull requests and the `check` run and
    names the release kind the landing recorded; then hand the field report's "Tickets for other repositories" to SE.
