@@ -583,6 +583,28 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE "se/tickets|mcp__se__tickets"` prints nothing, and
   `se queue status --worktree .` prints the queue's report.
 
+## SE 24
+
+### The work root is `[work] repositories`
+
+- **Change:** SE's work queue (`se work-queue`) and the Timeline read the repositories being worked
+  on from the host's folders, and where a host opens none, as on CI, from `se.toml`
+  `[work] repositories`; `[timeline] repositories` is gone.
+- **Steps:** rename `[timeline] repositories` to `[work] repositories` in `se.toml`, keeping its
+  list; `[timeline] ages` stays where it is.
+- **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
+  `se work-queue --roots` prints each repository with its source.
+
+### SE builds on kern 4, `kern/v4`
+
+- **Change:** SE requires kern 4, whose module path carries its major (kern's upgrade guide,
+  "kern 4"); SE's readers and writers of a go pin take `kern/v<major>`.
+- **Steps:** in a project that pins kern by a `go.mod`, follow kern's "kern 4" section: require
+  `kern/v4 v4.0.0`, replace `kern/v4`, rewrite each import to `kern/v4/...`, `go mod tidy`, then
+  `uv run python <se>/scripts/se_modules.py sync kern` and commit `se.lock`.
+- **Check:** `grep -c incompatible <go.mod>` prints `0`, and `git grep -nE '"kern/[^v]' -- '*.go'`
+  prints nothing.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
