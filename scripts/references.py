@@ -460,11 +460,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(prog="references.py", description="Dangling references: text that "
                               "names a file, a command or a section that does not exist.")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name, help_text in (("check", "the agents, the skills, README.md and AGENTS.md name no missing "
-                             "file and no undefined subcommand"),
-                            ("sections", "every tracked text file's section references name a section "
-                             "of their page")):
-        command = commands.add_parser(name, help=help_text)
+    check = commands.add_parser("check", help="the agents, the skills, README.md and AGENTS.md name no "
+                                "missing file and no undefined subcommand")
+    sections = commands.add_parser("sections", help="every tracked text file's section references name a "
+                                   "section of their page")
+    for command in (check, sections):
         command.add_argument("--root", type=Path, default=Path.cwd(), help="the checkout (default: here)")
     args = parser.parse_args(argv)
     root = args.root.resolve()
