@@ -192,6 +192,45 @@ def test_refresh_reads_the_issue_and_comments_from_the_relay(served, monkeypatch
     assert [c["body"] for c in changes["new_comments"]] == ["Also two."]
 
 
+def test_refresh_and_the_draft_run_as_one_call_through_kern_with_no_snapshot(served, monkeypatch) -> None:
+    """A cloud worker's `refresh` through kern's relay as one call: the issue and its comments are
+    asked as steps (no snapshot stands, no file is saved), and `field-report --draft` then drafts
+    from what intake read, with no GitHub call at all."""
+    worktree, names = served
+
+    def no_gh(*a, **k):
+        raise work_tickets.MissingGhError("needs the GitHub CLI (gh)")
+
+    monkeypatch.setattr(work_tickets, "fetch_issue", no_gh)
+    monkeypatch.setattr(work_tickets, "run_gh", lambda *a: pytest.fail(f"gh {a}"))
+    body = ("<!-- se:fleet -->\n## Goal\n\nG.\n\n## Base branch\n\nmain\n\n## Requirements\n\n"
+            "1. One requirement.\n\n## Acceptance\n\n- [ ] It.\n")
+    issue = {"number": 42, "title": "feat/x", "body": body, "comments": 1,
+             "updated_at": "2026-11-13T09:00:00Z", "html_url": "https://github.com/alice/demo/issues/42"}
+    comment = {"id": 5, "body": "Also two.", "user": {"login": "alice"},
+               "created_at": "2026-11-13T09:05:00Z", "html_url": "https://github.com/alice/demo/issues/42#c5"}
+    asked: list[tuple[str, dict]] = []
+
+    def session(tool: str, input_: dict, note: str, wait: str) -> object:
+        asked.append((tool, input_))
+        return [comment] if input_.get("method") == "get_comments" else issue
+
+    with se_relay.stepping(session):
+        work_tickets.intake(worktree, 42, "alice/demo")
+        changes = work_tickets.refresh(worktree, None, None)
+    assert changes["changed"] is False and not names  # read as steps, no snapshot needed
+    assert [(tool, input_["method"]) for tool, input_ in asked] == [
+        ("issue_read", "get"), ("issue_read", "get_comments")] * 2
+    assert asked[0][1] == {"owner": "alice", "repo": "demo", "method": "get", "issue_number": 42}
+
+    monkeypatch.setattr(work_tickets, "current_branch", lambda root: "feat/x")
+    monkeypatch.setattr(work_tickets, "tested_main", lambda root: "abc1234")
+    monkeypatch.setattr(work_tickets, "with_branch_tip", lambda root, text: text)
+    draft = worktree / ".se" / "work" / "field-report.md"
+    assert work_tickets.main(["field-report", "--draft", str(draft), "--worktree", str(worktree)]) == 0
+    assert "**Work issue:** #42" in draft.read_text(encoding="utf-8")
+
+
 def test_refresh_without_a_relay_falls_back_to_the_no_gh_message(tmp_path: Path, monkeypatch) -> None:
     worktree = tmp_path / "wt"
     (worktree / ".git").mkdir(parents=True)

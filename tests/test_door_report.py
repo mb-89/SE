@@ -234,17 +234,18 @@ def test_the_git_declaration_is_hygienes_git_door():
 
 
 def test_a_second_review_trigger_is_refused(tmp_path):
-    """The review door (work issue "one-retro-trigger-logic"): a script that counts by the removed
-    Python countdown, or Go that imports the trigger outside the retro-due component and its
+    """The review door (work issues "one-retro-trigger-logic", "review-stages-in-go"): a script that
+    counts by the removed Python countdown or writes a run's filing marker by its removed writer, or Go that imports the trigger outside the retro-due component and its
     commands, is a reach outside it, refused from day one."""
     review = load(DOORS / "review.toml")
     assert review.level == "error" and review.contract_tests == ("tests/test_review_door.py",)
     texts = {"scripts/x.py": "def f(retro):\n    return retro.retro_countdown([], [], [])\n",
+             "scripts/y.py": "def g(retro):\n    return retro.outcome_comment(1, 'issue', '2')\n",
              "components/x/x.go": 'package x\n\nimport reviewdue "se/components/review-due"\n'}
     (result,), unparsed = scan(texts, [review])
     assert unparsed == {}
     assert sorted(f"{reach.path}:{reach.line}" for reach in result.reaches) == [
-        "components/x/x.go:3", "scripts/x.py:2"]
+        "components/x/x.go:3", "scripts/x.py:2", "scripts/y.py:2"]
     assert all(line.endswith("outside the review door") for line in result.refused)
 
 

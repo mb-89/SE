@@ -1303,9 +1303,16 @@ class FakeGit:
         return f"To {name}\n" + "".join(f"{line}\n" for line in lines) + "Done\n"
 
     def git_fetch(self, call: Call) -> str:
+        """`fetch [--prune] [--unshallow] <remote> [<refspec>...]`; `--unshallow` refuses a
+        complete clone, as git does, and makes a shallow one whole (its `shallow` file gone)."""
         repository = self.find(call.where)
         name, *specs = [a for a in call.args if not a.startswith("-")]
         remote = self.remote(repository, name)
+        if "--unshallow" in call.args:
+            marker = repository.common_dir / "shallow"
+            if not marker.is_file():
+                raise Refusal(128, "fatal: --unshallow on a complete repository does not make sense")
+            marker.unlink()
         if not specs:
             if "--prune" in call.args:
                 for ref in [ref for ref in repository.refs if ref.startswith(f"refs/remotes/{name}/")]:
