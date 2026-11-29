@@ -514,7 +514,8 @@ and its neighbours. It lists:
 
 - the functions, classes and methods in `scripts/` that nothing but tests reaches, each marked with
   whether the tests reach it; it errs towards missing dead code, never towards naming live code.
-  It is a name-based call graph (`ast`) from
+  A definition that a later undecorated one of its name replaces in its scope is unreached,
+  whoever calls the name. It is a name-based call graph (`ast`) from
   - each script's import-time code and the handlers a decorator registers by name;
   - the names authored text writes as code (a documented interface such as `preflight`);
   - the pytest hooks a plugin's manager calls by name (`pytest_<hook>`);

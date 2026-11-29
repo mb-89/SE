@@ -184,6 +184,23 @@ def test_check_refuses_a_block_written_twice_and_code_nothing_reaches_and_warns_
     assert "overhaul.dead_code" in capsys.readouterr().err
 
 
+def test_check_refuses_a_definition_a_later_one_of_the_same_name_shadows(checkout, capsys):
+    """A function a later undecorated definition of its name replaces in the same scope is dead,
+    however often the name is called: a merge that brings two `checked` keeps only the last."""
+    (checkout / "scripts" / "twice.py").write_text(
+        "def checked(root):\n    return root\n\n\n"
+        "def checked(door, number):\n    return door, number\n\n\n"
+        "class Holder:\n    def same(self):\n        return 1\n\n    def same(self):\n        return 2\n\n\n"
+        "print(checked(1, 2), Holder().same())\n", encoding="utf-8")
+    git(checkout, "add", ".")
+    git(checkout, "commit", "-q", "-m", "Two of a name")
+    found = {item["at"]: item for item in facts(checkout, capsys)["unreached"]}
+    assert found["scripts/twice.py:1"] == {"at": "scripts/twice.py:1", "what": "function checked",
+                                            "tests": False}
+    assert found["scripts/twice.py:10"]["what"] == "method Holder.same"
+    assert "scripts/twice.py:5" not in found and "scripts/twice.py:13" not in found
+
+
 # Two scripts that write alike only what no helper could share: their imports and the
 # python-script template's entry.
 SHARED_SHAPE = """\

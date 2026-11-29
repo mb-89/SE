@@ -33,7 +33,8 @@ as a plan for the session's GitHub tools and takes their answers from `--answers
 prints its comment and close as a plan, as the work model's "Without gh" says for `integrate`.
 
 `overhaul.py facts [--json] [--repo PATH]` lists what an overhaul's pruning judgment starts from:
-the functions and classes in `scripts/` that nothing but tests reaches, duplicate and
+the functions and classes in `scripts/` that nothing but tests reaches (one a later undecorated
+definition of its name replaces among them), duplicate and
 near-duplicate blocks, the lines of code and of tests per script, the longest functions, files and
 parameter lists, the files untouched longest, each script command that no authored text names,
 and what is slow: each recorded run over a time budget (the metrics lines, docs/running.md
@@ -278,6 +279,7 @@ class Definition:
     node: ast.AST
     refs: set[str]
     external_base: bool = False
+    shadowed: bool = False  # a later undecorated definition of its name in its scope replaces it
 
 
 def names_in(*nodes: ast.AST) -> set[str]:
@@ -328,7 +330,20 @@ def definitions(path: str, tree: ast.Module) -> tuple[list[Definition], set[str]
             continue
         if registers(statement):
             roots.add(statement.name)
+    shadow(found)
     return found, roots
+
+
+def shadow(found: list[Definition]) -> None:
+    """Mark each definition a later undecorated one of the same name and scope replaces at import:
+    nothing can reach it, whoever calls the name. A decorated one (`@x.setter`, `@overload`) keeps
+    the earlier one alive, so it shadows nothing."""
+    latest: dict[tuple[str, str], Definition] = {}
+    for definition in found:
+        key = (definition.owner, definition.name)
+        if key in latest and not definition.node.decorator_list:
+            latest[key].shadowed = True
+        latest[key] = definition
 
 
 def identifiers(text: str) -> set[str]:
@@ -387,8 +402,8 @@ def unreached(scripts: dict[str, ast.Module], tests: dict[str, str], authored: d
     tested = reached_from(every, roots | set().union(*map(identifiers, tests.values())))
     return [{"at": f"{definition.path}:{definition.node.lineno}",
              "what": f"{definition.kind} {definition.owner + '.' if definition.owner else ''}{definition.name}",
-             "tests": id(definition) in tested}
-            for definition in every if id(definition) not in reached]
+             "tests": id(definition) in tested and not definition.shadowed}
+            for definition in every if id(definition) not in reached or definition.shadowed]
 
 
 def meaningful(line: str) -> str:
