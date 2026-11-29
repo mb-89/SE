@@ -21,7 +21,7 @@ class = "batch"
 usage = "work_tickets.py sync --worktree WORKTREE"
 summary = "merge the newest integration branch (se.toml ..."
 group = "Delivery"
-help = "merge the newest integration branch (se.toml project.integration_branch, default main) from origin, or locally without origin, then move the se clone (.se/modules/se) of a repository that pins se to the pin the merged se.lock names"
+help = "merge the newest integration branch (se.toml project.integration_branch, default main) from origin, or locally without origin; in a project other than SE it first runs the public check on that branch's tree and merges nothing on a hit, naming each finding"
 class = "batch"
 
 [commands."work_tickets.py identity"]
@@ -35,7 +35,7 @@ class = "batch"
 usage = "work_tickets.py deliver --worktree WORKTREE [--integrator-session INTEGRATOR_SESSION]"
 summary = "sync, check the field report, push, and create or update the pull ..."
 group = "Delivery"
-help = "sync, check the field report, push, and create or update the pull request whose description carries it; files no issue. It first refuses an se outside the project's se pin ([components.se]), naming both versions, and never exits non-zero without a message"
+help = "sync, check the field report, push, and create or update the pull request whose description carries it; files no issue. It never exits non-zero without a message"
 class = "batch"
 
 [commands."work_tickets.py push"]

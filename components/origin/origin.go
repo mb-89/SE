@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"kern/git"
-	"kern/home"
-	"kern/index"
+	"kern/v4/git"
+	"kern/v4/home"
+	"kern/v4/index"
 )
 
 // Name is the component's name, which the wiring's instances name.

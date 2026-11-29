@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // Each of SE's adapters SE#1683 left to Python is judged in Go (the retro and the overhaul are

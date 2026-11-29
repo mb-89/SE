@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // caseGit is the git a repository case gives (tests/template_cases.py CaseGit): each clone's HEAD and

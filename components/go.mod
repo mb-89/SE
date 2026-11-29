@@ -5,9 +5,10 @@ go 1.25.14
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/nats-io/nats.go v1.45.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	golang.org/x/sys v0.41.0
-	kern v3.1.0+incompatible
+	kern/v4 v4.0.0
 )
 
 require (
@@ -18,7 +19,6 @@ require (
 	github.com/minio/highwayhash v1.0.3 // indirect
 	github.com/nats-io/jwt/v2 v2.7.4 // indirect
 	github.com/nats-io/nats-server/v2 v2.11.9 // indirect
-	github.com/nats-io/nats.go v1.45.0 // indirect
 	github.com/nats-io/nkeys v0.4.11 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
@@ -33,4 +33,4 @@ require (
 
 // kern at the version required above, which `uv run python scripts/se_modules.py sync kern` places
 // there (se.toml [modules.kern]).
-replace kern => ../.se/modules/kern
+replace kern/v4 => ../.se/modules/kern

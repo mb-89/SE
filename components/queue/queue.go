@@ -15,7 +15,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // States are the ticket states, in order; Directories the queue's folders, the states and notes.

@@ -1,9 +1,10 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""SE's own surface and its release proof: what other projects call at their se pin, diffed.
+"""SE's own surface and its release proof: what sessions and tools call at the se that runs, diffed.
 
-Other projects run SE's scripts as `uv run python <se>/scripts/<name>.py <command> [--option]`
-(docs/modules.md "Modules"), so each script's subcommands and options are SE's public surface.
+Sessions and tools run SE's scripts as `uv run python <se>/scripts/<name>.py <command> [--option]`
+on every project at the se that runs (docs/modules.md "Modules"), so each script's subcommands and
+options are SE's public surface.
 
 - **The surface** (`surface`): each `add_parser("<command>")` and `add_argument("--<option>")`
   with a literal name in `scripts/*.py`, read from the code without running it, as
@@ -15,8 +16,8 @@ Other projects run SE's scripts as `uv run python <se>/scripts/<name>.py <comman
   the file at `<rev>`, the integration branch a pull request lands on. A removed entry is refused
   unless the base marked it deprecated (deprecate before removing), and, with `--report`, unless
   the field report names it on a `**Breaking:**` line, which makes the release major (the work
-  model's Release kind). CI's field-report step runs it on every pull request
-  (docs/modules.md "SE's own surface").
+  model's Release kind). `proof` runs it: CI's field-report step on every pull request, and
+  `work_tickets.py deliver` and `integrate` before their suites (docs/modules.md "SE's own surface").
 
 Exit code 0 passed, 1 refused, 2 the base or the report cannot be read.
 """
@@ -78,7 +79,7 @@ def surface(root: Path = ROOT) -> dict[str, dict[str, bool]]:
 
 def text(scripts: dict[str, dict[str, bool]]) -> str:
     """The surface file's text, marked as generated."""
-    lines = ["# The commands and options other projects call at their se pin (scripts/api_surface.py);",
+    lines = ["# The commands and options sessions and tools call at the se that runs (scripts/api_surface.py);",
              "# an entry marked deprecated may go in a later major release.", ""]
     for script, entries in scripts.items():
         lines.append(f'"{script}" = [')
@@ -118,6 +119,25 @@ def refusals(base: dict[str, dict[str, bool]], current: dict[str, dict[str, bool
     return found
 
 
+class ProofError(Exception):
+    """The base's surface file cannot be read."""
+
+
+def proof(root: Path, base: str, report: str | None) -> list[str] | None:
+    """The proof's refusals of the surface at `root` against `base`, the integration branch
+    (`refusals`); None where the checkout or `base` holds no surface file, as a project's does
+    not (SE's own tree check refuses a checkout without it). The one proof CI's field-report step,
+    `work_tickets.py deliver` and `integrate` run alike."""
+    if not (root / SURFACE).is_file():
+        return None
+    shown = git_door.run("show", f"{base}:{SURFACE}", root=root)
+    if shown.returncode:
+        if "does not exist" in shown.stderr or "exists on disk, but not in" in shown.stderr:
+            return None
+        raise ProofError(f"cannot read {SURFACE} at {base}: {shown.stderr.strip()}")
+    return refusals(parse(shown.stdout), parse(text(surface(root))), report)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(prog="api_surface.py", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT, help="the checkout; default: this one")
@@ -143,19 +163,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.base is None:
         print(f"api_surface: {SURFACE} matches the scripts' code")
         return 0
-    shown = git_door.run("show", f"{args.base}:{SURFACE}", root=root)
-    if shown.returncode:
-        if "does not exist" in shown.stderr or "exists on disk, but not in" in shown.stderr:
-            print(f"api_surface: {args.base} holds no {SURFACE}; nothing to diff")
-            return 0
-        print(f"api_surface: cannot read {SURFACE} at {args.base}: {shown.stderr.strip()}", file=sys.stderr)
-        return 2
     try:
         report = args.report.read_text(encoding="utf-8") if args.report else None
+        refused = proof(root, args.base, report)
     except OSError as error:
         print(f"api_surface: cannot read the report: {error}", file=sys.stderr)
         return 2
-    refused = refusals(parse(shown.stdout), parse(fresh), report)
+    except ProofError as error:
+        print(f"api_surface: {error}", file=sys.stderr)
+        return 2
+    if refused is None:
+        print(f"api_surface: {args.base} holds no {SURFACE}; nothing to diff")
+        return 0
     for line in refused:
         print(f"api_surface: {line}", file=sys.stderr)
     if refused:
