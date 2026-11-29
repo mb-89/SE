@@ -664,16 +664,6 @@ def test_the_package_kind_takes_every_kind_of_work(catalog, kind, refused):
         catalog["work"].field("package_kind").choices
 
 
-def test_a_body_route_writes_with_its_default_type_passes_the_routed_template(tmp_path, capsys):
-    routing = "## Requirements\n\n1. A routed requirement.\n"
-    body = tmp_path / "body.md"
-    body.write_text(work_tickets.routed_body(OUTSIDE, "Proposal: make it work", routing, "feat"),
-                    encoding="utf-8")
-    assert "### Package kind\n\nfeat" in body.read_text(encoding="utf-8")
-    assert templates.main(["check", "routed", "--tree", "--body-file", str(body)]) == 0
-    assert "choice" not in capsys.readouterr().out
-
-
 NAMED = """---
 name: one
 version: 1.0.0
@@ -732,30 +722,6 @@ def test_a_field_names_a_pattern_a_function_a_list_and_a_mapping(tmp_path):
 # Contracts with SE's own writers
 
 
-def blocked(monkeypatch, body: str, blocker: int) -> str:
-    """`work_tickets.block`'s edited body, its GitHub calls faked."""
-    written: list[str] = []
-    monkeypatch.setattr(work_tickets, "fetch_issue", lambda *_: {"repo": "o/r", "body": body})
-    monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "o/r")
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, arguments: "42")
-    monkeypatch.setattr(work_tickets, "run_gh_with_body",
-                        lambda root, arguments, text: written.append(text) or "")
-    work_tickets.block(ROOT, 5, blocker, "o/r")
-    return written[-1]
-
-
-def test_blocks_output_passes_the_work_template(catalog, monkeypatch):
-    work = catalog["work"]
-    once = blocked(monkeypatch, WORK_BODY, 12)
-    assert "## Blocked by\n\nNone\n#12\n" in once
-    twice = blocked(monkeypatch, blocked(monkeypatch, WORK_BODY.replace("None\n", "#3\n"), 4), 5)
-    assert "## Blocked by\n\n#3\n#4\n#5\n" in twice
-    for body in (once, twice):
-        document = templates.parse(work, body, "feat/templates-20261116")
-        assert not rules(templates.check(work, document), "refuse")
-    assert templates.parse(work, twice).fields["blocked_by"] == ["#3", "#4", "#5"]
-
-
 def test_open_points_pass_the_work_template_and_survive_render(catalog):
     work = catalog["work"]
     body = work_tickets.with_open_points(WORK_BODY, "a" * 40, ["Name the field.", "Test it."])
@@ -771,90 +737,13 @@ def test_open_points_pass_the_work_template_and_survive_render(catalog):
     assert work_tickets.requirement_items(rendered) == work_tickets.requirement_items(body)
 
 
-ROUTING = "## Requirements\n\n1. A routed requirement.\n\n## Package kind\n\nStandard, small.\n"
 OUTSIDE = ("Please make the example work.\n\n## Steps to reproduce\n\n1. Run it.\n\n"
            "## Requirements\n\n1. An outside requirement.\n")
-
-
-@pytest.mark.parametrize("enveloped", [False, True], ids=["plain", "envelope"])
-def test_routed_body_passes_the_routed_template_and_the_outside_text_stays_data(catalog, enveloped):
-    routed = catalog["routed"]
-    outside = outside_text.envelope(OUTSIDE, "an outside issue", "NONE")[0] if enveloped else OUTSIDE
-    body = work_tickets.routed_body(outside, "Proposal: make it work", ROUTING)
-    document = templates.parse(routed, body)
-    assert not rules(templates.check(routed, document), "refuse")
-    assert document.fields == {"routed_from": "Proposal: make it work",
-                               "requirements": ["A routed requirement."],
-                               "package_kind": "Standard, small."}
-    assert all("Steps to reproduce" not in part.heading for part in document.parts
-               if part.kind in ("field", "unknown"))
-    rendered = templates.render(routed, document)
-    assert rendered.startswith(body[:body.index(work_tickets.HANDLED_MARKER)])
-    assert templates.FLEET_MARKER not in rendered
-    assert templates.parse(routed, rendered).fields == document.fields
 
 
 def test_the_routed_template_refuses_a_body_without_its_routing(catalog):
     routed = catalog["routed"]
     assert "required" in rules(templates.check(routed, templates.parse(routed, OUTSIDE)), "refuse")
-
-
-HAND_WRITTEN = """## Situation
-
-S.
-
-## Problem
-
-P.
-
-## Goal
-
-G.
-
-## Approach
-
-A.
-Not picked: B.
-
-## Blocked by
-
-#7
-#9
-
-## Design owner
-
-docs/x.md.
-
-## Requirements
-
-1. First.
-2. Second.
-
-## Acceptance
-
-- [ ] It works.
-
-## Verification
-
-```sh
-uv run pytest
-```
-"""
-
-
-def test_a_work_issue_rendered_from_fields_reads_as_the_hand_written_one(catalog):
-    fields = {"situation": "S.", "problem": "P.", "goal": "G.", "approach": "A.\nNot picked: B.",
-              "blocked_by": ["#7", "#9"], "design_owner": "docs/x.md.",
-              "requirements": ["First.", "Second."],
-              "acceptance": [{"done": False, "text": "It works."}],
-              "verification": "uv run pytest"}
-    rendered = templates.render(catalog["work"], fields)
-
-    def issue(body: str) -> dict:
-        return {"number": 1, "title": "feat/x-20261116", "url": "https://example.com/1", "body": body, "labels": []}
-    assert work_tickets.requirement_items(rendered) == work_tickets.requirement_items(HAND_WRITTEN)
-    assert work_tickets.planned_tickets(issue(rendered)) == work_tickets.planned_tickets(issue(HAND_WRITTEN))
-    assert work_tickets.blockers_of(issue(rendered)) == work_tickets.blockers_of(issue(HAND_WRITTEN)) == [7, 9]
 
 
 # The command
@@ -1937,30 +1826,6 @@ WORK_TITLE = "feat/templates-20261116"
 WORK_LABELS = ("work", "ready")
 
 
-def work_issue(catalog, monkeypatch) -> list[Case]:
-    return [Case("issue.create", "work", WORK_BODY, WORK_TITLE, labels=WORK_LABELS)]
-
-
-def backlog_issue(catalog, monkeypatch) -> list[Case]:
-    ticket = catalog["ticket"]
-    fields = ticket_fields(catalog)
-    return [Case("issue.create", "ticket", work_tickets.fleet_marked(templates.render(ticket, fields)),
-                 fields["title"])]
-
-
-def routed_issue(catalog, monkeypatch) -> list[Case]:
-    return [Case("issue.edit", "routed", work_tickets.routed_body(
-        OUTSIDE, "Proposal: make it work", ROUTING), "feat/make-it-work-20261116")]
-
-
-def stamped_issue(catalog, monkeypatch) -> list[Case]:
-    """A work issue filed without its marker, as `stamp` writes it back with the marker."""
-    work = catalog["work"]
-    bare = templates.render(work, dict(work.example["fields"])).replace(work.marker_line + "\n", "")
-    return [Case("issue.edit", "work", templates.stamped(work, bare), work.example["title"],
-                 labels=("work",))]
-
-
 def comment(text: str):
     return lambda catalog, monkeypatch: [Case("comment.create", FREE, text)]
 
@@ -2077,26 +1942,8 @@ def tracker_comment(catalog, monkeypatch) -> list[Case]:
             Case("comment.create", FREE, "Integration stopped: the suite failed.\n")]
 
 
-def blocker_link(catalog, monkeypatch) -> list[Case]:
-    return [Case("issue.edit", "work", blocked(monkeypatch, WORK_BODY, 12), WORK_TITLE,
-                 labels=WORK_LABELS)]
-
-
 def plan_of(make, templates_by_step: dict[str, str | None]):
     return lambda catalog, monkeypatch: step_cases(make(), templates_by_step)
-
-
-def filing(catalog, monkeypatch) -> list[Case]:
-    step = work_tickets.work_issue_filing(REPO, WORK_TITLE, WORK_BODY, ["work", "ready"])
-    plan = work_tickets.filing_plan(REPO, "file", WORK_TITLE, WORK_BODY, step)
-    return step_cases(plan, {"create": "work", "comment_twin": FREE, "comment_duplicate": FREE})
-
-
-def duplicates(catalog, monkeypatch) -> list[Case]:
-    steps = work_tickets.close_duplicate_steps(REPO, 9, work_tickets.Later("twin", 1), "a twin",
-                                               "where it has one")
-    return step_cases(work_tickets.Plan("close", steps), {
-        step.action: FREE for step in steps})
 
 
 def beat_edit(catalog, monkeypatch) -> list[Case]:
@@ -2127,19 +1974,6 @@ def without_beats(plan):
 
 #: Each function in scripts/ that sends a body, and what the command it serves sends.
 CONTRACT = {
-    "work_tickets:work_issue_filing": ("file", work_issue),
-    "work_tickets:stamp": ("stamp", stamped_issue),
-    "work_tickets:filing_plan": ("file, backlog file and route", filing),
-    "work_tickets:filed_once.create": ("file and backlog file",
-                                       lambda c, m: work_issue(c, m) + backlog_issue(c, m)),
-    "work_tickets:filed_once.route": ("route", routed_issue),
-    "work_tickets:filed_once.comment_twin": ("file", comment("A twin of this would be filed.\n")),
-    "work_tickets:filed_once.comment_duplicate": ("file", comment("Duplicate of #3.\n")),
-    "work_tickets:filed_once.close_duplicate": ("file", no_body()),
-    "work_tickets:close_duplicate_steps": ("file", duplicates),
-    "work_tickets:backlog_file": ("backlog file", backlog_issue),
-    "work_tickets:route_outside_issue": ("route", routed_issue),
-    "work_tickets:block": ("the blocker linker", blocker_link),
     "work_tickets:delivered_pull_request": ("deliver", delivered),
     "work_tickets:start_plan": ("start", plan_of(
         lambda: without_beats(work_tickets.start_plan(REPO, 7, WORK_TITLE, "agent", False,
@@ -2151,15 +1985,12 @@ CONTRACT = {
     "work_tickets:beat": ("beat", beat_edit),
     "work_tickets:start_handed_off.assign": ("start", no_body()),
     "work_tickets:unclaim": ("unclaim", unclaimed),
-    "work_tickets:attach_to": ("file --attach", comment(work_tickets.attach_comment(WORK_TITLE, WORK_BODY))),
     "work_tickets:record_separate": ("file --separate and start --separate", comment(
         work_tickets.separate_comment([(3, "other-work", ["scripts/work_tickets.py"])], "its own command"))),
     "work_tickets:claim_step": ("claim and start", plan_of(
         lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
                                                                        CLAIMED_AT),)),
         {"comment_issue": FREE})),
-    "work_tickets:escalate": ("escalate", comment("Which of the two templates wins here?\n")),
-    "work_tickets:mark_failure": ("mark", comment("Marked red-main: check failed on main, run 1\n")),
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),
     "work_tickets:label_step": ("start and integrate", no_body()),
@@ -2175,7 +2006,6 @@ CONTRACT = {
     "work_tickets:RelayDoor.comment": ("integrate", comment("Integrated in abc1234.\n")),
     "work_tickets:RelayDoor.close_pull": ("integrate", no_body("pr.edit")),
     "work_tickets:RelayDoor.set_labels": ("integrate and start", no_body()),
-    "work_tickets:RelayDoor.edit_issue": ("route", routed_issue),
     "work_tickets:RelayDoor.close_issue": ("integrate", no_body()),
     "work_tickets:refs_request": ("refs request", comment(
         work_tickets.REFS_REQUEST_MARKER + "\nOne-way ref change for `ref-maintenance`.\n")),

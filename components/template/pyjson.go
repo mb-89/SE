@@ -315,3 +315,10 @@ func (d *jsonReader) array(at int) (any, int, error) {
 	}
 	return list, at + 1, nil
 }
+
+// PythonJSONError is the error Python's json.loads raises for text, nil where it reads: a command
+// ported from SE's Python quotes it word for word in a refusal of a file that holds no JSON.
+func PythonJSONError(text string) error {
+	_, err := pyJSON(text)
+	return err
+}

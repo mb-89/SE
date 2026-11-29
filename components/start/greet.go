@@ -52,7 +52,7 @@ func loader(ctx context.Context, dir string, argv []string, stdin io.Reader) (st
 		env = append(env, "UV_SYSTEM_CERTS=1")
 	}
 	cmd.Env = append(env, Env(ctx)...)
-	return outcome(cmd)
+	return Outcome(cmd)
 }
 
 // resolved is path absolute, its links followed, as Python's Path.resolve answers it.

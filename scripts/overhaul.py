@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""Deprecated: the overhaul's commands are the se binary's and retro.py's (docs/upgrading.md "SE 24").
+"""Deprecated: the overhaul's commands are the se binary's and retro.py's (docs/upgrading.md "SE 24.1").
 
 Each command says so in one line on stderr and answers as the command that took its job over, with
 the same options: `facts`, `check` and `coverage` are the Go component's `se overhaul facts`,

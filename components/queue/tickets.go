@@ -380,8 +380,8 @@ func readJSON(path string) (map[string]any, error) {
 	return read, nil
 }
 
-// text is a JSON value as Python's str prints it, "" for none.
-func text(value any) string {
+// Text is a JSON value as Python's str prints it, "" for none.
+func Text(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return ""
@@ -404,14 +404,14 @@ func text(value any) string {
 func firstOf(item map[string]any, keys ...string) string {
 	for _, key := range keys {
 		if value, ok := item[key]; ok && value != nil && value != "" {
-			return text(value)
+			return Text(value)
 		}
 	}
 	return ""
 }
 
 func number(value any) (int64, bool) {
-	n, err := strconv.ParseInt(strings.TrimSpace(text(value)), 10, 64)
+	n, err := strconv.ParseInt(strings.TrimSpace(Text(value)), 10, 64)
 	return n, err == nil
 }
 
@@ -445,7 +445,7 @@ func reread(root, issueFile string) (string, error) {
 	if err != nil {
 		return "", refuse("Cannot read the work issue snapshot %s: %v", snapshotPath, err)
 	}
-	issue := "#" + text(snapshot["number"])
+	issue := "#" + Text(snapshot["number"])
 	if issueFile == "" {
 		return "", &Refusal{"Before the first ticket leaves todo, read the work issue again with your GitHub tools " +
 			"(issue_read, method get), save the answer to a file and pass it: move --issue-body " +
@@ -479,15 +479,15 @@ func reread(root, issueFile string) (string, error) {
 	nowNumber, okNow := number(now["number"])
 	wasNumber, okWas := number(snapshot["number"])
 	if !okNow || !okWas || nowNumber != wasNumber {
-		return "", refuse("%s holds issue #%s, not the work issue %s", issueFile, text(now["number"]), issue)
+		return "", refuse("%s holds issue #%s, not the work issue %s", issueFile, Text(now["number"]), issue)
 	}
 	said := ""
-	if updated := firstOf(now, "updatedAt", "updated_at"); updated != text(read) {
-		if !sameBody(text(now["body"]), text(snapshot["body"])) {
+	if updated := firstOf(now, "updatedAt", "updated_at"); updated != Text(read) {
+		if !sameBody(Text(now["body"]), Text(snapshot["body"])) {
 			return "", refuse("The work issue %s was updated at %s, after intake read it (%s), "+
 				"and its body changed: apply the change to the tickets, then run intake again "+
 				"with this answer and its comments (intake --issue-body <file> --comments-file "+
-				"<file>) and move the ticket again", issue, updated, text(read))
+				"<file>) and move the ticket again", issue, updated, Text(read))
 		}
 		said = fmt.Sprintf("The work issue %s was updated at %s, after intake read it; its body is unchanged: read its comments and labels for what changed\n", issue, updated)
 	}

@@ -2383,33 +2383,6 @@ def assert_paused_refusal(code: int, error: str, command: str) -> None:
 
 
 @pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_paused_answers_by_the_open_pause_issue(worktree, monkeypatch, capsys, paused):
-    calls = pause_door(monkeypatch, paused)
-
-    code = work_tickets.main(["paused", "--worktree", str(worktree), "--repo", PAUSE_REPO])
-
-    out = capsys.readouterr().out
-    assert only_the_pause_search(calls) and calls[0][-2:] == ["--repo", PAUSE_REPO]
-    if paused:
-        assert code == 1 and f"Paused by #3 Pause the fleet {PAUSE_ISSUE['url']}" in out
-    else:
-        assert code == 0 and f"Not paused: no open issue labelled pause in {PAUSE_REPO}" in out
-
-
-def test_paused_hands_its_search_off_as_a_plan_without_gh(worktree, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: pytest.fail(f"gh {args}"))
-
-    assert work_tickets.main(["paused", "--worktree", str(worktree), "--repo", PAUSE_REPO]) == 2
-
-    out = capsys.readouterr().out
-    assert out.startswith(f"GitHub plan: paused? pause issues of {PAUSE_REPO}\n1. list_issues "
-                          '{"labels": ["pause"], "owner": "owner", "perPage": 20, "repo": "repo", '
-                          '"state": "OPEN"}')
-    assert "the fleet is paused: stop here" in out and "Then: no issue listed: not paused" in out
-
-
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
 def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
     calls = pause_door(monkeypatch, paused, lambda arguments: "[]")  # no escalations
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
@@ -2488,18 +2461,6 @@ def test_the_landing_plan_runs_the_pause_search_before_it_opens_the_pull_request
             paused_action({}, "")
     else:
         assert paused_action({}, "") is None
-
-
-def test_route_routes_nothing_while_paused(worktree, monkeypatch, capsys):
-    calls = pause_door(monkeypatch, True)
-    routing = worktree / "route.md"
-    routing.write_text("## Requirements\n\n1. One.\n", encoding="utf-8", newline="\n")
-
-    code = work_tickets.main(["route", "1", "--routing-file", str(routing),
-                              "--worktree", str(worktree), "--repo", PAUSE_REPO])
-
-    assert_paused_refusal(code, capsys.readouterr().err, "route")
-    assert only_the_pause_search(calls)  # the issue is neither read nor edited
 
 
 BUDGET_SUITE = 'print("0.20s call     tests/test_fast.py::test_quick")\nprint("3 passed")\n'

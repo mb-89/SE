@@ -1,5 +1,5 @@
 # The MCP door: the launchers that start the se binary's MCP server and the launch that chooses its
-# root, whose server code is kern's (held in kern's own repository). Read by scripts/door_report.py, whose docstring owns the keys. At warn while the
+# root, whose server code is kern's (held in kern's own repository). Read by `se doors` (components/checks/doors.go), whose documentation owns the keys. At warn while the
 # self-tests and tests that speak JSON-RPC themselves move behind the door.
 door = "mcp"
 level = "warn"

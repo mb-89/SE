@@ -16,11 +16,10 @@ where the binary is older than the checkout's templates: it refuses to load them
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
 
-Run as a command, `go_door.py <verb> [<arguments>]` is `se <verb> <arguments>` through the same
-choice of binary, with no request on its stdin, its stdout, stderr and exit code its own: the door for a
-command line that names a Go verb, such as the commit check `code` (se.toml `[commit_checks]`),
-which so never runs a binary older than its verb. The path each of PATH_FLAGS names is made
-absolute first, as a binary built from `components/` runs there.
+`go_door.py <verb> [<arguments>]` runs `se <verb>` so, for a command line that names no binary
+(se.toml `[tests.checks]`, `[commit_checks]`, as `<se>/scripts/go_door.py`): the value of each of
+PATH_FLAGS made absolute, its stdout printed, its exit code 0 or 1 returned, 2 where it could not
+answer.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
@@ -151,7 +150,9 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
         if done.returncode != 0 and older_than_tree(done.stderr or ""):
             too_old = older_engine(engine, done.stderr, ROOT)
-        older = done.returncode == 2 or bool(too_old)
+        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+        # is no usage error)
+        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if too_old and not (ROOT / "components" / "go.mod").is_file():
@@ -184,41 +185,27 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[i
     return json.loads(call(words, request, root=root, answered=answered)[1])
 
 
-#: The flags of SE's verbs that name a path, which the command makes absolute.
-PATH_FLAGS = ("--repo", "--root", "--se", "--worktree")
-
-
-def absolute(words: list[str]) -> list[str]:
-    """`words` with the path each of PATH_FLAGS names made absolute, as `--flag value` or `--flag=value`."""
-    found = list(words)
-    for index, word in enumerate(found):
-        flag, equals, value = word.partition("=")
-        if equals and flag in PATH_FLAGS:
-            found[index] = f"{flag}={Path(value).resolve()}"
-        elif word in PATH_FLAGS and index + 1 < len(found):
-            found[index + 1] = str(Path(found[index + 1]).resolve())
-    return found
-
-
-def make_parser() -> argparse.ArgumentParser:
-    parser = se_script.parser(prog="go_door.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("words", nargs=argparse.REMAINDER, help="the verb of the se binary and its arguments")
-    return parser
+#: The flags whose value the command line makes absolute, as a binary built with `go run` runs in
+#: SE's `components/`, not where the command was typed.
+PATH_FLAGS = frozenset({"--repo", "--root", "--se", "--doors", "--worktree"})
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = make_parser().parse_args(argv)
+    parser = se_script.parser(prog="go_door.py", description="Run `se <verb>` through the door: the "
+                              "session's binary, else one built from SE's components.")
+    parser.add_argument("words", nargs=argparse.REMAINDER, help="the verb and its arguments")
+    args = parser.parse_args(argv)
     if not args.words:
-        print("go_door.py: name the verb of the se binary to run", file=sys.stderr)
-        return 2
+        parser.error("name the verb")
+    words = [str(Path(word).resolve()) if before in PATH_FLAGS else word
+             for before, word in zip(["", *args.words], args.words)]
     try:
-        done = completed(absolute(args.words), root=ROOT)
+        code, out = call(words, answered=(0, 1))
     except GoDoorError as error:
-        print(f"go_door.py: {error}", file=sys.stderr)
+        print(f"go_door.py: se {' '.join(args.words[:1])}: {error}", file=sys.stderr)
         return 2
-    sys.stdout.write(done.stdout or "")
-    sys.stderr.write(done.stderr or "")
-    return done.returncode
+    print(out, end="")
+    return code
 
 
 if __name__ == "__main__":

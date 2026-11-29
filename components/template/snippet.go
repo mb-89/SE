@@ -201,3 +201,41 @@ func matchLine(message, text string) (Object, bool) {
 	}
 	return found, true
 }
+
+// Find is the fields of the first stretch of text that is the template's message, as interfaces.py
+// `find` reads a message in a comment: for a snippet, a stretch starts at a line its first line
+// matches and ends at a blank line or the text's end, so a comment's footer is no part of it; for a
+// one-line message, the first line that is it. False where no stretch is.
+func Find(t *Template, text string) (Object, bool) {
+	if t.Message == "" {
+		return nil, false
+	}
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	if !t.IsSnippet() {
+		for _, line := range lines {
+			if found, ok := matchLine(t.Message, line); ok {
+				return found, true
+			}
+		}
+		return nil, false
+	}
+	first := strings.SplitN(t.Message, "\n", 2)[0]
+	for start, candidate := range lines {
+		if _, ok := matchLine(first, candidate); !ok && strings.TrimSpace(candidate) != strings.TrimSpace(first) {
+			continue
+		}
+		var ends []int
+		for end := start + 1; end < len(lines); end++ {
+			if strings.TrimSpace(lines[end]) == "" {
+				ends = append(ends, end)
+			}
+		}
+		ends = append(ends, len(lines))
+		for _, end := range ends {
+			if found := snippetFields(t, strings.Join(lines[start:end], "\n")); len(found) > 0 {
+				return found, true
+			}
+		}
+	}
+	return nil, false
+}

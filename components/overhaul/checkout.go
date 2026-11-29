@@ -16,13 +16,14 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"kern/v4/git"
+	"se/components/checks"
 )
 
 // Checkout is what the facts read of a checkout: its code and tests by path, its authored text and
 // templates, its tracked files with the last change of each, CI's seconds per test file, the
-// coverage measurement and the rule's levels, and what SE's Python answers where this component has
-// no implementation of its own: the files over hygiene's bound with their reasons, the doors with
-// their reaches, and the recorded overruns of a time budget.
+// coverage measurement and the rule's levels; what the checks find (components/checks): the files
+// over the long-files bound with their reasons and the doors with their reaches; and what SE's
+// Python answers where no Go implementation stands: the recorded overruns of a time budget.
 type Checkout struct {
 	Root        string
 	Scripts     map[string]string
@@ -43,7 +44,8 @@ type Checkout struct {
 	Doors       []Door
 }
 
-// LongFile is a file over hygiene's bound with its line count and the reason se.toml states.
+// LongFile is a file over the long-files bound (components/checks, `se long-files`) with its line
+// count and the reason se.toml states.
 type LongFile struct {
 	At     string `json:"at"`
 	Lines  int    `json:"lines"`
@@ -51,14 +53,8 @@ type LongFile struct {
 }
 
 // Door is a door the checkout declares, with its level, its contract tests and the reaches outside
-// it door_report.py finds.
-type Door struct {
-	Door          string   `json:"door"`
-	Level         string   `json:"level"`
-	ContractTests []string `json:"contract_tests"`
-	Reaches       int      `json:"reaches"`
-	Files         int      `json:"files"`
-}
+// it the doors check finds (components/checks, `se doors --json`).
+type Door = checks.DoorRow
 
 // The checkout's paths the facts read.
 const (
@@ -66,6 +62,9 @@ const (
 	fileSeconds  = "tests/file-seconds.json"
 	templatesDir = "templates/"
 )
+
+// LongBound is the line bound of the long files the facts list: the long-files check's.
+var LongBound = checks.LongLines
 
 // defaultAuthored is the authored text where se.toml names none: every tracked Markdown file.
 var defaultAuthored = []string{"**/*.md"}
@@ -79,6 +78,16 @@ type Run func(ctx context.Context, dir string, env, argv []string) (stdout, stde
 type Python struct {
 	SE  string
 	Run Run
+	// Syntax runs the Python syntax reader the doors check asks (components/checks); nil runs it on
+	// the machine.
+	Syntax checks.Run
+}
+
+func (p Python) syntax() checks.Run {
+	if p.Syntax == nil {
+		return checks.Program
+	}
+	return p.Syntax
 }
 
 func (p Python) argv(script string, args ...string) []string {
@@ -294,18 +303,17 @@ func ReadCheckout(ctx context.Context, root string, history bool, python Python)
 	if c.Components, err = componentsOf(root); err != nil {
 		return nil, err
 	}
-	var long struct {
-		Bound int        `json:"bound"`
-		Files []LongFile `json:"files"`
-	}
-	if err := python.ask(ctx, root, &long, "hygiene.py", "--repo", root, "--long-files"); err != nil {
+	long, err := (&checks.Hygiene{Root: root}).LongFileFacts(LongBound)
+	if err != nil {
 		return nil, err
 	}
-	c.Bound, c.Long = long.Bound, long.Files
-	if declared, _ := filepath.Glob(filepath.Join(root, "scripts", "doors", "*.toml")); len(declared) > 0 {
-		if err := python.ask(ctx, root, &c.Doors, "door_report.py", "--root", root, "--doors",
-			filepath.Join(root, "scripts", "doors"), "--json"); err != nil {
-			return nil, err
+	c.Bound = LongBound
+	for _, file := range sortedKeys(long) {
+		c.Long = append(c.Long, LongFile{file, long[file].Lines, long[file].Reason})
+	}
+	if folder := filepath.Join(root, "scripts", "doors"); (&checks.Hygiene{Root: root}).DoorsSkip() == "" {
+		if c.Doors, err = checks.DoorRows(ctx, python.syntax(), python.SE, root, folder); err != nil {
+			return nil, fmt.Errorf("doors: %v", err)
 		}
 	}
 	if err := python.ask(ctx, root, &c.Overruns, "work_tickets.py", "metrics", "--overruns"); err != nil {

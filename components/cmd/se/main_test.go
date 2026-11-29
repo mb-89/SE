@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"se/components/checks"
 	"strings"
 	"testing"
 	"time"
@@ -188,5 +189,11 @@ func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("SE's tracked wiring made the session folder (%v), and wants none", err)
+	}
+}
+
+func TestTheHygienesCodeCheckIsTheOverhauls(t *testing.T) {
+	if checks.CodeCheck == nil {
+		t.Fatal("se hygiene's check code has no code check: set checks.CodeCheck to overhaul.CodeCheck")
 	}
 }

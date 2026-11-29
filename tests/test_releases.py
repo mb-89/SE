@@ -288,10 +288,17 @@ def test_an_untagged_version_is_tagged_as_it_is(checkout, capsys):
     assert "Released v2.0.0 as it is: tagged " in out
 
 
+def save_snapshot(root: Path, issue: dict) -> None:
+    """Record `issue` as intake's snapshot of the work issue (`se issues intake`, components/delegation)."""
+    work = root / ".se" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "issue.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def test_other_branches_and_merges_release_nothing(checkout, capsys):
     integrate(checkout, "feature/topic-20261106")
     git(checkout, "switch", "-q", "-c", "fix/other-20261106")
-    work_tickets.save_snapshot(checkout, {"repo": "git.example/o/origin", "number": 1,
+    save_snapshot(checkout, {"repo": "git.example/o/origin", "number": 1,
                                           "title": "fix/other-20261106",
                                           "labels": [{"name": "repo:origin"}]})
     work_tickets.sibling("verdicts").record(checkout, "suite", "HEAD", True)  # every push needs it

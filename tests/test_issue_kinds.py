@@ -75,10 +75,3 @@ def test_each_run_kind_names_its_deck_cover_closing_question_and_filing_rule():
                     "overhaul": ("Overhaul report", False, True)}
 
 
-def test_intake_refuses_a_retro_issue_before_writing_a_ticket(tmp_path):
-    retro = {"repo": "owner/repo", "number": 30, "url": "https://github.com/owner/repo/issues/30",
-             "title": "retro-20261112", "body": "", "updatedAt": "2026-11-27T00:00:00Z",
-             "labels": [{"name": "retro"}], "comments": []}
-    with pytest.raises(work_tickets.QueueError, match=r"run `retro.py collect 30` for it"):
-        work_tickets.intake(tmp_path, None, None, answered=retro)
-    assert not list((tmp_path / ".se" / "work" / "todo").glob("*.md"))

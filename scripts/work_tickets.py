@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import fnmatch
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -72,8 +74,6 @@ import se_script
 
 STATES = ("todo", "held", "done")
 DIRECTORIES = (*STATES, "notes")
-ID_PATTERN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z")
-HEADING_PATTERN = re.compile(r"^#\s+([^:\s]+):\s+(.+?)\s*$")
 CHECKBOX_PATTERN = re.compile(r"^\s*-\s+\[([ xX])\]\s+(.+?)\s*$")
 SECTION_PATTERN = re.compile(r"^##\s+(.+?)\s*$")
 REQUIREMENT_PATTERN = re.compile(r"^(\d+)\.\s+(.*\S)\s*$")
@@ -91,11 +91,6 @@ ROUTING_SECTION = "Routing"
 FRONT_MATTER_PATTERN = re.compile(r"\A---\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.DOTALL)
 HTML_COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.DOTALL)
 ISSUE_URL_PATTERN = re.compile(r"^https?://([^/]+)/([^/]+)/([^/]+)/issues/\d+$")
-CROSS_REFERENCE_PATTERN = re.compile(
-    r"https?://(?P<host>[\w.-]+)/(?P<url_owner>[\w.-]+)/(?P<url_repo>[\w.-]+)"
-    r"/(?:issues|pull|blob|tree)(?![\w.-])[^\s)>\]]*(?<![.,;:!?])"
-    r"|(?<![\w/.-])(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)#\d+"
-)
 REMOVED_PYTHON_TEST_PATTERN = re.compile(r"^-\s*def\s+(test_[A-Za-z0-9_]+)\s*\(")
 REMOVED_JAVASCRIPT_TEST_PATTERN = re.compile(
     r"""^-\s*(?:test|it)\s*\(\s*(?P<quote>["'`])(?P<name>.*?)(?P=quote)"""
@@ -142,9 +137,6 @@ ISSUE_FIELDS = "number,title,body,url,updatedAt,comments,labels"
 ISSUE_SNAPSHOT = "issue.json"
 COMMENTS_READ = "comments-read.json"
 BODY_READ = "body-read.json"
-# Written by an intake from files (without gh): the first move out of todo reads the issue again
-# (se queue move, components/queue tickets.go `reread`).
-REREAD = "reread-before-hold.json"
 # The issue templates belong to se, wherever a project keeps it; messages name them relative to it.
 TEMPLATE_DIRECTORY = ".github/ISSUE_TEMPLATE"
 TEMPLATES = Path(__file__).resolve().parents[1] / TEMPLATE_DIRECTORY
@@ -196,7 +188,6 @@ OUTSIDE_PAGE = 100
 DISCOVERY_DIRECTORY = Path(".se") / "work" / "probe"
 DISCOVERY_INDEX = "evidence.md"
 DISCOVERY_CONFIG = "discovery.json"
-DISCOVERY_LABEL = "discovery"
 LOCAL_CORES_PER_WORKER = 2
 LOCAL_MEMORY_MIB_PER_WORKER = 4096
 
@@ -214,23 +205,11 @@ class MissingGhError(QueueError):
 
 
 @dataclass(frozen=True)
-class Ticket:
-    ticket_id: str
-    state: str
-    path: Path
-    content: str
-
-
-@dataclass(frozen=True)
 class Mirror:
     remote: str
     branch: str
     fetch: bool
     public: bool
-
-
-def valid_id(value: str) -> bool:
-    return bool(ID_PATTERN.fullmatch(value)) and value not in {".", ".."}
 
 
 def worktree_root(value: str) -> Path:
@@ -280,52 +259,6 @@ def discovery_index(root: Path) -> Path | None:
     if not isinstance(configured, str):
         raise QueueError(f"Discovery configuration {config} has an invalid root")
     return discovery_directory(root, configured) / DISCOVERY_INDEX
-
-
-def read_ticket(path: Path, state: str) -> Ticket:
-    if path.is_symlink() or not path.is_file() or path.suffix.lower() != ".md":
-        raise QueueError(f"Malformed ticket entry: {path.name}")
-    try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as error:
-        raise QueueError(f"Cannot read ticket {path.name}: {error}") from error
-    first_line = content.splitlines()[0] if content.splitlines() else ""
-    match = HEADING_PATTERN.fullmatch(first_line)
-    if match is None or not valid_id(match.group(1)):
-        raise QueueError(f"Malformed ticket identity in {path.name}")
-    return Ticket(match.group(1), state, path, content)
-
-
-def scan_queue(root: Path) -> tuple[dict[str, Path], list[Ticket], list[str]]:
-    paths = queue_paths(root)
-    errors: list[str] = []
-    for state, path in paths.items():
-        if not path.is_dir():
-            errors.append(f"Missing or invalid queue directory: {state}")
-
-    tickets: list[Ticket] = []
-    for state in STATES:
-        if not paths[state].is_dir():
-            continue
-        for path in sorted(
-            paths[state].iterdir(),
-            key=lambda item: (item.name.casefold(), item.name),
-        ):
-            try:
-                tickets.append(read_ticket(path, state))
-            except (QueueError, OSError) as error:
-                errors.append(str(error))
-
-    by_id: dict[str, list[Ticket]] = {}
-    for ticket in tickets:
-        by_id.setdefault(ticket.ticket_id, []).append(ticket)
-    for ticket_id, matches in sorted(by_id.items()):
-        if len(matches) > 1:
-            locations = ", ".join(
-                f"{ticket.state}/{ticket.path.name}" for ticket in matches
-            )
-            errors.append(f"Duplicate ticket ID {ticket_id}: {locations}")
-    return paths, tickets, errors
 
 
 def section_content(content: str, section_name: str) -> list[str]:
@@ -1222,24 +1155,6 @@ def issue_answer(issue_file: Path) -> dict[str, object]:
     return data
 
 
-def answered_issue(issue_file: Path, comments_file: Path | None) -> dict[str, object]:
-    """The work issue from the files the session saved its GitHub tools' answers to: the issue as
-    `issue_read` (method `get`) or the REST API answers it, and its comments as `issue_read`
-    (method `get_comments`) or the REST API list them."""
-    data = issue_answer(issue_file)
-    comments = None
-    if comments_file is not None:
-        listed = json_answer(comments_file, "work issue comments")
-        if isinstance(listed, dict):
-            listed = listed.get("comments", listed.get("items"))
-        if not isinstance(listed, list) or not all(isinstance(item, dict) for item in listed):
-            raise QueueError(
-                f"The comments file {comments_file} holds no list of comments: save the answer "
-                "of your GitHub tools' comment read to it")
-        comments = listed
-    return issue_record(data, comments)
-
-
 def issue_body_text(file: Path) -> str:
     """The work issue's body from `file`: the body itself, or the issue as a GitHub tool, the
     REST API or gh answers it, saved as JSON."""
@@ -1285,25 +1200,6 @@ def records(root: Path) -> Path:
     return folder
 
 
-def init_queue(root: Path, discovery: bool = False, probe_root: str | None = None) -> None:
-    """Make the ticket queue of the worktree `root`, with its discovery evidence's index where
-    `discovery` asks for it: `se queue init` (components/queue)."""
-    words = ["queue", "init", "--worktree", str(root)]
-    if discovery:
-        words += ["--discovery", *(["--probe-root", probe_root] if probe_root else [])]
-    try:
-        go_door.call(words)
-    except go_door.GoDoorError as error:
-        raise QueueError(str(error).removeprefix("error: ")) from error
-
-
-def save_snapshot(root: Path, issue: dict[str, object]) -> None:
-    records(root)
-    snapshot_path(root).write_text(
-        json.dumps(issue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
-    )
-
-
 def comment_state(comments: list[dict[str, object]]) -> dict[str, object]:
     """What a read of the work issue's comments records: their count and the newest one's id."""
     return {"count": len(comments), "newest": str(comments[-1]["id"]) if comments else ""}
@@ -1327,19 +1223,6 @@ def load_comments_read(root: Path) -> dict[str, object] | None:
             f"Cannot read the comments-read record {path}: {error}; record the comments again "
             "with comments-read --count <n> --newest <id>"
         ) from error
-
-
-def record_comments_read(root: Path, state: dict[str, object]) -> None:
-    if int(state["count"]) < 0 or bool(state["newest"]) != bool(state["count"]):
-        raise QueueError(
-            "comments-read: --count must be 0 with an empty --newest, or positive with the newest "
-            f"comment's id; got --count {state['count']} --newest {state['newest']!r}"
-        )
-    records(root)
-    comments_read_path(root).write_text(
-        json.dumps({"count": int(state["count"]), "newest": str(state["newest"])}) + "\n",
-        encoding="utf-8", newline="\n",
-    )
 
 
 def body_hash(body: str) -> str:
@@ -1366,24 +1249,6 @@ def load_body_read(root: Path) -> str | None:
             f"Cannot read the body-read record {path}: {error}; record the body again with "
             "body-read"
         ) from error
-
-
-def record_body_read(root: Path, body: str) -> None:
-    records(root)
-    body_read_path(root).write_text(
-        json.dumps({"sha256": body_hash(body)}) + "\n", encoding="utf-8", newline="\n",
-    )
-
-
-def body_read(root: Path, file: Path | None) -> None:
-    """Record the work issue's body as read: from `file`, as the worker's GitHub tools read it,
-    or, without one, as gh reads it now."""
-    if file is not None:
-        body = issue_body_text(file)
-    else:
-        snapshot = required_snapshot(root)
-        body = str(fetch_issue(root, int(snapshot["number"]), str(snapshot["repo"]))["body"])
-    record_body_read(root, body)
 
 
 def changed_body_error(recorded: str, body: str, issue: str) -> QueueError | None:
@@ -1606,20 +1471,6 @@ def one_line(text: str, limit: int = 90) -> str:
     return line[: limit - 3].rsplit(" ", 1)[0] + "..."
 
 
-def requirement_prefix(issue: int, number: int) -> str:
-    """A requirement ticket's ID starts with its issue's and its requirement's number, so the
-    tickets of several work issues in one worktree never collide."""
-    return f"{issue}-r{number}-"
-
-
-def delivery_ticket(issue: int) -> str:
-    return f"{issue}-delivery"
-
-
-def is_discovery_issue(issue: dict[str, object]) -> bool:
-    return DISCOVERY_LABEL in issue_labels(issue)
-
-
 #: The work issue's optional section of steps only the owner takes, which the field report carries
 #: under the same heading (.github/ISSUE_TEMPLATE/work.md).
 OWNER_STEP_SECTION = "Owner step"
@@ -1645,114 +1496,6 @@ def owner_step_problems(report: str, issue_body: str) -> list[str]:
                                                          OWNER_STEP_SECTION.casefold())))
     return [f'section "## {OWNER_STEP_SECTION}" does not carry the work issue\'s owner step: '
             f"{step}" for step in owner_steps(issue_body) if plain(step) not in carried]
-
-
-def planned_tickets(issue: dict[str, object]) -> list[tuple[str, str]]:
-    """Derives one ticket per numbered requirement plus the delivery ticket."""
-    sections = issue_sections(issue["body"])
-    requirements = {n: text for n, (_, text) in requirement_items(issue["body"]).items()}
-    if not requirements:
-        requirements = {1: section(sections, "goal") or issue["title"]}
-    owner = section(sections, "design owner") or "Named in the work issue."
-    tickets: list[tuple[str, str]] = []
-    previous = "None"
-    discovery = is_discovery_issue(issue)
-    for number, text in sorted(requirements.items()):
-        ticket_id = requirement_prefix(int(issue["number"]), number) + slug(text)
-        verification = (
-            "- [ ] Discovery evidence is recorded in the evidence index.\n"
-            if discovery
-            else "- [ ] Its focused tests and the affected real command pass.\n"
-        )
-        tickets.append((ticket_id, (
-            f"# {ticket_id}: {one_line(text.splitlines()[0])}\n\n"
-            "## Design\n\n"
-            f"Work issue {issue['url']}, requirement {number}; before starting, "
-            "check whether it changed (its updated_at and comment count) and reread it only then.\n\n"
-            f"Design owner: {owner}\n\n"
-            f"## Scope\n\n{text}\n\n"
-            f"## Dependencies\n\n{previous}\n\n"
-            "## Acceptance\n\n"
-            f"- [ ] Requirement {number} is implemented as the work issue states it now.\n"
-            f"{verification}\n"
-            "## Evidence\n"
-        )))
-        previous = f"`{ticket_id}` (the work issue orders its requirements)."
-    acceptance = section(sections, "acceptance")
-    verification = (
-        "Discovery evidence from the work issue."
-        if discovery
-        else section(sections, "verification") or "As the work issue states."
-    )
-    delivery = delivery_ticket(int(issue["number"]))
-    tickets.append((delivery, (
-        f"# {delivery}: Deliver {issue['title']}\n\n"
-        "## Design\n\n"
-        f"Work issue {issue['url']}, sections Acceptance and Verification; the delivery steps "
-        "are in `src/agents/worker.md`.\n\n"
-        f"## Scope\n\nVerification from the work issue:\n\n{verification}\n\n"
-        "## Dependencies\n\n"
-        + ", ".join(f"`{ticket_id}`" for ticket_id, _ in tickets) + "\n\n"
-        "## Acceptance\n\n"
-        + (
-            "- [ ] Discovery evidence is complete and linked from the field report.\n"
-            if discovery else f"{acceptance}\n"
-        )
-        + "".join(f"- [ ] The field report's \"## {OWNER_STEP_SECTION}\" carries the owner step: "
-                  f"{step}\n" for step in owner_steps(str(issue["body"])))
-        + "- [ ] Branch pushed, pull request to the integration branch opened with the field "
-          "report as its description.\n\n"
-        "## Evidence\n"
-    )))
-    return tickets
-
-
-def intake(
-    root: Path, number: int | None, repo: str | None, discovery: bool = False,
-    probe_root: str | None = None, answered: dict[str, object] | None = None,
-) -> tuple[dict[str, object], list[str], list[str]]:
-    """Write the work issue's tickets: read with gh, or `answered`, as the session's GitHub tools
-    read it (`answered_issue`)."""
-    if answered is not None:
-        issue = answered
-    else:
-        issue = read_issue(root, number, resolve_repo(root, repo))
-    init_queue(root)
-    paths, tickets, errors = scan_queue(root)
-    if errors:
-        raise QueueError("; ".join(errors))
-    kinds = sibling("issue_kinds")
-    kinds.check(issue, kinds.WORK, "work_tickets.py intake", QueueError)
-    existing = [ticket.ticket_id for ticket in tickets]
-    created: list[str] = []
-    kept: list[str] = []
-    delivery = delivery_ticket(int(issue["number"]))
-    for ticket_id, content in planned_tickets(issue):
-        key = delivery if ticket_id == delivery else "-".join(ticket_id.split("-", 2)[:2]) + "-"
-        if any(name == key or name.startswith(key) for name in existing):
-            kept.append(ticket_id)
-            continue
-        path = paths["todo"] / f"{ticket_id}.md"
-        inside_root(root, path)
-        with path.open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(content)
-        created.append(ticket_id)
-    if discovery or is_discovery_issue(issue):
-        init_queue(root, True, probe_root)
-    save_snapshot(root, issue)
-    record_comments_read(root, comment_state(issue["comments"]))
-    record_body_read(root, str(issue["body"]))
-    record_claim(root, issue)
-    if answered is not None:
-        reread_path(root).write_text(json.dumps({"updatedAt": issue["updatedAt"]}) + "\n",
-                                     encoding="utf-8", newline="\n")
-    return issue, created, kept
-
-
-def reread_path(root: Path) -> Path:
-    path = queue_paths(root)["todo"].parent / REREAD
-    inside_root(root, path)
-    return path
 
 
 def outside_cutoffs(root: Path) -> dict[str, int]:
@@ -1952,197 +1695,6 @@ def outside_over_rest(root: Path, cutoffs: dict[str, int]) -> dict[str, object]:
     return {"data": data}
 
 
-def bare_cross_repository_references(body: str, repo: str) -> list[str]:
-    """References in a work issue to another repository with no quoted block next to them.
-
-    A cloud worker reads only its own repository, so what it needs from another one is quoted
-    inline (work-model skill, "Writing work issues"): a reference counts as quoted when it sits in
-    a quote or code block, follows one directly (an attribution), or the nearest non-blank line
-    after it opens one. The URL form counts only on GitHub hosts (github.com, or the host of the
-    work issue's own repository) and only for issue, pull request, blob and tree paths."""
-    parts = [part.casefold() for part in repo.split("/")]
-    own_owner, own_repo = parts[-2:]
-    github_hosts = {"github.com", *parts[:-2]}
-    lines = body.splitlines()
-    fenced, in_block = False, []
-    for line in lines:
-        opens_fence = line.lstrip().startswith("```")
-        in_block.append(fenced or opens_fence or line.lstrip().startswith(">"))
-        fenced = fenced != opens_fence
-
-    def quoted(index: int) -> bool:
-        if in_block[index] or (index > 0 and in_block[index - 1]):
-            return True
-        index += 1
-        while index < len(lines) and not lines[index].strip():
-            index += 1
-        return index < len(lines) and in_block[index]
-
-    bare = []
-    for index, line in enumerate(lines):
-        if quoted(index):
-            continue
-        for match in CROSS_REFERENCE_PATTERN.finditer(line):
-            if match.group("host") and match.group("host").casefold() not in github_hosts:
-                continue
-            owner = match.group("url_owner") or match.group("owner")
-            name = match.group("url_repo") or match.group("repo")
-            if (owner.casefold(), name.casefold()) != (own_owner, own_repo):
-                bare.append(match.group(0))
-    return bare
-
-
-def issue_changes(previous: dict[str, object] | None, issue: dict[str, object]) -> dict[str, object]:
-    old_comments = {comment["id"]: comment for comment in (previous or {}).get("comments", [])}
-    changes: dict[str, object] = {
-        "issue": issue["url"],
-        "number": issue["number"],
-        "updatedAt": issue["updatedAt"],
-        "first_read": previous is None,
-        "title": None,
-        "body_diff": [],
-        "requirements_changed": [],
-        "requirements_added": [],
-        "requirements_removed": [],
-        "new_comments": [c for c in issue["comments"] if c["id"] not in old_comments],
-        "edited_comments": [
-            c for c in issue["comments"]
-            if c["id"] in old_comments and old_comments[c["id"]]["body"] != c["body"]
-        ],
-    }
-    if previous is not None:
-        if previous["title"] != issue["title"]:
-            changes["title"] = [previous["title"], issue["title"]]
-        changes["body_diff"] = list(difflib.unified_diff(  # a beat is no change (without_beat)
-            without_beat(previous["body"]).splitlines(), without_beat(issue["body"]).splitlines(),
-            "before", "now", lineterm="", n=1,
-        ))
-        old_items, new_items = requirement_items(previous["body"]), requirement_items(issue["body"])
-        changes["requirements_changed"] = sorted(
-            n for n in new_items if n in old_items and old_items[n] != new_items[n])
-        changes["requirements_added"] = sorted(set(new_items) - set(old_items))
-        changes["requirements_removed"] = sorted(set(old_items) - set(new_items))
-    changes["changed"] = bool(
-        changes["first_read"] or changes["title"] or changes["body_diff"]
-        or changes["new_comments"] or changes["edited_comments"]
-    )
-    return changes
-
-
-def refresh(root: Path, number: int | None, repo: str | None) -> dict[str, object]:
-    previous = load_snapshot(root)
-    if number is None:
-        if previous is None:
-            raise QueueError("No work issue recorded; pass --issue N")
-        number = previous["number"]
-    if repo is None and previous is not None and previous["number"] == number:
-        repo = previous["repo"]
-    if repo is None:
-        repo = remote_repo(root)
-        if repo is None:
-            raise QueueError(
-                "No repository: pass --repo [HOST/]OWNER/REPO or add a git remote origin")
-    inside = outside_switch(root)
-    feedback.phase(f"read work issue #{number}")
-    issue = read_issue(root, number, repo, associations=inside is not None)
-    kinds = sibling("issue_kinds")
-    kinds.check(issue, kinds.WORK, "work_tickets.py refresh", QueueError)
-    if previous is not None and previous["number"] != number:
-        previous = None
-    feedback.phase("compare it with the last read")
-    changes = issue_changes(previous, issue)
-    save_snapshot(root, issue)
-    if inside is not None:
-        for key in ("new_comments", "edited_comments"):
-            changes[key] = [outside_comment(comment, inside) for comment in changes[key]]
-    changes["change_comments"] = change_comments(
-        [comment for key in ("new_comments", "edited_comments") for comment in changes[key]
-         if not comment.get("outside")])
-    return changes
-
-
-#: The comment templates SE changes a filed work issue through (the catch-up skill's hard rules),
-#: which refresh reads as fields.
-CHANGE_TEMPLATES = ("scope-change", "planned-split", "re-scope", "reopen")
-
-
-def change_comments(comments: list[dict[str, object]]) -> list[dict[str, object]]:
-    """Each of `comments` that holds one of CHANGE_TEMPLATES, in their order: its URL, the template
-    and its fields as scripts/interfaces.py reads them."""
-    interfaces = sibling("interfaces")
-    found = []
-    for comment in comments:
-        for template in CHANGE_TEMPLATES:
-            fields = interfaces.find(template, str(comment.get("body") or ""))
-            if fields is not None:
-                found.append({"url": comment.get("url"), "template": template, "fields": fields})
-                break
-    return found
-
-
-def change_lines(change: dict[str, object]) -> list[str]:
-    """What a change comment (change_comments) asks of the worker, a line each: the requirements and
-    acceptance a scope change adds or replaces, a split's pieces, a re-scope's moved and dropped
-    parts, a reopen's follow-up."""
-    fields, template = change["fields"], change["template"]
-    lines = [f"{template} ({change['url']}): {fields.get('summary') or fields.get('follow_up')}"]
-    if template == "scope-change":
-        lines.append(f"  the person, {fields['said']}: \"{fields['quote']}\"")
-        lines += [f"  requirement {row['number']} added: {row['text']}" for row in fields.get("added") or []]
-        lines += [f"  requirement {row['number']} replaced: {row['text']}" for row in fields.get("replaced") or []]
-        lines += [f"  acceptance added: {row['text']}" for row in fields.get("acceptance") or []]
-        if fields.get("added") or fields.get("replaced") or fields.get("acceptance"):
-            lines.append("  add or edit a ticket for each (work_tickets.py create --acceptance <text>)")
-    elif template == "planned-split":
-        lines += [f"  piece {row['order']}: #{row['issue']} on {row['branch']}: {row['what']}"
-                  for row in fields.get("pieces") or []]
-    elif template == "re-scope":
-        lines.append(f"  landed: {fields['landed']}")
-        lines += [f"  moved to #{row['issue']}: {row['what']}" for row in fields.get("moved") or []]
-        lines += [f"  dropped: {row['what']}: {row['why']}" for row in fields.get("dropped") or []]
-    else:
-        lines.append(f"  closes when: {fields['closes']}")
-    return lines
-
-
-def outside_comment(comment: dict[str, object], inside: tuple[str, ...]) -> dict[str, object]:
-    """`comment` as a role reads it with the `[outside-text]` switch on: unchanged from an inside
-    author, else its body inside the envelope, which names its association."""
-    if is_inside(comment.get("association"), inside):
-        return comment
-    association = str(comment.get("association") or "") or None
-    body, _ = enveloped(str(comment["body"]),
-                        f"a comment by {comment['author']} at {comment['createdAt']}", association)
-    return {**comment, "body": body, "outside": True}
-
-
-def print_changes(changes: dict[str, object]) -> None:
-    header = f"Work issue #{changes['number']} ({changes['issue']})"
-    if not changes["changed"]:
-        print(f"{header}: unchanged since the last read (updated {changes['updatedAt']})")
-        return
-    print(f"{header}: {'first read' if changes['first_read'] else 'CHANGED since the last read'}")
-    if changes["title"]:
-        print(f"title: {changes['title'][0]!r} -> {changes['title'][1]!r}")
-    if changes["body_diff"]:
-        print("body:")
-        for line in changes["body_diff"]:
-            print(f"  {line}")
-    for key, verb in (("requirements_changed", "changed"), ("requirements_added", "added"),
-                      ("requirements_removed", "removed")):
-        for number in changes[key]:
-            print(f"requirement {number} {verb}")
-    if changes["requirements_added"]:
-        print("run intake again to add tickets for added requirements")
-    for change in changes.get("change_comments") or []:
-        for line in change_lines(change):
-            print(line)
-    for key, label in (("new_comments", "comment"), ("edited_comments", "edited comment")):
-        for comment in changes[key]:
-            print(f"{label} by {comment['author']} at {comment['createdAt']} ({comment['url']}):"
-                  f"{comment_mark(comment)}")
-            for line in comment["body"].splitlines():
-                print(f"  {line}")
 
 
 def template_name(name: str) -> str:
@@ -4398,47 +3950,6 @@ def hook_event_of(text: str) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def block(root: Path, number: int, blocker: int, repo: str | None) -> None:
-    issue = fetch_issue(root, number, resolve_repo(root, repo))
-    target_repo = issue["repo"]
-    hostname = repo_host(target_repo)
-    hostname_argument = ["--hostname", hostname] if hostname else []
-    blocker_id = run_gh(
-        root,
-        [
-            "api", f"repos/{api_repo(target_repo)}/issues/{blocker}",
-            *hostname_argument, "--jq", ".id",
-        ],
-    ).strip()
-    try:
-        internal_blocker_id = int(blocker_id)
-    except ValueError as error:
-        raise QueueError(f"Cannot determine the internal id of blocker #{blocker}") from error
-    run_gh(
-        root,
-        [
-            "api", f"repos/{api_repo(target_repo)}/issues/{number}/dependencies/blocked_by", "-X", "POST",
-            *hostname_argument, "-F", f"issue_id={internal_blocker_id}",
-        ],
-    )
-    sections = markdown_sections(issue["body"])
-    blocked = sections.get("blocked by", "")
-    entries = [line for line in blocked.splitlines() if line.strip()]
-    reference = f"#{blocker}"
-    if reference not in entries:
-        entries.append(reference)
-    replacement = "## Blocked by\n\n" + "\n".join(entries).rstrip() + "\n"
-    body = issue["body"]
-    pattern = r"^## Blocked by\s*\n.*?(?=^## |\Z)"
-    if re.search(pattern, body, flags=re.MULTILINE | re.DOTALL):
-        body = re.sub(pattern, replacement + "\n", body, flags=re.MULTILINE | re.DOTALL)
-    else:
-        body = body.rstrip() + "\n\n" + replacement
-    run_gh_with_body(
-        root, ["issue", "edit", str(number), *repo_arguments(target_repo)], body
-    )
-
-
 def issue_api(root: Path, repo: str, path: str) -> dict[str, object]:
     arguments = ["api", f"repos/{api_repo(repo)}/{path}"]
     hostname = repo_host(repo)
@@ -4880,19 +4391,6 @@ def load_beat_record(root: Path) -> dict[str, object] | None:
                 "due": datetime.fromtimestamp(int(fields["due"]), timezone.utc)}
     except (KeyError, ValueError, TypeError) as error:
         raise QueueError(f"Cannot read the beat record {path}: {error}; run intake again") from error
-
-
-def record_claim(root: Path, issue: dict[str, object]) -> None:
-    """After intake: where the work issue is claimed (labelled in-progress), record its beat, the
-    next one due half the claim timeout after its beat line, at once where it has none; else
-    remove a record, so no hook beats an issue nobody claims."""
-    path = beat_record_path(root)
-    if IN_PROGRESS_LABEL not in issue_labels(issue):
-        path.unlink(missing_ok=True)
-        return
-    last = beat_of(str(issue["body"]))
-    due = last + claim_timeout(root) / 2 if last else utc_now()
-    write_beat_record(root, int(issue["number"]), str(issue["repo"]), last, due)
 
 
 def claimed_issue_now(root: Path, number: int, repo: str, door: "RelayDoor | None") -> dict[str, object]:
@@ -6068,11 +5566,6 @@ def with_branch_tip(root: Path, body: str) -> str:
     return BRANCH_TIP_FIELD.sub(lambda match: f"{match[1]}`{tip}`", body, count=1)
 
 
-def fleet_marked(body: str) -> str:
-    """`body` with the fleet marker as its first line, once."""
-    return body if FLEET_MARKER in body else f"{FLEET_MARKER}\n{body}"
-
-
 def field_report_placeholders() -> list[str]:
     """The placeholders in the field report's header, its template the one owner: `<name>` or
     `#<name>`."""
@@ -6080,32 +5573,6 @@ def field_report_placeholders() -> list[str]:
     header = re.split(r"^## ", HTML_COMMENT_PATTERN.sub("", template), maxsplit=1,
                       flags=re.MULTILINE)[0]
     return list(dict.fromkeys(re.findall(r"#?<[^<>\n]+>", header)))
-
-
-def ensure_labels(root: Path, repo: str, labels: list[str]) -> list[str]:
-    """`labels` as `repo` spells them, after one listing: GitHub compares label names without
-    case, so a label that differs from an existing one only in case is that one; each other
-    label is created."""
-    existing = json.loads(run_gh(root, [
-        "label", "list", "--json", "name", "--limit", "500", *repo_arguments(repo),
-    ]) or "[]")
-    names = {str(label["name"]).casefold(): str(label["name"]) for label in existing}
-    for label in labels:
-        if label.casefold() not in names:
-            run_gh(root, [
-                "label", "create", label, "--color", "c5def5",
-                *(("--description", LABEL_DESCRIPTIONS[label]) if label in LABEL_DESCRIPTIONS else ()),
-                *repo_arguments(repo),
-            ])
-            names[label.casefold()] = label
-    return [names[label.casefold()] for label in labels]
-
-
-def work_labels(root: Path, explicit: str | None) -> list[str]:
-    """WORK_LABELS and the `repo:` label of the repository the issue is for: the named one, else
-    this checkout's (whose tracker may hold the issue)."""
-    name = explicit.rstrip("/").rsplit("/", 1)[-1] if explicit else repository_name(root)
-    return [*WORK_LABELS, f"repo:{name.removesuffix('.git')}"]
 
 
 def read_file(file: Path, what: str) -> str:
@@ -6239,199 +5706,6 @@ def session_title(role: str, project: str | None = None, topic: str | None = Non
     return f"{SESSION_TAG}/{project}/{role}/{suffix}"
 
 
-ROUTED_FROM_PATTERN = re.compile(r"^Routed from: (.+?)[ \t]*$", re.MULTILINE)
-
-
-def purpose_key(title: str, body: str) -> tuple[str, str | None]:
-    """The purpose of an issue, the one owner of sameness: its title without a trailing
-    `-yyyymmdd` and, for a routed issue, its `Routed from:` line. Two open issues of one
-    repository with the same key are twins."""
-    routed = ROUTED_FROM_PATTERN.search(body)
-    return DATE_SUFFIX_PATTERN.sub("", title.strip()), routed[1] if routed else None
-
-
-def twins(issues: list[dict[str, object]], key: tuple[str, str | None],
-          exclude: int | None = None) -> list[int]:
-    """The numbers of `issues` with purpose `key`, lowest first, without `exclude`."""
-    return sorted(int(str(issue["number"])) for issue in issues
-                  if int(str(issue["number"])) != exclude
-                  and purpose_key(str(issue.get("title") or ""), str(issue.get("body") or "")) == key)
-
-
-def twin_rule(key: tuple[str, str | None]) -> str:
-    """The sameness condition of `key` in words, as a plan's note states it."""
-    stem, routed = key
-    return (f"whose title without a trailing -yyyymmdd is `{stem}` and whose body has "
-            + (f"the line `Routed from: {routed}`" if routed else "no `Routed from:` line"))
-
-
-def comment_quote(text: str) -> str:
-    """`text` as a Markdown quote, without the fleet marker, template markers and recorded template
-    inputs, so a comment shows it as data and names no template it is not filled from."""
-    templates = sibling("templates")
-    marker = templates.TEMPLATE_MARKER_PATTERN
-    lines = "\n".join(line for line in templates.INPUTS_PATTERN.sub("", text.replace(FLEET_MARKER, ""))
-                      .splitlines() if not marker.fullmatch(line)).strip().splitlines()
-    return "\n".join(f"> {line}".rstrip() for line in lines)
-
-
-def twin_comment(command: str, title: str, body: str, existing: int | None) -> str:
-    """The comment a twin gets instead of a new issue: what `command` would have filed."""
-    what = (f"would have routed #{existing} as" if existing is not None
-            else "would have filed")
-    return (f"Not filed again: `work_tickets.py {command}` {what} a twin of this issue, "
-            f"answered here instead.\n\n**{title}**\n\n{comment_quote(body)}\n")
-
-
-def open_issues_step(action: str, repo: str, key: tuple[str, str | None], note: str,
-                     gives: str) -> Step:
-    return Step(action, "list_issues", {
-        **owner_repo(repo), "state": "OPEN", "perPage": 100, "fields": ["number", "title", "body"]},
-        note=f"Read every open issue (page with `after` until none is left); a twin is one "
-             f"{twin_rule(key)}. {note}", gives=(gives,))
-
-
-def close_duplicate_steps(repo: str, number: object, of: Later, why: str,
-                          condition: str, last: str = "") -> tuple[Step, ...]:
-    """Comment on `number` that it duplicates `of`, then close it with state_reason duplicate;
-    the local runner skips both where `of` is none."""
-    return (
-        Step(f"comment_duplicate:{of.name}", "add_issue_comment", {
-            **owner_repo(repo), "issue_number": number, "body": f"Duplicate of #{of}: {why}.\n"},
-            note=condition),
-        Step(f"close_duplicate:{of.name}", "issue_write", {
-            **owner_repo(repo), "method": "update", "issue_number": number, "state": "closed",
-            "state_reason": "duplicate", "duplicate_of": of}, note=condition + last),
-    )
-
-
-def used_steps(repo: str, name: str, existing: int | None) -> tuple[Step, ...]:
-    """The steps that refuse a name already used (work model, Issues): the title of an open issue
-    that is no twin, or of a closed one, or an existing branch of the repository."""
-    other = f" other than #{existing}" if existing is not None else ""
-    stop = (f" Where one is `{name}`, stop: the name is used, nothing is filed; choose another "
-            "name.")
-    return (
-        Step("find_used:issues", "search_issues", title_search(repo, name),
-             note=f"Only where step 1 found no twin. One search, open and closed issues alike "
-                  "(without the tool: `gh api -X GET search/issues -f q=<query>`); compare each "
-                  f"title found, and each open issue's{other} from step 1, with the name exactly."
-                  + stop),
-        Step("find_used:branches", "list_branches", {**owner_repo(repo), "perPage": 100},
-             note="Only where step 1 found no twin. Read every branch (page with `page` until "
-                  "none is left), or ask git once: `git ls-remote <the repository> "
-                  f"refs/heads/{name}`." + stop),
-    )
-
-
-def title_search(repo: str, name: str) -> dict[str, object]:
-    """The one search_issues request for the issues of `repo` whose title holds `name`: GitHub's
-    search matches words, so the caller compares each title found exactly."""
-    return {"query": f'repo:{api_repo(repo)} is:issue in:title "{name}"', "perPage": 100}
-
-
-def used_refusal(command: str, name: str, clashes: list[str]) -> QueueError:
-    """The refusal of a name already used, naming each clash."""
-    return QueueError(
-        f"{command}: the name `{name}` is used already by {'; '.join(clashes)}; a name is used "
-        "once, by one ticket and its branch, so choose another (work model, Issues); nothing was "
-        "filed")
-
-
-def used_by_issues(name: str, issues: list[dict[str, object]], exclude: int | None) -> list[str]:
-    """Each issue of `issues` titled `name`, other than `exclude`, as a clash."""
-    once = {int(str(issue["number"])): issue for issue in reversed(issues)}  # each issue once
-    return [f"#{number} ({str(issue.get('state') or 'open').lower()})"
-            for number, issue in sorted(once.items())
-            if str(issue.get("title") or "").strip() == name and number != exclude]
-
-
-def issues_titled(root: Path, repo: str, name: str) -> list[dict[str, object]]:
-    """The issues of `repo`, open and closed, whose title holds `name`, through gh's search."""
-    return json.loads(run_gh(root, [
-        "issue", "list", "--state", "all", "--search", f'"{name}" in:title',
-        "--json", "number,title,state", "--limit", "100", *repo_arguments(repo),
-    ]) or "[]")
-
-
-def branch_named(root: Path, repo: str, name: str) -> bool:
-    """Whether `repo` has the branch `name`, read through gh."""
-    hostname = repo_host(repo)
-    found = json.loads(run_gh(root, [
-        "api", f"repos/{api_repo(repo)}/git/matching-refs/heads/{name}",
-        *(("--hostname", hostname) if hostname else ())]) or "[]")
-    return any(isinstance(ref, dict) and ref.get("ref") == f"refs/heads/{name}" for ref in found)
-
-
-def filing_plan(repo: str, command: str, title: str, body: str, filing: Step,
-                existing: int | None = None) -> Plan:
-    """The dedupe plan around `filing`, the step that files the issue (or, for `route`, turns
-    `existing` into a work issue): read the open issues just before; with a twin, comment on it
-    what would have been filed (and close `existing` as its duplicate) and file nothing; otherwise
-    file, read again, and close the new issue as a duplicate of a lower-numbered twin."""
-    key = purpose_key(title, body)
-    twin = Later("twin", 1)
-    stop = " Then stop: nothing is filed."
-    on_twin: tuple[Step, ...] = (
-        Step("comment_twin", "add_issue_comment", {
-            **owner_repo(repo), "issue_number": twin,
-            "body": twin_comment(command, title, body, existing)},
-            note="Only where step 1 found a twin." + ("" if existing is not None else stop)),
-        *(close_duplicate_steps(repo, existing, twin, "routed as a twin of it",
-                                "Only where step 1 found a twin.", stop) if existing is not None else ()),
-    )
-    used = used_steps(repo, title, existing)
-    at = len(on_twin) + len(used) + 2
-    number: object = existing if existing is not None else Later("number", at)
-    lower = Later("lower", at + 1)
-    filed = Step(filing.action, filing.tool, filing.arguments,
-                 note=" ".join(part for part in ("Only where step 1 found no twin.", filing.note)
-                               if part), gives=filing.gives)
-    return Plan(f"{command} {title}", (
-        open_issues_step("find_twin", repo, key, (
-            f"Gives the lowest-numbered twin{f' other than #{existing}' if existing else ''}, "
-            "or none."), "twin"),
-        *on_twin,
-        *used,
-        filed,
-        open_issues_step("find_lower", repo, key, (
-            f"Only where step {at} ran: gives the lowest-numbered twin with a lower number than "
-            f"#{number}, or none: two creators raced."), "lower"),
-        *close_duplicate_steps(repo, number, lower, "filed in a race with it",
-                               f"Only where step {at + 1} found a lower twin."),
-    ))
-
-
-@dataclass(frozen=True)
-class Filed:
-    """What a dedupe plan did: the twin it answered, or the issue it filed (`number`, `url`) and
-    the lower twin it then closed it as a duplicate of; all None where it was handed off. `held`: filed
-    with --hold, off its template."""
-
-    twin: int | None = None
-    number: int | None = None
-    url: str = ""
-    lower: int | None = None
-    held: bool = False
-
-    @property
-    def duplicate(self) -> bool:
-        return self.lower is not None
-
-    def line(self, repo: str, what: str) -> str:
-        """The command's answer for `what` it files: the twin's number, the new issue's URL, or
-        the hand-off."""
-        if self.twin is not None:
-            return (f"Not filed: #{self.twin} {issue_url(repo, self.twin)} has the same purpose; "
-                    "commented on it instead")
-        if self.number is None:
-            return f"Run the GitHub plan above to file the {what} once" + (
-                f"; it is held: {unhold_hint(None)}" if self.held else "")
-        url = self.url or issue_url(repo, self.number)
-        return f"Filed {what} {url}" + (
-            f", closed as a duplicate of #{self.lower}" if self.lower is not None else "") + (
-            f", held: labelled {OFF_TEMPLATE_LABEL} and not ready; {unhold_hint(self.number)}"
-            if self.held else "")
 
 
 def unhold_hint(number: int | None) -> str:
@@ -6439,14 +5713,6 @@ def unhold_hint(number: int | None) -> str:
     filing it again only comments on it, then `unhold`."""
     return ("fix its title or body on the issue itself, then run work_tickets.py unhold "
             + (str(number) if number is not None else "<its number>"))
-
-
-def open_issues(root: Path, repo: str) -> list[dict[str, object]]:
-    """Every open issue of `repo`, read now, with its title and body."""
-    return json.loads(run_gh(root, [
-        "issue", "list", "--state", "open", "--json", "number,title,body", "--limit", "5000",
-        *repo_arguments(repo),
-    ]) or "[]")
 
 
 SE_ROOT = Path(__file__).resolve().parents[1]
@@ -6472,59 +5738,6 @@ def refuse_dangling(repo: str, command: str, body: str) -> None:
             + "\n".join(f"  {finding}" for finding in found))
 
 
-#: Another repository's issue in a work issue's Blocked by: `<owner>/<repository>#<n>`, or a link
-#: to it, `.../<owner>/<repository>/issues/<n>`.
-FOREIGN_ISSUE = re.compile(
-    r"(?:(?<![\w./-])(?P<short>[\w.-]+/[\w.-]+)#\d+\b)"
-    r"|(?:/(?P<linked>[\w.-]+/[\w.-]+)/(?:issues|pull)/\d+\b)")
-#: The release a line names: a semantic version, `v2.3.0` or `2.3.0`.
-RELEASE_VERSION = re.compile(r"(?<![\w.])v?\d+\.\d+\.\d+\b")
-#: A premise the Approach states about the code: a line `Premise: <what holds> (checked: <how>)`,
-#: the work template's Approach says (templates/work.md).
-PREMISE_LINE = re.compile(r"^\s*(?:[-*]\s+)?\**premise\**\s*:", re.IGNORECASE)
-#: How a premise was checked: `checked:` and then the file and line read (`<file>:<line>`) or the
-#: command run, as a code span.
-PREMISE_CHECK = re.compile(r"\bchecked\s*:\s*.*?(?:[\w./-]+:\d+|`[^`]+`)", re.IGNORECASE)
-
-
-def unreleased_blockers(repo: str, body: str) -> list[str]:
-    """The lines of the body's Blocked by that name another repository's issue and no release:
-    a part another repository owns blocks the work only through its release, at a version the
-    work's pin admits (agents/se.md, Work issues)."""
-    own = api_repo(repo).casefold()
-    found = []
-    for line in section(markdown_sections(body), "blocked by").splitlines():
-        foreign = [match.group("short") or match.group("linked")
-                   for match in FOREIGN_ISSUE.finditer(line)]
-        if any(name.casefold() != own for name in foreign) and not RELEASE_VERSION.search(line):
-            found.append(line.strip())
-    return found
-
-
-def unchecked_premises(body: str) -> list[str]:
-    """The `Premise:` lines of the body's Approach that name no check: neither the file and line
-    read nor the command run (templates/work.md, Approach)."""
-    found, fenced = [], False
-    for line in section(markdown_sections(body), "approach").splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        elif not fenced and PREMISE_LINE.match(line) and not PREMISE_CHECK.search(line):
-            found.append(line.strip())
-    return found
-
-
-def refuse_unchecked_filing(repo: str, command: str, body: str) -> None:
-    """Refuse a work issue whose Blocked by names another repository's issue without its release
-    (`unreleased_blockers`), or whose Approach states a premise about the code without its check
-    (`unchecked_premises`), naming each line."""
-    problems = [f"  Blocked by: {line}: another repository's issue blocks only through its "
-                "release; name the release at a version the pin admits, `<owner>/<repository>#<n>, "
-                "released in v<x.y.z>`, or split the requirement off as that repository's issue"
-                for line in unreleased_blockers(repo, body)]
-    problems += [f"  Approach: {line}: name how the premise was checked, `(checked: <file>:<line> "
-                 "read)` or `(checked: `<command>` run)`" for line in unchecked_premises(body)]
-    if problems:
-        raise QueueError(f"{command}: the work issue is not ready to file:\n" + "\n".join(problems))
 
 
 def template_of(name: str):
@@ -6570,11 +5783,6 @@ def template_body(root: Path, template: str, command: str, file: Path | None, fi
         raise QueueError(str(error)) from error
 
 
-def held_labels(labels: list[str]) -> list[str]:
-    """The labels of an issue filed with --hold: without `ready`, with OFF_TEMPLATE_LABEL."""
-    return [*(label for label in labels if label != "ready"), OFF_TEMPLATE_LABEL]
-
-
 def template_findings(root: Path, repo: str, chosen, title: str, body: str,
                   given: str | None = None, recorded: str | None = None) -> tuple[list, list]:
     """The checks a filing runs against the template `chosen` (docs/templating.md "Templates"), one owner for
@@ -6600,46 +5808,18 @@ def template_findings(root: Path, repo: str, chosen, title: str, body: str,
         raise QueueError(str(error)) from error
 
 
-def issue_read(root: Path, repo: str, number: int, issue_file: Path | None, command: str,
-               handing_off: bool) -> dict:
-    """Issue `number` as `command` reads it: from gh, or without gh (`handing_off`) from
-    `issue_file`, the GitHub tools' issue_read answer; refused where neither is there or the
-    issue read is another."""
-    if not handing_off:
-        issue = issue_api(root, repo, f"issues/{number}")
-    elif issue_file is not None:
-        issue = issue_answer(issue_file)
-    else:
-        raise QueueError(
-            f"{command}: gh is not usable, so it cannot read #{number}: save your GitHub tools' "
-            f"issue_read (method get) answer of it to a file and pass --issue-body <file> "
-            f"({WITHOUT_GH})")
-    if int(issue.get("number") or 0) != number:
-        raise QueueError(f"{command}: the issue read is not #{number}: give issue_read's answer of it")
-    return issue
-
-
-def stamp(root: Path, number: int, repo: str | None, template: str | None,
-          issue_file: Path | None) -> str:
-    """Stamp issue `number`, whose body names no template, with the marker of the template it
-    derives from (docs/templates.md "Stamp an issue filed without a marker"): `template`, else the
-    one a new issue with its labels would take (`templates.select`), which the template gate's
-    refusal names. It writes only
-    where the stamped body passes that template's check with the checks a filing runs (the name
-    rule, the private terms, the template's own), whatever `[templates] enforce` says, and changes
-    nothing but the marker line (`templates.stamped`). Without gh, the issue is `issue_file` as
-    the GitHub tools read it and the edit is printed as a plan. Gives the line naming the result."""
-    repo = resolve_repo(root, repo)
-    handing_off = hand_off()
-    issue = issue_read(root, repo, number, issue_file, "stamp", handing_off)
+def stamp_template(root: Path, repo: str, number: int, title: str, body: str, labels: list[str],
+                   template: str | None) -> dict[str, str]:
+    """The template part of `stamp` (the filing gate's step `stamp`, which the Go commands ask): the
+    marker the body names already (`named`), else the body stamped with the marker of the template it
+    derives from and that marker, refused where the stamped body does not pass that template's check."""
     templates = sibling("templates")
-    title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
     named = templates.TEMPLATE_MARKER_PATTERN.search(body)
     if named:
-        return f"#{number} names its template already, nothing stamped: {named.group(0).strip()}"
+        return {"named": named.group(0).strip()}
     if template is None:
         chosen = templates.select(templates.load(SE_ROOT), "issue.edit", body, title,
-                                  labels=sorted(issue_labels(issue))).template
+                                  labels=labels).template
         if chosen is None:
             raise QueueError(f"stamp: no template takes #{number}: name the one it derives from "
                              "with --template")
@@ -6657,15 +5837,7 @@ def stamp(root: Path, number: int, repo: str | None, template: str | None,
     if any(finding.severity == templates.REFUSE for finding in found):
         raise QueueError(templates.report(f"stamp #{number}", chosen, found, refused=True)
                          + f"\nNothing was stamped: fix the issue's body until it passes, then stamp it")
-    marker = chosen.marker_line
-    step = Step("stamp", "issue_write", {**owner_repo(repo), "method": "update",
-                                         "issue_number": number, "body": stamped},
-                note="the body as it stands with the template's marker line added; nothing else changes")
-    if handing_off:
-        print(Plan(f"stamp #{number}", (step,), f"#{number} is stamped: {marker}").text())
-        return f"Run the GitHub plan above to stamp #{number}"
-    run_gh_with_body(root, ["issue", "edit", str(number), *repo_arguments(repo)], stamped)
-    return f"Stamped #{number} {web_url(issue) or issue_url(repo, number)}: {marker}"
+    return {"stamped": stamped, "marker": chosen.marker_line}
 
 
 # The routing `routed_body` writes: HANDLED_MARKER on a line of its own, then the routed template's
@@ -6676,37 +5848,10 @@ ROUTED_PATTERN = re.compile(
     rf"## {ROUTING_SECTION}[ \t]*$", re.MULTILINE)
 
 
-def held_template(number: int, issue: dict[str, object]) -> str:
-    """The template the command that filed held issue `number` checked, by its labels: `ticket` for
-    a backlog issue (`backlog file`), else for a work issue `routed` where its body holds the
-    routing `route` writes (ROUTED_PATTERN) and `work` otherwise (`file`)."""
-    labels = issue_labels(issue)
-    if BACKLOG_LABEL in labels:
-        return "ticket"
-    if "work" in labels:
-        return "routed" if ROUTED_PATTERN.search(str(issue.get("body") or "")) else "work"
-    raise QueueError(f"unhold: #{number} is labelled {', '.join(sorted(labels)) or 'nothing'}, "
-                     f"neither {BACKLOG_LABEL} nor work, so no filing command's template fits it")
-
-
-def unhold(root: Path, number: int, repo: str | None, issue_file: Path | None) -> str:
-    """Check held issue `number` as it stands on GitHub against the template that filed it, with the
-    checks a filing runs, whatever `[templates] enforce` says; where it passes, give a work issue
-    `ready` back and then remove OFF_TEMPLATE_LABEL, so a run cut short leaves it held. Without gh,
-    the issue is `issue_file` as the GitHub tools read it and the label change is printed as a
-    plan. Title and body are never changed. Gives the line naming the result."""
-    repo = resolve_repo(root, repo)
-    handing_off = hand_off()
-    issue = issue_read(root, repo, number, issue_file, "unhold", handing_off)
-    if str(issue.get("state") or "open").lower() != "open":
-        raise QueueError(f"unhold: #{number} is closed: nothing to unhold")
-    labels = issue_labels(issue)
-    if OFF_TEMPLATE_LABEL not in labels:
-        raise QueueError(f"unhold: #{number} is not held ({OFF_TEMPLATE_LABEL}): nothing to unhold")
-    template = held_template(number, issue)
-    title, body = str(issue.get("title") or ""), str(issue.get("body") or "")
-    checked_name("unhold", title)
-    refuse_dangling(repo, "unhold", body)
+def unhold_template(root: Path, repo: str, template: str, title: str, body: str) -> None:
+    """The template part of `unhold` (the filing gate's step `unhold`, which the Go commands ask):
+    the held issue checked against `template` with the checks a filing runs, refused where one
+    refuses; a finding that only warns is printed on stderr."""
     templates = sibling("templates")
     chosen = template_of(template)
     _, found = template_findings(root, repo, chosen, title, body)
@@ -6715,22 +5860,6 @@ def unhold(root: Path, number: int, repo: str | None, issue_file: Path | None) -
     if found:
         print(templates.report("unhold", chosen, found, refused=False).replace(
             "([templates] enforce = warn); filed anyway", "(none refuses); unheld"), file=sys.stderr)
-    work = "work" in labels
-    done = f"{OFF_TEMPLATE_LABEL} removed" + (", ready added" if work else "")
-    plan = Plan(f"unhold #{number}", (
-        *((label_step(repo, number, "ready", add=True),) if work else ()),
-        label_step(repo, number, OFF_TEMPLATE_LABEL, add=False),
-    ), f"#{number} is unheld: {done}")
-    if handing_off:
-        print(plan.text())
-        return f"Run the GitHub plan above to unhold #{number}"
-    if work:
-        ensure_labels(root, repo, ["ready"])
-    run_plan(plan, tracker_actions(root, repo))
-    summary = issue.get("issue_dependencies_summary")
-    blocked = isinstance(summary, dict) and int(summary.get("blocked_by") or 0) > 0
-    return f"Unheld #{number} {web_url(issue) or issue_url(repo, number)}: {done}" + (
-        "; ready and start skip it while its open blockers stay open" if blocked and work else "")
 
 
 def template_check(root: Path, repo: str, command: str, title: str, body: str, template: str,
@@ -6778,265 +5907,6 @@ def template_check(root: Path, repo: str, command: str, title: str, body: str, t
     count = templates.count_refusal(key)
     offer = OFF_TEMPLATE_LABEL if count >= gate.refusals and not private else ""
     raise QueueError(templates.report(command, chosen, found, refused=True, hold=offer))
-
-
-def filed_once(root: Path, repo: str, command: str, title: str, body: str, filing: Step,
-               existing: int | None = None, *, template: str, hold: bool = False,
-               given: str | None = None, prechecked: bool | None = None,
-               listed: list[dict[str, object]] | None = None) -> Filed:
-    """Run the dedupe plan around `filing` through gh, or print it where gh is not signed in; a
-    body naming a missing se command is refused first (`refuse_dangling`), then the title and the
-    body are checked against `template` (`template_check`), before anything is printed or written. Held
-    (`--hold`), the text as `given` is filed instead, labelled OFF_TEMPLATE_LABEL and not ready.
-    `listed`, the open issues the command read just before, is the twin check's first read."""
-    refuse_dangling(repo, command, body)
-    held = (template_check(root, repo, command, title, body, template, existing, hold, given)
-            if prechecked is None else prechecked)
-    if held and given is not None and given != body:
-        refuse_dangling(repo, command, given)
-        body = given
-    if held:
-        labels = filing.arguments.get("labels")
-        filing = Step(filing.action, filing.tool, {
-            **filing.arguments, "body": body,
-            "labels": held_labels([str(label) for label in labels]) if isinstance(labels, list)
-            else f"<the issue's labels with {', '.join(held_labels(work_labels(root, repo)))}>"},
-            note=filing.note, gives=filing.gives)
-    plan = filing_plan(repo, command, title, body, filing, existing)
-    door = relay_door(root, repo) if hand_off() else None
-    if hand_off() and door is None:
-        print(plan.text())
-        return Filed(held=held)
-    key = purpose_key(title, body)
-    state: dict[str, object] = {}
-    issues = door.open_issues if door is not None else lambda: open_issues(root, repo)
-
-    def find_twin(_: dict[str, object], __: str) -> dict[str, object]:
-        state["open"] = listed if listed is not None else issues()
-        found = twins(state["open"], key, existing)  # type: ignore[arg-type]
-        state["twin"] = found[0] if found else None
-        return {"twin": state["twin"]}
-
-    def find_used(_: dict[str, object], what: str) -> None:
-        if state["twin"] is not None:
-            return
-        if what == "issues":
-            found = ([*door.titled(title), *state["open"]]  # type: ignore[misc]
-                     if door is not None else issues_titled(root, repo, title))
-            clashes = used_by_issues(title, found, existing)
-        else:
-            clashes = ([f"the branch `{title}`"]
-                       if (door.branch(title) if door is not None else branch_named(root, repo, title))
-                       else [])
-        if clashes:
-            raise used_refusal(command, title, clashes)
-
-    def comment_twin(arguments: dict[str, object], _: str) -> None:
-        if state["twin"] is not None and door is not None:
-            door.comment(int(str(state["twin"])), str(arguments["body"]))
-        elif state["twin"] is not None:
-            run_gh_with_body(root, ["issue", "comment", str(state["twin"]), *repo_arguments(repo)],
-                             str(arguments["body"]))
-
-    def create(arguments: dict[str, object], _: str) -> dict[str, object] | None:
-        if state["twin"] is not None:
-            return {"number": None}
-        labels = [str(label) for label in arguments["labels"]]  # type: ignore[union-attr]
-        if door is not None:  # GitHub creates a label an issue names that it lacks
-            number = tool_number(door.ask("issue_write", {
-                "method": "create", "title": str(arguments["title"]),
-                "body": str(arguments["body"]), "labels": labels}), "issue")
-            state.update(number=number, url=issue_url(repo, number))
-            return {"number": number}
-        labels = ensure_labels(root, repo, labels)
-        output = run_gh_with_body(root, [
-            "issue", "create", "--title", str(arguments["title"]),
-            *(argument for label in labels for argument in ("--label", label)),
-            *repo_arguments(repo)], str(arguments["body"]))
-        url = output.strip().splitlines()[-1] if output.strip() else ""
-        match = re.search(r"/issues/(\d+)$", url)
-        if match is None:
-            raise QueueError(f"{command}: gh issue create printed no issue URL: {output.strip()!r}")
-        state.update(number=int(match[1]), url=url)
-        return {"number": state["number"]}
-
-    def route(arguments: dict[str, object], _: str) -> None:
-        if state["twin"] is not None:
-            return
-        labels = held_labels(work_labels(root, repo)) if held else work_labels(root, repo)
-        if door is not None:
-            have = door.labels(int(str(existing)))
-            door.edit_issue(int(str(existing)), str(arguments["title"]), str(arguments["body"]),
-                            [*have, *(label for label in labels if label not in have)])
-            state["number"] = existing
-            return
-        labels = ensure_labels(root, repo, labels)
-        run_gh_with_body(root, [
-            "issue", "edit", str(existing), "--title", str(arguments["title"]),
-            *(argument for label in labels for argument in ("--add-label", label)),
-            *repo_arguments(repo)], str(arguments["body"]))
-        state["number"] = existing
-
-    def find_lower(_: dict[str, object], __: str) -> dict[str, object]:
-        number = state.get("number")
-        found = ([twin for twin in twins(issues(), key, int(str(number)))
-                  if twin < int(str(number))] if number is not None else [])
-        state["lower"] = found[0] if found else None
-        return {"lower": state["lower"]}
-
-    def comment_duplicate(arguments: dict[str, object], source: str) -> None:
-        if state[source] is None:
-            return
-        body = re.sub(r"#<[^>]*>", f"#{state[source]}", str(arguments["body"]))
-        if door is not None:
-            door.comment(int(str(arguments["issue_number"])), body)
-            return
-        run_gh_with_body(root, ["issue", "comment", str(arguments["issue_number"]),
-                                *repo_arguments(repo)], body)
-
-    def close_duplicate(arguments: dict[str, object], source: str) -> None:
-        if state[source] is None:
-            return
-        if door is not None:
-            door.ask("issue_write", {"method": "update", "issue_number": arguments["issue_number"],
-                                     "state": "closed", "state_reason": "duplicate",
-                                     "duplicate_of": state[source]})
-            return
-        hostname = repo_host(repo)
-        run_gh(root, ["api", "-X", "PATCH",
-                      f"repos/{api_repo(repo)}/issues/{arguments['issue_number']}",
-                      "-f", "state=closed", "-f", "state_reason=duplicate",
-                      *(("--hostname", hostname) if hostname else ())])
-
-    run_plan(plan, {"find_twin": find_twin, "comment_twin": comment_twin, "find_used": find_used,
-                    "create": create,
-                    "route": route, "find_lower": find_lower,
-                    "comment_duplicate": comment_duplicate, "close_duplicate": close_duplicate})
-    number = state.get("number")
-    return Filed(twin=state["twin"],  # type: ignore[arg-type]
-                 number=None if number is None else int(str(number)), url=str(state.get("url", "")),
-                 lower=state.get("lower"), held=held)  # type: ignore[arg-type]
-
-
-def work_issue_filing(repo: str, title: str, body: str, labels: list[str]) -> Step:
-    """The step that files a work issue titled `title` with `labels`, for `filed_once`."""
-    return Step("create", "issue_write", {
-        **owner_repo(repo), "method": "create", "title": title, "body": body, "labels": labels},
-        gives=("number",))
-
-
-def file_work_issue(
-    root: Path, title: str, file: Path | None, blockers: list[int], repo: str | None,
-    extra: tuple[str, ...] = (), fields: Path | None = None, hold: bool = False, *,
-    gate: bool = True, ready: bool = True, finding=None, attach: int | None = None,
-    separate: str | None = None,
-) -> str:
-    """File a work issue with its labels and the `extra` ones, once (dedupe: work model, Issues);
-    where an open work issue touches the same part (`shared_parts`), file nothing until `attach`
-    names the issue the text is added to as a comment, or `separate` says why it stands alone,
-    which is recorded on the filed issue (work model, Issues, "Same part, one issue");
-    with blockers, link them first and add `ready` last, so the issue is never startable before its
-    blockers are linked. The body is `file`, or `fields` rendered through the work template, checked
-    against it (docs/templating.md "Templates"). The filing check runs first (`filing_check`), unless `gate` is
-    off: a run it files itself. Without `ready` the issue carries no `ready` label, as a run its
-    own agent runs. Returns the filed issue's URL, or the line naming the twin it answered."""
-    if not title.strip():
-        raise QueueError("file needs a title, the ticket's name and its branch")
-    title = checked_name("file", title)
-    body, given = template_body(root, "work", "file", file, fields, lambda path: fleet_marked(
-        read_text_file(path, "work issue body") + "\n"))
-    labels = [*(label for label in work_labels(root, repo) if ready or label != "ready"),
-              *(label for label in extra if label.strip())]
-    repo = resolve_repo(root, repo)
-    refuse_unchecked_filing(repo, "file", body)
-    retro = sibling("retro")
-    if finding is not None and hold:
-        raise QueueError("file --finding cannot use --hold: a held issue is not a finding outcome")
-    refuse_dangling(repo, "file", body)
-    prechecked = template_check(root, repo, "file", title.strip(), body, "work", hold=hold,
-                                given=given)
-    check_door = filing_door(root, repo) if finding is not None else None
-    kind = None
-    if gate or finding is not None:
-        kind = filing_check(root, repo, "file", door=check_door, finding=finding, body=body)
-    first = [label for label in labels if not blockers or label != "ready"]
-    if hand_off() and blockers:
-        raise QueueError(
-            "file --blocked-by links blockers through gh, which is not signed in here; file "
-            "without --blocked-by and name the blockers as #<n> in the body's Blocked by, which "
-            "holds the issue back from ready and start with no link, or run it where gh is "
-            "signed in")
-    shared, listed = same_part(root, repo, title.strip(), body, attach, separate)
-    if attach is not None:
-        return attach_to(root, repo, attach, title.strip(), body)
-    outcome = filed_once(root, repo, "file", title.strip(), body,
-                         work_issue_filing(repo, title.strip(), body, first), template="work",
-                         hold=hold, given=given, prechecked=prechecked, listed=listed)
-    if shared and outcome.number is not None and not outcome.duplicate:
-        record_separate(root, repo, outcome.number, shared, str(separate))
-    if finding is not None:
-        issue_number = outcome.twin or outcome.lower or outcome.number
-        if issue_number is not None:
-            retro.record_outcome(root, repo, finding, "issue", str(issue_number), check_door)
-        else:
-            print(f"After the issue_write create step returns its issue number, record the outcome "
-                  f"with `retro.py outcome {finding} --issue <number>`.")
-    if outcome.number is not None and not outcome.duplicate and blockers:
-        for blocker in blockers:
-            block(root, outcome.number, blocker, repo)
-        if not outcome.held and ready:
-            run_gh(root, ["issue", "edit", str(outcome.number), "--add-label", "ready",
-                          *repo_arguments(repo)])
-    return outcome.line(repo, "work issue")
-
-
-def same_part(root: Path, repo: str, title: str, body: str, attach: int | None,
-              separate: str | None) -> tuple[list[tuple[int, str, list[str]]], list[dict[str, object]] | None]:
-    """The open work issues on the part `body` touches (`shared_parts`), its title's twins aside,
-    as `file` reads them just before it files, and the open issues read; refused where there are
-    some and neither `attach` nor `separate` answers them. Without gh it reads through kern's
-    relay, else names the read for the session and gives none."""
-    if hand_off():
-        door = relay_door(root, repo)
-        if door is None:
-            print("file: before filing, read the open work issues with your GitHub tools "
-                  "(list_issues); where one's Design owner names a path this body's Design owner "
-                  "names, add the text to it as a comment instead (work model, Issues, \"Same part, "
-                  "one issue\")")
-            return [], None
-        issues = door.open_issues()
-    else:
-        issues = open_issues(root, repo)
-    key = purpose_key(title, body)
-    shared = shared_parts(body, [issue for issue in issues if purpose_key(
-        str(issue.get("title") or ""), str(issue.get("body") or "")) != key])
-    if attach is not None and attach not in {number for number, _, _ in shared}:
-        raise QueueError(f"file --attach {attach}: #{attach} is no open work issue on the part this "
-                         f"body's Design owner names; on it: {shared_lines(shared) or 'none'}")
-    if shared and attach is None and not separate:
-        raise QueueError(
-            f"file {title}: open work issues touch the same part, {shared_lines(shared)}; add the "
-            "text to one with --attach <n>, or file it alone with --separate \"<why it stands "
-            "alone>\" (work model, Issues, \"Same part, one issue\")")
-    return shared, issues
-
-
-def attach_comment(title: str, body: str) -> str:
-    """The comment `file --attach` adds to an issue on the same part: what it would have filed."""
-    return (f"Added by `work_tickets.py file`: on the same part as this issue, so it joins it "
-            f"instead of being filed apart.\n\n**{title}**\n\n{comment_quote(body)}\n")
-
-
-def attach_to(root: Path, repo: str, number: int, title: str, body: str) -> str:
-    """Add what `file` would have filed to #`number` as a comment (`attach_comment`); the line that
-    says so."""
-    text = attach_comment(title, body)
-    door = relay_door(root, repo) if hand_off() else None
-    if door is not None:
-        door.comment(number, text)
-    else:
-        run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], text)
-    return f"Attached to #{number}: {issue_url(repo, number)}"
 
 
 class ReviewDueError(QueueError):
@@ -7129,38 +5999,6 @@ def today_stamp() -> str:
     return time.strftime("%Y%m%d")
 
 
-def checked_kind(kind: str) -> str:
-    """`kind` where it names a kind of work (route --type), else refused."""
-    if kind not in RELEASE_KINDS:
-        raise QueueError(f"route --type {kind!r} names no package kind; use one of "
-                         f"{', '.join(RELEASE_KINDS)}")
-    return kind
-
-
-def routed_branch(title: str, kind: str) -> str:
-    """The name derived from an outside issue's title, its branch too: its first words as the
-    name rule allows them, without a leading label such as "Proposal:". The kind of work goes to
-    the routed body's Package kind (`routed_body`), not into the name."""
-    checked_kind(kind)
-    return short_name(title)
-
-
-def routed_body(body: str, title: str, routing: str, kind: str | None = None) -> str:
-    """The body unchanged, then the handled record and the routing section: the original title as
-    "Routed from" and the routing file's sections, each one heading level down; where the routing
-    names no Package kind, one stating `kind`."""
-    fenced = False
-    lines = []
-    for line in routing.strip().splitlines():
-        if line.lstrip().startswith("```"):
-            fenced = not fenced
-        lines.append(f"#{line}" if not fenced and SECTION_PATTERN.fullmatch(line) else line)
-    if kind is not None and not section(markdown_sections(routing), "Package kind"):
-        lines += ["", "### Package kind", "", kind]
-    return (f"{body.rstrip()}\n\n{HANDLED_MARKER}\n## {ROUTING_SECTION}\n\n"
-            f"Routed from: {title.strip()}\n\n" + "\n".join(lines) + "\n")
-
-
 def routed_fields(body: str, title: str, fields: Path, kind: str) -> str:
     """The body unchanged, then the routing block rendered through the routed template from `fields`:
     "Routed from" the original title and, where the fields name none, the Package kind `kind`,
@@ -7176,121 +6014,6 @@ def routed_fields(body: str, title: str, fields: Path, kind: str) -> str:
         raise QueueError(str(error)) from error
 
 
-def route_outside_issue(
-    root: Path, number: int, title: str | None, kind: str, file: Path | None, repo: str | None,
-    read: tuple[str, Path] | None = None, association: str | None = None,
-    fields: Path | None = None, hold: bool = False,
-) -> str:
-    """Route a checked outside issue as a work issue in one edit, once
-    (dedupe: work model, Issues): its title becomes its branch name (given, or derived from
-    the title), it gets the work labels, and its body gets the routing section, whose handled
-    record `intake --outside` reads as done. Returns the line naming the result. `read` is the
-    issue's title and a file with its body as the host's GitHub tools read them, where gh is not
-    signed in, and `association` its author's association as they read it.
-
-    With the `[outside-text]` switch on, an outside author's body (one whose association is not
-    inside, or not known) goes into the routed issue inside the envelope instead of unchanged.
-    The routing is `file`, or `fields` rendered through the routed template, checked against it
-    (docs/templating.md "Templates")."""
-    if (file is None) == (fields is None):
-        raise QueueError("route takes exactly one of --routing-file and --fields")
-    routing = read_text_file(file, "routing sections") if file is not None else ""
-    repo = resolve_repo(root, repo)
-    handing_off = hand_off()
-    door = relay_door(root, repo) if handing_off else None  # one call through kern's relay
-    if read is None and handing_off and door is None:
-        raise QueueError(
-            f"route reads #{number} through gh, which is not signed in here; read the issue with "
-            "the GitHub tools and pass --issue-title <title> --issue-body <file with its body>")
-    if door is not None:
-        refuse_while_paused("route", door.paused(repo))
-    elif handing_off:  # the pause search runs first, as its own plan
-        print(Plan(pause_plan(repo).title, (pause_step(repo),),
-                   "no issue listed: run the plan below").text())
-    else:
-        refuse_while_paused("route", pause_issues(root, repo))
-    inside = outside_switch(root)
-    if read is not None:
-        issue = {"title": read[0], "body": read_file(read[1], "issue body")}
-    elif door is not None:
-        issue = door.ask("issue_read", {"method": "get", "issue_number": number})
-        issue = issue if isinstance(issue, dict) else {}
-        association = association_of(issue)
-        issue = {"title": str(issue.get("title") or ""), "body": str(issue.get("body") or "")}
-    elif inside is not None:  # gh's issue view names no association; the REST API's read does
-        issue = issue_api(root, repo, f"issues/{number}")
-        association = association_of(issue)
-    else:
-        issue = fetch_issue(root, number, repo)
-    if section(markdown_sections(str(issue["body"])), ROUTING_SECTION):
-        raise QueueError(f"route: #{number} is routed already; edit its {ROUTING_SECTION} section")
-    branch = (title.strip() if title is not None
-              else routed_branch(str(issue["title"]), kind))
-    if not branch:
-        raise QueueError("route needs a title, the ticket's name and its branch, or none to "
-                         "derive it")
-    branch = checked_name("route", branch)
-    text = str(issue["body"])
-    if inside is not None and not is_inside(association, inside):
-        text, _ = enveloped(text, f"the body of issue #{number}", association)
-    if fields is None:
-        given = routed_body(text, str(issue["title"]), routing, checked_kind(kind))
-        body, _ = template_body(root, "routed", "route", file, None, lambda _: given)
-    else:
-        given = body = routed_fields(text, str(issue["title"]), fields, checked_kind(kind))
-    filing = Step("route", "issue_write", {
-        **owner_repo(repo), "method": "update", "issue_number": number, "title": branch,
-        "body": body, "labels": f"<the issue's labels with {', '.join(work_labels(root, repo))}>"},
-        note="issue_read get_labels reads the issue's labels; issue_write sets the whole list")
-    outcome = filed_once(root, repo, "route", branch, body, filing, existing=number, template="routed",
-                         hold=hold, given=given)
-    if outcome.twin is not None:
-        return outcome.line(repo, branch)
-    if outcome.number is None:
-        return f"Run the GitHub plan above to route #{number} as {branch} once" + (
-            f"; it is held: {unhold_hint(number)}" if outcome.held else "")
-    return f"Routed issue #{number} as {branch}" + (
-        f"; closed as a duplicate of #{outcome.lower}" if outcome.duplicate else "") + (
-        f"; held: labelled {OFF_TEMPLATE_LABEL} and not ready; {unhold_hint(number)}" if outcome.held
-        else "")
-
-
-def backlog_file(root: Path, title: str, file: Path | None, repo: str | None,
-                 fields: Path | None = None, hold: bool = False) -> str:
-    """File a far-out idea as a backlog issue for the person, once
-    (dedupe: work model, Issues), creating its label where missing; its body is `file`, or
-    `fields` rendered through the ticket template, checked against it (docs/templating.md "Templates")."""
-    repo = resolve_repo(root, repo)
-
-    def read(path: Path) -> str:
-        text = read_file(path, "backlog body").strip()
-        if not text:
-            raise QueueError("backlog file needs a title and a body")
-        return fleet_marked(text + "\n")
-
-    if not title.strip():
-        raise QueueError("backlog file needs a title and a body")
-    body, given = template_body(root, "ticket", "backlog file", file, fields, read)
-    title = checked_name("backlog file", title)
-    filing_check(root, repo, "backlog file")
-    filing = Step("create", "issue_write", {
-        **owner_repo(repo), "method": "create", "title": title.strip(),
-        "body": body, "labels": [BACKLOG_LABEL, PERSON_LABEL]},
-        gives=("number",))
-    return filed_once(root, repo, "backlog file", title.strip(), body, filing, template="ticket",
-                      hold=hold, given=given).line(repo, "backlog issue")
-
-
-def backlog_list(root: Path, search: str | None, repo: str | None) -> list[dict[str, object]]:
-    """The open backlog issues, those whose title or body matches `search` where given."""
-    query = ["--search", f"{search} in:title,body"] if search else []
-    return json.loads(run_gh(root, [
-        "issue", "list", "--state", "open", "--label", BACKLOG_LABEL,
-        "--json", "number,title,url", "--limit", "200", *query,
-        *repo_arguments(resolve_repo(root, repo)),
-    ]))
-
-
 def interface_message(name: str, **values: str) -> str:
     """The message line of interface template `name`, written through its generated schema
     (scripts/interfaces.py); a value its schema refuses stops the command."""
@@ -7299,13 +6022,6 @@ def interface_message(name: str, **values: str) -> str:
         return interfaces.write(name, values)
     except interfaces.InterfaceError as error:
         raise QueueError(str(error)) from error
-
-
-def escalation_question(text: str) -> str:
-    """An escalation comment's one-line question: its first line that holds words, without a
-    heading's `#`s."""
-    first = next((line for line in text.splitlines() if line.strip()), "")
-    return first.strip().lstrip("#").strip()
 
 
 def escalation_message(number: int, question: str, options: list[str], recommendation: str,
@@ -7319,51 +6035,6 @@ def escalation_message(number: int, question: str, options: list[str], recommend
             "recommendation": recommendation, "decides": decides})
     except interfaces.InterfaceError as error:
         raise QueueError(str(error)) from error
-
-
-def escalate(root: Path, number: int, file: Path, repo: str | None, options: list[str] | None = None,
-             recommendation: str = "", decides: str = "person") -> str:
-    """Comment the escalation on issue `number`, label it escalated, and give the escalation
-    message to send SE (templates/escalation.md): its question, options, recommendation and who
-    decides."""
-    repo = resolve_repo(root, repo)
-    question = read_file(file, "escalation").strip()
-    if not question:
-        raise QueueError("The escalation needs a question")
-    message = escalation_message(number, escalation_question(question), list(options or []),
-                                 recommendation, decides)
-    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], question + "\n")
-    run_gh(root, ["issue", "edit", str(number), "--add-label", "escalated", *repo_arguments(repo)])
-    return message
-
-
-def failure_marks() -> list[str]:
-    """The labels SE's review trigger counts as one failure each (components/review-due
-    FailureMarks), as it answers them: it owns the list."""
-    review_door = sibling("review_door")
-    try:
-        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"},
-                                    needs=("failure_marks",))["failure_marks"])
-    except review_door.ReviewDoorError as error:
-        raise QueueError(f"the review trigger refused: {error}") from error
-
-
-def mark_failure(root: Path, number: int, failure: str, why: str, repo: str | None) -> str:
-    """Label work issue `number` with the failure mark `failure`, one of failure_marks(), and
-    comment `why` (the failing run, the stopped session) on it: what the retro's countdown counts
-    with its failure weight (docs/fleet.md "Retro due")."""
-    marks = failure_marks()
-    if failure not in marks:
-        raise QueueError(f"{failure!r} is no failure mark; the review trigger counts "
-                         f"{', '.join(marks)}")
-    if not why.strip():
-        raise QueueError("The mark needs its reason: the failing run or the stopped session")
-    repo = resolve_repo(root, repo)
-    label = ensure_labels(root, repo, [failure])[0]
-    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
-                     f"Marked {label}: {why.strip()}\n")
-    run_gh(root, ["issue", "edit", str(number), "--add-label", label, *repo_arguments(repo)])
-    return label
 
 
 def pull_request_report(
@@ -9437,11 +8108,6 @@ def pause_step(repo: str) -> Step:
              "land or route nothing; the owner resumes it by closing that issue")
 
 
-def pause_plan(repo: str) -> Plan:
-    return Plan(f"paused? {PAUSE_LABEL} issues of {repo}", (pause_step(repo),),
-                "no issue listed: not paused")
-
-
 def tracker_actions(root: Path, repo: str) -> dict[str, Action]:
     """The local runner's issue steps on `repo`, through gh."""
     def comment(arguments: dict[str, object], _: str) -> None:
@@ -11019,35 +9685,6 @@ class RelayDoor(Workflows):
             if not after:
                 return found
 
-    def titled(self, name: str) -> list[dict[str, object]]:
-        """The issues, open and closed, whose title holds `name`: one search_issues request,
-        whatever the repository's issue count."""
-        data = self.ask("search_issues", title_search(self.repo, name))
-        return [{**issue, "state": str(issue.get("state") or "open").lower()}
-                for issue in tool_items(data, "items") or tool_items(data, "issues")
-                if "pull_request" not in issue]
-
-    def branch(self, name: str) -> bool:
-        """Whether the repository has the branch `name`: one `git ls-remote` of the remote that
-        hosts it, else page by page (list_branches with `page`)."""
-        listed = run_git(self.root, "ls-remote", issue_remote(self.root, self.repo),
-                         f"refs/heads/{name}")
-        if listed.returncode == 0:
-            return bool(listed.stdout.strip())
-        page = 1
-        while True:
-            names = [str(item.get("name") or "") for item in tool_items(
-                self.ask("list_branches", {"perPage": 100, "page": page}), "branches")]
-            if name in names:
-                return True
-            if len(names) < 100:
-                return False
-            page += 1
-
-    def edit_issue(self, number: int, title: str, body: str, labels: list[str]) -> None:
-        self.ask("issue_write", {"method": "update", "issue_number": number, "title": title,
-                                 "body": body, "labels": labels})
-
     def close_issue(self, number: int) -> None:
         self.ask("issue_write", {"method": "update", "issue_number": number, "state": "closed",
                                  "state_reason": "completed"})
@@ -12043,6 +10680,49 @@ def queue_command(root: Path, lead: str, *words: str) -> int:
     return done.returncode
 
 
+def issues_command(root: Path, args: argparse.Namespace, lead: str,
+                   spec: tuple[tuple[str, str, str], ...]) -> int:
+    """Run the issues command `se issues <lead>` (components/delegation) for the worktree `root`,
+    printing what it prints; its exit code. `spec` names each argument the command forwards: its
+    `args` name, its option and its kind, a value (`v`), a path (`p`, made absolute, as the door may
+    build the binary in another folder), a switch (`s`), a repeated value (`m`), a positional (`pos`)
+    or a positional path (`pp`)."""
+    words = ["issues", *lead.split(), "--worktree", str(root), "--se", str(SE_ROOT)]
+    for name, option, kind in spec:
+        value = getattr(args, name, None)
+        if kind == "s":
+            words += [option] if value else []
+        elif kind == "m":
+            words += [word for item in value or [] for word in (option, str(item))]
+        elif value is None:
+            continue
+        elif kind in ("pos", "pp"):
+            words.append(str(Path(value).resolve()) if kind == "pp" else str(value))
+        else:
+            words += [option, str(Path(value).resolve()) if kind == "p" else str(value)]
+    try:
+        done = go_door.completed(words)
+    except go_door.GoDoorError as error:
+        raise QueueError(str(error)) from error
+    print(done.stdout, end="")
+    print(done.stderr, end="", file=sys.stderr)
+    return done.returncode
+
+
+def file_run_issue(root: Path, title: str, file: Path, repo: str | None, label: str) -> str:
+    """File a run (a retro, an overhaul) as `se issues file` files a work issue, labelled `label` and
+    not ready, past the filing check, which is what files it first (overhaul_run.py file_run); the line it
+    printed, or its refusal."""
+    done = go_door.completed(["issues", "file", "--worktree", str(root), "--se", str(SE_ROOT),
+                              "--title", title, "--body-file", str(file.resolve()), "--label", label,
+                              "--no-gate", "--not-ready", *(["--repo", repo] if repo else [])])
+    print(done.stderr, end="", file=sys.stderr)
+    if done.returncode != 0:
+        raise QueueError(next((line.removeprefix("error: ") for line in done.stderr.splitlines()
+                               if line.startswith("error: ")), f"se issues file failed: exit code {done.returncode}"))
+    return done.stdout.rstrip("\n")
+
+
 def repeated(flag: str, values: list[object] | None) -> list[str]:
     """`flag` before each of `values`, as a repeatable option passes them on."""
     return [word for value in values or [] for word in (flag, str(value))]
@@ -12141,49 +10821,8 @@ def run_close(root: Path, args: argparse.Namespace) -> int:
          arg("--probe-root",
              help="relative ignored discovery output root; default: .se/work/probe"))
 def run_intake(root: Path, args: argparse.Namespace) -> int:
-    if args.outside:
-        if args.repo or args.discovery or args.probe_root:
-            raise QueueError("intake --outside takes its repositories from se.toml [outside], "
-                             "and no --repo, --discovery or --probe-root")
-        found = intake_outside(root)
-        if not found:
-            print("No outside issues to handle.")
-        else:
-            print(f"Outside issues ({len(found)}), not yet handled:")
-            for issue in found:
-                print(f"  {issue['repo']}#{issue['number']} {issue['title']} {issue['url']}"
-                      + (f" (author association: {issue['association']}, hidden parts: "
-                         f"{issue['hidden']})" if "association" in issue else ""))
-        return 0
-    if args.comments_file is not None and args.issue_body is None:
-        raise QueueError("intake: --comments-file goes with --issue-body; with --issue, gh reads "
-                         "the comments")
-    if args.issue_body is not None and args.repo:
-        raise QueueError("intake --issue-body takes the repository from the issue's address, "
-                         "and no --repo")
-    answered = (None if args.issue_body is None
-                else answered_issue(args.issue_body, args.comments_file))
-    issue, created, kept = intake(root, args.issue, args.repo, args.discovery, args.probe_root,
-                                  answered)
-    print(f"Work issue #{issue['number']}: {issue['title']} ({issue['url']})")
-    for ticket_id in created:
-        print(f"created todo/{ticket_id}.md")
-    for ticket_id in kept:
-        print(f"kept existing ticket for {ticket_id}")
-    for reference in bare_cross_repository_references(issue["body"], issue["repo"]):
-        print(
-            f"warning: intake: work issue #{issue['number']} cites {reference} with no "
-            "quoted block next to it; a cloud worker cannot read another repository, so "
-            "quote what it needs inline, with its source (work-model skill, "
-            '"Writing work issues")',
-            file=sys.stderr,
-        )
-    if issue["comments"]:
-        print(f"{len(issue['comments'])} comment(s) may change the requirements:")
-        for comment in issue["comments"]:
-            print(f"  {comment['createdAt']} {comment['author']}: {comment['url']}"
-                  f"{comment_mark(comment)}")
-    return 0
+    return issues_command(root, args, "intake", (("issue", "--issue", "v"), ("issue_body", "--issue-body", "p"), ("outside", "--outside", "s"), ("comments_file", "--comments-file", "p"), ("repo", "--repo", "v"), ("discovery", "--discovery", "s"), ("probe_root", "--probe-root", "v"),))
+
 
 
 @command("probe", "append a command and output path to the discovery evidence index, as se queue "
@@ -12202,12 +10841,8 @@ def run_probe(root: Path, args: argparse.Namespace) -> int:
          arg("--issue", type=int, help="work issue number; default: recorded"),
          REPO, JSON_OUTPUT)
 def run_refresh(root: Path, args: argparse.Namespace) -> int:
-    changes = refresh(root, args.issue, args.repo)
-    if args.json:
-        print(json.dumps(changes, indent=2, ensure_ascii=False))
-    else:
-        print_changes(changes)
-    return 0
+    return issues_command(root, args, "refresh", (("issue", "--issue", "v"), ("repo", "--repo", "v"), ("json", "--json", "s"),))
+
 
 
 @command("comments-read",
@@ -12217,9 +10852,8 @@ def run_refresh(root: Path, args: argparse.Namespace) -> int:
          arg("--count", required=True, type=int, help="number of comments"),
          arg("--newest", required=True, help="id of the newest comment ('' for none)"))
 def run_comments_read(root: Path, args: argparse.Namespace) -> int:
-    record_comments_read(root, {"count": args.count, "newest": args.newest})
-    print(f"Recorded {args.count} comment(s) as read, newest {args.newest or 'none'}")
-    return 0
+    return issues_command(root, args, "comments-read", (("count", "--count", "v"), ("newest", "--newest", "v"),))
+
 
 
 @command("body-read",
@@ -12229,9 +10863,8 @@ def run_comments_read(root: Path, args: argparse.Namespace) -> int:
          arg("--body-file", type=Path, metavar="FILE",
              help="the work issue's body as your GitHub tools read it now; default: read with gh"))
 def run_body_read(root: Path, args: argparse.Namespace) -> int:
-    body_read(root, args.body_file)
-    print("Recorded the work issue's body as read")
-    return 0
+    return issues_command(root, args, "body-read", (("body_file", "--body-file", "p"),))
+
 
 
 PR_DESCRIPTION_HELP = ("file holding the pull request description, or the worker's draft: the "
@@ -12324,11 +10957,8 @@ def run_field_report(root: Path | None, args: argparse.Namespace) -> int:
              help="who decides: the person, whom SE brings it to (default), or SE itself"),
          REPO)
 def run_escalate(root: Path, args: argparse.Namespace) -> int:
-    message = escalate(root, args.issue, args.file, args.repo, args.options, args.recommend,
-                       args.decides)
-    print(f"Escalated #{args.issue}")
-    print(f"Send SE: {message}")
-    return 0
+    return issues_command(root, args, "escalate", (("issue", "--issue", "v"), ("file", "--file", "p"), ("options", "--option", "m"), ("recommend", "--recommend", "v"), ("decides", "--decides", "v"), ("repo", "--repo", "v"),))
+
 
 
 @command("mark", "for the integrator: mark a work issue with a failure the retro counts, "
@@ -12343,9 +10973,8 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
              help="the failing check run's URL, or the stopped session and when it stopped"),
          REPO)
 def run_mark(root: Path, args: argparse.Namespace) -> int:
-    label = mark_failure(root, args.issue, args.failure, args.why, args.repo)
-    print(f"Marked #{args.issue} {label}: the retro counts it as a failure")
-    return 0
+    return issues_command(root, args, "mark", (("issue", "--issue", "v"), ("failure", "--failure", "v"), ("why", "--why", "v"), ("repo", "--repo", "v"),))
+
 
 
 @command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
@@ -12377,10 +11006,8 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
                       "it"))),
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
-    print(file_work_issue(root, args.title, args.body_file, args.blocked_by, args.repo,
-                          tuple(args.label), args.fields, args.hold, finding=args.finding,
-                          attach=args.attach, separate=args.separate))
-    return 0
+    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("attach", "--attach", "v"), ("separate", "--separate", "v"), ("repo", "--repo", "v"),))
+
 
 
 @command("checks", "wait for a pull request's check runs as one background operation: one line "
@@ -12411,84 +11038,10 @@ def run_checks(root: Path, args: argparse.Namespace) -> int:
                   "optional labels and blocked_by; paths relative to the list's folder"),
          REPO)
 def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
-    return file_drafts(root, args.drafts, args.repo)
+    return issues_command(root, args, "file-drafts", (("drafts", "", "pp"), ("repo", "--repo", "v"),))
 
 
-FILED_NUMBER = re.compile(r"/issues/(\d+)\b")
 
-
-def file_drafts(root: Path, listing: Path, repo: str | None) -> int:
-    """File each draft of `listing` as `file` files it, printing one line per draft as it goes; where
-    gh files it, read its labels back. Stops at the first draft that fails, naming it and the
-    cause, exit code 1; the drafts after it are not filed. Exit code 0 once every draft is filed."""
-    drafts = read_drafts(listing)
-    target = resolve_repo(root, repo)
-    total = len(drafts)
-    for index, draft in enumerate(drafts, 1):
-        said = f"draft {index} of {total} ({draft['title']})"
-        try:
-            line = file_work_issue(root, draft["title"], draft["body_file"], draft["blocked_by"], repo,
-                                   tuple(draft["labels"]), draft["fields"], attach=draft["attach"],
-                                   separate=draft["separate"])
-            if line.startswith("Filed ") and not hand_off() and (found := FILED_NUMBER.search(line)):
-                missing = missing_labels(root, target, int(found[1]), draft["labels"])
-                if missing:
-                    raise QueueError(f"#{found[1]} was filed without the labels {', '.join(missing)}")
-        except QueueError as error:
-            print(f"{said}: stopped: {error}", flush=True)
-            print(f"file-drafts: stopped at {said}; {total - index} draft(s) after it not filed", flush=True)
-            return 1
-        print(f"{said}: {line}", flush=True)
-    print(f"file-drafts: {total} draft(s) filed", flush=True)
-    return 0
-
-
-def missing_labels(root: Path, repo: str, number: int, extra: list[str]) -> list[str]:
-    """The labels a filed work issue lacks, read back: `work`, its repository's and the draft's,
-    compared without case."""
-    wanted = [label for label in work_labels(root, repo) if label != "ready"] + list(extra)
-    read = json.loads(run_gh(root, ["issue", "view", str(number), "--json", "labels",
-                                    *repo_arguments(repo)]) or "{}")
-    have = {str(label.get("name", "")).casefold() for label in read.get("labels", [])
-            if isinstance(label, dict)}
-    return [label for label in wanted if label.casefold() not in have]
-
-
-def read_drafts(listing: Path) -> list[dict]:
-    """The drafts of the JSON list `listing`, each with title, body_file or fields (paths resolved
-    against the list's folder), labels and blocked_by; QueueError names the first wrong one."""
-    try:
-        data = json.loads(read_text_file(listing, "draft list"))
-    except json.JSONDecodeError as error:
-        raise QueueError(f"file-drafts: {listing} is no JSON ({error})") from error
-    if not isinstance(data, list) or not data:
-        raise QueueError(f"file-drafts: {listing} must hold a non-empty JSON list of drafts")
-    drafts = []
-    for index, item in enumerate(data, 1):
-        where = f"file-drafts: draft {index} of {listing}"
-        if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not item["title"].strip():
-            raise QueueError(f"{where} needs a title")
-        if unknown := sorted(set(item) - {"title", "body_file", "fields", "labels", "blocked_by", "attach",
-                                          "separate"}):
-            raise QueueError(f"{where}: unknown key {unknown[0]!r}")
-        if ("body_file" in item) == ("fields" in item):
-            raise QueueError(f"{where} needs exactly one of body_file and fields")
-        labels, blocked = item.get("labels", []), item.get("blocked_by", [])
-        if not isinstance(labels, list) or not all(isinstance(label, str) for label in labels):
-            raise QueueError(f"{where}: labels must be a list of strings")
-        if not isinstance(blocked, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in blocked):
-            raise QueueError(f"{where}: blocked_by must be a list of issue numbers")
-        paths = {key: listing.parent / str(item[key]) if key in item else None for key in ("body_file", "fields")}
-        attach, separate = item.get("attach"), item.get("separate")
-        if attach is not None and (not isinstance(attach, int) or isinstance(attach, bool)):
-            raise QueueError(f"{where}: attach must be an issue number")
-        if separate is not None and (not isinstance(separate, str) or not separate.strip()):
-            raise QueueError(f"{where}: separate must be the reason it stands alone")
-        if attach is not None and separate is not None:
-            raise QueueError(f"{where}: give attach or separate, not both")
-        drafts.append({"title": item["title"], **paths, "labels": labels, "blocked_by": blocked,
-                       "attach": attach, "separate": separate})
-    return drafts
 
 
 @command("route", "for SE: route a checked outside issue as a work issue in one edit: retitle it "
@@ -12519,15 +11072,8 @@ def read_drafts(listing: Path) -> list[dict]:
                   "by the [outside-text] switch alone, which counts the body as outside without it"),
          REPO)
 def run_route(root: Path, args: argparse.Namespace) -> int:
-    if (args.issue_title is None) != (args.issue_body is None):
-        raise QueueError("route takes --issue-title and --issue-body together")
-    if args.issue_association is not None and args.issue_body is None:
-        raise QueueError("route: --issue-association goes with --issue-title and --issue-body")
-    read = None if args.issue_body is None else (args.issue_title, args.issue_body)
-    print(route_outside_issue(
-        root, args.issue, args.title, args.type, args.routing_file, args.repo, read,
-        args.issue_association, args.fields, args.hold))
-    return 0
+    return issues_command(root, args, "route", (("issue", "", "pos"), ("title", "--title", "v"), ("type", "--type", "v"), ("routing_file", "--routing-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("issue_title", "--issue-title", "v"), ("issue_body", "--issue-body", "p"), ("issue_association", "--issue-association", "v"), ("repo", "--repo", "v"),))
+
 
 
 BACKLOG = command_group(
@@ -12548,21 +11094,15 @@ BACKLOG = command_group(
                   "labelled off-template and not ready (docs/templating.md \"Templates\")"),
          REPO, parent=BACKLOG)
 def run_backlog_file(root: Path, args: argparse.Namespace) -> int:
-    print(backlog_file(root, args.title, args.body_file, args.repo, args.fields, args.hold))
-    return 0
+    return issues_command(root, args, "backlog file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("repo", "--repo", "v"),))
+
 
 
 @command("list", "list the open backlog issues, or those whose title or body matches --search",
          WORKTREE, arg("--search", help="text to find in title or body"), REPO, parent=BACKLOG)
 def run_backlog_list(root: Path, args: argparse.Namespace) -> int:
-    found = backlog_list(root, args.search, args.repo)
-    if not found:
-        print("No backlog issues.")
-    else:
-        print(f"Backlog issues ({len(found)}):")
-        for issue in found:
-            print(f"  #{issue['number']} {issue['title']} {issue['url']}")
-    return 0
+    return issues_command(root, args, "backlog list", (("search", "--search", "v"), ("repo", "--repo", "v"),))
+
 
 
 REFS = command_group(
@@ -13858,13 +12398,78 @@ def run_message_read(root: None, args: argparse.Namespace) -> int:
     return 0
 
 
+FILING_GATE_STEPS = ("body", "check", "due", "outcome", "stamp", "unhold", "routed")
+
+
+def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, object]:
+    """One step of a filing the Go issues commands (components/delegation) ask, where the Go port of
+    its owner is still missing: the template gate (`template_body`, `template_check`, the template
+    parts of `stamp` and `unhold`, `routed_fields`), which the Go template engine's cut-over takes,
+    and the filing check and a finding's outcome (`filing_check`, retro.py `record_outcome`), which
+    the port of retro.py takes. Its answer, with what the step printed on stdout (`printed`)."""
+    def text(key: str) -> str | None:
+        value = request.get(key)
+        return None if value is None else str(value)
+
+    def path(key: str) -> Path | None:
+        return None if request.get(key) is None else Path(str(request[key]))
+
+    repo = str(request.get("repo") or "")
+    finding = None if request.get("finding") is None else finding_ref(str(request["finding"]))
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        if step == "body":
+            given = text("text")
+            body, as_given = template_body(root, str(request["template"]), str(request["command"]),
+                                           None if given is None else Path("-"), path("fields"),
+                                           lambda _: str(given))
+            answer: dict[str, object] = {"body": body, "given": as_given}
+        elif step == "check":
+            existing = request.get("existing")
+            answer = {"held": template_check(
+                root, repo, str(request["command"]), str(request["title"]), str(request["body"]),
+                str(request["template"]), None if existing is None else int(str(existing)),
+                bool(request.get("hold")), text("given"))}
+        elif step == "due":
+            answer = {"kind": filing_check(root, repo, str(request["command"]), finding=finding,
+                                           body=text("body"))}
+        elif step == "outcome":
+            sibling("retro").record_outcome(root, repo, finding, "issue", str(request["issue"]),
+                                            filing_door(root, repo))
+            answer = {}
+        elif step == "stamp":
+            answer = dict(stamp_template(root, repo, int(str(request["number"])), str(request["title"]),
+                                         str(request["body"]), [str(label) for label in request["labels"]],
+                                         text("template")))
+        elif step == "unhold":
+            unhold_template(root, repo, str(request["template"]), str(request["title"]),
+                            str(request["body"]))
+            answer = {}
+        else:
+            answer = {"body": routed_fields(str(request["text"]), str(request["title"]),
+                                            Path(str(request["fields"])), str(request["kind"]))}
+    return {**answer, "printed": printed.getvalue()}
+
+
+@command("filing-gate", "for the Go issues commands: one step of a filing whose owner's Go port is "
+                        "still missing, the template gate or the filing check, its request's JSON on "
+                        "stdin and its answer's JSON on stdout (components/delegation gate.go)",
+         WORKTREE, arg("step", choices=FILING_GATE_STEPS))
+def run_filing_gate(root: Path, args: argparse.Namespace) -> int:
+    try:
+        request = json.loads(sys.stdin.read() or "{}")
+    except json.JSONDecodeError as error:
+        raise QueueError(f"filing-gate {args.step}: the request is no JSON: {error}") from error
+    print(json.dumps(filing_gate(root, args.step, request), ensure_ascii=False))
+    return 0
+
+
 @command("block", "link an issue to a native blocker",
          WORKTREE, arg("issue", type=int), arg("--by", required=True, type=int, dest="blocker"),
          REPO)
 def run_block(root: Path, args: argparse.Namespace) -> int:
-    block(root, args.issue, args.blocker, args.repo)
-    print(f"Blocked #{args.issue} by #{args.blocker}")
-    return 0
+    return issues_command(root, args, "block", (("issue", "", "pos"), ("blocker", "--by", "v"), ("repo", "--repo", "v"),))
+
 
 
 @command("stamp", "for SE: give an unmarked issue its template's marker, where it passes that "
@@ -13878,8 +12483,8 @@ def run_block(root: Path, args: argparse.Namespace) -> int:
                   "it; stamp then prints the edit as a step for them"),
          REPO, arg("issue", type=int))
 def run_stamp(root: Path, args: argparse.Namespace) -> int:
-    print(stamp(root, args.issue, args.repo, args.template, args.issue_body))
-    return 0
+    return issues_command(root, args, "stamp", (("issue", "", "pos"), ("template", "--template", "v"), ("issue_body", "--issue-body", "p"), ("repo", "--repo", "v"),))
+
 
 
 @command("unhold", "for SE: check an issue filed with --hold against its template again and, where "
@@ -13890,8 +12495,8 @@ def run_stamp(root: Path, args: argparse.Namespace) -> int:
                   "it; unhold then prints the label change as steps for them"),
          REPO, arg("issue", type=int))
 def run_unhold(root: Path, args: argparse.Namespace) -> int:
-    print(unhold(root, args.issue, args.repo, args.issue_body))
-    return 0
+    return issues_command(root, args, "unhold", (("issue", "", "pos"), ("issue_body", "--issue-body", "p"), ("repo", "--repo", "v"),))
+
 
 
 TRACKER_QUERY = (OPTIONAL_WORKTREE, REPO,
@@ -14025,17 +12630,8 @@ def run_queue(root: Path, args: argparse.Namespace) -> int:
                    "refuse while paused. Without gh it prints the search as a plan for the "
                    "session's GitHub tools, exit code 2", OPTIONAL_WORKTREE, REPO)
 def run_paused(root: Path, args: argparse.Namespace) -> int:
-    repo = resolve_repo(root, args.repo)
-    if hand_off():
-        print(pause_plan(repo).text())
-        return 2
-    found = pause_issues(root, repo)
-    if found:
-        print(f"Paused by {pause_names(found)}: nothing starts, lands or is routed until the owner "
-              "closes it")
-        return 1
-    print(f"Not paused: no open issue labelled {PAUSE_LABEL} in {repo}")
-    return 0
+    return issues_command(root, args, "paused", (("repo", "--repo", "v"),))
+
 
 
 def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str, object]:
@@ -14527,9 +13123,10 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      ("init", "create", "move", "status", "review-note", "probe", "close")),
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
-     "filing, routing, the backlog, blockers and the fleet's pause.",
+     "filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues "
+     "(components/delegation), which asks filing-gate for the steps its Go port lacks.",
      ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
-      "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
+      "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "filing-gate")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",

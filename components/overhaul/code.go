@@ -1,9 +1,11 @@
 package overhaul
 
 import (
+	"maps"
 	"path"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -90,14 +92,7 @@ func model(scripts, golang, goTests map[string]string) *codeModel {
 	return code
 }
 
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for key := range m {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 // pythonFunctions are a module's top-level functions and methods with their qualified names.
 func pythonFunctions(tree pyTree) []function {

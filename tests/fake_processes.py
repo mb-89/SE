@@ -36,6 +36,7 @@ import json
 import locale
 import os
 import subprocess
+import re
 import sys
 import threading
 from collections.abc import Callable, Iterator
@@ -462,6 +463,37 @@ def is_queue_init(invocation: Invocation) -> bool:
     return is_se(invocation) and invocation.words[1:3] == ["queue", "init"]
 
 
+def is_se_verb(verb: str) -> Callable[[Invocation], bool]:
+    """Whether a call is the `se` binary's verb `verb` (scripts/go_door.py)."""
+    return lambda invocation: is_se(invocation) and invocation.words[1] == verb
+
+
+def go_long_lines() -> int:
+    """The long-files bound the Go checks hold (components/checks/hygiene.go `LongLines`), read from
+    its registry so no test holds a second copy of it."""
+    text = (ROOT / "components" / "checks" / "hygiene.go").read_text(encoding="utf-8")
+    return int(re.search(r"\bLongLines\s*=\s*([\d_]+)", text)[1].replace("_", ""))
+
+
+def long_files(files: dict[str, dict] | None = None, limit: int | None = None) -> Handler:
+    """A handler answering `se long-files` with `files` (each path's `lines` and `reason`) over the
+    bound `limit` (default: the Go checks'), for a test of what a Python caller does with the
+    long-files facts; what they hold is the Go checks' tests' (components/checks)."""
+    def answer(invocation: Invocation) -> Answer:
+        return Answer(0, json.dumps({"limit": go_long_lines() if limit is None else limit, "files": files or {}}))
+    return answer
+
+
+def doors(rows: list[dict] | None = None) -> Handler:
+    """A handler answering `se doors --json` with `rows`, each door with its level, contract tests
+    and reaches, for a test of what a Python caller does with them; what the door check finds is
+    its Go tests' (components/checks/doors_test.go)."""
+    def answer(invocation: Invocation) -> Answer:
+        assert "--json" in invocation.words, invocation.text()
+        return Answer(0, json.dumps(rows or []))
+    return answer
+
+
 #: The report `se queue status --json` prints for a complete queue in a worktree that may be removed.
 ELIGIBLE = {"initialized": True, "counts": {"todo": 0, "held": 0, "done": 0},
             "tickets": {"todo": [], "held": [], "done": []}, "notes": [],
@@ -539,6 +571,105 @@ def queue_init(invocation: Invocation) -> Answer:
     return Answer(0, f"Initialized ticket queue in {work}\n")
 
 
+def asking_work_tickets():
+    """The work_tickets module whose route asked `se issues` (its `issues_command` on the stack), as
+    its namespace: a test module loads its own, and patches that one."""
+    import sys
+
+    frame = sys._getframe(1)
+    while frame is not None:
+        if frame.f_code.co_name == "issues_command":
+            return Namespace(frame.f_globals)
+        frame = frame.f_back
+    import work_tickets
+    return work_tickets
+
+
+class Namespace:
+    """A module's namespace read as its attributes."""
+
+    def __init__(self, names: dict) -> None:
+        self.__dict__.update(names)
+
+
+def is_issues_read(invocation: Invocation) -> bool:
+    """A call of the Go issues commands `se issues comments-read` or `body-read` (components/delegation)."""
+    return is_se(invocation) and invocation.words[1:2] == ["issues"] and invocation.words[2:3] in (
+        ["comments-read"], ["body-read"])
+
+
+def issues_read(invocation: Invocation) -> Answer:
+    """`se issues comments-read` and `body-read`, answered by writing their record as the Go command
+    writes it (body-read from `--body-file`, else the snapshot's issue read through the test's gh),
+    for a Python caller that checks against it (the field-report check, deliver)."""
+    work_tickets = asking_work_tickets()
+
+    words = invocation.words
+    root = Path(words[words.index("--worktree") + 1])
+    work = root / ".se" / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    if words[2] == "comments-read":
+        count, newest = int(words[words.index("--count") + 1]), words[words.index("--newest") + 1]
+        (work / "comments-read.json").write_text(json.dumps({"count": count, "newest": newest}) + "\n",
+                                                 encoding="utf-8", newline="\n")
+        return Answer(0, f"Recorded {count} comment(s) as read, newest {newest or 'none'}\n")
+    if "--body-file" in words:
+        body = work_tickets.issue_body_text(Path(words[words.index("--body-file") + 1]))
+    else:
+        snapshot = json.loads((work / "issue.json").read_text(encoding="utf-8"))
+        body = str(work_tickets.fetch_issue(root, int(snapshot["number"]), str(snapshot["repo"]))["body"])
+    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(body)}) + "\n",
+                                         encoding="utf-8", newline="\n")
+    return Answer(0, "Recorded the work issue's body as read\n")
+
+
+def is_issues_intake(invocation: Invocation) -> bool:
+    """A call of the Go issues command `se issues intake` (components/delegation)."""
+    return is_se(invocation) and invocation.words[1:3] == ["issues", "intake"]
+
+
+def issues_intake(invocation: Invocation) -> Answer:
+    """`se issues intake`, answered for a Python caller that stands on what intake records (the
+    field-report check, deliver, push): the work issue read through the test's gh (or the files of
+    `--issue-body` and `--comments-file`), then intake's snapshot and its comments-read and body-read
+    records written as the Go command writes them. What intake writes, its tickets among them, is the
+    Go command's tests' (components/delegation answers_python_test.go), so no Python twin plans them."""
+    work_tickets = asking_work_tickets()
+
+    words = invocation.words
+
+    def value(option: str) -> str | None:
+        return words[words.index(option) + 1] if option in words else None
+
+    root = Path(str(value("--worktree")))
+    if value("--issue-body") is not None:
+        comments = json.loads(Path(str(value("--comments-file"))).read_text(encoding="utf-8")) \
+            if value("--comments-file") else None
+        issue = work_tickets.issue_record(json.loads(Path(str(value("--issue-body"))).read_text(encoding="utf-8")),
+                                          comments)
+    else:
+        repo = value("--repo") or work_tickets.resolve_repo(root, None)
+        issue = work_tickets.fetch_issue(root, int(str(value("--issue"))), repo)
+    work = root / ".se" / "work"
+    for name in ("todo", "held", "done", "notes"):
+        (work / name).mkdir(parents=True, exist_ok=True)
+    if "--discovery" in words or "discovery" in work_tickets.issue_labels(issue):
+        probe = value("--probe-root") or ".se/work/probe"
+        queue_init(Invocation(["se", "queue", "init", "--worktree", str(root), "--discovery",
+                               "--probe-root", probe], {}))
+    (work / "issue.json").write_text(json.dumps(issue, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    comments = issue["comments"]
+    (work / "comments-read.json").write_text(json.dumps({
+        "count": len(comments), "newest": str(comments[-1]["id"]) if comments else ""}) + "\n", encoding="utf-8", newline="\n")
+    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(str(issue["body"]))}) + "\n",
+                                         encoding="utf-8", newline="\n")
+    if work_tickets.IN_PROGRESS_LABEL in work_tickets.issue_labels(issue):  # the claim's beat
+        last = work_tickets.beat_of(str(issue["body"]))
+        due = last + work_tickets.claim_timeout(root) / 2 if last else work_tickets.utc_now()
+        work_tickets.write_beat_record(root, int(issue["number"]), str(issue["repo"]), last, due)
+    return Answer(0, f"Work issue #{issue['number']}: {issue['title']} ({issue['url']})\n")
+
+
 @dataclass
 class FakeProcesses:
     """The door's fake for one test: handlers by program name, SE's scripts and hooks in-process."""
@@ -569,6 +700,14 @@ class FakeProcesses:
             return queue_status()
         if is_queue_init(invocation):
             return queue_init
+        if is_issues_intake(invocation):
+            return issues_intake
+        if is_issues_read(invocation):
+            return issues_read
+        if is_se_verb("long-files")(invocation):
+            return long_files()
+        if is_se_verb("doors")(invocation):
+            return doors()
         if is_overhaul_check(invocation):
             return overhaul_check()
         hook = se_hook(invocation) if self.hooks else None

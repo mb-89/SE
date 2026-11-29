@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"kern/v4/git"
+	"se/components/checks"
 )
 
 // The overhaul's facts and its code check on fixture checkouts: the cases the Python original's
@@ -169,26 +170,17 @@ func checkout(t *testing.T) (string, *history) {
 	return root, h
 }
 
-// python answers SE's Python as the fixture's: hygiene's long files, the doors, the overruns.
+// python answers SE's Python as the fixture's: the overruns, and the Python syntax reader the doors
+// check asks (components/checks), whose facts of each file are syntax's.
 type python struct {
-	long    string
-	doors   string
 	overrun string
+	syntax  map[string][]checks.Fact
 	asked   [][]string
 }
 
 func (p *python) run(_ context.Context, _ string, _ []string, argv []string) (string, string, int, error) {
 	p.asked = append(p.asked, argv)
-	script := filepath.Base(argv[4])
-	switch script {
-	case "hygiene.py":
-		if p.long == "" {
-			return `{"bound": 1000, "files": []}`, "", 0, nil
-		}
-		return p.long, "", 0, nil
-	case "door_report.py":
-		return p.doors, "", 0, nil
-	case "work_tickets.py":
+	if filepath.Base(argv[4]) == "work_tickets.py" {
 		if p.overrun == "" {
 			return "[]", "", 0, nil
 		}
@@ -197,12 +189,28 @@ func (p *python) run(_ context.Context, _ string, _ []string, argv []string) (st
 	return "", "no such script", 2, nil
 }
 
+func (p *python) facts(_ context.Context, _ string, argv []string, stdin string) (string, string, int, error) {
+	p.asked = append(p.asked, argv)
+	files := map[string]any{}
+	for _, file := range strings.Fields(stdin) {
+		features := [][]any{}
+		for _, f := range p.syntax[file] {
+			features = append(features, []any{f.Kind, f.Line, f.Value, f.Extra})
+		}
+		files[file] = map[string]any{"features": features}
+	}
+	data, _ := json.Marshal(map[string]any{"files": files})
+	return string(data), "", 0, nil
+}
+
+func (p *python) python() Python { return Python{SE: se, Run: p.run, Syntax: p.facts} }
+
 func facts(t *testing.T, root string, p *python) Facts {
 	t.Helper()
 	if p == nil {
 		p = &python{}
 	}
-	found, _, _, err := FindAt(context.Background(), root, Python{SE: se, Run: p.run})
+	found, _, _, err := FindAt(context.Background(), root, p.python())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +223,7 @@ func rendered(t *testing.T, root string, p *python) string {
 	if p == nil {
 		p = &python{}
 	}
-	found, questions, bound, err := FindAt(context.Background(), root, Python{SE: se, Run: p.run})
+	found, questions, bound, err := FindAt(context.Background(), root, p.python())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -559,8 +567,11 @@ func TestFactsScrutinizeTheLongFilesTheDoorsTheSpawnMarksAndTheSlowestFiles(t *t
 	root, _ := checkout(t)
 	write(t, root, scrutiny)
 	lines := len(splitLines(app))
-	p := &python{long: fmt.Sprintf(`{"bound": 30, "files": [{"at": "scripts/app.py", "lines": %d, "reason": "the fixture's commands, one job each"}]}`, lines),
-		doors: `[{"door": "clock", "level": "warn", "contract_tests": ["tests/test_clock.py"], "reaches": 1, "files": 1}]`}
+	saved := LongBound
+	LongBound = 30
+	t.Cleanup(func() { LongBound = saved })
+	write(t, root, map[string]string{"se.toml": readText(root, "se.toml") + "\n[long_files]\n\"scripts/app.py\" = \"the fixture's commands, one job each\"\n"})
+	p := &python{syntax: map[string][]checks.Fact{"tests/test_slow.py": {{Kind: "call", Line: 8, Value: "time.time"}}}}
 	found := facts(t, root, p)
 	want := []FileJobs{{At: "scripts/app.py", Lines: lines, Reason: "the fixture's commands, one job each",
 		Components: map[string][]string{"app": {"ship", "forgotten"}},
@@ -568,15 +579,14 @@ func TestFactsScrutinizeTheLongFilesTheDoorsTheSpawnMarksAndTheSlowestFiles(t *t
 	if !reflect.DeepEqual(found.LongFileJobs, want) {
 		t.Fatalf("long file jobs %+v", found.LongFileJobs)
 	}
-	if !reflect.DeepEqual(found.Doors, []Door{{"clock", "warn", []string{"tests/test_clock.py"}, 1, 1}}) {
+	if !reflect.DeepEqual(found.Doors, []Door{{Door: "clock", Level: "warn", ContractTests: []string{"tests/test_clock.py"}, Reaches: 1, Files: 1}}) {
 		t.Fatalf("doors %+v", found.Doors)
 	}
 	asked := map[string][]string{}
 	for _, argv := range p.asked {
 		asked[filepath.Base(argv[4])] = argv[5:]
 	}
-	if strings.Join(asked["door_report.py"], " ") != "--root "+root+" --doors "+filepath.Join(root, "scripts", "doors")+" --json" ||
-		strings.Join(asked["hygiene.py"], " ") != "--repo "+root+" --long-files" || strings.Join(asked["work_tickets.py"], " ") != "metrics --overruns" {
+	if strings.Join(asked["python_syntax.py"], " ") != "--root "+root || strings.Join(asked["work_tickets.py"], " ") != "metrics --overruns" || len(asked) != 2 {
 		t.Fatalf("SE's Python was asked %v", asked)
 	}
 	if !reflect.DeepEqual(found.SpawnMarks, []SpawnMark{{"shell", 2, []string{"tests/test_slow.py"}}, {"contract", 1, []string{"tests/test_clock.py"}}}) {
@@ -620,7 +630,7 @@ func TestFactsRefuseAQuestionThatNamesNoFact(t *testing.T) {
 	root, _ := checkout(t)
 	saved := QuestionFacts["slowest_tests"]
 	delete(QuestionFacts, "slowest_tests")
-	_, _, _, err := FindAt(context.Background(), root, Python{SE: se, Run: (&python{}).run})
+	_, _, _, err := FindAt(context.Background(), root, (&python{}).python())
 	QuestionFacts["slowest_tests"] = saved
 	if err == nil || !strings.Contains(err.Error(), "slowest_tests: the question names no fact") {
 		t.Fatalf("a question with no fact refuses: %v", err)
