@@ -52,7 +52,7 @@
 |---|---|---|
 | Focused | `uv run pytest -q tests/<file>.py` (add `-k <name>` for one test) | the tests of what changed |
 | SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
-| Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/SKILL.md#one-acceptance)) |
+| Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/references/delivery.md#one-acceptance)) |
 | Repository hygiene | `uv run python scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
 | Dangling references | the same command | it fails where the agents, the skills (the rule book among them), README.md or AGENTS.md name what the repository lacks |
 
@@ -141,6 +141,10 @@
     row names no fate (its check `scripts`), from the first; its check `scripts-standing` warns at
     each script whose fate is still work (`SCRIPTS_STANDING_LEVEL`), until the landing that moves
     the last sets `error`.
+  - It also fails where a skill, an agent or a guidance note holds more than 500 lines of body
+    (its check `skill-lines`, rule book
+    [doc-007](src/skills/work-model/references/rules.md#doc-007-a-skill-fits-one-read)): the core
+    stays one read and each part read at one moment is a reference file one level below it.
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it
@@ -172,7 +176,7 @@
 - No tracked file names where SE lives: no host, owner or repository of SE. The same tree may live
   on more than one Git host, and only a machine that holds both remotes knows that; how changes
   move between them is the work model's
-  [More than one remote](src/skills/work-model/SKILL.md#more-than-one-remote).
+  [More than one remote](src/skills/work-model/references/other-repositories.md#more-than-one-remote).
 - Where SE needs its own location, it derives it from the checkout's origin through
   `scripts/se_home.py`, one helper for every Python reader: the home, the tracker, the docs URL and
   module URLs relative to origin (`../obs.git`). Docs write `<owner>/<repository>`, explained once.
@@ -237,10 +241,10 @@ pass it; they refuse:
     the work pull request it links, [Landing on main](docs/settings.md#landing-on-main)), and
     `work_tickets.py suite` in budget.
   - On a pull request it also runs `pr_issues.py`, the work model's rule that the description
-    names an open work issue ([Integration branch](src/skills/work-model/SKILL.md#integration-branch)).
+    names an open work issue ([Integration branch](src/skills/work-model/references/delivery.md#integration-branch)).
   - On a pull request it also runs the action `release-kind` (`pr_issues.py --release-kind`), the
     work model's rule that the description states its release kind
-    ([Release kind](src/skills/work-model/SKILL.md#release-kind)).
+    ([Release kind](src/skills/work-model/references/delivery.md#release-kind)).
 - A `--range` on a shallow clone that reaches beyond the fetched history is refused with exit code
   2, naming `git fetch --unshallow`, so a gate never passes over commits it cannot see.
 - Two layers, and no third: the public list is committed and holds every term that may be
@@ -297,7 +301,7 @@ pass it; they refuse:
     is unset, so a fresh clone's first commit already runs the check; a set one stays
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the
-  [work model](src/skills/work-model/SKILL.md#integration-branch) names.
+  [work model](src/skills/work-model/references/delivery.md#integration-branch) names.
 - By hand: `uv run python scripts/public_check.py --repo <path>` (`--help` for the options).
 - History already pushed that the commit gates refuse is rewritten once, on a fresh clone, by
   `scripts/rewrite_history.py --repo <clone>`, whose docstring owns what it changes; it pushes

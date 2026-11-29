@@ -45,7 +45,7 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
    - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
    - `uv run python <se>/scripts/se_start.py boot; echo $?` prints no `Left:` line and `0` last;
    - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
-   - `uv run python <se>/scripts/se_start.py --root . status --greeting` prints no line with
+   - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
 
 For a component, the same reader prints its sections from the guide it keeps, `show --guide
@@ -386,7 +386,7 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** CI's release-kind gate refuses a pull request into the integration branch whose
   description states no release kind: a field report's `**Release kind:** <kind> — <reason>`, or a
-  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/SKILL.md#release-kind)).
+  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
   - The owner's housekeeping pull request is not exempt.
   - SE ships the gate as the action `release-kind`, which every project holds:
     `se_workflows.py check` fails while a project holding SE's copies lacks it.
@@ -534,6 +534,19 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** remove `start_sessions` from the project's `se.toml` `[copilot]` table, and the table
   where it holds nothing else.
 - **Check:** `grep -c start_sessions se.toml` prints 0.
+
+### A retro's matrix is filled before it is judged
+
+- **Change:** a retro draft's block holds a `matrix`, one cell per standing question and chapter,
+  each with an `answer`; every finding names the cells it rests on in `cells`
+  (`<question>/<chapter>`). `retro.py file`, `deck` and `bless` refuse a blank cell and a finding
+  without `cells`.
+- **Steps:** collect each open retro's draft again with `retro.py collect <retro issue>`, fill
+  each `needs-reading` cell's `answer` from the pull requests, comments and transcripts its `read`
+  names, and add `cells` to each finding.
+- **Check:** for each open retro's draft `<draft>`, `uv run python -c "import sys;
+  sys.path.insert(0, '<se>/scripts'); import retro;
+  print(retro.judgment_problems(retro.read_block(open('<draft>').read())))"` prints `[]`.
 
 ## obs 6
 

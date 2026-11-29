@@ -147,8 +147,9 @@ reads hold: the countdowns through `se review-due`, the fleet check through `se 
 (`fleet/cli.go`), with the Started comments, the blockers read one by one and the usage-limit
 sessions it read beside the lists.
 
-- **The greeting** takes each part over the cached work check and says so: `live from kern`; the
-  fleet part only from a complete read.
+- **The greeting**, the se binary's `start-status`, reads the same names in Go
+  ([components/start](start/live.go) `CoreWork`) and takes each part over the cached work check,
+  saying so: `live from kern`; the fleet part only from a complete read.
 - **`fleet-check`**, which the integrator runs, answers from `fleet/findings` where its read is
   complete, naming how much the core has read and since when; otherwise it says how much the core
   has seen, reads GitHub and asks `se fleet check`.

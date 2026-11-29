@@ -506,6 +506,8 @@ def test_select_without_a_template_for_the_action_is_free(tmp_path):
     ({"situation": None}, "Situation is missing"),
     ({"situation": "  "}, "Situation is empty"),
     ({"situation": "TBD"}, "Situation holds a placeholder"),
+    ({"situation": "N/A."}, "Situation holds a placeholder"),
+    ({"situation": "—"}, "Situation holds a placeholder"),
     ({"situation": "What is true today, as someone who has not followed the work would see it."},
      "Situation repeats its own description"),
 ])
@@ -516,6 +518,21 @@ def test_required_refuses_a_missing_empty_placeholder_or_pasted_field(catalog, c
     assert any(f.rule == "required" and f.severity == "refuse" and f.fix.startswith(why)
                for f in found), found
     assert "required" not in rules(findings(catalog["ticket"], ticket_fields(catalog)))
+
+
+@pytest.mark.parametrize("answer", ["", "<!-- left open -->", "N/A.", "TBD.", "—", "-"])
+def test_the_field_report_check_refuses_a_standing_question_left_empty(answer):
+    """retro #1810 finding 18: a field report whose standing-question answers are empty gives the
+    retro nothing to take; the check refuses each such answer, "None" answering one that does
+    not apply."""
+    block = retro.questions()
+    lines = [line for item in block.fields for line in (
+        f"### {item.heading}", "", answer if item is block.fields[0] else
+        ("None." if item.none_ok else "The suite."), "")]
+    problems = retro.work_tickets.question_problems(lines)
+    assert len(problems) == 1 and block.fields[0].heading in problems[0], problems
+    lines[2] = "None."
+    assert retro.work_tickets.question_problems(lines) == []
 
 
 def test_choice_refuses_a_value_outside_its_set(catalog):
@@ -1761,7 +1778,8 @@ def retro_block(**changes: object) -> dict:
                           test_retro.finding(title="Make the field report a rule of the rule book",
                                              home=retro.RULE_BOOK, controversial=True,
                                              why="it changes a rule")],
-             "went_well": ["The fake door kept the tests fast."]}
+             "went_well": ["The fake door kept the tests fast."],
+             "matrix": [{"cell": test_retro.CELL, "answer": "A slow fixture."}]}
     return {**block, **changes}
 
 
@@ -2129,6 +2147,9 @@ CONTRACT = {
     "work_tickets:beat": ("beat", beat_edit),
     "work_tickets:start_handed_off.assign": ("start", no_body()),
     "work_tickets:unclaim": ("unclaim", unclaimed),
+    "work_tickets:attach_to": ("file --attach", comment(work_tickets.attach_comment(WORK_TITLE, WORK_BODY))),
+    "work_tickets:record_separate": ("file --separate and start --separate", comment(
+        work_tickets.separate_comment([(3, "other-work", ["scripts/work_tickets.py"])], "its own command"))),
     "work_tickets:claim_step": ("claim and start", plan_of(
         lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
                                                                        CLAIMED_AT),)),

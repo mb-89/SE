@@ -132,8 +132,9 @@ func TestStartRefreshMovesSEToTheLatestReleaseOfItsMajorAfterItsTrialStart(t *te
 		}
 	}
 	argv := r.argv[0]
-	if len(r.argv) != 1 || argv[0] != "uv" || !strings.HasSuffix(filepath.ToSlash(argv[6]), "/trial/scripts/se_start.py") ||
-		!reflect.DeepEqual(argv[len(argv)-4:], []string{"--root", project, "status", "--offline"}) {
+	if len(r.argv) != 1 || argv[0] != start.Self() || argv[1] != "start-status" || argv[2] != "--se" ||
+		!strings.HasSuffix(filepath.ToSlash(argv[3]), "/trial") ||
+		!reflect.DeepEqual(argv[len(argv)-3:], []string{"--root", project, "--offline"}) {
 		t.Fatalf("the trial ran %q", r.argv)
 	}
 }

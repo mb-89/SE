@@ -34,7 +34,6 @@ def load(name: str):
 
 
 work_tickets = load("work_tickets")
-se_start = load("se_start")
 feedback = work_tickets.feedback
 metrics = work_tickets.metrics
 
@@ -48,11 +47,11 @@ def test_the_budgets_are_declared_once_and_every_interactive_run_notes_its_own(t
     lines = {command: metrics.recorded(command, lambda: 0)[1]
              for command in ("work_tickets.py queue", "work_tickets.py intake",
                              "work_tickets.py status", "work_tickets.py metrics",
-                             "se_start.py status", "work_tickets.py sync")}
+                             "work_tickets.py sync")}
     assert {command: line.get("budget_seconds") for command, line in lines.items()} == {
         "work_tickets.py queue": 5.0, "work_tickets.py intake": 5.0,
         "work_tickets.py status": None, "work_tickets.py metrics": 5.0,
-        "se_start.py status": 10.0, "work_tickets.py sync": None}
+        "work_tickets.py sync": None}
     assert feedback.FIRST_LINE_SECONDS == 1.0 and feedback.INTERACTIVE_SECONDS == 5.0
     over = {**lines["work_tickets.py queue"], "wall_seconds": 11.5}
     assert metrics.overruns(over) == ["wall time 11.5 s over its budget 5 s"]
@@ -271,7 +270,6 @@ def interactive(checkout: Path) -> dict[str, Command]:
         "work_tickets.py metrics": (work_tickets.main, ["metrics"]),
         "work_tickets.py paused": (work_tickets.main, ["paused", "--worktree", str(checkout),
                                                        "--repo", "github.com/owner/repo"]),
-        "se_start.py status": (se_start.main, ["--root", str(checkout), "status", "--offline"]),
     }
 
 
