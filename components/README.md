@@ -6,7 +6,7 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
   tickets, issues, delivery, integration, review, retro, overhaul, render and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template and queue, SE's Go module
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue and delivery, SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
   Beside them the binary carries kern's GitHub component and kern's clock, whose `clock/second`
@@ -99,6 +99,25 @@ core with kern's own `hook` verb in the same process. What it runs and starts (t
 which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which SE's
 Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` reads the host table,
 `scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
+
+## Delivery in Go
+
+`delivery/` is a worker's delivery, the binary's verb `se delivery <command>` (`delivery.go`): a
+package the binary's main hands the verb to before kern's dispatch, as each command takes flags of
+its own, not a component on the bus. Each command keeps the flags and the words of the
+`work_tickets.py` command it ports, which routes to it through `scripts/go_door.py` `route` with
+the caller's streams; SE's Python asks the guard through `go_door.completed`.
+
+- **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
+  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `guard`,
+  the field report's removals (`guard.go`), and `checks` (`checks.go`). The rest of the group
+  stays in `work_tickets.py` until its port ([docs/scripts-become-components.md "The
+  order"](../docs/scripts-become-components.md#the-order)).
+- **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
+  suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
+  API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own
+  (`gitsim_test.go`, as kern's fake answers no fetch, merge or push yet), every program by a fake
+  runner.
 
 ## The template engine in Go
 
