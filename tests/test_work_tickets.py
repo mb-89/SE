@@ -1936,7 +1936,7 @@ class FakeFleet:
 
 
 def fleet_findings(door: FakeFleet, tmp_path: Path) -> list:
-    return work_tickets.fleet_findings(door, NOW, work_tickets.timedelta(hours=3), "repo")
+    return work_tickets.fleet_answer(door, NOW, work_tickets.timedelta(hours=3), "repo")
 
 
 def test_fleet_check_is_healthy_on_a_clean_fleet(tmp_path: Path) -> None:
@@ -2039,7 +2039,7 @@ def test_fleet_check_reads_a_blocker_it_did_not_list_through_the_door(tmp_path: 
 def person_finding(created: dict, ages: bool, tmp_path: Path) -> str:
     door = FakeFleet([{**fleet_issue(11, "Which name?", "se-person"), **created},
                       fleet_issue(12, "feat/held", "work", blocked_by=(11,))])
-    found = work_tickets.fleet_findings(door, NOW, work_tickets.timedelta(hours=3), "repo", ages=ages)
+    found = work_tickets.fleet_answer(door, NOW, work_tickets.timedelta(hours=3), "repo", ages=ages)
     return next(f.what for f in found if f.kind == "waiting on the person")
 
 
@@ -2049,14 +2049,6 @@ def test_the_person_finding_says_how_long_it_is_open_only_with_fleet_ages(create
     assert person_finding(created, False, tmp_path) == "waits for the person (se-person), holding up #12"
     assert person_finding(created, True, tmp_path) == (
         "waits for the person (se-person), open 13 days, holding up #12")
-
-
-def test_an_ask_is_open_in_whole_utc_calendar_days() -> None:
-    assert work_tickets.open_for("2026-11-12T00:01:00Z", NOW) == ", opened today"
-    assert work_tickets.open_for("2026-11-11T23:59:00Z", NOW) == ", open 1 day"
-    assert work_tickets.open_for("2026-11-12T01:00:00+02:00", NOW) == ", open 1 day"  # 11 Nov in UTC
-    assert work_tickets.open_for("2026-10-30T09:00:00Z", NOW) == ", open 13 days"
-    assert work_tickets.open_for("", NOW) == "" == work_tickets.open_for("soon", NOW)
 
 
 def test_fleet_ages_is_read_from_se_toml_and_off_where_absent(tmp_path: Path) -> None:
@@ -2080,7 +2072,7 @@ def test_fleet_check_command_prints_findings_and_exits_one(tmp_path: Path, monke
 
 def test_fleet_check_reports_a_worker_stopped_on_a_usage_limit_and_restarts_it_only_when_on(
         tmp_path: Path, monkeypatch, capsys) -> None:
-    fresh = work_tickets.datetime.now(work_tickets.timezone.utc)  # the command's own clock
+    fresh = work_tickets.go_door.clock()  # the command's own clock, pinned (tests/conftest.py)
     door = FakeFleet([fleet_issue(1, "feat/limited", "work", "in-progress")],
                      branches={"feat/limited": fresh})
     monkeypatch.setattr(work_tickets, "Fleet", door)
@@ -2168,7 +2160,7 @@ def test_fleet_check_without_gh_prints_its_plan_then_reads_the_answers(
 
     # The open issues carry their comments, as the plan says: a fresh one is starting, exit code 0.
     fresh = fleet_issue(1, "feat/fresh", "work", "in-progress")
-    when = work_tickets.datetime.now(work_tickets.timezone.utc) - work_tickets.timedelta(minutes=5)
+    when = work_tickets.go_door.clock() - work_tickets.timedelta(minutes=5)
     open_file.write_text(json.dumps([{**fresh, "comments": [
         {"body": "Started: worker session", "createdAt": when.isoformat()}]}]), encoding="utf-8", newline="\n")
     closed_file.write_text("[]", encoding="utf-8", newline="\n")

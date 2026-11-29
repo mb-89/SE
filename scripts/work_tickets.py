@@ -63,6 +63,7 @@ SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
 sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
+import go_door
 import process_door
 import shell_door
 import se_home
@@ -7185,8 +7186,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
     retro = sibling("retro")
-    found = retro.countdowns(door, repo, integration_branch(root), root,
-                             now or datetime.now(timezone.utc))
+    found = retro.countdowns(door, repo, integration_branch(root), root, now or go_door.clock())
     if found is None:
         raise QueueError(f"work_tickets.py {command}: the filing check could not read GitHub; "
                          f"run `retro.py due --worktree {root.as_posix()}` ({REVIEW_HELP})")
@@ -11542,23 +11542,6 @@ def fleet_ages(root: Path) -> bool:
     return ages
 
 
-def open_for(created: str, now: datetime) -> str:
-    """How long an issue has been open at `now`, from its creation time `created`, in whole UTC
-    calendar days, as the person finding says it with `[fleet] ages` on: ", open N days",
-    ", open 1 day" or ", opened today"; "" where the creation time cannot be read.
-    components/fleet OpenFor, rule for rule."""
-    try:
-        when = datetime.fromisoformat(created.replace("Z", "+00:00"))
-    except ValueError:
-        return ""
-    if when.tzinfo is None:
-        return ""
-    days = (now.astimezone(timezone.utc).date() - when.astimezone(timezone.utc).date()).days
-    if days <= 0:
-        return ", opened today"
-    return ", open 1 day" if days == 1 else f", open {days} days"
-
-
 def fleet_issue(raw: dict[str, object]) -> dict[str, object]:
     """An issue as the fleet check reads it, from gh's, the REST API's or the GitHub tools' form:
     number, title, state and state reason in lower case, label names, body, url and creation
@@ -11786,151 +11769,70 @@ def fleet_plan(repo: str, base: str) -> Plan:
             "file, docs/fleet.md \"Fleet check\">]")
 
 
-def fleet_findings(door: object, now: datetime, lease: timedelta, repository: str,
-                   sessions: list[object] | None = None, restart: bool = False,
-                   ages: bool = False) -> list[Finding]:
-    """What is stuck or stray in the fleet `door` reads, in FLEET_KINDS order, lowest issue first
-    within a kind; `repository` is the checkout's name, whose `repo:` label (or none) marks the
-    issues whose branches live on this origin. Given the session tools' answers `sessions`, the
-    worker sessions stopped on a usage limit too (limit_restart.py), their remedy by `restart`,
-    se.toml `[fleet] restart_after_limit`. With `ages`, se.toml `[fleet] ages`, the person finding
-    says how long its issue has been open (open_for)."""
-    open_issues = {issue["number"]: issue for issue in map(fleet_issue, door.issues("open"))}
-    closed = {issue["number"]: issue for issue in map(fleet_issue, door.issues("closed"))}
-    pulls = [fleet_pull(pull) for pull in door.pulls()]
-    branches = door.branches()
-    found: list[Finding] = []
+def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
+                 sessions: list[object] | None = None, restart: bool = False,
+                 ages: bool = False) -> list[Finding]:
+    """What is stuck or stray in the fleet `door` reads, as SE's Go fleet component finds it
+    (components/fleet, asked `se fleet check` through scripts/go_door.py), in its kinds' order,
+    lowest issue first within a kind; `repository` is the checkout's name, whose `repo:` label (or
+    none) marks the issues whose branches live on this origin. This reads what the component cannot
+    yet (kern's GitHub component lists no issues): the open and closed issues, the pull requests,
+    origin's branches, the Started comment of each in-progress issue without a branch, and the
+    blockers outside the lists the component names unread. Given the session tools' answers
+    `sessions`, the worker sessions stopped on a usage limit too (limit_restart.py), their remedy by
+    `restart`, se.toml `[fleet] restart_after_limit`. With `ages`, se.toml `[fleet] ages`, the
+    person finding says how long its issue has been open."""
+    opened, closed = list(door.issues("open")), list(door.issues("closed"))
+    pulls, branches = list(door.pulls()), door.branches()
+    shown = [fleet_issue(item) for item in opened]
 
     def here(issue: dict[str, object]) -> bool:
         labels = {label.lower() for label in issue["labels"] if label.lower().startswith("repo:")}
         return not labels or f"repo:{repository.lower()}" in labels
 
-    # In-progress work: a branch and a push within the lease, a delivered pull request that is green
-    # and merges.
-    for number, issue in open_issues.items():
-        if IN_PROGRESS_LABEL not in issue["labels"] or not here(issue):
-            continue
-        branch = issue["title"]
+    in_progress = {int(issue["number"]): str(issue["title"]) for issue in shown
+                   if IN_PROGRESS_LABEL in issue["labels"] and here(issue)}
+    started: dict[str, dict[str, str]] = {}
+    for number, branch in in_progress.items():
         if branch not in branches:
-            started = started_at(door.comments(number))
-            if isinstance(started, datetime) and now - started <= lease:
-                minutes = max(0, int((now - started).total_seconds() // 60))
-                found.append(Finding(
-                    STARTING, number,
-                    f"started {minutes} minutes ago, within the lease of "
-                    f"{lease.total_seconds() / 3600:g} hours; origin has no branch {branch} yet",
-                    "none: its worker pushes the branch; listed again as no branch once the "
-                    "lease has passed", branch=branch))
-                continue
-            since = (f"{int((now - started).total_seconds() // 3600)} hours after its Started "
-                     "comment" if isinstance(started, datetime)
-                     else f"and the lease cannot be counted: {started}")
-            found.append(Finding(
-                "no branch", number, f"in progress, but origin has no branch {branch}, {since}",
-                f"start a worker on #{number} (work_tickets.py start), or take in-progress off "
-                "and label it ready", branch=branch))
-        elif now - branches[branch] > lease:
-            hours = int((now - branches[branch]).total_seconds() // 3600)
-            found.append(Finding(
-                "quiet branch", number,
-                f"no push to {branch} for {hours} hours, over the lease of "
-                f"{lease.total_seconds() / 3600:g}",
-                f"read its worker's session; where it stopped, start a worker again on {branch}, "
-                "which syncs and delivers what it has", branch=branch))
-    for pull in pulls:
-        report = REPORT_BEGIN in pull["body"]
-        work = WORK_ISSUE_PATTERN.search(pull["body"])
-        number = int(work[1]) if work else next(
-            (n for n, issue in open_issues.items() if issue["title"] == pull["head"]), 0)
-        if not report:
-            continue
-        if pull["check"] in FAILED_CONCLUSIONS:
-            found.append(Finding(
-                "failed check", number, f"{CHECK_NAME} concluded {pull['check']} on {pull['head']}",
-                f"a worker on {pull['head']} syncs, makes {CHECK_NAME} pass and delivers again",
-                pull=pull["number"], branch=pull["head"]))
-        if pull["mergeable"] in {"dirty", "conflicting"}:
-            found.append(Finding(
-                "conflict", number, f"{pull['head']} conflicts with the integration branch",
-                f"a worker on {pull['head']} runs work_tickets.py sync (merge origin/main, never "
-                "rebase), resolves and delivers again", pull=pull["number"], branch=pull["head"]))
-
-    # Branches of closed issues, unless an open issue or pull request still uses the name.
-    in_use = {issue["title"] for issue in open_issues.values()} | {pull["head"] for pull in pulls}
-    for number, issue in closed.items():
-        branch = issue["title"]
-        if branch in branches and branch not in in_use and here(issue):
-            found.append(Finding(
-                "stray branch", number, f"#{number} is closed, but origin still has {branch}",
-                f"git push origin --delete {branch}, once nothing on it is wanted", branch=branch))
-
-    # Blocks: by an issue closed as not planned, or by itself through a cycle.
-    blocked = {number: blockers_of(issue) for number, issue in open_issues.items()}
-    for number, blockers in blocked.items():
-        for blocker in blockers:
-            if blocker in open_issues:
-                continue
-            issue = closed.get(blocker)
-            if issue is None:
-                raw = door.issue(blocker)
-                issue = fleet_issue(raw) if raw else None
-                if issue is not None:
-                    closed[blocker] = issue
-            if issue is not None and issue["reason"] == "not_planned":
-                found.append(Finding(
-                    "impossible block", number, f"blocked by #{blocker}, closed as not planned",
-                    f"take #{blocker} out of #{number}'s Blocked by and its dependency, or close "
-                    f"#{number} too"))
-    cycles: set[int] = set()
-    for start in sorted(blocked):
-        path, seen = [start], {start}
-        while path:
-            following = [b for b in blocked.get(path[-1], []) if b in blocked]
-            if start in following:
-                if start not in cycles:
-                    cycles.update(path)
-                    loop = " -> ".join(f"#{n}" for n in [*path, start])
-                    found.append(Finding(
-                        "block cycle", start, f"blocked by itself: {loop}",
-                        "SE decides which of them does not block the other and takes that block "
-                        "out"))
-                break
-            step = next((b for b in following if b not in seen), None)
-            if step is None:
-                break
-            path.append(step)
-            seen.add(step)
-
-    # What waits on the person, and the open issues it holds up.
-    for number, issue in open_issues.items():
-        if PERSON_LABEL not in issue["labels"]:
-            continue
-        holds, queue_ = set(), [number]
-        while queue_:
-            current = queue_.pop()
-            for waiting, blockers in blocked.items():
-                if current in blockers and waiting not in holds and waiting != number:
-                    holds.add(waiting)
-                    queue_.append(waiting)
-        held = ", ".join(f"#{n}" for n in sorted(holds))
-        found.append(Finding(
-            "waiting on the person", number,
-            f"waits for the person ({PERSON_LABEL})"
-            + (open_for(str(issue["created"]), now) if ages else "")
-            + (f", holding up {held}" if held else ""),
-            "SE presents it to the person with the decision skill", holds=tuple(sorted(holds))))
-
+            when = started_at(door.comments(number))
+            started[str(number)] = ({"at": when.astimezone(timezone.utc).isoformat(), "why": ""}
+                                    if isinstance(when, datetime) else {"at": "", "why": str(when)})
+    limits: list[dict[str, object]] = []
     if sessions is not None:
-        limits = sibling("limit_restart")
-        in_progress = {number: str(issue["title"]) for number, issue in open_issues.items()
-                       if IN_PROGRESS_LABEL in issue["labels"] and here(issue)}
-        delivered = {pull["head"] for pull in pulls if REPORT_BEGIN in pull["body"]}
-        found += [Finding(limits.KIND, item.issue, item.what, item.remedy, branch=item.branch)
-                  for item in limits.findings(sessions, in_progress, delivered, door.comments,
-                                              now, restart)]
+        delivered = {fleet_pull(pull)["head"] for pull in pulls if REPORT_BEGIN in str(pull.get("body") or "")}
+        limits = [{"kind": LIMIT_KIND, "issue": item.issue, "pull": None, "branch": item.branch,
+                   "what": item.what, "remedy": item.remedy, "holds": []}
+                  for item in sibling("limit_restart").findings(sessions, in_progress, delivered,
+                                                                door.comments, now, restart)]
 
-    rank = {kind: index for index, kind in enumerate((*FLEET_KINDS, LIMIT_KIND, STARTING))}
-    return sorted(found, key=lambda finding: (rank[finding.kind], finding.issue))
+    def issue(item: dict, state: str) -> dict:
+        read = fleet_issue(item)
+        return {"number": read["number"], "title": read["title"], "state": state,
+                "state_reason": read["reason"], "labels": [{"name": name} for name in sorted(read["labels"])],
+                "body": read["body"], "created_at": read["created"]}
+
+    request = {
+        "now": now.astimezone(timezone.utc).isoformat(), "lease_hours": lease.total_seconds() / 3600,
+        "repository": repository, "base": "", "ages": ages,
+        "issues": [*(issue(item, "open") for item in opened), *(issue(item, "closed") for item in closed)],
+        "pulls": [{"number": read["number"], "state": "open", "head": {"ref": read["head"]},
+                   "base": {"ref": ""}, "body": read["body"], "mergeable_state": read["mergeable"],
+                   "check": read["check"]} for read in map(fleet_pull, pulls)],
+        "branches": {name: when.astimezone(timezone.utc).isoformat() for name, when in sorted(branches.items())},
+        "started": started, "blockers": [], "limits": limits}
+    for _ in range(2):  # the blockers it names unread are read once, and it is asked again
+        try:
+            answer = go_door.ask(["fleet", "check"], request)
+        except go_door.GoDoorError as error:
+            raise QueueError(f"the fleet check: {error}") from None
+        if not answer.get("unread") or request["blockers"]:
+            break
+        request["blockers"] = [issue(raw, str(raw.get("state") or "closed").lower())
+                               for raw in map(door.issue, answer["unread"]) if raw]
+    return [Finding(item["kind"], item["issue"], item["what"], item["remedy"], pull=item["pull"],
+                    branch=item["branch"], holds=tuple(item["holds"] or ()))
+            for item in answer["findings"]]
 
 
 def fleet_report(found: list[Finding], as_json: bool) -> str:
@@ -13961,7 +13863,7 @@ def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str
         lambda: ready_and_claimed(root, repo, all_repos),
         lambda: capacity(root, repo, all_repos),
         lambda: intake_outside(root) if se_table(root, "outside") else None,
-        lambda: fleet_findings(Fleet(root, repo, base), datetime.now(timezone.utc), fleet_lease(root),
+        lambda: fleet_answer(Fleet(root, repo, base), go_door.clock(), fleet_lease(root),
                                repository_name(root), ages=fleet_ages(root)),
     )))
     return dict(zip(names, answers))
@@ -14107,7 +14009,7 @@ def run_fleet_check(root: Path, args: argparse.Namespace) -> int:
         door = FileFleet(root, *files)
     else:
         door = Fleet(root, repo, base)
-    found = fleet_findings(door, datetime.now(timezone.utc), fleet_lease(root),
+    found = fleet_answer(door, go_door.clock(), fleet_lease(root),
                            repository_name(root), sessions, restart, fleet_ages(root))
     print(fleet_report(found, args.json))
     return 1 if any(finding.stuck for finding in found) else 0

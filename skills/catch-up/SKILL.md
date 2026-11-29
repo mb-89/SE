@@ -23,11 +23,9 @@ project's commands and hot files by the project's `AGENTS.md`.
   [visible session](../work-model/SKILL.md#visible-sessions) (VS Code agent host:
   `create_session` with `worktree: false` and the worker's worktree folder as `workspace`; Copilot
   CLI: a separate session). After dispatching, report and **end the turn**.
-  - Under Copilot, start no session yourself: give the person the line that starts each one, as
-    the work model's
-    [Host procedure under Copilot](../work-model/SKILL.md#host-procedure-under-copilot) says, since
-    each costs them requests; only where the greeting reads `[copilot] start_sessions = true` do
-    you start them yourself.
+  - Under Copilot too, start each session yourself, as the work model's
+    [Host procedure under Copilot](../work-model/SKILL.md#host-procedure-under-copilot) says; only
+    where the session cannot start one, give the person its line.
   - Read the queue at each turn where no message tool announces a delivery.
 - **One worktree per worker.** Never two workers in one checkout, never a worker in a main checkout.
   Separate worktrees prevent edit collisions; shared files still conflict at merge time, so check
@@ -36,8 +34,8 @@ project's commands and hot files by the project's `AGENTS.md`.
   including filing the "Tickets for other repositories" from field reports.
 - To change a running worker's task, edit its work issue or comment on it; workers check it for a
   change before each ticket and reread it when it changed. Every message, upward or downward,
-  follows [Session messages](../work-model/SKILL.md#session-messages): inspect the recipient,
-  steer if running or queue otherwise, and verify once.
+  follows [Session messages](../work-model/SKILL.md#session-messages): steer always,
+  never queue, and verify once.
 - Look at workers only when the user asks ("status") or a pull request is delivered (`queue` lists
   the open ones with a complete field report): `list_sessions`, then the git state of their branch.
 - **In autopilot, put everything the user must read into the `task_complete` summary.** Text written

@@ -1,10 +1,12 @@
 {
   "template": "se/boot-report",
-  "version": "1.1.0",
-  "says": "SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, and the one update command.",
-  "message": "SE {version} started\n[{skills} skills]({skills_page})\n[{rules} rules]({rules_page})\n[{subagents} sub-agents]({subagents_page})\n[Documentation]({docs})\n\n| component | loaded | newest |\n|---|---|---|\n{components}\n\n{update}",
+  "version": "1.2.0",
+  "says": "SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, the one update command, each part's version with its source and whether they agree, and the self-tests of the hooks and kern.",
+  "message": "SE {version} started\n[{skills} skills]({skills_page})\n[{rules} rules]({rules_page})\n[{subagents} sub-agents]({subagents_page})\n[Documentation]({docs})\n\n| component | loaded | newest |\n|---|---|---|\n{components}\n\n{update}\n\nVersions:\n{versions}\n{agreement}\n\nSelf-tests:\n{selftests}",
   "rows": {
-    "components": "| {name} | {loaded} | {newest} |"
+    "components": "| {name} | {loaded} | {newest} |",
+    "versions": "- {name}: {version}, from {source}",
+    "selftests": "- {name}: {result}, {detail}"
   },
   "cases": {
     "update": {
@@ -14,6 +16,11 @@
       "stopped": "Not loaded: {names}. SE cannot start.",
       "current": "Everything is current.",
       "unknown": "Newest versions not read yet; the next start shows them."
+    },
+    "agreement": {
+      "agree": "Every version agrees.",
+      "mismatch": "Mismatch: {mismatch}.",
+      "unread": "Not read: {unread}; whether they agree is unknown."
     }
   },
   "schema": {
@@ -91,6 +98,71 @@
       "names": {
         "type": "string",
         "description": "What the case names: the required components that did not load, or each row SE locks that is behind, with its newest release (`kern 2.2.0 and obs 10.4.0`); empty for the other cases."
+      },
+      "versions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "version",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Each part SE runs on, with its version and where it was read (docs/boot.md \"Versions and self-tests\"): SE, the binary the start ran and the one SE pins, kern's core and the host; a path under SE's root as `<se>/…`, under the project as `<project>/…`."
+      },
+      "agreement": {
+        "type": "string",
+        "enum": [
+          "agree",
+          "mismatch",
+          "unread"
+        ],
+        "description": "From the versions alone: mismatch where the binary that runs is not the one SE pins; else unread where one of SE's parts has no version; else agree."
+      },
+      "mismatch": {
+        "type": "string",
+        "description": "The mismatch with both versions, the pin's source and the remedy; empty for the other cases."
+      },
+      "unread": {
+        "type": "string",
+        "description": "The parts whose version was not read; empty for the other cases."
+      },
+      "selftests": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "result": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "result",
+            "detail"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy."
       }
     },
     "required": [
@@ -103,7 +175,10 @@
       "subagents_page",
       "docs",
       "components",
-      "update"
+      "update",
+      "versions",
+      "agreement",
+      "selftests"
     ],
     "additionalProperties": false
   }

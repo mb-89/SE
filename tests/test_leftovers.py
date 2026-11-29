@@ -142,9 +142,10 @@ def test_the_start_report_names_a_leftover_branch_of_a_closed_pull_request(tmp_p
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
-    monkeypatch.setattr(work_tickets, "fleet_findings", lambda *args: [])
+    monkeypatch.setattr(work_tickets, "fleet_answer", lambda *args: [])
     monkeypatch.setattr(work_tickets, "Fleet", lambda *args: None)
     monkeypatch.setattr(retro, "countdowns", lambda *args: None)
+    monkeypatch.setattr(se_start._load("go_door"), "clock", lambda: NOW)  # the start's one reading
     monkeypatch.setattr(work_tickets, "LeftoverDoor", door)
     work = se_start.work_check(project)
     assert work["leftovers"] == {"found": [{"kind": "branch of a closed pull request", "name": "landed"}]}
