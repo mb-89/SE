@@ -63,6 +63,7 @@ SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
 sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
+import checkout_lock
 import go_door
 import template_door
 import process_door
@@ -3605,7 +3606,11 @@ def release_build(root: Path) -> list[str] | None:
 
 def changed_paths(root: Path) -> set[str]:
     """The paths `git status` names as changed or untracked in the checkout."""
-    status = checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    return status_paths(checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+
+
+def status_paths(status: str) -> set[str]:
+    """The paths of `git status --porcelain=v1 -z` output."""
     entries = status.split("\0")
     paths, index = set(), 0
     while index < len(entries):
@@ -8626,9 +8631,68 @@ CI_SKIPPED_ON_RELAY = ("skipped on the relay path, as it reads GitHub outside ke
                        "landing pull request's check judges the budget")
 
 
+@contextmanager
+def checkout_held(root: Path):
+    """The checkout's lock (scripts/checkout_lock.py) for the body, refused as a QueueError where
+    another suite or landing still holds it past the wait."""
+    try:
+        with checkout_lock.held(root):
+            yield
+    except checkout_lock.Locked as error:
+        raise QueueError(f"{error}: another suite or landing runs in this checkout (rule book "
+                         "tst-006); run again once it ends") from None
+
+
+def checkout_state(root: Path) -> dict[str, str]:
+    """What a suite run must leave as it found it (rule book tst-006): HEAD, and each path `git
+    status` names as changed or untracked with a digest of its content ("absent" where deleted)."""
+    status = run_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    if status.returncode != 0:  # no checkout git can read: nothing to compare
+        return {}
+    state = {"HEAD": run_git(root, "rev-parse", "--verify", "--quiet", "HEAD").stdout.strip()}
+    for name in status_paths(status.stdout):
+        path = root / name
+        state[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "absent"
+    return state
+
+
+def changed_by_run(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """The paths, HEAD among them, whose state differs between two `checkout_state`s."""
+    return sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+
+
+def changed_checkout_refusal(changed: list[str]) -> str:
+    """The refusal of a suite run that changed its checkout, naming each file."""
+    return ("The suite changed the checkout it tested (rule book tst-006, a suite never mutates its "
+            "checkout); a test writes into its own temporary folder, and nothing changes the "
+            "checkout during a run. Changed: " + ", ".join(changed))
+
+
 def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = False,
               full: bool = False, ci_skipped: str = "", record_file_seconds: Path | None = None,
               keep_reports: Path | None = None) -> str:
+    """`measured_suite` under the checkout's lock (scripts/checkout_lock.py), refused where the run
+    changed the checkout (rule book tst-006): its state before the setup and after the suites beside
+    differ (`checkout_state`), naming each file; a run that failed and changed it names both. Its
+    verdict is recorded only on a checkout that still holds the commit it started on, which a
+    changed one does not (record_suite_verdict)."""
+    with checkout_held(root):
+        before = checkout_state(root)
+        try:
+            summary = measured_suite(root, slowest_count, read_ci, full, ci_skipped,
+                                     record_file_seconds, keep_reports)
+        except QueueError as error:
+            if changed := changed_by_run(before, checkout_state(root)):
+                raise QueueError(f"{error}\n{changed_checkout_refusal(changed)}") from None
+            raise
+        feedback.phase("compare the checkout with the one the run started on")
+        if changed := changed_by_run(before, checkout_state(root)):
+            raise QueueError(changed_checkout_refusal(changed))
+        return summary
+
+
+def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci_skipped: str,
+                   record_file_seconds: Path | None, keep_reports: Path | None) -> str:
     """Run se.toml's complete suite, measure it and hold it to its budget (docs/tests.md "Test budget").
 
     The suite command may write JUnit XML reports into the directory named by $SE_TEST_REPORTS.
@@ -13441,6 +13505,12 @@ def run_integrate(root: Path, args: argparse.Namespace) -> int:
     if args.landing is not None and args.pull_request is None:
         raise QueueError("integrate --landing goes with a pull request number; --read-back and "
                          "--record-fix follow the mode the hand-off's state keeps")
+    with checkout_held(root):  # no suite reads the tree a landing changes (rule book tst-006)
+        return integrate_held(root, args)
+
+
+def integrate_held(root: Path, args: argparse.Namespace) -> int:
+    """`integrate`'s run, under the checkout's lock."""
     if args.record_fix is not None:
         new = record_fix(root, args.record_fix)
         print(f"Run the plan's remaining steps at {new[:12]}, then its last line")
@@ -13778,7 +13848,8 @@ def run_release(root: Path, args: argparse.Namespace) -> int:
 def run_rehearse(root: Path, args: argparse.Namespace) -> int:
     if args.gap < 0:
         raise QueueError("--gap takes seconds, 0 or more")
-    print(rehearse(root, args.base, args.gap, args.repo))
+    with checkout_held(root):  # it switches branches there, as a landing does
+        print(rehearse(root, args.base, args.gap, args.repo))
     return 0
 
 
