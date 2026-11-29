@@ -303,12 +303,11 @@ status: "in progress"
 mark: "planned 2026-11-12"
 state: "open"
 labels: ["in-progress", "work"]
+url: "https://github.com/o/a/issues/14"
 rank: 0
 ---
 
 Planned work\.
-
-[Open \#14 on GitHub](<https://github.com/o/a/issues/14>)
 === entries/b-12.md
 ---
 repository: "b"
@@ -319,12 +318,11 @@ status: "needs you"
 mark: "planned 2026-11-14"
 state: "open"
 labels: ["se-person"]
+url: "https://github.com/o/b/issues/12"
 rank: 1
 ---
 
 Planned work\.
-
-[Open \#12 on GitHub](<https://github.com/o/b/issues/12>)
 === entries/b-30.md
 ---
 repository: "b"
@@ -335,12 +333,11 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/b/issues/30"
 rank: 2
 ---
 
 Planned work\.
-
-[Open \#30 on GitHub](<https://github.com/o/b/issues/30>)
 === entries/a-21.md
 ---
 repository: "a"
@@ -351,12 +348,11 @@ status: "ready"
 mark: "planned 2027-01-05"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/21"
 rank: 3
 ---
 
 Planned work\.
-
-[Open \#21 on GitHub](<https://github.com/o/a/issues/21>)
 === entries/a-20.md
 ---
 repository: "a"
@@ -366,12 +362,11 @@ subject: "issue 20"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/20"
 rank: 4
 ---
 
 Planned work\.
-
-[Open \#20 on GitHub](<https://github.com/o/a/issues/20>)
 === entries/a-19.md
 ---
 repository: "a"
@@ -381,12 +376,11 @@ subject: "issue 19"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/19"
 rank: 5
 ---
 
 Was Planned\: 2026\-11\-13 in a sentence\.
-
-[Open \#19 on GitHub](<https://github.com/o/a/issues/19>)
 === entries/a-16.md
 ---
 repository: "a"
@@ -396,12 +390,11 @@ subject: "issue 16"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/16"
 rank: 6
 ---
 
 No date\.
-
-[Open \#16 on GitHub](<https://github.com/o/a/issues/16>)
 === entries/a-15.md
 ---
 repository: "a"
@@ -411,12 +404,11 @@ subject: "issue 15"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/15"
 rank: 7
 ---
 
 The goal\.
-
-[Open \#15 on GitHub](<https://github.com/o/a/issues/15>)
 === entries/a-13.md
 ---
 repository: "a"
@@ -427,12 +419,11 @@ status: "ready"
 mark: "late, planned 2026-11-10"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/13"
 rank: 8
 ---
 
 Planned work\.
-
-[Open \#13 on GitHub](<https://github.com/o/a/issues/13>)
 === entries/a-11.md
 ---
 repository: "a"
@@ -443,12 +434,11 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/11"
 rank: 9
 ---
 
 Planned work\.
-
-[Open \#11 on GitHub](<https://github.com/o/a/issues/11>)
 === entries/a-10.md
 ---
 repository: "a"
@@ -459,12 +449,11 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
+url: "https://github.com/o/a/issues/10"
 rank: 10
 ---
 
 Planned work\.
-
-[Open \#10 on GitHub](<https://github.com/o/a/issues/10>)
 === entries/a-17.md
 ---
 repository: "a"
@@ -474,12 +463,11 @@ subject: "issue 17"
 status: "waiting for your input"
 state: "open"
 labels: ["backlogged", "se-person"]
+url: "https://github.com/o/a/issues/17"
 rank: 11
 ---
 
 Planned work\.
-
-[Open \#17 on GitHub](<https://github.com/o/a/issues/17>)
 === entries/a-v1.0.0.md
 ---
 repository: "a"
@@ -489,10 +477,9 @@ number: "v1.0.0"
 subject: "Release v1.0.0"
 status: "done"
 state: "closed"
+url: "https://github.com/o/a/releases/tag/v1.0.0"
 rank: 12
 ---
-
-[Open v1\.0\.0 on GitHub](<https://github.com/o/a/releases/tag/v1.0.0>)
 === entries/a-18.md
 ---
 repository: "a"
@@ -504,9 +491,8 @@ status: "done"
 state: "closed"
 state_reason: "completed"
 labels: ["work"]
+url: "https://github.com/o/a/issues/18"
 rank: 13
 ---
 
 Planned work\.
-
-[Open \#18 on GitHub](<https://github.com/o/a/issues/18>)
