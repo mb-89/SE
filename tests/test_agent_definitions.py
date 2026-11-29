@@ -1100,7 +1100,7 @@ def test_done_work_leaves_nothing_behind_is_one_rule_the_roles_follow():
                  "**A session** goes when its work has landed or it is drained",
                  "SE archives each session it started",
                  "an integrator archives each worker it landed, right after the landing",
-                 "`Leftovers:` line", "a claim pushes none, and the worker's first push is its delivery",
+                 "`Leftovers:` line", "**A branch** is the claim: the claim pushes it",
                  "`work_tickets.py leftovers --sessions`"):
         assert rule in text, rule
     assert ("save `list_sessions`'s answer to a file and run `work_tickets.py leftovers --sessions "

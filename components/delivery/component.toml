@@ -42,7 +42,7 @@ class = "batch"
 usage = "work_tickets.py push [--worktree WORKTREE] [--redeliver] [branch]"
 summary = "se_templates.py check-files --changed origin/<integration branch> first"
 group = "Delivery"
-help = "se_templates.py check-files --changed origin/<integration branch> first; public check's push gate; a work branch only where origin is the repository its recorded work issue is for, or its checked field report declares an authorized fix without one (docs/fleet.md \"Work publication\"); then git push -u origin <branch>; retries a transient refusal once a minute, ten attempts; the integration branch needs a passing suite and public check recorded on the tree pushed"
+help = "se_templates.py check-files --changed origin/<integration branch> first; a shallow clone fetches its whole history and a work branch merges current origin/<integration branch> where it lags, each named; public check's push gate; a work branch only where origin is the repository its recorded work issue is for, or its checked field report declares an authorized fix without one (docs/fleet.md \"Work publication\"); then git push -u origin <branch>; retries a transient refusal once a minute, ten attempts; the integration branch needs a passing suite and public check recorded on the tree pushed"
 class = "batch"
 
 [commands."work_tickets.py verified"]

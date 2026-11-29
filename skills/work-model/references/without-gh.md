@@ -45,7 +45,8 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
     request from the relay. `SE_KERN=off`, no kern or a token backend keeps the file-based path
     above, the fallback; `<se>/scripts/se_relay.py` owns which path a command takes.
 - **One call through kern**: there `integrate`, `refs request`, `refs apply`, `file`, `route`,
-  `fleet-check` and `start` run as one call, each GitHub step of their plan asked through kern ([Hand-offs through the relay](../../../docs/settings.md#hand-offs-through-the-relay)).
+  `fleet-check`, `start`, and a worker's `intake`, `refresh`, `field-report` and `deliver` run as
+  one call, each GitHub step of their plan asked through kern ([Hand-offs through the relay](../../../docs/settings.md#hand-offs-through-the-relay)).
   - Run the command in the background (in Claude Code, Bash's `run_in_background`), so the
     session can run its steps while it waits; each one prints `GitHub step through kern's relay:
     <tool>`.
@@ -66,6 +67,10 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
   `review-note`, `probe`, `sync`, `identity`, `suite`, `suite-shard`, `suite-time`, `guard`, `config`,
   `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
   `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title` and `field-report --check`.
+  - `field-report --draft` needs no GitHub either: it drafts from intake's snapshot.
+  - `push` makes the clone whole and current first, naming each step: a shallow clone fetches its
+    whole history, and a work branch behind origin's integration branch merges it (never a
+    rebase); the merge is a new tree, which needs its own verdicts.
   - Where `[tests] ci = false` ([Land without CI](delivery.md#land-without-ci)), `push` and `verified`
     read the integrator's status through gh alone; without it they accept none, and the
     local verdicts decide.
@@ -116,7 +121,7 @@ for example:
 | `intake` | `intake --issue-body <file> --comments-file <file>`, the issue (`issue_read`, method `get`) and its comments (method `get_comments`) as the tools answered them; it writes the tickets, the snapshot and both read records as `intake --issue` does. Where kern's relay serves the checkout, `intake --issue <n>` reads both from the relay instead (no file). |
 | `refresh` | read the issue and its comments; apply what changed to the tickets; record the comments read with `comments-read --count <n> --newest <id>` and the body read with `body-read --body-file <file>`, from what the GitHub tools read. Where kern's relay serves the checkout, `refresh` reads the issue and its comments from the relay instead. |
 | `intake --outside` | read each `[outside]` repository's open issues and their comments, and keep those [Outside issues](other-repositories.md#outside-issues) leaves. |
-| `deliver` | `sync`; `push`; open the pull request to the integration branch, titled like the work issue, with the description `pr-body --issue-body <file> --issue-url <url> --field-report .se/work/field-report.md` prints; for an authorized issue-free fix, use the report's explicit `Work issue: none, authorized fix` declaration and omit issue arguments; send the notification. No issue is filed. |
+| `deliver` | where kern's relay serves the checkout, `deliver` runs as one call through it: it opens or updates the pull request as relay steps and records it for the Stop hook, with no hand-written GitHub call. Otherwise: `sync`; `push`; open the pull request to the integration branch, titled like the work issue, with the description `pr-body --issue-body <file> --issue-url <url> --field-report .se/work/field-report.md` prints; for an authorized issue-free fix, use the report's explicit `Work issue: none, authorized fix` declaration and omit issue arguments; send the notification. No issue is filed. |
 | `start` | start the worker session with the host's session tool, on an outcome branch named like the work issue and based on the integration branch, titled by `session-title` (the `title=` of `start`'s `Launch worker:` line) and tagged `SE` ([Visible sessions](sessions.md#visible-sessions)). |
 | `integrate`, `refs request` and `refs apply` | [Land](#land). |
 
@@ -125,8 +130,8 @@ for example:
   changed body refuses the move until `intake` has read the new answer; with the body unchanged it
   passes, naming the update. A body edited after the session started is caught before any work.
 - `deliver`:
-  - Once the pull request is open or updated, `stop-check --pull <number> --pr-description
-    <file>` (its description as the GitHub tools read it) records it for the Stop hook
+  - Once the pull request is open or updated by hand, `stop-check --pull <number>
+    --pr-description <file>` (its description as the GitHub tools read it) records it for the Stop hook
     ([docs/fleet.md "Stop hook"](../../../docs/fleet.md#stop-hook)), which judges without gh by that record.
   - The field report comes from `field-report.md`, which `field-report --draft
     .se/work/field-report.md --worktree <worktree> --issue-body <file>` writes from the issue as
