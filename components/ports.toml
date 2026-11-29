@@ -29,6 +29,9 @@ original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:o
 [ports.origin]
 original = ["scripts/work_tickets.py:fleet_branches"]
 
+[ports.queue]
+original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved"]
+
 [ports.retro-due]
 original = []
 why = "the greeting's live countdowns over the names, asking review-due"

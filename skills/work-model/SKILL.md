@@ -846,6 +846,11 @@ A worker splits its work issue into local tickets in its worktree:
   command. Check an acceptance item only with evidence; move a ticket to `done/` only when every
   item is satisfied. A ticket that cannot be finished stays in `held/` with the attempts and
   failure evidence, and the field report states it as not delivered with exact next steps.
+- One command writes a ticket: `create` makes it, and `move` writes its evidence and checks its
+  items on the way (`--evidence <line>`, `--checked <n>`, each repeatable). A direct write to a
+  ticket, a queue record or a generated file is the queue's guard's (components/queue,
+  docs/scripts-become-components.md "The rule"): it warns after the write and, from the landing
+  that raises its level, refuses it, naming the command to use.
 - An acceptance item of the form "`git grep X` finds nothing" excludes the history records
   `docs/retro-*`, which quote what was true when they were written.
 - A partial-delivery blocker is only work outside the worker's box: another package's file, a
@@ -1241,7 +1246,7 @@ harnesses.
 
 - **SE's commands through the `se` tools, where present**: the MCP door
   ([docs/start.md "The MCP door"](../../docs/start.md#the-mcp-door)) offers SE's read-only commands as the
-  tools `se/status`, `se/greeting`, `se/tickets`, `se/integration` and `se/overhaul`, each taking
+  tools `se/status`, `se/greeting`, `se/queue`, `se/integration` and `se/overhaul`, each taking
   `command`, `args` and `page`.
   - Where a tool answers `starting`, prefer its readiness event; with none, retry that command
     with a deadline and bounded attempts, reporting this fallback as tooling friction.

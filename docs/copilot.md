@@ -270,9 +270,9 @@ the filled file is pasted as the comment on #1172, "Monday: the owner's first Co
      kern fails, the line `SE runs without kern: ...` too).
    - Expect `se-status` to answer `se: running in <checkout>, ...` and `copilot mcp get se` to list
      the server (#1122: the door spawns and lists `greeting`, `integration`, `overhaul`, `status`,
-     `tickets`; #1123: `se/*` admits them). Tools [not shown](#remedies), or
+     `queue`, then named `tickets`; #1123: `se/*` admits them). Tools [not shown](#remedies), or
      [`not-installed`](#remedies), have a remedy.
-   - Ask for `tickets` and `integration` `fleet-check`. Expect answers, a long one in pages; a first
+   - Ask for `queue` and `integration` `fleet-check`. Expect answers, a long one in pages; a first
      call right after the start may answer `starting`, the next one the result (#1122: paging,
      `starting`, the tool timeout).
    - End the turn. Expect the `Stop` hook to run the delivery check, silent here (#1121); an

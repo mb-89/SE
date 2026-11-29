@@ -136,8 +136,9 @@ class PublicCheck:
 
 @pytest.fixture
 def public_check_child(monkeypatch) -> PublicCheck:
-    """The public check runs as PublicCheck; every other process runs as it would."""
-    check, real_run = PublicCheck(), subprocess.run
+    """The public check runs as PublicCheck; every other process goes through the process door as
+    it would, to its fake."""
+    check, real_run = PublicCheck(), work_tickets.process_door.run
     monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
         check(arguments) if str(work_tickets.PUBLIC_CHECK) in map(str, arguments)
         else real_run(arguments, **kwargs)))
@@ -372,6 +373,15 @@ def gh(monkeypatch) -> FakeGh:
     return fake
 
 
+@pytest.fixture(autouse=True)
+def eligible_worktrees():
+    """A worker worktree's queue reads complete and removable where it holds one, else not
+    initialized (`se queue status`, whose Go tests own what it reports); a test that needs another
+    report answers the call itself, and one that runs the real programs is left alone."""
+    if isinstance(process_door.BACKEND, fake_programs.FakeProcesses):
+        process_door.BACKEND.on(fake_programs.is_queue_status, fake_programs.queue_status())
+
+
 @pytest.fixture
 def worktree(tmp_path: Path) -> Path:
     """A worker's checkout; its se.toml sets the project identity that push needs."""
@@ -402,8 +412,7 @@ def test_intake_writes_one_ticket_per_requirement_and_a_delivery_ticket(worktree
     delivery = (todo / "5-delivery.md").read_text(encoding="utf-8")
     assert "- [ ] Setup reports every tool.\n- [ ] Tooling has tests.\n" in delivery
     assert "## not a heading inside a fence" in delivery
-    report = work_tickets.status_report(worktree)
-    assert report["errors"] == [] and report["counts"]["todo"] == 3
+    assert len(list(todo.glob("*.md"))) == 3
     snapshot = json.loads((worktree / ".se" / "work" / "issue.json").read_text(encoding="utf-8"))
     assert snapshot["repo"] == "git.example/owner/repo" and snapshot["number"] == 5
 
@@ -3790,7 +3799,11 @@ def test_integrate_conflict_aborts_without_escalating(main_checkout, monkeypatch
     assert not any(call[:2] == ["issue", "close"] for call in calls)
 
 
-def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatch, capsys, public_check_child):
+def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatch, capsys, public_check_child,
+                                                       fake_processes):
+    fake_processes.on(fake_programs.is_queue_status, fake_programs.queue_status(
+        {**fake_programs.ELIGIBLE, "complete": False, "cleanup_eligible": False,
+         "counts": {"todo": 1, "held": 0, "done": 0}, "cleanup_reasons": ["Tickets remain in todo"]}))
     worker = main_checkout.parent / "blocked-worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/blocked", str(worker))
     work_tickets.initialize(worker)
@@ -3813,7 +3826,8 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
 
     work_tickets.integrate(main_checkout, 7, None, None)
     assert worker.exists()
-    assert "worker worktree was not removed" in capsys.readouterr().err
+    assert "worker worktree was not removed: Worker worktree is not ready for removal: Tickets remain in todo" \
+        in capsys.readouterr().err
     assert [call[2] for call in calls if call[:2] == ["issue", "close"]] == ["5"]
 
 def integration_fakes(monkeypatch, head: str, reported: str | None = None,

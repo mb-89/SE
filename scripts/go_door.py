@@ -5,7 +5,8 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/template_door.py),
-`se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
+`se retro-due count` (scripts/retro.py `countdowns`), `se queue status` (scripts/work_tickets.py
+`queue_status`, a command line whose answer is its stdout and exit code). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb, or there is none, the door builds the binary from
 SE's own `components/` with `go run`, so a caller never falls back to a Python original.
@@ -55,10 +56,12 @@ def binary(root: Path = ROOT) -> str:
     return shutil.which("se") or "se"
 
 
-def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
-    """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
-    GoDoorError with the component's reason where it refuses or fails."""
-    data = json.dumps(request)
+def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
+         ) -> tuple[int, str]:
+    """The exit code and stdout of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary
+    chosen for the checkout `root`; GoDoorError with the component's reason where it exits with a code
+    `answered` does not name, or no binary answers."""
+    data = "" if request is None else json.dumps(request)
     try:
         done = process_door.run([binary(root), *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
@@ -72,6 +75,12 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT) -> dict:
     if done is None:
         raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
-    if done.returncode:
+    if done.returncode not in answered:
         raise GoDoorError((done.stderr or done.stdout or f"se {asked} failed").strip())
-    return json.loads(done.stdout)
+    return done.returncode, done.stdout
+
+
+def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:
+    """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
+    GoDoorError with the component's reason where it refuses or fails."""
+    return json.loads(call(words, request, root=root, answered=answered)[1])

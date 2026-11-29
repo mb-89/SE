@@ -76,7 +76,7 @@ report, and then we collect it in the retros."
 - Where the host refuses the local ticket queue (`work_tickets.py init`, `create`, `move`,
   `status`), it is optional: work without it and say so in the field report.
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
-  `se/tickets` with `work_tickets.py status`; every other command, and each one whose tool answers
+  `se/queue` with `queue status`, which `work_tickets.py status` asks too; every other command, and each one whose tool answers
   `not-installed` or `failed`, runs as its script. The work model's
   [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) owns each step.
 
@@ -154,8 +154,9 @@ report, and then we collect it in the retros."
      [suite at a moved pin](../skills/work-model/SKILL.md#suite-at-a-moved-pin)).
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
-   - Record evidence in the ticket, check its acceptance items only with evidence,
-     `move --to done`, and commit as the work model's
+   - Record evidence in the ticket and check its acceptance items only with evidence, both
+     through the move: `move --to done --checked <n> --evidence <line>` (each repeatable), never by
+     editing the ticket, which the queue's guard warns about and will refuse; then commit as the work model's
      [commit identity](../skills/work-model/SKILL.md#what-the-project-provides), with the
      environment's [`commit_trailer`](../skills/work-model/SKILL.md#what-the-project-provides) if
      it sets one. Commits carry no attribution trailers
