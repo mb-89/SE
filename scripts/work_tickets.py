@@ -120,7 +120,6 @@ TEMPLATES = Path(__file__).resolve().parents[1] / TEMPLATE_DIRECTORY
 FIELD_REPORT_TEMPLATE = ".github/pull_request_template.md"
 REPORT_BEGIN = "<!-- se:field-report -->"
 REPORT_END = "<!-- se:field-report:end -->"
-DELIVERY_TICKET = "delivery"
 # The fleet's marks on GitHub, owned by the work model's "Outside issues": every issue the fleet
 # files carries FLEET_MARKER (as does every issue labelled FLEET_LABEL, the field-report issues of
 # before field reports moved into pull requests, kept as history), and the comment that records an
@@ -1864,8 +1863,14 @@ def one_line(text: str, limit: int = 90) -> str:
     return line[: limit - 3].rsplit(" ", 1)[0] + "..."
 
 
-def requirement_prefix(number: int) -> str:
-    return f"r{number}-"
+def requirement_prefix(issue: int, number: int) -> str:
+    """A requirement ticket's ID starts with its issue's and its requirement's number, so the
+    tickets of several work issues in one worktree never collide."""
+    return f"{issue}-r{number}-"
+
+
+def delivery_ticket(issue: int) -> str:
+    return f"{issue}-delivery"
 
 
 def is_discovery_issue(issue: dict[str, object]) -> bool:
@@ -1910,7 +1915,7 @@ def planned_tickets(issue: dict[str, object]) -> list[tuple[str, str]]:
     previous = "None"
     discovery = is_discovery_issue(issue)
     for number, text in sorted(requirements.items()):
-        ticket_id = requirement_prefix(number) + slug(text)
+        ticket_id = requirement_prefix(int(issue["number"]), number) + slug(text)
         verification = (
             "- [ ] Discovery evidence is recorded in the evidence index.\n"
             if discovery
@@ -1936,8 +1941,9 @@ def planned_tickets(issue: dict[str, object]) -> list[tuple[str, str]]:
         if discovery
         else section(sections, "verification") or "As the work issue states."
     )
-    tickets.append((DELIVERY_TICKET, (
-        f"# {DELIVERY_TICKET}: Deliver {issue['title']}\n\n"
+    delivery = delivery_ticket(int(issue["number"]))
+    tickets.append((delivery, (
+        f"# {delivery}: Deliver {issue['title']}\n\n"
         "## Design\n\n"
         f"Work issue {issue['url']}, sections Acceptance and Verification; the delivery steps "
         "are in `src/agents/worker.md`.\n\n"
@@ -1983,8 +1989,9 @@ def intake(
     existing = [ticket.ticket_id for ticket in tickets]
     created: list[str] = []
     kept: list[str] = []
+    delivery = delivery_ticket(int(issue["number"]))
     for ticket_id, content in planned_tickets(issue):
-        key = DELIVERY_TICKET if ticket_id == DELIVERY_TICKET else ticket_id.split("-", 1)[0] + "-"
+        key = delivery if ticket_id == delivery else "-".join(ticket_id.split("-", 2)[:2]) + "-"
         if any(name == key or name.startswith(key) for name in existing):
             kept.append(ticket_id)
             continue

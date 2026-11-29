@@ -780,6 +780,9 @@ A worker splits its work issue into local tickets in its worktree:
 
 - `.se/` is ignored, worktree-local state and never merges. `work_tickets.py` moves the same
   ticket file between `todo/`, `held/` (in progress) and `done/`; there is no second task list.
+- `intake` names each ticket by its work issue's and requirement's number,
+  `<issue>-r<n>-<words>` and `<issue>-delivery`, so the tickets of several work issues taken by
+  one worker never collide.
 - A work issue labelled `discovery` is a read-only research package: its acceptance is evidence
   (findings, proposed tickets or probe results), not test-command wording. Its intake creates the
   ignored `.se/work/probe/evidence.md` index. `intake --discovery` also creates that index for an
