@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -105,7 +106,9 @@ func (r *repos) liveTree(nested ...map[string]any) string {
 func updating(t *testing.T, nested ...map[string]any) *repos {
 	r := booted(t)
 	r.git.mark(r.project)
-	r.git.release(r.upstream, "3.0.0", map[string]string{"docs/upgrading.md": "# Upgrading\n\n## SE 2\n\nStep two.\n\n## SE 3\n\nStep three.\n\n## lib 2\n\nLib step.\n"})
+	released := pins("3.0.0", "2.0.0")
+	released["docs/upgrading.md"] = "# Upgrading\n\n## SE 2\n\nStep two.\n\n## SE 3\n\nStep three.\n\n## lib 2\n\nLib step.\n"
+	r.git.release(r.upstream, "3.0.0", released)
 	r.programs.finder = func(dir string, argv []string) (string, string, int) {
 		switch {
 		case holds(argv, "breaking"):
@@ -135,6 +138,29 @@ func updating(t *testing.T, nested ...map[string]any) *repos {
 		return "", "unexpected", 1
 	}
 	return r
+}
+
+// pins is an SE tree at version whose se binary is pinned at binary, as SE's own: se.toml [binary]
+// naming components/release.toml.
+func pins(version, binary string) map[string]string {
+	return map[string]string{
+		"se.toml":                 "[project]\nversion = \"" + version + "\"\n\n[binary]\nrelease = \"components/release.toml\"\n",
+		"components/release.toml": "version = \"" + binary + "\"\nbinary = \"se\"\ndownload = \"releases/download/se-v{version}\"\npackage = \"./cmd/se\"\n",
+	}
+}
+
+// placed puts the se binary at version into the test home's ~/.se/bin, as a start places it.
+func placed(t *testing.T, version string) string {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	path := filepath.Join(home, ".se", "bin", "se-"+version+suffix)
+	write(t, path, "")
+	return path
 }
 
 func (r *repos) update() ([]string, bool) {
@@ -194,10 +220,12 @@ func TestTheUpdateMovesNoPinAComponentHoldsAndNamesTheRepositoryThatDoes(t *test
 type cores struct {
 	answers map[string][3]any // verb -> exit code, stdout, stderr
 	ran     [][3]any          // argv after the binary, folder, stdin
+	bins    []string          // the binary of each run, in order
 }
 
 func (c *cores) run(_ context.Context, dir string, argv []string) (string, string, int, error) {
 	c.ran = append(c.ran, [3]any{strings.Join(argv[1:], " "), dir, ""})
+	c.bins = append(c.bins, argv[0])
 	a := c.answers[argv[1]]
 	return a[1].(string), a[2].(string), a[0].(int), nil
 }
@@ -208,16 +236,22 @@ func (c *cores) feed(ctx context.Context, dir string, argv []string, stdin strin
 }
 
 func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
+	// The core is stopped with the binary it runs and started with the one the moved SE pins, never
+	// the older binary an earlier start named (the core of SE 23.0.2's rollout died on it), even
+	// where an older se comes first on PATH.
 	r := updating(t)
+	pinned := placed(t, "2.0.0")
+	old := filepath.Join(r.base, "bin", "se-1.0.0")
+	write(t, filepath.Join(r.base, "path", "se"), "")
+	t.Setenv("PATH", filepath.Join(r.base, "path")+string(os.PathListSeparator)+os.Getenv("PATH"))
 	runtime := filepath.Join(r.project, ".se", ".runtime")
-	binary := filepath.Join(r.base, "bin", "se-1.0.0")
-	write(t, filepath.Join(runtime, "kern.path"), binary+"\n")
+	write(t, filepath.Join(runtime, "kern.path"), old+"\n")
 	write(t, filepath.Join(runtime, "standing.json"), "{}")
 	c := &cores{answers: map[string][3]any{"stop": {0, "se: stopped pid 5\n", ""}, "start": {0, "se: started\n", ""}}}
 	moved := r.programs.run
 	w := r.world()
 	w.Run = func(ctx context.Context, dir string, argv []string) (string, string, int, error) {
-		if argv[0] == binary {
+		if argv[0] == old || argv[0] == pinned {
 			return c.run(ctx, dir, argv)
 		}
 		return moved(ctx, dir, argv)
@@ -227,8 +261,9 @@ func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
 	if !ok {
 		t.Fatal(lines)
 	}
-	equal(t, lines[3], "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-1.0.0, so its components load the moved SE")
-	equal(t, len(c.ran), 2)
+	equal(t, lines[3], "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+	equal(t, c.bins, []string{old, pinned})
+	equal(t, readFile(t, filepath.Join(runtime, "kern.path")), pinned+"\n")
 	again, _ := start.Update(ctx, w, r.request())
 	equal(t, len(c.ran), 2) // SE stayed: nothing restarted
 	equal(t, again[2], "SE: 3.0.0, current")
@@ -243,8 +278,11 @@ func TestTheRestartStopsAndStartsEachStandingCoreAndHandsItTheSessionsStart(t *t
 	se, project := filepath.Join(base, "se"), filepath.Join(base, "project")
 	write(t, filepath.Join(project, ".git", "HEAD"), "")
 	os.MkdirAll(se, 0o755)
+	for name, text := range pins("2.0.0", "1.0.0") {
+		write(t, filepath.Join(se, filepath.FromSlash(name)), text)
+	}
+	binary := placed(t, "1.0.0")
 	runtime := filepath.Join(project, ".se", ".runtime")
-	binary := filepath.Join(base, "bin", "se-1.0.0")
 	write(t, filepath.Join(runtime, "kern.path"), binary+"\n")
 	write(t, filepath.Join(runtime, "standing.json"), "{}")
 	write(t, filepath.Join(runtime, "kern-session-start.json"), `{"session_id": "s"}`)
@@ -291,4 +329,22 @@ func TestSetRequireMovesTheGoPinsRequireIncompatibleAboveMajorOne(t *testing.T) 
 	old, err := start.SetRequire(root, "kern", "components/go.mod", start.Version{3, 3, 0})
 	equal(t, [2]any{old, err}, [2]any{"3.0.0", error(nil)})
 	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tgolang.org/x/sys v0.41.0\n\tkern v3.3.0+incompatible\n)\n")
+}
+
+func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *testing.T) {
+	base := t.TempDir()
+	se, project := filepath.Join(base, "se"), filepath.Join(base, "project")
+	write(t, filepath.Join(project, ".git", "HEAD"), "")
+	for name, text := range pins("2.0.0", "1.1.0") {
+		write(t, filepath.Join(se, filepath.FromSlash(name)), text)
+	}
+	old := placed(t, "1.0.0")
+	write(t, filepath.Join(project, ".se", ".runtime", "kern.path"), old+"\n")
+	write(t, filepath.Join(project, ".se", ".runtime", "standing.json"), "{}")
+	c := &cores{answers: map[string][3]any{}}
+	lines, failed := start.RestartCores(ctx, start.World{Run: c.run, Feed: c.feed}, se, project)
+	if !failed || len(c.ran) != 0 || !strings.HasPrefix(lines[0], "kern: the core of "+filepath.ToSlash(project)+
+		" keeps running se-1.0.0, as its pinned binary is not in place: the pinned se 1.1.0 is not in place at ") {
+		t.Fatal(lines, c.ran)
+	}
 }

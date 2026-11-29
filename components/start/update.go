@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -155,12 +156,46 @@ func movePins(root string, pins []Pin) ([]string, []string, error) {
 	return moved, left, nil
 }
 
+// PinnedBinary is the binary a start of root runs, the one its pins name (se_modules.py
+// `app_binary`, from the checkout appRoot picks): `~/.se/bin/<name>-<version>`. Where it is not in
+// place, that checkout's own `bootstrap.sh --release-binary` places it (fetched from its release,
+// else built), linking nothing. Never the installed `~/.se/bin/se` nor the binary an earlier start
+// named, which an update leaves behind: an older binary reading a newer tree's wiring kills the core.
+func PinnedBinary(ctx context.Context, w World, se, root string) (string, error) {
+	app := appRoot(se, root)
+	name, version, err := appBinary(app)
+	if err != nil {
+		return "", err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	suffix := ""
+	if runtime.GOOS == "windows" {
+		suffix = ".exe"
+	}
+	placed := filepath.Join(home, ".se", "bin", name+"-"+version+suffix)
+	if script := filepath.Join(app, "scripts", "bootstrap.sh"); !isFile(placed) && isFile(script) {
+		within(ctx, w.Run, app, []string{"bash", filepath.ToSlash(script), "--release-binary"}, PlaceWait)
+	}
+	if !isFile(placed) {
+		return "", fmt.Errorf("the pinned %s %s is not in place at %s; start the session again, or run: bash %s/scripts/bootstrap.sh --binary",
+			name, version, filepath.ToSlash(placed), filepath.ToSlash(app))
+	}
+	return placed, nil
+}
+
+// PlaceWait bounds the placement of a pinned binary: a fetch, else a build with go.
+var PlaceWait = 5 * time.Minute
+
 // RestartCores restarts, once the update moved SE, each core that runs SE's components, the
 // session's and SE's root's, so no component answers with the code it loaded before the move
-// (docs/boot.md "The update"). Each is stopped and started again with the binary bootstrap.sh
-// named in its checkout (`.se/.runtime/kern.path`), and handed the session's start it saved there,
-// as bootstrap.sh hands it; a checkout where no core stands is left alone. One line per core, and
-// whether a restart failed.
+// (docs/boot.md "The update"). Each is stopped with the binary bootstrap.sh named in its checkout
+// (`.se/.runtime/kern.path`), the one it runs, and started again with the binary the moved pins
+// name (PinnedBinary), which kern.path then names, and handed the session's start it saved there,
+// as bootstrap.sh hands it; a checkout where no core stands is left alone, and one whose pinned
+// binary cannot be placed keeps running. One line per core, and whether a restart failed.
 func RestartCores(ctx context.Context, w World, se, root string) ([]string, bool) {
 	var out []string
 	failed := false
@@ -170,12 +205,18 @@ func RestartCores(ctx context.Context, w World, se, root string) ([]string, bool
 	}
 	for _, core := range roots {
 		runtime := filepath.Join(core, ".se", ".runtime")
-		binary := kernBinary(Kern{}, core)
-		if binary == "" || !isFile(filepath.Join(runtime, "standing.json")) {
+		running := kernBinary(Kern{}, core)
+		if running == "" || !isFile(filepath.Join(runtime, "standing.json")) {
 			continue
 		}
 		where := filepath.ToSlash(core)
-		code, said, errs := within(ctx, w.Run, core, []string{binary, "stop", "--root", core}, RestartWait)
+		binary, err := PinnedBinary(ctx, w, se, core)
+		if err != nil {
+			out = append(out, "kern: the core of "+where+" keeps running "+filepath.Base(running)+", as its pinned binary is not in place: "+err.Error())
+			failed = true
+			continue
+		}
+		code, said, errs := within(ctx, w.Run, core, []string{running, "stop", "--root", core}, RestartWait)
 		if code != 0 {
 			out = append(out, "kern: the core of "+where+" did not stop, so its components may still run the code they loaded: "+last(said, errs, code))
 			failed = true
@@ -191,6 +232,7 @@ func RestartCores(ctx context.Context, w World, se, root string) ([]string, bool
 			failed = true
 			continue
 		}
+		os.WriteFile(filepath.Join(runtime, "kern.path"), []byte(binary+"\n"), 0o644)
 		if start := filepath.Join(runtime, "kern-session-start.json"); isFile(start) && w.Feed != nil {
 			fed, cancel := context.WithTimeout(ctx, RestartWait)
 			w.Feed(fed, core, []string{binary, "hook", "SessionStart", "--root", core}, start)

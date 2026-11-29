@@ -284,9 +284,15 @@
 ]
 "se_start.py" = [
     "--cache (deprecated)",
+    "--greeting (deprecated)",
+    "--hook (deprecated)",
     "--host (deprecated)",
+    "--kern-bin (deprecated)",
+    "--kern-failed (deprecated)",
+    "--kern-off (deprecated)",
     "--local (deprecated)",
     "--note (deprecated)",
+    "--offline (deprecated)",
     "--root (deprecated)",
     "--upgrade (deprecated)",
     "boot (deprecated)",

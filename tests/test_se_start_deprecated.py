@@ -51,6 +51,25 @@ def test_a_released_ses_trial_start_of_this_release_answers_through_the_releases
     assert err.startswith("se_start.py status is deprecated and stays only while released SEs trial-start through it")
 
 
+# The trial start each supported older release runs against a new release's tree (docs/upgrading.md
+# "SE 24"): SE 20 and 21's `_starts`, with and without a project; SE 22 and 23 run their own binary's
+# `start-status` on the tree instead, whose options `components/cmd/se/start.go` keeps.
+TRIALS = {"SE 20 and 21, with a project": ["--cache", "{cache}", "--root", "{project}", "status", "--offline"],
+          "SE 20 and 21, without one": ["--cache", "{cache}", "status", "--offline"]}
+
+
+@pytest.mark.parametrize("release", sorted(TRIALS))
+def test_each_supported_releases_trial_start_runs_against_this_tree(release, fake_processes, monkeypatch, capsys,
+                                                                     tmp_path):
+    monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: "se-9.9.9")
+    fake_processes.on("se-9.9.9", lambda call: subprocess.CompletedProcess(call.words, 0, "SE 9.9.9 started\n", ""))
+    argv = [word.format(cache=tmp_path / "cache.json", project=tmp_path / "project") for word in TRIALS[release]]
+    assert se_start.main(argv) == 0
+    assert "SE 9.9.9 started" in capsys.readouterr().out
+    [call] = fake_processes.calls
+    assert call.words[:4] == ["se-9.9.9", "start-status", "--se", str(se_start.SE_ROOT)] and "--offline" in call.words
+
+
 def test_status_hands_every_option_of_the_greeting_to_start_status(fake_processes, monkeypatch):
     monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: "se")
     fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 0, "", ""))

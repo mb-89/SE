@@ -64,13 +64,15 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("update", help="Deprecated: se update, the update the start report names (/se:update)")
     status = commands.add_parser("status", help="Deprecated: se start-status, the greeting; kept while released "
                                  "SEs trial-start a new release through it")
-    for flag, _ in STATUS_FLAGS:
-        status.add_argument(flag, action="store_true", help=f"Deprecated: se start-status {flag}")
+    status.add_argument("--greeting", action="store_true", help="Deprecated: se start-status --greeting")
+    status.add_argument("--hook", action="store_true", help="Deprecated: se start-status --hook")
+    status.add_argument("--offline", action="store_true", help="Deprecated: se start-status --offline")
     status.add_argument("--host", choices=("claude", "copilot"), default="claude",
                         help="Deprecated: se start-status --host")
     status.add_argument("--note", action="append", default=[], help="Deprecated: se start-status --note")
-    for flag, _ in STATUS_VALUES:
-        status.add_argument(flag, help=f"Deprecated: se start-status {flag}")
+    status.add_argument("--kern-bin", help="Deprecated: se start-status --kern-bin")
+    status.add_argument("--kern-failed", help="Deprecated: se start-status --kern-failed")
+    status.add_argument("--kern-off", help="Deprecated: se start-status --kern-off")
     return parser
 
 
