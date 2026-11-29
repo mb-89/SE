@@ -3,15 +3,14 @@
 """SE under GitHub Copilot (docs/copilot.md): the opt-in install into another repository, the
 self-test that needs no Copilot, and the verdict over a Copilot smoke run's JSON lines.
 
-    copilot.py install --repo <repo> [--no-sync]
+    copilot.py install --repo <repo>
     copilot.py self-test [--build] [--cli <copilot>] [--keep]
     copilot.py smoke-verdict <json lines> [--exit-code <n>]
 
 `install` is what `scripts/setup.sh <repo> --copilot` (and `setup.ps1 -Repo <repo> -Copilot`) runs
 after the hooks: it merges SE's marketplace and plugin into the repository's
-`.github/copilot/settings.json`, keeping every other key; pins `[components.se]` in its `se.toml` as a
-version range, keeping an existing pin; adds the remote `se` where no remote reaches SE's owner;
-ignores `.se/` in git; and runs `se_modules.py sync se`.
+`.github/copilot/settings.json`, keeping every other key, and ignores `.se/` in git. It pins no
+SE: SE works on every project at the SE version that runs (docs/method.md "The pin").
 
 `self-test` installs this SE, as a plugin install copies it with kern placed as SE's start places
 it (`copy_plugin`), beside an empty project folder that is not SE, and checks there what needs no Copilot: the generated layout, the hook registrations, the
@@ -116,57 +115,6 @@ def merge_settings(repo: Path, found: se_home.Home | None = None) -> str:
     return f"{SETTINGS}: enables {PLUGIN_KEY} from the marketplace {found.tracker}"
 
 
-def version_range(root: Path = ROOT) -> str:
-    """The range a repository pins SE at: this SE's major and minor version, `^MAJOR.MINOR`, so the
-    public check's one-se-version rule admits the SE that installed it."""
-    with (root / "se.toml").open("rb") as handle:
-        version = tomllib.load(handle)["project"]["version"]
-    major, minor = version.split(".")[:2]
-    return f"^{major}.{minor}"
-
-
-def pin_se(repo: Path, wanted: str, found: se_home.Home | None = None) -> str:
-    """`[components.se]` in the repository's se.toml at `wanted`, an existing pin kept; it names no
-    address, as se_modules.py finds SE by its name (docs/modules.md "Modules")."""
-    path = repo / "se.toml"
-    text = path.read_text(encoding="utf-8") if path.exists() else ""
-    try:
-        components = tomllib.loads(text).get("components", {})
-    except tomllib.TOMLDecodeError as error:
-        raise InstallError(f"{path}: cannot read it as TOML ({error})") from error
-    if isinstance(components, dict) and "se" in components:
-        return "se.toml: keeps its [components.se] pin"
-    block = f'[components.se]\nversion = "{wanted}"\n'
-    if text and not text.endswith("\n"):
-        text += "\n"
-    path.write_text(text + ("\n" if text else "") + block, encoding="utf-8", newline="\n")
-    return f"se.toml: pins [components.se] at version {wanted}"
-
-
-#: The remote `install` adds where none of the repository's remotes reaches SE's owner.
-SE_REMOTE = "se"
-
-
-def reach_se(repo: Path, found: se_home.Home) -> str:
-    """A remote of SE's owner, so se_modules.py finds SE under it: where none of the repository's
-    remotes is under that owner on that host, the remote `se` at SE's home is added
-    (docs/components.md "Finding a component")."""
-    if git_door.run("rev-parse", "--git-dir", root=repo).returncode != 0:
-        return (f"remotes: {repo} is no git checkout; add a remote of {found.owner} on {found.host} "
-                "before se_modules.py sync se")
-    remotes = se_home.remotes(repo)
-    owners = {(home.host, home.owner.lower()) for _, url in remotes if (home := se_home.parse(url))}
-    if (found.host, found.owner.lower()) in owners:
-        return f"remotes: one already reaches SE's owner {found.owner}"
-    if SE_REMOTE in {name for name, _ in remotes}:
-        raise InstallError(f"the remote {SE_REMOTE} of {repo} is not under SE's owner {found.owner}: add a "
-                           f"remote of {found.owner} on {found.host} by hand, so SE is found by its name")
-    added = git_door.run("remote", "add", SE_REMOTE, f"{found.url}.git", root=repo)
-    if added.returncode != 0:
-        raise InstallError(f"git remote add {SE_REMOTE} failed in {repo}: {added.stderr.strip()}")
-    return f"remotes: adds {SE_REMOTE} ({found.url}.git), so SE is found by its name under {found.owner}"
-
-
 def ignore_se(repo: Path) -> str:
     path = repo / ".gitignore"
     text = path.read_text(encoding="utf-8") if path.exists() else ""
@@ -178,33 +126,19 @@ def ignore_se(repo: Path) -> str:
     return ".gitignore: ignores .se/"
 
 
-def sync(repo: Path) -> int:
-    """`se_modules.py --root <repo> sync se`: SE's module clone at the pin, in `<repo>/.se/modules/se`."""
-    return process_door.run([sys.executable, str(ROOT / "scripts" / "se_modules.py"), "--root", str(repo),
-                             "sync", "se"], check=False).returncode
-
-
-def install(repo: Path, run_sync=sync) -> int:
+def install(repo: Path) -> int:
     repo = repo.resolve()
     if repo == ROOT.resolve():
         print("copilot install: SE's own checkout needs nothing installed (docs/copilot.md, \"Install\")")
         return 0
     try:
         found = home()
-        for line in (merge_settings(repo, found), pin_se(repo, version_range(), found), reach_se(repo, found),
-                     ignore_se(repo)):
+        for line in (merge_settings(repo, found), ignore_se(repo)):
             print(f"copilot install: {line}")
     except InstallError as error:
         print(f"copilot install: error: {error}", file=sys.stderr)
         return 2
-    if run_sync is None:
-        return 0
-    code = run_sync(repo)
-    if code:
-        print(f"copilot install: error: se_modules.py sync se failed (exit code {code}); run "
-              f"`uv run python {ROOT.as_posix()}/scripts/se_modules.py --root {repo.as_posix()} sync se` "
-              "once the cause is fixed", file=sys.stderr)
-    return 1 if code else 0
+    return 0
 
 
 # --- self-test ------------------------------------------------------------------------------------
@@ -302,8 +236,8 @@ def check_hooks(plugin: Path, report: Report) -> None:
 
 
 # The door's parent as Copilot is one: a process in the project folder (the session's working
-# directory) that starts the plugin's server in the plugin folder and waits for it. The launcher reads
-# its parent's working directory on Linux and macOS (scripts/se_mcp.sh).
+# directory) that starts the plugin's server in the plugin folder and waits for it. The launch reads
+# its parent's working directory on Linux and macOS (components/cmd/se/mcp_launch.go).
 PARENT = "import subprocess, sys; sys.exit(subprocess.call(sys.argv[2:], cwd=sys.argv[1]))"
 # What a Copilot session's environment may carry that a run of the door must not inherit: each run
 # sets only what it needs.
@@ -660,7 +594,8 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     install_parser = commands.add_parser("install", help="install SE into another repository for Copilot")
     install_parser.add_argument("--repo", type=Path, required=True, help="the repository")
-    install_parser.add_argument("--no-sync", action="store_true", help="pin SE but do not clone it yet")
+    install_parser.add_argument("--no-sync", action="store_true", help="Deprecated: the install pins and "
+                                "syncs no SE, so it changes nothing; removed in the next major")
     test = commands.add_parser("self-test", help="install SE beside an empty project and check it without Copilot")
     test.add_argument("--build", action="store_true", help="build the door's binary from this tree "
                       "instead of using SE's start's release in ~/.se/bin")
@@ -671,7 +606,7 @@ def main(argv: list[str] | None = None) -> int:
     verdict.add_argument("--exit-code", type=int, default=0, help="copilot's own exit code")
     args = parser.parse_args(argv)
     if args.command == "install":
-        return install(args.repo, None if args.no_sync else sync)
+        return install(args.repo)
     if args.command == "self-test":
         return self_test(args.build, args.cli, args.keep)
     passed, detail = smoke_verdict(args.lines.read_text(encoding="utf-8").splitlines(), args.exit_code)

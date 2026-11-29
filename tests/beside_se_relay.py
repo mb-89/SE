@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_git
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,7 +64,7 @@ PAYLOAD = json.dumps({
 
 def run(*args: str, cwd: Path, stdin: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(list(args), cwd=cwd, input=stdin, capture_output=True, text=True,
-                          timeout=120, env={**os.environ, "UV_SYSTEM_CERTS": "1"})
+                          timeout=120, env=child_environment.environment({"UV_SYSTEM_CERTS": "1"}))
 
 
 def test_a_posttooluse_hook_lands_a_snapshot_the_relay_read_writes_to_a_file(
@@ -200,7 +201,7 @@ def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
     nogh.mkdir()
     (nogh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     (nogh / "gh").chmod(0o755)
-    env = {**os.environ, "UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"}
+    env = child_environment.environment({"UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"})
     env.pop("SE_KERN", None)
     origin, worktree = tmp_path / "origin.git", tmp_path / "wt"  # the branches it reads
     fake_git.init(origin, "--bare", "-b", "main")
@@ -269,11 +270,11 @@ class Landing:
         method = input_.get("method")
         number = input_.get("pullNumber") or input_.get("issue_number")
         if tool == "pull_request_read" and method == "get" and number == 7:
-            return {"number": 7, "body": self.report, "html_url": "https://localhost/owner/repo/pull/7",
+            return {"number": 7, "body": f"Fixes #5\n\n{self.report}", "html_url": "https://localhost/owner/repo/pull/7",
                     "head": {"ref": "feature/worker", "sha": self.head}}
         if tool == "issue_read" and method == "get" and not self.body:
             return {"number": 5, "title": "feature/worker", "state": "open", "body": self.report,
-                    "comments": 1, "html_url": "https://localhost/owner/tracker/issues/5"}
+                    "labels": ["work"], "comments": 1, "html_url": "https://localhost/owner/tracker/issues/5"}
         if tool == "issue_read" and method == "get_comments":
             return [{"id": 1, "body": "Started: worker", "created_at": "2026-11-14T08:00:00Z",
                      "user": {"login": "owner"}}]
@@ -294,7 +295,7 @@ class Landing:
             web = {"GIT_AUTHOR_NAME": "owner", "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
                    "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}
             squash = door(self.origin, "commit-tree", "refs/heads/land/feature/worker^{tree}", "-p",
-                          main, "-m", input_["commit_title"], env={**os.environ, **web})
+                          main, "-m", input_["commit_title"], env=child_environment.environment({**web}))
             door(self.origin, "update-ref", "refs/heads/main", squash, main)
             return {"sha": squash, "merged": True, "message": "Pull Request successfully merged"}
         if tool == "pull_request_read" and method == "get":  # the landing pull request, merged
@@ -364,7 +365,7 @@ def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
     nogh.mkdir()
     (nogh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     (nogh / "gh").chmod(0o755)
-    env = {**os.environ, "UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"}
+    env = child_environment.environment({"UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"})
     env.pop("SE_KERN", None)
     answers = Landing(origin, head, reported_at(head))
 

@@ -1,6 +1,6 @@
 """SE's worktree clean-up leaves every link alone.
 
-Holds the bullet "Removal happens only after integration" of `src/skills/work-model/SKILL.md`
+Holds the bullet "Removal happens only after integration" of `guidance/work/worktrees/01-worktrees.md`
 "Worktrees", and its words "never `git worktree remove --force` (it follows links into other
 checkouts)", for SE's own clean-up steps and forced removals:
 

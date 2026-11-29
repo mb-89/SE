@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 import git_door
 import fake_git
 import fake_processes as fake_processes_module
@@ -464,8 +465,8 @@ def test_authored_sentences_end_at_fences_headings_and_block_ids() -> None:
             ["Each role follows its agent file (.github/agents/worker.agent.md) and the work model."],
         ),
         (
-            "See [the work model](../skills/work-model/SKILL.md#tests) for the rules.",
-            ["See [the work model](../skills/work-model/SKILL.md#tests) for the rules."],
+            "See [the work model](../guidance/work/05-tests.md) for the rules.",
+            ["See [the work model](../guidance/work/05-tests.md) for the rules."],
         ),
         (
             "SE v5.3.0 reads se.toml at start.",
@@ -798,29 +799,6 @@ def without_fell_back(error: str, command: str) -> str:
     return error.removeprefix(said)
 
 
-def test_deliver_refuses_an_se_outside_the_projects_se_pin_naming_both_versions(
-        worktree, monkeypatch, capsys):
-    (worktree / "se.toml").write_text('[components.se]\nversion = "^1.0"\n', encoding="utf-8", newline="\n")
-    running = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-    monkeypatch.setattr(work_tickets, "load_snapshot", lambda root: pytest.fail("delivered"))
-
-    assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == 1
-
-    error = without_fell_back(capsys.readouterr().err, "deliver")
-    assert error.startswith("error: deliver: this session's se (")
-    assert "lies outside the project's se pin" in error and "nothing was pushed" in error
-    assert f"pins se at version '^1.0', but this check runs se {running}" in error
-
-
-def test_deliver_within_the_projects_se_pin_goes_on(worktree, monkeypatch):
-    running = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-    (worktree / "se.toml").write_text(f'[components.se]\nversion = "^{running.split(".")[0]}.0"\n',
-                                      encoding="utf-8", newline="\n")
-    work_tickets.refuse_se_outside_pin(worktree)
-    (worktree / "se.toml").write_text("[project]\n", encoding="utf-8", newline="\n")
-    work_tickets.refuse_se_outside_pin(worktree)
-
-
 @pytest.mark.parametrize("stop, said", [
     (SystemExit(3), "error: work_tickets.py deliver stopped with exit code 3 and no message"),
     (work_tickets.QueueError(""), "error: QueueError without a message"),
@@ -829,7 +807,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     def stopped(root):
         raise stop
 
-    monkeypatch.setattr(work_tickets, "refuse_se_outside_pin", stopped)
+    monkeypatch.setattr(work_tickets, "load_snapshot", stopped)
 
     assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == (3 if isinstance(stop, SystemExit) else 1)
     assert without_fell_back(capsys.readouterr().err, "deliver").startswith(said)
@@ -1013,6 +991,91 @@ def test_deliver_stops_on_a_conflicting_merge_naming_its_files(
     assert pushed == []
     assert git(repository, "rev-parse", "HEAD").stdout.strip() == tip
     assert git(repository, "status", "--porcelain", "--untracked-files=no").stdout == ""
+
+
+SURFACE_TOOL = (
+    "import argparse\nparser = argparse.ArgumentParser()\n"
+    'parser.add_argument("--quiet", help="say less")\nparser.add_argument("--root", help="the checkout")\n')
+
+
+@pytest.mark.usefixtures("accepted")
+def test_deliver_refuses_a_removal_from_ses_surface_not_deprecated_first_before_any_push(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The API-surface proof runs in deliver, as in CI's check job (CI_CHECKS): main ships
+    # scripts/tool.py --quiet, and the branch drops it without deprecating it for one release.
+    api_surface = work_tickets.sibling("api_surface")
+    repository, landed = behind_main_repository(
+        worktree.parent / "surface-case", GUIDE.replace("Last line.", "Last line, as main landed it."),
+        GUIDE.replace("First line.", "First, reworded."))
+    (landed / "scripts").mkdir()
+    (landed / "scripts" / "tool.py").write_text(SURFACE_TOOL, encoding="utf-8", newline="\n")
+    assert api_surface.main(["--root", str(landed), "write"]) == 0
+    assert git(landed, "add", "-A").returncode == 0
+    assert git(landed, "commit", "-qm", "ship tool.py").returncode == 0
+    assert git(landed, "push", "-q", "origin", "main").returncode == 0
+    assert git(repository, "fetch", "-q", "origin", "main").returncode == 0
+    assert git(repository, "merge", "-q", "--no-edit", "origin/main").returncode == 0
+    (repository / "scripts" / "tool.py").write_text(
+        SURFACE_TOOL.replace('parser.add_argument("--quiet", help="say less")\n', ""),
+        encoding="utf-8", newline="\n")
+    assert api_surface.main(["--root", str(repository), "write"]) == 0
+    assert git(repository, "commit", "-qam", "drop --quiet").returncode == 0
+    pushed: list[str] = []
+    stub_delivery_outside_git(monkeypatch, pushed)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.deliver(repository)
+    message = str(refused.value)
+    assert "the API-surface proof" in message and "nothing was pushed" in message
+    assert "tool.py --quiet: removed without being marked deprecated first" in message
+    assert pushed == []
+
+
+def check_job_steps() -> list[dict]:
+    """The steps of CI's `check` job, as .github/workflows/check.yml holds them."""
+    workflow = yaml.safe_load((PROJECT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8"))
+    return workflow["jobs"]["check"]["steps"]
+
+
+def reached(names: set[str]) -> set[str]:
+    """Every function of work_tickets.py that one of `names` reaches by name, itself included."""
+    import ast
+    tree = ast.parse((PROJECT / "scripts" / "work_tickets.py").read_text(encoding="utf-8"))
+    calls = {node.name: {inner.id if isinstance(inner, ast.Name) else inner.attr
+                         for inner in ast.walk(node) if isinstance(inner, (ast.Name, ast.Attribute))}
+             for node in tree.body if isinstance(node, ast.FunctionDef)}
+    seen, todo = set(), list(names)
+    while todo:
+        name = todo.pop()
+        if name in seen or name not in calls:
+            continue
+        seen.add(name)
+        todo.extend(calls[name])
+    return seen
+
+
+def test_deliver_and_integrate_run_every_check_of_cis_check_job() -> None:
+    # The one acceptance (work model "One acceptance"): no check CI's check job runs that deliver
+    # and integrate do not run too. A new step there fails here until CI_CHECKS names how both run
+    # it, or why it checks no tree a checkout runs.
+    steps = check_job_steps()
+    named = [step["name"] for step in steps if "name" in step]
+    unnamed = [step for step in steps if "name" not in step]
+    assert all("run" not in step and not str(step.get("uses", "")).startswith("./") for step in unnamed), (
+        "every step of the check job that runs a command or a local action is named, so CI_CHECKS can hold it")
+    assert sorted(named) == sorted(work_tickets.CI_CHECKS), "CI_CHECKS holds each named step of the check job"
+    by_deliver, by_integrate = reached({"run_deliver", "deliver"}), reached({"run_integrate", "integrate"})
+    for name, how in work_tickets.CI_CHECKS.items():
+        if isinstance(how, str):
+            assert how, name
+            continue
+        for in_deliver, in_integrate in how:
+            assert in_deliver in by_deliver, f"{name}: deliver never reaches {in_deliver}"
+            assert in_integrate in by_integrate, f"{name}: integrate never reaches {in_integrate}"
+    # kern's lock-only sync is the suite's: its tree check go-vet syncs kern --frozen first.
+    tests = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["tests"]
+    assert "--frozen" in tests["checks"]["go-vet"]["setup"]
 
 
 def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -> tuple[Path, list[str]]:
@@ -1862,7 +1925,9 @@ def test_fleet_check_finds_each_kind_once_with_its_remedy(tmp_path: Path) -> Non
     assert (by_kind["conflict"].issue, by_kind["conflict"].pull) == (4, 21)
     assert "merge origin/main" in by_kind["conflict"].remedy and "never rebase" in by_kind["conflict"].remedy
     assert (by_kind["stray branch"].issue, by_kind["stray branch"].branch) == (5, "feat/landed")
-    assert "git push origin --delete feat/landed" in by_kind["stray branch"].remedy
+    # The cleanup workflow's sweep removes it, never a raw delete, which SE's git door refuses (SE#1768).
+    assert "branch-cleanup workflow's sweep deletes feat/landed" in by_kind["stray branch"].remedy
+    assert "git push origin --delete" not in by_kind["stray branch"].remedy
     assert by_kind["impossible block"].issue == 7 and "#6" in by_kind["impossible block"].what
     assert by_kind["block cycle"].issue == 8 and "#8 -> #9 -> #8" in by_kind["block cycle"].what
     assert (by_kind["waiting on the person"].issue, by_kind["waiting on the person"].holds) == (11, (12, 13))
@@ -2859,33 +2924,6 @@ def test_shards_takes_a_whole_number_of_one_or_more(worktree, monkeypatch, capsy
     assert "shards must be a whole number of 1 or more" in capsys.readouterr().err
 
 
-def record_two_shards(root: Path, monkeypatch, fast: float, slow: float) -> Path:
-    """Two shards, `fast` and `slow`, recorded by suite-shard as a fake clock times them."""
-    records = root / "shards"
-    for name, seconds in (("fast", fast), ("slow", slow)):
-        monkeypatch.setattr(work_tickets, "clock", iter([0.0, seconds]).__next__)
-        assert work_tickets.main(["suite-shard", "--worktree", str(root), "--name", name,
-                                  "--record", str(records), "--",
-                                  sys.executable, "-c", "print('shard ran')"]) == 0
-    return records
-
-
-def test_a_sharded_suite_reports_its_slowest_shard_as_ci_s_suite_time(
-        worktree, monkeypatch, capsys, fake_processes):
-    budget_suite(worktree, monkeypatch, fake_processes, 0.0, None)
-    records = record_two_shards(worktree, monkeypatch, 20.0, 55.5)
-    assert json.loads((records / "slow.json").read_text(encoding="utf-8")) == {
-        "shard": "slow", "seconds": 55.5, "exit_code": 0}
-
-    assert work_tickets.main(["suite-time", "--worktree", str(worktree), "--shards", str(records),
-                              "--expect", "2"]) == 0
-
-    out = capsys.readouterr().out
-    assert "  fast: 20.0 s, exit code 0\n  slow: 55.5 s, exit code 0" in out
-    assert ("::notice title=se suite time::Suite time: 55.5 s (limit 120 s; slowest of 2 shards: "
-            "55.5 s (shard slow))") in out
-
-
 def origin_main_of(root: Path, messages: list[str]) -> tuple[Path, list[str]]:
     """A repository in the fake git whose origin/main (GitHub's example/repo) holds one empty commit
     per message; returns it and its commits, newest first."""
@@ -2896,82 +2934,6 @@ def origin_main_of(root: Path, messages: list[str]) -> tuple[Path, list[str]]:
     git_door.run("remote", "add", "origin", "https://github.com/example/repo.git", root=root)
     git_door.run("update-ref", "refs/remotes/origin/main", "HEAD", root=root)
     return root, git_door.run("rev-list", "HEAD", root=root).stdout.split()
-
-
-def test_the_shards_notice_round_trips_through_ci_suite_time(
-        worktree, tmp_path, monkeypatch, capsys, fake_git_door, fake_processes):
-    read_ci = work_tickets.ci_suite_time  # the real one, reading the fake check run below
-    budget_suite(worktree, monkeypatch, fake_processes, 0.0, None)
-    records = record_two_shards(worktree, monkeypatch, 20.0, 55.5)
-    work_tickets.main(["suite-time", "--worktree", str(worktree), "--shards", str(records)])
-    notice, = (line for line in capsys.readouterr().out.splitlines() if line.startswith("::notice"))
-    title, message = re.fullmatch(r"::notice title=(.*?)::(.*)", notice).groups()
-    root, _ = origin_main_of(tmp_path / "repo", ["one"])
-
-    def github_read(repo, path):
-        if path.startswith("commits/"):
-            return {"check_runs": [{"id": 3, "status": "completed", "conclusion": "success",
-                                    "html_url": "u"}]}
-        return [{"title": title, "message": message}]
-
-    monkeypatch.setattr(work_tickets, "github_read", github_read)
-    found, _ = read_ci(root)
-    assert found is not None and found.seconds == 55.5
-
-
-def test_a_sharded_overrun_is_a_notice_and_passes(worktree, monkeypatch, capsys, fake_processes):
-    budget_suite(worktree, monkeypatch, fake_processes, 0.0, None)
-    records = record_two_shards(worktree, monkeypatch, 20.0, 130.0)
-
-    code = work_tickets.main(["suite-time", "--worktree", str(worktree), "--shards", str(records)])
-
-    out = capsys.readouterr().out.splitlines()
-    assert code == 0
-    assert not [line for line in out if line.startswith(("::error", "::warning"))]
-    recorded, = (line for line in out if line.startswith("::notice::"))
-    assert out.index(recorded) > out.index("Shards:")
-    assert ("the sharded suite took 130.0 s, over its limit of 120 s ([tests] limit_seconds in "
-            "se.toml); not refused") in recorded
-
-
-def test_a_failed_or_missing_shard_fails_the_suite_time(worktree, monkeypatch, capsys, fake_processes):
-    budget_suite(worktree, monkeypatch, fake_processes, 0.0, None)
-    records = record_two_shards(worktree, monkeypatch, 20.0, 30.0)
-    arguments = ["suite-time", "--worktree", str(worktree), "--shards", str(records)]
-
-    assert work_tickets.main([*arguments, "--expect", "3"]) == 1
-    assert "::error::suite-time: 2 shard records in" in capsys.readouterr().out
-    monkeypatch.setattr(work_tickets, "clock", iter([0.0, 5.0]).__next__)
-    assert work_tickets.main(["suite-shard", "--worktree", str(worktree), "--name", "red",
-                              "--record", str(records), "--", sys.executable, "-c",
-                              "raise SystemExit(4)"]) == 4
-    capsys.readouterr()
-    assert work_tickets.main(arguments) == 1
-    out = capsys.readouterr().out
-    assert "Suite time" not in out  # a failed run's shorter time never stands as CI's
-    assert "::notice" not in out
-    error, = (line for line in out.splitlines() if line.startswith("::error::"))
-    assert error.startswith("::error::suite-time: the run failed: shard red failed (exit code 4)")
-    assert out.index("  red: 5.0 s, exit code 4") < out.index("::error::")
-
-
-def test_a_sharded_suite_over_its_target_is_a_notice(worktree, monkeypatch, capsys, fake_processes):
-    budget_suite(worktree, monkeypatch, fake_processes, 0.0, None)
-    records = record_two_shards(worktree, monkeypatch, 20.0, 70.0)
-    capsys.readouterr()
-
-    assert work_tickets.main(["suite-time", "--worktree", str(worktree), "--shards",
-                              str(records)]) == 0
-    captured = capsys.readouterr()
-    assert captured.err == ""
-    assert ("::notice::Slow, recorded: the sharded suite took 70.0 s, over its target of 60 s "
-            "([tests] target_seconds in se.toml); not refused, the overhaul's facts collect it"
-            ) in captured.out.splitlines()
-
-
-def test_a_workflow_annotation_keeps_line_breaks_and_percent_signs_as_text():
-    assert work_tickets.workflow_annotation("error", "100% done\nnext\r") == \
-        "::error::100%25 done%0Anext%0D"
 
 
 def test_ci_suite_time_reads_the_notice_of_the_newest_completed_check_on_main(
@@ -3257,3 +3219,35 @@ def test_claimed_files_join_a_workers_undelivered_refusal_and_an_error_lets_the_
     answer = stop_hook(other, monkeypatch, capsys)
     assert "decision" not in answer
     assert answer["systemMessage"].startswith("se Stop hook: cannot check the claimed files")
+
+
+def test_a_projects_suite_runs_with_ses_scripts_first_on_its_path(tmp_path, monkeypatch, fake_processes):
+    # SE#1766, from obs#904: a project's suite reaches SE's modules (the spawn guard among them) at
+    # the SE that runs, with no hand-set PYTHONPATH; SE's own checkout runs as it is.
+    project = tmp_path / "project"
+    project.mkdir()
+    seen = {}
+    fake_processes.on("suite", lambda call: seen.update(env=call.env) or 0)
+    monkeypatch.setenv("PYTHONPATH", "/elsewhere")
+    work_tickets.time_suite(project, ["suite"])
+    first, *rest = seen["env"]["PYTHONPATH"].split(os.pathsep)
+    assert Path(first) == PROJECT / "scripts" and rest == ["/elsewhere"]
+    assert work_tickets.project_environment(PROJECT)["PYTHONPATH"] == "/elsewhere"
+
+
+def test_integrate_runs_ses_generated_check_on_a_project_that_declares_its_generated_files(
+        tmp_path, monkeypatch):
+    # SE#1766, from obs#904: obs's CI no longer runs SE's generated.py check, so integrate does.
+    project = tmp_path / "project"
+    project.mkdir()
+    assert work_tickets.landing_generated_check(project) == "none declared"
+    assert work_tickets.landing_generated_check(PROJECT) == "in hygiene"
+    (project / "generated.yaml").write_text("generators: []\n", encoding="utf-8")
+    monkeypatch.setattr(work_tickets.generated_files, "findings", lambda root: [])
+    assert work_tickets.landing_generated_check(project) == "passed"
+    monkeypatch.setattr(work_tickets.generated_files, "findings",
+                        lambda root: ["out.txt: no marker; mark it"])
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.landing_generated_check(project)
+    assert "generated-files check" in str(refused.value) and "out.txt: no marker" in str(refused.value)
+    assert "nothing was merged" in str(refused.value)

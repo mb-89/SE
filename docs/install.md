@@ -70,8 +70,9 @@ Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
 [public check](../guidance/project/public-safety.md) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs
-[scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home, Python 3.11 or
-newer through `uv`, and the project's [components](modules.md#modules); in a session it fetches and starts
+[scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home and Python 3.11
+or newer through `uv`, then hands over to [scripts/se_bootstrap.py](../scripts/se_bootstrap.py), which
+resolves the project's [components](modules.md#modules) and, in a session, fetches and starts
 [kern](start.md#kern). It is quiet when nothing is missing.
 
 Claude Code runs it at every session start from the plugin's hooks, Copilot from
@@ -147,7 +148,7 @@ What a cloud session meets, whatever state its container comes up in.
 - **A late checkout gets a core.** In a session without sources that clones a repository with an
   `se.toml` after its start, SessionStart ran before the clone existed. The first hook whose working
   directory is inside the clone starts its core in the background, as SessionStart would have, and
-  the hooks there then post to it ([scripts/se_hook.sh](../scripts/se_hook.sh)).
+  the hooks there then post to it (the session hook, [components/hook](../components/hook/hook.go)).
   - A session whose folder is inside no git checkout, as one started without sources is, starts
     the core for SE's root, as kern is one of SE's
     [required components](boot.md#required-components); its hooks find no binary named for that

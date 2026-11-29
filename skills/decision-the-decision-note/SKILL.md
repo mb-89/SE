@@ -71,5 +71,16 @@ Any longer material goes in `##` sections after it, which obs shows as tabs.
 its fence, so the deck shows them above the options. It warns of an option without `success`, a
 mark without `because`, or an option whose text names another's key or short name.
 
-The aim is no failed item: a failed item's answer says what would fix it. The worked example is
-[the decision deck](../../docs/decision-deck.md).
+The aim is no failed item: a failed item's answer says what would fix it. The worked example is a
+deck of two independent pages, [how decisions reach the person](../../docs/decision-deck.md) and
+[whether a deck still listens](../../docs/deck-state.md), whose manifest lists one note each:
+
+```markdown
+---
+title: Decisions
+---
+
+- [[decision-deck|How decisions reach the person]]
+- [[deck-state|Whether a deck still listens]]
+```
+

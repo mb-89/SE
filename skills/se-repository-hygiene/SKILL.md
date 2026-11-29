@@ -17,8 +17,14 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
     tests, kern and the components; a test that needs git uses the door's fake (`fake_git_door`
     fixture, `tests/fake_git.py`), which `tests/test_git_door.py` holds to real git. Its allow
     list of other git subprocesses is empty.
-  - A shell script runs git through the door as a command, `git_door.py <git arguments>`: the
-    hooks, `<se>/scripts/setup.sh`, `setup.ps1` and the `check` job's gate. The check reads no shell.
+  - A shell script runs git through the door as a command, `git_door.py <git arguments>`, such as
+    the hooks. The check reads no shell.
+  - A shell script and a workflow step stay as lean as they can: `<se>/scripts/setup.sh` and
+    `setup.ps1` hand every argument to `<se>/scripts/se_setup.py`, and each step of the `check` job is
+    one line of `<se>/scripts/ci_steps.py`, both tested in-process.
+  - Each shell script keeps its one entry-point test (`@pytest.mark.spawns("entry: <script>")`).
+    RUNME's logic stays shell, as it runs before Python is there
+    ([docs/running.md "Workflows"](../../docs/running.md#workflows)).
   - A test whose scripts or kern binaries run as child processes takes `shared_fake_git`: the
     fake behind a state file that `SE_GIT_DOOR=fake:<file>` names to both doors
     (`<se>/scripts/git_door.py`, kern's Go door `kern/git` in kern's repository).

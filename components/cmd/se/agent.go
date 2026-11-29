@@ -9,11 +9,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
+	"se/components/hosts"
 )
 
 // marketplaceFile is what makes a folder an SE to load: Claude Code's
@@ -269,49 +269,20 @@ func register(claude, home string, ms *markets, stderr io.Writer) int {
 	return -1
 }
 
-// mark is one cloud mark of the host table's SE_CLOUD_MARKS line: a
-// variable set and not empty, or equal to value in any case.
-type mark struct {
-	variable string
-	value    *string
-}
-
-var cloudMarksLine = regexp.MustCompile(`(?m)^SE_CLOUD_MARKS=\(([^)]*)\)\r?$`)
-
-// cloudMarks reads the cloud marks of the SE at home, from the
-// SE_CLOUD_MARKS line of its scripts/hosts.sh, as scripts/hosts.py reads it:
-// each entry `<cloud>:<variable>` or `<cloud>:<variable>=<value>`.
-func cloudMarks(home string) []mark {
-	data, err := os.ReadFile(filepath.Join(home, "scripts", "hosts.sh"))
-	if err != nil {
+// cloudMarks reads the host table of the SE at home, its scripts/hosts.sh
+// (package hosts, as scripts/hosts.py reads it); nil where it names no cloud
+// mark.
+func cloudMarks(home string) hosts.Table {
+	table, err := hosts.Read(filepath.Join(home, "scripts", "hosts.sh"))
+	if err != nil || len(table["SE_CLOUD_MARKS"]) == 0 {
 		return nil
 	}
-	found := cloudMarksLine.FindSubmatch(data)
-	if found == nil {
-		return nil
-	}
-	var marks []mark
-	for _, entry := range strings.Fields(string(found[1])) {
-		_, m, _ := strings.Cut(entry, ":")
-		variable, value, equals := strings.Cut(m, "=")
-		mk := mark{variable: variable}
-		if equals {
-			mk.value = &value
-		}
-		marks = append(marks, mk)
-	}
-	return marks
+	return table
 }
 
-// clouded reports whether lookup carries one of marks.
-func clouded(marks []mark, lookup func(string) (string, bool)) bool {
-	for _, m := range marks {
-		given, _ := lookup(m.variable)
-		if m.value != nil && strings.EqualFold(given, *m.value) || m.value == nil && given != "" {
-			return true
-		}
-	}
-	return false
+// clouded reports whether lookup carries one of the table's cloud marks.
+func clouded(table hosts.Table, lookup func(string) (string, bool)) bool {
+	return len(table.Marked("SE_CLOUD_MARKS", lookup)) > 0
 }
 
 // bareHelps reports whether a bare se prints the help rather than start the

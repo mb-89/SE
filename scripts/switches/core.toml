@@ -91,15 +91,6 @@ other = "on"
 help = "docs/fleet.md#retro-due"
 note = "on (3): an overhaul falls due after that many retros; 0 turns that rule off, and the countdown is off where [overhaul] days is 0 too"
 
-[[switch]]
-name = "[tests] trust_integrator"
-kind = "se.toml"
-reader = "scripts/ci_trust.py"
-default = "off"
-layers = ["se.toml"]
-key = "tests.trust_integrator"
-help = "docs/tests.md#trusted-landings"
-
 [[not_switch]]
 name = "SE_ROOT"
 why = "a path constant of se's scripts, not read from the environment"
@@ -114,7 +105,7 @@ why = "where the docs build finds obs"
 
 [[not_switch]]
 name = "SE_SESSION"
-why = "names the session that writes the trust record"
+why = "names the session whose count of template refusals is kept (ci_trust.py session)"
 
 [[not_switch]]
 name = "SE_TEST_REPORTS"

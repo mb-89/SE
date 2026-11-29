@@ -24,13 +24,14 @@ TIMELINE_FIXTURE = r.ROOT / "tests" / "fixtures" / "timeline-planned.json"
 
 
 def decision_deck(tmp_path: Path) -> str:
-    """The obs Document of the deck `deck.py build` makes from the decision skill's worked example (the
-    deck's HTML is obs-html's bundle around it, 0.8 MB of obs's own code)."""
+    """The obs Document of the deck `deck.py build` makes from the decision skill's worked example, its two
+    independent pages (the deck's HTML is obs-html's bundle around it, 0.8 MB of obs's own code)."""
     folder = tmp_path / "decisions"
     folder.mkdir()
-    shutil.copy(WORKED_EXAMPLE, folder / WORKED_EXAMPLE.name)
-    (folder / "manifest.md").write_text("---\ntitle: Decisions\n---\n\n- [[decision-deck|Decision deck]]\n",
-                                        encoding="utf-8")
+    for note in (WORKED_EXAMPLE, WORKED_EXAMPLE.with_name("deck-state.md")):
+        shutil.copy(note, folder / note.name)
+    (folder / "manifest.md").write_text("---\ntitle: Decisions\n---\n\n- [[decision-deck|How decisions reach the person]]\n"
+                                        "- [[deck-state|Whether a deck still listens]]\n", encoding="utf-8")
     destination = tmp_path / "deck.html"
     assert deck.build(folder, destination) == 0
     return _drawn(deck.document_path(destination).read_text(encoding="utf-8"))
@@ -85,8 +86,8 @@ RECORDINGS = {
 NEEDS_OBS = {"decision-deck"}
 # A recording obs builds runs obs-document, an outside program in obs's own environment (`uv run
 # --project <obs>`, scripts/build_docs.py), so its test starts processes.
-OBS_RUNS = pytest.mark.spawns("obs: the deck is obs-document's output, which runs in obs's own environment "
-                              "(scripts/build_docs.py), an outside program SE's process cannot import")
+OBS_RUNS = pytest.mark.spawns("contract: obs, obs-document builds each recorded deck as its recording holds it, "
+                              "in obs's own environment (scripts/build_docs.py)")
 
 
 @pytest.mark.parametrize("name", [name for name in RECORDINGS if name not in NEEDS_OBS])

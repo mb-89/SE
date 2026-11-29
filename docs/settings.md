@@ -142,7 +142,7 @@ below, a positive number of hours, default 12; other keys are refused.
   `work_tickets.py capacity` prints how many more may start: the limit less those running, on a
   local device also its cores and memory.
 - **Who holds it.** `start` refuses a start beyond it. Without gh it reads the workers running
-  through kern's relay, or from `--running <file>`. An [integrator](../src/agents/integrator.md)
+  through kern's relay, or from `--running <file>`. An [integrator](../guidance/work/integrator/01-procedure.md)
   starts no more, and after each landing starts the next startable issue, so a worker that
   finished frees its place. The [dispatcher](fleet.md#dispatcher) fires nothing while the limit is
   reached.
@@ -159,7 +159,7 @@ below, a positive number of hours, default 12; other keys are refused.
   one line in the body, `<!-- se:beat <UTC time to the minute> -->`. `start` writes the first
   with the claim, and the close-out removes it.
   - The worker's `intake` records its due time in `.se/work/beat.yaml`. On every tool call the
-    plugin's hook (`scripts/se_hook.sh`) reads that file alone; once half the claim timeout has
+    session hook (`components/hook`) reads that file alone; once half the claim timeout has
     passed it starts `work_tickets.py beat` in the background, which sets the line to now.
   - A failed beat is due again 15 minutes later. Without gh, `beat` runs through kern's relay,
     so the session runs its read and write when the hook tells it. The write carries the issue's
@@ -192,7 +192,10 @@ breaks one is refused before it is committed, not first at landing.
 - **The refusal.** A check that exits non-zero refuses the commit, naming the check, its exit
   code and its command, with its output below; one that cannot start refuses it too. Each passing
   one prints `commit check <name>: passed`.
-- **Every project.** A repository that runs se's hooks from se as a module runs its own table
+- **SE's scripts.** `<se>` in an argument stands for the se that runs, so a project's check names
+  se's scripts with no se clone and no pin, such as `readme = ["uv", "run", "--no-project",
+  "python", "<se>/scripts/readme.py", "check"]`; se's `scripts/` leads every check's `PYTHONPATH`.
+- **Every project.** A repository whose checkout runs se's hooks runs its own table
   ([Public safety](../guidance/project/public-safety.md), "Hooks"); unset, the hook runs nothing more.
   `scripts/commit_checks.py` owns the table and the run.
 
@@ -218,16 +221,30 @@ A project runs it at commit as one of its [commit checks](#commit-checks):
 
 ### Landing on main
 
-Every integration lands on the integration branch through a landing pull request and its check
-`check`, as one commit on the tested base: se's `main` ruleset allows no force push and no
-deletion, keeps the history linear and requires `check`
-([guidance/project/public-safety.md](../guidance/project/public-safety.md)). How that commit reaches `main` is the
+Every integration lands on the integration branch through a landing pull request and the
+project's required check, `check` unless `[integrate] check` names another, as one commit on the
+tested base.
+
+se's `main` ruleset allows no force push and no deletion, keeps the history linear and requires
+`check` ([guidance/project/public-safety.md](../guidance/project/public-safety.md)). How that commit reaches `main` is the
 setting `landing` below. `work_tickets.py integrate` does all of it:
 
 1. It merges the work branch into origin's newest integration branch on `land/<branch>` (the
    `Integrate <branch>` merge with its `Release-kind` trailer, which records its kind and moves no
    version), runs the complete suite, the output regeneration, the project checks and the public
    check.
+   - Before the merge it runs the method's checks on the work pull request, which no project's
+     CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
+     report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
+     description names its open work issue, labelled `work`, or declares an authorized fix. A
+     failure merges nothing and names the finding.
+   - In a project that declares its generated files (`generated.yaml`), it runs se's
+     generated-files check on the merged tree (`generated.py check`), which the project's CI no
+     longer runs; se's own runs inside its hygiene.
+   - The suite runs `[tests.checks]` first on the merged tree (in SE the layout, the command
+     reference and the hygiene), so a tree two landings broke between them is refused before any
+     push. In a project, se's `scripts/` leads the suite's `PYTHONPATH`, so its tests reach se's
+     modules, the spawn guard among them, at the se that runs.
    - Where `gh` is signed in and a run of `check` on the work pull request's head passed exactly
      the merge's tree, the suite does not run again: that run is its verdict, recorded and named
      ([One suite run per tree](tests.md#one-suite-run-per-tree)).
@@ -252,11 +269,16 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
    - Its description is always a link, never the report, so it fits GitHub's body limit and any
      tool argument whatever the report's size: `Refs <work issue>`, the work pull request, and the
      marker `<!-- se:field-report-in <n> -->`.
+   - Before its metrics line stands the integrator's verdict line, `SE checks: se <commit> on
+     tree <tree>: issue rule ...; field report ...; public check ...; suite <hash>`: the se that
+     ran the checks, the landing head's tree and each check's verdict, the record that a project's
+     CI no longer gives.
    - The check's field-report step reads that marker and checks the description of work pull
      request `<n>`, the field report, against its work issue
      ([guidance/project/public-safety.md](../guidance/project/public-safety.md)).
-3. It waits for the check `check` on the landing head, polling every 30 s for up to an hour; a
-   conclusion other than success merges nothing and escalates. A repository whose host has no
+3. It waits for the project's required check on the landing head, by the name `[integrate]
+   check` gives it (`check` built in), polling every 30 s for up to an hour; a conclusion other
+   than success merges nothing and escalates. A repository whose host has no
    runners accepts the integrator's status instead ([Landing without CI](tests.md#landing-without-ci)).
    - The run it waits for and names may have taken its suite's result from an earlier run of
      exactly that tree, the work pull request's among them, and names it
@@ -288,10 +310,9 @@ earlier ones give (`<pull number from step 1>`). Both paths run that one plan:
     from what the session's GitHub tools read, does step 1, pushes `land/<branch>`, keeps what the
     read-back needs in `.se/handoff/` and prints the plan.
   - The plan: `create_pull_request` (or `update_pull_request` on the one `list_pull_requests`
-    finds open), `pull_request_read` `get_check_runs` until `check` passes, and for a squash
-    landing `merge_pull_request` with `merge_method` squash, the exact title and message and
-    `expectedHeadSha` at the landing head; where trust is on, the
-    [record](tests.md#trusted-landings)'s two steps come first;
+    finds open), `pull_request_read` `get_check_runs` until the required check passes, and for a
+    squash landing `merge_pull_request` with `merge_method` squash, the exact title and message
+    and `expectedHeadSha` at the landing head;
   - the session runs those steps with its GitHub tools;
   - `integrate --read-back <branch> --landing-pull <number> --check-run <url>
     --landing-description <file>` then, for a fast-forward landing, pushes step 4, and reads
@@ -300,16 +321,17 @@ earlier ones give (`<pull number from step 1>`). Both paths run that one plan:
   - It finishes everything local of step 6 and prints its close-out plan: the work pull request's
     comment and close, and the work issue's comment, label and close.
   - Before that it checks the landing pull request's description, saved once the plan's last
-    step passed: it must end in the plan's [metrics](running.md#metrics) line, or the read-back fails and
-    closes nothing.
+    step passed: it must end in the plan's [metrics](running.md#metrics) line and carry the
+    verdict line naming the landed tree, or the read-back fails and closes nothing.
   - An integration-fix commit, one the integrator pushes onto `land/<branch>` after the hand-off
     (a lock move), is recorded with `integrate --record-fix <branch>` before the read-back.
     - Each fix commit has one parent on the tested landing and is the project identity's, author
       and committer, with no e-mail address or tracker reference in its message, as every landing
       commit is; anything else is refused and nothing is recorded.
     - It runs the complete suite, the project checks and the public check on the new head, makes
-      that head the tested landing in `.se/handoff/` and prints the plan again at it: a landing
-      pull request already open is reused, and the merge expects the new head.
+      that head the tested landing in `.se/handoff/` and prints the plan again at it, its verdict
+      line naming the new tree: a landing pull request already open is reused, and the merge
+      expects the new head.
     - The read-back then compares against that head and names the fix commits. A head that
       changed without the command reads back with another tree and is refused, naming the
       command; a fast-forward landing takes no fix commit, its fix goes to the work branch.
@@ -404,7 +426,12 @@ moves no version, and the release workflow tags only the commit a release lands 
 ```toml
 [integrate]
 landing = "squash"
+check = "check"
 ```
+
+`check` names the project's own required check, the one a landing waits for and merges only on
+its success: `"check"`, built in. A project whose CI runs only its own tests names its job here,
+and that check runs no SE step ([docs/method.md "What CI still checks"](method.md#what-ci-still-checks)).
 
 `landing` is `"squash"`, built in: GitHub squash-merges the landing pull request and commits it
 for the merging account (web-flow committer, the account's `users.noreply.github.com` author),
@@ -493,11 +520,12 @@ not tags (Claude's cloud sessions).
 - Without `release`, `work_tickets.py release` pushes the tag itself once its commit landed;
   another value is refused, naming the file.
 
-A repository turns it on with `release = "workflow"`, the copy of se's `release.yml` that
-`se_workflows.py write .github/workflows/release.yml` writes ([Workflows](running.md#workflows)), and a copy
+A repository turns it on with `release = "workflow"`, the plain copy of se's `release.yml` that
+`se_workflows.py write .github/workflows/release.yml` makes once ([Workflows](running.md#workflows)), and a copy
 of se's own [`.github/workflows/release-tag.yml`](../.github/workflows/release-tag.yml), changed only
 in `branches` to name its integration branch (se's names `main`), so that worker branches run
 nothing.
 
-Other repositories run se's workflows and actions at the se pin they choose, as copies se writes at
-it ([Workflows](running.md#workflows)), so a breaking change reaches them only when they move the pin.
+Other repositories run their own copies of se's workflows, made once and theirs from then on
+([Workflows](running.md#workflows)), so a change to se's file reaches them only as a change they
+take.

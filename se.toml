@@ -34,7 +34,7 @@ authored_content = [
 ]
 
 # SE builds its own binary, kern's core plus SE's Go components (components/README.md). This names
-# where that binary's release.toml lives; bootstrap.sh fetches, builds and starts it instead of the
+# where that binary's release.toml lives; se_bootstrap.py fetches, builds and starts it instead of the
 # bare kern (SE's docs/go-core.md "How the binary arrives"). An application with no Go components
 # sets no [binary] and keeps running the bare kern.
 [binary]
@@ -101,9 +101,10 @@ command = ["uv", "run", "python", "scripts/hygiene.py"]
 [tests.checks.api-surface]
 command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
 
-# SE's Go components, on kern at its pin, as their tests below.
+# SE's Go components, on kern at its pin, as their tests below; lock-only, so a committed se.lock
+# that lags components/go.mod's require fails here, as in CI's check job (work_tickets.py CI_CHECKS).
 [tests.checks.go-vet]
-setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "--frozen", "kern"]
 command = ["go", "vet", "./..."]
 directory = "components"
 
@@ -124,7 +125,7 @@ limit_seconds = 60
 # tag not fetched yet refuses nothing.
 [tests.beside.release-guard]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+command = ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
 directory = "components"
 target_seconds = 10
 limit_seconds = 30
@@ -264,5 +265,5 @@ subset_tests = "warn"
 "tests/fake_git.py" = "git's one fake, every git command SE runs answered in memory, held to real git by tests/test_git_door.py"
 "tests/test_git_door.py" = "the git door's contract suite: each command the fake answers, held to real git"
 "tests/test_agent_definitions.py" = "the checks of every role's agent definition and its links; split by role if it grows"
-"tests/test_bootstrap.py" = "the tests of scripts/bootstrap.sh's start in an empty home, one job; split by step if it grows"
+"tests/test_bootstrap.py" = "the tests of the session's start, bootstrap.sh's entry and se_bootstrap.py's steps, one job; split by step if it grows"
 "tests/test_releases.py" = "the tests of the landing's release kind and of work_tickets.py release; they split with work_tickets.py"

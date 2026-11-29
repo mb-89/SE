@@ -44,10 +44,8 @@ decoded with the standard library and scanned key by key and string by string, e
 its field path. It reads no history, applies no allow entry and records no verdict; an island that
 does not decode is a setup error, never a pass.
 
-Every verdict names the se commit that ran it. A checked repository that pins se (`[components.se]`
-in its se.toml) is refused when this se is not at that `ref`, or when the version this se's
-se.toml sets lies outside that `version` range, so a stale clone never gives another verdict
-silently.
+Every verdict names the se commit that ran it. A checked repository pins no se: the se that runs
+is the one that checks it (docs/method.md "The pin").
 
 The allow list (.public-check-allow) is read from the source the files are read from: the commit
 of --rev, whatever is checked out; the index with --staged; else the working tree. A source
@@ -96,7 +94,6 @@ import git_door
 import se_script
 ALLOW_FILE = ".public-check-allow"
 SE_ROOT = Path(__file__).resolve().parents[1]
-MANIFEST = "se.toml"
 TERMS_FILE = Path(__file__).with_name("public-check-terms.toml")
 LOCAL_FILE = ".public-check.local"
 # The retired machine-level list: found, the check stops and names where its terms go.
@@ -986,24 +983,6 @@ def se_commit() -> str | None:
     return result.stdout.strip().lower() if result.returncode == 0 else None
 
 
-def se_pin(root: Path) -> dict | None:
-    """`[components.se]` of the checked repository's se.toml, or None where it pins none."""
-    manifest = root / MANIFEST
-    if not manifest.is_file():
-        return None
-    try:
-        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
-        raise SetupError(f"cannot read {MANIFEST} of the checked repository: {error}") from error
-    modules = data.get("components")
-    module = modules.get("se") if isinstance(modules, dict) else None
-    if module is None:
-        return None
-    if not isinstance(module, dict) or not isinstance(module.get("ref", module.get("version")), str):
-        raise SetupError(f"[components.se] in {MANIFEST} has no ref; pin a full commit SHA or a version range")
-    return module
-
-
 def sibling(name: str):
     """The script `<name>.py` beside this one, loaded under its own name."""
     import importlib.util
@@ -1015,11 +994,6 @@ def sibling(name: str):
     sys.modules[qualified] = module
     spec.loader.exec_module(module)
     return module
-
-
-def se_modules():
-    """scripts/se_modules.py, the owner of semantic versions and ranges."""
-    return sibling("se_modules")
 
 
 def record_verdict(args: argparse.Namespace, passed: bool) -> None:
@@ -1037,51 +1011,6 @@ def record_verdict(args: argparse.Namespace, passed: bool) -> None:
         print(f"public-check: warning: verdict not recorded: {error}")
         return
     print(f"public-check: verdict recorded on tree {tree[:12]}")
-
-
-def check_se_range(text: str) -> None:
-    """Refuse unless the version this se's own se.toml sets lies within the range `text`."""
-    modules = se_modules()
-    remedy = ("bring the se clone into the range (scripts/se_modules.py sync) or widen the range, "
-              "and check again")
-    try:
-        bounds = modules.version_bounds("se", text)
-        version = modules.checkout_version(SE_ROOT)
-    except modules.ModuleError as error:
-        raise SetupError(f"{MANIFEST} pins se at version {text!r}, but {error}; {remedy}") from error
-    if version is None:
-        raise SetupError(
-            f"{MANIFEST} pins se at version {text!r}, but the se running this check "
-            f"({SE_ROOT.name}) sets no version in its {MANIFEST}; {remedy}"
-        )
-    if not modules.matches(version, bounds):
-        raise SetupError(
-            f"{MANIFEST} pins se at version {text!r}, but this check runs se "
-            f"{modules.version_text(version)}; {remedy}"
-        )
-
-
-def check_se_version(root: Path, commit: str | None) -> None:
-    """Refuse when the checked repository pins another se than the one running: another commit
-    for a `ref`, a version outside the range for a `version`."""
-    module = se_pin(root)
-    if module is None:
-        return
-    if "version" in module:
-        check_se_range(module["version"])
-        return
-    pin = module["ref"].lower()
-    if commit is None:
-        raise SetupError(
-            f"{MANIFEST} pins se at {pin[:7]}, but the se running this check ({SE_ROOT.name}) is "
-            "not a git checkout, so its commit is unknown; run the check from an se clone"
-        )
-    if commit != pin:
-        raise SetupError(
-            f"{MANIFEST} pins se at {pin[:7]}, but this check runs se {commit[:7]}; bring the se "
-            "clone to the pin (scripts/se_modules.py sync, or git checkout of the pin) and "
-            "check again"
-        )
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -1129,7 +1058,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def check(args: argparse.Namespace, commit: str | None) -> Report:
+def check(args: argparse.Namespace) -> Report:
     if args.built is not None:
         for option, value in (("--range", args.revisions), ("--history", args.history)):
             if value:
@@ -1137,7 +1066,6 @@ def check(args: argparse.Namespace, commit: str | None) -> Report:
                                  "commits")
     check_push_options(args)
     root = Path(git(Path(args.repo).resolve(), "rev-parse", "--show-toplevel").decode().strip())
-    check_se_version(root, commit)
     if args.push is not None:
         args.revisions = push_range(root, args.push, args.rev, args.branch, args.default_branch)
         print(f"public-check: gating {args.revisions}, the commits pushed to {args.branch}")
@@ -1275,7 +1203,7 @@ def main(argv: list[str] | None = None) -> int:
     version = f"se {commit[:7] if commit else 'commit unknown'}"
     args = parse_args(argv)
     try:
-        report = check(args, commit)
+        report = check(args)
     except SetupError as error:
         print(f"public-check: error ({version}): {error}")
         return 2

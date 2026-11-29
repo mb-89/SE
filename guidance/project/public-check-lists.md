@@ -31,12 +31,12 @@ description: 'The public check''s lists of terms, its false positives, its hooks
   - `allow:<path> local-term:<n>  # reason`, which allows this list's term of line `<n>` in that
     file, on any line, as no committed entry may say where a private term sits.
   - It is never checked in ([pub-005](../rules/pub/pub-005.md)): the check refuses to run while git tracks it, naming `git rm --cached`;
-    `<se>/scripts/setup.sh` and `setup.ps1` add it to the source's `.gitignore`.
-- One se version per check ([pub-007](../rules/pub/pub-007.md)): every verdict names the se commit that ran it, and a repository that
-  pins se (`[components.se]` in its `se.toml`, [Modules](../../docs/modules.md#modules)) is refused with
-  exit code 2 when the running se is not at that pin: another commit than its `ref`, or a version
-  outside its `version` range or none readable, naming both; `<se>/scripts/se_modules.py sync` brings
-  the clone there.
+    `<se>/scripts/setup.sh` and `setup.ps1` ignore it in the checkout's `info/exclude`, local
+    configuration the project never commits, where no `.gitignore` of it does (SE's own does).
+- One se version per check ([pub-007](../rules/pub/pub-007.md)): every verdict names the se commit that ran it; a project holds no se
+  pin, so the se that runs checks it ([docs/method.md "The pin"](../../docs/method.md#the-pin)), and
+  `<se>/scripts/se_modules.py` refuses `[components.se]` or `[modules.se]` in a project, naming its
+  removal.
 - False positives, each with its reason:
   - an entry in `.public-check-allow`, whose header owns their format and rules, for one harmless
     finding: a line, a file, a commit, or a text keyed by its digest,
@@ -47,15 +47,17 @@ description: 'The public check''s lists of terms, its false positives, its hooks
   `.githooks`: pre-commit checks the staged content and then runs the project's own
   [commit checks](../../docs/settings.md#commit-checks) on the staged tree, commit-msg the message and
   identity, pre-push every pushed commit the destination remote does not hold yet.
+  - Each hands its steps to `<se>/scripts/se_setup.py`, whose docstring owns them.
   - They also set the merge driver of generated files, and post-merge regenerates them after a
     merge (the guidance note generated-files-are-marked, "The merge").
-  - A repository that uses se as a module runs `<se>/scripts/setup.ps1 -Repo <path>` (or
-    `<se>/scripts/setup.sh <path>`) and so runs se's check without copying it.
+  - A project SE works on runs `<se>/scripts/setup.ps1 -Repo <path>` (or `<se>/scripts/setup.sh <path>`)
+    and so runs se's check without copying it; SE's `work_tickets.py sync` also checks the tree
+    it starts from there and stops on a hit ([docs/method.md "What CI still checks"](../../docs/method.md#what-ci-still-checks)).
   - A commit already published, such as main's merged into a branch, was gated where it was
     pushed and by CI's gate, so a push gates only its own.
   - They also set the clone's commit identity as `work_tickets.py sync` does
     (`work_tickets.py identity`), so its first commit already carries it.
-  - A session's start (`<se>/scripts/bootstrap.sh --hook`) sets `core.hooksPath` the same way where it
+  - A session's start (`<se>/scripts/bootstrap.sh --hook`, whose steps `<se>/scripts/se_bootstrap.py` runs) sets `core.hooksPath` the same way where it
     is unset, so a fresh clone's first commit already runs the check; a set one stays
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the

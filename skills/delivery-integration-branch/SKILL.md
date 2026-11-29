@@ -68,6 +68,10 @@ branch that would fail at landing fails before it leaves the machine, and its wo
 - `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
   and reads the squash commit back only with that tree.
 - CI's `check` job runs the suite and then `accept` on the tree it checked: the safety net.
+- No check runs only in CI: `deliver` and `integrate` run each check of CI's `check` job too,
+  the API-surface proof and the issue rule among them, before the suite. `work_tickets.py`
+  `CI_CHECKS` lists each of the job's steps with how both commands run it, or why it checks no
+  tree a checkout runs, and a test fails on a step it lacks.
 - The release commit (only the version and what `release_build` regenerates) carries its parent's
   suite verdict.
 - There is no bypass: an emergency push runs `suite` like any other.

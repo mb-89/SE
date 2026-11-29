@@ -1,6 +1,7 @@
 """The decision deck command (scripts/deck.py) and its Claude-app answers bundle (scripts/deck_answers.js).
 
-The warning refusal, the answers summary and the bundle's ways out run on fakes; local decks open
+The warning refusal and the answers summary run on fakes, the bundle's ways out in tests/test_deck_answers.py;
+a built deck shows its open or closed state on each page; local decks open
 offline and offer answers to copy, while one opens a real deck on a fake of the Claude app's runtime that appears late, at phone width,
 for the drafts obs-html keeps over a reload (a comment with no verdict among them) and how obs's notice
 center tells the reader what Send did: its passing line under the top band, the bundle's entry for a
@@ -104,6 +105,10 @@ PUGH = ("\n```pugh\ncriteria:\n  - {key: cost, label: Cost, weight: 1, better: h
 
 
 EXAMPLE = ROOT / "docs" / "decision-deck.md"
+# The decision skill's worked example: a deck of two independent pages, by the manifest the skill shows.
+EXAMPLES = (EXAMPLE, EXAMPLE.with_name("deck-state.md"))
+EXAMPLE_MANIFEST = ("---\ntitle: Decisions\n---\n\n- [[decision-deck|How decisions reach the person]]\n"
+                    "- [[deck-state|Whether a deck still listens]]\n")
 SHORT = PUGH.replace("label: B,", "label: B, short: Short,")
 SCREENS = "- [[pick|Pick]]\n- [[done|Done]]\n"
 PROFILES = {
@@ -127,7 +132,7 @@ DECKS = {
     "after-the-fence": ({"late": (NOTE % ("Late", "a late")).split("\n## Current")[0] + PUGH
                          + "\n## Current situation\n\nToday.\n\n## The problem\n\nIt hurts.\n"
                          + "\n## What others do\n\nThey rule it.\n"}, None),
-    "worked-example": ({"decision-deck": EXAMPLE.read_text(encoding="utf-8")}, None),
+    "worked-example": ({note.stem: note.read_text(encoding="utf-8") for note in EXAMPLES}, EXAMPLE_MANIFEST),
     # Option A names B by its short name; B names itself, and the word "a", A's one-letter key, is no name.
     "cross-named": ({"cross": NOTE % ("Cross", "a cross") + SHORT.replace(
         "what: One way., marks: {cost: 1}, wins: Cheap.,",
@@ -187,6 +192,13 @@ def test_build_refuses_a_decision_that_does_not_explain_the_problem_before_its_o
     assert not destination.exists()
 
 
+def test_the_skill_shows_the_worked_examples_manifest_of_two_independent_pages(decks):
+    """SE#1675, requirement 4: the worked example is a deck with two independent pages, one note each."""
+    skill = (ROOT / "guidance" / "decision" / "02-the-decision-note.md").read_text(encoding="utf-8")
+    assert f"```markdown\n{EXAMPLE_MANIFEST}```" in skill
+    assert set(_requests(decks["worked-example"][1])) == {note.stem for note in EXAMPLES}
+
+
 def test_the_worked_example_builds_without_a_warning(decks):
     result, destination = decks["worked-example"]
     assert result.returncode == 0, result.stderr
@@ -194,8 +206,8 @@ def test_the_worked_example_builds_without_a_warning(decks):
     assert "warning" not in result.stderr
 
 
-@pytest.mark.spawns("tool: deck_look's browser half (scripts/deck_look.js) renders the built deck in node's "
-                    "Playwright, which runs only as a process")
+@pytest.mark.spawns("contract: browser, deck_look's browser half (scripts/deck_look.js) renders a clean built "
+                    "deck in node's Playwright and finds nothing")
 def test_a_clean_built_deck_has_no_findings_and_writes_nothing(decks, capsys):
     if not _playwright():
         pytest.skip("node with playwright is not installed")
@@ -204,7 +216,7 @@ def test_a_clean_built_deck_has_no_findings_and_writes_nothing(decks, capsys):
     before = sorted(path.name for path in deck_page.parent.iterdir())
     code = deck_look.main(["look", str(deck_page), "--capabilities", "artifact,comments,downloads"])
     result = capsys.readouterr()
-    assert (code, result.out) == (0, "look: no findings in deck.html, 1 chapter(s) at phone-light, "
+    assert (code, result.out) == (0, "look: no findings in deck.html, 2 chapter(s) at phone-light, "
                                      "phone-dark, desktop-light, desktop-dark\n"), result.err
     assert sorted(path.name for path in deck_page.parent.iterdir()) == before
 
@@ -267,6 +279,23 @@ const actions = {
         return await page.evaluate(() => JSON.parse(document.querySelector("[data-artifact-data]").textContent)
             .notes.filter(note => obsArtifact.isDocument(note) && note.slug !== "home")
             .map(note => [note.slug, note.bless?.version ?? null]));
+    },
+    // A deck's state on each of its chapters: the notice center's state entry and its icon in the top
+    // band, and the chapter's pill, which reads "recorded" where the deck carries the chapter's answer.
+    state: async (page, {path, chapters}) => {
+        await page.setViewportSize({width: 390, height: 844});
+        await page.goto(`file://${path}`);
+        await page.waitForFunction(() => document.documentElement.dataset.artifactStatus === "ready");
+        const shown = {};
+        for (const chapter of chapters) {
+            await page.evaluate(slug => obsArtifact.activateChapter(slug), chapter);
+            const item = page.locator('[data-notice="se-deck-state"]');
+            const severity = await item.getAttribute("data-notice-severity");
+            shown[chapter] = {severity, title: await item.locator("[data-notice-title]").innerText(),
+                              icon: await page.locator(`[data-top-band] [data-notice-icon="${severity}"]`).isVisible(),
+                              pill: await page.locator("[data-bless-pill]:visible").innerText()};
+        }
+        return shown;
     },
     local: async (page, {uri}) => {
         const context = await page.context().browser().newContext({offline: true});
@@ -558,50 +587,6 @@ def test_a_refused_deck_leaves_no_document(decks):
     assert not deck.document_path(destination).exists()
 
 
-def _host(bundled: dict[str, dict], host: str, **where: object) -> dict:
-    return _bundle(bundled, files="ok", comment="ok", deck={"title": "Retro", "decisions": [], "host": host}, **where)
-
-
-@pytest.mark.spawns("contract: JavaScript answers runtime, one VM run exercises every host adapter")
-@pytest.mark.parametrize(("host", "name"), [("copilot", "Copilot"), ("claude-code", "Claude Code")])
-def test_a_standalone_local_send_names_its_host_and_offers_answers_to_copy(bundled, host, name):
-    calls = _host(bundled, host, late=True, never=True)
-    assert (calls["id"], calls["name"]) == (host, name)
-    assert calls["result"] is None
-    message = calls["error"]["message"]
-    assert message.startswith("sending is not available here") and f"reached {name}." in message
-    assert "Copy the answers" in message and "reached Claude." not in message
-    assert (calls["posted"], calls["published"], calls["comments"], calls["warnings"]) == ([], [], [], [])
-
-
-@pytest.mark.parametrize("host", ["copilot", "claude-code"])
-def test_a_local_host_never_takes_the_claude_app_runtime(bundled, host):
-    calls = _host(bundled, host)
-    assert calls["result"] is None and calls["published"] == [] and calls["comments"] == []
-    assert calls["posted"] == []
-
-
-def test_the_claude_app_adapter_uses_only_its_runtime(bundled):
-    calls = _host(bundled, "claude-app")
-    assert calls["name"] == "Claude" and calls["result"]["ways"] == ["answers.json", "comment"]
-    assert calls["order"] == ["comment", "comment sent", "publish"] and calls["posted"] == []
-    unavailable = _host(bundled, "claude-app", late=True, never=True)
-    assert unavailable["result"] is None and unavailable["posted"] == []
-
-
-def test_a_local_deck_registers_no_sink_so_obs_html_takes_the_answers(bundled):
-    calls = _host(bundled, "local")
-    assert calls["registered"] is False and calls["application"] == [deck.BUNDLE_ID, []]
-    assert calls["warnings"] == [] and calls["posted"] == []
-
-
-def test_a_host_without_an_adapter_registers_no_sink_and_says_so(bundled):
-    calls = _host(bundled, "vscode")
-    assert calls["registered"] is False
-    [warning] = calls["warnings"]
-    assert warning.startswith('se-answers: this deck names the host "vscode", which has no adapter here')
-
-
 @pytest.mark.parametrize(("environment", "host"), [
     ({"SE_HOOK_HOST": "copilot", "CLAUDECODE": "1"}, "copilot"),
     ({"CLAUDECODE": "1", "CLAUDE_CODE_REMOTE": "true"}, "claude-app"),
@@ -628,13 +613,13 @@ def test_the_bundle_data_is_the_decks_title_and_decisions_and_cannot_end_its_scr
     assert rest == deck.BUNDLE.read_text(encoding="utf-8")
     assert "<" not in head
     data = json.loads(head.removeprefix("globalThis.seDeck = Object.freeze(").removesuffix(");"))
-    assert data == {"title": "A </script><!-- deck", "decisions": ["pick"], "host": "claude-app"}
+    assert data == {"title": "A </script><!-- deck", "decisions": ["pick"], "host": "claude-app", "state": "open"}
     assert json.loads(deck._bundle(document, "copilot").split("\n", 1)[0].removeprefix(
         "globalThis.seDeck = Object.freeze(").removesuffix(");"))["host"] == "copilot"
 
 
-@pytest.mark.spawns("tool: `deck.py answers --record` builds the record with the real obs, obs-document in "
-                    "obs's own Python environment, which runs only as a process")
+@pytest.mark.spawns("contract: obs, obs-document builds the record `deck.py answers --record` writes from "
+                    "answers in the obs 2.1 shape")
 def test_answers_in_the_obs_2_1_shape_print_and_record_through_deck_answers(decks, tmp_path, capsys):
     # A Bless with a comment and a comment with no verdict, at the built deck's own chapter versions.
     built, artifact = decks["send"]
@@ -654,257 +639,6 @@ def test_answers_in_the_obs_2_1_shape_print_and_record_through_deck_answers(deck
     recorded = _requests(record)
     assert recorded["cache"]["answer"]["comment"] == "Fine as it is."
     assert "answer" not in recorded["queue"] and recorded["queue"]["comment"]["comment"] == "Only a thought."
-
-
-# The answers bundle on a fake of obs-html and of the Claude app's runtime, one case per mode: the
-# runtime's modes are what `artifact.publish` and `comments.sendToClaude` do (ok, or a rejection code).
-# Every mode runs in one node run (`bundled`), each case in a fresh context of its own (node's vm), so
-# no page's globals reach another's.
-BUNDLE_DOUBLE = """
-const vm = require("vm");
-const bundle = require("fs").readFileSync(process.argv[1], "utf8");
-const [payload, modes] = [JSON.parse(process.argv[2]), JSON.parse(process.argv[3])];
-// One page: its globals are its context's; `report` takes what the bundle did.
-function page() {
-    const element = () => {
-        const node = {dataset: {}, style: {}, children: [], setAttribute() {}, addEventListener() {},
-                      after() {}, prepend: child => node.children.unshift(child),
-                      replaceChildren: (...children) => { node.children = children; }};
-        return node;
-    };
-    const body = element();
-    const calls = {application: null, sink: null, published: [], comments: [], warnings: [], notices: [], created: 0,
-                   posted: [], order: []};
-    globalThis.console = {...console, warn: message => calls.warnings.push(message)};
-    if (mode.deck) globalThis.seDeck = mode.deck;
-    globalThis.document = {body, title: "Deck", querySelector: () => null, addEventListener() {},
-                           createElement: () => { calls.created += 1; return element(); }};
-    if (!mode.noNotices) globalThis.obsNotices = {post: entry => calls.notices.push(["post", entry]),
-                                                  reveal: id => calls.notices.push(["reveal", id]),
-                                                  remove: id => calls.notices.push(["remove", id])};
-    globalThis.fetch = async (...args) => {
-        calls.posted.push(args);
-        throw new Error("No network is available to this standalone deck");
-    };
-    globalThis.obsArtifact = {
-        registerApplication: application => { calls.application = [application.id, application.actions]; },
-        trustedExtension: namespace => ({register: sink => { calls.sink = {namespace, ...sink}; }}),
-    };
-    const refusal = code => Object.assign(new Error(`refused: ${code}`), {code});
-    const claude = {use: async name => {
-        if (name === "artifact") return {publish: async files => {
-            calls.order.push("publish");
-            if (mode.files !== "ok") throw refusal(mode.files);
-            calls.published.push(files);
-            return {version: "v2"};
-        }};
-        if (name === "comments") return {
-            anchorFor: async node => ({element: node === body ? "body" : "other"}),
-            canSendToClaude: async () => mode.canSend ?? "available",
-            sendToClaude: async target => {
-                calls.order.push("comment");
-                await new Promise(resolve => setTimeout(resolve, 5));  // the shell's round trip
-                if (mode.comment !== "ok") throw refusal(mode.comment);
-                calls.comments.push(target);
-                calls.order.push("comment sent");
-                return {threadId: "t1", commentId: "c1"};
-            },
-        };
-        return null;
-    }};
-    if (!mode.late) globalThis.claude = claude;
-    eval(bundle);
-    (async () => {
-        const registered = calls.sink !== null;  // Registered at the first run, with or without claude.
-        if (!registered) {  // No sink of its own: obs-html's own sinks take the answers.
-            report({registered, application: calls.application, warnings: calls.warnings, posted: calls.posted});
-            return;
-        }
-        if (mode.late && !mode.never) globalThis.claude = claude;
-        let result = null, error = null;
-        try { result = await calls.sink.send(payload); }
-        catch (failure) { error = {message: failure.message, code: failure.code, failed: failure.failed}; }
-        report({registered, application: calls.application, namespace: calls.sink.namespace,
-                id: calls.sink.id, name: calls.sink.name ?? null, result, error,
-                elements: calls.created + body.children.length, notices: calls.notices,
-                published: calls.published, comments: calls.comments, warnings: calls.warnings,
-                posted: calls.posted, order: calls.order});
-    })();
-}
-(async () => {
-    const results = [];
-    for (const mode of modes) {
-        results.push(await new Promise(report => vm.runInNewContext(`(${page})()`,
-            {bundle, payload, mode, report, console, TextEncoder, setTimeout})));
-    }
-    console.log(JSON.stringify(results));
-})();
-"""
-
-# Every mode a test below runs the bundle in.
-BUNDLE_MODES = [
-    {"files": "ok", "comment": "ok"},
-    {"files": "ok", "comment": "ok", "deck": {"title": "Storage", "decisions": ["record", "open"]}},
-    {"files": "ok", "comment": "ok", "deck": {"title": "Storage"}},
-    {"files": "ok", "comment": "ok", "deck": {"title": 1, "decisions": []}},
-    {"files": "capability_disabled", "comment": "ok"},
-    {"files": "ok", "comment": "claude_unavailable"},
-    {"files": "ok", "comment": "claude_unavailable", "noNotices": True},
-    {"files": "capability_disabled", "comment": "claude_unavailable"},
-    {"files": "ok", "comment": "ok", "late": True},
-    {"files": "ok", "comment": "ok", "late": True, "never": True},
-    *({"files": "ok", "comment": "ok", "canSend": state} for state in ("no_session", "writers_only", "off")),
-    *({"files": "ok", "comment": "ok", "deck": {"title": "Retro", "decisions": [], "host": host}, **where}
-      for host in ("claude-app", "claude-code", "copilot", "local", "vscode")
-      for where in ({}, {"late": True, "never": True})),
-]
-
-
-def _mode_key(mode: dict) -> str:
-    return json.dumps(mode, sort_keys=True)
-
-
-@pytest.fixture(scope="module")
-def bundled() -> dict[str, dict]:
-    """What the bundle did in each of BUNDLE_MODES, by the mode's JSON: one node run for them all."""
-    if shutil.which("node") is None:
-        pytest.skip("node is not installed")
-    result = subprocess.run(["node", "-e", BUNDLE_DOUBLE, str(SCRIPTS / "deck_answers.js"), json.dumps(PAYLOAD),
-                             json.dumps(BUNDLE_MODES)], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    return {_mode_key(mode): calls for mode, calls in zip(BUNDLE_MODES, json.loads(result.stdout), strict=True)}
-
-
-def _bundle(bundled: dict[str, dict], **mode: object) -> dict:
-    assert _mode_key(mode) in bundled, f"add {mode} to BUNDLE_MODES"
-    return bundled[_mode_key(mode)]
-
-
-def _send_warnings(calls: dict) -> list[str]:
-    """The console warnings of the send itself, without the one of a double that carries no deck data."""
-    return [warning for warning in calls["warnings"] if "readable deck data" not in warning]
-
-
-def test_the_bundle_saves_answers_json_and_sends_the_comment_to_claude(bundled):
-    calls = _bundle(bundled, files="ok", comment="ok")
-    assert calls["application"] == [deck.BUNDLE_ID, []]
-    assert (calls["namespace"], calls["id"]) == ("obsHtml.answers", "claude-artifact")
-    assert calls["result"] == {"ways": ["answers.json", "comment"], "failed": {}, "written": "answers.json",
-                               "version": "v2", "comment": {"threadId": "t1"}}
-    assert [list(files) for files in calls["published"]] == [["answers.json"]]
-    assert json.loads(calls["published"][0]["answers.json"]) == PAYLOAD
-    [comment] = calls["comments"]
-    assert comment["anchor"] == {"element": "body"}
-    assert comment["text"].splitlines()[1:5] == ["- record: pick C: C needs no second place.", "- swipe: bless",
-                                                 "- keep: bless: Fine as it is.", "- later: comment: Only a thought."]
-    assert json.loads(comment["text"].split("answers.json:\n", 1)[1]) == PAYLOAD
-    assert len(comment["text"].encode()) <= 4096
-    assert calls["name"] == "Claude"
-    assert (calls["elements"], calls["notices"], _send_warnings(calls)) == (0, [["remove", "se-answers-partly"]], [])
-
-
-def test_the_bundle_takes_the_title_and_the_open_decisions_from_the_decks_data(bundled):
-    calls = _bundle(bundled, files="ok", comment="ok", deck={"title": "Storage", "decisions": ["record", "open"]})
-    assert calls["warnings"] == []
-    [comment] = calls["comments"]
-    lines = comment["text"].splitlines()
-    assert lines[0] == 'Answers from the decision deck "Storage" (se-answers):'
-    assert lines[5] == "- open: no answer"
-    assert "- record: no answer" not in lines
-
-
-@pytest.mark.parametrize("data", [None, {"title": "Storage"}, {"title": 1, "decisions": []}],
-                         ids=["none", "no-decisions", "no-title"])
-def test_without_readable_deck_data_the_bundle_says_so_once_and_still_sends(bundled, data):
-    calls = _bundle(bundled, files="ok", comment="ok", **({"deck": data} if data else {}))
-    [warning] = calls["warnings"]
-    assert warning.startswith("se-answers: this deck carries no readable deck data (globalThis.seDeck)")
-    assert calls["result"]["ways"] == ["answers.json", "comment"]
-    [comment] = calls["comments"]
-    assert comment["text"].splitlines()[0] == 'Answers from the decision deck "Deck" (se-answers):'
-    assert "no answer" not in comment["text"]
-
-
-def partly_comment(reason: str = "") -> dict:
-    return {"id": "se-answers-partly", "severity": "warning", "title": "No message to Claude",
-            "details": ["Your answers are saved with this page, where Claude reads them, but the message to "
-                        f"Claude did not go through. {reason + ' ' if reason else ''}If Claude does not answer, say "
-                        "in the chat that you sent them."]}
-
-
-PARTLY = {
-    "comment": partly_comment("Claude could not take the message just now."),
-    "answers.json": {"id": "se-answers-partly", "severity": "warning", "title": "Not saved with the page",
-                     "details": ["Claude got your answers as a message, but they could not be saved with this page."]},
-}
-
-
-@pytest.mark.parametrize(("files", "comment", "failed"), [("capability_disabled", "ok", "answers.json"),
-                                                          ("ok", "claude_unavailable", "comment")])
-def test_a_send_where_one_way_failed_posts_one_plain_warning(bundled, files, comment, failed):
-    calls = _bundle(bundled, files=files, comment=comment)
-    assert calls["error"] is None
-    code = files if failed == "answers.json" else comment
-    assert calls["result"]["failed"] == {failed: code}
-    assert calls["result"]["ways"] == [way for way in ("answers.json", "comment") if way != failed]
-    revealed = [["reveal", "se-answers-partly"]] if failed == "comment" else []
-    assert calls["notices"] == [["post", PARTLY[failed]], *revealed]
-    text = json.dumps(PARTLY[failed])
-    assert "answers.json" not in text and code not in text
-    [warning] = _send_warnings(calls)
-    assert warning.startswith("se-answers: ") and code in warning
-    assert calls["elements"] == 0
-
-
-def test_the_comment_to_claude_goes_first_and_alone_then_answers_json(bundled):
-    """The regression of 24 Nov: in the Claude app the answers were saved but the message to Claude did not
-    go through. The comment, which wakes the session, is sent first and finished before the publish starts."""
-    calls = _bundle(bundled, files="ok", comment="ok")
-    assert calls["order"] == ["comment", "comment sent", "publish"]
-    [comment] = calls["comments"]
-    assert "- swipe: bless" in comment["text"] and json.loads(comment["text"].split("answers.json:\n", 1)[1]) == PAYLOAD
-
-
-@pytest.mark.parametrize(("state", "reason"), [
-    ("no_session", "No Claude session is listening to this page right now."),
-    ("writers_only", "Only an editor of this page can send a message to Claude from it."),
-    ("off", "This view does not offer messages to Claude."),
-])
-def test_where_the_shell_cannot_send_to_claude_no_comment_is_tried_and_the_reason_is_named(bundled, state, reason):
-    calls = _bundle(bundled, files="ok", comment="ok", canSend=state)
-    assert calls["order"] == ["publish"] and calls["comments"] == []
-    assert calls["result"]["ways"] == ["answers.json"] and calls["result"]["failed"] == {"comment": state}
-    assert calls["notices"] == [["post", partly_comment(reason)], ["reveal", "se-answers-partly"]]
-
-
-def test_a_partial_send_without_a_notice_center_still_resolves(bundled):
-    calls = _bundle(bundled, files="ok", comment="claude_unavailable", noNotices=True)
-    assert calls["error"] is None and calls["result"]["ways"] == ["answers.json"]
-
-
-def test_when_both_ways_fail_it_rejects_in_plain_words_and_the_codes_go_to_the_console(bundled):
-    calls = _bundle(bundled, files="capability_disabled", comment="claude_unavailable")
-    assert calls["result"] is None
-    assert calls["error"]["code"] == "not_sent"
-    assert calls["error"]["failed"] == {"answers.json": "capability_disabled", "comment": "claude_unavailable"}
-    message = calls["error"]["message"]
-    assert message == "nothing reached Claude; copy your answers and paste them into the chat"
-    [warning] = _send_warnings(calls)
-    assert warning.startswith("se-answers: ") and "capability_disabled" in warning and "claude_unavailable" in warning
-    assert calls["notices"] == [["remove", "se-answers-partly"]]
-    assert calls["elements"] == 0
-
-
-def test_a_claude_runtime_that_appears_after_the_first_run_takes_the_answers(bundled):
-    calls = _bundle(bundled, files="ok", comment="ok", late=True)
-    assert calls["registered"]
-    assert calls["result"]["ways"] == ["answers.json", "comment"]
-
-
-def test_without_the_claude_runtime_send_rejects_so_the_text_to_copy_shows(bundled):
-    calls = _bundle(bundled, files="ok", comment="ok", late=True, never=True)
-    assert calls["registered"] and calls["result"] is None
-    assert "sending is not available here" in calls["error"]["message"]
 
 
 @pytest.mark.parametrize("files, comment", [("ok", "ok"), ("ok", "claude_unavailable"), ("capability_disabled", "ok"),
@@ -964,16 +698,66 @@ def test_a_built_local_deck_offers_answers_to_copy_without_a_server(page, tmp_pa
     assert not (tmp_path / "answers.json").exists()
 
 
+# The notice-center entry of each state the answers bundle posts at load (scripts/deck_answers.js).
+STATE_ENTRIES = {
+    "open": {"id": "se-deck-state", "severity": "information", "title": "Open: your answers reach Claude",
+             "details": ["Someone listens for this deck's answers: Send hands them to Claude."]},
+    "closed": {"id": "se-deck-state", "severity": "warning", "title": "Closed: answers here reach no one",
+               "details": ["This deck is decided, and its pages show the answers recorded. Nobody listens for "
+                           "answers given here any more: give new ones in the chat."]},
+}
+
+
+@pytest.fixture(scope="module")
+def stated(tmp_path_factory, obs) -> dict[str, Path]:
+    """The send deck built open, then closed with an answer to its first chapter: each deck's HTML file."""
+    directory = tmp_path_factory.mktemp("stated")
+    notes, manifest = DECKS["send"]
+    folder = _folder(directory, notes, manifest)
+    built = {"open": directory / "open.html", "closed": directory / "closed.html"}
+    assert deck.build(folder, built["open"], host="claude-app") == 0
+    version = {slug: request["version"] for slug, request in _requests(built["open"]).items()}
+    answers = directory / "answers.json"
+    answers.write_text(json.dumps({"verdicts": [{"chapter": "cache", "version": version["cache"],
+                                                 "verdict": "bless"}]}), encoding="utf-8")
+    assert deck.build(folder, built["closed"], answers, host="claude-app") == 0
+    return built
+
+
+@pytest.mark.spawns("contract: browser, a deck shows its state on every page")
+def test_an_open_and_a_closed_deck_show_their_state_on_each_page(stated, page):
+    """SE#1675, the acceptance: a test builds an open and a closed deck and finds the state on each page."""
+    for state, severity in (("open", "information"), ("closed", "warning")):
+        data = stated[state].read_text(encoding="utf-8").split("globalThis.seDeck = Object.freeze(", 1)[1]
+        assert json.loads(data.split(");\n", 1)[0])["state"] == state
+        shown = page("state", path=str(stated[state]), chapters=["cache", "queue"])
+        for chapter, seen in shown.items():
+            assert (seen["severity"], seen["title"], seen["icon"]) == (
+                severity, STATE_ENTRIES[state]["title"], True), (state, chapter)
+        recorded = {chapter: "recorded" in seen["pill"].lower() for chapter, seen in shown.items()}
+        assert recorded == {"cache": state == "closed", "queue": False}, shown
+
+
+@pytest.mark.parametrize("arguments, error", [
+    (["build", "notes", "--destination", "deck.html", "--state", "ajar"], "invalid choice: 'ajar'"),
+    (["answers", "answers.json", "--state", "open"], "--state goes with --record"),
+])
+def test_the_state_is_one_of_the_states_and_answers_takes_it_only_for_a_record(arguments, error, capsys):
+    with pytest.raises(SystemExit):
+        deck.main(arguments)
+    assert error in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("text, problems", [
     (PUGH, []),
-    (EXAMPLE.read_text(encoding="utf-8"), []),
+    *((note.read_text(encoding="utf-8"), []) for note in EXAMPLES),
     ("No fence here.\n", ["no `pugh` fence: write the options as obs's ```pugh fence"]),
     (PUGH.replace("criteria:\n  - {key: cost, label: Cost, weight: 1, better: higher, kind: judged}\n", ""),
      ["the `pugh` fence has no `criteria:`; write its criteria, as the decision skill's fence says"]),
     (PUGH.split("  - {key: b")[0] + "```\n", ["the `pugh` fence's `candidates` lists 1; write at least 2"]),
     ("```pugh\ncriteria: [{key: c, weight: 1}]\ncandidates: [{key: a, marks: {c: 1}}, {key: b}]\n```\n", []),
     ("```pugh\ncriteria:\n- {key: c}\ncandidates: []\n```\n", ["the `pugh` fence's `candidates` lists 0; write at least 2"]),
-], ids=["fence", "worked-example", "no-fence", "no-criteria", "one-option", "flow-lists", "empty-flow"])
+], ids=["fence", "worked-example", "worked-example-state", "no-fence", "no-criteria", "one-option", "flow-lists", "empty-flow"])
 def test_pugh_problems_asks_criteria_and_two_options_of_the_fence(text, problems):
     """The pugh block template's check (templates/pugh.md): obs checks everything else at the build."""
     assert deck.pugh_problems(text) == problems

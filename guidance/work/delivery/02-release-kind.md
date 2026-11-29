@@ -27,9 +27,9 @@ kind, which the worker keeps or replaces by what changed.
     (`integrate`) and a release pull request (`release`) in a `Release-kind: <patch|minor|major>`
     line of their descriptions; the merge itself in its message's one `Release-kind:` trailer.
   - CI's required `check` refuses a pull request into the integration branch whose description
-    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, the action
-    `release-kind` every project's check calls, docs/running.md "Workflows"), so GitHub's merge
-    button cannot land it either.
+    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, through SE's
+    own action `release-kind`), so GitHub's merge button cannot land it either; a project's own CI
+    runs no SE check, so there `integrate` is the one that writes and states the kind.
   - SE's hook judges every merge call against the template `merge-message`, a call without a
     message as the description GitHub takes (`<se>/scripts/se_templates.py`, Merges).
   - A landing whose kind is major is refused unless its tree holds the upgrade guide's section for

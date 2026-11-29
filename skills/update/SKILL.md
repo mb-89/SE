@@ -14,8 +14,7 @@ is mechanical: the command decides from versions alone, and you follow what it p
    session's PATH as `~/.se/bin/se`). It
    - brings the checkout to the newest tip of its branch, and stops where that needs a merge over
      local changes or one that conflicts, discarding nothing;
-   - moves SE to its newest release, across a major too, and the project's `[components.se]` pin
-     with it;
+   - moves SE to its newest release, across a major too (a project holds no SE pin);
    - moves each of the project's own pins whose newest release lies beyond it to that release, in
      `se.toml` or the `go.mod` it names, and every lock to the newest release its pin admits;
    - prints what moved, then the sections of the upgrade guides between the versions left and

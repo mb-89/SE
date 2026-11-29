@@ -37,7 +37,16 @@
 // which reaches the browser console in obs's warning, while obs's error entries tell the reader in their own
 // words, with the answers to copy. The codes go to the console, as one `se-answers:` warning.
 //
-// The deck's title, decisions and host come from `globalThis.seDeck`, which deck.py writes in front of this
+// The deck's state, `globalThis.seDeck.state` (deck.py's `--state`, STATES there), shows on every page as one
+// entry of obs-html's notice center, `se-deck-state`, whose icon sits in the top band beside Send: `open`, an
+// information entry naming where Send's answers go; `closed`, a warning entry saying that the deck is decided,
+// its pages show the recorded answers and answers given there reach no one. A closed deck registers its own
+// sink, `closed`, in place of the host's adapter, which sends nothing and rejects with code `closed`, so obs-html
+// offers the answers to copy and never says they were sent. A deck whose data names no state is open (decks
+// built before the state was written); one that names a state the bundle does not know is open and says so on
+// the console.
+//
+// The deck's title, decisions, host and state come from `globalThis.seDeck`, which deck.py writes in front of this
 // file (scripts/deck.py's `_bundle` owns its fields), never from obs-html's embedded page data.
 //
 // The drafts are obs-html's: it keeps each chapter's verdict, pick and comment in sessionStorage and
@@ -213,7 +222,33 @@
             "scripts/deck.py build --host.");
     }
     const adapter = ADAPTERS[host];
-    if (adapter) {
+
+    // The deck's state (the header's): open unless the deck's data says closed.
+    const STATES = ["open", "closed"];
+    const named = readable && typeof deck.state === "string" ? deck.state : "open";
+    if (!STATES.includes(named)) {
+        root.console?.warn(`se-answers: this deck names the state "${named}", which is none of ` +
+            `${STATES.join(", ")}; it shows as open. Build it with scripts/deck.py build --state.`);
+    }
+    const closed = named === "closed";
+    const STATE = "se-deck-state";
+    const listener = adapter?.name ?? "the agent that asked";
+    const entry = closed
+        ? {id: STATE, severity: "warning", title: "Closed: answers here reach no one",
+            details: ["This deck is decided, and its pages show the answers recorded. Nobody listens for " +
+                "answers given here any more: give new ones in the chat."]}
+        : {id: STATE, severity: "information", title: `Open: your answers reach ${listener}`,
+            details: [`Someone listens for this deck's answers: Send hands them to ${listener}.`]};
+    const showState = () => notices()?.post(entry);
+    if (notices()) showState();
+    else document.addEventListener("DOMContentLoaded", showState, {once: true});
+
+    if (closed) {
+        artifact.trustedExtension("obsHtml.answers").register({id: "closed", send: async () => {
+            throw Object.assign(new Error("this deck is closed: nobody listens for its answers any more; " +
+                "give them in the chat"), {code: "closed"});
+        }});
+    } else if (adapter) {
         artifact.trustedExtension("obsHtml.answers").register({
             id: adapter.id, ...(adapter.name ? {name: adapter.name} : {}), send: adapter.send});
     }

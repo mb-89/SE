@@ -13,7 +13,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // ReadTimeout bounds each network read of the refresh at start: the tags and the tag's fetch.

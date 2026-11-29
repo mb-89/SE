@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // The update check (docs/start.md "Start and refresh"), `se start-check`: every remote SE and the

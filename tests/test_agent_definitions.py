@@ -1433,7 +1433,7 @@ HANDOVER_ISSUE = re.compile(r"handover`?\s+(issue|label)|labell?ed\s+`?handover|
 
 
 def test_no_built_agent_or_skill_names_a_handover_issue():
-    """The handover is the local file .se/handover.md (src/skills/catch-up/SKILL.md "Close"); no
+    """The handover is the local file .se/handover.md (guidance/se/catch-up/02-procedure.md "Close"); no
     agent or skill the build writes files or reads one on GitHub."""
     built = sorted([*(ROOT / "agents").glob("*.md"), *(ROOT / "skills").rglob("*.md")])
     assert built

@@ -81,11 +81,12 @@ class SetupError(Exception):
     pass
 
 
-def references(body: str, repository: str) -> list[tuple[str, int]]:
-    """The (keyword, number) pairs `body` names in this `repository`, in order, without repeats."""
-    repo = re.escape(repository)
+def references(body: str, repository: str, host: str = "github.com") -> list[tuple[str, int]]:
+    """The (keyword, number) pairs `body` names in this `repository` on `host`, in order, without
+    repeats."""
+    repo, where = re.escape(repository), re.escape(host)
     pattern = re.compile(
-        rf"\b({'|'.join(KEYWORDS)})\s+(?:#(\d+)|https://github\.com/{repo}/(?:issues|pull)/(\d+))\b",
+        rf"\b({'|'.join(KEYWORDS)})\s+(?:#(\d+)|https://{where}/{repo}/(?:issues|pull)/(\d+))\b",
         re.IGNORECASE,
     )
     found: list[tuple[str, int]] = []
@@ -102,13 +103,13 @@ def work_issue(body: str, repository: str) -> int | None:
     return found[0][1] if found else None
 
 
-def authorized_fix(body: str, repository: str | None = None) -> bool:
+def authorized_fix(body: str, repository: str | None = None, host: str = "github.com") -> bool:
     """Whether the description's first line and its marked field report both authorize no issue."""
     first = body.split("\n", 1)[0].strip()
     start, end = body.find(FIELD_REPORT_BEGIN), body.find(FIELD_REPORT_END)
     if not AUTHORIZED_FIX_LINE.fullmatch(first) or start < 0 or end <= start:
         return False
-    if repository is not None and references(body, repository):
+    if repository is not None and references(body, repository, host):
         return False
     report = body[start + len(FIELD_REPORT_BEGIN):end]
     return AUTHORIZED_FIX_HEADER.search(report) is not None
@@ -175,12 +176,13 @@ def is_open_retro(item: dict | None) -> bool:
 def names_work_issue(api: Api, body: str, out: list[str], lands: bool) -> bool:
     """Whether `body` names an open work issue; with `lands`, a `Lands` reference to a pull request
     counts when that pull request's description names one. Writes one line per reference."""
-    if authorized_fix(body, api.repository):
+    host = getattr(api, "host", "github.com")
+    if authorized_fix(body, api.repository, host):
         out.append("  Work issue: none, authorized fix")
         return True
     passed = False
     marker = RETRO_REPORT.search(body)
-    for keyword, number in references(body, api.repository):
+    for keyword, number in references(body, api.repository, host):
         item = api.issue(number)
         if keyword == "lands" and item is not None and "pull_request" in item:
             if not lands:

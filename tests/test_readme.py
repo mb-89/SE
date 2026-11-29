@@ -122,13 +122,16 @@ def test_ci_runs_the_readmes_command_on_a_fresh_runner_and_check_needs_it() -> N
     set up beforehand; check fails unless it passed."""
     workflow = (ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
     jobs = workflow.split("\njobs:\n", 1)[1]
-    showcase = jobs[jobs.index("\n  showcase:\n"):jobs.index("\n  trust:\n")]
-    assert "    needs: trust\n    if: needs.trust.outputs.suite == 'run'\n" in showcase
+    showcase = jobs[jobs.index("\n  showcase:\n"):jobs.index("\n  reuse:\n")]
+    assert "    needs: reuse\n    if: needs.reuse.outputs.suite == 'run'\n" in showcase
     assert "URL: ${{ github.server_url }}/${{ github.repository }}" in showcase
     assert "BRANCH: ${{ github.head_ref || github.ref_name }}" in showcase
     assert 'command=$(python3 scripts/readme.py showcase --url "$URL" --branch "$BRANCH")' in showcase
     assert 'folder=$(mktemp -d)\n          cd "$folder" && bash -c "$command"' in showcase
     assert "setup-uv" not in showcase and "setup-go" not in showcase, "a fresh runner: RUNME installs"
     check = jobs[:jobs.index("\n  kern-platforms:\n")]
-    assert "    needs: [trust, kern-platforms, showcase]\n" in check
-    assert '"$SHOWCASE" != success' in check
+    assert "    needs: [reuse, kern-platforms, showcase]\n" in check
+    assert "SHOWCASE: ${{ needs.showcase.result }}" in check
+    assert "        run: python3 scripts/ci_steps.py showcase\n" in check
+    import ci_steps  # the step's one line runs it (tests/test_ci_reuse.py holds each answer)
+    assert ci_steps.showcase({"SHOWCASE": "failure", "SUITE": "run"}) == 1

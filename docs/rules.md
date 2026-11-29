@@ -93,7 +93,7 @@ The 161 rules in force, one per guidance note: each rule of the rule book (guida
 | `pub-004` | No tracker references in commit messages: Commit messages carry no tracker reference (`#<n>`, `<repo>#<n>`, `<owner>/<repo>#<n>`, `GH-<n>`, an issue or pull request URL). |
 | `pub-005` | Private terms stay local: The terms a source keeps private live in its untracked `.public-check.local`, never in a tracked file. |
 | `pub-006` | Never bypass the hooks: A finding is fixed by removing the content or by a reasoned allow entry, never by `--no-verify`. |
-| `pub-007` | One se version per check: A repository that pins se is checked only by se at that pin. |
+| `pub-007` | One se version per check: Every verdict names the se commit that ran it, and a project holds no se pin: the se that runs is the one that checks it. |
 | `pub-008` | Roles, not personal names: Decision documents and all tracked or public output (commits, issues, pull requests, comments and decks) name people only by role, never by name, and personal names live only as private scan terms in the ignored, local-only `.public-check.local`, never in a tracked or public term list or other VCS content. |
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
 | `python-script-shape` | The one shape of a Python script or module in a repository: scaffolded from its code template, run through uv, with full help and logging from the shared script library, se_script. Read it before you write, scaffold or reshape a Python script. |

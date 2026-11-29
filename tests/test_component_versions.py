@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_processes as fakes
 import git_door
 import se_modules
@@ -116,9 +117,11 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     if kinds:
         report = report.replace("**Release kind:**", f"**Component kinds:** {kinds}\n**Release kind:**", 1)
     integration_fakes(monkeypatch, head)
+    # The fixture's files carry no template marker; the claimed files' check has its own tests.
+    monkeypatch.setattr(work_tickets, "claimed_files_problem", lambda root: None)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": report,
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
     return work_tickets.integrate(checkout, number, None, None)
@@ -392,7 +395,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": report,
+        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     commit = work_tickets.integrate(main_checkout, 7, None, None)
@@ -408,15 +411,15 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
 
 GUARD_RELEASE = ('version = "0.2.9"\ndownload = "releases/download/se-v{version}"\n'
                  'binary = "se"\npackage = "./cmd/se"\n')
-GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern v{kern}\n\nreplace kern => ./kern\n"
+GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern/v4 v{kern}\n\nreplace kern/v4 => ./kern\n"
 
 
 @pytest.mark.skipif(shutil.which("go") is None, reason="Go is not installed")
-@pytest.mark.spawns("go: builds and runs kern's release guard (kern/tools/release), a Go program, with "
-                    "`go run`; the one test of the guard on SE's components/go.mod")
+@pytest.mark.spawns("contract: release guard, kern's release tool (kern/v4/tools/release, run with `go run`) "
+                    "refuses a moved require kern of SE's components/go.mod without a stated kind")
 def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_stated_kind(
         tmp_path, shared_fake_git):
-    """kern's release guard (kern/tools/release, run as se.toml [tests.beside.release-guard] runs
+    """kern's release guard (kern/v4/tools/release, run as se.toml [tests.beside.release-guard] runs
     it) counts components/go.mod as an input of se: where se-v<version> is cut, moving its
     require kern alone is refused until the field report states se's kind."""
     with git_door.use(shared_fake_git):  # the fake kern's release guard, a child process, reads too
@@ -424,17 +427,17 @@ def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_s
     # The released tool imports no reader of the fake's state file; one file more in its package,
     # given to the build as an overlay, imports kern's gitfake, which registers it.
     reader = tmp_path / "fake_reader.go"
-    reader.write_text('package main\n\nimport _ "kern/git/gitfake"\n', encoding="utf-8", newline="\n")
+    reader.write_text('package main\n\nimport _ "kern/v4/git/gitfake"\n', encoding="utf-8", newline="\n")
     overlay = tmp_path / "overlay.json"
     tool = se_modules.kern_dir(PROJECT) / "tools" / "release" / "zz_fake_reader.go"
     overlay.write_text(json.dumps({"Replace": {str(tool): str(reader)}}), encoding="utf-8", newline="\n")
 
     def guard(kinds: str | None) -> subprocess.CompletedProcess:
-        environment = {k: v for k, v in os.environ.items() if k != versions.ENVIRONMENT}
+        environment = child_environment.environment(unset=[versions.ENVIRONMENT])
         environment["GOFLAGS"] = "-buildvcs=false"  # the fake's checkout is no repository Go can stamp
         if kinds is not None:
             environment[versions.ENVIRONMENT] = kinds
-        return subprocess.run(["go", "run", "-overlay", str(overlay), "kern/tools/release", "guard",
+        return subprocess.run(["go", "run", "-overlay", str(overlay), "kern/v4/tools/release", "guard",
                                "--dir", str(repo / "components")],
                               cwd=PROJECT / "components", capture_output=True, text=True, env=environment)
 
@@ -452,7 +455,7 @@ def guard_repository(tmp_path: Path) -> Path:
     components/go.mod's require kern to 0.15.0."""
     repo = tmp_path / "repo"
     git_door.run("init", "-q", "-b", "main", str(repo))
-    files = {"components/release.toml": GUARD_RELEASE, "components/go.mod": GUARD_MOD.format(kern="0.14.1"),
+    files = {"components/release.toml": GUARD_RELEASE, "components/go.mod": GUARD_MOD.format(kern="4.0.0"),
              "components/cmd/se/main.go": "package main\n\nfunc main() {}\n",
              "components/kern/go.mod": "module kern\n\ngo 1.25.0\n"}
     for name, text in files.items():
@@ -462,7 +465,7 @@ def guard_repository(tmp_path: Path) -> Path:
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "se 0.2.9", root=repo, env=identity).returncode == 0
     git_ok("-C", str(repo), "tag", "se-v0.2.9")
-    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="0.15.0"), encoding="utf-8", newline="\n")
+    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="4.0.1"), encoding="utf-8", newline="\n")
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "kern 0.15.0", root=repo, env=identity).returncode == 0
     return repo
@@ -507,7 +510,8 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
         "generated.yaml": ("generators:\n  - generator: tests/template_cases.py\n    source: templates/\n"
                            f"    outputs:\n      - {CASES}/*.json\n    held_by: generated.yaml\n"
                            f"    regenerate: {json.dumps(command)}\n"),
-        ".gitattributes": f"/{CASES}/*.json linguist-generated merge=se-generated\n",
+        # Marked as SE's generated-files check, which integrate runs on a project's landing, wants it.
+        ".gitattributes": f"/{CASES}/*.json linguist-generated generated-by=tests/template_cases.py merge=se-generated\n",
         **{f"templates/{name}.md": text for name, text in base.items()}, **fresh_cases(base)}
     for name, text in files.items():
         (main_checkout / name).parent.mkdir(parents=True, exist_ok=True)

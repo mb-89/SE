@@ -122,7 +122,7 @@ in SE's `se.lock`, apart from any project's tree.
   start hook does it, and `se start-status --se <se> --greeting` by hand the same.
   - **SE's tree** is placed at its lock first, from what is placed, as
     [docs/components.md](components.md#required-and-optional-at-start) places a project's.
-  - **kern** is installed at its pin and running: `bootstrap.sh` fetches or builds the binary,
+  - **kern** is installed at its pin and running: the start (`bootstrap.sh`, then `se_bootstrap.py`) fetches or builds the binary,
     starts the core and hands it the session's start, for the project where it lies inside a git
     checkout, else for SE's root ([Kern](start.md#kern)).
     - A first fetch or build runs in the background, and the start waits for it up to
@@ -174,8 +174,7 @@ each named in its line.
 
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
-   where the project pins se (`[components.se]`), that pin moves with it. A development checkout
-   stays.
+   a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
    - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
      it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
      `bootstrap.sh --release-binary` where missing.
