@@ -628,6 +628,13 @@ def app_binary(root: Path) -> AppBinary:
                      PurePosixPath(release).parent.as_posix(), package)
 
 
+def binary_version(path: Path, name: str) -> str | None:
+    """The version a placed binary's file name carries, `<name>-<version>[.exe]`, as bootstrap.sh
+    places it; None for any other name, such as a binary built in place."""
+    match = re.fullmatch(rf"{re.escape(name)}-(\d+\.\d+\.\d+)(\.exe)?", path.name)
+    return match.group(1) if match else None
+
+
 def app_root(se_root: Path, project: Path | None) -> Path:
     """The checkout whose release pins the session runs: the project where it is SE's own
     checkout (its plugin manifest names the same plugin as se_root's and it sets a `[binary]`), so
