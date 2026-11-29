@@ -570,12 +570,14 @@ def test_undated_ready_issues_and_other_places_have_no_mark():
 BROWSER = """
 const {chromium} = require("playwright");
 (async () => {
-    const [file, answer, turn] = process.argv.slice(1);
+    const [file, scenarios] = process.argv.slice(1);
     const browser = await chromium.launch();
+    const seen = {};
     try {
+      for (const [name, {answer, turn}] of Object.entries(JSON.parse(scenarios))) {
         const page = await browser.newPage({viewport: {width: 390, height: 844}});
         const asked = [];
-        const answers = answer === "none" ? {} : JSON.parse(answer);
+        const answers = answer || {};
         await page.route("https://api.github.com/**", route => {
             const url = route.request().url();
             asked.push(url);
@@ -587,11 +589,11 @@ const {chromium} = require("playwright");
         await page.goto("file://" + file);
         const rowsOf = 'th[data-column-key="repository"]';
         await page.waitForFunction(sel => !!document.querySelector(sel)?.closest("table").querySelector("tbody tr"), rowsOf);
-        if (answer !== "none") {
+        if (answer) {
             await page.waitForFunction(() => document.body.innerText.includes("Showing current data"),
                                        null, {timeout: 20000});
         }
-        if (turn === "next") {
+        if (turn) {
             await page.click('button[aria-label="Next table page"]');
         }
         await page.waitForTimeout(500);
@@ -601,7 +603,10 @@ const {chromium} = require("playwright");
             text: document.body.innerText,
             width: document.documentElement.scrollWidth,
         }), rowsOf);
-        console.log(JSON.stringify({...read, asked}));
+        seen[name] = {...read, asked};
+        await page.close();
+      }
+      console.log(JSON.stringify(seen));
     } finally {
         await browser.close();
     }
@@ -621,8 +626,8 @@ def large_snapshot() -> dict:
                     pulls=(pull(60, 43),))
 
 
-@pytest.mark.spawns("tool: obs-document, in obs's own Python environment, builds the page through obs-html; "
-                    "the build without a warning is obs's, and it runs only as a process")
+@pytest.mark.spawns("contract: obs, obs-document and its adapter obs-html build the Timeline's notes, quotes "
+                    "of obs syntax among them, without a warning")
 def test_the_page_builds_through_obs_html_without_a_warning(tmp_path, obs, capsys):
     """The build itself, through obs and its adapter component obs-html, with no browser: CI's
     runner skips the tests that open one (`page`)."""
@@ -659,20 +664,39 @@ def page(tmp_path_factory, obs):
     return destination
 
 
-def opened(page: Path, answer: dict[str, list] | None = None, turn: bool = False) -> dict:
-    """What a 390 px browser shows of ``page``: its table rows, its text and its width, with GitHub
-    answering each repository's list from ``answer`` (an empty list where it has none), on the next
-    table page where ``turn``."""
-    need_browser()
-    result = subprocess.run(["node", "-e", BROWSER, str(page), json.dumps(answer) if answer is not None else "none",
-                             "next" if turn else "stay"],
-                            capture_output=True, text=True, timeout=120)
+# What each page test opens: GitHub's answer by repository (None: the page reads no answer) and
+# whether it turns to the next table page.
+OPENED = {
+    "first": (None, False),
+    "next page": (None, True),
+    "github answers": ({"o/a": [{"number": 3, "title": "issue 3", "state": "open", "state_reason": None,
+                                  "labels": [{"name": "in-progress"}, {"name": "ready"}],
+                                  "created_at": "2026-10-03T09:00:00Z", "closed_at": None, "body": "Moved."}]},
+                       False),
+    "delivery read": ({"o/a": [{"number": 60, "title": "delivered", "state": "open", "state_reason": None,
+                                 "labels": [], "created_at": "2026-11-10T09:00:00Z", "closed_at": None,
+                                 "body": "Refs #43\n" + REPORT,
+                                 "pull_request": {"url": "https://api.github.com/repos/o/a/pulls/60"}}]}, False),
+    "delivery changed": ({"o/a": [{"number": 43, "title": "issue 43", "state": "open", "state_reason": None,
+                                    "labels": [{"name": "in-progress"}], "created_at": "2026-11-03T09:00:00Z",
+                                    "closed_at": None, "body": "Commented."}]}, False),
+}
+
+
+@pytest.fixture(scope="module")
+def seen(page: Path) -> dict[str, dict]:
+    """What a 390 px browser shows of ``page`` in each of OPENED: its table rows, its text, its width
+    and the URLs it asked GitHub, which answers each repository's list from the case's answer (an
+    empty list where it has none). One browser for the module, each case a page of its own."""
+    cases = {name: {"answer": answer, "turn": turn} for name, (answer, turn) in OPENED.items()}
+    result = subprocess.run(["node", "-e", BROWSER, str(page), json.dumps(cases)],
+                            capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
 
-@pytest.mark.spawns("tool: obs's finder (through uv) and obs-html --check-rendered, which renders the page in a "
-                    "browser and counts its console errors; both run only as processes")
+@pytest.mark.spawns("contract: obs-html, --check-rendered renders the built Timeline in a browser of its own and "
+                    "counts no console error against the live declaration's saved rows")
 def test_obs_proves_the_live_declaration_against_every_saved_row(page, obs):
     build_docs = timeline.sibling("build_docs")
     adapter, refusal = build_docs.installed_adapter(obs)
@@ -683,75 +707,52 @@ def test_obs_proves_the_live_declaration_against_every_saved_row(page, obs):
     assert "0 console errors" in result.stdout
 
 
-@pytest.mark.spawns("tool: node's Playwright opens the built Timeline at phone width; a browser runs only "
-                    "as a process")
-def test_the_page_opens_on_the_newest_row_of_each_place_and_pages_the_rest(page):
-    seen = opened(page)
-    rows = seen["rows"]
+def test_the_page_opens_on_the_newest_row_of_each_place_and_pages_the_rest(seen):
+    rows = seen["first"]["rows"]
     captions = [cells[0] for cells in rows if cells[0].startswith("Place:")]
     assert captions == ["Place: Today (1)", "Place: Waiting for integrator (1)", "Place: Next (25)"]
     first = rows[rows.index(["Place: Next (25)"]) + 1]
     assert first[:5] == ["a", "Next", "2026-10-25", "25", "issue 25"]
-    assert "Page 1 of 2" in seen["text"]
-    assert seen["width"] == 390
+    assert "Page 1 of 2" in seen["first"]["text"]
+    assert seen["first"]["width"] == 390
 
 
-@pytest.mark.spawns("tool: node's Playwright opens the built Timeline at phone width; a browser runs only "
-                    "as a process")
-def test_a_backlog_row_shows_as_waiting_for_your_input_in_the_page(page):
-    seen = opened(page, turn=True)
-    assert "Page 2 of 2" in seen["text"]
-    rows = seen["rows"]
+def test_a_backlog_row_shows_as_waiting_for_your_input_in_the_page(seen):
+    assert "Page 2 of 2" in seen["next page"]["text"]
+    rows = seen["next page"]["rows"]
     backlog = rows[rows.index(["Place: Backlog (2)"]) + 1:rows.index(["Place: Backlog (2)"]) + 3]
     assert [cells[:4] for cells in backlog] == [["b", "Backlog", "2026-11-05", "50"], ["a", "Backlog", "2026-11-02", "40"]]
     assert all(cells[5].startswith("waiting for") for cells in backlog)
 
 
-@pytest.mark.spawns("tool: node's Playwright opens the built Timeline at phone width; a browser runs only "
-                    "as a process")
-def test_the_page_shows_what_github_answers_when_it_opens(page):
-    moved = {"number": 3, "title": "issue 3", "state": "open", "state_reason": None,
-             "labels": [{"name": "in-progress"}, {"name": "ready"}], "created_at": "2026-10-03T09:00:00Z",
-             "closed_at": None, "body": "Moved."}
-    seen = opened(page, {"o/a": [moved]})
-    assert [url.split("?")[0] for url in seen["asked"]] == [
+def test_the_page_shows_what_github_answers_when_it_opens(seen):
+    answered = seen["github answers"]
+    assert [url.split("?")[0] for url in answered["asked"]] == [
         "https://api.github.com/repos/o/a/issues", "https://api.github.com/repos/o/b/issues"]
-    assert all("since=2026-11-11T14%3A00%3A00Z" in url for url in seen["asked"])  # an hour before the read
-    rows = seen["rows"]
+    assert all("since=2026-11-11T14%3A00%3A00Z" in url for url in answered["asked"])  # an hour before the read
+    rows = answered["rows"]
     today = rows[rows.index(["Place: Today (2)"]) + 1:rows.index(["Place: Today (2)"]) + 3]
     assert [cells[:4] for cells in today] == [["a", "Today", "2026-11-01", "41"],
                                               ["a", "Today", "2026-10-03T09:00:00Z", "3"]]
     assert "Place: Next (24)" in [cells[0] for cells in rows]
-    assert "Showing current data" in seen["text"]
-    assert "from the snapshot read on 11 Nov 2026" in seen["text"]
+    assert "Showing current data" in answered["text"]
+    assert "from the snapshot read on 11 Nov 2026" in answered["text"]
 
 
-@pytest.mark.spawns("tool: node's Playwright opens the built Timeline at phone width; a browser runs only "
-                    "as a process")
-def test_a_delivered_issue_shows_under_waiting_for_integrator_through_the_live_read(page):
+def test_a_delivered_issue_shows_under_waiting_for_integrator_through_the_live_read(seen):
     """obs proves the saved delivered row (`test_obs_proves_the_live_declaration_against_every_saved_row`);
     a read that does not return its issue, the open pull request among the answers, keeps it there."""
-    delivering = {"number": 60, "title": "delivered", "state": "open", "state_reason": None, "labels": [],
-                  "created_at": "2026-11-10T09:00:00Z", "closed_at": None, "body": "Refs #43\n" + REPORT,
-                  "pull_request": {"url": "https://api.github.com/repos/o/a/pulls/60"}}
-    seen = opened(page, {"o/a": [delivering]})
-    rows = seen["rows"]
+    rows = seen["delivery read"]["rows"]
     at = rows.index(["Place: Waiting for integrator (1)"])
     assert rows[at + 1][:6] == ["a", "Waiting for integrator", "2026-11-03", "43", "issue 43",
                                 "delivered, waiting for the integrator"]
     assert rows[at + 1][6] == "pull request #60"
-    assert "Showing current data" in seen["text"]
+    assert "Showing current data" in seen["delivery read"]["text"]
 
 
-@pytest.mark.spawns("tool: node's Playwright opens the built Timeline at phone width; a browser runs only "
-                    "as a process")
-def test_a_delivered_issue_the_read_returns_changed_takes_the_place_its_labels_give(page):
+def test_a_delivered_issue_the_read_returns_changed_takes_the_place_its_labels_give(seen):
     """The delivery is the build's alone (timeline.py, Live): GitHub's issue list cannot say it."""
-    changed = {"number": 43, "title": "issue 43", "state": "open", "state_reason": None,
-               "labels": [{"name": "in-progress"}], "created_at": "2026-11-03T09:00:00Z", "closed_at": None,
-               "body": "Commented."}
-    rows = opened(page, {"o/a": [changed]})["rows"]
-    captions = [cells[0] for cells in rows if cells[0].startswith("Place:")]
+    captions = [cells[0] for cells in seen["delivery changed"]["rows"] if cells[0].startswith("Place:")]
     assert captions[:2] == ["Place: Today (2)", "Place: Next (25)"]
 
 

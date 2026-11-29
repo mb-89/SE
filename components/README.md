@@ -89,6 +89,17 @@ the session's start. Where Go lacks an implementation of its own, the package as
 the process door: the finder (`se_modules.py`), the work check (`work_tickets.py work-check`) and
 the upgrade guide (`upgrade_guide.py show --json`).
 
+## The session hook in Go
+
+`hook/` is the decision of every session hook but SessionStart, the binary's verb `se session-hook
+<event> --scripts DIR` (`cmd/se/hook.go`): `scripts/se_hook.sh`, the launcher, finds the binary and
+execs it, and `hook.Serve` decides in-process, as its docstring says, then posts the event to the
+core with kern's own `hook` verb in the same process. What it runs and starts (the gate,
+`stop-check`, a late checkout's `bootstrap.sh --hook`, the claim's `beat`) goes through its `World`,
+which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which SE's
+Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` reads the host table,
+`scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
+
 ## The template engine in Go
 
 `template/` is SE's template engine ported to Go (SE#1683): the same template notes and template

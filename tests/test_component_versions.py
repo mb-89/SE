@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_processes as fakes
 import git_door
 import se_modules
@@ -414,11 +415,11 @@ GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern/v4 v{kern}\n\nrep
 
 
 @pytest.mark.skipif(shutil.which("go") is None, reason="Go is not installed")
-@pytest.mark.spawns("go: builds and runs kern's release guard (kern/tools/release), a Go program, with "
-                    "`go run`; the one test of the guard on SE's components/go.mod")
+@pytest.mark.spawns("contract: release guard, kern's release tool (kern/v4/tools/release, run with `go run`) "
+                    "refuses a moved require kern of SE's components/go.mod without a stated kind")
 def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_stated_kind(
         tmp_path, shared_fake_git):
-    """kern's release guard (kern/tools/release, run as se.toml [tests.beside.release-guard] runs
+    """kern's release guard (kern/v4/tools/release, run as se.toml [tests.beside.release-guard] runs
     it) counts components/go.mod as an input of se: where se-v<version> is cut, moving its
     require kern alone is refused until the field report states se's kind."""
     with git_door.use(shared_fake_git):  # the fake kern's release guard, a child process, reads too
@@ -432,7 +433,7 @@ def test_the_guard_refuses_a_branch_that_moves_only_the_kern_require_without_a_s
     overlay.write_text(json.dumps({"Replace": {str(tool): str(reader)}}), encoding="utf-8", newline="\n")
 
     def guard(kinds: str | None) -> subprocess.CompletedProcess:
-        environment = {k: v for k, v in os.environ.items() if k != versions.ENVIRONMENT}
+        environment = child_environment.environment(unset=[versions.ENVIRONMENT])
         environment["GOFLAGS"] = "-buildvcs=false"  # the fake's checkout is no repository Go can stamp
         if kinds is not None:
             environment[versions.ENVIRONMENT] = kinds

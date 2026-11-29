@@ -56,26 +56,8 @@ jobs:
           AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
           DEFAULT: ${{ github.event.repository.default_branch }}
-        run: |
-          # A pull request: its commits, those its head holds and its base branch does not, and the
-          # tree of the checked-out merge of its head into its base, the tree its landing lands,
-          # judged by that tree's allow list. A push: the pushed tree and the commits
-          # public_check.py's push_range takes. To the integration branch, those after its old tip,
-          # or where that tip is unknown those no other branch holds, gated whole. To a work branch,
-          # where the integration branch is the default branch and origin's ref for it exists,
-          # those after its old tip, or all its commits where that tip is unknown, without those
-          # the integration branch holds; otherwise as to the integration branch. Its git goes
-          # through se's git door (scripts/git_door.py).
-          refused="::error::public-check (scripts/public_check.py, AGENTS.md 'Public safety') refused the commits it names: amend each named commit as its line says (for a Co-authored-by line, without the line, and turn off the editor's co-author setting, docs/install.md 'Install'), then push again"
-          if [ -n "$BASE_REF" ]; then
-            range="refs/remotes/origin/$BASE_REF..$AFTER"
-            echo "public-check: gating $range, the commits of the pull request into $BRANCH"
-            if ! python3 scripts/public_check.py --rev HEAD --range "$range"; then
-              echo "$refused"; exit 1
-            fi
-          elif ! python3 scripts/public_check.py --rev "$AFTER" --push "$BEFORE" --branch "$BRANCH" --default-branch "$DEFAULT"; then
-            echo "$refused"; exit 1
-          fi
+        # scripts/ci_steps.py owns what the gate checks and prints.
+        run: python3 scripts/ci_steps.py gate
       # The work model's issue rule (src/skills/work-model/references/delivery.md "Integration branch"): the
       # description names an open work issue, a landing's through the work pull request it lands.
       - name: The pull request names an open work issue
@@ -103,45 +85,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          # A work pull request carries its field report; it is checked against its work issue,
-          # the issue its first line `Fixes|Refs <issue url>` names, or is explicitly declared an
-          # authorized fix without one. A pull request without the
-          # report's marker (a switch pull request) has none to check. A landing pull request
-          # carries `<!-- se:field-report-in <n> -->` instead: the report is the description of the
-          # work pull request <n>, read from there (docs/settings.md "Landing on main").
-          body="$RUNNER_TEMP/pr-body.md"
-          printf '%s\n' "$PR_BODY" > "$body"
-          work=$(sed -nE 's#^<!-- se:field-report-in ([0-9]+) -->[[:space:]]*$#\1#p' "$body" | head -n 1)
-          if [ -n "$work" ]; then
-            echo "field-report: the landing's report is the description of pull request $work"
-            gh api "repos/$REPOSITORY/pulls/$work" --jq .body > "$body"
-          fi
-          if ! grep -q '<!-- se:field-report -->' "$body"; then
-            echo "field-report: no field report in the description, nothing to check"
-            exit 0
-          fi
-          # pr_issues.py owns how a description names its issue, for this step and the one above.
-          if ! issue=$(python3 scripts/pr_issues.py --work-issue "$body" --repository "$REPOSITORY"); then
-            echo "::error::field-report: the description's first line must name a work issue (Fixes|Refs <issue url> or Refs #<n>) or say 'Work issue: none, authorized fix' for an authorized fix"
-            exit 1
-          fi
-          issue_args=()
-          if [ "$issue" = none ]; then
-            echo "field-report: authorized fix without a work issue"
-          else
-            gh api "repos/$REPOSITORY/issues/$issue" --jq .body > "$RUNNER_TEMP/issue-body.md"
-            issue_args=(--issue-body "$RUNNER_TEMP/issue-body.md")
-          fi
-          # A work pull request's Component kinds reach the suite's release guard, which passes a
-          # changed component of a stated kind, as the landing assigns its version (docs/settings.md
-          # "Component versions"); a landing's release commit carries the versions, so it sets none.
-          kinds=()
-          if [ -z "$work" ]; then kinds=(--component-kinds-to "$GITHUB_ENV"); fi
-          uv run python scripts/work_tickets.py field-report --check "$body" "${issue_args[@]}" "${kinds[@]}"
-          # SE's own surface, its release proof (docs/modules.md "SE's own surface"): a command or
-          # option removed without its deprecation on the base, or without the report's Breaking line.
-          uv run python scripts/api_surface.py check --base "origin/$BASE_REF" --report "$body"
+        # scripts/ci_steps.py owns the check: its work issue, a landing's report, the Component kinds
+        # the suite's release guard reads and SE's own surface.
+        run: python3 scripts/ci_steps.py field-report
       # The changed files a template claims (docs/templating.md "Templates"): the command passes, reading no git,
       # where no template claims a path.
       - name: The changed files a template claims follow their templates
@@ -211,35 +157,17 @@ jobs:
           SOURCE: ${{ needs.reuse.outputs.source }}
           RESULT: ${{ needs.reuse.outputs.result }}
           WHY: ${{ needs.reuse.outputs.why }}
-        run: |
-          if [ "$RESULT" = success ]; then
-            echo "::notice title=se reused check::the suite, the Go checks, kern-platforms and showcase did not run again: $WHY ($SOURCE)"
-          else
-            echo "::error title=se reused check::$WHY ($SOURCE): push the fix, or re-run all jobs of this run, which runs everything"
-            exit 1
-          fi
+        run: python3 scripts/ci_steps.py reused
       - name: SE's start, hook and setup scripts passed on Windows
         env:
           PLATFORMS: ${{ needs.kern-platforms.result }}
           SUITE: ${{ needs.reuse.outputs.suite }}
-        run: |
-          if [ "$SUITE" = reused ] && [ "$PLATFORMS" = skipped ]; then
-            echo "kern-platforms did not run: its result is the earlier run's, taken in the step above"
-          elif [ "$PLATFORMS" != success ]; then
-            echo "::error::kern-platforms answered $PLATFORMS: SE's start, hook, setup and worktree tests on Windows (the job kern-platforms of this run) must pass"
-            exit 1
-          fi
+        run: python3 scripts/ci_steps.py platforms
       - name: The README's one command ran green on a fresh runner
         env:
           SHOWCASE: ${{ needs.showcase.result }}
           SUITE: ${{ needs.reuse.outputs.suite }}
-        run: |
-          if [ "$SUITE" != run ] && [ "$SHOWCASE" = skipped ]; then
-            echo "showcase did not run: this run's suite is $SUITE"
-          elif [ "$SHOWCASE" != success ]; then
-            echo "::error::showcase answered $SHOWCASE: the README's one command (the job showcase of this run) must run green on a fresh runner"
-            exit 1
-          fi
+        run: python3 scripts/ci_steps.py showcase
   # The tests of SE's start and hook scripts on Windows, whose paths differ there (a zip), with
   # setup.ps1, RUNME and the worktree clean-up; kern's own tests on Windows run in kern's
   # repository. The job keeps its name, which scripts/work_tickets.py PLATFORM_JOB,

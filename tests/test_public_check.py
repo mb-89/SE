@@ -29,7 +29,7 @@ import fake_git
 import git_door
 import hygiene
 import verdicts
-import shell_door
+from child_environment import environment
 
 SE_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = SE_ROOT / "scripts" / "public_check.py"
@@ -515,7 +515,7 @@ def test_author_and_committer_identity_hits(repo: Path) -> None:
     assert result.returncode == 1
     assert " author: email-address" in result.stdout
     (repo / "README.md").write_text("changed\n", encoding="utf-8")
-    env = {**os.environ, "GIT_COMMITTER_EMAIL": "bob" + AT + "corp.test"}
+    env = environment({"GIT_COMMITTER_EMAIL": "bob" + AT + "corp.test"})
     git(repo, "commit", "-qam", "Change readme", env=env)
     result = run_check("--repo", str(repo), "--range", "HEAD^!")
     assert result.returncode == 1
@@ -553,7 +553,7 @@ def test_a_foreign_committer_alone_is_refused_and_a_redacted_identity_names_no_p
     commit(repo, {"se.toml": PROJECT_IDENTITY})
     (repo / "README.md").write_text("clean\n", encoding="utf-8")
     git(repo, "add", "README.md")
-    env = {**os.environ, "GIT_COMMITTER_EMAIL": "bob" + AT + "corp.test"}
+    env = environment({"GIT_COMMITTER_EMAIL": "bob" + AT + "corp.test"})
     git(repo, "commit", "-qm", "Add readme", env=env)
     result = run_check("--repo", str(repo), "--range", "HEAD^!")
     assert result.returncode == 1
@@ -606,9 +606,9 @@ def test_a_commit_github_made_passes_the_gate_only_while_landings_are_squash_mer
     (repo / "README.md").write_text("clean\n", encoding="utf-8")
     git(repo, "add", "README.md")
     name, email = author[:-1].split(" <")
-    env = {**os.environ, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
-           **(WEB_FLOW if committer == "web-flow" else
-              {"GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email})}
+    env = environment({"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email,
+                       **(WEB_FLOW if committer == "web-flow" else
+                          {"GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email})})
     git(repo, "commit", "-qm", "Squash the topic", env=env)
     result = run_check("--repo", str(repo), "--range", "HEAD^!")
     hits = [line for line in result.stdout.splitlines() if "foreign-identity" in line]
@@ -1043,8 +1043,7 @@ def commit_entry_repo(repo: Path) -> tuple[str, str]:
     for name in ("a.txt", "b.txt"):
         (repo / name).write_text("clean\n", encoding="utf-8")
         git(repo, "add", name)
-        env = {**os.environ, "GIT_AUTHOR_NAME": "Claude",
-               "GIT_AUTHOR_EMAIL": "noreply" + AT + "anthropic.com"}
+        env = environment(GIT_AUTHOR_NAME="Claude", GIT_AUTHOR_EMAIL="noreply" + AT + "anthropic.com")
         git(repo, "commit", "-qm", f"Add {name}", env=env)
         shas.append(git(repo, "rev-parse", "HEAD").stdout.strip())
     return shas[0], shas[1]
@@ -1217,56 +1216,88 @@ def setup_hooks(kind: str, target: Path, copilot: bool = False) -> subprocess.Co
     return subprocess.run(command, capture_output=True, text=True, check=False)
 
 
-@pytest.mark.spawns("shell: scripts/setup.sh (setup.ps1 on Windows) names the checkout's own hooks before it "
-                    "moves core.hooksPath and appends the local list to an info/exclude without its last "
-                    "newline in its own shell, run only as a process")
-@pytest.mark.usefixtures("shared_fake_git", "se_bin")  # its child processes run git and the se binary
-@pytest.mark.parametrize("kind", SETUPS)
+def setup_in_process(target: Path, capsys: pytest.CaptureFixture[str],
+                     copilot: bool = False) -> subprocess.CompletedProcess[str]:
+    """scripts/se_setup.py, which setup.sh and setup.ps1 hand every argument, run in this process."""
+    import se_setup
+    code = se_setup.main([str(target)] + (["--copilot"] if copilot else []))
+    out = capsys.readouterr()
+    return subprocess.CompletedProcess(["se_setup.py"], code, out.out, out.err)
+
+
+NAMED = "these hooks of the checkout no longer run (the se binary's own words)"
+
+
+@pytest.fixture
+def stopped_hooks(repo: Path, fake_processes, fake_shell) -> list[list[str]]:
+    """The arguments of each run of the se binary setup asks to name the checkout's own hooks
+    (`se stopped-hooks`, components/start, whose words its entry-point test holds): the binary in
+    place in the test's ~/.se/bin, answered by the process door's fake with one line, NAMED."""
+    release = tomllib.loads((SE_ROOT / "components" / "release.toml").read_text(encoding="utf-8"))
+    name = f"{release['binary']}-{release['version']}"
+    placed = Path.home() / ".se" / "bin" / f"{name}{'.exe' if os.name == 'nt' else ''}"
+    placed.parent.mkdir(parents=True, exist_ok=True)
+    placed.write_text("", encoding="utf-8")
+    ran: list[list[str]] = []
+
+    def named(invocation):
+        ran.append(invocation.arguments)
+        return f"{NAMED}\n"
+    fake_processes.on(name, named)
+    return ran
+
+
 def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_identity(
-        kind: str, repo: Path) -> None:
-    """Three preconditions that do not interfere share one repository and its two setup runs: the
-    checkout's own hooks in core.hooksPath, an info/exclude without a trailing newline beside a
-    .gitignore that ignores no local list, and the project's commit identity. The local list goes
-    to info/exclude, the checkout's local configuration, never to the tracked .gitignore."""
-    folder = repo.parent / "own-hooks"  # the checkout's own hook set, which core.hooksPath names now
-    folder.mkdir()
-    git(repo, "config", "core.hooksPath", str(folder))
-    (folder / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
-    (folder / "commit-msg.sample").write_text("#!/bin/sh\n", encoding="utf-8")
+        repo: Path, stopped_hooks: list[list[str]], capsys) -> None:
+    """Two preconditions that do not interfere share one repository and its two setup runs: an
+    info/exclude without a trailing newline beside a .gitignore that ignores no local list, and the
+    project's commit identity; each run names the checkout's own hooks before it moves
+    core.hooksPath. The local list goes to info/exclude, the checkout's local configuration, never to
+    the tracked .gitignore."""
     (repo / ".gitignore").write_text("build/", encoding="utf-8")
     exclude = repo / ".git" / "info" / "exclude"
     exclude.write_text("*.log", encoding="utf-8")
     (repo / "se.toml").write_text('[project]\nidentity = "alice <alice>"\n', encoding="utf-8")
-    if kind == "powershell":
-        assert (Path(os.environ["USERPROFILE"]) / "AppData" / "Local").is_dir()
-    result = setup_hooks(kind, repo)
+    result = setup_in_process(repo, capsys)
     assert result.returncode == 0, result.stdout + result.stderr
-    named = next(line for line in result.stdout.splitlines() if "no longer run" in line)
-    assert "no longer run: pre-commit, as core.hooksPath" in named and "sample" not in named
-    assert f"config core.hooksPath {folder.as_posix()}" in named
     lines = result.stdout.splitlines()
-    assert lines.index(named) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
+    assert lines.index(NAMED) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
+    assert stopped_hooks == [["stopped-hooks", "--repo", repo.as_posix(), "--hooks", se_hooks_path()]]
     assert git(repo, "config", "user.name").stdout.strip() == "alice"
     assert git(repo, "config", "user.email").stdout.strip() == "alice"
-    again = setup_hooks(kind, repo)  # se's hooks in place: nothing else stops
+    again = setup_in_process(repo, capsys)
     assert again.returncode == 0, again.stdout + again.stderr
-    assert "no longer run" not in again.stdout
+    assert f"{public_check.LOCAL_FILE} added to" not in again.stdout
     assert (repo / ".gitignore").read_text(encoding="utf-8") == "build/"
     assert exclude.read_text(encoding="utf-8") == f"*.log\n{public_check.LOCAL_FILE}\n"
 
 
-@pytest.mark.spawns("shell: scripts/setup.sh --copilot (setup.ps1 -Copilot on Windows) hands copilot.py "
-                    "install the repository after its own steps, a wiring of the shell run only as a process")
-@pytest.mark.usefixtures("shared_fake_git", "se_bin")  # its child processes run git and the se binary
-@pytest.mark.parametrize("kind", SETUPS)
-def test_setup_with_copilot_merges_the_settings_pins_no_se_and_ignores_its_folder(kind: str, repo: Path) -> None:
+def test_setup_places_a_missing_se_binary_through_bootstrap_first(repo: Path, fake_processes, fake_shell,
+                                                                 capsys) -> None:
+    """Where the pinned se binary is not in ~/.se/bin, `bootstrap.sh --binary` places it, its output on
+    stderr; a bootstrap that fails stops setup, naming it, before any config changes."""
+    placed = []
+
+    def bootstrap(invocation):
+        placed.append(invocation.arguments)
+        return 1
+    fake_shell.on("bash", bootstrap)
+    result = setup_in_process(repo, capsys)
+    assert result.returncode == 1
+    assert placed == [[str(SE_ROOT / "scripts" / "bootstrap.sh"), "--binary"]]
+    assert "se_setup.py: bootstrap.sh --binary exited 1" in result.stderr
+    assert git_door.run("config", "merge.se-generated.driver", root=repo).returncode != 0
+
+
+@pytest.mark.usefixtures("stopped_hooks")
+def test_setup_with_copilot_merges_the_settings_pins_no_se_and_ignores_its_folder(repo: Path, capsys) -> None:
     settings = repo / ".github" / "copilot" / "settings.json"
     settings.parent.mkdir(parents=True)
     settings.write_text('{"model": "x", "enabledPlugins": {"other@else": true}}\n', encoding="utf-8")
     manifest = '[project]\nidentity = "alice <alice>"\n'
     (repo / "se.toml").write_text(manifest, encoding="utf-8")
     for _ in range(2):
-        result = setup_hooks(kind, repo, copilot=True)
+        result = setup_in_process(repo, capsys, copilot=True)
         assert result.returncode == 0, result.stdout + result.stderr
     data = json.loads(settings.read_text(encoding="utf-8"))
     assert data == {"model": "x",
@@ -1321,19 +1352,39 @@ def first_setup(kind: str, repo: Path,
     return result
 
 
-@pytest.mark.spawns("entry: scripts/setup.sh (scripts/setup.ps1 on Windows)")
 @pytest.mark.usefixtures("se_bin")  # setup runs the se binary
-@pytest.mark.parametrize("kind", SETUPS)
+@pytest.mark.parametrize("kind", [
+    pytest.param("sh", marks=pytest.mark.spawns("entry: scripts/setup.sh")),
+    *([pytest.param("powershell", marks=pytest.mark.spawns("entry: scripts/setup.ps1"))] if os.name == "nt" else []),
+])
 def test_setup_points_core_hooks_path_at_se_hooks_and_writes_nothing_for_copilot_without_it(
         kind: str, repo: Path, shared_fake_git: fake_git.StateFile) -> None:
+    """setup.sh's (setup.ps1's) one entry-point test, through se_setup.py and the real se binary: the
+    checkout's own hooks in core.hooksPath are named, a sample left out, and named no more once se's
+    are in place."""
+    folder = repo.parent / "own-hooks"  # the checkout's own hook set, which core.hooksPath names now
+    folder.mkdir()
+    git(repo, "config", "core.hooksPath", str(folder))
+    (folder / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
+    (folder / "commit-msg.sample").write_text("#!/bin/sh\n", encoding="utf-8")
+    if kind == "powershell":
+        assert (Path(os.environ["USERPROFILE"]) / "AppData" / "Local").is_dir()
     result = first_setup(kind, repo, shared_fake_git)
     assert result.returncode == 0, result.stdout + result.stderr
+    named = next(line for line in result.stdout.splitlines() if "no longer run" in line)
+    assert "no longer run: pre-commit, as core.hooksPath" in named and "sample" not in named
+    assert f"config core.hooksPath {folder.as_posix()}" in named
+    lines = result.stdout.splitlines()
+    assert lines.index(named) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
     hooks = git(repo, "config", "core.hooksPath").stdout.strip()
     assert Path(hooks).resolve() == (SE_ROOT / ".githooks").resolve()
     assert not (repo / ".github").exists()
     assert not (repo / "se.toml").exists()
     assert not (repo / ".gitignore").exists()
     assert "copilot install:" not in result.stdout
+    again = setup_hooks(kind, repo)  # se's hooks in place: nothing else stops
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "no longer run" not in again.stdout
 
 
 @pytest.fixture
@@ -1591,19 +1642,6 @@ def test_the_range_gate_refuses_unpushed_trailers_and_leaves_published_ones(
 CI_WORKFLOW = SE_ROOT / ".github" / "workflows" / "check.yml"
 
 
-def ci_script() -> str:
-    """The shell the check workflow's gate runs, its one `run: |` block, calling this se's scripts
-    (the check and the git door)."""
-    lines = CI_WORKFLOW.read_text(encoding="utf-8").splitlines()
-    start = next(index for index, line in enumerate(lines) if line.strip() == "run: |") + 1
-    block = []
-    for line in lines[start:]:
-        if line.strip() and not line.startswith(" " * 10):
-            break
-        block.append(line[10:])
-    return "\n".join(block).replace("python3 scripts/", f"'{Path(sys.executable).as_posix()}' '{SCRIPT.parent.as_posix()}'/")
-
-
 def owner_push(repo: Path, tmp_path: Path, message: str) -> tuple[str, str]:
     """The owner, with the project identity, pushes one commit to main; returns (before, after)."""
     git(repo, "config", "user.name", "mb")
@@ -1635,42 +1673,26 @@ def ci_runner(tmp_path: Path, after: str, base_ref: str) -> Path:
     return runner
 
 
-def run_ci_shell(tmp_path: Path, before: str, after: str, base_ref: str = "", branch: str = "main",
-                 default: str = "main") -> subprocess.CompletedProcess[str]:
-    """The workflow's gate step as its runner runs it, its bash as a process, in `ci_runner`: on a
-    push to `branch` of a repository whose default branch is `default`, or with `base_ref` on a
-    pull request into that branch."""
-    runner = ci_runner(tmp_path, after, base_ref)
-    env = {**os.environ, "BEFORE": before, "AFTER": after, "BRANCH": base_ref or branch,
-           "DEFAULT": default, "BASE_REF": base_ref}
-    return subprocess.run(["bash", "-e", "-c", ci_script()], cwd=runner, env=env,
-                          capture_output=True, text=True, check=False)
-
-
 def run_ci(tmp_path: Path, before: str, after: str, base_ref: str = "", branch: str = "main",
            default: str = "main") -> subprocess.CompletedProcess[str]:
-    """The gate step as `run_ci_shell` runs it, in this process: what its bash runs and prints,
-    the check through `run_check` (test_the_ci_gate_answers_alike_in_its_own_process holds it to
-    the step's shell)."""
+    """The workflow's gate step, `ci_steps.py gate`, in this process, in `ci_runner`: on a push to
+    `branch` of a repository whose default branch is `default`, or with `base_ref` on a pull request
+    into that branch; stdout and stderr apart, as run_check reads them."""
+    import ci_steps
     runner = ci_runner(tmp_path, after, base_ref)
-    refused = re.search(r'(?m)^refused="(.*)"$', ci_script())[1]
-    if base_ref:
-        commits = f"refs/remotes/origin/{base_ref}..{after}"
-        said = f"public-check: gating {commits}, the commits of the pull request into {base_ref}\n"
-        result = run_check("--rev", "HEAD", "--range", commits, cwd=runner)
-    else:
-        said = ""
-        result = run_check("--rev", after, "--push", before, "--branch", branch, "--default-branch", default,
-                           cwd=runner)
-    if result.returncode:
-        return subprocess.CompletedProcess(result.args, 1, said + result.stdout + refused + "\n", result.stderr)
-    return subprocess.CompletedProcess(result.args, 0, said + result.stdout, result.stderr)
+    env = {"BEFORE": before, "AFTER": after, "BRANCH": base_ref or branch, "DEFAULT": default, "BASE_REF": base_ref}
+    out, err = io.StringIO(), io.StringIO()
+    before_cwd = os.getcwd()
+    try:
+        os.chdir(runner)
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = ci_steps.main(["gate"], env)
+    finally:
+        os.chdir(before_cwd)
+    return subprocess.CompletedProcess(["ci_steps.py", "gate"], code, out.getvalue(), err.getvalue())
 
 
-@pytest.mark.spawns("shell: the check workflow's gate step is bash, run only as a process; this holds "
-                    "run_ci, its reading in this process, to it on a push and a pull request, passed and refused")
-@pytest.mark.usefixtures("shared_fake_git")  # its child processes run git
-def test_the_ci_gate_answers_alike_in_its_own_process(repo: Path, tmp_path: Path) -> None:
+def test_the_ci_gate_passes_and_refuses_on_a_push_and_a_pull_request(repo: Path, tmp_path: Path) -> None:
     gates = []
     before, after = owner_push(repo, tmp_path, "Fix the build")
     gates.append(((before, after), {}, 0))
@@ -1685,10 +1707,18 @@ def test_the_ci_gate_answers_alike_in_its_own_process(repo: Path, tmp_path: Path
     git(repo, "push", "-q", "origin", "topic")
     gates.append((("", head(repo)), {"base_ref": "main"}, 1))
     for (old, new), options, expected in gates:
-        process = run_ci_shell(tmp_path, old, new, **options)
-        in_test = run_ci(tmp_path, old, new, **options)
-        assert process.returncode == expected, process.stdout + process.stderr
-        assert (in_test.returncode, in_test.stdout) == (process.returncode, process.stdout)
+        result = run_ci(tmp_path, old, new, **options)
+        assert result.returncode == expected, result.stdout + result.stderr
+        assert result.stdout.rstrip().endswith("then push again") is bool(expected), result.stdout
+
+
+def test_the_ci_gate_step_is_one_line_of_its_script() -> None:
+    workflow = CI_WORKFLOW.read_text(encoding="utf-8")
+    step = workflow[workflow.index("      - name: Gate the commits"):]
+    step = re.split(r"\n      [-#]", step)[0]
+    assert step.rstrip().endswith("run: python3 scripts/ci_steps.py gate")
+    for name in ("BASE_REF", "BEFORE", "AFTER", "BRANCH", "DEFAULT"):
+        assert f"          {name}: ${{{{ " in step, name
 
 
 @pytest.mark.parametrize("known_before", [True, False])
@@ -1727,8 +1757,8 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # One job, every check the integration runs: the checks of the tree that are no tests run
     # in the suite (se.toml [tests.checks], the layouts first, before the suite rebuilds them),
     # and the one acceptance reads the verdicts after it.
-    steps = ["public_check.py --rev", "scripts/se_modules.py sync --fresh kern",
-             "scripts/work_tickets.py field-report --check", "scripts/api_surface.py check --base",
+    steps = ["scripts/ci_steps.py gate", "scripts/se_modules.py sync --fresh kern",
+             "scripts/ci_steps.py field-report",
              "scripts/se_templates.py check-files --changed",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
@@ -1748,32 +1778,41 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     assert 'scripts/work_tickets.py suite --worktree . "${full[@]}"' in suite
 
 
-def field_report_script() -> str:
-    """The shell of the check workflow's field-report step, the first `run: |` block after its name."""
-    lines = CI_WORKFLOW.read_text(encoding="utf-8").splitlines()
-    named = lines.index("      - name: The pull request's field report follows the template")
-    start = next(index for index in range(named, len(lines)) if lines[index].strip() == "run: |")
-    block = []
-    for line in lines[start + 1:]:
-        if line.strip() and not line.startswith(" " * 10):
-            break
-        block.append(line[10:])
-    return "\n".join(block)
+def field_report(tmp_path: Path, fake_processes, body: str, answers: dict[str, str] | None = None,
+                 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+    """The workflow's field-report step, `ci_steps.py field-report`, in this process, for the pull
+    request description `body` of alice/example: `gh api` answers by its path from `answers` (else
+    "issue body"), and the scripts it hands the report to, work_tickets.py and api_surface.py, are
+    recorded. Its answer and the commands it ran, one a line."""
+    import ci_steps
+    made: list[str] = []
+
+    def gh(invocation):
+        made.append(invocation.text())
+        return next((answer for path, answer in (answers or {}).items() if invocation.words[2].endswith(path)),
+                    "issue body") + "\n"
+
+    def recorded(invocation):
+        made.append(invocation.text())
+        return 0
+    fake_processes.on("gh", gh).on("work_tickets.py", recorded).on("api_surface.py", recorded)
+    env = {"PR_BODY": body, "RUNNER_TEMP": str(tmp_path), "REPOSITORY": "alice/example",
+           "GITHUB_ENV": str(tmp_path / "github-env"), "BASE_REF": "main"}
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = ci_steps.main(["field-report"], env)
+    return subprocess.CompletedProcess(["ci_steps.py", "field-report"], code, out.getvalue(), ""), made
 
 
-# The field-report step's shell-to-CLI contract covers its marker and issue routing with real bash,
-# gh and uv as scripts on its PATH, and the same Python running this suite.
-FIELD_REPORT_SHELL = pytest.mark.spawns(
-    "contract: shell, the workflow's field-report step routes its markers and issue through gh, Python and uv")
+def test_the_field_report_step_is_one_line_of_its_script() -> None:
+    workflow = CI_WORKFLOW.read_text(encoding="utf-8")
+    step = workflow[workflow.index("      - name: The pull request's field report follows the template"):]
+    step = re.split(r"\n      [-#]", step)[0]
+    assert step.rstrip().endswith("run: python3 scripts/ci_steps.py field-report")
+    for name in ("PR_BODY", "GH_TOKEN", "REPOSITORY", "BASE_REF"):
+        assert f"          {name}: ${{{{ " in step, name
 
 
-def field_report_python(bin_dir: Path) -> None:
-    python = bin_dir / "python3"
-    python.write_text(f"#!/bin/sh\nexec '{Path(sys.executable).as_posix()}' \"$@\"\n", encoding="utf-8")
-    python.chmod(0o755)
-
-
-@FIELD_REPORT_SHELL
 @pytest.mark.parametrize("first_line, checked", [
     ("Refs https://github.com/alice/example/issues/7", True),
     ("Fixes https://github.com/alice/example/issues/7\r", True),
@@ -1782,55 +1821,27 @@ def field_report_python(bin_dir: Path) -> None:
     ("", False),  # a landing pull request: no field report
 ])
 def test_ci_checks_a_pull_requests_field_report_against_its_work_issue(
-        tmp_path: Path, first_line: str, checked: bool) -> None:
-    calls = tmp_path / "calls.txt"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    field_report_python(bin_dir)
-    for name, script in {"gh": f'echo "gh $*" >> \'{calls}\'\necho "issue body"\n',
-                         "uv": f'echo "uv $*" >> \'{calls}\'\n'}.items():
-        (bin_dir / name).write_text("#!/bin/sh\n" + script, encoding="utf-8")
-        (bin_dir / name).chmod(0o755)
+        tmp_path: Path, fake_processes, first_line: str, checked: bool) -> None:
     body = f"{first_line}\n\n<!-- se:field-report -->\nreport\n" if first_line else "Land a branch\n"
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "PR_BODY": body,
-           "RUNNER_TEMP": str(tmp_path), "REPOSITORY": "alice/example",
-           "GITHUB_ENV": str(tmp_path / "github-env")}
-    result = shell_door.run(["bash", "-e", "-c", field_report_script()], env=env, cwd=SE_ROOT,
-                            capture_output=True, text=True, check=False)
+    result, made = field_report(tmp_path, fake_processes, body)
     assert result.returncode == 0, result.stdout + result.stderr
-    made = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
     if checked:
         assert made[0] == "gh api repos/alice/example/issues/7 --jq .body"
         # A work pull request's Component kinds reach the suite's release guard through the
         # job's environment (docs/settings.md "Component versions").
         assert made[1].startswith("uv run python scripts/work_tickets.py field-report --check ")
         assert made[1].endswith(f" --component-kinds-to {tmp_path / 'github-env'}")
+        assert made[2] == f"uv run python scripts/api_surface.py check --base origin/main --report {tmp_path / 'pr-body.md'}"
         assert (tmp_path / "issue-body.md").read_text(encoding="utf-8") == "issue body\n"
     else:
         assert made == [] and "no field report in the description" in result.stdout
 
 
-@FIELD_REPORT_SHELL
 def test_ci_checks_a_landing_pull_requests_field_report_in_the_work_pull_request(
-        tmp_path: Path) -> None:
-    calls = tmp_path / "calls.txt"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    field_report_python(bin_dir)
+        tmp_path: Path, fake_processes) -> None:
     report = "Fixes https://github.com/alice/example/issues/5\n\n<!-- se:field-report -->\nreport"
-    gh = (f'echo "gh $*" >> \'{calls}\'\n'
-          f'case "$2" in */pulls/7) printf \'%s\\n\' \'{report}\';; *) echo "issue body";; esac\n')
-    for name, script in {"gh": gh, "uv": f'echo "uv $*" >> \'{calls}\'\n'}.items():
-        (bin_dir / name).write_text("#!/bin/sh\n" + script, encoding="utf-8")
-        (bin_dir / name).chmod(0o755)
-    body = work_tickets_landing_description()
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "PR_BODY": body,
-           "RUNNER_TEMP": str(tmp_path), "REPOSITORY": "alice/example",
-           "GITHUB_ENV": str(tmp_path / "github-env")}
-    result = shell_door.run(["bash", "-e", "-c", field_report_script()], env=env, cwd=SE_ROOT,
-                            capture_output=True, text=True, check=False)
+    result, made = field_report(tmp_path, fake_processes, work_tickets_landing_description(), {"/pulls/7": report})
     assert result.returncode == 0, result.stdout + result.stderr
-    made = calls.read_text(encoding="utf-8").splitlines()
     assert made[:2] == [
         "gh api repos/alice/example/pulls/7 --jq .body",
         "gh api repos/alice/example/issues/5 --jq .body"]
@@ -1848,21 +1859,13 @@ def work_tickets_landing_description() -> str:
                                       "https://github.com/alice/example/issues/5", "minor")
 
 
-@FIELD_REPORT_SHELL
 @pytest.mark.parametrize("first_line", [
     "",
     "Refs https://github.com/bob/other/issues/7",  # another repository's issue
 ])
-def test_ci_refuses_a_field_report_that_names_no_work_issue(tmp_path: Path, first_line: str) -> None:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    field_report_python(bin_dir)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-           "PR_BODY": f"{first_line}\n<!-- se:field-report -->\nreport\n",
-           "RUNNER_TEMP": str(tmp_path), "REPOSITORY": "alice/example"}
-    result = shell_door.run(["bash", "-e", "-c", field_report_script()], env=env, cwd=SE_ROOT,
-                            capture_output=True, text=True, check=False)
-    assert result.returncode == 1
+def test_ci_refuses_a_field_report_that_names_no_work_issue(tmp_path: Path, fake_processes, first_line: str) -> None:
+    result, made = field_report(tmp_path, fake_processes, f"{first_line}\n<!-- se:field-report -->\nreport\n")
+    assert result.returncode == 1 and made == []
     assert "::error::field-report: the description's first line must name a work issue" in result.stdout
 
 
@@ -1966,7 +1969,7 @@ def github_commit(repo: Path, files: dict[str, str], message: str) -> str:
     for name, content in files.items():
         (repo / name).write_text(content, encoding="utf-8", newline="\n")
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "--allow-empty", "-m", message, env={**os.environ, **GITHUB_ACCOUNT})
+    git(repo, "commit", "-q", "--allow-empty", "-m", message, env=environment(GITHUB_ACCOUNT))
     return git(repo, "rev-parse", "HEAD").stdout.strip()
 
 

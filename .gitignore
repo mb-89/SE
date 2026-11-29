@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .se/
 .public-check.local
+.claude/worktrees/
 # Dependency lock files: ignored local caches every suite run resolves again (docs/modules.md "The lock").
 se.lock
 uv.lock

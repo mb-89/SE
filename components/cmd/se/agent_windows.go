@@ -22,7 +22,7 @@ func start(path string, args []string, stderr io.Writer) int {
 		if ee, ok := err.(*exec.ExitError); ok {
 			return ee.ExitCode()
 		}
-		fmt.Fprintf(stderr, "se agent: cannot start %s: %v\n", path, err)
+		fmt.Fprintf(stderr, "se: cannot start %s: %v\n", path, err)
 		return 1
 	}
 	return 0

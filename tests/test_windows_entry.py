@@ -1,10 +1,11 @@
 """scripts/bash.ps1, the hand-off from PowerShell to the bash Git for Windows ships.
 
 Its choice is one pure function, Select-SeBash, of git's location and the paths that exist; the
-cases below list it. The real runs start the hand-off from PowerShell, as a PowerShell hook line
-would, so they run only where PowerShell is: the Windows leg of kern-platforms runs this file from
-a PowerShell step, with the hooks' PowerShell lines the build writes where se.toml [plugin]
-powershell_hooks is "handoff". That nothing but that setting names the file runs everywhere.
+cases below list it. It is PowerShell, so it keeps one entry-point test (the guidance note
+tests-spawn-no-processes), which runs every case in turn and starts the hand-off from PowerShell,
+as a PowerShell hook line would, so it runs only where PowerShell is: the Windows leg of
+kern-platforms runs this file from a PowerShell step, with the hooks' PowerShell lines the build
+writes where se.toml [plugin] powershell_hooks is "handoff". That nothing but that setting names the file runs everywhere.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import subprocess
 from pathlib import Path, PureWindowsPath
 
 import pytest
+from child_environment import environment
 
 PROJECT = Path(__file__).resolve().parents[1]
 HANDOFF = PROJECT / "scripts" / "bash.ps1"
@@ -25,15 +27,6 @@ INSTALL_LINE = ("SE needs the bash that Git for Windows ships: install Git for W
 
 POWERSHELLS = [shell for shell in ("powershell", "pwsh") if os.name == "nt" and shutil.which(shell)]
 windows = pytest.mark.skipif(not POWERSHELLS, reason="the hand-off runs where PowerShell and Git's bash are: Windows")
-# What the Windows cases prove is PowerShell's and Git's bash's own work, which runs only as a
-# process: the spawn guard (scripts/spawn_guard.py) passes them on the Windows leg by these marks.
-SELECTS = pytest.mark.spawns("shell: Select-SeBash is PowerShell (scripts/bash.ps1), run only by a "
-                             "PowerShell process")
-HANDS_OFF = pytest.mark.spawns("shell: scripts/bash.ps1 hands off from a PowerShell process to Git's bash, "
-                               "both run only as processes")
-HOOK_LINE = pytest.mark.spawns("shell: a generated PowerShell hook line runs scripts/bash.ps1 and Git's bash, "
-                               "run only as processes")
-
 GIT = PureWindowsPath("C:/Program Files/Git")
 WSL = PureWindowsPath("C:/Windows/System32/bash.exe")
 
@@ -65,54 +58,40 @@ def chosen(answer: dict[str, str]) -> dict[str, str]:
     return {"case": answer["Case"], "bash": PureWindowsPath(answer["Bash"]).as_posix() if answer["Bash"] else ""}
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@pytest.mark.parametrize("git", [GIT / "cmd" / "git.exe", GIT / "bin" / "git.exe", GIT / "mingw64" / "bin" / "git.exe"])
-@SELECTS
-def test_it_chooses_gits_wrapper_bash_beside_git_over_wsls_launcher(shell: str, git: PureWindowsPath) -> None:
-    answer = select(shell, git=str(git), path_bash=str(WSL),
-                    exists=(GIT / "usr" / "bin" / "bash.exe", GIT / "bin" / "bash.exe"))
-    assert chosen(answer) == {"case": "git", "bash": (GIT / "bin" / "bash.exe").as_posix()}
+# bash.ps1's cases: each takes the PowerShell and a folder of its own; its one entry-point test,
+# below them, runs every case in turn, from each PowerShell there is.
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@SELECTS
-def test_without_the_wrapper_it_chooses_gits_plain_bash(shell: str) -> None:
+def case_it_chooses_gits_wrapper_bash_beside_git_over_wsls_launcher(shell: str, folder: Path) -> None:
+    for git in (GIT / "cmd" / "git.exe", GIT / "bin" / "git.exe", GIT / "mingw64" / "bin" / "git.exe"):
+        answer = select(shell, git=str(git), path_bash=str(WSL),
+                        exists=(GIT / "usr" / "bin" / "bash.exe", GIT / "bin" / "bash.exe"))
+        assert chosen(answer) == {"case": "git", "bash": (GIT / "bin" / "bash.exe").as_posix()}, git
+
+
+def case_without_the_wrapper_it_chooses_gits_plain_bash(shell: str, folder: Path) -> None:
     answer = select(shell, git=str(GIT / "cmd" / "git.exe"), exists=(GIT / "usr" / "bin" / "bash.exe",))
     assert chosen(answer) == {"case": "git", "bash": (GIT / "usr" / "bin" / "bash.exe").as_posix()}
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@SELECTS
-def test_with_git_not_on_path_it_finds_git_in_a_usual_install_place(shell: str) -> None:
+def case_with_git_not_on_path_it_finds_git_in_a_usual_install_place(shell: str, folder: Path) -> None:
     user = PureWindowsPath("D:/Local/Programs/Git")
     answer = select(shell, places=(GIT, user), path_bash=str(WSL), exists=(user / "bin" / "bash.exe",))
     assert chosen(answer) == {"case": "install", "bash": (user / "bin" / "bash.exe").as_posix()}
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@pytest.mark.parametrize("launcher", [WSL, PureWindowsPath("C:/Windows/SysWOW64/bash.exe"),
-                                      PureWindowsPath("D:/Local/Microsoft/WindowsApps/bash.exe")])
-@SELECTS
-def test_only_wsls_launcher_on_path_is_no_bash(shell: str, launcher: PureWindowsPath) -> None:
-    assert chosen(select(shell, places=(GIT,), path_bash=str(launcher))) == {"case": "wsl", "bash": ""}
+def case_only_wsls_launcher_on_path_is_no_bash(shell: str, folder: Path) -> None:
+    for launcher in (WSL, PureWindowsPath("C:/Windows/SysWOW64/bash.exe"),
+                     PureWindowsPath("D:/Local/Microsoft/WindowsApps/bash.exe")):
+        assert chosen(select(shell, places=(GIT,), path_bash=str(launcher))) == {"case": "wsl", "bash": ""}, launcher
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@SELECTS
-def test_a_bash_on_path_that_is_not_wsls_launcher_is_used_last(shell: str) -> None:
+def case_a_bash_on_path_that_is_not_wsls_launcher_is_used_last(shell: str, folder: Path) -> None:
     other = PureWindowsPath("C:/msys64/usr/bin/bash.exe")
     assert chosen(select(shell, places=(GIT,), path_bash=str(other))) == {"case": "path", "bash": other.as_posix()}
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@SELECTS
-def test_nothing_found_is_no_bash(shell: str) -> None:
+def case_nothing_found_is_no_bash(shell: str, folder: Path) -> None:
     assert chosen(select(shell, git=str(GIT / "cmd" / "git.exe"), places=(GIT,))) == {"case": "none", "bash": ""}
 
 
@@ -126,12 +105,9 @@ def handoff(shell: str, script: Path, arguments: list[str], env: dict[str, str] 
     return powershell(shell, f"& {line}; exit $LASTEXITCODE", env=env, stdin=stdin)
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@HANDS_OFF
-def test_from_powershell_every_argument_reaches_the_script_unchanged_with_its_exit_code(
-        shell: str, tmp_path: Path) -> None:
-    script = tmp_path / "echo.sh"
+def case_from_powershell_every_argument_reaches_the_script_unchanged_with_its_exit_code(
+        shell: str, folder: Path) -> None:
+    script = folder / "echo.sh"
     script.write_text("printf '%s\\n' \"$#\"\nfor a in \"$@\"; do printf '<%s>\\n' \"$a\"; done\nexit 7\n",
                       encoding="utf-8", newline="\n")
     result = handoff(shell, script, ARGUMENTS)
@@ -139,41 +115,36 @@ def test_from_powershell_every_argument_reaches_the_script_unchanged_with_its_ex
     assert result.stdout.splitlines() == [str(len(ARGUMENTS))] + [f"<{argument}>" for argument in ARGUMENTS]
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@HANDS_OFF
-def test_an_unquoted_switch_on_the_line_reaches_the_script_as_written(shell: str, tmp_path: Path) -> None:
-    script = tmp_path / "echo.sh"
+def case_an_unquoted_switch_on_the_line_reaches_the_script_as_written(shell: str, folder: Path) -> None:
+    script = folder / "echo.sh"
     script.write_text("for a in \"$@\"; do printf '<%s>\\n' \"$a\"; done\n", encoding="utf-8", newline="\n")
     result = powershell(shell, f"& {quoted(str(HANDOFF))} {quoted(str(script))} --hook; exit $LASTEXITCODE")
     assert (result.returncode, result.stdout.splitlines()) == (0, ["<--hook>"]), result.stderr
 
 
-def bare_environment(tmp_path: Path, path: list[Path], places: Path) -> dict[str, str]:
-    env = dict(os.environ)
-    for name in [name for name in env if name.upper() == "PATH"]:
-        del env[name]
-    env["PATH"] = os.pathsep.join(str(entry) for entry in path)
-    for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        env[name] = str(places)
-    return env
+PLACES = ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@pytest.mark.parametrize("wsl", [True, False], ids=["wsl-launcher-on-path", "nothing-on-path"])
-@HANDS_OFF
-def test_with_no_git_bash_it_prints_the_one_install_line(shell: str, wsl: bool, tmp_path: Path) -> None:
-    launcher = tmp_path / "Windows" / "System32" / "bash.exe"
-    launcher.parent.mkdir(parents=True)
-    if wsl:
-        launcher.write_bytes(b"")
-    places = tmp_path / "Program Files"
-    places.mkdir()
-    script = tmp_path / "never.sh"
-    script.write_text("echo ran\n", encoding="utf-8", newline="\n")
-    result = handoff(shell, script, ["x"], env=bare_environment(tmp_path, [launcher.parent], places))
-    assert (result.returncode, result.stdout, result.stderr.splitlines()) == (127, "", [INSTALL_LINE])
+def bare_environment(path: list[Path], places: Path | None) -> dict[str, str]:
+    """The test's environment with `path` as its whole PATH (every spelling of the name dropped) and,
+    where `places` is given, every usual install place of Git pointing there."""
+    spellings = [name for name in environment() if name.upper() == "PATH"]
+    return environment({name: places for name in PLACES} if places is not None else None,
+                       unset=spellings, path=path)
+
+
+def case_with_no_git_bash_it_prints_the_one_install_line(shell: str, folder: Path) -> None:
+    for wsl in (True, False):  # the WSL launcher on PATH, or nothing on PATH
+        launcher = folder / f"wsl-{wsl}" / "Windows" / "System32" / "bash.exe"
+        launcher.parent.mkdir(parents=True)
+        if wsl:
+            launcher.write_bytes(b"")
+        places = folder / f"wsl-{wsl}" / "Program Files"
+        places.mkdir()
+        script = folder / "never.sh"
+        script.write_text("echo ran\n", encoding="utf-8", newline="\n")
+        result = handoff(shell, script, ["x"], env=bare_environment([launcher.parent], places))
+        assert (result.returncode, result.stdout, result.stderr.splitlines()) == (127, "", [INSTALL_LINE]), wsl
 
 
 # The tools scripts/bootstrap.sh calls, Git's own bash builtins aside; uv and python are the
@@ -181,11 +152,8 @@ def test_with_no_git_bash_it_prints_the_one_install_line(shell: str, wsl: bool, 
 TOOLS = ["uname", "mktemp", "cut", "mkdir", "grep", "find", "tar", "unzip", "sha256sum", "dirname", "mv", "rm", "cat", "curl"]
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@HANDS_OFF
-def test_from_a_powershell_whose_path_has_no_git_the_script_finds_bootstraps_tools(shell: str, tmp_path: Path) -> None:
-    script = tmp_path / "tools.sh"
+def case_from_a_powershell_whose_path_has_no_git_the_script_finds_bootstraps_tools(shell: str, folder: Path) -> None:
+    script = folder / "tools.sh"
     script.write_text(
         f"for t in {' '.join(TOOLS)}; do command -v \"$t\" >/dev/null || {{ echo \"missing $t\"; exit 1; }}; done\n"
         "work=$(mktemp -d) && mkdir \"$work/a\" && printf 'x' > \"$work/a/f\" && mv \"$work/a/f\" \"$work/a/g\"\n"
@@ -195,11 +163,7 @@ def test_from_a_powershell_whose_path_has_no_git_the_script_finds_bootstraps_too
         "dirname /x/y\ncurl --version >/dev/null && echo curl\nuname -s | cut -c1-4\nrm -r \"$work\"\ncat\n",
         encoding="utf-8", newline="\n")
     system = Path(os.environ["SystemRoot"])
-    env = bare_environment(tmp_path, [system / "System32", system], tmp_path / "nowhere")
-    for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
-        if name in os.environ:
-            env[name] = os.environ[name]
-    result = handoff(shell, script, [], env=env, stdin="from stdin\n")
+    result = handoff(shell, script, [], env=bare_environment([system / "System32", system], None), stdin="from stdin\n")
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
     assert lines[:5] == ["1", "1", "2d711642", "/x", "curl"], lines
@@ -223,57 +187,69 @@ def handoff_lines(plugin: bool) -> list[tuple[str, str]]:
             for event, entries in hooks.items() for entry in entries]
 
 
-def hook_tree(tmp_path: Path) -> tuple[Path, Path]:
+def hook_tree(folder: Path) -> tuple[Path, Path]:
     """A folder holding the hand-off and, in place of each hook script, one that prints its
     arguments and its input and fails; and an empty project folder a plugin's hooks run in."""
-    folder, project = tmp_path / "se", tmp_path / "project"
-    (folder / "scripts").mkdir(parents=True)
+    se, project = folder / "se", folder / "project"
+    (se / "scripts").mkdir(parents=True)
     project.mkdir()
-    shutil.copy(HANDOFF, folder / "scripts" / "bash.ps1")
+    shutil.copy(HANDOFF, se / "scripts" / "bash.ps1")
     for command, _ in se_plugin.COPILOT_HOOKS.values():
-        (folder / command.split(" ")[0]).write_text(
+        (se / command.split(" ")[0]).write_text(
             "for a in \"$@\"; do printf '<%s>\\n' \"$a\"; done\ncat\nexit 3\n", encoding="utf-8", newline="\n")
-    return folder, project
+    return se, project
 
 
 def run_hook_line(shell: str, line: str, plugin: bool, folder: Path, project: Path,
                   env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    env = dict(os.environ if env is None else env)
+    env = dict(environment() if env is None else env)
     if plugin:
         env["PLUGIN_ROOT"] = str(folder)
     return powershell(shell, line, env=env, stdin=PAYLOAD, cwd=project if plugin else folder)
 
 
-@windows
-@pytest.mark.parametrize("shell", POWERSHELLS)
-@pytest.mark.parametrize("plugin", [False, True], ids=["repository-hooks", "plugin-hooks"])
-@HOOK_LINE
-def test_a_generated_handoff_hook_line_reaches_its_script_with_its_input_and_exits_0(
-        shell: str, plugin: bool, tmp_path: Path) -> None:
-    folder, project = hook_tree(tmp_path)
-    for command, line in handoff_lines(plugin):
-        result = run_hook_line(shell, line, plugin, folder, project)
-        arguments = [f"<{argument}>" for argument in command.split(" ")[1:]]
-        assert (result.returncode, result.stdout.splitlines()) == (0, [*arguments, PAYLOAD]), \
-            (line, result.stderr)
+def case_a_generated_handoff_hook_line_reaches_its_script_with_its_input_and_exits_0(
+        shell: str, folder: Path) -> None:
+    for plugin in (False, True):  # the repository's hooks, a plugin's
+        se, project = hook_tree(folder / f"plugin-{plugin}")
+        for command, line in handoff_lines(plugin):
+            result = run_hook_line(shell, line, plugin, se, project)
+            arguments = [f"<{argument}>" for argument in command.split(" ")[1:]]
+            assert (result.returncode, result.stdout.splitlines()) == (0, [*arguments, PAYLOAD]), \
+                (line, result.stderr)
+
+
+def case_with_no_git_bash_a_generated_handoff_hook_line_prints_the_install_line_and_exits_0(
+        shell: str, folder: Path) -> None:
+    for plugin in (False, True):
+        se, project = hook_tree(folder / f"plugin-{plugin}")
+        places = folder / f"plugin-{plugin}" / "Program Files"
+        places.mkdir()
+        # Only Windows PowerShell's own folder: the line starts it by name, and it holds no bash.
+        starter = Path(shutil.which("powershell") or "").parent
+        for command, line in handoff_lines(plugin):
+            result = run_hook_line(shell, line, plugin, se, project, env=bare_environment([starter], places))
+            assert (result.returncode, result.stdout) == (0, ""), (line, result.stderr)
+            assert INSTALL_LINE in result.stderr.splitlines(), (line, result.stderr)
+
+
+CASES = [value for name, value in list(globals().items()) if name.startswith("case_")]
 
 
 @windows
 @pytest.mark.parametrize("shell", POWERSHELLS)
-@pytest.mark.parametrize("plugin", [False, True], ids=["repository-hooks", "plugin-hooks"])
-@HOOK_LINE
-def test_with_no_git_bash_a_generated_handoff_hook_line_prints_the_install_line_and_exits_0(
-        shell: str, plugin: bool, tmp_path: Path) -> None:
-    folder, project = hook_tree(tmp_path)
-    places = tmp_path / "Program Files"
-    places.mkdir()
-    # Only Windows PowerShell's own folder: the line starts it by name, and it holds no bash.
-    starter = Path(shutil.which("powershell") or "").parent
-    for command, line in handoff_lines(plugin):
-        result = run_hook_line(shell, line, plugin, folder, project,
-                               env=bare_environment(tmp_path, [starter], places))
-        assert (result.returncode, result.stdout) == (0, ""), (line, result.stderr)
-        assert INSTALL_LINE in result.stderr.splitlines(), (line, result.stderr)
+@pytest.mark.spawns("entry: scripts/bash.ps1")
+def test_bash_ps1_hands_off_from_powershell_to_gits_bash(shell: str, tmp_path: Path) -> None:
+    """scripts/bash.ps1's one entry-point test, from each PowerShell: every case above, each in a
+    folder of its own."""
+    assert CASES
+    for case in CASES:
+        folder = tmp_path / case.__name__.removeprefix("case_")[:40]
+        folder.mkdir()
+        try:
+            case(shell, folder)
+        except AssertionError as failed:
+            raise AssertionError(f"{case.__name__}: {failed}") from failed
 
 
 # What names a script: the plugin build, the layout it generates (for both hosts),

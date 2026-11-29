@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+import child_environment
 import fake_processes
 import se_modules
 
@@ -92,7 +93,10 @@ def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() 
     assert "    needs: [reuse, kern-platforms, showcase]\n" in check
     # A required check that is skipped counts as passed: check runs whatever kern-platforms answered.
     assert "    if: ${{ !cancelled() }}\n" in check
-    assert re.search(r'if \[ "\$PLATFORMS" != success \]; then\n.*\n\s+exit 1', check), "check fails unless kern-platforms passed"
+    import ci_steps  # the step's one line runs it (tests/test_ci_reuse.py holds each answer)
+    assert "PLATFORMS: ${{ needs.kern-platforms.result }}" in check
+    assert "        run: python3 scripts/ci_steps.py platforms\n" in check
+    assert ci_steps.platforms({"PLATFORMS": "failure", "SUITE": "run"}) == 1, "check fails unless kern-platforms passed"
     assert "      - name: SE's start, hook and setup scripts passed on Windows\n" in check
 
 
@@ -241,7 +245,7 @@ def kern_at_pin(folder: Path, files: dict[str, str]) -> tuple[subprocess.Complet
     # with the step's environment, its exit code and output answered (tests/fake_processes.py).
     code = compile(script["run"], f"{KERN_AT_PIN}/action.yml", "exec")
     invocation = fake_processes.Invocation(["python3", "-c", "<step>"], {
-        "cwd": folder.parent, "env": {**os.environ, "FOLDER": folder.name, "GITHUB_OUTPUT": str(output)}})
+        "cwd": folder.parent, "env": child_environment.environment({"FOLDER": folder.name, "GITHUB_OUTPUT": str(output)})})
     answer = fake_processes.run_main(lambda _arguments: exec(code, {"__name__": "__main__"}), invocation)
     result = subprocess.CompletedProcess(invocation.argv, answer.returncode, answer.stdout.decode("utf-8"),
                                          answer.stderr.decode("utf-8"))

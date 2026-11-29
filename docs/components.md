@@ -578,7 +578,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
    - Dropping two programs breaks obs's callers, so it is a major release of obs.
 4. **se: `se components`** (se, at kern's and obs's new pins). `se components` is kern's verb, at the
    kern pin of package 1; `se_modules.py` keeps no command and no finder.
-   - `se start-components` (components/start), which `scripts/bootstrap.sh` runs with the binary
+   - `se start-components` (components/start), which `scripts/se_bootstrap.py` runs with the binary
      placed first, calls kern's finder in place of `se_modules.py sync --quiet`, as
      [The one owner](#the-one-owner) says.
    - The greeting reads `se components list --json`, and `[project] components` goes.
