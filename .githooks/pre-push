@@ -3,7 +3,7 @@
 # tree, messages and identities, with the local list's `remote:<name>` lines for that remote
 # (public_check.py --remote). git names the remote as $1, so a commit fetched from another remote
 # is checked on its way here; a URL with a space names no remote's refs and excludes none. A push
-# to the integration branch also needs a passing suite and public check recorded on the pushed
+# of a branch also needs a passing suite and public check recorded on the pushed
 # tree (work_tickets.py verified, the same guard work_tickets.py push runs). Its git goes through
 # se's git door (scripts/git_door.py), as every git command se runs does.
 script="$(dirname "$0")/se-script"

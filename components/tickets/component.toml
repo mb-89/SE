@@ -21,7 +21,7 @@ class = "batch"
 usage = "work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE]"
 summary = "move a ticket between states"
 group = "Tickets"
-help = "move a ticket between states"
+help = "move a ticket between states; todo goes to held or straight to done"
 class = "batch"
 
 [commands."work_tickets.py status"]

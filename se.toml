@@ -62,14 +62,6 @@ level = "warn"
 [integrate]
 landing = "fast-forward"
 
-# The gates the pull request's `check` job runs beside the suite and the public check, run by deliver
-# and integrate before they push, so a refusal never first shows in CI (docs/settings.md "Delivery
-# checks").
-[delivery_checks]
-hygiene = ["uv", "run", "--no-project", "python", "scripts/hygiene.py"]
-layout = ["uv", "run", "--no-project", "python", "scripts/se_plugin.py", "check"]
-commands = ["uv", "run", "--no-project", "python", "scripts/work_tickets.py", "docs", "--check"]
-
 # The filing commands check each ticket against its template (docs/templating.md "Templates"): `refuse` files none that
 # lacks a part its template requires. Read from the integration branch, so a branch cannot switch it off.
 [templates]
@@ -89,6 +81,25 @@ setup = ["uv", "run", "python", "tests/se_binary.py"]
 command = ["uv", "run", "pytest", "-q"]
 target_seconds = 60
 limit_seconds = 120
+
+# The checks of the tree that are no tests, run before the suite (work_tickets.py TreeCheck): a failure fails
+# the suite's verdict, so the one acceptance (work model "One acceptance") holds them in a worker's run,
+# deliver, integrate and CI's check job alike. The layout first, as the suite's start regenerates it.
+[tests.checks.layout]
+command = ["uv", "run", "python", "scripts/se_plugin.py", "check"]
+
+[tests.checks.command-reference]
+command = ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
+
+# The checks of SE's own checkout, not of its code, through git's real door (scripts/hygiene.py).
+[tests.checks.hygiene]
+command = ["uv", "run", "python", "scripts/hygiene.py"]
+
+# SE's Go components, on kern at its pin, as their tests below.
+[tests.checks.go-vet]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
+command = ["go", "vet", "./..."]
+directory = "components"
 
 # SE's Go components (components/README.md "Tests"), on kern at its pin: setup places it, the
 # clone components/go.mod replaces kern by (se.toml [components.kern]); kern's own tests run in kern's

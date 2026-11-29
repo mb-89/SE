@@ -68,6 +68,14 @@ def missing_program(invocation: fake_programs.Invocation) -> None:
     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
 
 
+
+@pytest.fixture
+def accepted(monkeypatch):
+    """The tree is acceptable on the integration branch: a test of what deliver and push do besides
+    the one acceptance, whose own tests are tests/test_push_guard.py."""
+    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+
 @pytest.fixture
 def planted_scripts() -> None:
     """The scripts a test plants for a project's suite, its setup and the suites beside it (se.toml
@@ -383,15 +391,15 @@ def test_intake_writes_one_ticket_per_requirement_and_a_delivery_ticket(worktree
                            "--repo", "git.example/owner/repo"]
     todo = worktree / ".se" / "work" / "todo"
     assert sorted(path.name for path in todo.iterdir()) == [
-        "delivery.md", "r1-make-install-tools-installs-every-tool.md",
-        "r2-issue-tooling-in-scripts-work-tickets-py.md"]
-    first = (todo / "r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
-    assert first.startswith("# r1-make-install-tools-installs-every-tool: `make install-tools`: ")
+        "5-delivery.md", "5-r1-make-install-tools-installs-every-tool.md",
+        "5-r2-issue-tooling-in-scripts-work-tickets-py.md"]
+    first = (todo / "5-r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
+    assert first.startswith("# 5-r1-make-install-tools-installs-every-tool: `make install-tools`: ")
     assert "Continued line of the first requirement." in first
     assert 'docs/design.md "Example".' in first and URL in first
-    second = (todo / "r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
-    assert "`r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
-    delivery = (todo / "delivery.md").read_text(encoding="utf-8")
+    second = (todo / "5-r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
+    assert "`5-r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
+    delivery = (todo / "5-delivery.md").read_text(encoding="utf-8")
     assert "- [ ] Setup reports every tool.\n- [ ] Tooling has tests.\n" in delivery
     assert "## not a heading inside a fence" in delivery
     report = work_tickets.status_report(worktree)
@@ -670,14 +678,37 @@ def test_probe_without_intake_creates_the_default_evidence_index(worktree):
     )
 
 
+def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
+    """Three work issues with the same requirement wording, taken by one worker: each keeps its
+    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
+    for number in (5, 6, 7):
+        gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
+        assert run(worktree, "intake", "--issue", str(number)) == 0
+    todo = worktree / ".se" / "work" / "todo"
+    names = sorted(path.stem for path in todo.iterdir())
+    assert names == [f"{number}-{name}" for number in (5, 6, 7) for name in (
+        "delivery", "r1-make-install-tools-installs-every-tool",
+        "r2-issue-tooling-in-scripts-work-tickets-py")]
+    assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
+    assert sorted(path.stem for path in todo.iterdir()) == names
+
+    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
+    assert ticket.is_file()
+    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
+    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
+
+
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     gh.issue["labels"] = [{"name": "work"}, {"name": "discovery"}]
 
     assert run(worktree, "intake", "--issue", "5") == 0
 
     evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    ticket = next((worktree / ".se" / "work" / "todo").glob("r1-*.md"))
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    ticket = next((worktree / ".se" / "work" / "todo").glob("5-r1-*.md"))
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert evidence.is_file()
     assert "Discovery evidence is recorded in the evidence index." in ticket.read_text(encoding="utf-8")
     assert "focused tests" not in ticket.read_text(encoding="utf-8")
@@ -693,8 +724,8 @@ def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     assert run(worktree, "move", "--id", ticket.stem, "--to", "held") == 0
     assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
 
-    assert run(worktree, "move", "--id", "delivery", "--to", "held") == 0
-    assert run(worktree, "move", "--id", "delivery", "--to", "done") == 1
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "held") == 0
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "done") == 1
 
 
 def test_discovery_intake_uses_the_project_declared_probe_root(worktree, gh):
@@ -1045,7 +1076,7 @@ OWNER_STEPS = ("## Owner step\n\n<!-- what the sessions' filters refuse -->\n\n"
 def test_intake_draft_and_check_carry_the_work_issues_owner_steps(worktree, gh, capsys):
     gh.issue["body"] = BODY.replace("## Verification", OWNER_STEPS + "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert ('- [ ] The field report\'s "## Owner step" carries the owner step: Schedule the '
             "follow-up run for Monday.\n" in delivery)
     assert "carries the owner step: Add `example.com` to the allow list.\n" in delivery
@@ -1068,7 +1099,7 @@ def test_a_work_issue_without_owner_steps_adds_no_ticket_item_and_no_report_sect
     gh.issue["body"] = BODY.replace("## Verification", "## Owner step\n\n<!-- none -->\n\n"
                                                        "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert "Owner step" not in delivery
     assert "## Owner step" not in draft_complete_field_report(worktree).read_text(encoding="utf-8")
     assert work_tickets.owner_steps(BODY) == []
@@ -1123,7 +1154,7 @@ def test_intake_and_refresh_read_requirements_under_changes_after_filing(worktre
     gh.issue["body"] = SIX_REQUIREMENTS
     run(worktree, "intake", "--issue", "5")
     todo = sorted(path.name for path in (worktree / ".se" / "work" / "todo").iterdir())
-    assert any(name.startswith("r6-added-after-filing") for name in todo), todo
+    assert any(name.startswith("5-r6-added-after-filing") for name in todo), todo
 
     gh.issue["body"] = SIX_REQUIREMENTS.replace(
         "6. Added after filing.\n", "6. Added after filing.\n7. Added later.\n")
@@ -1548,6 +1579,7 @@ def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config
     [[{"name": "work"}], [{"name": "work"}, {"name": "discovery"}]],
     ids=["standard", "discovery"],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_is_idempotent_and_prints_configured_notification(
         worktree, gh, local_config, monkeypatch, capsys, labels, scripted_git):
     gh.issue["labels"] = labels
@@ -1585,58 +1617,7 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
     assert "Notify ahp-session:/other: field report in PR #7" in capsys.readouterr().out
 
 
-DELIVERY_CHECKS = '[delivery_checks]\nhygiene = ["hygiene-check"]\nlayout = ["layout-check", "--strict"]\n'
-
-
-def test_deliver_runs_each_delivery_check_before_its_push_and_a_failing_one_pushes_nothing(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    """docs/settings.md "Delivery checks": the pull request's gates run before the push, so a
-    refusal never first shows in CI; the first that fails names itself, its exit code and its
-    output, and nothing is pushed or opened."""
-    (worktree / "se.toml").write_text(IDENTITY + DELIVERY_CHECKS, encoding="utf-8")
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    started: list[list[str]] = []
-    failing = {"layout-check"}
-
-    def process(arguments, **kwargs):
-        started.append(list(arguments))
-        code = 3 if arguments[0] in failing else 0
-        return subprocess.CompletedProcess(arguments, code, "", "layout: agents/ is stale\n" if code else "")
-
-    monkeypatch.setattr(work_tickets.process_door, "run", process)
-    with pytest.raises(work_tickets.QueueError) as refused:
-        work_tickets.deliver(worktree)
-    assert str(refused.value) == ("deliver: delivery check layout failed with exit code 3 (layout-check --strict); "
-                                  "nothing was pushed:\nlayout: agents/ is stale")
-    assert ["hygiene-check"] in started and ["layout-check", "--strict"] in started
-    assert not any("push" in call for call in scripted_git.calls)
-    assert not any(call[:2] == ["pr", "create"] for call in gh.calls)
-    assert "deliver: delivery check hygiene: passed" in capsys.readouterr().out
-    failing.clear()
-    assert run(worktree, "deliver") == 0
-    assert ["-C", str(worktree), "push", "-u", "origin", BRANCH] in scripted_git.calls
-    assert "deliver: delivery check layout: passed" in capsys.readouterr().out
-
-
-def test_a_delivery_check_table_that_is_no_command_is_refused_naming_the_entry(worktree):
-    (worktree / "se.toml").write_text(IDENTITY + '[delivery_checks]\nhygiene = "hygiene.py"\n', encoding="utf-8")
-    with pytest.raises(work_tickets.QueueError, match=r"deliver: se\.toml: \[delivery_checks\] hygiene must be a command"):
-        work_tickets.run_delivery_checks(worktree, "deliver")
-
-
-def test_ses_delivery_checks_are_the_gates_its_check_job_runs():
-    """SE's own table names the scripts the pull request's `check` job runs beside the suite."""
-    import tomllib
-    table = tomllib.loads((work_tickets.SE_ROOT / "se.toml").read_text(encoding="utf-8"))["delivery_checks"]
-    workflow = (work_tickets.SE_ROOT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8")
-    for name, command in table.items():
-        script = next(word for word in command if word.startswith("scripts/"))
-        assert script in workflow, f"{name}: {script} is no step of the check job"
-
-
+@pytest.mark.usefixtures("accepted")
 def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
         worktree, gh, monkeypatch, capsys, scripted_git):
     """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
@@ -1681,6 +1662,7 @@ def test_a_deliver_that_fails_after_recording_puts_the_record_back(
     ("state", "creates"),
     [("open", False), ("merged", True), ("closed", True), ("missing", True)],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_uses_only_an_open_pull_request(
         worktree, gh, monkeypatch, state, creates, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -1700,6 +1682,7 @@ def test_deliver_uses_only_an_open_pull_request(
 
 
 @pytest.mark.parametrize("branch", [BRANCH, "example-work"], ids=["old-name", "name"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_issue(
         worktree, gh, monkeypatch, capsys, scripted_git, branch):
     gh.issue["title"] = branch
@@ -1727,6 +1710,7 @@ def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_
     assert not any(call[0] == "issue" and call[1] != "view" for call in gh.calls)
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_publishes_an_authorized_fix_without_a_work_issue(
         worktree, gh, monkeypatch, capsys):
     gh.pull_request = None
@@ -6793,7 +6777,7 @@ NON_FAST_FORWARD = (
 
 
 @pytest.fixture
-def fake_push(main_checkout, monkeypatch):
+def fake_push(main_checkout, monkeypatch, accepted):
     """A fake git push answering from a script of (exit code, stderr); waits are recorded, not slept.
 
     Its checkout turns the public check off, so the retry tests reach the push; the gate's own
@@ -7648,6 +7632,7 @@ POST_MERGE_BODY = BODY.replace("- [ ] Tooling has tests.", "- [ ] CI is green on
 
 @pytest.mark.parametrize(
     ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_acceptance(
         worktree, gh, monkeypatch, body, keyword, scripted_git):
     gh.issue["body"] = body
@@ -7978,6 +7963,7 @@ class FlowGh:
         return ""
 
 
+@pytest.mark.usefixtures("accepted")
 def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
         main_checkout, monkeypatch, capsys):
     """Acceptance: draft, check, deliver, queue, release kind and integrate on fakes, from one work
@@ -8269,6 +8255,7 @@ def test_field_report_check_warns_on_platform_code_without_green_platform_legs(
         assert f"{run_['name']} {run_['conclusion']} {run_['html_url']}" in out
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -8297,6 +8284,7 @@ def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
     assert any(call[:2] == ["pr", "edit"] for call in gh.calls)  # delivered all the same
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_without_blocking_where_github_cannot_be_read(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")

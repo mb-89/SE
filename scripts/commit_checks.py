@@ -46,23 +46,22 @@ class SetupError(Exception):
     """A table the checks cannot run from, or git failing to read the index."""
 
 
-def checks(settings: str, source: str = SETTINGS, name_of: str = TABLE) -> dict[str, list[str]]:
-    """The checks the table `name_of` of `settings` (an `se.toml`'s text) names, in its order:
-    name -> command; the commit checks by default, `deliver`'s `[delivery_checks]` too. No table,
-    no checks; a table that maps a name to anything but a non-empty list of strings is refused,
-    naming `source` and the entry."""
+def checks(settings: str, source: str = SETTINGS) -> dict[str, list[str]]:
+    """The commit checks `settings` (an `se.toml`'s text) names, in its order: name -> command.
+    No table, no checks; a table that maps a name to anything but a non-empty list of strings is
+    refused, naming `source` and the entry."""
     try:
         data = tomllib.loads(settings)
     except tomllib.TOMLDecodeError as error:
         raise SetupError(f"{source}: {error}") from error
-    table = data.get(name_of, {})
+    table = data.get(TABLE, {})
     if not isinstance(table, dict):
-        raise SetupError(f"{source}: [{name_of}] must be a table of check names and commands")
+        raise SetupError(f"{source}: [{TABLE}] must be a table of check names and commands")
     found = {}
     for name, command in table.items():
         if not (isinstance(command, list) and command
                 and all(isinstance(word, str) and word for word in command)):
-            raise SetupError(f"{source}: [{name_of}] {name} must be a command, a non-empty array of "
+            raise SetupError(f"{source}: [{TABLE}] {name} must be a command, a non-empty array of "
                              "strings such as [\"go\", \"run\", \"./cmd/kern\", \"forbids\"]")
         found[name] = command
     return found
