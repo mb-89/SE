@@ -108,13 +108,12 @@ Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` rea
 package the binary's main hands the verb to before kern's dispatch, as each command takes flags of
 its own, not a component on the bus. Each command keeps the flags and the words of the
 `work_tickets.py` command it ports, which routes to it through `scripts/go_door.py` `route` with
-the caller's streams; SE's Python asks the guard through `go_door.completed`.
+the caller's streams.
 
 - **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
-  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `guard`,
-  the field report's removals (`guard.go`), and `checks` (`checks.go`). The rest of the group
-  stays in `work_tickets.py` until its port ([docs/scripts-become-components.md "The
-  order"](../docs/scripts-become-components.md#the-order)).
+  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), and
+  `checks` (`checks.go`). The rest of the group stays in `work_tickets.py` until its port
+  ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
   suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
   API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own

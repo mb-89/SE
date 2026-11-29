@@ -201,14 +201,3 @@ func apiPath(p delivery.Program) string {
 	}
 	return ""
 }
-
-func mustRead(t *testing.T, path string) string {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(data)
-}
-
-func gitCommand(dir string, args []string) git.Command { return git.Command{Dir: dir, Args: args} }

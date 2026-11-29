@@ -176,20 +176,12 @@ func (s *gitSim) answer(dir string, args []string, env []string) (string, *refus
 		return s.log(r, rest)
 	case "rev-list":
 		return s.revList(r, rest)
-	case "diff":
-		return s.diff(r, rest)
-	case "ls-tree":
-		return s.lsTree(r, rest)
 	case "status":
 		return s.status(r)
 	case "for-each-ref":
 		return s.forEachRef(r, rest)
 	case "cat-file":
 		return s.catFile(r, rest)
-	case "archive":
-		return s.archive(r, rest)
-	case "ls-remote":
-		return s.lsRemote(r, rest)
 	case "symbolic-ref":
 		if r.head == "" {
 			return "", refusedWith(128, "fatal: ref HEAD is not a symbolic ref")

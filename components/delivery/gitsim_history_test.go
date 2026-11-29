@@ -1,10 +1,6 @@
 package delivery_test
 
 import (
-	"archive/tar"
-	"bytes"
-	"crypto/sha1"
-	"encoding/hex"
 	"fmt"
 	"sort"
 	"strconv"
@@ -12,8 +8,8 @@ import (
 )
 
 // The git sim's history and transfer commands (gitsim_test.go holds its repositories): merge-base,
-// merge, fetch, push, show, log, rev-list, diff, ls-tree, archive, ls-remote, status, for-each-ref
-// and cat-file, answered as git answers them.
+// merge, fetch, push, show, log, rev-list, status, for-each-ref and cat-file, answered as git
+// answers them.
 func (s *gitSim) mergeBase(r *simRepo, args []string) (string, *refusal) {
 	if len(args) == 3 && args[0] == "--is-ancestor" {
 		a, okA := s.resolve(r, args[1])
@@ -410,120 +406,6 @@ func (s *gitSim) revList(r *simRepo, args []string) (string, *refusal) {
 	return lines(ids), nil
 }
 
-func (s *gitSim) diff(r *simRepo, args []string) (string, *refusal) {
-	mode := "patch"
-	var revs []string
-	paths := false
-	var only []string
-	nul := false
-	for _, a := range args {
-		switch {
-		case a == "-z":
-			nul = true
-		case a == "--name-status":
-			mode = "status"
-		case a == "--name-only":
-			mode = "names"
-		case a == "--":
-			paths = true
-		case paths:
-			only = append(only, a)
-		case strings.HasPrefix(a, "-"):
-		default:
-			revs = append(revs, a)
-		}
-	}
-	var from, to map[string]string
-	switch {
-	case len(revs) == 1 && strings.Contains(revs[0], "..."):
-		a, b, _ := strings.Cut(revs[0], "...")
-		ia, okA := s.resolve(r, a)
-		ib, okB := s.resolve(r, b)
-		if !okA || !okB {
-			return "", refusedWith(128, "fatal: bad revision '%s'", revs[0])
-		}
-		from, to = s.files(s.base(ia, ib)), s.files(ib)
-	case len(revs) == 1 && strings.Contains(revs[0], ".."):
-		a, b, _ := strings.Cut(revs[0], "..")
-		revs = []string{a, b}
-		fallthrough
-	case len(revs) == 2:
-		ia, okA := s.resolve(r, revs[0])
-		ib, okB := s.resolve(r, revs[1])
-		if !okA || !okB {
-			return "", refusedWith(128, "fatal: bad revision")
-		}
-		from, to = s.files(ia), s.files(ib)
-	case len(revs) == 1:
-		ia, ok := s.resolve(r, revs[0])
-		if !ok {
-			return "", refusedWith(128, "fatal: bad revision '%s'", revs[0])
-		}
-		from, to = s.files(ia), s.disk(r)
-	default:
-		from, to = s.files(r.headCommit()), s.disk(r)
-	}
-	names := map[string]bool{}
-	for k := range from {
-		names[k] = true
-	}
-	for k := range to {
-		names[k] = true
-	}
-	var out []string
-	for _, name := range sortedKeys(boolsToStrings(names)) {
-		if len(only) > 0 && !within(name, only) {
-			continue
-		}
-		a, aok := from[name]
-		b, bok := to[name]
-		if aok && bok && a == b {
-			continue
-		}
-		switch mode {
-		case "names":
-			out = append(out, name)
-		case "status":
-			status := "M"
-			if !aok {
-				status = "A"
-			} else if !bok {
-				status = "D"
-			}
-			if nul {
-				out = append(out, status, name)
-			} else {
-				out = append(out, status+"\t"+name)
-			}
-		default:
-			old, now := "a/"+name, "b/"+name
-			if !aok {
-				old = "/dev/null"
-			}
-			if !bok {
-				now = "/dev/null"
-			}
-			out = append(out, "diff --git a/"+name+" b/"+name, "--- "+old, "+++ "+now)
-			out = append(out, hunks(splitText(a, aok), splitText(b, bok))...)
-		}
-	}
-	if nul {
-		if len(out) == 0 {
-			return "", nil
-		}
-		return strings.Join(out, "\x00") + "\x00", nil
-	}
-	return lines(out), nil
-}
-
-func boolsToStrings(m map[string]bool) map[string]string {
-	out := map[string]string{}
-	for k := range m {
-		out[k] = ""
-	}
-	return out
-}
-
 func within(name string, specs []string) bool {
 	for _, s := range specs {
 		if name == s || strings.HasPrefix(name, strings.TrimSuffix(s, "/")+"/") {
@@ -531,85 +413,6 @@ func within(name string, specs []string) bool {
 		}
 	}
 	return false
-}
-
-func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
-	rev, names, nul := "HEAD", false, false
-	for _, a := range args {
-		switch {
-		case a == "--name-only":
-			names = true
-		case a == "-z":
-			nul = true
-		case !strings.HasPrefix(a, "-"):
-			rev = a
-		}
-	}
-	id, ok := s.resolve(r, rev)
-	if !ok {
-		return "", refusedWith(128, "fatal: Not a valid object name %s", rev)
-	}
-	files := s.files(id)
-	var out []string
-	for _, name := range sortedKeys(files) {
-		if names {
-			out = append(out, name)
-			continue
-		}
-		h := sha1.Sum([]byte(files[name]))
-		out = append(out, "100644 blob "+hex.EncodeToString(h[:])+"\t"+name)
-	}
-	if nul {
-		if len(out) == 0 {
-			return "", nil
-		}
-		return strings.Join(out, "\x00") + "\x00", nil
-	}
-	return lines(out), nil
-}
-
-func (s *gitSim) archive(r *simRepo, args []string) (string, *refusal) {
-	rev := "HEAD"
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			rev = a
-		}
-	}
-	id, ok := s.resolve(r, rev)
-	if !ok {
-		return "", refusedWith(128, "fatal: not a tree object: %s", rev)
-	}
-	var buf bytes.Buffer
-	w := tar.NewWriter(&buf)
-	files := s.files(id)
-	for _, name := range sortedKeys(files) {
-		_ = w.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(files[name])), Typeflag: tar.TypeReg})
-		_, _ = w.Write([]byte(files[name]))
-	}
-	_ = w.Close()
-	return buf.String(), nil
-}
-
-func (s *gitSim) lsRemote(r *simRepo, args []string) (string, *refusal) {
-	var target string
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			target = a
-		}
-	}
-	other := s.repos[canonical(target)]
-	if other == nil {
-		if o, bad := s.remoteRepo(r, target); bad == nil {
-			other = o
-		} else {
-			return "", refusedWith(128, "fatal: '%s' does not appear to be a git repository", target)
-		}
-	}
-	var out []string
-	for _, ref := range sortedKeys(other.refs) {
-		out = append(out, other.refs[ref]+"\t"+ref)
-	}
-	return lines(out), nil
 }
 
 func (s *gitSim) status(r *simRepo) (string, *refusal) {
@@ -672,54 +475,3 @@ func (s *gitSim) catFile(r *simRepo, args []string) (string, *refusal) {
 }
 
 // --- the tests' own setup, no command ---
-
-func splitText(text string, present bool) []string {
-	if !present || text == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-}
-
-func hunks(a, b []string) []string {
-	n, m := len(a), len(b)
-	lcs := make([][]int, n+1)
-	for i := range lcs {
-		lcs[i] = make([]int, m+1)
-	}
-	for i := n - 1; i >= 0; i-- {
-		for j := m - 1; j >= 0; j-- {
-			if a[i] == b[j] {
-				lcs[i][j] = lcs[i+1][j+1] + 1
-			} else if lcs[i+1][j] >= lcs[i][j+1] {
-				lcs[i][j] = lcs[i+1][j]
-			} else {
-				lcs[i][j] = lcs[i][j+1]
-			}
-		}
-	}
-	var out, removed, added []string
-	flush := func(i, j int) {
-		if len(removed)+len(added) > 0 {
-			out = append(out, fmt.Sprintf("@@ -%d,%d +%d,%d @@", i-len(removed)+1, len(removed), j-len(added)+1, len(added)))
-			out = append(out, removed...)
-			out = append(out, added...)
-			removed, added = nil, nil
-		}
-	}
-	i, j := 0, 0
-	for i < n || j < m {
-		switch {
-		case i < n && j < m && a[i] == b[j]:
-			flush(i, j)
-			i, j = i+1, j+1
-		case j < m && (i == n || lcs[i][j+1] >= lcs[i+1][j]):
-			added = append(added, "+"+b[j])
-			j++
-		default:
-			removed = append(removed, "-"+a[i])
-			i++
-		}
-	}
-	flush(i, j)
-	return out
-}

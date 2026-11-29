@@ -96,6 +96,29 @@ CROSS_REFERENCE_PATTERN = re.compile(
     r"/(?:issues|pull|blob|tree)(?![\w.-])[^\s)>\]]*(?<![.,;:!?])"
     r"|(?<![\w/.-])(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)#\d+"
 )
+REMOVED_PYTHON_TEST_PATTERN = re.compile(r"^-\s*def\s+(test_[A-Za-z0-9_]+)\s*\(")
+REMOVED_JAVASCRIPT_TEST_PATTERN = re.compile(
+    r"""^-\s*(?:test|it)\s*\(\s*(?P<quote>["'`])(?P<name>.*?)(?P=quote)"""
+)
+# A Removed behaviour line naming a folder whose tests moved to another repository
+# (`Moved: <folder> to <repository> at <commit> [as <path>]`), checked at that commit by `guard`.
+MOVED_FOLDER_PATTERN = re.compile(
+    r"Moved:\s+(?P<folder>[^\s]+)\s+to\s+(?P<repository>[\w.-]+)\s+at\s+"
+    r"(?P<commit>[0-9a-fA-F]{4,64})\b(?:\s+as\s+(?P<path>[^\s]+?))?[.,;]?(?:\s|$)"
+)
+FULL_COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# A sentence ends at ".", "!" or "?" (and any closing quotes or brackets) followed by whitespace,
+# or at the end of its block, so a dot inside a path, file name or version never ends one.
+SENTENCE_PATTERN = re.compile(r"\S.*?(?:[.!?]+[\"')\]]*(?=\s|$)|$)")
+# Markdown structure that ends a sentence: a fenced block's opening and closing line, a heading
+# line and an Obsidian block-id line (`^id` alone).
+FENCE_LINE_PATTERN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING_LINE_PATTERN = re.compile(r"^ {0,3}#{1,6}(?:\s|$)")
+BLOCK_ID_LINE_PATTERN = re.compile(r"^\s*\^[A-Za-z0-9-]+\s*$")
+PROTECTED_SENTENCE_CONTENT_PATTERN = re.compile(r"```.*?```|`[^`\n]*`|https?://[^\s`<>()]+", re.DOTALL)
+PROTECTED_DOT = "\uE000"
+PROTECTED_BANG = "\uE001"
+PROTECTED_QUESTION = "\uE002"
 FIELD_REPORT_RESULT_PATTERN = re.compile(r"\*\*Result:\*\*\s*(complete|partial)\s*(?:\n|$)")
 BRANCH_TIP_FIELD = re.compile(r"(\*\*Branch tip:\*\*[ \t]*)(`[^`\n]*`|\S*)")
 BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
@@ -844,6 +867,17 @@ def public_check_gate(root: Path, arguments: list[str], remedy: str, done: str =
             f"se.toml); {done}. {remedy}: {detail}; "
             f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
         )
+
+
+def authored_content_globs(root: Path) -> list[str]:
+    configured = project_config(root).get("authored_content")
+    if configured is None:
+        return []
+    if not isinstance(configured, list) or not all(
+        isinstance(glob, str) and glob for glob in configured
+    ):
+        raise QueueError("project.authored_content must be a list of non-empty globs")
+    return configured
 
 
 def config_value(key: str, repo: str | None, explicit: str | None) -> str | None:
@@ -2247,28 +2281,458 @@ def integration_ref(root: Path) -> str:
     return published_ref(root, integration_branch(root))
 
 
+def test_name(line: str) -> str | None:
+    """The test a line of a diff removes (`-def test_...`, `-test("...")`), or None."""
+    python = REMOVED_PYTHON_TEST_PATTERN.match(line)
+    if python is not None:
+        return python.group(1)
+    javascript = REMOVED_JAVASCRIPT_TEST_PATTERN.match(line)
+    return javascript.group("name") if javascript is not None else None
+
+
+def deleted_test_places(root: Path, branch: str) -> list[tuple[str, str]]:
+    """Each test `branch` removes as (file it was in, name), compared with where it forked from the
+    integration branch."""
+    base = integration_ref(root)
+    result = run_git(root, "diff", "--unified=0", "--src-prefix=a/", "--dst-prefix=b/",
+                     f"{base}...{branch}")
+    if result.returncode != 0:
+        detail = failure_detail(result)
+        raise QueueError(f"Cannot diff {base} against {branch}: {detail}")
+    found: list[tuple[str, str]] = []
+    path, header = "", False
+    for line in result.stdout.splitlines():
+        if line.startswith("diff --git "):
+            path, header = "", True
+            continue
+        if header:
+            if line.startswith("--- "):
+                old = line[4:].rstrip("\t")
+                path = old.removeprefix("a/") if old != "/dev/null" else ""
+            header = not line.startswith("@@")
+            continue
+        name = test_name(line)
+        if name is not None and (path, name) not in found:
+            found.append((path, name))
+    return found
+
+
+@dataclass(frozen=True)
+class MovedFolder:
+    """A Removed behaviour line `Moved: <folder> to <repository> at <commit> [as <path>]`: the
+    folder's tests went to `<path>` (default: the root) of `<repository>`, a repository beside the
+    checkout's origin, at `<commit>`."""
+
+    folder: str
+    repository: str
+    commit: str
+    path: str
+
+    @property
+    def line(self) -> str:
+        moved = f"Moved: {self.folder} to {self.repository} at {self.commit}"
+        return moved + (f" as {self.path}" if self.path else "")
+
+    def holds(self, path: str) -> bool:
+        return path == self.folder or path.startswith(self.folder + "/")
+
+    def destination(self, path: str) -> str:
+        """`path` under the folder, rebased to its path at the destination."""
+        relative = path[len(self.folder):].lstrip("/")
+        return "/".join(part for part in (self.path, relative) if part)
+
+
+def moved_folders(lines: list[str]) -> list[MovedFolder]:
+    found: list[MovedFolder] = []
+    for line in lines:
+        match = MOVED_FOLDER_PATTERN.search(line.replace("`", ""))
+        if match is not None:
+            found.append(MovedFolder(
+                match["folder"].strip("/"), match["repository"], match["commit"],
+                (match["path"] or "").strip("/"),
+            ))
+    return found
+
+
+def fetched_destination(root: Path, moved: MovedFolder, scratch: Path) -> str:
+    """The commit `moved` names, fetched from its repository into the bare repository `scratch`:
+    by its full id, shallow, that commit only; an abbreviated id is first looked up among the
+    destination's branch and tag tips, else in its whole history. Refused where it cannot be."""
+    remedy = (
+        f"name each test the branch deletes under {moved.folder} under Removed behaviour instead, "
+        "or fix the line and deliver again"
+    )
+
+    def refused(reason: str) -> QueueError:
+        return QueueError(
+            f"Cannot check the moved-folder line {moved.line!r}: {reason}; it never passes a move "
+            f"it could not check: {remedy}"
+        )
+
+    try:
+        url = se_home.resolve_module(root, f"../{moved.repository}.git")
+    except se_home.NoHome as error:
+        raise refused(str(error)) from error
+    initialized = run_git(scratch, "init", "-q", "--bare", str(scratch))
+    if initialized.returncode != 0:
+        raise refused(f"git init failed: {failure_detail(initialized)}")
+    commit = moved.commit.lower()
+    if not FULL_COMMIT_PATTERN.fullmatch(commit):
+        tips = run_git(scratch, "ls-remote", url)
+        if tips.returncode != 0:
+            raise refused(f"{moved.repository} cannot be read: {failure_detail(tips)}")
+        matches = {line.split()[0] for line in tips.stdout.splitlines()
+                   if line.split() and line.split()[0].startswith(commit)}
+        if len(matches) == 1:
+            commit = matches.pop()
+    if FULL_COMMIT_PATTERN.fullmatch(commit):
+        fetched = run_git(scratch, "fetch", "-q", "--depth=1", url, commit)
+    else:
+        fetched = run_git(scratch, "fetch", "-q", url, "+refs/heads/*:refs/heads/*",
+                          "+refs/tags/*:refs/tags/*")
+    if fetched.returncode != 0:
+        raise refused(f"{moved.repository} at {moved.commit} cannot be fetched: "
+                      f"{failure_detail(fetched)}")
+    resolved = run_git(scratch, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    if resolved.returncode != 0 or not resolved.stdout.strip():
+        raise refused(f"{moved.repository} holds no commit {moved.commit}")
+    return resolved.stdout.strip()
+
+
+def held_at_destination(
+    root: Path, moved: MovedFolder, places: list[tuple[str, str]],
+    sentences: list[tuple[str, str]] = (),
+) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    """The (path, name) pairs of `places` and the (path, sentence) pairs of `sentences` the
+    destination of `moved` holds, in the file at the path rebased from the folder: the same test,
+    found as `deleted_test_places` finds tests, and the same authored sentence, split as
+    `authored_sentences` splits it."""
+    held: set[tuple[str, str]] = set()
+    kept: set[tuple[str, str]] = set()
+    with tempfile.TemporaryDirectory(prefix="se-moved-") as directory:
+        scratch = Path(directory)
+        commit = fetched_destination(root, moved, scratch)
+        files = {
+            path for path in run_git(scratch, "ls-tree", "-r", "--name-only", commit)
+            .stdout.splitlines()
+        }
+        texts: dict[str, str] = {}
+
+        def text(path: str) -> str:
+            target = moved.destination(path)
+            if target not in texts:
+                shown = run_git(scratch, "show", f"{commit}:{target}") if target in files else None
+                texts[target] = shown.stdout if shown is not None and shown.returncode == 0 else ""
+            return texts[target]
+
+        names: dict[str, set[str]] = {}
+        for path, name in places:
+            if path not in names:
+                names[path] = {
+                    found for line in text(path).splitlines()
+                    if (found := test_name(f"-{line}")) is not None
+                }
+            if name in names[path]:
+                held.add((path, name))
+        prose: dict[str, set[str]] = {}
+        for path, sentence in sentences:
+            if path not in prose:
+                prose[path] = set(authored_sentences(text(path)))
+            if sentence in prose[path]:
+                kept.add((path, sentence))
+    return held, kept
+
+
+# Text a generator writes into an authored file is marked once, where it is written: a block between
+# the marker lines `generated_markers` makes for its generator, or a whole file under the notice of
+# se_plugin.py's build. The landing guard reads the marks and leaves that text out.
+GENERATED_BLOCK_PATTERN = re.compile(
+    r"^<!-- generated by [^\n]*: begin -->$.*?^<!-- generated by [^\n]*: end -->$",
+    re.DOTALL | re.MULTILINE)
+
+
 def generated_markers(generator: str) -> tuple[str, str]:
     """The begin and end lines around a block `generator` writes into an authored file."""
     return f"<!-- generated by {generator}: begin -->", f"<!-- generated by {generator}: end -->"
 
 
-def guard(root: Path, branch: str, report: str) -> None:
-    """The guard, the Go delivery component's (`se delivery guard`, components/delivery/guard.go):
-    refused, naming each, where the field report `report` does not name every test and authored
-    sentence `branch` (the local branch, else `origin/<branch>`) removes under its Removed
+def authored_text(text: str) -> str:
+    """`text` without what a generator wrote into it: nothing of a file the build generates whole,
+    and none of the marked generated blocks of any other."""
+    if sibling("se_plugin").NOTICE_PATTERN.search(text):
+        return ""
+    return GENERATED_BLOCK_PATTERN.sub("", text)
+
+
+def authored_blocks(text: str) -> list[tuple[bool, str]]:
+    """`text` cut where Markdown structure ends a sentence, as (prose, block) pairs: each fenced
+    block whole, each heading and block-id line alone, and the prose between them."""
+    blocks: list[tuple[bool, str]] = []
+    prose: list[str] = []
+    fence: list[str] = []
+    marker = ""
+
+    def flush() -> None:
+        if prose:
+            blocks.append((True, "\n".join(prose)))
+            prose.clear()
+
+    for line in HTML_COMMENT_PATTERN.sub("", authored_text(text)).splitlines():
+        if marker:
+            fence.append(line)
+            stripped = line.strip()
+            if stripped.startswith(marker) and not stripped.strip(marker[0]):
+                blocks.append((False, "\n".join(fence)))
+                fence.clear()
+                marker = ""
+        elif (opening := FENCE_LINE_PATTERN.match(line)) is not None:
+            flush()
+            fence.append(line)
+            marker = opening[1]
+        elif HEADING_LINE_PATTERN.match(line) or BLOCK_ID_LINE_PATTERN.match(line):
+            flush()
+            blocks.append((False, line))
+        else:
+            prose.append(line)
+    if fence:
+        blocks.append((False, "\n".join(fence)))
+    flush()
+    return blocks
+
+
+def authored_sentences(text: str) -> list[str]:
+    """The sentences of authored `text`, whitespace collapsed: the one splitter of the guard, at
+    landing and at delivery. A fenced block, a heading and a block-id line are each one sentence
+    and end the one before them; in prose, code spans and URLs stay whole with their sentence."""
+
+    def protect_dots(match: re.Match[str]) -> str:
+        protected = match.group()
+        trailing = protected[len(protected.rstrip(".!?")):]
+        body = protected[:len(protected) - len(trailing)] if trailing else protected
+        return body.replace(".", PROTECTED_DOT).replace("!", PROTECTED_BANG).replace(
+            "?", PROTECTED_QUESTION
+        ) + trailing
+
+    sentences: list[str] = []
+    for is_prose, block in authored_blocks(text):
+        normalized = re.sub(r"\s+", " ", block).strip()
+        if not normalized:
+            continue
+        if not is_prose:
+            sentences.append(normalized)
+            continue
+        protected = PROTECTED_SENTENCE_CONTENT_PATTERN.sub(protect_dots, normalized)
+        sentences.extend(
+            sentence.replace(PROTECTED_DOT, ".").replace(PROTECTED_BANG, "!").replace(
+                PROTECTED_QUESTION, "?"
+            ).strip()
+            for sentence in SENTENCE_PATTERN.findall(protected)
+        )
+    return sentences
+
+
+#: A Markdown link's target: a sentence whose words stay and whose links only point elsewhere, as
+#: when its section moves to another page, removes no prose.
+LINK_TARGET = re.compile(r"\]\([^)\s]*\)")
+
+
+def prose_key(sentence: str) -> str:
+    """`sentence` with its link targets left out: what the guard compares."""
+    return LINK_TARGET.sub("]()", sentence)
+
+
+def deleted_authored_sentences(root: Path, branch: str) -> list[str]:
+    """Each authored sentence `branch` removes, as `<path>: <sentence>`."""
+    return [f"{path}: {sentence}" for path, sentence in deleted_authored_places(root, branch)]
+
+
+def deleted_authored_places(root: Path, branch: str) -> list[tuple[str, str]]:
+    """The (path, sentence) pairs of the authored sentences `branch` removes: a sentence of an
+    authored file where it forked that no file the branch tracks holds, its link targets aside
+    (`prose_key`). A sentence moved to another file, authored or not, is kept."""
+    globs = authored_content_globs(root)
+    if not globs:
+        return []
+    base = integration_ref(root)
+    changed = run_git(root, "diff", "--name-status", "-z", f"{base}...{branch}")
+    if changed.returncode != 0:
+        detail = failure_detail(changed)
+        raise QueueError(f"Cannot diff {base} against {branch}: {detail}")
+    paths = changed.stdout.split("\0")
+    # The branch is compared with where it forked, as `base...branch` diffs it: what the
+    # integration branch gained since is no deletion of the branch's.
+    forked = run_git(root, "merge-base", base, branch)
+    if forked.returncode == 0 and forked.stdout.strip():
+        base = forked.stdout.strip()
+    old_files: list[tuple[str, str | None]] = []
+    new_files: list[tuple[str, str | None]] = []
+    index = 0
+    while index < len(paths) - 1:
+        status = paths[index]
+        index += 1
+        if status.startswith(("R", "C")):
+            old_path, new_path = paths[index:index + 2]
+            index += 2
+        else:
+            old_path = new_path = paths[index]
+            index += 1
+            if status == "A":
+                old_path = None
+            elif status == "D":
+                new_path = None
+        if any(
+            authored_content_matches(path, glob)
+            for path in (old_path, new_path)
+            if path is not None
+            for glob in globs
+        ):
+            old_files.append((old_path, base))
+            new_files.append((new_path, branch))
+
+    def content(path: str | None, revision: str) -> str:
+        if path is None:
+            return ""
+        result = run_git(root, "show", f"{revision}:{path}")
+        if result.returncode != 0:
+            detail = failure_detail(result)
+            raise QueueError(f"Cannot read {path} at {revision}: {detail}")
+        return result.stdout
+
+    new_sentences = {
+        prose_key(sentence)
+        for path, revision in new_files
+        for sentence in authored_sentences(content(path, revision))
+    }
+    found: list[tuple[str, str]] = []
+    for path, revision in old_files:
+        if path is None:
+            continue
+        for sentence in authored_sentences(content(path, revision)):
+            if prose_key(sentence) not in new_sentences and (path, sentence) not in found:
+                found.append((path, sentence))
+    if not found:
+        return found
+    # A sentence moved to another tracked file keeps its words there, authored or not (SE#1796).
+    read = {path for path, _ in new_files if path is not None}
+    elsewhere = {
+        prose_key(sentence)
+        for path, text in tracked_contents(root, branch)
+        if path not in read
+        for sentence in authored_sentences(text)
+    }
+    return [(path, sentence) for path, sentence in found if prose_key(sentence) not in elsewhere]
+
+
+def tracked_contents(root: Path, revision: str) -> list[tuple[str, str]]:
+    """Each file `revision` tracks with its text, authored or not (a sentence moved to any of them
+    keeps its words, SE#1796): one tree listing and one batched object read, rather than one
+    `git show` process per file."""
+    listed = run_git(root, "ls-tree", "-r", "-z", revision)
+    if listed.returncode != 0:
+        raise QueueError(f"Cannot list the files of {revision}: {failure_detail(listed)}")
+    blobs: list[tuple[str, str]] = []
+    for entry in listed.stdout.split("\0"):
+        if not entry:
+            continue
+        metadata, separator, path = entry.partition("\t")
+        fields = metadata.split()
+        if separator and len(fields) == 3 and fields[1] == "blob":
+            blobs.append((path, fields[2]))
+    if not blobs:
+        return []
+
+    batch = git_door.run(
+        "cat-file", "--batch", root=root,
+        stdin="".join(f"{object_id}\n" for _, object_id in blobs).encode(),
+        binary=True,
+    )
+    if batch.returncode != 0:
+        detail = batch.stderr.decode("utf-8", "replace").strip()
+        raise QueueError(
+            f"Cannot read authored files at {revision}: {detail or f'git cat-file exited {batch.returncode}'}"
+        )
+
+    contents: list[tuple[str, str]] = []
+    output = batch.stdout
+    offset = 0
+    for path, object_id in blobs:
+        line_end = output.find(b"\n", offset)
+        if line_end < 0:
+            raise QueueError(f"git cat-file --batch returned an incomplete header for {path}")
+        header = output[offset:line_end].split()
+        if (
+            len(header) != 3
+            or header[0].decode("ascii", "replace") != object_id
+            or header[1] != b"blob"
+        ):
+            raise QueueError(f"git cat-file --batch returned an unexpected object for {path}")
+        if not header[2].isdigit():
+            raise QueueError(f"git cat-file --batch returned an invalid size for {path}")
+        start = line_end + 1
+        end = start + int(header[2])
+        if end >= len(output) or output[end:end + 1] != b"\n":
+            raise QueueError(f"git cat-file --batch returned incomplete content for {path}")
+        contents.append((path, output[start:end].decode("utf-8", "replace")))
+        offset = end + 1
+    if offset != len(output):
+        raise QueueError("git cat-file --batch returned unexpected trailing content")
+    return contents
+
+
+def authored_content_matches(path: str, glob: str) -> bool:
+    pattern = re.escape(glob)
+    pattern = pattern.replace(r"\*\*/", r"(?:.*/)?")
+    pattern = pattern.replace(r"\*\*", r".*")
+    pattern = pattern.replace(r"\*", r"[^/]*")
+    pattern = pattern.replace(r"\?", r"[^/]")
+    return re.fullmatch(pattern, path) is not None
+
+
+def guard(root: Path, branch: str, report: str) -> list[str]:
+    """The tests and authored sentences `branch` (the local branch, else `origin/<branch>`)
+    removes, refused where the field report `report` does not name each under its Removed
     behaviour."""
-    with tempfile.TemporaryDirectory(prefix="se-guard-") as directory:
-        file = Path(directory) / "field-report.md"
-        file.write_text(f"{REPORT_BEGIN}\n{report}{REPORT_END}\n", encoding="utf-8", newline="\n")
-        try:
-            done = go_door.completed(["delivery", "guard", "--worktree", str(root), "--branch", branch,
-                                      "--pr-description", str(file)])
-        except go_door.GoDoorError as error:
-            raise QueueError(f"se delivery guard: {error}") from None
-    if done.returncode:
-        said = (done.stderr or done.stdout).strip()
-        raise QueueError(said.removeprefix("error: ") if done.returncode == 1
-                         else f"se delivery guard exited {done.returncode}: {said}")
+    branch = branch_head(root, branch)
+    places = deleted_test_places(root, branch)
+    removed_tests = list(dict.fromkeys(name for _, name in places))
+    removed_places = deleted_authored_places(root, branch)
+    removed_sentences = [f"{path}: {sentence}" for path, sentence in removed_places]
+    section = section_content(report, REMOVED_SECTION)
+    named = re.sub(r"\s+", " ", "\n".join(section))
+    unnamed = [(path, name) for path, name in places if name not in named]
+    unnamed_prose = [(path, sentence) for path, sentence in removed_places
+                     if f"{path}: {sentence}" not in named]
+    moves = moved_folders(section)
+    checked: list[str] = []
+    def owner(path: str) -> MovedFolder | None:
+        """The moved folder a deleted test's file lies in, the deepest where folders nest."""
+        holding = [moved for moved in moves if moved.holds(path)]
+        return max(holding, key=lambda moved: len(moved.folder)) if holding else None
+
+    for moved in moves:
+        under = [place for place in unnamed if owner(place[0]) == moved]
+        prose = [place for place in unnamed_prose if owner(place[0]) == moved]
+        held, kept = held_at_destination(root, moved, under, prose)
+        checked.append(moved.line)
+        unnamed = [place for place in unnamed if place not in held]
+        unnamed_prose = [place for place in unnamed_prose if place not in kept]
+    missing = [
+        *dict.fromkeys(name for _, name in unnamed),
+        *[f"{path}: {sentence}" for path, sentence in unnamed_prose],
+    ]
+    if missing:
+        lines = (
+            f"; checked at their destination by {', '.join(repr(line) for line in checked)}, "
+            "which holds none of these under the moved path"
+            if checked else ""
+        )
+        raise QueueError(
+            "Field report must name each deleted or renamed test and authored sentence: "
+            + ", ".join(missing) + f", each compared with where the branch forked from "
+            f"{integration_ref(root)}{lines}: name them under its Removed behaviour and deliver "
+            "again"
+        )
+    return [*removed_tests, *removed_sentences]
 
 
 def delivery_branch(root: Path, issue: dict[str, object]) -> str:
@@ -12438,7 +12902,14 @@ def run_metrics(root: None, args: argparse.Namespace) -> int:
          arg("--pr-description", required=True, type=Path, metavar="FILE",
              help=PR_DESCRIPTION_HELP + ", naming approved removed behaviour and tests"))
 def run_guard(root: Path, args: argparse.Namespace) -> int:
-    return routed_to_go(args)
+    file = args.pr_description
+    removed = guard(root, args.branch, report_in(read_file(file, "field report"), str(file)))
+    if removed:
+        for name in removed:
+            print(f"Field report names removed protected content: {name}")
+    else:
+        print("No removed protected content found.")
+    return 0
 
 
 @command("deliver", "sync, check the field report, push, and create or update the pull request "
@@ -14046,7 +14517,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity", "verified", "accept", "guard", "checks"})
+IN_GO = frozenset({"identity", "verified", "accept", "checks"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

@@ -436,18 +436,13 @@ def is_se_delivery(invocation: Invocation) -> bool:
     return is_se(invocation) and invocation.words[1:2] == ["delivery"]
 
 
-#: What `se delivery guard` says where the field report names every removal the branch makes.
-GUARD_PASSES = "No removed protected content found.\n"
-
-
 def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None) -> Handler:
     """A handler answering `se delivery <command>` for a test of what a Python caller does with a
     delivery command: the route's probe (`<command> --help`) with 0, each command from `answers` (an
     Answer, its stdout, its exit code, or a handler of the invocation). What a delivery command does
     is its Go tests' (components/delivery), so no Python twin computes it; a command `answers` does
-    not name fails the test, naming it. The guard (`guard`), which every delivery, field report check
-    and landing asks, passes unless `answers` names it (GUARD_PASSES)."""
-    given = {"guard": GUARD_PASSES, **(answers or {})}
+    not name fails the test, naming it."""
+    given = answers or {}
 
     def answer(invocation: Invocation) -> Answer | subprocess.CompletedProcess | int | str | None:
         lead = invocation.words[2] if len(invocation.words) > 2 else ""
