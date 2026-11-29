@@ -549,7 +549,7 @@ func Full(r Report, se string, env func(string) string) ([]string, error) {
 		lines = append(lines, item.Name+": in use "+use+"; latest "+vtext(s.Latest)+"; "+verdict)
 	}
 	if due {
-		lines = append(lines, "Refresh: uv run python "+filepath.ToSlash(se)+"/scripts/se_start.py refresh")
+		lines = append(lines, "Refresh: "+command(se, "refresh"))
 	}
 	lines = append(lines, checkLines(r, se)...)
 	lines = append(lines, componentLines(r, se)...)

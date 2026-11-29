@@ -112,6 +112,7 @@ settings checks and the generated docs.
 | `work_tickets.py test-seconds` | `work_tickets.py test-seconds [--worktree WORKTREE] [--runs N] [--run ID] [--report FILE] [--slowest N]` | print each test's seconds from CI's kept test reports: per run its wall, cpu and when each worker started and finished, then the slowest tests' median over the runs; by default the artifact test-reports of the newest passing check runs of a push to the integration branch that kept it; writes nothing |
 | `work_tickets.py turn-start` | `work_tickets.py turn-start [--worktree WORKTREE] [--repo REPO] [--all-repos]` | what SE reads at each turn's start, in one call: the pause state, the escalations, the delivered pull requests, the capacity, the startable and the claimed work, the outside issues and the fleet's findings, read at once while the checkout syncs; a part whose read fails names its cause. Exit code 1 while the fleet is paused. Without gh it prints the queue's and the fleet check's plans, exit code 2 |
 | `work_tickets.py unclaim` | `work_tickets.py unclaim --worktree WORKTREE [--repo REPO] issue [issue ...]` | undo claims no worker took |
+| `work_tickets.py work-check` | `work_tickets.py work-check [--worktree WORKTREE]` | print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings and the leftovers, each part with its error where its read failed; null without gh. It only reads |
 
 #### Review
 

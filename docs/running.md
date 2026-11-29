@@ -2,7 +2,7 @@
 
 ## Metrics
 
-Every run of a `work_tickets.py` or `se_start.py` subcommand appends one JSON line to
+Every run of a `work_tickets.py` subcommand appends one JSON line to
 `~/.se/metrics.jsonl` (`SE_METRICS` names another file), so the command that spends time or
 GitHub's limits can be named instead of guessed. `scripts/metrics.py` owns the line and the report.
 
@@ -49,7 +49,7 @@ The lines are per machine; the retro reads the report of the machine its integra
 
 A person never waits on a silent command. The budgets are declared once, in
 [scripts/feedback.py](../scripts/feedback.py), which owns them and the lines below; they hold every
-`work_tickets.py` and `se_start.py` subcommand:
+`work_tickets.py` subcommand:
 
 - First line within 1 s: a run that has shown nothing after half a second prints
   `<command>: working, nothing to show yet`.

@@ -141,7 +141,7 @@ in SE's `se.lock`, apart from any project's tree.
 
 ## The boot
 
-`se_start.py boot` gets a checkout up to speed, like `npm outdated` in one command, and lists what
+`se boot --se <se>` gets a checkout up to speed, like `npm outdated` in one command, and lists what
 is behind. It runs its steps in order, each decided from versions alone, and reports once:
 
 1. **The checkout current.** It fetches origin and brings the checkout to the newest tip of its
@@ -170,14 +170,18 @@ each named in its line.
 ## The update
 
 `/se:update`, the skill `update`, is the one command that takes everything: it runs
-`se_start.py update` and then follows what that prints. Each step is decided from versions alone:
+`se update --se <se>` and then follows what that prints. Each step is decided from versions alone:
 
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
    a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
-   - Once SE moved, each core that stands for the project or SE's root restarts with the binary the
-     start named and is handed the session's start, so no component answers with the code it
-     loaded before. One line each; a core that does not come back fails the update.
+   - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
+     it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
+     `bootstrap.sh --release-binary` where missing.
+   - Never the installed `se` nor the binary an earlier start named. The core is handed the
+     session's start, so no component answers with the code it loaded before.
+   - One line each; a core that does not come back fails the update, and one whose pinned binary
+     cannot be placed keeps running, named.
 3. **Every pin the newest releases need.** Each of the project's own pins whose newest release lies
    beyond it moves to that release: a range to `^<newest>` in `se.toml`, a go pin's require in
    its `go.mod`. A component's own pin is a ticket for its repository; a commit pin is named with
@@ -188,5 +192,6 @@ each named in its line.
    guide or else SE's, in order. The skill follows each, every step and then its check.
 
 It exits 0 where every step ran, and 1 where it stopped or a move failed. Run again, it moves
-nothing and prints `the update is done`. In a cloud session the [se agent](../src/agents/se.md#tools)
-runs it as its first action after the report; on a local machine on the person's yes.
+nothing and prints `the update is done`. Every session's start runs it before the agent gets
+control, `se start-update` ([Start and refresh](start.md#start-and-refresh)); by hand it runs where
+the start's lines say it stopped or failed, or on the person's `/se:update`.

@@ -1375,6 +1375,19 @@ class Breaking:
         return [f"no breaking release beyond a pin: {_plural(len(self.pins), 'pin')} checked"
                 + (f" ({', '.join(names)})" if names else "")]
 
+    def as_json(self) -> dict:
+        """Every pin with what the se binary's boot and update read of it, and the run's notes."""
+        def text(version: Version | None) -> str | None:
+            return version_text(version) if version else None
+
+        return {"pins": [{"path": list(pin.path), "name": pin.module.name, "version": pin.module.version,
+                          "go": pin.module.go, "ref": pin.module.ref, "base": text(pin.base),
+                          "newest": text(pin.newest), "admitted": text(pin.admitted),
+                          "reasons": list(pin.reasons), "beyond": pin.beyond, "breaking": pin.breaking,
+                          "pin": pin.pin_text(), "line": pin.line(),
+                          "arrow": _arrow(pin.path, pin.module.name)} for pin in self.pins],
+                "notes": self.notes}
+
     def error(self) -> str | None:
         """Why the listing failed: the components whose releases no offer named."""
         if not self.unread:
@@ -1701,6 +1714,9 @@ def build_parser() -> argparse.ArgumentParser:
     sync.add_argument("--frozen", action="store_true", help=f"install exactly what {LOCK} records and write "
                       f"no lock: refuse a range or go.mod pin it records no admitted release for, or an entry "
                       "the tree no longer reaches (CI, docs/modules.md \"Lock-only installs\")")
+    sync.add_argument("--unlock", action="append", default=[], metavar="NAME", help="lock this "
+                      "component of the tree at the newest release its pin admits, whatever se.lock "
+                      "records; repeated (the se binary's boot --upgrade and update)")
     sync.add_argument("--quiet", action="store_true", help="print only what the run says besides each placed "
                       "component's line: the start's components step, which the se binary's start-components "
                       "runs (components/start); an SE pin it refuses is one line, and the start goes on")
@@ -1711,6 +1727,9 @@ def build_parser() -> argparse.ArgumentParser:
                                 "it; one line where none is")
     moved.add_argument("--all", action="store_true", help="list every pin with its newest release and "
                        "whether it breaks, and what the run says besides")
+    moved.add_argument("--json", action="store_true", help="every pin and what the run says besides as "
+                       "JSON, exit code 0 also where a component's releases could not be read: the se "
+                       "binary's boot and update read it (components/start)")
     update = commands.add_parser("update", help=f"find a component again, move its pin to the newest "
                                  f"{TRACKED_BRANCH} commit (a range's lock to its newest release) and sync")
     update.add_argument("name", nargs="?", help="component to update")
@@ -1724,6 +1743,12 @@ def build_parser() -> argparse.ArgumentParser:
     candidate.add_argument("to", help="tag, branch or commit of the candidate")
     candidate.add_argument("check", nargs=argparse.REMAINDER, help="-- and the command to run; default: se.toml "
                            "[tests] command")
+    lock = commands.add_parser("lock", help=f"set one component's entry of {LOCK} to a release and its "
+                               "commit, the others kept: the se binary's refresh, once that release passed "
+                               "its trial (components/start)")
+    lock.add_argument("name", help="component of the tree")
+    lock.add_argument("version", help="the release, MAJOR.MINOR.PATCH")
+    lock.add_argument("commit", help="the full commit its tag points to")
     path = commands.add_parser("path", help="print the directory a component is used from")
     path.add_argument("name")
     commands.add_parser("kern-pin", help="print the version of the kern --root pins and where its release is "
@@ -1763,6 +1788,11 @@ def main(argv: list[str] | None = None) -> int:
             b = app_binary(source)
             print(b.name, b.version, b.download or NO_BASE, b.build_dir, b.package, source.as_posix())
             return 0
+        if args.command == "lock":
+            if parse_version(args.version) is None or not SHA_RE.match(args.commit):
+                raise ModuleError(f"lock {args.name}: needs a version MAJOR.MINOR.PATCH and a full commit")
+            write_lock(root, {**read_lock(root), args.name: (args.version, args.commit.lower())})
+            return 0
         local = load_local(args.local or default_local_config())
         try:
             modules = load_manifest(root)
@@ -1781,6 +1811,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if code else 0
         if args.command == "breaking":
             found = breaking(root, local)
+            if args.json:
+                print(json.dumps(found.as_json()))
+                return 0
             print("\n".join(found.lines(args.all)))
             failed = found.error()
             if failed:
@@ -1790,9 +1823,10 @@ def main(argv: list[str] | None = None) -> int:
         names = [args.name] if args.command == "update" and args.name else getattr(args, "names", [])
         if args.command == "sync":
             select(modules, names)
+            unlock = frozenset(args.unlock)
             if not args.quiet:
-                print("\n".join(sync_tree(root, local, names, frozen=args.frozen)))
-            elif said := place_tree(root, local, names, frozen=args.frozen)[1]:
+                print("\n".join(sync_tree(root, local, names, frozen=args.frozen, unlock=unlock)))
+            elif said := place_tree(root, local, names, frozen=args.frozen, unlock=unlock)[1]:
                 print("\n".join(said))
             return 0
         finder = Finder(root, local)

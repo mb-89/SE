@@ -1,7 +1,7 @@
 ---
 # SE's start report, the first text a session shows the person (docs/boot.md "The start report"):
-# a snippet, which scripts/se_start.py fills and scripts/interfaces.py writes through the schema
-# generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
+# a snippet, which the se binary's start-status fills (components/start report.go) and its Go
+# template engine renders. scripts/templates.py's docstring owns this note's format.
 name: boot-report
 version: 1.2.0
 kind: interface

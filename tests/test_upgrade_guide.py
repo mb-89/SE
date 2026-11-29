@@ -3,6 +3,7 @@ refusal of a breaking release without its section (docs/upgrading.md "How the gu
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,19 @@ def test_show_prints_the_sections_to_follow_in_order(tmp_path, capsys):
     assert capsys.readouterr().out == f"SE: no section of {guide.as_posix()} lies between 12.0.0 and 12.0.1\n"
     assert upgrade_guide.main(["show", "--guide", str(guide), "--name", "SE", "--from", "five",
                                "--to", "12"]) == 2
+
+
+def test_show_json_hands_the_se_binary_each_sections_title_and_text(tmp_path, capsys):
+    """The se binary's update reads the sections as JSON (components/start update.go)."""
+    guide = tmp_path / "upgrading.md"
+    guide.write_text(GUIDE, encoding="utf-8")
+    assert upgrade_guide.main(["show", "--guide", str(guide), "--name", "SE", "--from", "6.0.0",
+                               "--to", "12.0.0", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {"title": "SE 7", "text": "## SE 7\n\nWhat others do.\n"}, {"title": "SE 12", "text": "## SE 12\n\nKern 2.\n"}]
+    assert upgrade_guide.main(["show", "--guide", str(guide), "--name", "SE", "--from", "12",
+                               "--to", "12.0.1", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
 
 
 def test_a_breaking_release_without_its_section_is_refused(tmp_path):
