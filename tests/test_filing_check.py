@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import overhaul
+import fake_review_filing
 import retro
 import work_tickets
 
@@ -126,7 +127,7 @@ def test_filing_is_refused_while_a_retro_is_open_naming_it_and_nothing_is_filed(
 
 def test_report_state_allows_only_a_named_finding_issue(tmp_path, filed):
     open_retro = issue(40, "retro-due-20261120", created="2026-11-20T00:00:00Z", labels=("retro",))
-    marker = retro.report_state_comment("report", 2)
+    marker = fake_review_filing.state_marker("report", 2)
     door = Door(opened=[open_retro], comments={40: [{"body": marker}]})
 
     check(tmp_path, door, command="file", finding=retro.FindingRef("40:1"))
@@ -143,8 +144,8 @@ def test_report_state_refuses_finding_without_report_or_after_its_outcome(tmp_pa
     finding = retro.FindingRef("40:1")
     for comments, reason in (
         ([], "is running, not in report state"),
-        ([{"body": retro.report_state_comment("report", 2) + "\n"
-           + retro.outcome_comment(1, "declined", "not needed")}], "already recorded as declined"),
+        ([{"body": fake_review_filing.state_marker("report", 2) + "\n"
+           + fake_review_filing.outcome_marker(1, "declined", "not needed")}], "already recorded as declined"),
     ):
         with pytest.raises(work_tickets.ReviewDueError, match=reason):
             check(tmp_path, Door(opened=[open_retro], comments={40: comments}), finding=finding)
@@ -267,7 +268,7 @@ def test_every_run_kind_files_its_own_findings_once_its_report_is_in(tmp_path, f
         check(tmp_path, Door(opened=[run]))
     with pytest.raises(work_tickets.ReviewDueError, match="is running, not in report state"):
         check(tmp_path, Door(opened=[run]), finding=retro.FindingRef("40:1"))
-    door = Door(opened=[run], comments={40: [{"body": retro.report_state_comment("report", 2)}]})
+    door = Door(opened=[run], comments={40: [{"body": fake_review_filing.state_marker("report", 2)}]})
     assert check_kind(tmp_path, door, retro.FindingRef("40:2")) == kind
     with pytest.raises(work_tickets.ReviewDueError, match=rf"{kind} #40 is in report state; file "
                                                           r"only its findings with `work_tickets.py "
@@ -281,7 +282,7 @@ def blessed_door(kind: str, closed: bool) -> "Door":
     run = dict(OPEN_RUNS[kind])
     if closed:
         run.update(state="closed", closed_at="2026-11-21T00:00:00Z", state_reason="completed")
-    comments = {40: [{"body": retro.report_state_comment("blessed", 2)}]}
+    comments = {40: [{"body": fake_review_filing.state_marker("blessed", 2)}]}
     return Door(closed=[run], comments=comments) if closed else Door(opened=[run], comments=comments)
 
 
@@ -307,7 +308,7 @@ def test_every_run_kinds_report_opens_its_findings(kind, monkeypatch):
     closes either at once. The last outcome closes the run still open, a blessed overhaul too."""
     steps = retro.file_steps(REPO, 40, ["the report"], 2, what=kind).steps
     phase = "blessed" if kind == "overhaul" else "report"
-    assert steps[1].arguments["body"].startswith(retro.report_state_comment(phase, 2))
+    assert steps[1].arguments["body"].startswith(fake_review_filing.state_marker(phase, 2))
     assert [step.tool for step in steps] == ["add_issue_comment", "add_issue_comment"]
     assert [step.tool for step in retro.file_steps(REPO, 40, ["r"], 0, what=kind).steps][-1] == \
         "issue_write"
@@ -316,7 +317,7 @@ def test_every_run_kinds_report_opens_its_findings(kind, monkeypatch):
         missing: list = []
 
         def __init__(self):
-            self.given = [{"body": retro.report_state_comment(phase, 2)}]
+            self.given = [{"body": fake_review_filing.state_marker(phase, 2)}]
             self.closed = False
 
         def comments(self, number):

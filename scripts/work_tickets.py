@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import fnmatch
 import hashlib
 import importlib.util
 import json
@@ -206,7 +207,7 @@ class QueueError(Exception):
 
 
 # Relative to se's checkout: an absolute path would carry a user profile path into logs.
-WITHOUT_GH = "src/skills/work-model/SKILL.md#without-gh"
+WITHOUT_GH = "src/skills/work-model/references/without-gh.md#without-gh"
 
 
 class MissingGhError(QueueError):
@@ -1343,7 +1344,17 @@ def set_commit_identity(root: Path, command: str) -> tuple[str, str, str] | None
     return identity
 
 
+SYNC_COMMAND = "work_tickets.py sync"  # its progress budget's key (feedback.PROGRESS)
+
+
 def sync(root: Path) -> str:
+    """Fetch and merge the integration branch (and each fetched mirror) into the checkout,
+    saying past its progress budget that a fetch or merge still runs (feedback.ticking)."""
+    with feedback.ticking(SYNC_COMMAND, "fetching and merging"):
+        return synced(root)
+
+
+def synced(root: Path) -> str:
     set_commit_identity(root, "sync")
     remote = remote_repo(root)
     if remote is not None:
@@ -2115,7 +2126,7 @@ def outside_cutoffs(root: Path) -> dict[str, int]:
         f'name each repository and its cut-off in {root / "se.toml"}, as '
         '[outside] "<repo>" (beside the checkout\'s origin) or "<host>/<owner>/<repo>" = <last issue '
         'number before the fleet marker> '
-        '(the se checkout\'s src/skills/work-model/SKILL.md#outside-issues)'
+        '(the se checkout\'s src/skills/work-model/references/other-repositories.md#outside-issues)'
     )
     if not table:
         raise QueueError(f"intake --outside: no [outside] table; {remedy}")
@@ -5167,20 +5178,24 @@ def start(
     worktree_root: str | None,
     create: bool,
     cloud_agent: str | None = None,
+    separate: str | None = None,
 ) -> Path | None:
-    """Starts a startable work issue, locally or with a cloud worker."""
+    """Starts a startable work issue, locally or with a cloud worker. An issue on a part an issue
+    in progress touches (`shared_parts`) is refused, naming each, unless `separate` gives why it
+    stands alone: its work joins the running worker instead of a second one."""
     repo = resolve_repo(root, repo)
     refuse_while_paused("start", pause_issues(root, repo))
-    candidates = (
-        ready_issues(root, repo, allow_existing_branch=True)
-        if not create or claimed_here(root, number) else ready_issues(root, repo)
-    )
+    candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
+                              allow_shared=True)
     issue = next(
         (candidate for candidate in candidates if candidate["number"] == number),
         None,
     )
     if issue is None:
         raise QueueError(f"Issue #{number} is not startable")
+    shared = list(issue.get(SHARED_KEY) or [])
+    if shared and not separate:
+        raise shared_start_refusal(number, shared)
     refuse_long_queue(root, number, len(delivered_pull_requests(root, repo)))
     cloud = os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or cloud_agent is not None
     slots = capacity(root, repo, cloud=in_cloud() or cloud)
@@ -5196,13 +5211,24 @@ def start(
         mark_in_progress(root, number, repo, agent)
         beat_action_gh(root, repo)({"issue_number": number}, "set")
         forget_claim(root, number)
+        if shared:
+            record_separate(root, repo, number, shared, str(separate))
         return None
 
     path = start_worktree(root, number, repo, str(issue["title"]), worktree_root, create)[0]
     mark_in_progress(root, number, repo)
     beat_action_gh(root, repo)({"issue_number": number}, "set")
     forget_claim(root, number)
+    if shared:
+        record_separate(root, repo, number, shared, str(separate))
     return path
+
+
+def record_separate(root: Path, repo: str, number: int, shared: list[tuple[int, str, list[str]]],
+                    reason: str) -> None:
+    """Comment on #`number` why it stands alone although it shares a part with `shared`."""
+    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
+                     separate_comment(shared, reason))
 
 
 def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_root: str | None,
@@ -5370,24 +5396,73 @@ def running_in(root: Path, answer: object) -> int:
                and wanted <= issue_labels(issue))
 
 
-def refuse_full_start(root: Path, number: int, repo: str, cloud: bool, door: object | None,
-                      running_file: Path | None) -> None:
-    """Refuse `start` without gh where the worker limit (`worker_limit`) is reached: the workers
-    running read through kern's relay, else from `running_file`, the `list_issues` answer of
-    `running_step`. Where no limit holds (the cloud left open) it reads nothing."""
-    limit = worker_limit(root, cloud)
-    if limit is None:
-        return
+def running_answer(root: Path, repo: str, door: object | None, running_file: Path | None) -> object:
+    """The issues in progress as `running_step` reads them: through kern's relay, else from
+    `running_file`; None where neither is there."""
     step = running_step(root, repo)
     if door is not None:
-        answer = door.ask(step.tool, {key: value for key, value in step.arguments.items()
-                                      if key not in ("owner", "repo")})
-    elif running_file is not None:
-        try:
-            answer = json.loads(running_file.read_text(encoding="utf-8"))
-        except (OSError, UnicodeError, json.JSONDecodeError) as error:
-            raise QueueError(f"start: cannot read the running workers {running_file}: {error}") from error
-    else:
+        return door.ask(step.tool, {key: value for key, value in step.arguments.items()  # type: ignore[attr-defined]
+                                    if key not in ("owner", "repo")})
+    if running_file is None:
+        return None
+    try:
+        return json.loads(running_file.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise QueueError(f"start: cannot read the running workers {running_file}: {error}") from error
+
+
+def shared_start_refusal(number: int, shared: list[tuple[int, str, list[str]]]) -> QueueError:
+    """The refusal of `start` for an issue on the part of the work in progress `shared`."""
+    return QueueError(
+        f"Issue #{number} is not startable: it touches the same part as the work in progress, "
+        f"{shared_lines(shared)}; send it to that worker, as work on one part goes to one worker "
+        "(work model, Issues, \"Same part, one issue\"), or start it with --separate "
+        "\"<why it stands alone>\"")
+
+
+def separate_comment(shared: list[tuple[int, str, list[str]]], reason: str) -> str:
+    """The comment that records why an issue stands alone although it shares a part."""
+    return f"Stands alone although it touches the same part as {shared_lines(shared)}: {reason}\n"
+
+
+def refuse_shared_start(root: Path, number: int, issue: dict[str, object], repo: str,
+                        door: object | None, running_file: Path | None,
+                        separate: str | None, read: object = None) -> str:
+    """`start` without gh: refuse an issue on a part an issue in progress touches, unless
+    `separate` gives why it stands alone, which is then recorded on the issue; `read` is the issues
+    in progress where the worker limit read them already. Without them (no relay, no
+    `running_file`) it gives the line that names the read for the session, else ""."""
+    answer = read if read is not None else running_answer(root, repo, door, running_file)
+    if answer is None:
+        step = running_step(root, repo)
+        return (f"Before the steps above, list the issues in progress with your GitHub tools "
+                f"({step.tool}, {json.dumps(step.arguments)}); where one touches a path #{number}'s "
+                "Design owner names, send the work to its worker instead (work model, Issues, "
+                f"\"Same part, one issue\"); pass --running <file> to check it here ({WITHOUT_GH})")
+    issues = answer.get("issues") if isinstance(answer, dict) else answer
+    active = [item for item in issues if isinstance(item, dict)] if isinstance(issues, list) else []
+    shared = shared_parts(str(issue.get("body") or ""), active, number)
+    if shared and not separate:
+        raise shared_start_refusal(number, shared)
+    if shared and door is not None:
+        door.comment(number, separate_comment(shared, str(separate)))  # type: ignore[attr-defined]
+    elif shared:
+        print(f"Comment on #{number} (add_issue_comment): {separate_comment(shared, str(separate)).strip()}")
+    return ""
+
+
+def refuse_full_start(root: Path, number: int, repo: str, cloud: bool, door: object | None,
+                      running_file: Path | None) -> object:
+    """Refuse `start` without gh where the worker limit (`worker_limit`) is reached: the workers
+    running read through kern's relay, else from `running_file`, the `list_issues` answer of
+    `running_step`. Where no limit holds (the cloud left open) it reads nothing. Gives what it read,
+    None where it read nothing."""
+    limit = worker_limit(root, cloud)
+    if limit is None:
+        return None
+    step = running_step(root, repo)
+    answer = running_answer(root, repo, door, running_file)
+    if answer is None:
         raise QueueError(
             f"start: at most {limit} workers run at once ([workers] in se.toml), so start counts "
             f"those running: list them with your GitHub tools ({step.tool}, "
@@ -5397,12 +5472,14 @@ def refuse_full_start(root: Path, number: int, repo: str, cloud: bool, door: obj
     if running >= limit:
         raise QueueError(f"Issue #{number} is not startable: {running} workers run, the worker "
                          f"limit is {limit} ([workers] in se.toml); start it when one finishes")
+    return answer
 
 
 def start_handed_off(
     root: Path, number: int, repo: str, worktree_root: str | None, create: bool,
     cloud_agent: str | None, issue_file: Path | None, blockers_file: Path | None = None,
     running_file: Path | None = None, delivered_file: Path | None = None,
+    separate: str | None = None,
 ) -> tuple[Path | None, str, str]:
     """`start` where gh cannot reach GitHub: the issue as the relay reads it, else as the session's
     GitHub tools answered it (`issue_file`); held while a blocker holds it (`refuse_held_start`,
@@ -5437,7 +5514,8 @@ def start_handed_off(
     refuse_long_queue(root, number, delivered_count(root, number, repo, door, delivered_file,
                                                     "start"))
     cloud = os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or cloud_agent is not None
-    refuse_full_start(root, number, repo, in_cloud() or cloud, door, running_file)
+    read = refuse_full_start(root, number, repo, in_cloud() or cloud, door, running_file)
+    unchecked = refuse_shared_start(root, number, issue, repo, door, running_file, separate, read)
     agent = cloud_agent or os.environ.get("SE_CLOUD_AGENT", "")
     if cloud and not agent:
         raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
@@ -5452,6 +5530,8 @@ def start_handed_off(
                       claim_at=claim_at)
     if door is None:
         print(plan.text())
+        if unchecked:
+            print(unchecked)
     else:
         def assign(arguments: dict[str, object], _: str) -> None:
             door.ask("issue_write", {key: value for key, value in arguments.items()
@@ -5478,13 +5558,54 @@ def repository_label_arguments(root: Path, all_repos: bool) -> list[str]:
     return [] if all_repos else ["--label", repository_label(root)]
 
 
-def issue_ownership(issue: dict[str, object]) -> set[str]:
-    value = section(issue_sections(str(issue.get("body", ""))), "file ownership")
-    return {
+# A repository path a Design owner names: two or more segments, the last a file (with an
+# extension, or a glob) or a folder (a trailing slash); a URL is read out first.
+PART_PATH_PATTERN = re.compile(r"(?<![\w/.<>-])((?:\.?[\w*-]+/)+(?:[\w*-]*\.[\w*]+|))(?![\w/])")
+URL_PATTERN = re.compile(r"\w+:/{2}\S+")
+
+
+def issue_parts(body: str) -> set[str]:
+    """The part an issue touches, the one owner of "the same part" (work model "Same part, one
+    issue"): the repository paths its Design owner names and the lines of an older body's File
+    ownership."""
+    sections = issue_sections(body)
+    owner = URL_PATTERN.sub("", section(sections, "design owner"))
+    paths = {match.rstrip(".") for match in PART_PATH_PATTERN.findall(owner)}
+    return paths | {
         line.strip("` -")
-        for line in value.splitlines()
+        for line in section(sections, "file ownership").splitlines()
         if line.strip() and line.strip().lower() not in {"none", "n/a"}
     }
+
+
+def parts_overlap(one: str, other: str) -> bool:
+    """Whether two parts are one: the same path, one a folder holding the other, or a glob that
+    matches the other."""
+    if one == other or fnmatch.fnmatchcase(one, other) or fnmatch.fnmatchcase(other, one):
+        return True
+    return any(folder.endswith("/") and path.startswith(folder) for folder, path in ((one, other), (other, one)))
+
+
+def shared_parts(body: str, issues: list[dict[str, object]], exclude: int | None = None
+                 ) -> list[tuple[int, str, list[str]]]:
+    """Each of `issues` (number, title, body) on the same part as `body` (`issue_parts`), lowest
+    number first, without `exclude`: its number, its title and the parts both name."""
+    mine = issue_parts(body)
+    found = []
+    for issue in issues:
+        number = int(str(issue["number"]))
+        if number == exclude:
+            continue
+        theirs = issue_parts(str(issue.get("body") or ""))
+        shared = sorted(part for part in mine if any(parts_overlap(part, other) for other in theirs))
+        if shared:
+            found.append((number, str(issue.get("title") or ""), shared))
+    return sorted(found)
+
+
+def shared_lines(found: list[tuple[int, str, list[str]]]) -> str:
+    """`shared_parts` in words: `#<n> <title> (<parts>)`, joined."""
+    return "; ".join(f"#{number} {title} ({', '.join(parts)})" for number, title, parts in found)
 
 
 def branch_exists(root: Path, branch: str, repo: str) -> bool:
@@ -5510,20 +5631,27 @@ def concurrently(*calls: Callable[[], object]) -> list[object]:
         return [future.result() for future in futures]
 
 
+# The key under which `ready_and_claimed` keeps, on each candidate, the issues in progress on its
+# part (`shared_parts`).
+SHARED_KEY = "se_shared_parts"
+
+
 def ready_issues(
-    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False
+    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False,
+    allow_shared: bool = False,
 ) -> list[dict[str, object]]:
     """The startable work issues (`ready_and_claimed`)."""
-    return ready_and_claimed(root, repo, all_repos, allow_existing_branch)[0]
+    return ready_and_claimed(root, repo, all_repos, allow_existing_branch, allow_shared)[0]
 
 
 def ready_and_claimed(
-    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False
+    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False,
+    allow_shared: bool = False,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
     """The startable work issues: open, `work` and `ready`, not held, not waiting on a person
     (`waiting_on_person`), unblocked, with no branch yet (or only an unused claim of it on the
-    issue's remote, `unused_claim`, which `start` takes) and no file ownership an issue in
-    progress holds; and the claimed ones, the open issues labelled in-progress, with their bodies
+    issue's remote, `unused_claim`, which `start` takes) and, unless `allow_shared`, on no part an
+    issue in progress touches (`shared_parts`, kept on each under SHARED_KEY); and the claimed ones, the open issues labelled in-progress, with their bodies
     (`claim_of`). The two listings are read at once,
     then each candidate's blockers and branch at once."""
     labels = repository_label_arguments(root, all_repos)
@@ -5538,11 +5666,13 @@ def ready_and_claimed(
             "--json", "number,title,body,labels", "--limit", "200", *labels, *repo_arguments(repo),
         ]),
     ))
-    active_ownership = set().union(*(issue_ownership(item) for item in active))
+    for candidate in candidates:
+        if shared := shared_parts(str(candidate.get("body") or ""), active, int(str(candidate["number"]))):
+            candidate[SHARED_KEY] = shared
     startable = [candidate for candidate in candidates
                  if not issue_labels(candidate) & NOT_STARTABLE_LABELS
                  and not waiting_on_person(candidate)
-                 and not issue_ownership(candidate) & active_ownership]
+                 and (allow_shared or SHARED_KEY not in candidate)]
 
     def ready(candidate: dict[str, object]) -> bool:
         detail = issue_api(root, repo, f"issues/{int(candidate['number'])}")
@@ -6871,11 +7001,13 @@ def template_check(root: Path, repo: str, command: str, title: str, body: str, t
 
 def filed_once(root: Path, repo: str, command: str, title: str, body: str, filing: Step,
                existing: int | None = None, *, template: str, hold: bool = False,
-               given: str | None = None, prechecked: bool | None = None) -> Filed:
+               given: str | None = None, prechecked: bool | None = None,
+               listed: list[dict[str, object]] | None = None) -> Filed:
     """Run the dedupe plan around `filing` through gh, or print it where gh is not signed in; a
     body naming a missing se command is refused first (`refuse_dangling`), then the title and the
     body are checked against `template` (`template_check`), before anything is printed or written. Held
-    (`--hold`), the text as `given` is filed instead, labelled OFF_TEMPLATE_LABEL and not ready."""
+    (`--hold`), the text as `given` is filed instead, labelled OFF_TEMPLATE_LABEL and not ready.
+    `listed`, the open issues the command read just before, is the twin check's first read."""
     refuse_dangling(repo, command, body)
     held = (template_check(root, repo, command, title, body, template, existing, hold, given)
             if prechecked is None else prechecked)
@@ -6899,7 +7031,7 @@ def filed_once(root: Path, repo: str, command: str, title: str, body: str, filin
     issues = door.open_issues if door is not None else lambda: open_issues(root, repo)
 
     def find_twin(_: dict[str, object], __: str) -> dict[str, object]:
-        state["open"] = issues()
+        state["open"] = listed if listed is not None else issues()
         found = twins(state["open"], key, existing)  # type: ignore[arg-type]
         state["twin"] = found[0] if found else None
         return {"twin": state["twin"]}
@@ -7015,9 +7147,13 @@ def work_issue_filing(repo: str, title: str, body: str, labels: list[str]) -> St
 def file_work_issue(
     root: Path, title: str, file: Path | None, blockers: list[int], repo: str | None,
     extra: tuple[str, ...] = (), fields: Path | None = None, hold: bool = False, *,
-    gate: bool = True, ready: bool = True, finding=None,
+    gate: bool = True, ready: bool = True, finding=None, attach: int | None = None,
+    separate: str | None = None,
 ) -> str:
     """File a work issue with its labels and the `extra` ones, once (dedupe: work model, Issues);
+    where an open work issue touches the same part (`shared_parts`), file nothing until `attach`
+    names the issue the text is added to as a comment, or `separate` says why it stands alone,
+    which is recorded on the filed issue (work model, Issues, "Same part, one issue");
     with blockers, link them first and add `ready` last, so the issue is never startable before its
     blockers are linked. The body is `file`, or `fields` rendered through the work template, checked
     against it (docs/templating.md "Templates"). The filing check runs first (`filing_check`), unless `gate` is
@@ -7041,14 +7177,7 @@ def file_work_issue(
     check_door = filing_door(root, repo) if finding is not None else None
     kind = None
     if gate or finding is not None:
-        kind = filing_check(root, repo, "file", door=check_door, finding=finding)
-    if finding is not None:
-        kinds = [retro.RUN_KINDS[kind]] if kind else list(retro.RUN_KINDS.values())
-        if not any((int(match[1]), int(match[2])) == (finding.run, finding.finding)
-                   for run in kinds for match in run.reference.finditer(body)):
-            raise QueueError(f"file --finding {finding}: the work issue body must name exactly "
-                             f"`{kind or '<retro|overhaul>'} #{finding.run} finding "
-                             f"{finding.finding}`")
+        kind = filing_check(root, repo, "file", door=check_door, finding=finding, body=body)
     first = [label for label in labels if not blockers or label != "ready"]
     if hand_off() and blockers:
         raise QueueError(
@@ -7056,9 +7185,14 @@ def file_work_issue(
             "without --blocked-by and name the blockers as #<n> in the body's Blocked by, which "
             "holds the issue back from ready and start with no link, or run it where gh is "
             "signed in")
+    shared, listed = same_part(root, repo, title.strip(), body, attach, separate)
+    if attach is not None:
+        return attach_to(root, repo, attach, title.strip(), body)
     outcome = filed_once(root, repo, "file", title.strip(), body,
                          work_issue_filing(repo, title.strip(), body, first), template="work",
-                         hold=hold, given=given, prechecked=prechecked)
+                         hold=hold, given=given, prechecked=prechecked, listed=listed)
+    if shared and outcome.number is not None and not outcome.duplicate:
+        record_separate(root, repo, outcome.number, shared, str(separate))
     if finding is not None:
         issue_number = outcome.twin or outcome.lower or outcome.number
         if issue_number is not None:
@@ -7073,6 +7207,55 @@ def file_work_issue(
             run_gh(root, ["issue", "edit", str(outcome.number), "--add-label", "ready",
                           *repo_arguments(repo)])
     return outcome.line(repo, "work issue")
+
+
+def same_part(root: Path, repo: str, title: str, body: str, attach: int | None,
+              separate: str | None) -> tuple[list[tuple[int, str, list[str]]], list[dict[str, object]] | None]:
+    """The open work issues on the part `body` touches (`shared_parts`), its title's twins aside,
+    as `file` reads them just before it files, and the open issues read; refused where there are
+    some and neither `attach` nor `separate` answers them. Without gh it reads through kern's
+    relay, else names the read for the session and gives none."""
+    if hand_off():
+        door = relay_door(root, repo)
+        if door is None:
+            print("file: before filing, read the open work issues with your GitHub tools "
+                  "(list_issues); where one's Design owner names a path this body's Design owner "
+                  "names, add the text to it as a comment instead (work model, Issues, \"Same part, "
+                  "one issue\")")
+            return [], None
+        issues = door.open_issues()
+    else:
+        issues = open_issues(root, repo)
+    key = purpose_key(title, body)
+    shared = shared_parts(body, [issue for issue in issues if purpose_key(
+        str(issue.get("title") or ""), str(issue.get("body") or "")) != key])
+    if attach is not None and attach not in {number for number, _, _ in shared}:
+        raise QueueError(f"file --attach {attach}: #{attach} is no open work issue on the part this "
+                         f"body's Design owner names; on it: {shared_lines(shared) or 'none'}")
+    if shared and attach is None and not separate:
+        raise QueueError(
+            f"file {title}: open work issues touch the same part, {shared_lines(shared)}; add the "
+            "text to one with --attach <n>, or file it alone with --separate \"<why it stands "
+            "alone>\" (work model, Issues, \"Same part, one issue\")")
+    return shared, issues
+
+
+def attach_comment(title: str, body: str) -> str:
+    """The comment `file --attach` adds to an issue on the same part: what it would have filed."""
+    return (f"Added by `work_tickets.py file`: on the same part as this issue, so it joins it "
+            f"instead of being filed apart.\n\n**{title}**\n\n{comment_quote(body)}\n")
+
+
+def attach_to(root: Path, repo: str, number: int, title: str, body: str) -> str:
+    """Add what `file` would have filed to #`number` as a comment (`attach_comment`); the line that
+    says so."""
+    text = attach_comment(title, body)
+    door = relay_door(root, repo) if hand_off() else None
+    if door is not None:
+        door.comment(number, text)
+    else:
+        run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], text)
+    return f"Attached to #{number}: {issue_url(repo, number)}"
 
 
 class ReviewDueError(QueueError):
@@ -7094,16 +7277,22 @@ def filing_door(root: Path, repo: str):
 
 
 def filing_check(root: Path, repo: str, command: str, door=None,
-                 now: datetime | None = None, finding=None) -> str | None:
+                 now: datetime | None = None, finding=None, body: str | None = None) -> str | None:
     """The filing check (docs/fleet.md "Retro due"), which every issue SE files passes first: while a
     run (retro.py RUN_KINDS: a retro or an overhaul) is open, refuse, naming it, unless it is the
-    one open run, its report is in and `finding` is one of its findings without an outcome; where
-    one is due, file it first (the retro first where both are, as an overhaul reads the closed
-    retros) and refuse, naming it. Running work goes on: only filing is held. Gives the run kind
-    of `finding` where it was checked. Where `command` only prints its plan (no gh, no relay),
+    one open run, its report is in and `finding` is one of its findings without an outcome, which
+    the filed `body` names (where given); where one is due, file it first (the retro first where both are, as an
+    overhaul reads the closed retros) and refuse, naming it. Running work goes on: only filing is
+    held. The filing stage in Go decides (components/review-due filing.go Gate); this reads GitHub
+    and files the due run. Gives the run kind of `finding` where it was checked. Where `command` only prints its plan (no gh, no relay),
     print the check's command first, for the session to run before the plan."""
     door = door if door is not None else filing_door(root, repo)
+    retro = sibling("retro")
     if door is None:
+        if finding is not None and body is not None and not retro.filing("names", names={
+                "text": body, "run": finding.run, "finding": finding.finding})["kind"]:
+            raise QueueError(f"file --finding {finding}: the work issue body must name exactly "
+                             f"`<retro|overhaul> #{finding.run} finding {finding.finding}`")
         if finding is not None:
             print(f"Before filing finding {finding}, read run #{finding.run}'s issue (a retro or "
                   f"an overhaul) and its comments through GitHub tools. It must have a "
@@ -7115,74 +7304,43 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   f"--worktree {root.as_posix()}` and its plan; while it names a retro or an "
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
-    retro = sibling("retro")
     found = retro.countdowns(door, repo, integration_branch(root), root, now or go_door.clock())
     if found is None:
         raise QueueError(f"work_tickets.py {command}: the filing check could not read GitHub; "
                          f"run `retro.py due --worktree {root.as_posix()}` ({REVIEW_HELP})")
-    held = (f"{command} files no other issue until every finding has an outcome and the run is "
-            f"done; running work goes on ({REVIEW_HELP})")
     # A blessed run (a retro its blessing closed, an overhaul its report closed) holds nothing:
-    # its findings stay fileable, open or closed. Every other open run holds the filing.
-    opened = [(kind, number, retro.filing_state(door.comments(number)))
-              for kind in retro.RUN_KINDS for number in found[kind].open]
+    # its findings stay fileable, open or closed. The filing stage decides (filing.go Gate).
+    runs = [{"number": number, "kind": kind, "comments": retro.bodies(door.comments(number))}
+            for kind in retro.RUN_KINDS for number in found[kind].open]
     if getattr(door, "missing", []):
         raise QueueError(f"work_tickets.py {command}: the open runs' comments are missing; read "
                          "them before filing")
-    holding = [(kind, number, state) for kind, number, state in opened
-               if state.marker_phase != "blessed"]
-    names = ", ".join(f"{kind} #{number}" for kind, number, _ in holding) or "none"
+    checked = None
     if finding is not None:
-        if command != "file":
-            raise ReviewDueError(f"work_tickets.py {command}: --finding is supported only by file")
-        state = retro.filing_state(door.comments(finding.run))
+        comments = retro.bodies(door.comments(finding.run))
         if getattr(door, "missing", []):
             raise QueueError(f"work_tickets.py file --finding {finding}: run #{finding.run}'s "
                              "comments are missing; read them before filing")
         target = door.issue(finding.run)
         run = retro.run_kind_of(retro.issue_of(target)) if target else None
-        if run is None:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: #{finding.run} is no "
-                                 f"run of {' or '.join(retro.RUN_KINDS)}")
-        kind = run.name
-        if state.marker_phase != "blessed" and [number for _, number, _ in holding] != [finding.run]:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: {kind} "
-                                 f"#{finding.run} is not the only open run ({names})")
-        if state.phase not in ("report", "blessed") or state.findings is None:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: {kind} "
-                                 f"#{finding.run} is {state.phase}, not in report state")
-        if finding.finding > state.findings:
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: finding "
-                                 f"{finding.finding} is not in the report (1..{state.findings})")
-        if finding.finding in state.outcomes:
-            outcome, value = state.outcomes[finding.finding]
-            raise ReviewDueError(f"work_tickets.py file --finding {finding}: already recorded as "
-                                 f"{outcome} {value!r}")
-        return kind
-    if holding:
-        if len(holding) == 1:
-            kind, number, state = holding[0]
-            if state.phase == "report":
-                raise ReviewDueError(f"work_tickets.py {command}: {names} is in report "
-                                     f"state; file only its findings with `work_tickets.py file "
-                                     f"--finding {number}:<k>`, or record declined/merged "
-                                     f"outcomes with `retro.py outcome`; {held}")
-            if kind == "retro":
-                raise ReviewDueError(
-                    f"work_tickets.py {command}: the retro #{number} is open and its report is "
-                    f"not in; post it with `uv run python {SE_ROOT.as_posix()}/scripts/retro.py "
-                    f"file {number} --worktree {root.as_posix()}` (it reads the draft at "
-                    f"{retro.draft_path(repo, number)}, which `retro.py collect {number}` "
-                    f"writes), then file its findings with `--finding {number}:<k>`; {held}")
-        raise ReviewDueError(f"work_tickets.py {command}: the {names} "
-                             f"{'is' if len(holding) == 1 else 'are'} open; {held}")
-    for kind, file_new in (("retro", retro.file_new), ("overhaul", sibling("overhaul").file_new)):
-        if found[kind].due:
-            line = file_new(root, repo)
-            article = "an" if kind == "overhaul" else "a"
-            raise ReviewDueError(f"work_tickets.py {command}: {article} {kind} is due "
-                                 f"({found[kind].reason}), filed first: {line.strip()}; {held}")
-    return None
+        checked = {"run": finding.run, "finding": finding.finding, "kind": run.name if run else "",
+                   "comments": comments, "body": body}
+    verdict = retro.filing("gate", gate={
+        "command": command, "runs": runs, "finding": checked,
+        "due": {kind: {"due": found[kind].due, "reason": found[kind].reason}
+                for kind in retro.RUN_KINDS},
+        "post_report": f"`uv run python {SE_ROOT.as_posix()}/scripts/retro.py file {{run}} "
+                       f"--worktree {root.as_posix()}` (it reads the draft at "
+                       f"{retro.draft_path(repo, 0).with_name('retro-{run}.md')}, which "
+                       "`retro.py collect {run}` writes)"})
+    refusal = verdict["refusal"]
+    if verdict["file_first"]:
+        kind = verdict["file_first"]
+        file_new = retro.file_new if kind == "retro" else sibling("overhaul").file_new
+        refusal = refusal.replace("{filed}", file_new(root, repo).strip())
+    if refusal:
+        raise ReviewDueError(refusal)
+    return verdict["kind"] or None
 
 
 def today_stamp() -> str:
@@ -7380,6 +7538,35 @@ def escalate(root: Path, number: int, file: Path, repo: str | None) -> str:
     run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], question + "\n")
     run_gh(root, ["issue", "edit", str(number), "--add-label", "escalated", *repo_arguments(repo)])
     return message
+
+
+def failure_marks() -> list[str]:
+    """The labels SE's review trigger counts as one failure each (components/review-due
+    FailureMarks), as it answers them: it owns the list."""
+    review_door = sibling("review_door")
+    try:
+        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"},
+                                    needs=("failure_marks",))["failure_marks"])
+    except review_door.ReviewDoorError as error:
+        raise QueueError(f"the review trigger refused: {error}") from error
+
+
+def mark_failure(root: Path, number: int, failure: str, why: str, repo: str | None) -> str:
+    """Label work issue `number` with the failure mark `failure`, one of failure_marks(), and
+    comment `why` (the failing run, the stopped session) on it: what the retro's countdown counts
+    with its failure weight (docs/fleet.md "Retro due")."""
+    marks = failure_marks()
+    if failure not in marks:
+        raise QueueError(f"{failure!r} is no failure mark; the review trigger counts "
+                         f"{', '.join(marks)}")
+    if not why.strip():
+        raise QueueError("The mark needs its reason: the failing run or the stopped session")
+    repo = resolve_repo(root, repo)
+    label = ensure_labels(root, repo, [failure])[0]
+    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
+                     f"Marked {label}: {why.strip()}\n")
+    run_gh(root, ["issue", "edit", str(number), "--add-label", label, *repo_arguments(repo)])
+    return label
 
 
 def pull_request_report(
@@ -7889,13 +8076,17 @@ class SuiteRun:
         return summary
 
 
+SUITE_COMMAND = "work_tickets.py suite"  # its progress budget's key (feedback.PROGRESS)
+
+
 def time_suite(checkout: Path, command: list[str], keep_reports: Path | None = None) -> SuiteRun:
     """Run the suite command once in `checkout` and time it; its JUnit reports become its parts.
 
     With `keep_reports`, each XML report the run wrote is copied there at its path under the
     run's report folder, before the folder goes and whatever the run's result (keep_test_reports);
     the run's `kept` names them."""
-    with tempfile.TemporaryDirectory(prefix="se-test-reports-") as reports:
+    with tempfile.TemporaryDirectory(prefix="se-test-reports-") as reports, feedback.ticking(
+            SUITE_COMMAND, f"the suite {' '.join(command[:4])}"):
         started = clock()
         result = process_door.run(
             command, cwd=checkout, shell=False, capture_output=True,
@@ -7962,11 +8153,12 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
     that is not installed fails the step, naming it."""
     started = clock()
     try:
-        result = process_door.run(
-            command, cwd=root / suite.directory, shell=False, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", check=False,
-            env=project_environment(root),
-        )
+        with feedback.ticking(SUITE_COMMAND, f"{suite.name} {' '.join(command[:4])}"):
+            result = process_door.run(
+                command, cwd=root / suite.directory, shell=False, capture_output=True,
+                text=True, encoding="utf-8", errors="replace", check=False,
+                env=project_environment(root),
+            )
     except OSError as error:
         return (clock() - started, 127, f"cannot run {command[0]}: {error}; install it (the "
                 "project's AGENTS.md names its setup)")
@@ -8302,6 +8494,7 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     push reads it before the integration branch is pushed. First refuses a checkout that still
     holds a moved folder's ignored output (refuse_leftover_folders)."""
     refuse_leftover_folders(root)
+    stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     if budget.setup:
@@ -9774,11 +9967,45 @@ def landing_read_back(root: Path, target: str, base: str, landed: str,
     return commit
 
 
+def issue_line_pattern(*keywords: str) -> re.Pattern[str]:
+    """A pull request description's line that names an issue with one of `keywords`: the keyword,
+    then `#<n>` or the issue's URL."""
+    return re.compile(rf"^[ \t]*(?:{'|'.join(keywords)})\s+"
+                      r"(?:#(\d+)|https?:/{2}[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
+                      re.IGNORECASE | re.MULTILINE)
+
+
+# The work issue's first line (`pull_request_body`) and a grouped delivery's `Closes #<n>`, one per
+# issue, close it; `Refs` names one it leaves open.
+CLOSES_PATTERN = issue_line_pattern("closes", "fixes")
+REFS_PATTERN = issue_line_pattern("refs")
+
+
+def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[int]:
+    """The issues of `tracker` that `description` names on a line of `pattern`, lowest first."""
+    own = api_repo(tracker).casefold()
+    return sorted({int(number or url_number) for number, repo, url_number in pattern.findall(description)
+                   if number or repo.casefold() == own})
+
+
+def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[list[int], bool]:
+    """What `integrate` closes for the pull request `description`: every other issue of `tracker`
+    it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, and whether the work
+    issue closes, which it does unless the description names it only with `Refs`."""
+    closes = named_by(description, tracker, CLOSES_PATTERN)
+    work = work_number in closes or work_number not in named_by(description, tracker, REFS_PATTERN)
+    return [number for number in closes if number != work_number], work
+
+
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
-                  comment: str, pending: list[str], left: list[str] | None = None) -> Plan:
+                  comment: str, pending: list[str], left: list[str] | None = None,
+                  also: list[int] | None = None, close_work: bool = True) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
+    Each issue of `also`, the others the description closes (`closed_by`), gets the same comment
+    and closes with it. Without `close_work`, a description that names the work issue only with
+    `Refs`, the work issue gets its comment and stays open.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close."""
@@ -9802,9 +10029,15 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
         label_step(tracker, work_number, "in-progress", add=False),
         beat_step(tracker, work_number, write=False),
         *unready,
-        *(() if pending else (Step("close_issue", "issue_write", {
+        *(() if pending or not close_work else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
             "state_reason": "completed"}),)),
+        *(step for number in also or () for step in (
+            Step("comment_issue", "add_issue_comment",
+                 {**issues, "issue_number": number, "body": comment}),
+            *(() if pending else (Step("close_issue", "issue_write", {
+                **issues, "method": "update", "issue_number": number, "state": "closed",
+                "state_reason": "completed"}),)))),
     ))
 
 
@@ -10108,6 +10341,7 @@ def integrate(
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
             "pieces": planned_pieces(report), "left": partial_left(report),
+            "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
@@ -10502,6 +10736,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     extra = (f"Includes {len(late)} commit(s) after the field report's Branch tip: {included}\n"
              if late else "")
     pending = list(state.get("pending") or [])
+    also, close_work = state.get("closes") or ([], True)
     points = list(state.get("open_points") or [])
     pieces = list(state.get("pieces") or [])
     left = list(state.get("left") or [])
@@ -10522,7 +10757,8 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
-                         comment, [*pending, *points, *pieces], left)
+                         comment, [*pending, *points, *pieces], left,
+                         [int(number) for number in also], bool(close_work))
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):
@@ -12114,6 +12350,23 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("mark", "for the integrator: mark a work issue with a failure the retro counts, "
+                 "red-main where its landing's post-merge check on the integration branch failed, "
+                 "limit-stop where its worker stopped on a usage limit before delivering; labels it "
+                 "and comments the reason (docs/fleet.md \"Retro due\")",
+         WORKTREE,
+         arg("--issue", required=True, type=int, help="the work issue the failure belongs to"),
+         arg("--failure", required=True,
+             help="the failure mark, as SE's review trigger names it: red-main or limit-stop"),
+         arg("--why", required=True,
+             help="the failing check run's URL, or the stopped session and when it stopped"),
+         REPO)
+def run_mark(root: Path, args: argparse.Namespace) -> int:
+    label = mark_failure(root, args.issue, args.failure, args.why, args.repo)
+    print(f"Marked #{args.issue} {label}: the retro counts it as a failure")
+    return 0
+
+
 @command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
                  "--blocked-by, ready only once its blockers are linked",
          WORKTREE,
@@ -12134,10 +12387,18 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
              help="file only this finding of a run, a retro or an overhaul, in report state"),
          arg("--label", action="append", default=[], metavar="LABEL",
              help="a further label, such as discovery, repeatable"),
+         Exclusive((
+             arg("--attach", type=int, metavar="N",
+                 help="where open work issues touch the same part: add the text to #N as a comment "
+                      "and file nothing"),
+             arg("--separate", metavar="REASON",
+                 help="where open work issues touch the same part: file it alone and record why on "
+                      "it"))),
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
     print(file_work_issue(root, args.title, args.body_file, args.blocked_by, args.repo,
-                          tuple(args.label), args.fields, args.hold, finding=args.finding))
+                          tuple(args.label), args.fields, args.hold, finding=args.finding,
+                          attach=args.attach, separate=args.separate))
     return 0
 
 
@@ -12186,7 +12447,8 @@ def file_drafts(root: Path, listing: Path, repo: str | None) -> int:
         said = f"draft {index} of {total} ({draft['title']})"
         try:
             line = file_work_issue(root, draft["title"], draft["body_file"], draft["blocked_by"], repo,
-                                   tuple(draft["labels"]), draft["fields"])
+                                   tuple(draft["labels"]), draft["fields"], attach=draft["attach"],
+                                   separate=draft["separate"])
             if line.startswith("Filed ") and not hand_off() and (found := FILED_NUMBER.search(line)):
                 missing = missing_labels(root, target, int(found[1]), draft["labels"])
                 if missing:
@@ -12225,7 +12487,8 @@ def read_drafts(listing: Path) -> list[dict]:
         where = f"file-drafts: draft {index} of {listing}"
         if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not item["title"].strip():
             raise QueueError(f"{where} needs a title")
-        if unknown := sorted(set(item) - {"title", "body_file", "fields", "labels", "blocked_by"}):
+        if unknown := sorted(set(item) - {"title", "body_file", "fields", "labels", "blocked_by", "attach",
+                                          "separate"}):
             raise QueueError(f"{where}: unknown key {unknown[0]!r}")
         if ("body_file" in item) == ("fields" in item):
             raise QueueError(f"{where} needs exactly one of body_file and fields")
@@ -12235,7 +12498,15 @@ def read_drafts(listing: Path) -> list[dict]:
         if not isinstance(blocked, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in blocked):
             raise QueueError(f"{where}: blocked_by must be a list of issue numbers")
         paths = {key: listing.parent / str(item[key]) if key in item else None for key in ("body_file", "fields")}
-        drafts.append({"title": item["title"], **paths, "labels": labels, "blocked_by": blocked})
+        attach, separate = item.get("attach"), item.get("separate")
+        if attach is not None and (not isinstance(attach, int) or isinstance(attach, bool)):
+            raise QueueError(f"{where}: attach must be an issue number")
+        if separate is not None and (not isinstance(separate, str) or not separate.strip()):
+            raise QueueError(f"{where}: separate must be the reason it stands alone")
+        if attach is not None and separate is not None:
+            raise QueueError(f"{where}: give attach or separate, not both")
+        drafts.append({"title": item["title"], **paths, "labels": labels, "blocked_by": blocked,
+                       "attach": attach, "separate": separate})
     return drafts
 
 
@@ -13381,6 +13652,9 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
          arg("--no-create", dest="create", action="store_false",
              help="only change the labels; the project's own script created the worktree"),
          arg("--cloud-agent", help="GitHub login for a cloud worker"),
+         arg("--separate", metavar="REASON",
+             help="start it although it touches the same part as an issue in progress, recording "
+                  "why it stands alone on the issue"),
          arg("--issue-body", type=Path, metavar="FILE",
              help="without gh: the issue as your GitHub tools' issue_read (method get) answered "
                   "it; start then prints the label change and the Started comment as steps for "
@@ -13401,10 +13675,12 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
     if hand_off():
         path, url, branch = start_handed_off(root, args.issue, repo, args.worktree_root,
                                              args.create, args.cloud_agent, args.issue_body,
-                                             args.blockers, args.running, args.delivered)
+                                             args.blockers, args.running, args.delivered,
+                                             args.separate)
         sent = relay_door(root, repo) is not None
     else:
-        path = start(root, args.issue, args.repo, args.worktree_root, args.create, args.cloud_agent)
+        path = start(root, args.issue, args.repo, args.worktree_root, args.create, args.cloud_agent,
+                     args.separate)
         issue = {} if path is None else fetch_issue(root, args.issue, repo)
         url, branch = str(issue.get("url")), str(issue.get("title", ""))
         sent = True
@@ -14098,7 +14374,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",
-     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "file-drafts", "route",
+     ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
       "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "

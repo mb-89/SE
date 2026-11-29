@@ -544,7 +544,7 @@ NUMBERED = re.compile(r"^(\d+)[.)](?:[ \t]+(.*?))?[ \t]*$")
 BULLET = re.compile(r"^[-*+](?:[ \t]+(.*?))?[ \t]*$")
 CHECKBOX = re.compile(r"^[-*+][ \t]+\[([ xX])\](?:[ \t]+(.*?))?[ \t]*$")
 NO_RESPONSE = "_no response_"
-PLACEHOLDERS = {"", NO_RESPONSE, "tbd", "tba", "...", "…", "-", "?", "n/a", ">", "1."}
+PLACEHOLDERS = {"", NO_RESPONSE, "tbd", "tba", "...", "…", "-", "–", "—", "?", "n/a", ">", "1."}
 NONE = "none"
 #: The value every field takes where the raw input does not answer it (docs/templates.md "Fill"):
 #: it passes whatever the field's rules, and shows the gap instead of an invented value.
@@ -3287,7 +3287,7 @@ def _emptiness(item: Field, value: object) -> str:
     if item.kind == "issue" and isinstance(value, list) and value and all(
             _squash(str(entry)).rstrip(".") == NONE for entry in value):
         return "" if item.none_ok else "placeholder"
-    if squashed in PLACEHOLDERS:
+    if squashed in PLACEHOLDERS or squashed.rstrip(".") in PLACEHOLDERS - {""}:  # `N/A.` too
         return "empty" if not squashed or squashed in (NO_RESPONSE, ">", "1.") else "placeholder"
     says = _squash(item.says)
     if says and (squashed == says or (len(says) >= 30 and says in squashed)):

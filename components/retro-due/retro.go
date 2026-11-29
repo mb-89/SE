@@ -22,8 +22,8 @@ var Now = time.Now
 
 // Due is the component's output: SE's one review trigger (components/review-due) over the names,
 // in the greeting's shape. The retro's countdown: what came back since the newest retro started,
-// weighted into Count (a landing 1, a partial one among them, an escalated work issue without a
-// landing FailureWeight), whether that makes a retro due or its min gap holds it and why, and the
+// weighted into Count (a landing 1, a partial one among them; each failure mark, red-main or
+// limit-stop, and an escalated work issue without a landing FailureWeight), whether that makes a retro due or its min gap holds it and why, and the
 // retros still open; the overhaul's: the retros closed since the newest overhaul started, the
 // same; and how much the names held.
 type Due struct {

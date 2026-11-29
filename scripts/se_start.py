@@ -2,19 +2,20 @@
 # se:template se/python-script 1.0.0
 """SE's start: the greeting, whether everything SE uses is up to date, and the one refresh.
 
-`status` answers from what is on disk and the cached update check, never from the network, and
-starts the check in the background when the cache is stale; `check` runs that check, and where gh
-is signed in also counts the work landed since the last retro and runs the fleet check; `refresh`
-moves every module that is due within its range, and SE itself, into place. The refresh at the
-session's start (`start-refresh`), the hooks step (`start-hooks`, `stopped-hooks`) and the
-components step (`start-components`) are the `se` binary's, ported to Go (components/start). What each command does and where SE runs it is docs/start.md "Start and refresh".
+`check` reads every remote SE uses and keeps the answers in the cache the greeting reads, and where
+gh is signed in also counts the work landed since the last retro and runs the fleet check;
+`refresh` moves every module that is due within its range, and SE itself, into place. The
+greeting (`start-status`, which starts `check` in the background when the cache is stale), the
+refresh at the session's start (`start-refresh`), the hooks step (`start-hooks`, `stopped-hooks`)
+and the components step (`start-components`) are the `se` binary's, ported to Go
+(components/start). What each command does and where SE runs it is docs/start.md "Start and
+refresh".
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
-import dataclasses
 import json
 import os
 import re
@@ -27,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Mapping
+from typing import Callable
 import process_door
 import se_script
 
@@ -36,7 +37,6 @@ ROOT_NAME = "SE root"  # the hook's context names SE_ROOT under this name
 CACHE_DEFAULT = Path("~/.se/start-check.json")
 CACHE_ENV = "SE_START_CACHE"
 MAX_AGE = 3600  # seconds a cached update check stays fresh
-RUNNING_FOR = 120  # seconds a started background check counts as running
 PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 CLOUD_ENV = "CLAUDE_CODE_REMOTE"  # "true" in a Claude Code cloud session
 CLOUD_PLUGINS = "docs/install.md \"Claude Code cloud\""
@@ -54,7 +54,6 @@ se_modules = _load("se_modules")
 public_check = _load("public_check")
 metrics = _load("metrics")
 feedback = _load("feedback")
-kern_names = _load("kern_names")
 se_plugin = _load("se_plugin")
 se_home = _load("se_home")
 upgrade_guide = _load("upgrade_guide")
@@ -143,7 +142,7 @@ class Item:
 
 @dataclass(frozen=True)
 class Local:
-    """Everything status reads from disk."""
+    """Everything the check reads from disk."""
 
     se_version: Version | None
     docs_url: str
@@ -361,15 +360,6 @@ class Cache:
             json.dump(data, handle, indent=1)
         os.replace(handle.name, path)
 
-    def fresh(self, urls: set[str], now: float, listing: dict | None = None) -> bool:
-        """Checked within the hour, every url read, and, where the project sets a component
-        listing (`listing`: its root and command), that listing run."""
-        return (self.checked_at is not None and now - self.checked_at < MAX_AGE
-                and urls <= set(self.remotes) and (not listing or components_of(self, listing) is not None))
-
-    def running(self, now: float) -> bool:
-        return self.started_at is not None and now - self.started_at < RUNNING_FOR
-
 
 def default_cache() -> Path:
     return Path(os.environ.get(CACHE_ENV) or CACHE_DEFAULT).expanduser()
@@ -557,11 +547,6 @@ class Report:
     work: dict | None = None  # the cached work_check
     root: Path | None = None  # the project
     components: dict | None = None  # the cached component listing of the project, where it answers
-    required: list["Loaded"] = field(default_factory=list)  # SE's required components, as they answered
-    required_states: list[State] = field(default_factory=list)  # their update check
-    versions: list[dict] = field(default_factory=list)  # each part's version and its source (`versions`)
-    agreement: dict = field(default_factory=dict)  # the case the versions make (`versions`)
-    hooks: dict | None = None  # the hooks' self-test (`hooks_test`)
 
     @property
     def errors(self) -> list[str]:
@@ -638,99 +623,33 @@ def update_line(rows: list[tuple[dict[str, str], bool]]) -> dict[str, str]:
     return {"update": "current", "names": ""}
 
 
-def required_row(loaded: Loaded, states: list[State]) -> dict[str, str]:
-    """The row of one of SE's required components: the version that answered, never the locked one
-    ("none" where it did not load), and the newest release its update check read."""
-    state = next((s for s in states if s.item.name == loaded.name), None)
-    newest = report_row(state)["newest"] if state else "unknown"
-    return {"name": loaded.name, "loaded": loaded.version or "none", "newest": newest}
+#: The self-tests of a report rendered without the start's facts: none ran (docs/boot.md "Versions
+#: and self-tests"); the se binary's greeting reads every version and runs them (components/start).
+NOT_RUN = [{"name": "hooks", "result": "not run", "detail": "no checkout was read"},
+           {"name": "kern", "result": "not run", "detail": "the start asked no core"}]
 
 
 def report_values(report: Report) -> dict[str, object]:
     """The fields of the start report: SE's version, the counts and their pages, the table and the
-    update line from its rows. The table holds SE, then SE's required components as they answered,
-    then the project's own components but those, which the required rows already show."""
+    update line from its rows. The check's report holds SE and the project's own components; the se
+    binary's greeting (components/start) also shows SE's required components as they answered, and
+    reads the versions and runs the self-tests this report leaves unread (all but SE's) and not run."""
     local, c = report.local, report.local.counts
     states = [s for s in report.states if s.item.name != "se"]  # SE itself is its first row, "SE"
-    required = {loaded.name.lower() for loaded in report.required}
-    se, *own = states  # read_local lists SE first
-    rows = ([(report_row(se), False)]
-            + [(required_row(loaded, report.required_states), True) for loaded in report.required]
-            + [(report_row(state), False) for state in own if state.item.name.lower() not in required])
+    rows = [(report_row(state), False) for state in states]  # read_local lists SE first
     return {"version": _v(local.se_version), "skills": str(c.skills), "rules": str(c.rules),
             "subagents": str(c.subagents), "docs": local.docs_url or ".",
             **{key: page_link(local.docs_url, page) for key, page in PAGE_OF.items()},
             "components": [row for row, _ in rows], **update_line(rows),
-            "versions": report.versions, **(report.agreement or {"agreement": "unread", "unread": "every part"}),
-            "selftests": [report.hooks or NOT_RUN_HOOKS, kern_test(report.required)]}
+            "versions": [{"name": "SE", "version": se_modules.version_text(local.se_version) if local.se_version
+                          else "unknown", "source": "<se>/se.toml"}],
+            "agreement": "unread", "unread": "every part but SE", "selftests": NOT_RUN}
 
 
 def greeting(report: Report, se_root: Path) -> list[str]:
     """SE's start report, rendered from its template (templates/boot-report.md) and nothing else:
     what the session alone acts on is `session_lines`."""
     return _load("interfaces").write(REPORT, report_values(report)).split("\n")
-
-
-def session_lines(report: Report, se_root: Path) -> list[str]:
-    """What the start found for the session, never shown to the person in the report: a stale plugin,
-    a check that failed, the project's components listing, missing skills, the work that is due."""
-    return (required_lines(report) + stale_plugin_lines(se_root, report.root) + _check_lines(report, se_root)
-            + component_lines(report, se_root) + skill_lines(report.local) + work_lines(report, se_root)
-            + handover_lines(report.root))
-
-
-#: The handover, an untracked file in the main checkout that SE's catch-up writes on a local device
-#: (src/skills/catch-up/SKILL.md "Close", templates/handover.md); a cloud session writes none.
-HANDOVER = Path(".se") / "handover.md"
-
-
-def handover_lines(root: Path | None) -> list[str]:
-    """One line naming the handover where the project's checkout holds one: the previous SE session
-    on this machine wrote it, and this one reads it first. Nothing where there is none."""
-    if root is None or not (root / HANDOVER).is_file():
-        return []
-    return [f"Handover: {(root / HANDOVER).as_posix()}, written by the previous SE session on this "
-            "machine; read it first: where the work stands and how to resume"]
-
-
-def required_lines(report: Report) -> list[str]:
-    """What the session alone is told of SE's required components: a core the machine switched off,
-    and each the project locks at another version than the one SE loaded, which its row shows."""
-    lines = [loaded.note for loaded in report.required if loaded.note]
-    answered = {loaded.name.lower(): loaded.version for loaded in report.required if loaded.version}
-    for state in report.states:
-        name, version = state.item.name, state.item.version
-        loaded = answered.get(name.lower())
-        if loaded and version and se_modules.parse_version(loaded) and se_modules.parse_version(loaded) != version:
-            lines.append(f"{name}: the project locks {_v(version)}; SE loaded {loaded} for itself")
-    return lines
-
-
-def _plugin_name(root: Path) -> str | None:
-    try:
-        data = json.loads((root / PLUGIN_MANIFEST).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    name = data.get("name") if isinstance(data, dict) else None
-    return name if isinstance(name, str) and name else None
-
-
-def stale_plugin_lines(se_root: Path, root: Path | None) -> list[str]:
-    """One line where the project is a checkout of the SE that runs (its plugin manifest names the
-    same plugin) at a newer version: the session runs an older SE than the checkout it works on,
-    as a cloud container restored from a cached snapshot does (docs/install.md "Cloud sessions")."""
-    if root is None or root.resolve() == se_root.resolve():
-        return []
-    name = _plugin_name(se_root)
-    if name is None or _plugin_name(root) != name:
-        return []
-    running = se_modules.parse_version(_project(se_root).get("version"))
-    checkout = se_modules.parse_version(_project(root).get("version"))
-    if running is None or checkout is None or running >= checkout:
-        return []
-    return [f"SE {_v(running)} runs, older than this checkout's SE {_v(checkout)}: in the cloud, a "
-            "container restored from a cached snapshot, which the environment rebuilds only when "
-            "its setup script changes (docs/install.md \"Cloud sessions\")"]
 
 
 def skill_lines(local: Local) -> list[str]:
@@ -927,191 +846,9 @@ def kern_status(binary: Path, root: Path) -> dict | None:
         return None
 
 
-@dataclass
-class Kern:
-    """What bootstrap.sh said of kern at the session's start (docs/start.md "Kern"): the binary it started,
-    why it failed, or why the machine switched the core off."""
-
-    binary: Path | None = None
-    failed: str = ""
-    off: str = ""
-
-
-def kern_line(se_root: Path, root: Path, kern: Kern, ask: Callable[[Path, Path], dict | None]) -> list[str]:
-    """The greeting's line on kern: running, starting, or failed with the cause; none where
-    bootstrap.sh said nothing of kern."""
-    if not (kern.binary or kern.failed):
-        return []
-    try:
-        binary = se_modules.app_binary(se_modules.app_root(se_root, root))
-        name = f"{binary.name} {binary.version}"
-    except ModuleError:
-        name = "kern ?"
-    if kern.failed or kern.binary is None:
-        return [f"{name}: failed: {kern.failed}"]
-    answer = ask(kern.binary, root)
-    state = (answer or {}).get("state")
-    if state == "running":
-        return [f"{name}: running"]
-    if state == "starting":
-        return [f"{name}: starting"]
-    log = root / ".se" / ".runtime" / "core.log"
-    died = (answer or {}).get("died")
-    if died:
-        # The core ended at its start: the first lines it said, which kern's status names (kern's
-        # host.ReadDied); the next hook tells the session the same once.
-        return [f"{name}: failed: the core ended at its start; it said:",
-                *(f"  {line}" for line in str(died).splitlines()), f"  (all of it in {log})"]
-    cause = "its status does not answer" if answer is None else "not running after its start"
-    return [f"{name}: failed: {cause}; see {log}"]
-
-
-# Under Copilot SE works without its core: every step runs through SE's scripts and gh, and the
-# greeting says so under a kern line that failed (the work model's "Host procedure under Copilot").
-WITHOUT_KERN = "SE runs without kern: every step goes through SE's scripts and gh."
-
-
-def without_kern(kern: list[str], host: str) -> list[str]:
-    """The line that says SE runs without kern: under Copilot, after a kern line that failed; none
-    elsewhere, so Claude Code's greeting stays as it is."""
-    failed = bool(kern) and ": failed: " in kern[0]
-    return [WITHOUT_KERN] if host == "copilot" and failed else []
-
-
-# The start report's versions and self-tests (docs/boot.md "Versions and self-tests"): each part
-# SE runs on with its version and where it was read, whether they agree, and whether the hooks hold
-# and kern runs.
-
-#: How the report names SE's root, as SE's skills and agents do.
-SE_NAME = "<se>"
-#: Each host's name in the report and the variable it names its own version in; None where the host
-#: names none to its hooks.
-HOST_VERSION = {"claude": ("Claude Code", "CLAUDE_CODE_VERSION"), "copilot": ("Copilot", None)}
-#: The hooks' self-test where none ran: a report rendered without status's facts.
-NOT_RUN_HOOKS = {"name": "hooks", "result": "not run", "detail": "no checkout was read"}
-
-
-def shown_path(path: Path, se_root: Path, root: Path | None) -> str:
-    """A path as the report names it, never a private one: under SE's root `<se>/…`, under the
-    project `<project>/…`, else its last part."""
-    for base, name in ((se_root, SE_NAME), (root, "<project>")):
-        if base is None:
-            continue
-        with contextlib.suppress(ValueError):
-            rest = path.resolve().relative_to(base.resolve()).as_posix()
-            return name if rest == "." else f"{name}/{rest}"
-    return path.name
-
-
-def versions(se_root: Path, root: Path | None, binary: Path | None, host: str,
-             env: Mapping[str, str]) -> tuple[list[dict], dict]:
-    """The report's versions, each with its source: SE, the binary the start ran and the one SE pins,
-    kern's core and the host; then the case they make: `mismatch` where the binary that runs is not
-    the pinned one, else `unread` where one of SE's parts has no version, else `agree`."""
-    app = se_modules.app_root(se_root, root)
-    se = _project(se_root).get("version") or "unknown"
-    rows = [{"name": "SE", "version": se, "source": shown_path(se_root / se_modules.MANIFEST, se_root, root)}]
-    try:
-        pin = se_modules.app_binary(app)
-        pinned, name = pin.version, pin.name
-        pin_source = shown_path(app / (_project_binary(app) or se_modules.MANIFEST), se_root, root)
-    except ModuleError:
-        pinned, name, pin_source = "unknown", "se", f"its pin cannot be read; {SE_NAME}/scripts/se_doctor.py says why"
-    if binary is None:
-        running, run_source = "none", "no binary started at this start"
-    else:
-        running = se_modules.binary_version(binary, name) or "unknown"
-        run_source = f"the file name of the binary the start ran, {binary.name}"
-    rows += [{"name": f"{name} binary, running", "version": running, "source": run_source},
-             {"name": f"{name} binary, pinned", "version": pinned, "source": pin_source}]
-    try:
-        core = kern_version(se_root, root) or "unknown"
-    except ModuleError:
-        core = "unknown"
-    core_source = (f"{shown_path(app / se_modules.MANIFEST, se_root, root)} [components.kern]" if name == se_modules.KERN
-                   else shown_path(app / se_modules.LOCK, se_root, root))
-    rows.append({"name": "kern core", "version": core, "source": core_source})
-    label, variable = HOST_VERSION.get(host, (host, None))
-    found = env.get(variable, "") if variable else ""
-    rows.append({"name": "host", "version": f"{label} {found}" if found else f"{label}, version unknown",
-                 "source": f"the host's {variable}" if found else "the host names no version to SE"})
-    if se_modules.parse_version(running) and se_modules.parse_version(pinned) and running != pinned:
-        return rows, {"agreement": "mismatch",
-                      "mismatch": (f"the {name} binary runs {running}, SE {se} pins {pinned} ({pin_source}); "
-                                   "restart the session, whose start places and runs the pinned binary")}
-    unread = [row["name"] for row in rows[:-1] if not se_modules.parse_version(row["version"])]
-    if unread:
-        return rows, {"agreement": "unread", "unread": _and(unread)}
-    return rows, {"agreement": "agree"}
-
-
-def _project_binary(root: Path) -> str | None:
-    """The release.toml se.toml `[binary] release` names, relative to the root; None for none."""
-    try:
-        binary = tomllib.loads((root / se_modules.MANIFEST).read_text(encoding="utf-8")).get("binary")
-    except (OSError, tomllib.TOMLDecodeError):
-        binary = None
-    release = binary.get("release") if isinstance(binary, dict) else None
-    return release if isinstance(release, str) else None
-
-
-def read_hooks_path(root: Path) -> str | None:
-    """The checkout's `core.hooksPath`, through git's door; None where it is unset."""
-    result = git_door.run("config", "core.hooksPath", root=root, timeout=10)
-    found = git_door.text(result.stdout).strip() if result.returncode == 0 else ""
-    return found or None
-
-
-def hooks_test(se_root: Path, root: Path | None, read: Callable[[Path], str | None]) -> dict:
-    """Whether the hooks hold: the project's checkout runs se's git hooks, its `core.hooksPath`
-    naming a folder that holds every file of `<se>/.githooks`, each executable (AGENTS.md "Public
-    safety", setup.sh sets it)."""
-    test = {"name": "hooks"}
-    if root is None or not (root / ".git").exists():
-        return test | {"result": "not run", "detail": "the session runs in no git checkout"}
-    ours = sorted(path.name for path in (se_root / ".githooks").glob("*") if path.is_file())
-    setup = f"run: sh {SE_NAME}/scripts/setup.sh {shown_path(root, se_root, root)}"
-    configured = read(root)
-    if not configured:
-        return test | {"result": "fail", "detail": f"core.hooksPath is unset, so no commit runs se's checks; {setup}"}
-    folder = Path(configured) if Path(configured).is_absolute() else root / configured
-    missing = [name for name in ours if not (folder / name).is_file()]
-    if missing:
-        return test | {"result": "fail", "detail": f"core.hooksPath names {configured}, which lacks se's "
-                                                    f"{_and(missing)}; {setup}"}
-    idle = [name for name in ours if not os.access(folder / name, os.X_OK)]
-    if idle:
-        return test | {"result": "fail", "detail": f"{_and(idle)} in {configured} cannot run; {setup}"}
-    return test | {"result": "pass", "detail": f"core.hooksPath names {configured}, which holds se's {_plural(len(ours), 'hook file')}"}
-
-
-def kern_test(required: list["Loaded"]) -> dict:
-    """Whether kern runs: its core answered `running` at this start (`load_kern`), with the cause
-    where it did not, and `not run` where the machine switched it off or the start asked none."""
-    test = {"name": "kern"}
-    kern = next((loaded for loaded in required if loaded.name == se_modules.KERN), None)
-    if kern is None:
-        return test | {"result": "not run", "detail": "the start asked no core"}
-    if kern.version == "off":
-        return test | {"result": "not run", "detail": kern.note}
-    if kern.version:
-        return test | {"result": "pass", "detail": f"its core answers running, kern {kern.version}"}
-    return test | {"result": "fail", "detail": kern.cause}
-
-
 # SE's required components (docs/boot.md "Required components"): every start loads each from SE's
-# root, wherever the session starts, and the report shows the version that answered.
-
-
-@dataclass(frozen=True)
-class Loaded:
-    """One of SE's required components as the start found it: the version that answered, or why it
-    did not load."""
-
-    name: str
-    version: str = ""  # the version that answered; "" where it did not load
-    cause: str = ""  # why it did not load
-    note: str = ""  # what the session alone is told, such as a core switched off
+# root, wherever the session starts, and the report shows the version that answered; the se
+# binary's start-status loads them (components/start), the check reads their newest releases.
 
 
 def run_command(argv: list[str], cwd: Path, timeout: float, stdin: Path | None = None) -> tuple[int, str, str]:
@@ -1134,70 +871,9 @@ def run_command(argv: list[str], cwd: Path, timeout: float, stdin: Path | None =
     return result.returncode, result.stdout or "", result.stderr or ""
 
 
-#: What obs answers once it imports, in its own environment: the version of the obs that imported
-#: (its checkout's se.toml, where SE's version of a component lives) and every component it has
-#: installed, an adapter with the folder and the command it runs.
-OBS_PROBE = """import json, tomllib
-from pathlib import Path
-import obs
-from obs.adapter import adapter_location, load_adapter
-from obs.components import installed
-root = Path(obs.__file__).resolve().parents[2]
-said = {"obs": tomllib.loads((root / "se.toml").read_text(encoding="utf-8"))["project"]["version"], "installed": {}}
-for name, entry in installed().items():
-    said["installed"][name] = {"version": entry["version"], "kind": entry["kind"]}
-    if entry["kind"] == "adapter":
-        said["installed"][name].update(folder=str(adapter_location(name).folder), command=load_adapter(name)["command"])
-print(json.dumps(said))
-"""
-LOAD_TIMEOUT = 300  # seconds a loader's command may take: a first start installs its environment
-
-
 def _last(out: str, err: str, code: int) -> str:
     said = (err.strip() or out.strip()).splitlines()
     return said[-1] if said else f"exit code {code}"
-
-
-def probe_obs(obs: Path, run: Callable) -> tuple[dict | None, str]:
-    """What obs answers (`OBS_PROBE`) from its clone, or None and why."""
-    code, out, err = run(["uv", "run", "--quiet", "--project", str(obs), "python", "-c", OBS_PROBE], obs,
-                         LOAD_TIMEOUT)
-    try:
-        said = json.loads(out.strip().splitlines()[-1]) if code == 0 and out.strip() else None
-    except ValueError:
-        said = None
-    if not isinstance(said, dict) or not isinstance(said.get("installed"), dict):
-        return None, f"obs does not import from {obs}: {_last(out, err, code)}"
-    return said, ""
-
-
-def load_obs_component(name: str, locked: str, obs: Path, said: dict, run: Callable) -> Loaded:
-    """A component obs installs (obs-html, its adapter): installed at SE's locked version where obs
-    has another or none (`obs-components install <name> <version>`), then run where it is an adapter,
-    its command with `--help` from its folder."""
-    entry = said["installed"].get(name)
-    if entry is None or entry.get("version") != locked:
-        code, out, err = run(["uv", "run", "--quiet", "--project", str(obs), "obs-components", "install", name,
-                              locked], obs, LOAD_TIMEOUT)
-        if code:
-            return Loaded(name, cause=f"`obs-components install {name} {locked}` from {obs} failed: "
-                                      f"{_last(out, err, code)}")
-        said, why = probe_obs(obs, run)
-        if said is None:
-            return Loaded(name, cause=why)
-        entry = said["installed"].get(name)
-        if entry is None or entry.get("version") != locked:
-            found = entry.get("version") if entry else "none"
-            return Loaded(name, cause=f"obs has {name} {found} installed after installing {locked}")
-    if entry.get("kind") == "adapter":
-        command, folder = entry.get("command"), entry.get("folder")
-        if not isinstance(command, list) or not command or not folder:
-            return Loaded(name, cause=f"obs names no command for its adapter {name}")
-        code, out, err = run([*map(str, command), "--help"], Path(folder), LOAD_TIMEOUT)
-        if code:
-            return Loaded(name, cause=f"{' '.join(map(str, command))} --help in {folder} failed: "
-                                      f"{_last(out, err, code)}")
-    return Loaded(name, entry["version"])
 
 
 def kern_root(se_root: Path, root: Path | None) -> Path:
@@ -1210,123 +886,14 @@ def kern_root(se_root: Path, root: Path | None) -> Path:
     return se_root
 
 
-def kern_binary(kern: Kern, core_root: Path) -> Path | None:
-    """The binary bootstrap.sh started for the core: the one it handed over, else the one it named in
-    the core's checkout (`.se/.runtime/kern.path`)."""
-    if kern.binary is not None:
-        return kern.binary
+def kern_binary(core_root: Path) -> Path | None:
+    """The binary bootstrap.sh started for the core, as it named it in the core's checkout
+    (`.se/.runtime/kern.path`)."""
     try:
         named = (core_root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
     except OSError:
         return None
     return Path(named) if named else None
-
-
-def kern_version(se_root: Path, root: Path | None) -> str:
-    """The kern version the session's binary is built on: the bare kern's own, else the version the
-    application's lock holds for kern, the one its Go components build on."""
-    app = se_modules.app_root(se_root, root)
-    binary = se_modules.app_binary(app)
-    if binary.name == se_modules.KERN:
-        return binary.version
-    return se_modules.read_lock(app).get(se_modules.KERN, ("", ""))[0]
-
-
-def load_kern(se_root: Path, root: Path | None, kern: Kern, ask: Callable[[Path, Path], dict | None]) -> Loaded:
-    """kern: the binary bootstrap.sh placed and started answers `status` with a running core, the
-    session's checkout's (`kern_root`) or, where that record's core is gone, SE's root's; else why
-    not, the session's checkout's cause. A core the machine switched off is no failure, the person's choice."""
-    if kern.off:
-        return Loaded(se_modules.KERN, "off", note=f"kern is not loaded: {kern.off}")
-    if kern.failed:
-        return Loaded(se_modules.KERN, cause=kern.failed)
-    first = kern_root(se_root, root)
-    causes = []
-    for core_root in dict.fromkeys([first, se_root]):
-        binary = kern_binary(kern if core_root == first else Kern(), core_root)
-        if binary is None:
-            causes.append(f"no binary is placed for {core_root}; the start's hook places and starts it: "
-                          f"bash {se_root.as_posix()}/scripts/bootstrap.sh --hook")
-            continue
-        answer = ask(binary, core_root)
-        state = (answer or {}).get("state")
-        if state == "running":
-            break
-        log = core_root / ".se" / ".runtime" / "core.log"
-        causes.append(f"{binary} " + ("its status does not answer" if answer is None else
-                                     "the core ended at its start" if (answer or {}).get("died") else
-                                     f"the core is {state or 'not running'}") + f"; see {log}")
-    else:
-        # A record whose core is gone is no core: the live one of SE's root counts, and only where
-        # none runs does the first checkout's cause stand.
-        return Loaded(se_modules.KERN, cause=causes[0])
-    try:
-        version = kern_version(se_root, root)
-    except ModuleError as error:
-        return Loaded(se_modules.KERN, cause=f"its version cannot be read: {error}")
-    return Loaded(se_modules.KERN, version or "unknown")
-
-
-def load_required(se_root: Path, root: Path | None, local_config: Path | None, kern: Kern,
-                  world: "World") -> tuple[list[Loaded], list[str]]:
-    """Load SE's required components from SE's root, whatever the working directory: SE's tree placed
-    at its lock (from what is placed first, as the se binary's `start-components` places a project's), then each
-    answering, kern as `load_kern`, obs by importing, every other as a component obs installs
-    (`load_obs_component`). What loaded, and the stop lines (`STOP`) naming each that did not."""
-    if not (se_root / se_modules.MANIFEST).is_file():
-        return [], []
-    try:
-        local = se_modules.load_local(local_config or se_modules.default_local_config())
-        modules = [module for module in se_modules.load_manifest(se_root) if not module.optional]
-        locked = se_modules.read_lock(se_root)
-    except ModuleError as error:
-        return [], [f"{STOP}: SE's required components cannot be read: {error}"]
-    if not modules:
-        return [], []
-    names = [module.name for module in modules]
-    try:
-        world.place(se_root, local)
-    except ModuleError as error:
-        first, *rest = str(error).splitlines()
-        return ([Loaded(name, cause="not placed") for name in names],
-                [f"{STOP}: SE's required components ({', '.join(names)}) cannot be placed in {se_root}: {first}", *rest])
-    said, why, obs = None, "", None
-    if any(name != se_modules.KERN for name in names):
-        obs_module = next((module for module in modules if module.name == "obs"), None)
-        if obs_module is None:
-            why = "SE's se.toml declares no obs, which loads them"
-        else:
-            obs = se_modules.resolve(se_root, obs_module, local).checkout
-            said, why = probe_obs(obs, world.run)
-    loaded = []
-    for module in modules:
-        if module.name == se_modules.KERN:
-            loaded.append(load_kern(se_root, root, kern, world.kern))
-        elif said is None:
-            loaded.append(Loaded(module.name, cause=why))
-        elif module.name == "obs":
-            loaded.append(Loaded("obs", str(said.get("obs") or "unknown")))
-        else:
-            loaded.append(load_obs_component(module.name, locked.get(module.name, ("", ""))[0], obs, said,
-                                             world.run))
-    stops = [f"{STOP}: the required component {item.name} did not load: {item.cause}" for item in loaded
-             if item.cause]
-    return loaded, stops
-
-
-def detached_options(os_name: str) -> dict:
-    """The keyword arguments of a detached start on os_name. On Windows a new process group with a
-    console that has no window (CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW), so the git and gh it
-    runs share that hidden console instead of each opening one, as DETACHED_PROCESS would make
-    them; written as numbers, as subprocess names them only on Windows. Elsewhere a new session."""
-    if os_name == "nt":
-        return {"creationflags": 0x00000200 | 0x08000000}
-    return {"start_new_session": True}
-
-
-def _spawn_detached(argv: list[str]) -> None:
-    process_door.start(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, close_fds=True, **detached_options(os.name))
 
 
 def _claude(args: list[str]) -> subprocess.CompletedProcess:
@@ -1340,52 +907,16 @@ def _claude(args: list[str]) -> subprocess.CompletedProcess:
 
 @dataclass(frozen=True)
 class World:
-    """The outside world status, check and refresh reach: the clock, the remotes, the work on
-    GitHub, the start of a background check, Claude Code's command line. Tests replace each."""
+    """The outside world check, refresh, boot and update reach: the clock, the remotes, the work on
+    GitHub, the project's component listing, Claude Code's command line, the commands that restart
+    a core. Tests replace each."""
 
     clock: Callable[[], float] = time.time
     remote: Callable[[str], list[Version]] = git_tags
     work: Callable[[Path | None], dict | None] = work_check
     components: Callable[[Path, list[str]], dict] = list_components
-    spawn: Callable[[list[str]], None] = _spawn_detached
     claude: Callable[[list[str]], subprocess.CompletedProcess] = _claude
-    kern: Callable[[Path, Path], dict | None] = kern_status
-    live: Callable[[Path | None], dict | None] = kern_names.live_work
-    place: Callable[[Path, object], object] = lambda root, local: se_modules.place_tree(root, local)
     run: Callable[[list[str], Path, float], tuple[int, str, str]] = run_command
-    hooks_path: Callable[[Path], str | None] = read_hooks_path
-    env: Mapping[str, str] = field(default_factory=lambda: os.environ)
-
-
-def status(se_root: Path, root: Path | None, local_config: Path | None, cache_path: Path,
-           world: World, offline: bool = False) -> Report:
-    """Answer from disk and the cache; start the update check in the background when stale."""
-    local = read_local(se_root, root, local_config)
-    now = world.clock()
-    cache = Cache.read(cache_path)
-    urls = {item.url for item in local.items + local.required if item.url}
-    running = cache.running(now)
-    key = listing_key(root)
-    if not offline and not cache.fresh(urls, now, key) and not running:
-        cache.started_at = now
-        cache.write(cache_path)
-        argv = [sys.executable, str(se_root / "scripts" / "se_start.py"), "--cache", str(cache_path)]
-        argv += (["--root", str(root)] if root else []) + (["--local", str(local_config)] if local_config else [])
-        world.spawn(argv + ["check"])
-        running = True
-    remotes = cache.remotes if cache.checked_at is not None else None
-    states = [assess(item, remotes) for item in local.items]
-    parts, agreement = versions(se_root, root, kern_binary(Kern(), kern_root(se_root, root)), "claude", world.env)
-    return Report(local, states, cache.checked_at, running, now, live_or_cached(world, root, cache.work), root,
-                  components_of(cache, key), required_states=[assess(item, remotes) for item in local.required],
-                  versions=parts, agreement=agreement, hooks=hooks_test(se_root, root, world.hooks_path))
-
-
-def live_or_cached(world: World, root: Path | None, cached: dict | None) -> dict | None:
-    """What is due in the work: each part kern's core holds live (kern_names.live_work) over
-    the cached work check's."""
-    live = world.live(root)
-    return {**(cached or {}), **live} if live else cached
 
 
 def check(se_root: Path, root: Path | None, local_config: Path | None, cache_path: Path,
@@ -1405,8 +936,7 @@ def check(se_root: Path, root: Path | None, local_config: Path | None, cache_pat
     now = world.clock()
     Cache(now, None, remotes, found, listing).write(cache_path)
     return Report(local, [assess(item, remotes) for item in local.items], now, False, now, found, root,
-                  components_of(Cache(components=listing), key),
-                  required_states=[assess(item, remotes) for item in local.required])
+                  components_of(Cache(components=listing), key))
 
 
 # Refresh: new location first, check that it starts, then switch
@@ -1441,12 +971,21 @@ def _expect_version(path: Path, version: Version, what: str) -> None:
         raise RefreshError(f"{what}: v{_v(version)} sets version {_v(found)} in its se.toml")
 
 
+def se_binary() -> str:
+    """The `se` binary whose `start-status` greets: the session's, else the machine's
+    (scripts/template_door.py `binary`)."""
+    return _load("template_door").binary(SE_ROOT)
+
+
 def _starts(se: Path, root: Path | None, version: Version) -> None:
-    """SE at `se` starts: its `status` runs there and greets with `version`."""
+    """SE at `se` starts: the se binary's `start-status` runs on it and greets with `version`."""
     with tempfile.TemporaryDirectory(prefix="se-start-") as scratch:
-        argv = [sys.executable, str(se / "scripts" / "se_start.py"), "--cache", str(Path(scratch) / "cache.json")]
-        argv += (["--root", str(root)] if root else []) + ["status", "--offline"]
-        result = process_door.run(argv, capture_output=True, text=True, timeout=60)
+        argv = [se_binary(), "start-status", "--se", str(se), "--cache", str(Path(scratch) / "cache.json")]
+        argv += (["--root", str(root)] if root else []) + ["--offline"]
+        try:
+            result = process_door.run(argv, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise RefreshError(f"SE v{_v(version)} does not start: {argv[0]} start-status: {error}") from error
     if result.returncode != 0 or f"SE {_v(version)} started" not in result.stdout:
         raise RefreshError(f"SE v{_v(version)} does not start: {(result.stderr or result.stdout).strip()[-300:]}")
 
@@ -2009,7 +1548,7 @@ def restart_cores(se_root: Path, root: Path | None, world: World) -> tuple[list[
     lines, failed = [], False
     for core_root in dict.fromkeys([kern_root(se_root, root), se_root]):
         runtime = core_root / ".se" / ".runtime"
-        binary = kern_binary(Kern(), core_root)
+        binary = kern_binary(core_root)
         if binary is None or not (runtime / "standing.json").is_file():
             continue
         where = core_root.as_posix()
@@ -2128,87 +1667,6 @@ def update(se_root: Path, root: Path | None, local_config: Path | None, world: W
     return lines, failed
 
 
-#: The first words of the start's stop (docs/components.md "Required and optional at start"), the
-#: same as the se binary's (components/start `Stop`) until the greeting is ported to it.
-STOP = "SE cannot start"
-
-
-def root_line(se_root: Path) -> str:
-    """The one named value that tells a session where SE is: `<se>` in SE's skills and agents."""
-    return f"{ROOT_NAME}: {se_root}"
-
-
-#: The environment variable that names the agent a session starts as (docs/install.md "Claude Code cloud").
-DEFAULT_AGENT_ENV = "SE_DEFAULT_AGENT"
-#: The one agent it may name: the one a person talks to.
-DEFAULT_AGENT = "se"
-
-
-def default_agent(se_root: Path, environment: Mapping[str, str] | None = None) -> tuple[str, str]:
-    """What `SE_DEFAULT_AGENT` hands the session: (the sentence, "") where it is `se` and SE's agent
-    file exists; ("", the note line) where it is set to anything else; ("", "") where unset or empty."""
-    value = (os.environ if environment is None else environment).get(DEFAULT_AGENT_ENV, "")
-    if not value:
-        return "", ""
-    agent = se_root / "agents" / f"{DEFAULT_AGENT}.md"
-    if value != DEFAULT_AGENT or not agent.is_file():
-        return "", f"SE: {DEFAULT_AGENT_ENV} names no agent a session starts as: {value}"
-    return ("This session acts as the se agent unless it was started as another agent (--agent, an agent "
-            "picker) or its first message names another agent file, also where a compaction summarized "
-            f"that message: read {se_root}/agents/{DEFAULT_AGENT}.md first and act as it defines."), ""
-
-
-#: The heading of what the start hands the session alone, below the start report.
-FOR_SESSION = "For the session, not part of the report:"
-
-
-def handed(lines: list[str], session: list[str]) -> str:
-    """The start report, then, where the start found any, what it found for the session alone."""
-    return "\n".join(lines + (["", FOR_SESSION, *session] if session else []))
-
-
-def shown_notes(notes: list[str]) -> list[str]:
-    """The notes of the start the person sees above the report: a stop (`STOP`) alone."""
-    return [note for note in notes if note.startswith(STOP)]
-
-
-def report_request(se_root: Path) -> str:
-    """What the hand-over asks of the session: the person sees no hook output on some hosts (a
-    Claude Code cloud session), so on every start, restart and compaction, which each run the hook,
-    the session opens its first message with the report it runs live, never this copy or an earlier
-    one (docs/boot.md "The start report")."""
-    return ("SE's start report as this start wrote it; the person may not see it here. As SE, open your "
-            "first message after every start, restart and compaction with the live report: run "
-            f"`uv run python {se_root.as_posix()}/scripts/se_start.py status --greeting` and show its lines "
-            f"above `{FOR_SESSION}` as it prints them, never this copy or a report of an earlier start, "
-            "and add nothing to it. Act on what the start found for the session, and tell the person "
-            "only what needs their decision.")
-
-
-def hook_output(lines: list[str], notes: list[str], se_root: Path, host: str = "claude",
-                environment: Mapping[str, str] | None = None, session: list[str] | None = None) -> str:
-    """The SessionStart hook output of `host` (scripts/hosts.sh): the start report handed to the
-    session with the request to open its first message with the live report (`report_request`),
-    what the start found for the session alone,
-    and SE's root for the session. Claude Code also shows the person the report, a stop above it
-    (systemMessage); Copilot's sessionStart reads only `additionalContext`. Where
-    `SE_DEFAULT_AGENT` counts, the hand-over ends with the agent the session acts as
-    (`default_agent`)."""
-    sentence, note = default_agent(se_root, environment)
-    shown_lines = shown_notes(notes) + lines
-    found = ([note] if note else []) + [n for n in notes if n not in shown_lines] + list(session or [])
-    text = "\n".join(shown_lines)
-    context = (f"{handed(shown_lines, found)}\n\n{report_request(se_root)}\n\n"
-               f"{root_line(se_root)}\n`<se>` in SE's skills and agents is this path: run SE's scripts as "
-               "`uv run python <se>/scripts/<name>.py`, never relative to the working directory.")
-    if sentence:
-        context += f"\n\n{sentence}"
-    if host == "copilot":
-        return json.dumps({"additionalContext": context})
-    return json.dumps({"systemMessage": text,
-                       "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}})
-
-
 def find_project(given: Path | None) -> Path | None:
     if given is not None:
         return given.resolve()
@@ -2219,6 +1677,35 @@ def find_project(given: Path | None) -> Path | None:
         return None
 
 
+def status_argv(args: argparse.Namespace) -> list[str]:
+    """The deprecated `status`'s options as the se binary's `start-status` takes them."""
+    argv = [se_binary(), "start-status", "--se", str(SE_ROOT)]
+    for flag, value in (("--root", args.root), ("--local", args.local), ("--cache", args.cache),
+                        ("--kern-bin", args.kern_bin), ("--kern-failed", args.kern_failed),
+                        ("--kern-off", args.kern_off)):
+        if value:
+            argv += [flag, str(value)]
+    argv += [flag for flag, on in (("--greeting", args.greeting), ("--hook", args.hook),
+                                   ("--offline", args.offline)) if on]
+    if args.host != "claude":
+        argv += ["--host", args.host]
+    for note in args.note:
+        argv += ["--note", note]
+    return argv
+
+
+def deprecated_status(args: argparse.Namespace) -> int:
+    """`status`, deprecated: one line on stderr naming its successor, then the se binary's
+    `start-status` with the same options, its output and exit code this command's."""
+    argv = status_argv(args)
+    print(f"se_start.py status is deprecated and goes in the next major release; run: "
+          f"{argv[0]} start-status --se {SE_ROOT}", file=sys.stderr)
+    result = process_door.run(argv, capture_output=True, text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    return result.returncode
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = se_script.parser(prog="se_start.py", description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, help="the project; default: $CLAUDE_PROJECT_DIR or the nearest "
@@ -2226,17 +1713,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--local", type=Path, help="machine-local configuration; default: ~/.se/local.toml")
     parser.add_argument("--cache", type=Path, help=f"the update check's cache; default: ${CACHE_ENV} or {CACHE_DEFAULT}")
     commands = parser.add_subparsers(dest="command", required=True)
-    status_parser = commands.add_parser("status", help="SE's version, what it loaded, each module and the "
-                                        "documentation, from the cached update check")
-    status_parser.add_argument("--greeting", action="store_true", help="only the greeting: out-of-date lines only")
-    status_parser.add_argument("--hook", action="store_true", help="the greeting as Claude Code SessionStart JSON")
+    # Deprecated for one release (scripts/api_surface.py: a public command is marked before it
+    # goes): `status` hands its options to the se binary's `start-status`, which writes the greeting.
+    status_parser = commands.add_parser("status", help="Deprecated: run `se start-status --se <se>`, the se "
+                                        "binary's greeting, to which this hands its options; it goes in "
+                                        "the next major release")
+    status_parser.add_argument("--greeting", action="store_true", help="Deprecated: se start-status --greeting")
+    status_parser.add_argument("--hook", action="store_true", help="Deprecated: se start-status --hook")
     status_parser.add_argument("--host", choices=("claude", "copilot"), default="claude",
-                               help="with --hook: the host whose payload started the session (scripts/hosts.sh)")
-    status_parser.add_argument("--note", action="append", default=[], help="a line to show above the greeting")
-    status_parser.add_argument("--offline", action="store_true", help="never start the update check")
-    status_parser.add_argument("--kern-bin", type=Path, help="bootstrap.sh: the kern binary it started for the project")
-    status_parser.add_argument("--kern-failed", default="", help="bootstrap.sh: why kern failed to start")
-    status_parser.add_argument("--kern-off", default="", help="bootstrap.sh: why the machine switched the core off")
+                               help="Deprecated: se start-status --host")
+    status_parser.add_argument("--note", action="append", default=[], help="Deprecated: se start-status --note")
+    status_parser.add_argument("--offline", action="store_true", help="Deprecated: se start-status --offline")
+    status_parser.add_argument("--kern-bin", type=Path, help="Deprecated: se start-status --kern-bin")
+    status_parser.add_argument("--kern-failed", default="", help="Deprecated: se start-status --kern-failed")
+    status_parser.add_argument("--kern-off", default="", help="Deprecated: se start-status --kern-off")
     commands.add_parser("check", help="read every remote now, in parallel, and, where gh is signed in, "
                         "the work landed since the last retro and the fleet check; cache the result")
     commands.add_parser("refresh", help="move every module due within its range, and SE itself, into place")
@@ -2263,6 +1753,8 @@ def run(args: argparse.Namespace, world: World | None) -> int:
     world = world or World()
     root = find_project(args.root)
     cache_path = (args.cache or default_cache()).expanduser()
+    if args.command == "status":
+        return deprecated_status(args)
     if args.command == "boot":
         lines, failed = boot(SE_ROOT, root, args.local, world, args.upgrade)
         print("\n".join(lines))
@@ -2275,40 +1767,9 @@ def run(args: argparse.Namespace, world: World | None) -> int:
         lines, failed = refresh(SE_ROOT, root, args.local, cache_path, world)
         print("\n".join(lines))
         return 1 if failed else 0
-    if args.command == "check":
-        report = check(SE_ROOT, root, args.local, cache_path, world)
-        print("\n".join(full(report, SE_ROOT)))
-        return 1 if report.errors else 0
-    report = status(SE_ROOT, root, args.local, cache_path, world, args.offline)
-    answers: dict[tuple[Path, Path], dict | None] = {}
-
-    def ask(binary: Path, at: Path) -> dict | None:  # kern asked once, for its line and its row
-        if (binary, at) not in answers:
-            answers[(binary, at)] = world.kern(binary, at)
-        return answers[(binary, at)]
-
-    told = Kern(args.kern_bin, args.kern_failed, args.kern_off)
-    kern = kern_line(SE_ROOT, kern_root(SE_ROOT, root), told, ask)
-    found = (kern + without_kern(kern, args.host)
-             + (_load("copilot_guards").greeting(root, args.host) if args.host == "copilot" else []))
-    if not (args.hook or args.greeting):
-        print("\n".join(args.note + full(report, SE_ROOT)[:1] + found + full(report, SE_ROOT)[1:]))
-        return 0
-    try:
-        loaded, stops = load_required(SE_ROOT, root, args.local, told, dataclasses.replace(world, kern=ask))
-    except Exception as error:  # noqa: BLE001 - the start fails closed, whatever went wrong
-        loaded, stops = [], [f"{STOP}: loading SE's required components failed: {type(error).__name__}: {error}"]
-    parts, agreement = versions(SE_ROOT, root, kern_binary(told, kern_root(SE_ROOT, root)), args.host, world.env)
-    report = dataclasses.replace(report, required=loaded, versions=parts, agreement=agreement)
-    notes = stops + args.note
-    lines, session = greeting(report, SE_ROOT), found + session_lines(report, SE_ROOT)
-    if args.hook:
-        print(hook_output(lines, notes, SE_ROOT, args.host, session=session))
-    else:
-        print(handed(shown_notes(notes) + lines,
-                     [note for note in notes if note not in shown_notes(notes)] + session))
-    return 0
-
+    report = check(SE_ROOT, root, args.local, cache_path, world)
+    print("\n".join(full(report, SE_ROOT)))
+    return 1 if report.errors else 0
 
 if __name__ == "__main__":
     raise SystemExit(se_script.run(main))

@@ -54,13 +54,19 @@ A person never waits on a silent command. The budgets are declared once, in
 - First line within 1 s: a run that has shown nothing after half a second prints
   `<command>: working, nothing to show yet`.
 - Interactive commands finish within 5 s: `work_tickets.py status`, `queue`, `intake` and
-  `metrics`; `se_start.py status`, the greeting, within 10 s. Each run notes its budget in its
-  [metrics](#metrics) line, so `work_tickets.py metrics` flags an overrun.
+  `metrics`. Each run notes its budget in its [metrics](#metrics) line, so `work_tickets.py
+  metrics` flags an overrun.
 - Long commands announce each phase as it starts, `Phase: <what>`: `integrate` (the pull request
   read, the guard, sync, the merge, the suite, the checks, the push, the landing plan,
   the read-back and the close-out), `release` (sync, the release commit, the checks, the push and
   the landing plan), `suite` (its setup and the suite; with `--compare`, each run)
   and `refresh`.
+- A command past its progress budget (`PROGRESS` in feedback.py) prints progress, and is silent
+  within it.
+  - `retro.py collect` counts its reads done, `<command>: <what>: <done> of <total>, <seconds> s`,
+    and makes its independent reads at once, up to `READ_WORKERS`.
+  - `work_tickets.py sync` and `suite` say that a fetch, a merge or a suite still runs,
+    `<command>: <what>, still running after <seconds> s`, once per budget.
 - A call that reads GitHub or a remote prints what it reads before it is made:
   `Reading GitHub: gh issue list --state open --label escalated` (without the options that only
   shape the output), `Reading the remote: git fetch origin`.
@@ -108,8 +114,8 @@ obs = "~/src/obs"                     # use this checkout of component obs if th
   MCP server off. `SE_KERN=off` is another switch, which keeps commands direct.
 
 Work queue tracker, worktree and mirror settings are documented in the
-[work model](../src/skills/work-model/SKILL.md#what-the-project-provides), the `[outside]` table in its
-[Outside issues](../src/skills/work-model/SKILL.md#outside-issues).
+[work model](../src/skills/work-model/references/project.md#what-the-project-provides), the `[outside]` table in its
+[Outside issues](../src/skills/work-model/references/other-repositories.md#outside-issues).
 
 ## Commands
 
@@ -149,7 +155,7 @@ uv run python <se>/scripts/se_modules.py path <name>
 A project calls the workflows SE ships as its own plain local copies, `uses: ./.github/...`,
 which SE copies into it once (docs/method.md "The workflows"). A call of SE's own files would name
 SE's home, which differs on each remote
-([Neutral workflows](../src/skills/work-model/SKILL.md#neutral-workflows)), and would tie the
+([Neutral workflows](../src/skills/work-model/references/other-repositories.md#neutral-workflows)), and would tie the
 project to SE's version.
 
 ```sh

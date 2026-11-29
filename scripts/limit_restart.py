@@ -35,6 +35,9 @@ KIND = "stopped on a limit"
 #: The start of the comment the integrator writes on the issue when it resumes the session, one per
 #: issue (templates/limit-restart.md, `restarted_comment`).
 RESTARTED = "Restarted after a usage limit:"
+#: The failure mark of a stop on a usage limit, as SE's review trigger counts it
+#: (components/review-due LimitStop); `work_tickets.py mark` writes it.
+MARK = "limit-stop"
 #: The interface template of that comment.
 TEMPLATE = "limit-restart"
 SETTING = "[fleet] restart_after_limit"
@@ -164,6 +167,13 @@ def restarted(comments: list[object] | None) -> bool:
                for comment in comments or [])
 
 
+def marked(comments: list[object] | None) -> bool:
+    """Whether an issue's comments hold `work_tickets.py mark`'s comment of the MARK failure."""
+    return any(isinstance(comment, dict) and
+               str(comment.get("body") or "").lstrip().startswith(f"Marked {MARK}:")
+               for comment in comments or [])
+
+
 def stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
@@ -186,6 +196,9 @@ def findings(sessions: list[object], in_progress: Mapping[int, str], delivered: 
                     newest[number] = stop
     found = []
     for number, stop in sorted(newest.items()):
+        mark = "" if marked(comments_of(number)) else (
+            f"mark it a failure (`work_tickets.py mark --issue {number} --failure {MARK} --why "
+            f"\"session {stop.session} stopped on a usage limit\"`); then ")
         branch = in_progress[number]
         lifts = (f"; the limit lifts at {stamp(stop.lifts)}" if stop.lifts else
                  "; its events do not say when the limit lifts")
@@ -207,5 +220,5 @@ def findings(sessions: list[object], in_progress: Mapping[int, str], delivered: 
             remedy = f"the limit has lifted: {resume}"
         else:
             remedy = f"once the limit lifts, {resume}"
-        found.append(Found(number, branch, what, remedy))
+        found.append(Found(number, branch, what, mark + remedy))
     return found

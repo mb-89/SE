@@ -2012,12 +2012,12 @@ def test_fleet_check_reports_a_worker_stopped_on_a_usage_limit_and_restarts_it_o
     finding, = json.loads(capsys.readouterr().out)["findings"]
     assert (finding["kind"], finding["issue"], finding["branch"]) == (
         "stopped on a limit", 1, "feat/limited")
-    assert finding["remedy"].startswith("none: reported only")
+    assert finding["remedy"].split("; then ", 1)[1].startswith("none: reported only")
 
     (tmp_path / "se.toml").write_text("[fleet]\nrestart_after_limit = true\n", encoding="utf-8", newline="\n")
     assert work_tickets.main([*arguments, "--sessions", str(sessions)]) == 1
     finding, = json.loads(capsys.readouterr().out)["findings"]
-    assert finding["remedy"].startswith("once the limit lifts, resume session session_w")
+    assert finding["remedy"].split("; then ", 1)[1].startswith("once the limit lifts, resume session session_w")
     assert asked == [["fleet/findings"]]
 
 
@@ -2613,7 +2613,7 @@ def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
                        else '{"body": ""}' if arguments[:2] == ["issue", "view"]
                        else "[]" if arguments[:2] == ["pr", "list"] else None)
     read: list[int] = []
-    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False:
+    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, allow_shared=False:
                         read.append(1) or [{"number": 5, "title": "feat/five"}])
     monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
     monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")

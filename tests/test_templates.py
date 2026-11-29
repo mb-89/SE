@@ -24,6 +24,7 @@ import templates
 import template_cases
 import outside_text
 import overhaul
+import fake_review_filing
 import retro
 import review
 import test_deck
@@ -506,6 +507,8 @@ def test_select_without_a_template_for_the_action_is_free(tmp_path):
     ({"situation": None}, "Situation is missing"),
     ({"situation": "  "}, "Situation is empty"),
     ({"situation": "TBD"}, "Situation holds a placeholder"),
+    ({"situation": "N/A."}, "Situation holds a placeholder"),
+    ({"situation": "—"}, "Situation holds a placeholder"),
     ({"situation": "What is true today, as someone who has not followed the work would see it."},
      "Situation repeats its own description"),
 ])
@@ -516,6 +519,21 @@ def test_required_refuses_a_missing_empty_placeholder_or_pasted_field(catalog, c
     assert any(f.rule == "required" and f.severity == "refuse" and f.fix.startswith(why)
                for f in found), found
     assert "required" not in rules(findings(catalog["ticket"], ticket_fields(catalog)))
+
+
+@pytest.mark.parametrize("answer", ["", "<!-- left open -->", "N/A.", "TBD.", "—", "-"])
+def test_the_field_report_check_refuses_a_standing_question_left_empty(answer):
+    """retro #1810 finding 18: a field report whose standing-question answers are empty gives the
+    retro nothing to take; the check refuses each such answer, "None" answering one that does
+    not apply."""
+    block = retro.questions()
+    lines = [line for item in block.fields for line in (
+        f"### {item.heading}", "", answer if item is block.fields[0] else
+        ("None." if item.none_ok else "The suite."), "")]
+    problems = retro.work_tickets.question_problems(lines)
+    assert len(problems) == 1 and block.fields[0].heading in problems[0], problems
+    lines[2] = "None."
+    assert retro.work_tickets.question_problems(lines) == []
 
 
 def test_choice_refuses_a_value_outside_its_set(catalog):
@@ -1761,7 +1779,8 @@ def retro_block(**changes: object) -> dict:
                           test_retro.finding(title="Make the field report a rule of the rule book",
                                              home=retro.RULE_BOOK, controversial=True,
                                              why="it changes a rule")],
-             "went_well": ["The fake door kept the tests fast."]}
+             "went_well": ["The fake door kept the tests fast."],
+             "matrix": [{"cell": test_retro.CELL, "answer": "A slow fixture."}]}
     return {**block, **changes}
 
 
@@ -2043,8 +2062,8 @@ def retro_steps(catalog, monkeypatch) -> list[Case]:
 
 
 def retro_outcome(catalog, monkeypatch) -> list[Case]:
-    return [Case("comment.create", FREE, retro.outcome_comment(1, "declined", "not needed")),
-            Case("comment.create", FREE, retro.report_state_comment("done", 1)),
+    return [Case("comment.create", FREE, fake_review_filing.outcome_marker(1, "declined", "not needed")),
+            Case("comment.create", FREE, fake_review_filing.state_marker("done", 1)),
             Case("issue.edit", NO_BODY)]
 
 
@@ -2104,7 +2123,6 @@ def without_beats(plan):
 
 #: Each function in scripts/ that sends a body, and what the command it serves sends.
 CONTRACT = {
-    "retro:bless": ("retro.py bless", retro_steps),
     "work_tickets:work_issue_filing": ("file", work_issue),
     "work_tickets:stamp": ("stamp", stamped_issue),
     "work_tickets:filing_plan": ("file, backlog file and route", filing),
@@ -2129,11 +2147,15 @@ CONTRACT = {
     "work_tickets:beat": ("beat", beat_edit),
     "work_tickets:start_handed_off.assign": ("start", no_body()),
     "work_tickets:unclaim": ("unclaim", unclaimed),
+    "work_tickets:attach_to": ("file --attach", comment(work_tickets.attach_comment(WORK_TITLE, WORK_BODY))),
+    "work_tickets:record_separate": ("file --separate and start --separate", comment(
+        work_tickets.separate_comment([(3, "other-work", ["scripts/work_tickets.py"])], "its own command"))),
     "work_tickets:claim_step": ("claim and start", plan_of(
         lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
                                                                        CLAIMED_AT),)),
         {"comment_issue": FREE})),
     "work_tickets:escalate": ("escalate", comment("Which of the two templates wins here?\n")),
+    "work_tickets:mark_failure": ("mark", comment("Marked red-main: check failed on main, run 1\n")),
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),
     "work_tickets:label_step": ("start and integrate", no_body()),
@@ -2160,7 +2182,8 @@ CONTRACT = {
     "review:file_steps": ("review.py file", review_steps),
     "review:run_file": ("review.py file", review_run),
     "retro:file_steps": ("retro.py file and overhaul.py file", retro_steps),
-    "retro:record_outcome": ("retro.py outcome and work_tickets.py file --finding", retro_outcome),
+    "retro:stage_steps": ("retro.py file, bless and outcome, and work_tickets.py file --finding: the "
+                          "filing stage's writes", lambda c, m: retro_steps(c, m) + retro_outcome(c, m)),
 }
 
 

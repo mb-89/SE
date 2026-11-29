@@ -118,7 +118,7 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Refs #5\n\n{report}",
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
     return work_tickets.integrate(checkout, number, None, None)
@@ -316,6 +316,28 @@ def test_the_suite_gives_the_release_guard_the_work_branch_s_stated_kinds(
     assert versions.ENVIRONMENT not in work_tickets.os.environ
 
 
+def test_deliver_s_suite_gives_the_release_guard_the_stated_kinds_too(
+        main_checkout, monkeypatch):
+    """`deliver` runs the suite through its acceptance (run_suite), not the `suite` command: the
+    release guard refused a branch whose field report stated `se patch`."""
+    monkeypatch.setenv(versions.ENVIRONMENT, "")  # restored, unset, after the test
+    monkeypatch.delenv(versions.ENVIRONMENT)
+    git_ok("-C", str(main_checkout), "switch", "-q", "-c", "fix/kinds")
+    report = main_checkout / ".se" / "work" / "field-report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("**Component kinds:** se patch\n", encoding="utf-8", newline="\n")
+
+    class Stop(Exception):
+        pass
+
+    def stop(root):
+        raise Stop(work_tickets.os.environ.get(versions.ENVIRONMENT))
+
+    monkeypatch.setattr(work_tickets, "suite_budget", stop)
+    with pytest.raises(Stop, match="se=patch"):
+        work_tickets.run_suite(main_checkout)
+
+
 def test_field_report_check_appends_the_guard_s_environment_line(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(work_tickets, "check_field_report", lambda *arguments: None)  # passes
     body = tmp_path / "body.md"
@@ -370,7 +392,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Refs #5\n\n{report}",
+        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     commit = work_tickets.integrate(main_checkout, 7, None, None)
@@ -485,7 +507,8 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
         "generated.yaml": ("generators:\n  - generator: tests/template_cases.py\n    source: templates/\n"
                            f"    outputs:\n      - {CASES}/*.json\n    held_by: generated.yaml\n"
                            f"    regenerate: {json.dumps(command)}\n"),
-        ".gitattributes": f"/{CASES}/*.json linguist-generated merge=se-generated\n",
+        # Marked as SE's generated-files check, which integrate runs on a project's landing, wants it.
+        ".gitattributes": f"/{CASES}/*.json linguist-generated generated-by=tests/template_cases.py merge=se-generated\n",
         **{f"templates/{name}.md": text for name, text in base.items()}, **fresh_cases(base)}
     for name, text in files.items():
         (main_checkout / name).parent.mkdir(parents=True, exist_ok=True)

@@ -24,6 +24,7 @@ import pytest
 from conftest import (MACHINE_HOME, REAL_GIT, XDG_VARIABLES, RefusedGit, door_backend, door_variable,
                       machine_caches, runner_variables, use_machine_home)
 from hygiene import (binary_findings, git_door_findings, large_findings, long_findings, long_reasons,
+                     skill_line_findings,
                      marker_findings)
 from test_public_check import commit, repo, se_checkout  # noqa: F401  (repo: the public check's fixture)
 
@@ -91,6 +92,25 @@ def test_a_long_file_without_a_stated_reason_fails_and_a_stale_reason_too(tmp_pa
         'needs more ("scripts/tool.py" = "<its jobs and why they stay together>")',
         "se.toml [long_files] scripts/blank.py: names no tracked file over 7 lines; remove the entry",
         "se.toml [long_files] short.py: names no tracked file over 7 lines; remove the entry",
+    ]
+
+
+def test_a_skill_agent_or_note_over_the_cap_fails_and_its_front_matter_does_not_count(
+        tmp_path: Path, fake_git_door) -> None:
+    front = b"---\nname: x\ndescription: y\n---\n"
+    repo = fixture_repo(tmp_path, {
+        "src/skills/big/SKILL.md": front + b"line\n" * 4,
+        "src/skills/fits/SKILL.md": front + b"line\n" * 3,
+        "src/skills/big/references/long.md": b"line\n" * 9,
+        "src/agents/role.md": b"line\n" * 4,
+        "guidance/topic/note.md": front + b"line\n" * 4,
+        "docs/page.md": b"line\n" * 9,
+    })
+
+    assert skill_line_findings(repo, limit=3) == [
+        f"{name}: 4 lines of body, over 3; keep the core every role reads and move each part read at "
+        "one moment to a reference file one level below it (the guidance note discover-cheap-load-late)"
+        for name in ("guidance/topic/note.md", "src/agents/role.md", "src/skills/big/SKILL.md")
     ]
 
 

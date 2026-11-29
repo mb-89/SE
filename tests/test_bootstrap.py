@@ -52,12 +52,10 @@ KERN_PLACE = pytest.mark.spawns("shell: scripts/bootstrap.sh's kern_place reads 
                                 "shell, run only as a process")
 
 # A fake uv: `python find` fails until `python install` ran; the core switch's read
-# (se_modules.py hooks-core) runs the real script with this interpreter; SE's start prints a greeting unless
-# `status-fails` exists; every other call is logged.
+# (se_modules.py hooks-core) runs the real script with this interpreter; every other call is logged.
 FAKE_UV = """#!/bin/sh
 echo "uv $*" >> "$HOME/calls"
 case "$*" in *"se_modules.py --local "*" hooks-core"*) shift 5; exec "@PYTHON@" "$@" ;; esac
-case "$*" in *se_start.py*) [ -f "$HOME/status-fails" ] && exit 1; echo '{"greeting": 1}'; exit 0 ;; esac
 case "$*" in *"se_modules.py --root "*" app-binary"*) cat "$HOME/app-binary" 2>/dev/null; exit 0 ;; esac
 case "$*" in *"se_modules.py --root "*" sync kern"*)
   [ -f "$HOME/kern-sync-fails" ] && { echo "error: module kern: git clone failed"; exit 1; }; exit 0 ;;
@@ -295,10 +293,10 @@ def test_the_hook_ends_with_ses_greeting_carrying_what_bootstrap_said(machine):
     result = run(home, fake_bin(base), project, "--hook")
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout == '{"greeting": 1}\n'  # the JSON alone: Claude Code parses the hook's stdout
-    start = [line for line in calls(home) if "se_start.py" in line and " status " in line]
+    start = [line for line in calls(home) if line.startswith("greeting ")]
     assert len(start) == 1
-    assert start[0].startswith(f"uv run --no-project --python >=3.11 python {sh(SCRIPT.parent)}/se_start.py "
-                               f"--root {sh(project)} status --hook --note se bootstrap: installing uv into ")
+    assert start[0].startswith(f"greeting start-status --se {SE_ROOT} --root {sh(project)} --hook --note se "
+                               "bootstrap: installing uv into ")
     assert "--note se bootstrap: installing Python 3.11" in start[0]
 
 
@@ -313,7 +311,7 @@ def test_the_hook_sets_the_projects_commit_identity_at_start(machine):
     assert identity == [f"uv run --no-project --python >=3.11 python {sh(SCRIPT.parent)}/work_tickets.py "
                         f"identity --worktree {sh(project)}"]
     assert calls(home).index(identity[0]) < next(
-        index for index, line in enumerate(calls(home)) if "se_start.py" in line and " status " in line)
+        index for index, line in enumerate(calls(home)) if line.startswith("greeting "))
     (home / "calls").unlink()
     assert run(home, path, project).returncode == 0  # outside a session's start: setup.sh's
     assert not any("work_tickets.py" in line for line in calls(home))
@@ -341,7 +339,7 @@ def test_the_hook_points_the_projects_hooks_at_se_at_start_under_each_hosts_payl
     assert hooks == [f"hooks start-hooks --se {sh(SCRIPT.parent.parent)} --root {sh(project)}"]
     log = calls(home)
     assert log.index(f"kern start --root {sh(project)} --home {SE_ROOT}") < log.index(hooks[0]) < next(
-        index for index, line in enumerate(log) if "se_start.py" in line and " status " in line)
+        index for index, line in enumerate(log) if line.startswith("greeting "))
     (home / "calls").unlink()
     assert run(home, path, project).returncode == 0  # outside a session's start: setup.sh's
     assert not any("start-hooks" in line for line in calls(home))
@@ -360,7 +358,8 @@ def test_the_hook_names_the_hooks_it_could_not_set_where_the_binary_is_not_in_pl
     assert not any(" start-hooks" in line for line in calls(home))
     note = (f"se bootstrap: core.hooksPath of {sh(project)} not set at this start: the se binary {sh(kern_bin(home))} "
             f"is not in place yet; the next start sets it, or run: sh {sh(SCRIPT.parent)}/setup.sh {sh(project)}")
-    assert f"--note {note}" in greeting_call(home)
+    assert note in result.stdout.splitlines() and result.stdout.splitlines()[-1] == not_in_place(home)
+    assert not any(line.startswith("greeting ") for line in calls(home)), "no binary, no greeting"
 
 
 @HOOK_STEPS
@@ -370,7 +369,7 @@ def test_a_start_that_moved_se_runs_once_more_carrying_what_it_said(machine):
     result = run(home, fake_bin(base), project, "--hook", stdin=START)
     assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
     assert (home / "refreshes").read_text(encoding="utf-8").splitlines() == ["refresh"]  # once: no loop
-    notes = greeting_call(home).split(" status --hook ")[1]
+    notes = greeting_call(home).split(" --hook ")[1]
     assert notes.startswith("--note se bootstrap: installing uv into ")
     assert "--note se bootstrap: installing Python 3.11" in notes
     assert notes.index("installing Python") < notes.index("--note SE: 1.0.0 -> 1.0.1, refreshed at this start")
@@ -385,8 +384,8 @@ def test_a_refresh_whose_binary_cannot_be_placed_starts_with_the_se_in_place_in_
     result = run(home, fake_bin(base), project, "--hook", stdin=START)
     assert result.returncode == 0, result.stdout + result.stderr
     assert not (home / "refreshes").exists()
-    assert (f"--note SE: no refresh at start: the se binary {sh(kern_bin(home))} is not in place: no {NAME} "
-            f"{APP_VERSION} release at {APP_BASE}, and no go to build it from {sh(ROOT)}/{BUILD_DIR}") in greeting_call(home)
+    assert (f"SE: no refresh at start: the se binary {sh(kern_bin(home))} is not in place: no {NAME} "
+            f"{APP_VERSION} release at {APP_BASE}, and no go to build it from {sh(ROOT)}/{BUILD_DIR}") in result.stdout.splitlines()
 
 
 @HOOK_STEPS
@@ -413,9 +412,15 @@ ASSET = f"{NAME}-{APP_VERSION}-{PLATFORM}.{'zip' if WINDOWS else 'tar.gz'}"
 # and says nothing, as where the hooks are in place; its `start-components`, the components step,
 # is logged as `components <its arguments>`, prints `components-say` where it exists and stops the
 # start where `components-stop` does; its `start-refresh`, the refresh at start, is logged apart
-# and moves SE where `refresh-moves` exists, else has nothing to move.
+# and moves SE where `refresh-moves` exists, else has nothing to move; its `start-status`, SE's
+# greeting, is logged as `greeting <its arguments>` and prints a greeting unless `status-fails`
+# exists.
 FAKE_KERN = """#!/bin/sh
 case "$1" in start-hooks) echo "hooks $*" >> "$HOME/calls"; exit 0 ;; esac
+case "$1" in start-status)
+  echo "greeting $*" >> "$HOME/calls"
+  [ -f "$HOME/status-fails" ] && exit 1; echo '{"greeting": 1}'; exit 0 ;;
+esac
 case "$1" in start-refresh)
   echo refresh >> "$HOME/refreshes"
   [ -f "$HOME/refresh-moves" ] || exit 1
@@ -439,8 +444,16 @@ def kern_bin(home: Path) -> Path:
     return home / ".se" / "bin" / f"{NAME}-{APP_VERSION}{'.exe' if WINDOWS else ''}"
 
 
+def not_in_place(home: Path, cause: str = "") -> str:
+    """The line a hook start ends with where the se binary, which writes the start report, is not in
+    place: no greeting runs, and the start's notes stand as plain lines above it."""
+    return (f"SE cannot start: the se binary {sh(kern_bin(home))}, which writes the start report, is not in "
+            f"place{': ' + cause if cause else ''}; start the session again once it is, or run: bash "
+            f"{SE_ROOT}/scripts/bootstrap.sh --binary")
+
+
 def greeting_call(home: Path) -> str:
-    [start] = [line for line in calls(home) if "se_start.py" in line and " status " in line]
+    [start] = [line for line in calls(home) if line.startswith("greeting start-status ")]
     return start
 
 
@@ -507,7 +520,7 @@ def test_a_copilot_start_finds_the_project_by_its_cwd_greets_as_copilot_and_hand
     result = subprocess.run([BASH, sh(SCRIPT), "--hook"], env=env, capture_output=True, text=True, timeout=60,
                             input=COPILOT_START % sh(project), cwd=base)
     assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
-    assert f"--root {sh(project)} status --hook --host copilot " in greeting_call(home)
+    assert f"--root {sh(project)} --hook --host copilot " in greeting_call(home)
     handed = '{"session_id":"s1","timestamp":1,"cwd":"%s","source":"startup"}' % sh(project)
     log = [line for line in calls(home) if line.startswith("kern ")]
     assert log == [f"kern start --root {sh(project)} --home {SE_ROOT}", f"kern hook SessionStart --root {sh(project)} <<{handed}"]
@@ -531,7 +544,7 @@ def test_a_copilot_start_with_a_claude_shaped_payload_greets_as_copilot(machine)
     uv_in_place(home)
     result = copilot_start(home, path, base, PASCAL_START % sh(project))
     assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
-    assert f"--root {sh(project)} status --hook --host copilot " in greeting_call(home)
+    assert f"--root {sh(project)} --hook --host copilot " in greeting_call(home)
 
 
 @COPILOT
@@ -795,12 +808,12 @@ def test_a_binary_that_cannot_be_placed_for_the_components_step_stops_the_start_
     path = fake_bin(base)
     uv_in_place(home)
     result = run(home, path, project, "--hook", stdin=START)
-    assert result.returncode == 1 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
-    note = (f"--note se bootstrap: SE cannot start: the se binary {sh(kern_bin(home))}, which resolves the "
+    assert result.returncode == 1, result.stdout + result.stderr
+    note = (f"se bootstrap: SE cannot start: the se binary {sh(kern_bin(home))}, which resolves the "
             f"components of {sh(project)}/se.toml, is not in place: no {NAME} {APP_VERSION} release at {APP_BASE}, "
             f"and no go to build it from {sh(ROOT)}/{BUILD_DIR}; start the session again once it is, or run: "
             f"bash {SE_ROOT}/scripts/bootstrap.sh --binary")
-    assert note in greeting_call(home)
+    assert note in result.stdout.splitlines() and result.stdout.splitlines()[-1] == not_in_place(home)
     steps = start_steps(home)
     assert not steps["modules"] and not steps["identity"] and not steps["hooks"]
     assert not any(line.startswith("kern ") for line in calls(home)), "no core starts"
@@ -831,7 +844,7 @@ chmod +x "$3"
 @KERN_BACKGROUND
 def test_a_fetch_that_outlasts_the_wait_goes_on_and_the_start_names_kern_failed(machine):
     """SE_KERN_WAIT bounds the wait within the host's hook budget: past it the fetch goes on in its
-    background, and the greeting is told kern failed, with the remedy, which stops the start."""
+    background, and the start, whose binary is not in place to greet, ends naming why, with the remedy."""
     home, project, base = machine
     unplaced(home, project)
     path = fake_bin(base)
@@ -846,9 +859,9 @@ def test_a_fetch_that_outlasts_the_wait_goes_on_and_the_start_names_kern_failed(
         'case "$*" in */releases/download/*)', 1), encoding="utf-8", newline="\n")
     result = run(home, path, project, "--hook", stdin=START, SE_KERN_WAIT="0")
     assert result.returncode == 0, result.stdout + result.stderr
-    assert greeting_call(home).endswith(
-        f"--kern-failed fetching the {NAME} {APP_VERSION} release for {PLATFORM} took longer than 0 s and goes on "
-        f"in the background; start the session again once {sh(kern_bin(home))} is in place")
+    assert result.stdout.splitlines()[-1] == not_in_place(home, (
+        f"fetching the {NAME} {APP_VERSION} release for {PLATFORM} took longer than 0 s and goes on "
+        f"in the background; start the session again once {sh(kern_bin(home))} is in place"))
     (home / "go-on").touch()
     assert f"kern start --root {sh(project)} --home {SE_ROOT}" in settled(home, "--kern-fetch"), "the fetch went on"
 
@@ -859,9 +872,10 @@ def test_with_no_release_and_no_go_kern_failed_names_both(machine):
     unplaced(home, project)
     path = fake_bin(base)
     uv_in_place(home)
-    assert run(home, path, project, "--hook", stdin=START).returncode == 0
-    assert greeting_call(home).endswith(f"--kern-failed no {NAME} {APP_VERSION} release at {APP_BASE}, and no go "
-                                        f"to build it from {sh(ROOT)}/{BUILD_DIR}")
+    result = run(home, path, project, "--hook", stdin=START)
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1] == not_in_place(home, f"no {NAME} {APP_VERSION} release at {APP_BASE}, "
+                                                                f"and no go to build it from {sh(ROOT)}/{BUILD_DIR}")
 
 
 @KERN_STEP
@@ -874,9 +888,11 @@ def test_where_origin_names_no_home_the_start_fetches_nothing_and_builds_from_it
     uv_in_place(home)
     (home / "app-binary").write_text(f"{NAME} {APP_VERSION} - {BUILD_DIR} {PACKAGE}\n", encoding="utf-8",
                                      newline="\n")
-    assert run(home, path, project, "--hook", stdin=START).returncode == 0
-    assert greeting_call(home).endswith(f"--kern-failed no {NAME} {APP_VERSION} release to fetch: the origin of "
-                                        f"{sh(ROOT)} names no home, and no go to build it from {sh(ROOT)}/{BUILD_DIR}")
+    result = run(home, path, project, "--hook", stdin=START)
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1] == not_in_place(home, (
+        f"no {NAME} {APP_VERSION} release to fetch: the origin of {sh(ROOT)} names no home, and no go to build "
+        f"it from {sh(ROOT)}/{BUILD_DIR}"))
     assert not any(line.startswith("curl") for line in calls(home))
 
 
@@ -932,16 +948,19 @@ def test_bootstrap_outside_a_session_leaves_kern_alone(machine):
 
 @KERN_STEP
 def test_without_a_pin_kern_failed_names_it(machine):
-    """kern is required: where se_modules.py app-binary answers nothing, the greeting is told kern
-    failed, which stops the start; nothing is fetched or started."""
+    """kern is required: where se_modules.py app-binary answers nothing, no binary is in place to
+    greet, and the start ends naming why; nothing is fetched or started."""
     home, project, base = machine
     unplaced(home, project)
     path = fake_bin(base)
     uv_in_place(home)
     (home / "app-binary").unlink()  # se_modules.py app-binary answers nothing
-    assert run(home, path, project, "--hook", stdin=START).returncode == 0
-    assert greeting_call(home).endswith(f"--kern-failed SE names no application binary for {sh(project)} "
-                                        "(se_modules.py app-binary)")
+    result = run(home, path, project, "--hook", stdin=START)
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[-1] == (
+        f"SE cannot start: the se binary, which writes the start report, is not in place: SE names no application "
+        f"binary for {sh(project)} (se_modules.py app-binary); start the session again once it is, or run: bash "
+        f"{SE_ROOT}/scripts/bootstrap.sh --binary")
     assert not any(line.startswith(("curl", "kern ")) for line in calls(home))
 
 

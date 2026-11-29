@@ -164,7 +164,7 @@ a project's CI stops running it; each project's package follows SE's release of 
 2. **se: no SE pin in a project** (`no-se-pin-in-projects`). `scripts/se_modules.py` refuses
    `[modules.se]` outside SE; `scripts/public_check.py` drops the pin comparison and keeps naming
    its SE commit; rule pub-007 in `src/skills/work-model/references/rules.md`; [Modules](modules.md#modules) and [Project settings](settings.md#project-settings); the work
-   model's [What the project provides](../src/skills/work-model/SKILL.md#what-the-project-provides).
+   model's [What the project provides](../src/skills/work-model/references/project.md#what-the-project-provides).
 3. **se: workflows copied once** (`workflows-copied-once`). `scripts/se_workflows.py`: `write`
    copies a plain file without the generated header, `check` and the regeneration at `update se`
    go, `SHIPPED` loses `integrator-pass`, `suite-shard` and `suite-time`; trusted landings for

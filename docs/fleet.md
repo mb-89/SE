@@ -82,7 +82,7 @@ costs no model tokens. It reads from GitHub alone:
   whose issue or branch moved within the [fleet lease](#fleet-check).
 
 - Where startable work waits, no integrator runs, the [worker limit](settings.md#workers) leaves room and the
-  fleet is not [paused](../src/skills/work-model/SKILL.md#pause), `--fire`
+  fleet is not [paused](../src/skills/work-model/references/scheduling.md#pause), `--fire`
   fires the scheduled task whose session is a fresh integrator, once, and names its session;
   `--dry-run` prints that fire and makes none. Anything else fires nothing and says why.
 - The workflow [.github/workflows/dispatch.yml](../.github/workflows/dispatch.yml) runs it every four
@@ -110,7 +110,7 @@ on its own.
 ## Source parity
 
 The same tree may be held by more than one remote or checkout
-([More than one remote](../src/skills/work-model/SKILL.md#more-than-one-remote)).
+([More than one remote](../src/skills/work-model/references/other-repositories.md#more-than-one-remote)).
 `work_tickets.py parity` compares two commits' trees, such as `origin/main` and
 `mirror/main`, path by path, by mode and object id, and only reads (`git ls-tree`).
 
@@ -166,6 +166,14 @@ each other work issue labelled `escalated` (an escalation, a refused landing) up
 adds `failure_weight`. At `due_after`, or `days` days after that start with anything counted, one
 is due, unless its min gap holds it.
 
+- **Failure marks.** A work issue labelled `red-main` or `limit-stop` updated since that start adds
+  `failure_weight` for each, beside its landing's 1 where it landed.
+  - `red-main`: its landing's post-merge `check` on the integration branch failed.
+  - `limit-stop`: its worker stopped on a usage limit before delivering.
+  - The integrator writes them with `work_tickets.py mark` (the label and a comment naming the
+    failing run or the stopped session); the fleet check's remedy for a stop names it. The trigger
+    owns the list (`components/review-due` `FailureMarks`).
+
 - **The min gap.** No run of a kind is due before its `min_gap` since that kind's newest run
   started. It starts at 2 days and is derived from the recorded runs, never stored.
   - After each closed run, its share is its blocking time (filed to closed)
@@ -187,6 +195,9 @@ is due, unless its min gap holds it.
   - Once its report is in, `file --finding <run>:<finding>` may file only that finding's work issue,
     naming `<kind> #<run> finding <finding>`; every other filing is refused. A finding may instead
     be recorded as declined or merged into another finding with `retro.py outcome`.
+  - A finding that rides along on an existing open work issue, in this or another served
+    repository, is recorded as that issue: `retro.py outcome <run>:<k> --issue <owner>/<repo>#<n>`,
+    where the issue's body or one of its comments names the finding.
   - Running work goes on, and issues keep coming back; they count towards the next run.
 - **Blessing opens the gate.** The person checks the prefilled report and blesses it;
   `retro.py bless <issue>` records that approval, immediately releases this retro's gate, posts
@@ -211,8 +222,8 @@ is due, unless its min gap holds it.
   scripts ask it through `scripts/review_door.py` (`se review-due`), the greeting through the
   retro-due component ([components/README.md](../components/README.md)). `retro.py due` prints
   both countdowns; it reads back to the older kind's start, all with no retro yet (`recent_reads`).
-- **Not counted yet.** A red `main` and a worker stopped by the usage limit leave no mark on an
-  issue, so they add nothing until one does.
+- **One filing stage.** The filing stage in Go owns a run's state, its markers and the filing
+  check's verdict (`se review-filing`); SE's scripts read and write GitHub around it.
 
 ## Overhaul due
 

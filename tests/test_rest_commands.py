@@ -187,7 +187,7 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     report = reported_at(head)
     rest_gh.issue(SLUG, 5, branch, "## Goal\n\nLand it.\n", labels=["work", "in-progress", "repo:repo"])
-    rest_gh.pull(SLUG, 7, branch, branch, body=f"Refs #5\n\n{report}", sha=head)  # as pr-body writes it
+    rest_gh.pull(SLUG, 7, branch, branch, body=f"Fixes #5\n\n{report}", sha=head)  # as pr-body writes it
     github = FakeGitHub()  # the landing's pull requests and check runs on the bare origin
     monkeypatch.setattr(work_tickets, "GitHub", github)
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)
@@ -338,4 +338,4 @@ def test_turn_start_without_gh_prints_the_queue_s_and_the_fleet_check_s_plans(
     out = capsys.readouterr().out
     assert out.startswith(f"GitHub plan: queue of {REPO}\n1. list_issues ")
     assert "GitHub plan: fleet check\n" in out and out.rstrip().endswith(
-        "Outside issues: read by hand, as the se checkout's src/skills/work-model/SKILL.md#without-gh says")
+        "Outside issues: read by hand, as the se checkout's src/skills/work-model/references/without-gh.md#without-gh says")

@@ -26,6 +26,11 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   control loop ([docs/fleet.md "Retro due"](../docs/fleet.md#retro-due)). The retro-due component
   asks it for the greeting; SE's Python asks it through `scripts/review_door.py`, by the binary's
   verb `se review-due` or, from an older binary, its own command `cmd/review-due`.
+- **The filing stage.** The same package's `filing.go` is the review's filing stage, shared by
+  both kinds: a run's state from its comments, the writes of its report, an outcome and a
+  blessing, and the filing check's verdict. SE's Python reads and writes GitHub and asks each
+  decision through the same door, by the verb `se review-filing` or its command
+  `cmd/review-filing`.
 - **Whole families.** fleet and retro-due count across issues, so each reads a GitHub family whole: an
   input of type `map[string]T` bound to a family of `T` reads every key standing, and the
   derivation runs once per change at any key (kern's index, kern's README "Types").
@@ -142,8 +147,9 @@ reads hold: the countdowns through `se review-due`, the fleet check through `se 
 (`fleet/cli.go`), with the Started comments, the blockers read one by one and the usage-limit
 sessions it read beside the lists.
 
-- **The greeting** takes each part over the cached work check and says so: `live from kern`; the
-  fleet part only from a complete read.
+- **The greeting**, the se binary's `start-status`, reads the same names in Go
+  ([components/start](start/live.go) `CoreWork`) and takes each part over the cached work check,
+  saying so: `live from kern`; the fleet part only from a complete read.
 - **`fleet-check`**, which the integrator runs, answers from `fleet/findings` where its read is
   complete, naming how much the core has read and since when; otherwise it says how much the core
   has seen, reads GitHub and asks `se fleet check`.

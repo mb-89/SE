@@ -177,6 +177,7 @@ func gitFiles(root string) map[string]string {
 
 type component struct {
 	name, ref, path, version, gomod string
+	optional                        bool
 }
 
 // pin is how the host's list states a component's pin.
@@ -209,7 +210,7 @@ var (
 	shaPattern    = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 	versionText   = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	rangeText     = regexp.MustCompile(`^([\^~=]?)(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?$`)
-	goRequire     = regexp.MustCompile(`^(?:require` + pyS + `+)?(` + pyNotS + `+)` + pyS + `+v(` + pyNotS + `+)(?:` + pyS + `*//.*)?$`)
+	goRequire     = regexp.MustCompile(`^(?:require` + pyS + `+)?(` + pyNotS + `+)` + pyS + `+v(` + pyNotS + `+?)(\+incompatible)?(?:` + pyS + `*//.*)?$`)
 	tableHeader   = regexp.MustCompile(`(?m)^[ \t]*\[[ \t]*components[ \t]*\.[ \t]*("?)([^\]"\s]+)("?)[ \t]*\]`)
 	componentKeys = []string{"ref", "version", "path", "go", "optional"}
 	localKeys     = []string{"paths", "urls", "integrator_session", "trackers", "worktree_roots", "repos", "mirrors", "public_identity", "hooks"}
@@ -481,14 +482,16 @@ func loadManifest(root string) ([]component, error) {
 			sort.Strings(unknown)
 			return nil, moduleFail("component %s: unknown key(s) %s", name, joinStrings(unknown))
 		}
-		if optional, ok := table["optional"]; ok {
-			if _, isBool := optional.(bool); !isBool {
+		optional := false
+		if value, ok := table["optional"]; ok {
+			isBool := false
+			if optional, isBool = value.(bool); !isBool {
 				return nil, moduleFail("component %s: optional must be true or false", name)
 			}
 		}
 		ref, hasRef := table["ref"]
 		ver, hasVersion := table["version"]
-		c := component{name: name}
+		c := component{name: name, optional: optional}
 		if p, ok := table["path"]; ok {
 			if c.path, err = subpath(name, p); err != nil {
 				return nil, err
@@ -544,8 +547,10 @@ func loadManifest(root string) ([]component, error) {
 
 // localPaths is ~/.se/local.toml [paths], each resolved from the file's folder, as se_modules.py
 // `load_local` reads it.
-func localPaths() (map[string]string, error) {
-	config := localConfig()
+func localPaths() (map[string]string, error) { return localPathsAt(localConfig()) }
+
+// localPathsAt is localPaths of the machine-local configuration at config.
+func localPathsAt(config string) (map[string]string, error) {
 	paths := map[string]string{}
 	if config == "" || !isFile(config) {
 		return paths, nil
@@ -719,3 +724,47 @@ func componentFolder(root, name string) string {
 // LocalPaths is the machine's `[paths]` of ~/.se/local.toml, each checkout by its component's
 // name, resolved as se_modules.py `load_local` resolves them.
 func LocalPaths() (map[string]string, error) { return localPaths() }
+
+// LocalPathsAt is LocalPaths of the machine-local configuration at config, as se_modules.py
+// `load_local(config)` reads it; none where config is no file.
+func LocalPathsAt(config string) (map[string]string, error) { return localPathsAt(config) }
+
+// LocalConfig is where the machine-local configuration lies, ~/.se/local.toml.
+func LocalConfig() string { return localConfig() }
+
+// Declared is one component se.toml lists, as se_modules.py's Module holds it: its name, its
+// pin (Ref, for a range the locked commit, "" unlocked; Version, a range or a go pin's exact
+// version; Go, the go.mod of a go pin), its Path in the module, and whether it is Optional.
+type Declared struct {
+	Name, Ref, Path, Version, Go string
+	Optional                     bool
+}
+
+// Components is se_modules.py `load_manifest`: the components root's se.toml lists, in its
+// order, checked, each range's lock applied; se_modules.py's refusal where it does not read.
+func Components(root string) ([]Declared, error) {
+	found, err := loadManifest(root)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Declared, len(found))
+	for i, c := range found {
+		out[i] = Declared{c.name, c.ref, c.path, c.version, c.gomod, c.optional}
+	}
+	return out, nil
+}
+
+// Lock is se_modules.py `read_lock`: se.lock's (version, commit) per component of root's tree.
+func Lock(root string) (map[string][2]string, error) { return readLock(root) }
+
+// VersionBounds is se_modules.py `version_bounds`: the versions [low, high) the range text admits.
+func VersionBounds(name, text string) ([3]int, [3]int, error) {
+	low, high, err := versionBounds(name, text)
+	return low, high, err
+}
+
+// GoRequire is se_modules.py `go_require`: the go.mod a go pin's value names under root, and the
+// exact version it requires of the module name.
+func GoRequire(root, name string, value any) (string, string, error) {
+	return goRequireIn(root, "se.toml", name, value)
+}
