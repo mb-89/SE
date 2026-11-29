@@ -56,8 +56,9 @@ its tools.
   start of a session. It is quiet when nothing is missing; pass on any line it prints to the person
   as it is, since that line names what to run and why.
 - **Start report**: your first message after every start, restart and compaction opens with SE's
-  start report, as it is, and adds nothing to it, without exception. It names SE's version, what
-  loaded, each component's loaded and newest version, and one update line.
+  start report, as it is, and adds nothing to it, without exception. It names SE's version and
+  only what the start's battery found to do: a new major release with the question whether to
+  update, a degraded capability, a fallback in use.
   - Run `se start-status --se <se> --greeting` first (`se` is `~/.se/bin/se`, the binary the start
     placed) and show the lines it prints above `For the session`
     ([docs/boot.md](../docs/boot.md#the-start-report)).
@@ -77,7 +78,8 @@ its tools.
   - Every session's start runs the update before you get control, whatever the agent and
     the machine ([docs/start.md](../docs/start.md#start-and-refresh)): its lines open `Update
     at start:`. Follow the upgrade guide's sections it names, every step and then its check,
-    commit what moved, and report once what moved and what is left.
+    and report once what moved and what is left. It leaves every tracked file as it is: a pin it
+    names moves through the issue that owns it, `se update --pins`.
   - Follow the update skill by hand only where the start's lines say the update stopped or
     failed, once the cause is fixed, or on the person's `/se:update`.
   - An update that stops names why in its `Checkout:` line: pass that line on, and start no other

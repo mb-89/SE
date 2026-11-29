@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"kern/v4/git"
@@ -28,6 +29,7 @@ type sim struct {
 	fail    map[string]string // a command (its first words) -> git's message
 	calls   []string
 	n       int
+	mu      sync.Mutex // the start reads remotes in goroutines of their own: one command at a time
 }
 
 type simCommit struct {
@@ -188,6 +190,8 @@ func refusal(c git.Command, code int, said string) error {
 }
 
 func (s *sim) Run(_ context.Context, c git.Command) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	args := c.Args
 	for len(args) >= 2 && args[0] == "-c" {
 		args = args[2:]

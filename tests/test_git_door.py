@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_git
 import git_door
 import se_modules
@@ -1108,7 +1109,7 @@ def test_a_child_process_reaches_the_fake_its_test_names_and_is_refused_without_
              "sys.stdout.write(done.stdout); sys.exit(done.returncode)")
 
     def run_child(variable: str, *arguments: str) -> subprocess.CompletedProcess[str]:
-        env = {**os.environ, git_door.VARIABLE: variable, "PYTHONPATH": str(ROOT / "scripts")}
+        env = child_environment.environment({git_door.VARIABLE: variable, "PYTHONPATH": str(ROOT / "scripts")})
         return subprocess.run([sys.executable, "-c", child, *arguments], env=env, capture_output=True,
                               text=True, check=False)
 
@@ -1134,7 +1135,7 @@ def test_a_state_file_load_is_a_fresh_copy_and_sees_another_process(tmp_path: Pa
     def child(*arguments: str) -> str:
         script = ("import sys, git_door; done = git_door.run(*sys.argv[1:]); "
                   "sys.stdout.write(done.stdout); sys.exit(done.returncode)")
-        env = {**os.environ, git_door.VARIABLE: f"fake:{state.path}", "PYTHONPATH": str(ROOT / "scripts")}
+        env = child_environment.environment({git_door.VARIABLE: f"fake:{state.path}", "PYTHONPATH": str(ROOT / "scripts")})
         done = subprocess.run([sys.executable, "-c", script, "-C", str(root), *arguments], env=env,
                               capture_output=True, text=True, check=False)
         assert done.returncode == 0, done.stderr
@@ -1189,7 +1190,7 @@ def test_a_test_that_runs_git_through_the_state_file_and_starts_no_child_is_refu
     (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     (tmp_path / "test_planted.py").write_text(PLANTED_STATE_FILE_TESTS, encoding="utf-8")
     tests = ROOT / "tests"
-    environment = {**os.environ, "PYTHONPATH": os.pathsep.join([str(tests), os.environ.get("PYTHONPATH", "")])}
+    environment = child_environment.environment({"PYTHONPATH": os.pathsep.join([str(tests), os.environ.get("PYTHONPATH", "")])})
     result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "conftest",
                              "test_planted.py"], cwd=tmp_path, env=environment, capture_output=True,
                             text=True, check=False, timeout=60)

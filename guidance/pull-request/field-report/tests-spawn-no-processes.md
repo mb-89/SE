@@ -22,6 +22,17 @@ The person's requirement of 23 Nov:
   `fake_shell`). Only the shell door's contract, marked `@pytest.mark.spawns("contract: shell, <what
   it proves>")`, and a shell script's one entry-point test start a real shell; the guard refuses a
   shell start in every other test.
+- **A real tool is a door.** obs, a browser, a toolchain or a test runner a test would start is
+  a door like git: a test of the code around it uses a fake, and the tool runs for real only in a
+  contract test, `@pytest.mark.spawns("contract: <tool>, <what it proves>")`. Cases that read one
+  real run share it in a module-scoped fixture. A browser that Playwright launches from its own
+  driver counts too: the guard refuses it outside `contract: browser, <what it proves>`.
+- **One environment builder.** A test that starts a child with a changed environment builds it
+  with the suite's one helper (in SE, `tests/child_environment.py`), from the test's own
+  environment, never from scratch: a child built by hand loses the doors' fakes. SE's conftest
+  refuses a start whose environment lacks the git door's variable.
+- **Lean adapters.** A shell script keeps only what cannot live in-process (finding the binary or
+  the interpreter, and handing over); its decisions are code the tests call in-process.
 - **No repository per test.** A test builds its repositories on the fake git door, or shares one
   session-scoped repository built once.
 - **One entry-point test.** A script or hook keeps one test that starts the real thing, to prove its

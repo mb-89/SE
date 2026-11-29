@@ -115,6 +115,17 @@ the session's start. Where Go lacks an implementation of its own, the package as
 the process door: the finder (`se_modules.py`), the work check (`work_tickets.py work-check`) and
 the upgrade guide (`upgrade_guide.py show --json`).
 
+## The session hook in Go
+
+`hook/` is the decision of every session hook but SessionStart, the binary's verb `se session-hook
+<event> --scripts DIR` (`cmd/se/hook.go`): `scripts/se_hook.sh`, the launcher, finds the binary and
+execs it, and `hook.Serve` decides in-process, as its docstring says, then posts the event to the
+core with kern's own `hook` verb in the same process. What it runs and starts (the gate,
+`stop-check`, a late checkout's `bootstrap.sh --hook`, the claim's `beat`) goes through its `World`,
+which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which SE's
+Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` reads the host table,
+`scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
+
 ## The template engine in Go
 
 `template/` is SE's template engine ported to Go (SE#1683): the same template notes and template
@@ -206,7 +217,22 @@ Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and t
 fleet finds every kind on it, and the greeting, `retro.py due` and `retro.py collect` give the same
 count from the same start, Python asking the trigger through its real door. The fleet's recording
 (`fleet/testdata/answers.json`) holds the answers SE's Python tests stand on to the component
-([The ports](#the-ports)). `cmd/se` starts the real core
+([The ports](#the-ports)).
+
+The names SE's components share are held to their writers (the Expectations section of kern's
+docs/tests.md):
+
+- **What a reader states.** Each SE component the wiring has read a name or ask a verb of another
+  instance keeps `expect.toml` beside it, stating what it relies on; a writer's file claims the
+  names it writes. A Go reader's own test is answered from its file (`kerntest.Expecting`), the
+  templates group's by kern's Python fake.
+- **The check.** `cmd/se/shared_test.go` runs `kerntest.CheckShared` over the root `wiring.toml`
+  and every component it names, the readers and the shared names derived from them; kern's GitHub
+  module (kern's `githubtest`) and SE's origin and template modules meet each expectation under
+  its given. A name only a kern component reads is kern's own file's to state, and the check
+  fails once kern states it, so its filter goes.
+
+`cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`

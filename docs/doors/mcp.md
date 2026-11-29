@@ -112,9 +112,10 @@ shows it, and the item links the file that assumes it.
 
 ## The launcher's stand-in door
 
-- **A host falls back from the stand-in.** While the `se` binary is missing, the launcher answers
-  as a door of its own that knows `initialize` and not `server/discover`, which it refuses as an
-  unknown method; so it assumes that a host sending `server/discover` first falls back to
-  `initialize`, as the spec's stdio binding asks of a client that knows both eras. Assumed in
-  [scripts/se_mcp.sh](../../scripts/se_mcp.sh) and its twin
-  [scripts/se_mcp.ps1](../../scripts/se_mcp.ps1). `assumed`.
+- **A host falls back from the stand-in.** While the pinned `se` binary is missing, the launcher,
+  or the version in place, answers as a door of its own that knows `initialize` and not
+  `server/discover`, which it refuses as an unknown method; so it assumes that a host sending
+  `server/discover` first falls back to `initialize`, as the spec's stdio binding asks of a client
+  that knows both eras. Assumed in [scripts/se_mcp.sh](../../scripts/se_mcp.sh), its twin
+  [scripts/se_mcp.ps1](../../scripts/se_mcp.ps1) and
+  [components/cmd/se/mcp_launch.go](../../components/cmd/se/mcp_launch.go). `assumed`.

@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_docs.py"
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
@@ -74,7 +76,7 @@ def obs_in_process(obs, monkeypatch, fake_processes, fake_git_door, request):
     def html(command, cwd, capture):
         assert command[:3] == ["uv", "run", "obs-html"]
         call = Invocation(["obs-html", *command[3:]], {
-            "cwd": cwd, "env": dict(os.environ), "capture_output": capture, "text": capture})
+            "cwd": cwd, "env": child_environment.environment(), "capture_output": capture, "text": capture})
         return completed(call, run_main(html_module.main, call))
 
     def uv(call):
@@ -149,7 +151,7 @@ def built(tmp_path_factory, obs):
     folder = tmp_path_factory.mktemp("docs")
     log = folder / "bash.log"
     bash_env = fakes(folder / "bin", log)
-    env = dict(os.environ, PATH=os.pathsep.join([str(folder / "bin"), os.environ.get("PATH", "")]),
+    env = child_environment.environment(PATH=os.pathsep.join([str(folder / "bin"), os.environ.get("PATH", "")]),
                BASH_ENV=str(bash_env))
     before = snapshot()
     runtime = RUNTIME.read_bytes() if RUNTIME.exists() else None
@@ -164,9 +166,10 @@ def artifact_text(page: str) -> str:
 
 
 def files(pattern: str) -> list[Path]:
-    """The checkout's files matching ``pattern``, outside .git and .se."""
+    """The checkout's files matching ``pattern``, outside the folders no commit holds: .git, .se, the
+    environment and the host's .claude, where its agents' worktrees live."""
     return [path for path in ROOT.rglob(pattern) if path.is_file()
-            and path.relative_to(ROOT).parts[0] not in (".git", ".se")]
+            and path.relative_to(ROOT).parts[0] not in (".git", ".se", ".venv", ".claude")]
 
 
 def nodes(items):
@@ -390,8 +393,8 @@ const opened = async (page, rule) => {
 """
 
 
-@pytest.mark.spawns("tool: node's Playwright measures the built page's rule book at phone width; a browser "
-                    "runs only as a process")
+@pytest.mark.spawns("contract: browser, node's Playwright opens the built documentation at phone width: the "
+                    "rule book's rows fit one line in both views")
 def test_each_rule_book_row_is_one_line_on_a_phone_in_both_views(built):
     """doc-004: at 390 px the rule book's table shows Rule and Name only, never scrolls sideways, keeps
     every rule row and section caption to one line, and opens a rule's row to its sentence."""
@@ -649,6 +652,15 @@ def test_obs_child_environment_ignores_callers_project_environment(monkeypatch):
     assert environment["UV_LOCKED"] == "1"
 
 
+def test_obs_child_environment_names_ses_own_obs_folder_unless_the_machine_names_one(monkeypatch):
+    """SE#1991: SE's start and its builds install obs's components in SE's own folder, never one
+    another SE or project shares with other locks, which had each start reinstall them."""
+    monkeypatch.delenv("OBS_LOCAL_FOLDER")
+    assert build_docs.child_environment()["OBS_LOCAL_FOLDER"] == str(build_docs.ROOT / ".se" / "obs-local")
+    monkeypatch.setenv("OBS_LOCAL_FOLDER", "machine")
+    assert build_docs.child_environment()["OBS_LOCAL_FOLDER"] == "machine"
+
+
 def test_obs_document_runs_on_obs_environments_python_not_through_uv_run(tmp_path, monkeypatch, fake_processes):
     """uv run would set VIRTUAL_ENV, which obs hands on to obs-html's own uv run."""
     obs, python = tmp_path / "obs", tmp_path / "obs" / ".venv" / "bin" / "python3"
@@ -684,8 +696,9 @@ def test_setup_and_ci_install_html_before_they_build():
                                  ("check.yml", "work_tickets.py suite")):
         text = (workflows / workflow).read_text(encoding="utf-8")
         assert text.index("build_docs.py --install-html") < text.index(build_step), workflow
-    for setup in ("setup.sh", "setup.ps1"):
-        assert "build_docs.py --install-html" in (ROOT / "scripts" / setup).read_text(encoding="utf-8")
+    for setup in ("setup.sh", "setup.ps1"):  # each hands its steps to se_setup.py
+        assert "se_setup.py" in (ROOT / "scripts" / setup).read_text(encoding="utf-8")
+    assert "build_docs.install_html(" in (ROOT / "scripts" / "se_setup.py").read_text(encoding="utf-8")
 
 
 def test_ci_installs_obs_html_with_the_runners_token_into_the_suites_obs_folder():

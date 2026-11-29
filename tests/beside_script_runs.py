@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # A suite beside the suite runs the real programs it holds to their contract (scripts/spawn_guard.py).
@@ -58,7 +60,7 @@ class EmptyDoor:
 
 def run(*args: str, cwd: Path, stdin: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(list(args), cwd=cwd, input=stdin, capture_output=True, text=True,
-                          timeout=120, env={**os.environ, "UV_SYSTEM_CERTS": "1"})
+                          timeout=120, env=child_environment.environment({"UV_SYSTEM_CERTS": "1"}))
 
 
 def test_an_untracked_script_run_three_times_is_listed_by_the_retro_with_count_three(

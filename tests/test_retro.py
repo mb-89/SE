@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_review_filing
 import retro
 import issue_kinds
 import retro_deck
 import template_door
 import templates
-import se_component
 import se_usage
 import work_tickets
 import git_door
@@ -54,7 +54,7 @@ def build_checkout(tmp_path: Path) -> None:
         (work / "file.txt").write_text(f"{index}\n", encoding="utf-8")
         git(work, "add", "-A")
         git(work, "commit", "-q", "-m", subject,
-            env={**os.environ, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date})
+            env=child_environment.environment({"GIT_COMMITTER_DATE": date, "GIT_AUTHOR_DATE": date}))
     git(work, "push", "-q", "origin", "main")
     fake_git.clone(origin, root, "-b", "main")
 
@@ -2212,8 +2212,9 @@ def test_an_ad_hoc_component_used_in_enough_sessions_is_a_promotion_candidate(ch
     """The acceptance (issue #990): an ad hoc component scaffolded by `se component add`, used in
     PROMOTE_SESSIONS sessions in the window, is listed by retro.py collect as a candidate; one used
     in fewer is not."""
-    se_component.add(checkout, "probe")
-    se_component.add(checkout, "once")
+    for name in ("probe", "once"):  # as se component add scaffolds them
+        template_door.scaffold("python-component", f".se/components/{name}", f"An ad hoc component: say what {name} does.",
+                               into=checkout, name=name, **template_door.OWN)
     for session in range(se_usage.PROMOTE_SESSIONS):
         se_usage.record(checkout, "probe", session=f"s{session}", at="2026-11-05T00:00:00Z")
     se_usage.record(checkout, "once", session="s0", at="2026-11-05T00:00:00Z")

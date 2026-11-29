@@ -30,15 +30,16 @@ guide (`upgrade_guide.py show --json`).
   [the update](boot.md#the-update) for every session, whatever its agent, with the `se` binary's
   `se start-update` ([components/start](../components/start/startupdate.go)).
   - It brings the project's checkout to the newest tip of its branch and of the integration
-    branch, SE to its newest release across a major too, and the project's pins and locks to the
-    newest releases.
+    branch, SE to its newest release across a major too, and the session's components to their
+    locks. It leaves every tracked file as it is and names the pins and locks a newer release
+    waits for: the issue that owns a pin moves it, with `se update --pins`.
   - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
     refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
   - The binary is put in place for it first, as for the components step below; where it cannot
     be, the update fails open in one line.
   - Its lines go to the session, each opening `Update at start:`; where it hands over sections of
     the upgrade guide, its whole answer is in `<project>/.se/.runtime/start-update.md`, for the
-    session to follow and to commit what moved, as `/se:update` does.
+    session to follow, as `/se:update` does.
   - Where SE moved, the start then runs again from the moved tree, so the core starts from its
     pins, the session reads the new agent file and the greeting names the new version.
   - It fails open: a remote that cannot be read, a checkout it stops at (local changes, a
@@ -145,7 +146,7 @@ SE's start report, the boot and the one update command the report names are [doc
 
 Nobody starts the core by hand. SE builds its own binary, `se`: kern's core with SE's Go components,
 released as `se-v<version>` that `components/release.toml` owns. `scripts/se_modules.py app-binary`
-is bootstrap's one reader of the binary to run — SE's `se`, or the bare kern for an application with
+is the start's one reader of the binary to run — SE's `se`, or the bare kern for an application with
 no Go components. The plugin's hooks start the binary and post every session event to it:
 
 - **kern at its pin:** the `se` binary is built on the kern `se.toml` `[components.kern]` pins
@@ -155,10 +156,13 @@ no Go components. The plugin's hooks start the binary and post every session eve
     starts no process for it.
   - Where that fails, the start goes on to the binary and the greeting names the cause. A project
     that is SE's own checkout syncs it in the modules step.
-- **SessionStart**, [scripts/bootstrap.sh](../scripts/bootstrap.sh) `--hook`: for a project inside a
-  git checkout, where `~/.se/bin/<name>-<version>` is on the machine, it runs `<name> start` for the
-  project, which returns at once, and hands the core the session's start, which takes the session's
-  lease. It names the binary in `<project>/.se/.runtime/kern.path` for the later hooks.
+- **SessionStart**, [scripts/bootstrap.sh](../scripts/bootstrap.sh) `--hook`: the shell brings git,
+  uv and Python and hands over to [scripts/se_bootstrap.py](../scripts/se_bootstrap.py), which runs
+  every step below in-process.
+  - For a project inside a git checkout, where `~/.se/bin/<name>-<version>` is on the machine, it
+    runs `<name> start` for the project, which returns at once, and hands the core the session's
+    start, which takes the session's lease. It names the binary in
+    `<project>/.se/.runtime/kern.path` for the later hooks.
   - For a project inside no git checkout it runs one for SE's root, named in SE's own
     `.se/.runtime/kern.path` ([required components](boot.md#required-components)).
   - `~/.se/bin/<name>` links to the version in place (a copy where the file system makes no link),
@@ -172,24 +176,28 @@ no Go components. The plugin's hooks start the binary and post every session eve
   - The start waits for that background up to `SE_KERN_WAIT` seconds (45 by default); one that runs
     longer goes on, and the start stops naming kern and the remedy, a new start once it is in place
     ([required components](boot.md#required-components)).
-  - The background half runs in its own process (`setsid` where there is one), so the hook's end
-    does not end it.
+  - The background half runs in a process of its own (`se_bootstrap.py --place`, in a new session,
+    detached on Windows), so the hook's end does not end it.
 - **The hooks**, once the binary is in place: where the project's `core.hooksPath` is unset, the
   start points it at se's hooks with `se start-hooks` ([components/start](../components/start/hooks.go),
   the Go port of the step), as `setup.sh` does, so a fresh clone's first commit runs the public
   check; a set one stays, and the line names the checkout's own hooks that stop running.
   - Where the binary is not in place yet, it sets nothing and says so in one line; the next start
-    sets them. `setup.sh` and `setup.ps1` name the stopped hooks with `se stopped-hooks`, placing
-    the binary with `bootstrap.sh --binary` where it is missing.
+    sets them. `setup.sh` and `setup.ps1`, through `se_setup.py`, name the stopped hooks with
+    `se stopped-hooks`, placing the binary with `bootstrap.sh --binary` where it is missing.
 - **RUNME** places the binary once, with `bootstrap.sh --binary` (RUNME.conf's `get se` line): it
   fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and starts nothing.
 - **Every other event** (SessionEnd, SubagentStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop
-  and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, which hands the host's
-  JSON to the named binary's `kern hook <event>`.
+  and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, a launcher that
+  execs the named binary as `se session-hook <event>` with the host's JSON. The binary decides
+  in-process ([components/hook](../components/hook/hook.go)) and posts the event to the core, kern's
+  `hook`, in the same process.
   - SessionEnd returns the session's lease. The Stop hooks are answered by the delivery
     component's `stop-check`, and else by `stop-check` directly ([Stop hook](fleet.md#stop-hook)).
-  - It fails open: without kern's binary, or with no core answering within 500 ms, it prints
-    nothing and exits 0.
+  - It fails open: with no core answering within 500 ms it prints nothing and exits 0.
+  - Without a binary, named or at `~/.se/bin/se`, the launcher answers a Stop with `stop-check`
+    through `uv` and passes every other event: no template gate, no beat and no core, as the
+    session's start already said that SE cannot start.
 - **The greeting** hands the session the binary's state, never the person: `<name> <version>:
   running` (`se <version>` for SE), `starting: <why>`, or `failed: <cause>`.
 
@@ -292,14 +300,20 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 
 - **What the host runs.** The launcher `scripts/se_mcp.sh --root <project>`, or its PowerShell
   twin `se_mcp.ps1`: standalone, it reads only the release pin (`components/release.toml`).
-  - It runs `~/.se/bin/se-<version>` ([Kern](#kern)), or the binary `SE_MCP_BIN` names, as
-    `se mcp --root <project> --home <this SE>`.
+  - It only finds the binary: the one `SE_MCP_BIN` names, else `~/.se/bin/se-<version>`
+    ([Kern](#kern)), else the version in place, `~/.se/bin/se`.
+  - It hands over to it as `se mcp-launch --se <this SE>` with the host's arguments and
+    environment; every choice below is the binary's
+    ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
+  - That serves `se mcp --root <project> --home <this SE>`.
   - Standard output carries MCP alone; the rest goes to `<project>/.se/.runtime/mcp.log`, or,
     for a plugin install's session folder with no `.git` in it or above it, `~/.se/.runtime/mcp.log`.
-- **Where the binary is missing** the launcher answers at once as a door of one tool, `status`,
+- **Where the pinned binary is missing** the door answers at once as a door of one tool, `status`,
   whose calls say `not-installed` and name the setup to run, SE's start (`scripts/bootstrap.sh`).
-  That fetches the binary and checks it against the release's `SHA256SUMS` in `~/.se/bin`; then
-  restart the server. The launcher fetches nothing itself, so no host waits on a download.
+  - That fetches the binary and checks it against the release's `SHA256SUMS` in `~/.se/bin`; then
+    restart the server. Nothing fetches on the way, so no host waits on a download.
+  - The version in place answers it, naming a release being fetched; where no binary is in place
+    at all, the launcher answers it itself.
 - **Declared per host, generated** by `scripts/se_plugin.py build`:
   - `.github/mcp.json` for Copilot in a checkout of SE;
   - the `mcpServers` entry of Copilot's plugin manifest `.github/plugin/plugin.json` for a plugin
@@ -310,10 +324,12 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
     `mcp__plugin_se_se__<tool>` (`mcp__plugin_se_se__templates`);
   - a root `.mcp.json` only where `se.toml` `[plugin] root_mcp` is on; it is off, as Claude Code
     reads that file in every checkout.
-- **A plugin install** runs the launcher in the plugin's folder with `--root .`; the launcher then
-  serves the session's repository. It reads `SE_SESSION_CWD`, else the host's session folder,
-  else, on Linux and macOS, its parent's working directory, and writes one line, `plugin <folder>:
-  root <root> from <source>`, to that root's `.se/.runtime/mcp.log` ([scripts/se_mcp.sh](../scripts/se_mcp.sh)).
+- **A plugin install** runs the launcher in the plugin's folder with `--root .`; the door then
+  serves the session's repository.
+  - `se mcp-launch` reads `SE_SESSION_CWD`, else the host's session folder, else, under
+    `se_mcp.sh` on Linux and macOS, the host's working directory.
+  - It writes one line, `plugin <folder>: root <root> from <source>`, to that root's
+    `.se/.runtime/mcp.log` ([components/cmd/se/mcp_launch.go](../components/cmd/se/mcp_launch.go)).
   - Copilot's plugin root is `PLUGIN_ROOT`, its session folder `COPILOT_SESSION_CWD`; Claude
     Code's are `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PROJECT_DIR`, each read only under its own host.
   - Claude Code starts a plugin's server in the project itself, measured

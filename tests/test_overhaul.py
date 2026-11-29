@@ -12,6 +12,7 @@ from pathlib import Path
 import fake_processes as fake_processes_module
 import pytest
 
+import child_environment
 import git_door
 import overhaul
 import overhaul_scrutiny
@@ -107,7 +108,7 @@ Run `uv run python scripts/app.py ship` to ship; `documented` is the library's i
 
 
 def git(root: Path, *arguments: str, when: str = "2026-01-01T00:00:00Z") -> None:
-    environment = {**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when}
+    environment = child_environment.environment({"GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when})
     done = git_door.run("-c", "user.name=alice", "-c", "user.email=alice@example.com", *arguments,
                         root=root, env=environment)
     assert done.returncode == 0, done.stderr

@@ -702,8 +702,8 @@ owner. SE's is `components/go.mod`, which requires `kern/v4 v<version>` and repl
 every import names it (`kern/v4/<package>`). A kern 2 or 3 was required as `kern
 v<version>+incompatible`, as Go spells a major above 1 of a module path without `/v<major>`; either
 way the pin is the plain version (`se_modules.go_version`, `names_module`). CI's `check` syncs kern and fails where the committed `se.lock` lags the
-require. Every session hook runs `scripts/se_hook.sh <event>`, which execs the `se` binary: bash
-builtins up to one exec, not Python, whose interpreter start alone costs about twice kern's whole
+require. Every session hook runs `scripts/se_hook.sh <event>`, which execs the `se` binary's
+`session-hook`, whose decisions are Go: bash builtins up to one exec, not Python, whose interpreter start alone costs about twice kern's whole
 hook, and through `uv` six to ten times ([Kern](start.md#kern) owns the measurements).
 
 **When kern is released.** kern's repository cuts its release where a push to its `main` changes

@@ -21,5 +21,5 @@ func Detached(dir string, argv []string) error {
 // Real is the World of a real start: the wall clock, a detached background check, programs as
 // child processes with the loaders' environment, the core's names live.
 func Real() World {
-	return World{Now: wallNow, Spawn: Detached, Run: Loader, Feed: LoaderFed, Live: CoreWork, Env: os.Getenv, Self: Self()}
+	return World{Now: wallNow, Spawn: Detached, Run: Loader, Feed: LoaderFed, Live: CoreWork, Env: os.Getenv, Self: Self(), Probe: Probes}
 }

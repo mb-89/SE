@@ -32,6 +32,17 @@ func toolUse(tool string, input map[string]any, answer any) []byte {
 		"tool_use_id": "toolu_1", "tool_response": [{"type": "text", "text": %s}]}`, tool, in, quoted))
 }
 
+// fakeOrigin has origin read a main pushed now and the tracker alice/SE
+// for the test, and puts origin's own readers back once it ends.
+func fakeOrigin(t *testing.T) {
+	read, tracker := origin.Read, origin.Tracker
+	t.Cleanup(func() { origin.Read, origin.Tracker = read, tracker })
+	origin.Read = func(string) (map[string]time.Time, error) {
+		return map[string]time.Time{"main": time.Now()}, nil
+	}
+	origin.Tracker = func(string) string { return "alice/SE" }
+}
+
 // SE's wiring starts with kern's GitHub component and SE's own, and through
 // the real core a session's GitHub tool answers land as snapshots, from
 // which fleet/findings and retro-due/due derive at once, read by a client.
@@ -64,10 +75,7 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 		}
 	}
 	w.Instances, w.Wires, w.Hooks = goInstances, wires, nil
-	origin.Read = func(string) (map[string]time.Time, error) {
-		return map[string]time.Time{"main": time.Now()}, nil
-	}
-	origin.Tracker = func(string) string { return "alice/SE" }
+	fakeOrigin(t)
 	// kern's zero Options reach nothing (kern 3): no token, proxy or cloud
 	// session, so the GitHub component takes the relay; and no clock, so
 	// the clock runs no loop, github.second stays unwritten and no refresh
@@ -160,10 +168,7 @@ func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
 		}
 	}
 	w.Instances, w.Wires, w.Hooks = goInstances, wires, nil
-	origin.Read = func(string) (map[string]time.Time, error) {
-		return map[string]time.Time{"main": time.Now()}, nil
-	}
-	origin.Tracker = func(string) string { return "alice/SE" }
+	fakeOrigin(t)
 	root := t.TempDir()
 	dir := filepath.Join(root, session.Dir)
 	g := github.New(github.Options{})

@@ -354,3 +354,81 @@ func TestAnUnreadableGuardSettingKeepsEveryGuardOnAndSaysSo(t *testing.T) {
 }
 
 // What is due in the work: a retro, an overhaul and the fleet's findings, from the cache.
+
+func TestSEsObsCallsUseSEsOwnObsFolderSoTwoSEsNeverReinstallEachOthersComponents(t *testing.T) {
+	// SE#1991: an installed SE and its newer checkout locked different obs-html releases in one
+	// machine folder, and each start reinstalled the other's, fetch and build included. Every obs
+	// call of SE's start now names SE's own folder; the tree placement names none.
+	f := setup(t)
+	f.loaders.installed, f.loaders.offered = map[string]any{}, []string{"obs-html"}
+	f.requiredStart("")
+	own := []string{"OBS_LOCAL_FOLDER=" + filepath.Join(f.se, ".se", "obs-local")}
+	equal(t, len(f.loaders.envs), len(f.loaders.calls))
+	equal(t, f.loaders.envs[0], []string(nil)) // the placement of SE's tree
+	for i := range f.loaders.calls[1:] {
+		equal(t, f.loaders.envs[i+1], own)
+	}
+}
+
+func TestTheMachinesObsFolderWinsOverSEsOwn(t *testing.T) {
+	f := setup(t)
+	f.env["OBS_LOCAL_FOLDER"] = "/machine/obs"
+	f.requiredStart("")
+	for i, call := range f.loaders.calls {
+		if len(f.loaders.envs[i]) != 0 {
+			t.Fatalf("%q carries %q", call, f.loaders.envs[i])
+		}
+	}
+}
+
+func TestAWarmStartRunsOnlyItsPlacementProbeAndAdapterHelpNeverAnInstall(t *testing.T) {
+	// SE#1991's budget held by the work a start does, not the clock (docs/tests.md "Test budget"):
+	// with obs-html installed at SE's lock, a start installs and fetches nothing, one call per
+	// required component obs loads and one placement.
+	f := setup(t)
+	f.requiredStart("")
+	if install := filteredCalls(f.loaders.calls, "obs-components"); len(install) != 0 {
+		t.Fatalf("a warm start installed: %q", install)
+	}
+	adapters := 0
+	for _, entry := range f.loaders.installed {
+		if entry.(map[string]any)["kind"] == "adapter" {
+			adapters++
+		}
+	}
+	equal(t, len(f.loaders.calls), 1+1+adapters) // the placement, obs's probe, each adapter's --help
+}
+
+func TestAStartInACheckoutOfSENewerThanTheInstalledOneMakesEveryCallToOneRoot(t *testing.T) {
+	// SE#1835's rider of 29 Nov: the checkout's start ran with the installed SE as its root, and
+	// called scripts the installed SE lacks. A start in a checkout of SE uses it for every call.
+	f := setup(t)
+	f.requiredSE()
+	write(t, filepath.Join(f.se, ".claude-plugin", "plugin.json"), `{"name": "se"}`)
+	checkout := filepath.Join(filepath.Dir(f.se), "checkout")
+	if err := os.CopyFS(checkout, os.DirFS(f.se)); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(checkout, "se.toml"))
+	write(t, filepath.Join(checkout, "se.toml"), strings.Replace(string(data), `version = "1.2.0"`, `version = "1.3.0"`, 1))
+	os.MkdirAll(filepath.Join(checkout, "scripts"), 0o755)
+	report, session := f.requiredStart(checkout)
+	equal(t, report[0], "SE 1.3.0 started")
+	lineWith(t, session, "SE root: this checkout of SE (1.3.0), not the installed SE 1.2.0 the host loaded")
+	if len(f.loaders.calls) == 0 {
+		t.Fatal("the start made no call")
+	}
+	for _, call := range f.loaders.calls {
+		for _, word := range call {
+			if strings.Contains(filepath.ToSlash(word), filepath.ToSlash(f.se)) {
+				t.Fatalf("%q goes to the installed SE", call)
+			}
+		}
+	}
+	equal(t, f.loaders.calls[0][6:9], []string{filepath.ToSlash(filepath.Join(checkout, "scripts", "se_modules.py")), "--root", checkout})
+	for _, asked := range f.loaders.asked {
+		if strings.Contains(asked[1], f.se) {
+			t.Fatalf("the core is asked for the installed SE: %q", asked)
+		}
+	}
+}
