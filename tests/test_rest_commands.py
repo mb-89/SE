@@ -49,43 +49,15 @@ def in_one_call(github: RestGitHub, out: str, root: Path | None = None) -> bool:
                                    for call in github.calls))
 
 
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_paused_reads_the_pause_search_over_rest(worktree, rest_gh, capsys, paused):
-    rest_gh.issue(SLUG, 1, "work", labels=["work"])
-    if paused:
-        rest_gh.issue(SLUG, 3, "Pause the fleet", labels=[work_tickets.PAUSE_LABEL])
-
-    code = run(worktree, "paused")
-
-    out = capsys.readouterr().out
-    assert code == (1 if paused else 0) and in_one_call(rest_gh, out)
-    assert (f"Paused by #3 Pause the fleet https://{HOST}/{SLUG}/issues/3" in out) == paused
-    assert (f"Not paused: no open issue labelled pause in {REPO}" in out) == (not paused)
-
-
-def test_file_route_and_ready_with_its_claims_run_over_rest(worktree, rest_gh, monkeypatch, capsys):
-    rest_gh.issue(SLUG, 1, "Something from the other side", "Please fix it.")
+def test_ready_with_its_claims_runs_over_rest(worktree, rest_gh, monkeypatch, capsys):
+    """`ready` over REST lists a filed and a routed work issue and names a stale claim; filing and
+    routing run in Go (`se issues file` and `route`, components/delegation), whose recordings hold
+    their REST calls."""
+    rest_gh.issue(SLUG, 1, "fix/routed-20261106", "Please fix it.", labels=["work", "ready", "repo:repo"])
     rest_gh.issue(SLUG, 5, "feature/running-20261106", labels=["work", "ready", "repo:repo", "in-progress"])
+    rest_gh.issue(SLUG, 6, "feature/filed-20261106", "## Goal\n\nA filed package.\n",
+                  labels=["work", "ready", "repo:repo"])
     monkeypatch.setattr(work_tickets, "branch_exists", lambda root, branch, repo: False)
-    body = worktree / "work.md"
-    body.write_text("## Goal\n\nA filed package.\n", encoding="utf-8")
-    routing = worktree / "route.md"
-    routing.write_text("## Package kind\n\nStandard, small.\n", encoding="utf-8")
-
-    assert run(worktree, "file", "--title", "feature/filed-20261106", "--body-file", str(body)) == 0
-    assert capsys.readouterr().out == f"Filed work issue https://{HOST}/{SLUG}/issues/6\n"
-    assert rest_gh.label_names(SLUG, 6) == ["work", "ready", "repo:repo"]
-    work = work_tickets.template_of("work")  # a body filed as given carries its template's marker
-    inputs = work_tickets.sibling("templates").input_line(work)
-    assert rest_gh.issues[SLUG][6]["body"] == (f"{work_tickets.FLEET_MARKER}\n{work.marker_line}\n"
-                                               f"{inputs}\n## Goal\n\nA filed package.\n")
-
-    assert run(worktree, "route", "1", "--title", "fix/routed-20261106", "--routing-file", str(routing)) == 0
-    routed = rest_gh.issues[SLUG][1]
-    assert routed["title"] == "fix/routed-20261106"
-    assert rest_gh.label_names(SLUG, 1) == ["work", "ready", "repo:repo"]
-    assert routed["body"].startswith("Please fix it.\n\n" + work_tickets.HANDLED_MARKER)
-    capsys.readouterr()
 
     assert run(worktree, "ready") == 0
     out = capsys.readouterr().out
@@ -116,29 +88,6 @@ def test_queue_lists_delivered_escalated_and_ready_work_over_rest(worktree, rest
         out.splitlines()[3],  # the device's capacity
         "ready #2 feature/ready-20261106"]
     assert out.splitlines()[3].startswith("Capacity: ") and in_one_call(rest_gh, out, worktree)
-
-
-def test_intake_outside_reads_each_repository_and_only_the_comments_it_judges_over_rest(
-        worktree, rest_gh, capsys):
-    (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
-    rest_gh.issue(SLUG, 14, "issue 14", "From the other side.")
-    rest_gh.issue(SLUG, 13, "issue 13", f"{work_tickets.FLEET_MARKER}\nA work issue.")
-    rest_gh.issue(SLUG, 12, "issue 12", labels=["field-report"])
-    rest_gh.issue(SLUG, 11, "issue 11", comments=["seen", f"{work_tickets.HANDLED_MARKER}\nRouted."])
-    rest_gh.issue(SLUG, 9, "issue 9", comments=["below the cut-off"])
-    rest_gh.issue("owner/other", 1, "issue 1")
-    rest_gh.pull(SLUG, 15, "a pull request", "feature")
-
-    assert run(worktree, "intake", "--outside") == 0
-
-    out = capsys.readouterr().out
-    assert out == ("Outside issues (2), not yet handled:\n"
-                   f"  {REPO}#14 issue 14 https://{HOST}/{SLUG}/issues/14\n"
-                   f"  {HOST}/owner/other#1 issue 1 https://{HOST}/owner/other/issues/1\n")
-    paths = [call[3] for call in rest_gh.calls if call[0] == "api" and call[1] == "-X"]
-    assert sorted(path for path in paths if "/comments" in path) == [
-        f"repos/{SLUG}/issues/11/comments?per_page=100&page=1"]  # #9 sits below the cut-off
-    assert in_one_call(rest_gh, out)
 
 
 def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, capsys):

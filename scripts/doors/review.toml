@@ -1,7 +1,7 @@
 # SE's one review in Go (components/review-due, docs/fleet.md "Retro due"): when a retro or an
 # overhaul is due, and its filing stage (a run's state, the writes of its report, outcomes and
 # blessing, the filing check's verdict). Read by `se doors` (components/checks/doors.go), whose documentation owns the keys. Go reaches it only
-# through the retro-due component and the commands that serve its verb; Python only through
+# through the retro-due component, the commands that serve its verb and `mark`'s list of failure marks; Python only through
 # scripts/review_door.py. The calls are the names of the Python countdowns the port to Go removed,
 # and filing rules the port to Go removed, so no second one comes back under them. At error from
 # day one: no reach was left when each was declared (work issues "one-retro-trigger-logic",
@@ -20,6 +20,7 @@ files = [
     "components/cmd/review-filing/main.go",
     "components/cmd/se/review.go",
     "components/retro-due/retro.go",
+    "components/delegation/marks.go",
 ]
 contract_tests = ["tests/test_review_door.py"]
 imports = ["se/components/review-due"]

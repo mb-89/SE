@@ -150,7 +150,9 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
         if done.returncode != 0 and older_than_tree(done.stderr or ""):
             too_old = older_engine(engine, done.stderr, ROOT)
-        older = done.returncode == 2 or bool(too_old)
+        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+        # is no usage error)
+        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if too_old and not (ROOT / "components" / "go.mod").is_file():

@@ -1101,8 +1101,8 @@ def template_body(template: Path = TEMPLATE) -> tuple[str, str]:
 
 
 def file_run(root: Path, repo: str | None, template: Path, label: str, scope: str = "") -> str:
-    """File a run (an overhaul, a retro) from its issue template through `work_tickets.py file`'s
-    filing path, once, labelled `label` and not ready, as its own agent runs it, not a worker
+    """File a run (an overhaul, a retro) from its issue template through `se issues file`'s filing
+    path (components/delegation), once, labelled `label` and not ready, as its own agent runs it, not a worker
     (docs/fleet.md "Retro due"); its title the template's with today's date (and `scope`). The filing
     check does not hold it back: it is what that check files first. Returns file's line."""
     work_tickets = sibling("work_tickets")
@@ -1111,8 +1111,7 @@ def file_run(root: Path, repo: str | None, template: Path, label: str, scope: st
     with work_tickets.tempfile.TemporaryDirectory() as directory:
         file = Path(directory) / "run.md"
         file.write_text(body, encoding="utf-8", newline="\n")
-        return work_tickets.file_work_issue(root, title, file, [], repo, (label,), gate=False,
-                                            ready=False)
+        return work_tickets.file_run_issue(root, title, file, repo, label)
 
 
 def file_new(root: Path, repo: str | None) -> str:

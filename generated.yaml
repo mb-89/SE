@@ -89,6 +89,12 @@ generators:
     outputs:
       - components/queue/testdata/python-answers.json
     unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/queue/answers_python_test.go holds the Go commands to them"
+  - generator: issues-group-to-go recording
+    source: scripts/work_tickets.py's issues commands over a fake GitHub REST API, before they went; Python's difflib
+    outputs:
+      - components/delegation/testdata/python-answers/*.json
+      - components/delegation/testdata/difflib.json
+    unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/delegation/answers_python_test.go and difflib_test.go hold the Go port to them"
   - generator: mcp_surface_test.go -golden
     source: SE's live tool list
     outputs:

@@ -600,8 +600,10 @@ outbox step as context on the hook that follows each tool call, and `<app> githu
 | a step done wrong | a file saved from a summary, a stale body | the core holds the tool's own answer |
 
 The gain is the retyped answers and the second run, not fewer GitHub calls. The same relay serves
-every command that hands off today: `intake`, `field-report --check`, `deliver`, `fleet-check`,
-`refs`, `route` and `file`.
+every command that hands off today: `field-report --check`, `deliver`, `fleet-check` and `refs`.
+The issues commands (`intake`, `route`, `file`: `se issues`, components/delegation) reach GitHub
+over REST through `gh api` themselves; without gh they read the tools' saved answers and print
+their writes as a plan.
 
 ## Scripts are ad hoc, components are long-term
 
