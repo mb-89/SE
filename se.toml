@@ -203,8 +203,15 @@ skills = []
 [roles.worker]
 skills = []
 
+# The review trigger (docs/fleet.md "Retro due"): its thresholds and budgets are the built-ins;
+# retro #2067 is the min gap's first data point, for both kinds (work issue
+# "one-retro-trigger-logic"). wiring.toml's retro-due instance names the same.
+[retro]
+gap_from = 2067
+
 # The overhaul's rule on tests that add no line of their own (docs/work-commands.md "Work
 # commands", overhaul.py coverage): the groups that run the same lines are pruned; the tests whose
 # lines another test runs warn while each overhaul prunes them, file by file, the slowest first.
 [overhaul]
 subset_tests = "warn"
+gap_from = 2067

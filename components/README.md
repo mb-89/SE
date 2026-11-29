@@ -17,10 +17,15 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | component | reads | writes | port of |
 |---|---|---|---|
 | `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` | `work_tickets.py` `fleet_findings` |
-| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `overhaul-after` (3), `overhaul-days` (30), `base` | `retro-due/due`: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due and why, the retros open, where the window starts; the retros closed since the newest overhaul started, whether an overhaul is due and why, the overhauls open | `retro.py` `retro_countdown`, `overhaul.py` `overhaul_countdown` |
+| `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `gap-from` (0), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `overhaul-gap-from` (0), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read | `retro.py` `retro_countdown`, `overhaul.py` `overhaul_countdown`, both now removed: the trigger is `review-due` |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none | `work_tickets.py` `fleet_branches`, without its fetch |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings | `scripts/templates.py` |
 
+- **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
+  library only, not a component on the bus: when a retro or an overhaul is due, its min gap and its
+  control loop ([docs/fleet.md "Retro due"](../docs/fleet.md#retro-due)). The retro-due component
+  asks it for the greeting; SE's Python asks it through `scripts/review_door.py`, by the binary's
+  verb `se review-due` or, from an older binary, its own command `cmd/review-due`.
 - **Whole families.** fleet and retro-due count across issues, so each reads a GitHub family whole: an
   input of type `map[string]T` bound to a family of `T` reads every key standing, and the
   derivation runs once per change at any key (kern's index, kern's README "Types").
@@ -126,8 +131,9 @@ cd components && go vet ./... && go test ./...
 ```
 
 Each component is tested against kern's Go fake core. `agreement/` feeds the Go components and SE's
-Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape) and
-compares every finding word for word, so the two paths cannot drift. `cmd/se` starts the real core
+Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and the tool shape): the
+fleet's two paths find the same, word for word, and the greeting, `retro.py due` and `retro.py
+collect` give the same count from the same start, Python asking the trigger through its real door. `cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`

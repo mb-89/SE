@@ -243,6 +243,11 @@ class FakeDoor:
         return retro.listed(self.read(f"pull-comments-{number}.json"), "comments")
 
 
+def window(found: retro.Collected) -> retro.Window:
+    """The window collect read, without the countdown it counted there."""
+    return dataclasses.replace(found.window, countdown=None)
+
+
 def collected(checkout: Path, given: dict[str, object] | None = None, **window) -> retro.Collected:
     door = FakeDoor(given or answers(checkout))
     found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW, **window)
@@ -253,8 +258,13 @@ def collected(checkout: Path, given: dict[str, object] | None = None, **window) 
 def test_the_window_gives_the_sizes_and_the_per_issue_counts(checkout):
     found = collected(checkout)
 
-    assert found.window == retro.Window(30, "2026-11-01T00:00:00Z", 5, "2026-11-12T12:00:00Z",
-                                        retro.CLOSED_RETRO)
+    assert window(found) == retro.Window(30, "2026-11-01T00:00:00Z", 5, "2026-11-12T12:00:00Z",
+                                         retro.STARTED_RETRO)
+    # The count is the retro countdown's, by the review trigger, from the same start.
+    counted = found.window.countdown
+    assert (counted.since_run, counted.count, counted.landed, counted.failed) == (5, 2, 2, 0)
+    assert "Count: 2 came back (2 landed, 0 failed) since #5 started 2026-11-01T00:00:00Z" in (
+        retro.draft(found))
     assert [item.number for item in found.issues] == [11, 12, 13, 14]
     assert found.sizes == {"closed": 4, "landed": 2, "duplicates": 1, "escalated": 2}
     by = {item.number: item for item in found.issues}
@@ -334,18 +344,18 @@ def test_without_a_closed_retro_the_window_is_the_whole_history(checkout):
     given["open-issues.json"] = [
         {**issue(30, "docs/retro-20261105", None), "state": "open",
          "created_at": "2026-11-05T00:00:00Z"},
-        {**issue(31, "retro: fleet 20261102", None, labels=("retro",)), "state": "open",
-         "createdAt": "2026-11-02T13:00:00Z"},
+        {**issue(31, "retro: fleet 20261106", None, labels=("retro",)), "state": "open",
+         "createdAt": "2026-11-06T13:00:00Z"},
         {**issue(29, "feat/open", None), "state": "open", "created_at": "2026-10-01T00:00:00Z"}]
     found = collected(checkout, given)
 
-    assert found.window == retro.Window(30, None, None, "2026-11-12T12:00:00Z", retro.HISTORY)
+    assert window(found) == retro.Window(30, None, None, "2026-11-12T12:00:00Z", retro.HISTORY)
     assert [item.number for item in found.issues] == [3, 11, 12, 13, 14]
     assert [item.number for item in found.issues if item.landed] == [11, 12]
     assert found.previous is None
     checks = {check.name: check for check in found.checks}
     assert (checks["work-issue"].checked, checks["outside-pr"].checked) == (3, 5)
-    assert "the whole history up to 2026-11-12T12:00:00Z; no retro issue has closed" in (
+    assert "the whole history up to 2026-11-12T12:00:00Z; no retro has run" in (
         retro.draft(found))
 
 
@@ -355,8 +365,8 @@ def test_since_narrows_the_window_and_the_rule_checks(checkout):
     whole = {check.name: check for check in collected(checkout).checks}
     found = collected(checkout, since=retro.since_of("2026-11-03"))
 
-    assert found.window == retro.Window(30, "2026-11-03T00:00:00Z", None, "2026-11-12T12:00:00Z",
-                                        retro.GIVEN)
+    assert window(found) == retro.Window(30, "2026-11-03T00:00:00Z", None, "2026-11-12T12:00:00Z",
+                                         retro.GIVEN)
     assert [item.number for item in found.issues] == [12, 13, 14]
     checks = {check.name: check for check in found.checks}
     assert {name: (whole[name].checked, checks[name].checked) for name in checks} == {
@@ -373,14 +383,15 @@ def test_since_narrows_the_window_and_the_rule_checks(checkout):
         retro.since_of("3 Nov")
 
 
-def test_retro_starts_the_window_where_that_retro_closed(checkout):
+def test_retro_starts_the_window_where_that_retro_started(checkout):
     given = answers(checkout)
-    given["issues.json"].append(issue(4, "docs/retro-20261015", "2026-10-15T00:00:00Z"))
+    given["issues.json"].append({**issue(4, "docs/retro-20261015", "2026-10-15T00:00:00Z"),
+                                 "created_at": "2026-10-14T00:00:00Z"})
     given["comments-4.json"] = [{"body": posted(4, {"sizes": {"closed": 2}})}]
 
     found = collected(checkout, given, retro=4)
-    assert found.window == retro.Window(30, "2026-10-15T00:00:00Z", 4, "2026-11-12T12:00:00Z",
-                                        retro.CLOSED_RETRO)
+    assert window(found) == retro.Window(30, "2026-10-14T00:00:00Z", 4, "2026-11-12T12:00:00Z",
+                                         retro.STARTED_RETRO)
     assert [item.number for item in found.issues] == [11, 12, 13, 14]
     assert found.previous == {"retro": 4, "sizes": {"closed": 2}, "findings": []}
     with pytest.raises(work_tickets.QueueError, match="--retro 11: #11 is no closed retro issue"):
@@ -409,117 +420,22 @@ def test_the_countdown_counts_the_landings_as_collect_does_from_the_lists(checko
     assert (found["retro"].since_run, found["retro"].landed, found["retro"].due) == (31, 0, False)
 
 
-def work(number: int, closed: str | None = None, updated: str = "", created: str = "",
-         labels: tuple[str, ...] = ("work",)) -> retro.Issue:
-    """A work issue: open, or closed at `closed`."""
-    return retro.Issue(number, f"feat/n{number}", list(labels), closed or "",
-                       "completed" if closed else "", updated_at=updated or closed or created,
-                       created_at=created)
+# What counts, the min gap and the settings' ranges are the review trigger's, tested where it
+# lives: components/review-due/review_test.go (the door's fake, tests/fake_review_due.py, is held
+# to it by tests/test_review_door.py).
 
 
-def landing(number: int, merged: str) -> retro.Pull:
-    return retro.Pull(100 + number, f"feat/n{number}", f"Fixes #{number}", f"feat/n{number}", "",
-                      "main", merged, "")
-
-
-SETTINGS = {"due_after": 20, "failure_weight": 5, "days": 7}
-LAST = retro.Issue(1, "retro-due-20261101", ["retro"], "2026-11-01T12:00:00Z", "completed",
-                   created_at="2026-11-01T00:00:00Z")
-
-
-def countdown(closed, opened=(), pulls=(), now=NOW, settings=SETTINGS) -> retro.Countdown:
-    return retro.retro_countdown([LAST, *closed], list(opened), list(pulls), REPO, "main",
-                                 settings, now)
-
-
-@pytest.mark.distinct("asserts opened issues count nothing")
-def test_twenty_issues_opened_make_no_retro_due_and_twenty_come_back_do():
-    """Opening issues counts nothing: a productive session that files 20 is no retro; 20 that
-    come back (landed) make one due, 19 do not."""
-    opened = [work(n, created="2026-11-11T10:00:00Z") for n in range(10, 30)]
-    found = countdown([], opened, now=datetime(2026, 11, 30, tzinfo=timezone.utc))
-    assert (found.count, found.due, found.reason) == (0, False, "")
-
-    closed = [work(n, "2026-11-10T00:00:00Z") for n in range(10, 30)]
-    pulls = [landing(n, "2026-11-10T00:00:00Z") for n in range(10, 30)]
-    found = countdown(closed, pulls=pulls, now=datetime(2026, 11, 5, tzinfo=timezone.utc))
-    assert (found.landed, found.count, found.due) == (20, 20, True)
-    assert found.reason == "20 came back since the last retro (due at 20)"
-    found = countdown(closed[1:], pulls=pulls, now=datetime(2026, 11, 5, tzinfo=timezone.utc))
-    assert (found.count, found.due) == (19, False)
-
-
-def test_a_failure_weighs_its_failure_weight_and_an_unlanded_close_nothing():
-    """An escalated work issue (an escalation or a refused landing) adds failure_weight, open or
-    closed; one closed without a landing adds nothing; four failures make a retro due at 20."""
-    failed = [work(n, updated="2026-11-03T00:00:00Z", labels=("work", "escalated"))
-              for n in range(10, 14)]
-    unlanded = [work(20, "2026-11-03T00:00:00Z")]
-    found = countdown(unlanded, failed, now=datetime(2026, 11, 4, tzinfo=timezone.utc))
-    assert (found.landed, found.failed, found.count, found.due) == (0, 4, 20, True)
-    found = countdown(unlanded, failed[:3], now=datetime(2026, 11, 4, tzinfo=timezone.utc),
-                      settings={**SETTINGS, "failure_weight": 6})
-    assert (found.count, found.due) == (18, False)
-
-
-def test_a_partial_landing_counts_as_a_landing_and_an_overhauls_start_resets_the_count():
-    """SE#2006: on 27 Nov two partial landings, labelled escalated, weighed 5 each and made a
-    retro due at 22 minutes after an overhaul closed. A partial landing (escalated, its pull
-    request merged) is a landing, 1, open or closed; an escalation with no landing stays a
-    failure; and an overhaul's start resets the count, as a retro's does."""
-    partial = [work(10, updated="2026-11-03T00:00:00Z", labels=("work", "escalated")),
-               work(11, "2026-11-03T00:00:00Z", labels=("work", "escalated"))]
-    failed = work(12, updated="2026-11-03T00:00:00Z", labels=("work", "escalated"))
-    pulls = [landing(10, "2026-11-02T00:00:00Z"), landing(11, "2026-11-02T00:00:00Z")]
-    now = datetime(2026, 11, 4, tzinfo=timezone.utc)
-    found = countdown([partial[1]], [partial[0], failed], pulls, now=now)
-    assert (found.landed, found.failed, found.count) == (2, 1, 7)
-    overhaul_run = retro.Issue(3, "overhaul-20261103", ["discovery"], "", "",
-                               created_at="2026-11-03T12:00:00Z")
-    found = countdown([partial[1]], [partial[0], failed, overhaul_run], pulls, now=now)
-    assert (found.since_run, found.count, found.due) == (3, 0, False)
-
-
-def test_a_retro_is_due_seven_days_after_the_last_started_where_anything_came_back():
-    one = ([work(10, "2026-11-02T00:00:00Z")], (), [landing(10, "2026-11-02T00:00:00Z")])
-    assert not countdown(*one, now=datetime(2026, 11, 7, tzinfo=timezone.utc)).due
-    found = countdown(*one, now=datetime(2026, 11, 8, tzinfo=timezone.utc))
-    assert (found.elapsed_days, found.due) == (7, True)
-    assert not countdown([], now=datetime(2026, 12, 30, tzinfo=timezone.utc)).due
-    assert not countdown(*one, now=datetime(2026, 11, 30, tzinfo=timezone.utc),
-                         settings={**SETTINGS, "days": 0}).due
-
-
-def test_the_counters_reset_when_a_retro_starts_and_a_late_one_makes_none_due_at_once():
-    """A retro counts from the newest retro's start (its creation), open or closed: what came back
-    before it is its own, so a retro filed late leaves the next countdown at zero. While it is
-    open, issues keep coming back and count towards the next."""
-    closed = [work(n, "2026-11-10T00:00:00Z") for n in range(10, 40)]
-    pulls = [landing(n, "2026-11-10T00:00:00Z") for n in range(10, 40)]
-    late = retro.Issue(2, "retro-due-20261120", ["retro"], "", "", created_at="2026-11-20T00:00:00Z")
-    now = datetime(2026, 11, 26, tzinfo=timezone.utc)
-    assert countdown(closed, pulls=pulls, now=now).due
-    found = countdown(closed, [late], pulls, now=now)
-    assert (found.since_run, found.count, found.due, found.open) == (2, 0, False, [2])
-    after = [work(50, "2026-11-21T00:00:00Z")]
-    found = countdown([*closed, *after], [late], [*pulls, landing(50, "2026-11-21T00:00:00Z")],
-                      now=now)
-    assert (found.count, found.open) == (1, [2])
-
-
-def test_the_settings_hold_the_thresholds_and_refuse_a_bad_one(tmp_path):
-    assert retro.settings(tmp_path, "retro") == {"due_after": 20, "failure_weight": 5, "days": 7}
-    assert retro.settings(tmp_path, "overhaul") == {"due_after": 3, "days": 30}
-    assert retro.due_after(tmp_path) == retro.DUE_AFTER == 20
-    (tmp_path / "se.toml").write_text("[retro]\ndue_after = 4\nfailure_weight = 2\ndays = 0\n"
+def test_the_settings_are_the_triggers_over_se_toml(tmp_path):
+    """The countdowns' settings are se.toml [retro] and [overhaul] over the trigger's built-ins:
+    retro 7% and overhaul 3% of the time, together 10%; the trigger refuses budgets over that."""
+    assert retro.settings(tmp_path, "retro") == {"due_after": 20, "days": 7, "budget": 7}
+    assert retro.settings(tmp_path, "overhaul") == {"due_after": 3, "days": 30, "budget": 3}
+    (tmp_path / "se.toml").write_text("[retro]\ndue_after = 4\ndays = 0\n"
                                       "[overhaul]\ndue_after = 0\ndays = 14\n", encoding="utf-8")
-    assert retro.settings(tmp_path, "retro") == {"due_after": 4, "failure_weight": 2, "days": 0}
-    assert retro.settings(tmp_path, "overhaul") == {"due_after": 0, "days": 14}
-    (tmp_path / "se.toml").write_text("[retro]\ndue_after = 0\n", encoding="utf-8")
-    with pytest.raises(retro.QueueError, match="retro.due_after .* positive whole number"):
-        retro.due_after(tmp_path)
-    (tmp_path / "se.toml").write_text("[retro]\nfailure_weight = -1\n", encoding="utf-8")
-    with pytest.raises(retro.QueueError, match="retro.failure_weight .* 0 for off"):
+    assert retro.settings(tmp_path, "retro") == {"due_after": 4, "days": 0, "budget": 7}
+    assert retro.settings(tmp_path, "overhaul") == {"due_after": 0, "days": 14, "budget": 3}
+    (tmp_path / "se.toml").write_text("[retro]\nbudget = 8\n", encoding="utf-8")
+    with pytest.raises(retro.QueueError, match="take 11% together; reviews may take at most 10%"):
         retro.settings(tmp_path, "retro")
 
 
@@ -649,10 +565,12 @@ def test_without_gh_the_plans_are_printed_and_the_answers_read(checkout, tmp_pat
     assert "GitHub plan: the window of retro #30" in first
     # The retro issue itself first, for its kind (issue_kinds.check), then the window.
     assert '1. issue_read {"issue_number": 30, "method": "get"' in first
-    assert '2. list_issues {"owner": "owner", "perPage": 100, "repo": "repo", "state": "CLOSED"}' in first
-    assert "3. list_pull_requests" in first and first.count("issue_read") == 1
+    # The open issues next: where the window starts is the review trigger's, over every run.
+    assert '2. list_issues {"owner": "owner", "perPage": 100, "repo": "repo", "state": "OPEN"}' in first
+    assert '3. list_issues {"owner": "owner", "perPage": 100, "repo": "repo", "state": "CLOSED"}' in first
+    assert "4. list_pull_requests" in first and first.count("issue_read") == 1
     assert f"Then: retro.py collect 30 --answers {directory} --out {out}" in first
-    for name in ("issues.json", "pulls.json"):
+    for name in ("issues.json", "pulls.json", "open-issues.json"):
         (directory / name).write_text(json.dumps(given[name]), encoding="utf-8")
     (directory / "issue-30.json").write_text(json.dumps(given["issue-30.json"]), encoding="utf-8")
 
@@ -836,6 +754,13 @@ class CutOffDoor(WholeDoor):
         return self.until("pulls", self.history["pulls"], stop)
 
 
+def counted(countdown: retro.Countdown) -> retro.Countdown:
+    """A countdown without its min gap: the gap reads every run of the kind, and the cut-off read
+    finds a run older than the cut-off by its label alone, so retro #14, named by its title
+    alone, feeds only the whole read's gap."""
+    return dataclasses.replace(countdown, min_gap_days=0.0, shares=[])
+
+
 def overhaul_off(root: Path) -> None:
     (root / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
 
@@ -860,7 +785,7 @@ def test_the_cut_off_read_gives_the_countdowns_of_the_whole_read(tmp_path):
     cut = CutOffDoor(run_history())
     found = retro.countdowns(cut, REPO, "main", tmp_path, NOW)
     expected = retro.countdowns(WholeDoor(run_history()), REPO, "main", tmp_path, NOW)
-    assert found["retro"] == expected["retro"]
+    assert counted(found["retro"]) == counted(expected["retro"])
     assert (found["overhaul"].due, expected["overhaul"].due) == (False, False)
     assert (found["overhaul"].count, expected["overhaul"].count) == (1, 2)
     assert cut.read == {"issues": [10, 9, 8, 7, 4, 6], "pulls": [107, 106]}
@@ -885,7 +810,7 @@ def test_with_no_run_yet_the_cut_off_read_reads_the_whole_history(tmp_path):
     cut = CutOffDoor(history)
     found = retro.countdowns(cut, REPO, "main", tmp_path, NOW)
     expected = retro.countdowns(WholeDoor(history), REPO, "main", tmp_path, NOW)
-    assert found["retro"] == expected["retro"]
+    assert counted(found["retro"]) == counted(expected["retro"])
     assert cut.read["issues"] == [10, 9, 8, 7, 4, 6]
     assert (found["overhaul"].count, expected["overhaul"].count) == (2, 3)
 
@@ -1044,8 +969,8 @@ class RestGitHub:
 
 def test_collect_reads_the_window_not_the_history(checkout, monkeypatch):
     """A window of 10 work issues in a history of 2,000: gh's door (GhDoor) reads one page of the
-    closed issues GitHub's `since` filter names as updated since retro #1 closed, one page of
-    the pull requests newest update first, and one by one only the 10, their landings and the
+    closed issues GitHub's `since` filter names as updated since retro #1 started, the open
+    issues (the runs among them), one page of the pull requests newest update first, and one by one only the 10, their landings and the
     older #5 a landing names (its rule check needs it); the collect is the whole read's, which
     pages through all 2,000."""
     history = long_history()
@@ -1061,12 +986,14 @@ def test_collect_reads_the_window_not_the_history(checkout, monkeypatch):
     lists = sorted(path for path in gh.calls if path.startswith(("issues?", "pulls?")))
     assert lists == [
         "issues?state=closed&labels=retro&per_page=100&page=1",
-        "issues?state=closed&since=2026-11-01T00:00:00Z&per_page=100&page=1",
+        "issues?state=closed&since=2026-10-01T00:00:00Z&per_page=100&page=1",
+        "issues?state=open&per_page=100&page=1",
         "pulls?state=closed&sort=updated&direction=desc&per_page=100&page=1"]
     singles = {int(number) for path in gh.calls if not path.startswith(("issues?", "pulls?"))
                for number in re.findall(r"^(?:issues|pulls)/(\d+)", path)}
     checked = {int(path.split("/")[1]) - 3000 for path in gh.calls if path.startswith("commits/")}
-    assert singles == {1, 5, *window} and checked == {6000, *window}
+    # #30, the collecting number, is read once to see whether it is a run (here it is no retro).
+    assert singles == {1, 5, 30, *window} and checked == {6000, *window}
     broken = {check.name: check.broken for check in found.checks}["work-issue"]
     assert broken == [{"item": "#9000",
                        "what": "names #5, closed before the pull request merged"}]
@@ -1893,7 +1820,9 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     (checkout / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
     off = FakeDoor(given)
     unchanged = retro.collect(checkout, 30, off, REPO, "main", "origin/main", NOW)
-    assert "open-issues.json" not in off.reads
+    # The open issues are read for where the window starts and what it counts (the review
+    # trigger's); with the countdown off, the scoring still takes none as too early.
+    assert "open-issues.json" in off.reads
     assert unchanged.previous["findings"][3] == {
         "finding": 4, "title": "Gate the landing on its check run", "class": "C", "kind": "work",
         "check": "check", "issues": [], "state": "none", "outcome": "not recorded",
@@ -2493,3 +2422,25 @@ def test_collect_on_an_overhaul_issue_is_refused_naming_overhaul_read(checkout, 
     captured = capsys.readouterr()
     assert "#1993 is an overhaul issue: run `overhaul.py read 1993` for it" in captured.err
     assert "GitHub plan" not in captured.out and not out.exists()
+
+
+# se.toml's review keys and the retro-due instance's config keys that carry them (wiring.toml).
+WIRED = {("retro", "due_after"): "due-after", ("retro", "failure_weight"): "failure-weight",
+         ("retro", "days"): "days", ("retro", "budget"): "budget", ("retro", "gap_from"): "gap-from",
+         ("overhaul", "due_after"): "overhaul-after", ("overhaul", "days"): "overhaul-days",
+         ("overhaul", "budget"): "overhaul-budget", ("overhaul", "gap_from"): "overhaul-gap-from"}
+
+
+def test_the_greetings_wiring_names_se_tomls_review_settings():
+    """The greeting's retro-due instance (wiring.toml) counts by the settings SE's se.toml gives
+    `retro.py due`: each review key se.toml sets is the instance's config, and one it leaves to
+    the built-in the instance leaves too, so the greeting and `due` answer alike."""
+    import tomllib
+
+    root = Path(__file__).resolve().parents[1]
+    config = tomllib.loads((root / "wiring.toml").read_text(encoding="utf-8"))[
+        "instances"]["retro-due"]["config"]
+    wired = {key: config[key] for key in config if key in WIRED.values()}
+    given = {WIRED[(table, key)]: value for table in ("retro", "overhaul")
+             for key, value in work_tickets.se_table(root, table).items() if (table, key) in WIRED}
+    assert wired == given and given["gap-from"] == 2067

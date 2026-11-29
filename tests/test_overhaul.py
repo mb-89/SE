@@ -575,7 +575,7 @@ def test_the_draft_holds_the_retros_since_the_last_overhaul_and_its_findings(che
             for item in found.previous["findings"]] == [(1, [44], "closed"), (2, [45], "open"),
                                                         (3, [], "none")]
     text = overhaul.draft(found)
-    assert "Since overhaul #40 closed, 2026-10-01T00:00:00Z" in text
+    assert "Since overhaul #40 started, 2026-10-01T00:00:00Z" in text
     assert "| #42 | 6 | 5 | 1 | field-report | 2, 1 | 1 of 2, 1 |" in text
     assert "| #46 | no report block found | | | | | |" in text
     assert "Finding classes more than one retro named: Lost reports." in text
@@ -613,19 +613,20 @@ def test_with_the_countdown_on_a_finding_still_open_is_too_early_to_score(checko
 
 
 def test_an_overhaul_is_due_after_three_retros_or_thirty_days_and_resets_at_its_start(tmp_path):
-    """The countdown retro-due counts too (components/retro-due), a pure function of the runs it
-    is given: the retros closed since the newest overhaul started, a duplicate retro not among
-    them; the next overhaul resets it at its start, open or closed. Due at 3 retros or 30 days
-    after that start with a retro closed; each rule is off at 0."""
+    """The overhaul countdown, by SE's one review trigger (components/review-due, through
+    scripts/review_door.py): the retros closed since the newest overhaul started, a duplicate
+    retro not among them; the next overhaul resets it at its start, open or closed. Due at 3
+    retros or 30 days after that start with a retro closed; each rule is off at 0."""
     given = answers()
     given["issues.json"].append(issue(48, "docs/retro-20261106", "2026-11-06T00:00:00Z",
                                       reason="duplicate"))
     closed = [retro.issue_of(item) for item in given["issues.json"]]
     built_in = retro.settings(tmp_path, "overhaul")
-    assert built_in == {"due_after": 3, "days": 30} and overhaul.countdown_on(tmp_path)
+    assert built_in == {"due_after": 3, "days": 30, "budget": 3} and overhaul.countdown_on(tmp_path)
 
-    def counted(closed, opened=(), now=NOW, settings=built_in):
-        return overhaul.overhaul_countdown(closed, list(opened), settings, now)
+    def counted(closed, opened=(), now=NOW, root=tmp_path):
+        return retro.ask_due(retro.due_request(closed, list(opened), [], "", "main", root,
+                                               now))["overhaul"]
 
     found = counted(closed)
     assert (found.since_run, found.count, found.due) == (40, 3, True)  # #42, #43 and #46
@@ -645,11 +646,13 @@ def test_an_overhaul_is_due_after_three_retros_or_thirty_days_and_resets_at_its_
     assert found.due and found.reason == ("30 days since the last overhaul with 2 retros closed "
                                           "(due after 30 days)")
     assert counted(without).count == 4  # the whole history: #41 too
-    assert not counted(without, settings={"due_after": 0, "days": 0}).due
-    (tmp_path / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
-    assert not overhaul.countdown_on(tmp_path)
+    off = tmp_path / "off"
+    off.mkdir()
+    (off / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
+    assert not counted(without, root=off).due
+    assert not overhaul.countdown_on(off)
     (tmp_path / "se.toml").write_text("[overhaul]\ndue_after = -1\n", encoding="utf-8")
-    with pytest.raises(work_tickets.QueueError, match="must be a whole number, 0 for off"):
+    with pytest.raises(work_tickets.QueueError, match="overhaul.due_after is -1; it must be a whole number"):
         overhaul.countdown_on(tmp_path)
 
 
@@ -659,7 +662,7 @@ def test_without_a_closed_overhaul_the_window_is_the_whole_history(checkout):
     found = gathered(checkout, given)
     assert found.since is None and found.previous is None
     assert [row["retro"] for row in found.retros] == [41, 42, 43, 46]
-    assert "no overhaul issue has closed" in overhaul.draft(found)
+    assert "no overhaul has run" in overhaul.draft(found)
 
 
 def test_without_gh_read_prints_its_reads_round_by_round_and_takes_the_answers(
