@@ -28,6 +28,14 @@ sys.modules.setdefault("work_tickets", work_tickets)
 SPEC.loader.exec_module(work_tickets)
 
 
+
+@pytest.fixture
+def accepted(monkeypatch):
+    """The tree is acceptable on the integration branch: a test of what deliver and push do besides
+    the one acceptance, whose own tests are tests/test_push_guard.py."""
+    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+
 @pytest.fixture
 def worktree(tmp_path: Path) -> Path:
     # Nested Git repositories add over 100 characters below the case root; rooted in the
@@ -819,6 +827,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     assert capsys.readouterr().err.startswith(said)
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_and_its_check_run_the_landing_guard_before_any_push_or_pull_request(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -956,6 +965,7 @@ def stub_delivery_outside_git(monkeypatch: pytest.MonkeyPatch, pushed: list[str]
                         lambda root, arguments, body: "https://git.example/o/r/pull/9")
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_merges_current_main_first_so_a_stale_branch_passes_the_guard(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:

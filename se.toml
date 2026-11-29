@@ -82,6 +82,25 @@ command = ["uv", "run", "pytest", "-q"]
 target_seconds = 60
 limit_seconds = 120
 
+# The checks of the tree that are no tests, run before the suite (work_tickets.py TreeCheck): a failure fails
+# the suite's verdict, so the one acceptance (work model "One acceptance") holds them in a worker's run,
+# deliver, integrate and CI's check job alike. The layout first, as the suite's start regenerates it.
+[tests.checks.layout]
+command = ["uv", "run", "python", "scripts/se_plugin.py", "check"]
+
+[tests.checks.command-reference]
+command = ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
+
+# The checks of SE's own checkout, not of its code, through git's real door (scripts/hygiene.py).
+[tests.checks.hygiene]
+command = ["uv", "run", "python", "scripts/hygiene.py"]
+
+# SE's Go components, on kern at its pin, as their tests below.
+[tests.checks.go-vet]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
+command = ["go", "vet", "./..."]
+directory = "components"
+
 # SE's Go components (components/README.md "Tests"), on kern at its pin: setup places it, the
 # clone components/go.mod replaces kern by (se.toml [components.kern]); kern's own tests run in kern's
 # repository. Their agreement test runs SE's Python fleet check and retro count beside the Go ones.

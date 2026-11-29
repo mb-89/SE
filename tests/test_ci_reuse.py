@@ -38,14 +38,14 @@ def edit(action: str = "edited", attempt: int = 1, event: str = "pull_request") 
     return ci_reuse.Event(event, action, "9000", attempt, HEAD, "")
 
 
-def earlier(run_id: int, *, key: str = KEY, suite: str = "success", vet: str = "success",
-            legs: str = "success", conclusion: str | None = None, head: str = HEAD,
+def earlier(run_id: int, *, key: str = KEY, suite: str = "success", legs: str = "success", conclusion: str | None = None, head: str = HEAD,
             status: str = "completed", showcase: str = "success") -> tuple[dict, list[dict]]:
     """An earlier run of check, as the runs API lists it, and its jobs as the jobs API answers:
-    the trust job's decision step named with its reuse key, the check job's Go and suite steps and
+    the trust job's decision step named with its reuse key, the check job's suite step (the Go
+    checks run in it) and
     the kern-platforms leg and showcase; `skipped` everywhere is a run that reused or stopped
     before them."""
-    failed = "failure" in (suite, vet, legs, showcase)
+    failed = "failure" in (suite, legs, showcase)
     run = {"id": run_id, "status": status, "head_sha": head, "event": "pull_request",
            "conclusion": conclusion or ("failure" if failed else "success"),
            "html_url": f"https://github.com/alice/project/actions/runs/{run_id}"}
@@ -57,7 +57,6 @@ def earlier(run_id: int, *, key: str = KEY, suite: str = "success", vet: str = "
             {"name": "check", "conclusion": "failure" if failed else "success", "steps": [
                 {"name": "The pull request's field report follows the template",
                  "conclusion": "success"},
-                {"name": "SE's Go components vet", "conclusion": vet},
                 {"name": "The complete suite and the suites beside it, within their budgets",
                  "conclusion": suite}]}]
     return run, jobs
@@ -80,12 +79,12 @@ def test_an_edit_or_label_change_takes_the_passed_result_of_the_tree_and_names_i
     assert (decision.suite, decision.result) == ("reused", "success")
     assert decision.source == "https://github.com/alice/project/actions/runs/100"
     assert decision.why == ("the run https://github.com/alice/project/actions/runs/100 of this "
-                            "tree passed the Go checks, the suite, kern-platforms (windows-2025), "
+                            "tree passed the suite, kern-platforms (windows-2025), "
                             "showcase")
 
 
 def test_an_edit_after_a_reusing_run_takes_the_result_that_run_took() -> None:
-    reused = earlier(101, suite="skipped", vet="skipped", legs="skipped", conclusion="success")
+    reused = earlier(101, suite="skipped", legs="skipped", conclusion="success")
     decision = decide(earlier(100), reused)
     assert (decision.suite, decision.source) == (
         "reused", "https://github.com/alice/project/actions/runs/100")
@@ -96,10 +95,9 @@ def test_an_edit_after_a_reusing_run_takes_the_result_that_run_took() -> None:
 
 @pytest.mark.parametrize(("part", "failed"), [
     ({"suite": "failure"}, "the suite"),
-    ({"vet": "failure", "suite": "skipped"}, "the Go checks"),
     ({"legs": "failure"}, "kern-platforms (windows-2025)"),
     # kern-platforms runs beside check: a leg that failed in a run whose report failed counts too.
-    ({"legs": "failure", "vet": "skipped", "suite": "skipped"}, "kern-platforms (windows-2025)"),
+    ({"legs": "failure", "suite": "skipped"}, "kern-platforms (windows-2025)"),
     ({"showcase": "failure"}, "showcase"),
 ])
 def test_a_failed_earlier_result_keeps_check_failed_naming_its_run(part: dict, failed: str) -> None:
@@ -110,7 +108,7 @@ def test_a_failed_earlier_result_keeps_check_failed_naming_its_run(part: dict, f
 
 
 def test_a_later_reuse_does_not_hide_an_earlier_failure() -> None:
-    reused = earlier(101, suite="skipped", vet="skipped", legs="skipped", conclusion="failure")
+    reused = earlier(101, suite="skipped", legs="skipped", conclusion="failure")
     assert decide(earlier(100, suite="failure"), reused).result == "failure"
 
 
@@ -124,14 +122,14 @@ def test_a_later_reuse_does_not_hide_an_earlier_failure() -> None:
     ((earlier(100), earlier(101, conclusion="cancelled", suite="cancelled")),
      "the previous run https://github.com/alice/project/actions/runs/101 was cancelled"),
     ((earlier(100, key="fedcba9876543210"),), "checked another tree or other Component kinds"),
-    ((earlier(100, suite="skipped", vet="skipped", legs="success", conclusion="failure"),),
-     "runs/100 ran the Go checks skipped, the suite skipped"),
+    ((earlier(100, suite="skipped", legs="success", conclusion="failure"),),
+     "runs/100 ran the suite skipped"),
 ])
 def test_without_an_earlier_result_of_the_tree_everything_runs(runs, named) -> None:
     decision = decide(*runs)
     assert decision.suite == "run" and decision.source == ""
     assert named in decision.why
-    assert decision.why.endswith(": the suite, the Go checks, kern-platforms and showcase run")
+    assert decision.why.endswith(": the suite, kern-platforms and showcase run")
 
 
 def test_the_run_itself_is_never_its_own_earlier_run() -> None:
@@ -311,7 +309,7 @@ def test_a_landing_of_a_passed_tree_runs_no_suite_on_its_pull_request_or_on_main
     landing_body = "Refs https://github.com/alice/project/issues/7\n\n<!-- se:field-report-in 12 -->\n"
     key = ci_reuse.reuse_key(ci_reuse.ci_trust.tree(checkout), None)  # the landing sets no kinds
     work_run, work_jobs = earlier(100, key=key, head=WORK)
-    landing_run, landing_jobs = earlier(101, key=key, suite="skipped", vet="skipped",
+    landing_run, landing_jobs = earlier(101, key=key, suite="skipped",
                                         legs="skipped", showcase="skipped")  # it reused 100
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), LocalGitHub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -365,7 +363,7 @@ def test_the_trust_job_names_its_decision_step_with_the_key_a_later_run_reads() 
         assert f"{name}: ${{{{ steps.reuse.outputs.{name} }}}}" in trust
     check = jobs_of_workflow()["check"]
     # The names the decision reads in an earlier run's jobs.
-    assert f"- name: {ci_reuse.SUITE_STEP}" in check and f"- name: {ci_reuse.VET_STEP}" in check
+    assert f"- name: {ci_reuse.SUITE_STEP}" in check
     assert "\n  kern-platforms:\n" in CHECK.read_text(encoding="utf-8")
 
 
@@ -373,7 +371,7 @@ def test_the_suite_the_go_checks_and_the_legs_run_only_where_the_decision_says_r
     jobs = jobs_of_workflow()
     for gated in ("kern-platforms", "kern-platforms-queue", "showcase"):
         assert "needs: trust\n    if: needs.trust.outputs.suite == 'run'" in jobs[gated], gated
-    for step in ("SE's Go components vet", "Install obs's adapter component obs-html",
+    for step in ("Install obs's adapter component obs-html",
                  "The complete suite and the suites beside it", "Keep the suite's file seconds",
                  "Keep the suite's test reports", "Mark the full pass", "Name the trusted records"):
         block = re.search(rf"(?ms)- name: {re.escape(step)}.*?\n(?=      - |\Z)", jobs["check"])[0]

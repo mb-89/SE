@@ -1,5 +1,6 @@
-"""Nothing reaches the integration branch without a passing suite and public check recorded on
-exactly the tree pushed: `work_tickets.py push` and the pre-push hook refuse alike.
+"""Nothing is pushed, to any branch, without a passing suite and public check recorded on exactly
+the tree pushed, the one acceptance (work_tickets.acceptance): `work_tickets.py push`, the pre-push
+hook and `accept` refuse alike.
 
 Every program the guard runs, its suite, se's hooks and the scripts they run, is answered in this
 process by the process door's fake (`fake_processes`, tests/fake_processes.py): the suite by
@@ -49,6 +50,21 @@ def commit(root: Path, verdict: str = "pass", name: str = "work.txt", text: str 
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", f"Change {name}")
     return git(root, "rev-parse", "HEAD")
+
+
+def accepted(root: Path, **change: str) -> str:
+    """`commit`, with the passing suite and public check verdicts on its tree that every push needs
+    (work_tickets.acceptance): for a test of what a push does besides."""
+    head = commit(root, **change)
+    verdicts.record(root, "suite", head, True)
+    verdicts.record(root, "public-check", head, True)
+    return head
+
+
+def accept_head(root: Path) -> None:
+    """The passing verdicts on HEAD's tree, as `accepted` records them: for a merge commit."""
+    verdicts.record(root, "suite", "HEAD", True)
+    verdicts.record(root, "public-check", "HEAD", True)
 
 
 IDENTITY = '[project]\nidentity = "alice <alice@example.com>"\n'
@@ -153,15 +169,68 @@ def test_push_and_the_hook_agree_on_the_suite_verdict(checkout, capfd, pusher, c
     assert "Remedy: check out" in output and "work_tickets.py suite" in output
 
 
+GO_SUITE = '[tests.beside.go-components]\ncommand = ["go", "test", "./..."]\n'
+
+
 @HOOKS_RUN
-def test_a_branch_other_than_the_integration_branch_needs_no_verdict(checkout, capfd):
+def test_a_branch_failing_only_the_go_suite_is_refused_at_push_not_at_landing(
+        checkout, capfd, fake_processes):
+    """The one acceptance (work_tickets.acceptance) holds a work branch as it holds the landing: its
+    complete suite passes but the suite beside it, the Go tests, fails, so `push` and the hook
+    refuse it and origin never sees it; once the Go suite passes on that tree, both let it go."""
+    (checkout / "se.toml").write_text(f"{IDENTITY}[tests]\ncommand = {SUITE}\n{GO_SUITE}",
+                                      encoding="utf-8")
+    go = {"code": 1}
+    fake_processes.on("go", lambda call: fake_processes_module.Answer(
+        go["code"], "--- FAIL: TestFleet (0.00s)\nFAIL\n" if go["code"] else "ok\n"))
     git(checkout, "switch", "-q", "-c", "topic")
     commit(checkout)
     work_issue(checkout, "topic")
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
+    (checkout / ".git" / "info").mkdir(exist_ok=True)  # the work issue's record, as setup ignores it
+    (checkout / ".git" / "info" / "exclude").write_text(".se/\n", encoding="utf-8")
+    run_suite(checkout)
+    capfd.readouterr()
+
+    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
     git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
-    commit(checkout, name="later.txt")
-    assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode == 0
+    assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode != 0
+
+    head = git(checkout, "rev-parse", "HEAD")
+    output = "".join(capfd.readouterr())
+    assert f"suite: its recorded verdict is a failure for commit {head[:12]}" in output
+    assert "not acceptable on the integration branch main" in output
+    assert git_door.run("rev-parse", "--verify", "--quiet", "refs/heads/topic",
+                        root=checkout.parent / "origin.git").returncode != 0
+    go["code"] = 0
+    run_suite(checkout)
+    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
+    assert git(checkout.parent / "origin.git", "rev-parse", "topic") == head
+
+
+def test_accept_names_what_a_tree_misses_and_says_when_it_carries_all(checkout, capsys):
+    """`accept`, the step CI's check job runs after the suite, reads the same decision."""
+    head = commit(checkout)
+    assert work_tickets.main(["accept", "--worktree", str(checkout)]) == 1
+    error = capsys.readouterr().err
+    assert f"Not accepted: HEAD's tree is not acceptable on the integration branch main" in error
+    assert f"suite: no verdict is recorded for commit {head[:12]}" in error
+    assert "public-check: no verdict is recorded" in error
+    accept_head(checkout)
+    assert work_tickets.main(["accept", "--worktree", str(checkout)]) == 0
+    assert "Accepted: HEAD carries the verdicts the integration branch main needs" in capsys.readouterr().out
+
+
+def test_accept_run_runs_only_the_checks_the_tree_misses(checkout, capsys, fake_processes):
+    """`accept --run`, as deliver runs it after merging main: the suite runs where its verdict is
+    missing, and not again once it passed on exactly that tree."""
+    head = commit(checkout)
+    verdicts.record(checkout, "public-check", head, True)
+    ran = []
+    fake_processes.on(INTERPRETER.name, lambda call: (ran.append(call), suite_of_verdict(call))[1])
+    assert work_tickets.main(["accept", "--run", "--worktree", str(checkout)]) == 0
+    assert len(ran) == 1 and "Accepted: HEAD" in capsys.readouterr().out
+    assert work_tickets.main(["accept", "--run", "--worktree", str(checkout)]) == 0
+    assert len(ran) == 1
 
 
 @HOOKS_RUN
@@ -178,7 +247,7 @@ def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_on
         git(checkout, "commit", "-qam", "Land by fast-forward")
         git(checkout, "push", "-q", "origin", "main")
     git(checkout, "switch", "-q", "-c", "topic")
-    commit(checkout, name="topic.txt")
+    accepted(checkout, name="topic.txt")
     work_issue(checkout, "topic")
     assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
     origin = tmp_path / "origin.git"
@@ -192,6 +261,7 @@ def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_on
     git(origin, "update-ref", "refs/heads/main", squash.stdout.strip(), main)
     git(checkout, "fetch", "-q", "origin")
     git(checkout, "merge", "-q", "--no-edit", "origin/main")
+    accept_head(checkout)
     git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
     capfd.readouterr()
 
@@ -249,7 +319,7 @@ def test_push_refuses_a_branch_carrying_history_only_another_remote_holds(checko
     assert git_door.run("rev-parse", "--verify", "--quiet", "refs/heads/topic",
                         root=tmp_path / "origin.git").returncode != 0
     git(checkout, "switch", "-q", "-c", "clean", "origin/main")
-    commit(checkout, name="clean.txt")
+    accepted(checkout, name="clean.txt")
     work_issue(checkout, "clean")
     assert work_tickets.main(["push", "clean", "--worktree", str(checkout)]) == 0
 
@@ -396,7 +466,7 @@ def hook_push(root: Path, branch: str = WORK_BRANCH) -> tuple[int, str]:
 def delivered_work_branch(root: Path) -> str:
     """The work branch, pushed and delivered at its tip (as deliver records it); its tip."""
     git(root, "switch", "-q", "-c", WORK_BRANCH)
-    tip = commit(root, name="fix.txt")
+    tip = accepted(root, name="fix.txt")
     work_issue(root, WORK_BRANCH)
     assert work_tickets.main(["push", "--worktree", str(root)]) == 0
     work_tickets.record_delivered_tip(root, WORK_BRANCH, tip)
@@ -406,7 +476,7 @@ def delivered_work_branch(root: Path) -> str:
 @HOOKS_RUN
 def test_a_push_before_any_delivery_names_no_late_push(checkout, capfd):
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    commit(checkout, name="fix.txt")
+    accepted(checkout, name="fix.txt")
     code, said = hook_push(checkout)
     output = said + "".join(capfd.readouterr())
     assert code == 0, output
@@ -416,7 +486,7 @@ def test_a_push_before_any_delivery_names_no_late_push(checkout, capfd):
 @HOOKS_RUN
 def test_a_push_after_the_delivery_names_the_stale_delivery_and_goes_through(checkout, capfd):
     tip = delivered_work_branch(checkout)
-    later = commit(checkout, name="late.txt")
+    later = accepted(checkout, name="late.txt")
     code, said = hook_push(checkout)
     output = said + "".join(capfd.readouterr())
     assert code == 0, output
@@ -431,7 +501,7 @@ def test_a_push_after_the_delivery_names_the_stale_delivery_and_goes_through(che
 def test_a_push_of_the_delivered_tip_or_of_another_branch_names_no_late_push(checkout, capsys):
     delivered_work_branch(checkout)
     assert verified(checkout, f"refs/heads/{WORK_BRANCH}") == 0
-    commit(checkout, name="late.txt")
+    accepted(checkout, name="late.txt")
     assert verified(checkout, "refs/heads/other") == 0
     assert "late push" not in "".join(capsys.readouterr())
 
@@ -456,7 +526,7 @@ def test_push_redeliver_records_its_tip_first_so_even_the_refusing_setting_lets_
     (checkout / "se.toml").write_text(
         f'{IDENTITY}[deliver]\nlate_push = "refuse"\n[tests]\ncommand = {SUITE}\n', encoding="utf-8")
     delivered_work_branch(checkout)
-    later = commit(checkout, name="late.txt")
+    later = accepted(checkout, name="late.txt")
     git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
     assert work_tickets.main(["push", "--redeliver", "--worktree", str(checkout)]) == 0
     assert "late push" not in "".join(capfd.readouterr())
@@ -590,7 +660,7 @@ def test_with_ci_the_guard_reads_no_status_and_refuses_as_before(checkout, host,
     assert verified(checkout) == 1
     assert host.reads == []
     error = capsys.readouterr().err
-    assert "Refusing to push HEAD to the integration branch main" in error
+    assert "Refusing to push HEAD: its tree is not acceptable on the integration branch main" in error
     assert CONTEXT not in error
 
 
@@ -672,7 +742,7 @@ def test_a_checked_authorized_fix_is_published_without_an_issue_snapshot(
         checkout, monkeypatch, capsys):
     branch = "fix/authorized-example"
     git(checkout, "switch", "-q", "-c", branch)
-    commit(checkout, name="fix.txt")
+    accepted(checkout, name="fix.txt")
     report = checkout / ".se" / "work" / "field-report.md"
     report.parent.mkdir(parents=True)
     report.write_text(
@@ -704,7 +774,7 @@ def test_a_work_branch_is_published_where_its_work_issue_is_for(checkout, tmp_pa
         local.write_text(f'[trackers]\nmain = "{tracker}"\n', encoding="utf-8")
         monkeypatch.setattr(work_tickets, "local_config_path", lambda: local)
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    tip = commit(checkout, name="fix.txt")
+    tip = accepted(checkout, name="fix.txt")
     work_tickets.save_snapshot(checkout, {
         "repo": repo, "number": 7, "title": WORK_BRANCH, "body": "",
         "labels": [{"name": label} for label in labels]})
@@ -744,6 +814,7 @@ def with_a_mirror(checkout: Path, tmp_path: Path, local_list: str) -> str:
     git(checkout, "commit", "-q", "-m", f"Port the {TERM} tool")
     work_issue(checkout, "topic")
     git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
+    verdicts.record(checkout, "suite", "HEAD", True)  # the public check's verdict is the push's own
     return git(checkout, "rev-parse", "HEAD")
 
 
