@@ -57,9 +57,9 @@ pass it; they refuse:
     the work pull request it links, [Landing on main](../../docs/settings.md#landing-on-main)), and
     `work_tickets.py suite` in budget.
   - On a pull request it also runs `pr_issues.py`, the work model's rule that the description
-    names an open work issue ([Integration branch](../../src/skills/work-model/references/delivery.md#integration-branch)).
+    names an open work issue ([Integration branch](../work/delivery/01-integration-branch.md)).
   - On a pull request it also runs the action `release-kind` (`pr_issues.py --release-kind`), the
     work model's rule that the description states its release kind
-    ([Release kind](../../src/skills/work-model/references/delivery.md#release-kind)).
+    ([Release kind](../work/delivery/02-release-kind.md)).
 - A `--range` on a shallow clone that reaches beyond the fetched history is refused with exit code
   2, naming `git fetch --unshallow`, so a gate never passes over commits it cannot see.

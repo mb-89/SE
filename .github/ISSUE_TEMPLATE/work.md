@@ -69,7 +69,7 @@ None
 
 <!-- Numbered, in the order to do them, each one checkable statement of one sentence
      (templates/requirement.md); commits follow the
-     [worker's procedure](../../agents/worker.md#procedure). Keep a package worker-sized:
+     [worker's procedure](../../guidance/work/worker/02-procedure.md). Keep a package worker-sized:
      one reviewable change, roughly one to five requirements. Split larger work
      (e.g. a scheduler with several commands) into separate issues linked by "Blocked by",
      each owning its part of shared files. Capabilities to remove must be named explicitly with
@@ -91,7 +91,7 @@ None
 ## Acceptance
 
 <!-- Checkable items with the evidence expected (test name, command, measurement). How tests are
-     written and how fast the suite must be are the work model's [test rules](../../skills/work-model/SKILL.md#tests);
+     written and how fast the suite must be are the work model's [test rules](../../guidance/work/05-tests.md);
      point there, never restate them. An item that
      measures something that exists already (the project's own content, a figure, a count) is
      checked against that content and the pinned versions before it is written, so it can be

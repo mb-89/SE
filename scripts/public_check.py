@@ -170,7 +170,7 @@ GENERIC_PATTERNS = load_public_terms()
 
 
 TRACKER_RULE = (
-    "rule: commit messages carry no tracker numbers, src/skills/work-model/SKILL.md"
+    "rule: commit messages carry no tracker numbers, guidance/rules/pub/pub-004.md"
 )
 TRACKER_REFERENCE = re.compile(
     # obs#627, owner/repo#5: a repository name of two characters or more, so not C#5 or F#6

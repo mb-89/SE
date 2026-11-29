@@ -1,0 +1,83 @@
+---
+name: integrator-procedure-2
+description: 'integrator: Procedure.'
+---
+
+6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
+   retained worktree explicitly.
+
+   Follow the work model's
+   [immediate cleanup rule](../sessions/02-visible-sessions.md), including archiving
+   the accepted worker's session right after the landing and removing its local and remote branch
+   ([Done work leaves nothing behind](../04-rules-for-all-roles.md#done-work-leaves-nothing-behind)).
+
+   Where the host refuses deleting an already automatically deleted head branch, read back its
+   absence rather than retry; the `branch-cleanup` workflow deletes it when its pull request closes.
+7. **Start what is unblocked**, after each landing, before the next delivered pull request.
+
+   A landing in the cloud starts nothing on its own: `integrate`'s close-out claims no issue
+   there and prints `Started: none here; start what is unblocked with the host's session tool`,
+   as a claim in the cloud starts no worker session. You start each worker yourself, as below.
+
+   Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
+   `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
+   part a running worker touches) gets a fresh worktree from the newest
+   integration branch (`work_tickets.py start`, see
+   [Worktrees](../worktrees/01-worktrees.md)).
+
+   An issue on the part of a running worker is not started: `start` names the running issue, and
+   you send the new issue to that worker as a message
+   ([Session messages](../sessions/01-session-messages.md)), or start it
+   with `--separate "<reason>"` where it stands alone
+   ([Issues](../02-issues.md), "Same part, one issue").
+
+   `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
+   into your report to SE, and release none
+   ([docs/settings.md "Workers"](../../../docs/settings.md#workers)).
+
+   Start no more workers than the worker limit leaves room for
+   ([docs/settings.md "Workers"](../../../docs/settings.md#workers)): `capacity`, or in the cloud without gh the
+   queue's plan. The rest wait, and the next landing starts them as a worker finishes.
+
+   Start none while more delivered pull requests wait than `[workers] queue_limit`, default 10
+   ([docs/settings.md "Workers"](../../../docs/settings.md#workers)): `queue` prints the count
+   against the limit, and `start` and `claim` refuse beyond it. Land first; the startable wait.
+
+   Then write what you did into the issue you landed, as one comment: each issue you started with
+   its worker session, or `Started: none startable`.
+
+   A landing that frees work so starts it at once; the dispatcher
+   ([docs/fleet.md "Dispatcher"](../../../docs/fleet.md#dispatcher)) only restarts a fleet where no integrator
+   runs.
+
+   It also gets a worker session whose `workspace` is that worktree folder, only within
+   capacity. Its `effort` is your own or lower, never higher
+   ([effort ceiling](../sessions/02-visible-sessions.md)).
+
+   You start it yourself, so it is your child, titled
+   `work_tickets.py session-title worker <project> <branch> --number <issue>` (the `title=` of `start`'s
+   `Launch worker:` line) and tagged `SE`, no other tag
+   ([Visible sessions](../sessions/02-visible-sessions.md)).
+
+   Its prompt is the template `templates/worker-prompt.md` filled, `place` `worktree` and
+   `checkout` the worktree's path, as `work_tickets.py message write worker-prompt --fields-json
+   '<fields>'` prints it; it refuses a prompt without its repository or its integrator session,
+   naming the field. Without `gh`, `place` is `branch` and `checkout` the branch, as
+   [Without gh](../without-gh/01-without-gh.md) says.
+
+   Where you start the worker with `create_session` rather than `start` (the cloud flow), claim
+   the issue first with `work_tickets.py claim <issue>`
+   ([the claim](../worktrees/01-worktrees.md)); where it refuses, start nothing for
+   that issue.
+
+   Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim, its
+   branch, as its own, creates or reuses the worktree on the claimed branch (in a cloud session
+   none: the worker's container has its own) and changes the labels. The worker's session starts
+   on the branch the claim pushed.
+
+   Remove `in-progress` when you close the issue, as the work model's
+   [scheduling](../scheduling/02-freshness-dependencies-and-scheduling.md) says.
+
+   Do not judge a worker by its session status right after starting it: a new session reads as
+   idle or "review ready" before its first turn. A worker counts as stuck only when its events
+   show it waiting on a prompt; then delete it and start it again in its worktree.

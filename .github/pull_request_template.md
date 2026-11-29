@@ -9,7 +9,7 @@
      complete and have "None" under Not delivered. -->
 **Tested against `<integration branch>`:** `<commit>` <!-- the integration-branch commit merged last before the pull request -->
 **Branch tip:** `<tip>` <!-- the branch commit this report describes; field-report --check --worktree <worktree> fills it from the branch -->
-**Release kind:** <kind> — <reason> <!-- patch, minor or major and a one-line reason: what changed decides it, as the [work model's Release kind](../skills/work-model/references/delivery.md#release-kind) says, never the branch name; field-report --draft only proposes one -->
+**Release kind:** <kind> — <reason> <!-- patch, minor or major and a one-line reason: what changed decides it, as the [work model's Release kind](../guidance/work/delivery/02-release-kind.md) says, never the branch name; field-report --draft only proposes one -->
 <!-- A branch that changes the se binary (components/, its require kern among them) adds the line "**Component kinds:** se patch" here, one kind per component, and leaves the version in its release.toml alone: the landing assigns it (docs/settings.md "Component versions"). -->
 **Re-integration kind:** patch <!-- what a later integration of this branch releases once its first merge is on the integration branch: patch, minor or major -->
 
@@ -19,7 +19,7 @@
 
 ## Delivered
 
-<!-- Follow the [worker evidence rule](../agents/worker.md#procedure).
+<!-- Follow the [worker evidence rule](../guidance/work/worker/02-procedure.md).
      Add one row per work-issue requirement and acceptance item; numbered items under "Changes
      after filing" are requirements, by their number, as are those under "Routing". Evidence
      the host cannot carry is replaced by the command that reproduces it: where images cannot
@@ -39,13 +39,13 @@ requirements they share, and why (one function changed together, or a test-only 
 
 ## Removed behaviour, deleted or weakened tests, and authored prose
 
-<!-- Follow the [capability-preservation rule](../skills/work-model/SKILL.md#rules-for-all-roles).
+<!-- Follow the [capability-preservation rule](../guidance/work/04-rules-for-all-roles.md).
      Each removed or renamed public item and each newly required field gets its own line
      "**Breaking:** <item>", which makes the Release kind major (minor below 1.0.0)
-     ([work model](../skills/work-model/references/delivery.md#release-kind)). "None" otherwise.
+     ([work model](../guidance/work/delivery/02-release-kind.md)). "None" otherwise.
      Name each deleted or renamed test; a folder moved with its tests to another repository is one
      line "Moved: <folder> to <repository> at <commit>" (with "as <path>" below its root there),
-     checked at that commit ([work model](../skills/work-model/SKILL.md#tests)). -->
+     checked at that commit ([work model](../guidance/work/05-tests.md)). -->
 
 ## Review responses
 
@@ -72,7 +72,7 @@ requirements they share, and why (one function changed together, or a test-only 
 <!-- One block per ticket, ready for SE to file as a work issue there:
      ### <repo>: <title> / Goal / Requirements / Acceptance. Generic findings from an
      application become framework tickets and must not name the application. See the
-     [work model](../skills/work-model/SKILL.md#roles-and-flow) for the entry granularity and
+     [work model](../guidance/work/01-roles-and-flow.md) for the entry granularity and
      source-file requirement. "None" otherwise. -->
 
 ## Retro

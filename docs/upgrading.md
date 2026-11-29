@@ -120,7 +120,7 @@ ignored without a word, so the checks catch them.
 
 - **Change:** `deck.py build` refuses a decision note (a note with a `pugh` fence) unless it has
   `## Current situation`, `## The problem` and `## What others do`, in that order, before the
-  fence ([decision skill](../src/skills/decision/SKILL.md)).
+  fence ([decision skill](../guidance/decision/00-decision.md)).
 - **Steps:** in each decision note, add `## What others do` between `## The problem` and the
   fence: at least two outside tools or conventions, each with what it does and an example.
 - **Check:** this prints nothing:
@@ -387,7 +387,7 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** CI's release-kind gate refuses a pull request into the integration branch whose
   description states no release kind: a field report's `**Release kind:** <kind> — <reason>`, or a
-  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
+  line `Release-kind: <patch|minor|major>` ([Release kind](../guidance/work/delivery/02-release-kind.md)).
   - The owner's housekeeping pull request is not exempt.
   - SE ships the gate as the action `release-kind`, which every project holds:
     `se_workflows.py check` fails while a project holding SE's copies lacks it.

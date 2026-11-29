@@ -2,10 +2,14 @@
 
 # Rules
 
-The 100 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 161 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
+| `catch-up` | Catch up on a repository and drive it to a finished, committed state as SE. Use when: catching up, resuming after a break or handover, "where are we", "what is still open", "continue the work", "finish this", "get it to a finished state". Reads handover, git, issue and session history, turns every worktree-able package into a work issue with an independent worker session, files work for other repositories as issues there, presents user decisions and escalations with the decision skill, applies answers, has a dedicated integrator merge delivered pull requests (each carrying its field report), rebuild and release, and updates the handover. |
+| `catch-up-hard-rules` | catch-up: Hard rules. |
+| `catch-up-procedure` | catch-up: Procedure. |
+| `copilot-host-procedure-under-copilot` | copilot: Host procedure under Copilot. |
 | `dec-001` | Class or case: Where a case is one instance of a general mechanism, decide the mechanism and let the case be its example. |
 | `dec-002` | Is the problem real: A decision names what shows its problem exists (a failure, a measurement or the person's words) and what at least two outside tools, products or conventions do about the same problem. |
 | `dec-003` | Keep what we have: Where something exists, keeping it is an option, and the datum every option is marked against is what exists today, never an option not yet built; only where nothing exists is it the strongest rival. |
@@ -18,6 +22,19 @@ The 100 rules in force, one per guidance note: each rule of the rule book (guida
 | `dec-010` | A success criterion: Every option says what marks it successful once it is done. |
 | `dec-011` | Persons decide, agents execute: Anything controversial goes to a person, and everything else flows without one. |
 | `dec-012` | Only SE asks the person: Every question and approval for the person goes through SE or SE's retro agent, and no other role's procedure has a step that needs the person in its session. |
+| `decision` | How every decision is made, the agent's own and those it brings to the person: one Obsidian Markdown note per decision that says how others solve its problem, a Pugh matrix in obs's `pugh` fence with the nine-item checklist, asked about the general mechanism rather than the single instance; its output is the answered artifact. Load it whenever you decide something that is not mechanical, or present a decision, an escalation or an open point to the person. |
+| `decision-ask-only-real-choices` | decision: Ask only real choices. |
+| `decision-bringing-decisions-to-the-person` | decision: Bringing decisions to the person. |
+| `decision-diagrams` | decision: Diagrams. |
+| `decision-one-level-up` | decision: One level up. |
+| `decision-tasks-for-the-person` | decision: Tasks for the person. |
+| `decision-the-checklist` | decision: The checklist. |
+| `decision-the-decision-note` | decision: The decision note. |
+| `decision-the-record` | decision: The record. |
+| `decision-your-own-decisions` | decision: Your own decisions. |
+| `delivery-integration-branch` | delivery: Integration branch. |
+| `delivery-release-kind` | delivery: Release kind. |
+| `delivery-suite-at-a-moved-pin` | delivery: Suite at a moved pin. |
 | `des-001` | Locality: One change happens in one place, and the system picks it up everywhere by registration, never by hand-kept lists. |
 | `des-002` | Modularity: Behaviour lives in modules with a small contract, so a change to one module needs only that module and its contract. |
 | `des-003` | Thin adapters: The logic lives in one place, and each host adapter is thin and generated from it. |
@@ -57,9 +74,19 @@ The 100 rules in force, one per guidance note: each rule of the rule book (guida
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |
+| `integrator-escalate-and-improve` | integrator: Escalate and improve. |
+| `integrator-procedure` | integrator: Procedure. |
+| `integrator-procedure-2` | integrator: Procedure. |
+| `integrator-release` | integrator: Release. |
+| `other-repositories-more-than-one-remote` | other-repositories: More than one remote. |
+| `other-repositories-neutral-by-construction` | other-repositories: Neutral by construction. |
+| `other-repositories-neutral-workflows` | other-repositories: Neutral workflows. |
+| `other-repositories-outside-issues` | other-repositories: Outside issues. |
 | `p-go-001` | The rule of five: A surface a person sees (the root, `spec/` and `src/`) holds at most five visible files and five visible folders. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
+| `provides-adapter-sync-contract` | provides: Adapter sync contract. |
+| `provides-what-the-project-provides` | provides: What the project provides. |
 | `pub-001` | Publishable at any time: Nothing in a public repository identifies an employer, a work project, a person, a machine, an account or an internal host. |
 | `pub-002` | A generic commit identity: Every commit carries the machine's `public_identity`, else the project's `identity` (`mb <mb>` for se), and never a real e-mail address. |
 | `pub-003` | No attribution trailers: Commit messages carry no `Co-Authored-By:` or `Claude-Session:` line and no e-mail address, whatever a host's attribution reminder says. |
@@ -71,6 +98,9 @@ The 100 rules in force, one per guidance note: each rule of the rule book (guida
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
 | `python-script-shape` | The one shape of a Python script or module in a repository: scaffolded from its code template, run through uv, with full help and logging from the shared script library, se_script. Read it before you write, scaffold or reshape a Python script. |
 | `readme-is-one-page` | A README is one A4 page: the one command that installs the software and runs its showcase first, then the documentation link, the pitch in five sentences and links. Read it before you write or change a README. |
+| `researcher-procedure` | researcher: Procedure. |
+| `retro-procedure` | retro: Procedure. |
+| `reviewer-procedure` | reviewer: Procedure. |
 | `rule-ids` | How a rule of SE is written: its id, its section and its fields, and the old principle numbers. Read it before you add, change or retire a rule. |
 | `rules-dec` | The section dec of SE's rules: decisions. Each of its rules is a note beside this one. |
 | `rules-des` | The section des of SE's rules: software design. Each of its rules is a note beside this one. |
@@ -80,13 +110,21 @@ The 100 rules in force, one per guidance note: each rule of the rule book (guida
 | `rules-pub` | The section pub of SE's rules: publishing and security. Each of its rules is a note beside this one. |
 | `rules-tst` | The section tst of SE's rules: testing and quality. Each of its rules is a note beside this one. |
 | `rules-wrk` | The section wrk of SE's rules: work and fleet. Each of its rules is a note beside this one. |
+| `scheduling-freshness-dependencies-and-scheduling` | scheduling: Freshness, dependencies and scheduling. |
+| `scheduling-pause` | scheduling: Pause. |
 | `se-agent-guide` | SE's own repository at a glance: publishable, one owner per fact, no backwards compatibility, scripts ad hoc and components long-term. Read it before any change to SE. |
 | `se-agents-and-skills` | How SE's agents, skills and guidance notes are written once and built for both hosts. Read it before you change an agent, a skill or a guidance note of SE. |
 | `se-neutral-home` | No tracked file of SE names where SE lives; how SE derives its own location. Read it before you write a host, an owner or a repository into SE. |
+| `se-outside-issues` | se: Outside issues. |
+| `se-pause` | se: Pause. |
 | `se-public-check-lists` | The public check's lists of terms, its false positives, its hooks and the history rewrite. Read it before you add a term, an allow entry or a hook to SE's public check. |
 | `se-public-safety` | The check that keeps SE publishable: its commit gates, the project identity and CI's gate. Read it before you commit, push or change the public check. |
 | `se-repository-hygiene` | What SE's repository hygiene and its dangling-reference check refuse, and the one command that writes the fixes. Read it before you add a file, a script or a link to SE. |
 | `se-tests` | SE's test suites, when each runs, and the rules its tests keep: no processes, no mutated checkout, file order, kern, the test environment. Read it before you test a change to SE. |
+| `se-tools` | se: Tools. |
+| `se-tools-2` | se: Tools. |
+| `sessions-session-messages` | sessions: Session messages. |
+| `sessions-visible-sessions` | sessions: Visible sessions. |
 | `test-paths-on-windows` | How a new test builds and compares paths so the Windows leg of CI passes. Load it before writing a test that builds a path. |
 | `tests-spawn-no-processes` | Tests start no processes: code under test runs in-process, each door is real in one contract test only. Load it before writing or changing a test. |
 | `tst-001` | Fakes that behave: Each door has a fake held to one contract suite that runs against both the fake and the real thing, every other test uses the fake, and the real thing is called only in that suite and once for each affected command at delivery. |
@@ -95,6 +133,29 @@ The 100 rules in force, one per guidance note: each rule of the rule book (guida
 | `tst-004` | Every mechanical rule is a check: A rule that can be checked mechanically is a check in the suite, and nothing reaches the integration branch past a failing one. |
 | `tst-005` | Counts are queries: A count that is not fixed by its nature, such as how many checks, rules or commands there are, is read from its source wherever a test or a check needs it, never written down as a number. |
 | `tst-006` | A suite never mutates its checkout: A suite run leaves the checkout it tests as it found it: nothing it writes, its setup's included, goes into version control or a check, except the record of the last suite run. |
+| `without-gh-land` | without-gh: Without gh, Land. |
+| `without-gh-without-gh` | without-gh: Without gh. |
+| `without-gh-without-gh-2` | without-gh: Without gh. |
+| `work-commands-and-shell` | The work model: Commands and shell. |
+| `work-copilot` | The work model's Host procedure under Copilot: How each step runs under Copilot. |
+| `work-delivery` | The work model's delivery: Where delivered work lands: the integration branch, its one acceptance, the release kind and the suite at a moved pin. |
+| `work-escalation-ladder` | The work model: Escalation ladder. |
+| `work-issues` | The work model: Issues. |
+| `work-model` | The shared rules of how we work, for every role (SE, worker, integrator): one work issue in, a pull request out whose description is the field report; the box; escalation; freshness, dependencies and scheduling; worktrees; local tickets and notes; what a project provides. Load it whenever you act as SE, worker or integrator, write or read work or retro issues or field reports, or use <se>/scripts/work_tickets.py. |
+| `work-other-repositories` | The work model's other repositories: Work for other repositories, and how SE stays neutral to where it lives. |
+| `work-provides` | The work model's what the project provides: What a project gives the work model: its commands, identity, checks and mirrors, and the adapter sync contract. |
+| `work-roles-and-flow` | The work model: Roles and flow. |
+| `work-rules-for-all-roles` | The work model: Rules for all roles. |
+| `work-scheduling` | The work model's scheduling: When work is paused, and how freshness and dependencies order it. |
+| `work-sessions` | The work model's sessions: How sessions message each other, and how every session is named, tagged and found. |
+| `work-tests` | The work model: Tests. |
+| `work-without-gh` | The work model's without gh: How each step runs where the host offers no `gh`. |
+| `work-worktrees` | The work model's worktrees and tickets: Where a package is worked and how its local tickets and notes are kept. |
+| `worker-environment` | worker: Environment. |
+| `worker-procedure` | worker: Procedure. |
+| `worker-procedure-2` | worker: Procedure. |
+| `worktrees-local-tickets-and-notes` | worktrees: Local tickets and notes. |
+| `worktrees-worktrees` | worktrees: Worktrees. |
 | `wrk-001` | GitHub is the only shared state: What a later session needs lives on GitHub, never only in a session or on a machine. |
 | `wrk-002` | One work system: Work is a GitHub issue and an issue is always work, while reports, questions and findings travel in their own outputs. |
 | `wrk-003` | Every session starts at the newest integration branch: Both the code being worked on and the se that runs the session start at the newest integration branch, or at the pin the project sets. |

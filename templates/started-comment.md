@@ -1,7 +1,7 @@
 ---
 # The comment that claims a work issue for its worker: `work_tickets.py claim` or `start` posts it
 # before any worktree or label, and the oldest one after the last `Claim undone:` answer holds the
-# claim (src/skills/work-model/references/worktrees.md "Worktrees"); fleet-check's lease counts from it. Its
+# claim (guidance/work/worktrees/01-worktrees.md "Worktrees"); fleet-check's lease counts from it. Its
 # schema is generated into scripts/interfaces/, which claim writes it through; the readers find it
 # by its prefix, `Started:`. scripts/templates.py's docstring owns this note's format.
 name: started-comment

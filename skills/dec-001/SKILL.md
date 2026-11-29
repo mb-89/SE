@@ -14,6 +14,6 @@ example.
 - **Without it:** the same kind of question comes back case by case, and the answers disagree.
 - **Prevents:** inconsistent answers to cases of one class; the same decision taken again and again.
 - **Implementations:**
-  - se: checklist item 1 and [One level up](../decision/SKILL.md#one-level-up) in the decision
+  - se: checklist item 1 and [One level up](../../guidance/decision/06-one-level-up.md) in the decision
     skill.
 - **Related:** dec-009

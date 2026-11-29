@@ -129,7 +129,7 @@ def suite_run(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, confte
         "from pathlib import Path\n"
         "def test_the_layout_has_the_change():\n"
         "    root = Path(__file__).resolve().parents[1]\n"
-        "    text = (root / 'skills' / 'work-model' / 'SKILL.md').read_text(encoding='utf-8')\n"
+        "    text = (root / 'skills' / 'update' / 'SKILL.md').read_text(encoding='utf-8')\n"
         "    assert 'unbuilt change' in text\n", encoding="utf-8", newline="\n")
     return pytester.runpytest_inprocess("-q", "-p", "no:cacheprovider", "tests/test_probe.py",
                                         plugins=[SuiteWiring(conftest)])
@@ -142,14 +142,14 @@ def test_the_suite_builds_an_unbuilt_source_change_before_its_tests(pytester, mo
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / "se.toml", checkout)
     assert se_plugin.main(["build", "--root", str(checkout)]) == 0
-    source = checkout / "src" / "skills" / "work-model" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     source.write_text(source.read_text(encoding="utf-8") + "\nAn unbuilt change.\n", encoding="utf-8", newline="\n")
     assert se_plugin.differences(checkout)
     conftest = pytestconfig.pluginmanager.get_plugin(str(ROOT / "tests" / "conftest.py"))
     assert conftest is not None, "tests/conftest.py is this run's conftest"
     result = suite_run(pytester, monkeypatch, conftest)
     assert result.ret == 0, result.stdout.str() + result.stderr.str()
-    assert "se_plugin.py build: wrote skills/work-model/SKILL.md" in result.stdout.str()
+    assert "se_plugin.py build: wrote skills/update/SKILL.md" in result.stdout.str()
     assert se_plugin.differences(checkout) == []
 
 
@@ -352,19 +352,19 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
 @pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_modules.py",
                                    "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh"))
 def test_a_source_naming_a_script_without_ses_root_is_refused(checkout, capsys, named):
-    source = checkout / "src" / "skills" / "decision" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     original = source.read_text(encoding="utf-8")
     source.write_text(original + f"\nRun {named}.\n", encoding="utf-8", newline="\n")
     try:
         assert se_plugin.main(["check", "--root", str(checkout)]) == 2
-        assert "src/skills/decision/SKILL.md:" in capsys.readouterr().err
+        assert "src/skills/update/SKILL.md:" in capsys.readouterr().err
         assert se_plugin.main(["build", "--root", str(checkout)]) == 2
     finally:
         source.write_text(original, encoding="utf-8", newline="\n")
 
 
 def test_a_script_under_ses_root_a_relative_link_and_another_folder_pass(checkout):
-    source = checkout / "src" / "skills" / "decision" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     original = source.read_text(encoding="utf-8")
     source.write_text(original + "\nRun `uv run python <se>/scripts/deck.py`, see "
                       "[it](../../../scripts/deck.py) and `src/scripts/`.\n", encoding="utf-8", newline="\n")

@@ -19,7 +19,7 @@ worker.
   - se: `integrate` takes the integration branch's side of a regenerated file and regenerates it,
     and merges component versions past their claims (`<se>/scripts/component_versions.py`);
     `deliver` merges the newest integration branch first, so the worker sees its conflicts before
-    it pushes ([Integration branch](../work-model/references/delivery.md#integration-branch)).
+    it pushes ([Integration branch](../../guidance/work/delivery/01-integration-branch.md)).
   - se: the integrator resolves any other small conflict by hand, by judgment
     ([the integrator's procedure](../../agents/integrator.md)).
 - **Related:** wrk-005, gen-002

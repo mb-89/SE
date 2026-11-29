@@ -9,7 +9,7 @@ version: 1.0.0
 kind: interface
 reader: fleet
 says: "A retro session's prompt, for a retro or an overhaul: its agent file, the run's issue, the repository, the main checkout, SE's session, and an optional scope."
-tags: ["prompt", "session", "retro", "project"]
+tags: ["prompt", "session", "retro", "project", "work"]
 message: "Act as the retro agent defined in {se}/agents/retro.md (read it first, plus the project's AGENTS.md).\nRun issue: {issue}\nRepository: {repository}\nMain checkout: {checkout}\nSE session: {report_to}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

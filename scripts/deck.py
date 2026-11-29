@@ -3,7 +3,7 @@
 """Bring decisions to the person as one standalone deck: build it with obs and read its answers.
 
 Reader: the agent that asks the person for decisions, and whoever changes this command. The decision
-skill (src/skills/decision/SKILL.md) says when to use it; this file owns what each subcommand does.
+skill (guidance/decision/) says when to use it; this file owns what each subcommand does.
 
   build FOLDER --destination HTML [--host HOST]   FOLDER holds the decision notes and their manifest (obs's
       `manifest.md`, or what the folder's cfg.json names). obs parses them, then builds them into one
@@ -256,7 +256,7 @@ def _matrices(nodes: list[dict]) -> list[dict]:
 
 def _warnings(chapters: list[dict]) -> list[str]:
     """Each option that names another (``_cross_names``), each option without ``success`` and each mark off the datum
-    without ``because``, what the decision skill asks of the fence (src/skills/decision/SKILL.md), as
+    without ``because``, what the decision skill asks of the fence (guidance/decision/), as
     ``<note>, option <letter>: <what is wrong>``."""
     warnings = []
     for chapter in chapters:
@@ -277,7 +277,7 @@ def _warnings(chapters: list[dict]) -> list[str]:
 def _cross_names(chapter: str, candidates: list[dict]) -> list[str]:
     """Each option whose text names another option by its key or short name, as ``<note>, option <letter>: it names
     option <letter> (`<name>`)``: deciding for one already decides against the rest, and only the matrix compares them
-    (src/skills/decision/SKILL.md). A text is the option's label, what, wins, losses, success and its marks' reasons; a
+    (guidance/decision/). A text is the option's label, what, wins, losses, success and its marks' reasons; a
     name is matched as a whole word in any case, and one of a single character, which reads as a word, is not."""
     def names(option: dict) -> list[str]:
         found = {}
@@ -419,7 +419,7 @@ def _refusal(chapters: list[dict], recorded: bool, asks: bool = True) -> str | N
     if prose:
         return (f"chapter(s) {', '.join(prose)} ask for a bless without a decision note; write each as one, "
                 f"{_named_sections()} and then its options as a `pugh` fence (the decision skill's note shape, "
-                "src/skills/decision/SKILL.md, and templates/decision.md), or drop its bless to make it a record")
+                "guidance/decision/, and templates/decision.md), or drop its bless to make it a record")
     decisions = [chapter for chapter in chapters if _holds_pugh(chapter["content"])]
     silent = [chapter["id"] for chapter in decisions if not recorded and "bless" not in chapter]
     if silent:
@@ -429,7 +429,7 @@ def _refusal(chapters: list[dict], recorded: bool, asks: bool = True) -> str | N
     if unexplained:
         return (f"decision(s) {', '.join(unexplained)} do not explain the problem before the options; write "
                 f"{_named_sections()} before the `pugh` fence, as the decision skill's note shape "
-                "(src/skills/decision/SKILL.md) and the decision template (templates/decision.md) say")
+                "(guidance/decision/) and the decision template (templates/decision.md) say")
     stock = [chapter["id"] for chapter in chapters if "bless" in chapter
              and _opening(chapter["content"]).casefold().startswith(STOCK_OPENINGS)]
     if stock:

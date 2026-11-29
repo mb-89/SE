@@ -13,6 +13,6 @@ Every option says what marks it successful once it is done.
 - **Prevents:** a decision whose outcome is never checked; an option chosen without knowing what it
   should achieve.
 - **Implementations:**
-  - se: each option's `success` field ([decision note](../decision/SKILL.md#the-decision-note)),
+  - se: each option's `success` field ([decision note](../../guidance/decision/02-the-decision-note.md)),
     which `deck.py build` warns of when missing.
 - **Related:** dec-007

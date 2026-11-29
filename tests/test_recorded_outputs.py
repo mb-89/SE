@@ -19,7 +19,7 @@ import se_doctor
 import test_se_doctor
 import timeline
 
-WORKED_EXAMPLE = r.ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
+WORKED_EXAMPLE = r.ROOT / "docs" / "decision-deck.md"
 TIMELINE_FIXTURE = r.ROOT / "tests" / "fixtures" / "timeline-planned.json"
 
 

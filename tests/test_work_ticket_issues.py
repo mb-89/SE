@@ -1359,12 +1359,10 @@ def test_missing_gh_names_the_command_the_tool_and_the_without_gh_section(worktr
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is not on PATH.")
     assert "setup command" in error
     section = error.rstrip().removesuffix(" says").rsplit(" ", 1)[-1]
-    path, anchor = section.split("#")
-    assert anchor == "without-gh"
-    assert path == "src/skills/work-model/references/without-gh.md"  # relative: no user profile path in logs
-    assert "the se checkout's src/" in error
+    assert section == "guidance/work/without-gh/01-without-gh.md"  # relative: no user profile path in logs
+    assert "the se checkout's guidance/" in error
     se_root = Path(work_tickets.__file__).resolve().parents[1]
-    assert "## Without gh" in (se_root / path).read_text(encoding="utf-8")
+    assert "## Without gh" in (se_root / section).read_text(encoding="utf-8")
 
 
 def test_field_report_check_refuses_comments_after_intake_until_they_are_recorded_as_read(
@@ -1529,7 +1527,7 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
     assert announced == checks  # each check is announced first
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is "
                             "installed but neither signed in")
-    assert "counts as no gh" in error and "references/without-gh.md#without-gh" in error
+    assert "counts as no gh" in error and "guidance/work/without-gh/01-without-gh.md" in error
     assert all(call[1:] in (["auth", "status"], ["api", "rate_limit"]) for call in calls)
 
 
@@ -1973,7 +1971,7 @@ def test_tracker_from_local_config_overrides_origin(worktree, gh, local_config):
 
 def test_repo_help_matches_the_work_model_resolution_order():
     documentation = (
-        PROJECT / "skills" / "work-model" / "references" / "project.md"
+        PROJECT / "guidance" / "work" / "provides" / "01-what-the-project-provides.md"
     ).read_text(encoding="utf-8")
     documented_order = next(
         line for line in documentation.splitlines() if "`--repo` resolution order" in line
@@ -7064,7 +7062,7 @@ def test_intake_outside_refuses_without_cut_offs_or_with_issues_beyond_one_page(
         worktree, gh, monkeypatch, capsys):
     assert run(worktree, "intake", "--outside") == 1
     error = capsys.readouterr().err
-    assert "[outside]" in error and "se.toml" in error and "work-model" in error
+    assert "[outside]" in error and "se.toml" in error and "other-repositories" in error
 
     (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, arguments: outside_answer(

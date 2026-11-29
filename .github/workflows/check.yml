@@ -80,7 +80,7 @@ jobs:
           elif ! python3 scripts/public_check.py --rev "$AFTER" --push "$BEFORE" --branch "$BRANCH" --default-branch "$DEFAULT"; then
             echo "$refused"; exit 1
           fi
-      # The work model's issue rule (src/skills/work-model/references/delivery.md "Integration branch"): the
+      # The work model's issue rule (guidance/work/delivery/01-integration-branch.md "Integration branch"): the
       # description names an open work issue, a landing's through the work pull request it lands.
       - name: The pull request names an open work issue
         if: github.event_name == 'pull_request'

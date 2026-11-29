@@ -12,7 +12,7 @@
 // obs-html's answers sink `obsHtml.answers` when the bundle first runs and looks for the Claude app's
 // runtime only at Send, so a runtime that appears after the bundle's first run still takes the answers.
 // scripts/deck.py's docstring owns the capabilities a deck is published with, the decision skill
-// (src/skills/decision/SKILL.md) how the session reads what arrives.
+// (guidance/decision/) how the session reads what arrives.
 //
 // Through the Claude app's runtime the answers leave two ways, one after the other:
 //   (b) first, a comment to Claude through the `comments` capability's `sendToClaude`, anchored to the page:

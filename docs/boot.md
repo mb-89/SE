@@ -102,7 +102,7 @@ self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` a
   or overhaul due and the fleet's findings.
 - **The handover**, where the project's checkout holds `.se/handover.md`, is one line of it: the
   previous SE session on this machine wrote it
-  ([catch-up's Close](../src/skills/catch-up/SKILL.md#procedure)).
+  ([catch-up's Close](../guidance/se/catch-up/02-procedure.md)).
 - **The person sees the report alone**, a stop of the start (`SE cannot start`) above it.
 - **SE's first message shows it, live, after every start**: a host may show the person no hook
   output (a Claude Code cloud session does not), so the hand-over never says the report was shown

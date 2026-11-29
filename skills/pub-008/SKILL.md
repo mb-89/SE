@@ -15,7 +15,7 @@ VCS content.
 - **Without it:** a decision, report or privacy list identifies the person it should protect.
 - **Prevents:** personal names in public output, including examples and the lists that check it.
 - **Implementations:**
-  - se: the decision skill's [note shape](../decision/SKILL.md#the-decision-note) uses roles;
+  - se: the decision skill's [note shape](../../guidance/decision/02-the-decision-note.md) uses roles;
     the public check applies private scan terms from the local list and names only locations
     and labels in refusals ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** pub-001, pub-005

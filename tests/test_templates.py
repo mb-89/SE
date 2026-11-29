@@ -385,7 +385,7 @@ def test_every_template_is_a_note_whose_front_matter_any_yaml_reader_reads_alike
 
 def test_a_note_s_skeleton_gives_each_field_its_heading_and_its_instruction(catalog):
     work = catalog["work"]
-    assert (work.version, work.kind, work.tags) == ("1.3.0", "document", ("issue", "work"))
+    assert (work.version, work.kind, work.tags) == ("1.3.0", "document", ("issue", "work", "se"))
     assert catalog["routed"].kind == "block" and catalog["merge-message"].kind == "interface"
     goal = work.field("goal")
     assert goal.heading == "Goal" and goal.says.startswith("What is true once this is done")

@@ -9,7 +9,7 @@ description: 'No tracked file of SE names where SE lives; how SE derives its own
 - No tracked file names where SE lives: no host, owner or repository of SE. The same tree may live
   on more than one Git host, and only a machine that holds both remotes knows that; how changes
   move between them is the work model's
-  [More than one remote](../../src/skills/work-model/references/other-repositories.md#more-than-one-remote).
+  [More than one remote](../work/other-repositories/03-more-than-one-remote.md).
 - Where SE needs its own location, it derives it from the checkout's origin through
   `<se>/scripts/se_home.py`, one helper for every Python reader: the home, the tracker, the docs URL and
   module URLs relative to origin (`../obs.git`). Docs write `<owner>/<repository>`, explained once.

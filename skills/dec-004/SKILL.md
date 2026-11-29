@@ -12,5 +12,5 @@ Each losing option names the reason it lost.
 - **Without it:** rejected options come back, and nobody remembers why they were dropped.
 - **Prevents:** a rejected option proposed again without new facts.
 - **Implementations:**
-  - se: checklist item 4 of the [decision skill](../decision/SKILL.md#the-checklist).
+  - se: checklist item 4 of the [decision skill](../../guidance/decision/04-the-checklist.md).
 - **Related:** dec-003

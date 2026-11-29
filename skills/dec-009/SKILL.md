@@ -12,6 +12,6 @@ A decision names the rule or earlier decision it contradicts and the one it repl
 - **Without it:** rules and decisions contradict each other, and each reader picks one.
 - **Prevents:** a decision that contradicts a rule unnoticed; two live answers to one question.
 - **Implementations:**
-  - se: checklist item 9 of the [decision skill](../decision/SKILL.md#the-checklist); SE checks
-    every outside issue against this book ([SE](../../agents/se.md#outside-issues)).
+  - se: checklist item 9 of the [decision skill](../../guidance/decision/04-the-checklist.md); SE checks
+    every outside issue against this book ([SE](../../guidance/se/04-outside-issues.md)).
 - **Related:** gen-005, dec-001

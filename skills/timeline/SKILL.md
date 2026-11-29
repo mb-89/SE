@@ -41,4 +41,4 @@ One table of the repositories in SE's `se.toml` `[timeline]`, newest first in ea
   from GitHub, no table, artifact or page put together from issues to stand in for it.
 - A page that shows something wrong or misses something is a work issue for
   `<se>/scripts/timeline.py`, filed as the work model's issues are
-  ([work-model](../work-model/SKILL.md)), never a page made by hand.
+  ([work-model](../../guidance/work/00-work-model.md)), never a page made by hand.

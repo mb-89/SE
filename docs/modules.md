@@ -102,7 +102,7 @@ public surface; `scripts/api_surface.py` owns how it is read and checked.
 - Deprecate before removing: CI's field-report step diffs it against the pull request's base and
   refuses a removed entry the base did not mark deprecated.
 - An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
-  which makes the release major ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
+  which makes the release major ([Release kind](../guidance/work/delivery/02-release-kind.md)).
 
 #### The tree
 

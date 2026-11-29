@@ -207,7 +207,7 @@ class QueueError(Exception):
 
 
 # Relative to se's checkout: an absolute path would carry a user profile path into logs.
-WITHOUT_GH = "src/skills/work-model/references/without-gh.md#without-gh"
+WITHOUT_GH = "guidance/work/without-gh/01-without-gh.md"
 
 
 class MissingGhError(QueueError):
@@ -2065,7 +2065,7 @@ def outside_cutoffs(root: Path) -> dict[str, int]:
         f'name each repository and its cut-off in {root / "se.toml"}, as '
         '[outside] "<repo>" (beside the checkout\'s origin) or "<host>/<owner>/<repo>" = <last issue '
         'number before the fleet marker> '
-        '(the se checkout\'s src/skills/work-model/references/other-repositories.md#outside-issues)'
+        '(the se checkout\'s guidance/work/other-repositories/01-outside-issues.md)'
     )
     if not table:
         raise QueueError(f"intake --outside: no [outside] table; {remedy}")
@@ -14305,7 +14305,7 @@ def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str
 def turn_start_lines(parts: dict[str, object], repo: str, timeout: timedelta,
                      now: datetime) -> list[str]:
     """The turn start's report: one heading line per part with its count or answer, each item
-    indented below it, in the order SE acts on them (src/agents/se.md "Turn-start check")."""
+    indented below it, in the order SE acts on them (guidance/se/01-tools.md "Turn-start check")."""
     lines: list[str] = []
 
     def section(title: str, value: object, items: Callable[[object], list[str]]) -> None:

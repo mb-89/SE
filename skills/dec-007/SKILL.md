@@ -15,6 +15,6 @@ tripwire and a fallback.
   wrong.
 - **Prevents:** a decision kept after its conditions changed; no fallback when a risk comes true.
 - **Implementations:**
-  - se: checklist item 7 and [Your own decisions](../decision/SKILL.md#your-own-decisions) in
+  - se: checklist item 7 and [Your own decisions](../../guidance/decision/05-your-own-decisions.md) in
     the decision skill.
 - **Related:** dec-005

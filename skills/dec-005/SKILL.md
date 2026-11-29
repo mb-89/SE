@@ -15,5 +15,5 @@ is counted twice.
 - **Prevents:** a matrix fitted to its answer; one benefit, usually effort, counted under several
   names.
 - **Implementations:**
-  - se: checklist item 5 of the [decision skill](../decision/SKILL.md#the-checklist).
+  - se: checklist item 5 of the [decision skill](../../guidance/decision/04-the-checklist.md).
 - **Related:** dec-006

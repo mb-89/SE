@@ -15,7 +15,7 @@ The logic lives in one place, and each host adapter is thin and generated from i
 - **Implementations:**
   - se: one source in `src/`, generated into Claude Code's and Copilot's agents and their shared skills by
     [`<se>/scripts/se_plugin.py`](../../scripts/se_plugin.py); the
-    [adapter sync contract](../work-model/references/project.md#adapter-sync-contract).
+    [adapter sync contract](../../guidance/work/provides/02-adapter-sync-contract.md).
   - Go line (frozen): the Go program owned the logic; the plugin, the CLI and the generated UI were
     thin.
 - **Related:** gen-002, des-002

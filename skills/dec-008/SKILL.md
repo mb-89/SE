@@ -13,6 +13,6 @@ A one-way decision goes to the person.
 - **Without it:** agents take irreversible decisions that only the person may take.
 - **Prevents:** an irreversible change made without the person.
 - **Implementations:**
-  - se: checklist item 8 of the [decision skill](../decision/SKILL.md#the-checklist); the
-    [escalation ladder](../work-model/SKILL.md#escalation-ladder).
+  - se: checklist item 8 of the [decision skill](../../guidance/decision/04-the-checklist.md); the
+    [escalation ladder](../../guidance/work/03-escalation-ladder.md).
 - **Related:** dec-011

@@ -19,7 +19,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_docs.py"
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
-WORKED_EXAMPLE = ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
+WORKED_EXAMPLE = ROOT / "docs" / "decision-deck.md"
 RULES = "guidance/rules/"
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_docs  # noqa: E402

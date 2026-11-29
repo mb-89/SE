@@ -10,7 +10,7 @@ version: 1.0.0
 kind: interface
 reader: fleet
 says: "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope."
-tags: ["prompt", "session", "worker", "project"]
+tags: ["prompt", "session", "worker", "project", "work", "delivery", "sessions", "scheduling", "worktrees", "other-repositories", "provides", "without-gh", "copilot"]
 message: "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

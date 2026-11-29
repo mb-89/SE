@@ -50,7 +50,7 @@ resume the session once the limit lifts and comment on its issue the line it quo
 
 ## Leftovers
 
-Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../src/skills/work-model/SKILL.md#done-work-leaves-nothing-behind)).
+Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../guidance/work/04-rules-for-all-roles.md#done-work-leaves-nothing-behind)).
 `work_tickets.py leftovers` lists what is still there a day after it last changed, by kind, each
 with its last commit and age; it only reads. The start report names them in one line, `Leftovers:`,
 with the command.
@@ -82,7 +82,7 @@ costs no model tokens. It reads from GitHub alone:
   whose issue or branch moved within the [fleet lease](#fleet-check).
 
 - Where startable work waits, no integrator runs, the [worker limit](settings.md#workers) leaves room and the
-  fleet is not [paused](../src/skills/work-model/references/scheduling.md#pause), `--fire`
+  fleet is not [paused](../guidance/work/scheduling/01-pause.md), `--fire`
   fires the scheduled task whose session is a fresh integrator, once, and names its session;
   `--dry-run` prints that fire and makes none. Anything else fires nothing and says why.
 - The workflow [.github/workflows/dispatch.yml](../.github/workflows/dispatch.yml) runs it every four
@@ -93,7 +93,7 @@ costs no model tokens. It reads from GitHub alone:
   shows it (an https URL ending in `/trig_<id>/fire`, which names the task's id), and
   `SE_DISPATCH_TOKEN`, that trigger's token. While either is unset, the workflow runs `--dry-run`.
 - Setting them, and creating the scheduled task, are steps only the person takes
-  ([Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)).
+  ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
 - Switch it off by disabling the workflow (the Actions tab, or `gh workflow disable dispatch.yml`)
   or by deleting either secret; an open `pause` issue holds it with the rest of the fleet.
 
@@ -110,7 +110,7 @@ on its own.
 ## Source parity
 
 The same tree may be held by more than one remote or checkout
-([More than one remote](../src/skills/work-model/references/other-repositories.md#more-than-one-remote)).
+([More than one remote](../guidance/work/other-repositories/03-more-than-one-remote.md)).
 `work_tickets.py parity` compares two commits' trees, such as `origin/main` and
 `mirror/main`, path by path, by mode and object id, and only reads (`git ls-tree`).
 

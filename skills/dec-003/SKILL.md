@@ -17,5 +17,5 @@ rival.
   measured from an unbuilt option favours whatever is closest to it.
 - **Prevents:** churn that replaces a working solution; a matrix rigged by its datum.
 - **Implementations:**
-  - se: checklist item 3 of the [decision skill](../decision/SKILL.md#the-checklist).
+  - se: checklist item 3 of the [decision skill](../../guidance/decision/04-the-checklist.md).
 - **Related:** dec-004

@@ -155,7 +155,7 @@ shorter failed run is never read; the run names the times it took the median of.
 
 The gate measures the suite's wall time and prints it with the last lines of the suite's own output
 and the ten slowest tests (`suite --slowest N` lists N). Failed tests exit with code 1. How tests are written is owned by the
-[work model](../src/skills/work-model/SKILL.md#tests).
+[work model](../guidance/work/05-tests.md).
 
 SE's own suite also guards each test against a hang (`tests/time_bound.py`, a bound far above any
 real test) and refuses its own process the network beyond this machine (`tests/network_guard.py`),

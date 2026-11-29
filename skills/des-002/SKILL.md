@@ -17,6 +17,6 @@ module and its contract.
 - **Implementations:**
   - se: projects use se and obs as pinned modules ([docs/modules.md "Modules"](../../docs/modules.md#modules));
     framework and application repositories are kept apart
-    ([Rules for all roles](../work-model/SKILL.md#rules-for-all-roles)).
+    ([Rules for all roles](../../guidance/work/04-rules-for-all-roles.md)).
   - Go line (frozen): v5's index and modules registering with a small core.
 - **Related:** des-001, des-003

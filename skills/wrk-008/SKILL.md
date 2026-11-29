@@ -14,8 +14,8 @@ written.
 - **Prevents:** a host, owner or repository path in a tracked file; a workflow call bound to one
   host's owner.
 - **Implementations:**
-  - se: the owner's rule as landed, [Neutral by construction](../work-model/references/other-repositories.md#neutral-by-construction),
-    its workflows, [Neutral workflows](../work-model/references/other-repositories.md#neutral-workflows), and a checkout with more
-    than one remote, [More than one remote](../work-model/references/other-repositories.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
+  - se: the owner's rule as landed, [Neutral by construction](../../guidance/work/other-repositories/02-neutral-by-construction.md),
+    its workflows, [Neutral workflows](../../guidance/work/other-repositories/04-neutral-workflows.md), and a checkout with more
+    than one remote, [More than one remote](../../guidance/work/other-repositories/03-more-than-one-remote.md); `<se>/scripts/hygiene.py`'s
     check `neutral-home` ([Neutral home](../../guidance/project/neutral-home.md)).
 - **Related:** pub-001, pub-005, gen-001

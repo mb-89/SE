@@ -3,7 +3,7 @@
 """CI's issue rule: a pull request into the integration branch names its open work issue, or
 explicitly declares an authorized fix without one.
 
-The rule is the work model's (src/skills/work-model/references/delivery.md "Integration branch"); this script
+The rule is the work model's (guidance/work/delivery/01-integration-branch.md "Integration branch"); this script
 enforces it in the job `check` of .github/workflows/check.yml. It reads the pull request from the
 Actions event (`GITHUB_EVENT_PATH`) and the issues it names through the REST API with the Actions
 token (`GITHUB_TOKEN`), so it needs no `gh` sign-in.

@@ -15,5 +15,5 @@ an issue or pull request URL).
 - **Implementations:**
   - se: the public check's commit gates ([Public safety](../../guidance/project/public-safety.md));
     `integrate` writes its merge messages without them
-    ([What the project provides](../work-model/references/project.md#what-the-project-provides)).
+    ([What the project provides](../../guidance/work/provides/01-what-the-project-provides.md)).
 - **Related:** pub-001

@@ -338,4 +338,4 @@ def test_turn_start_without_gh_prints_the_queue_s_and_the_fleet_check_s_plans(
     out = capsys.readouterr().out
     assert out.startswith(f"GitHub plan: queue of {REPO}\n1. list_issues ")
     assert "GitHub plan: fleet check\n" in out and out.rstrip().endswith(
-        "Outside issues: read by hand, as the se checkout's src/skills/work-model/references/without-gh.md#without-gh says")
+        "Outside issues: read by hand, as the se checkout's guidance/work/without-gh/01-without-gh.md says")

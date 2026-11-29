@@ -14,5 +14,5 @@ Wrong input is refused at the edge, with where it came from and the remedy.
   remedy.
 - **Implementations:**
   - se: every error message names its source and, where possible, the remedy
-    ([Rules for all roles](../work-model/SKILL.md#rules-for-all-roles)); otherwise by judgment.
+    ([Rules for all roles](../../guidance/work/04-rules-for-all-roles.md)); otherwise by judgment.
 - **Related:** gen-003

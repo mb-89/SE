@@ -13,7 +13,7 @@ Every push goes through a command that runs its gates, and a gate is never bypas
 - **Prevents:** a change that passes locally and fails in CI; a hook bypassed with `--no-verify`.
 - **Implementations:**
   - se: `work_tickets.py push` (never `git push` by hand) and `deliver`
-    ([worker procedure](../../agents/worker.md#procedure)); pre-push hooks and CI
+    ([worker procedure](../../guidance/work/worker/02-procedure.md)); pre-push hooks and CI
     ([Public safety](../../guidance/project/public-safety.md)); the PreToolUse hook refuses a
     hand-typed `git push`, `--no-verify` or raw GitHub write by the doors' block list
     ([templating.md "Templates"](../../docs/templating.md#templates)).

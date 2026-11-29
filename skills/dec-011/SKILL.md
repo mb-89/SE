@@ -14,11 +14,11 @@ Anything controversial goes to a person, and everything else flows without one.
 - **Prevents:** a one-way decision taken without the person; a person asked about what an agent
   could decide.
 - **Implementations:**
-  - se: the [escalation ladder](../work-model/SKILL.md#escalation-ladder); decisions reach the person as
-    decision notes in a deck ([decision skill](../decision/SKILL.md)), never as issues
+  - se: the [escalation ladder](../../guidance/work/03-escalation-ladder.md); decisions reach the person as
+    decision notes in a deck ([decision skill](../../guidance/decision/00-decision.md)), never as issues
     and never in a question dialog.
   - se: a release is no person's decision, the person's decision of 24 Nov 2026 that ended the
-    earlier rule of a yes per release. It [follows the work](../work-model/SKILL.md#roles-and-flow), SE's
+    earlier rule of a yes per release. It [follows the work](../../guidance/work/01-roles-and-flow.md), SE's
     call to the integrator.
     - The person: "If by working on them you release something, then you release it. I don't
       want the work stopped for something like this."

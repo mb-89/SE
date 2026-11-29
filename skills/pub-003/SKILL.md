@@ -17,5 +17,5 @@ a host's attribution reminder says.
 - **Implementations:**
   - se: the public check's commit gates ([Public safety](../../guidance/project/public-safety.md));
     `commit_trailer` is the one trailer a machine may set
-    ([What the project provides](../work-model/references/project.md#what-the-project-provides)).
+    ([What the project provides](../../guidance/work/provides/01-what-the-project-provides.md)).
 - **Related:** pub-002

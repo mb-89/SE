@@ -28,5 +28,5 @@ a report.
     ([Work commands](../../docs/work-commands.md#work-commands)).
   - se: SE, reading a report, bundles related findings into one work issue and sends rule or
     principle changes to the owner's decision list, never as separate issues
-    ([Issues](../work-model/SKILL.md#issues)).
+    ([Issues](../../guidance/work/02-issues.md)).
 - **Related:** wrk-002, dec-011

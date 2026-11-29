@@ -18,7 +18,7 @@ role's procedure has a step that needs the person in its session.
 - **Prevents:** a person asked outside SE's session; a one-way step stuck on an approval no one
   gives; a one-way step run on an approval given elsewhere.
 - **Implementations:**
-  - se: [Steps only the person approves](../work-model/SKILL.md#steps-only-the-person-approves) in the work
+  - se: [Steps only the person approves](../../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves) in the work
     model; `work_tickets.py refs request` and `refs apply`; `tests/test_agent_definitions.py`
     refuses an agent or skill file other than SE's and the retro agent's that has the person act
     outside SE's session.

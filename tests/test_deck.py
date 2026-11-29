@@ -103,7 +103,7 @@ PUGH = ("\n```pugh\ncriteria:\n  - {key: cost, label: Cost, weight: 1, better: h
         "  - {key: b, label: B, what: The other., marks: {cost: 0}, wins: Known., losses: Dear.}\n```\n")
 
 
-EXAMPLE = ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
+EXAMPLE = ROOT / "docs" / "decision-deck.md"
 SHORT = PUGH.replace("label: B,", "label: B, short: Short,")
 SCREENS = "- [[pick|Pick]]\n- [[done|Done]]\n"
 PROFILES = {

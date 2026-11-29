@@ -18,5 +18,5 @@ moment is a reference file one level below it, read when the role reaches that m
 - **Implementations:**
   - se: `hygiene.py`'s check `skill-lines` ([`<se>/scripts/hygiene.py`](../../scripts/hygiene.py)),
     with no baseline; the work model's core and its reference files
-    ([Work model](../work-model/SKILL.md#work-model)).
+    ([Work model](../../guidance/work/00-work-model.md#work-model)).
 - **Related:** doc-006, des-015

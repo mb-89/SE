@@ -34,7 +34,7 @@ with that identity explicitly, whatever the checkout's configuration or environm
 differs from it.
 
 `integration_branch` is owned by the
-[work model](../src/skills/work-model/references/delivery.md#integration-branch).
+[work model](../guidance/work/delivery/01-integration-branch.md).
 
 `public_check` makes `work_tickets.py integrate` run se's
 [public check](../guidance/project/public-safety.md) on the merged tree and every merged commit before it pushes
@@ -75,7 +75,7 @@ integration branch the one commit it lands as ([Landing on main](#landing-on-mai
 - on a re-integration (an integration `Integrate <branch>` of the same branch is already on the
   integration branch) the field report's "Re-integration kind", `patch` unless it says otherwise;
 - else the field report's "Release kind", which the
-  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns; a missing or unknown kind is
+  [work model](../guidance/work/delivery/02-release-kind.md) owns; a missing or unknown kind is
   refused before anything is merged.
   - `field-report --draft` only proposes it; the worker keeps or replaces it by what changed.
   - It proposes the kind a breaking change takes at the project's `version` where the work
@@ -83,7 +83,7 @@ integration branch the one commit it lands as ([Landing on main](#landing-on-mai
     `<type>/` prefix): `feature` (or `feat`) `minor`; `fix`, `perf`, `chore` or `docs` `patch`.
 
 `work_tickets.py release` is the release, which the integrator runs only when SE asks
-([integrator](../src/agents/integrator.md#release)). One release raises the version once, by the
+([integrator](../guidance/work/integrator/03-release.md)). One release raises the version once, by the
 highest kind recorded since the last release, whose commit the tag of the current version names:
 
 - On `land/release-v<new>` at origin's newest integration branch it rewrites only `version`, runs
@@ -317,7 +317,7 @@ earlier ones give (`<pull number from step 1>`). Both paths run that one plan:
   label.
 
 The same split holds for `refs request` and `refs apply` (the work model's
-[Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)):
+[Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)):
 without a signed-in `gh` each prints its comment, dispatch and run steps, and `--read-back` checks
 the refs through `git ls-remote` and prints the rest.
 
@@ -325,7 +325,7 @@ the refs through `git ls-remote` and prints the rest.
 
 Where `gh` reaches GitHub over REST (Claude Code's cloud: `gh api` answers though `gh auth
 status` fails), no command hands off and the relay is not used: each reads and writes GitHub itself
-in one call (the work model's [Without gh](../src/skills/work-model/references/without-gh.md#without-gh) owns the
+in one call (the work model's [Without gh](../guidance/work/without-gh/01-without-gh.md) owns the
 order of the paths). The relay is the path where REST does not answer either.
 
 Where kern serves the checkout with its GitHub component on the relay backend (a cloud session

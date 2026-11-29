@@ -5,5 +5,5 @@ description: 'The section dec of SE''s rules: decisions. Each of its rules is a 
 
 # dec: decisions
 
-Rules `dec-001` to `dec-009` are the decision skill's [checklist](../../../src/skills/decision/SKILL.md#the-checklist),
+Rules `dec-001` to `dec-009` are the decision skill's [checklist](../../decision/04-the-checklist.md),
 in its order: every decision note answers each of them as one checklist entry in its `pugh` fence.

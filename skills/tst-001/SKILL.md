@@ -17,9 +17,9 @@ affected command at delivery.
 - **Prevents:** a change that passes on fakes and fails against the real service; a test that
   depends on the machine's configuration of an outside thing.
 - **Implementations:**
-  - se: the work model's [Tests](../work-model/SKILL.md#tests); git's contract, `tests/test_git_door.py`,
+  - se: the work model's [Tests](../../guidance/work/05-tests.md); git's contract, `tests/test_git_door.py`,
     against real git and its fake `tests/fake_git.py`; the worker runs the affected real command
-    once against the real service ([worker procedure](../../agents/worker.md#procedure)).
+    once against the real service ([worker procedure](../../guidance/work/worker/02-procedure.md)).
   - Go line (frozen): the battery's `fake-contract` rule ran one contract suite against fake and
     real.
 - **Related:** des-004, tst-002

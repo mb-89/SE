@@ -77,7 +77,7 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
   - A link to a missing file, a missing repository path in code (`<se>/scripts/…`, `src/…`, `tests/…`,
     `.github/…`), or a script subcommand its argument parser does not define.
   - `<se>/scripts/references.py` owns what counts; the issue-filing commands call it too
-    ([Issues](../work-model/SKILL.md#issues)).
+    ([Issues](../../guidance/work/02-issues.md)).
 - Fixes: `uv run python <se>/scripts/work_tickets.py format` writes what the `check` job's generated
   checks refuse; SE runs no code formatter or linter, and its other checks have no fix to apply.
   - the layout (`se_plugin.py check`);

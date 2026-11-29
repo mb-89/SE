@@ -14,7 +14,7 @@ their own outputs.
 - **Prevents:** work lost in a message; an issue that asks or reports instead of naming work.
 - **Implementations:**
   - se: the work issue template and `work_tickets.py` (`file`, `route`, `intake`)
-    ([Issues](../work-model/SKILL.md#issues)); the field report is the pull request's description, never an
+    ([Issues](../../guidance/work/02-issues.md)); the field report is the pull request's description, never an
     issue; a worker acts on its work issue and its comments, not on messages
     ([the box](../../agents/worker.md#the-box)).
   - Go line (frozen): issues created only through `se issue new`; the retro's rule checks.

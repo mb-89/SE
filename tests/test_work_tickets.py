@@ -1422,7 +1422,7 @@ def test_format_applies_every_fix_the_check_job_checks_and_a_second_run_writes_n
     shutil.copy(PROJECT / "se.toml", root)
     se_plugin = work_tickets.sibling("se_plugin")
     se_plugin.build(root)
-    stale = root / "skills" / "work-model" / "SKILL.md"
+    stale = root / "skills" / "update" / "SKILL.md"
     stale.write_text("edited by hand\n", encoding="utf-8", newline="\n")
     (root / "agents" / "worker.md").unlink()
     (root / "skills" / "orphan.md").write_text("no source\n", encoding="utf-8", newline="\n")
@@ -1437,7 +1437,7 @@ def test_format_applies_every_fix_the_check_job_checks_and_a_second_run_writes_n
 
     assert work_tickets.main(["format", "--root", str(root)]) == 0
     output = capsys.readouterr().out
-    assert "wrote skills/work-model/SKILL.md" in output
+    assert "wrote skills/update/SKILL.md" in output
     assert "wrote scripts/interfaces/escalation.json" in output
     assert "wrote docs/work-commands.md" in output
     assert se_plugin.differences(root) == []

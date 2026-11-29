@@ -5,6 +5,7 @@ filing commands refuse, and nothing it does writes."""
 from __future__ import annotations
 
 import json
+import re
 import tomllib
 from dataclasses import replace
 from pathlib import Path
@@ -71,16 +72,24 @@ def template_layer_alone(monkeypatch):
     monkeypatch.setattr(version_control, "entries", lambda folder=None: [])
 
 
+NEXT_PAGE = re.compile(r"and --page (\d+) for the next\.\]\n$")
+
+
 def run(capsys, *arguments: str) -> tuple[int, str, str]:
+    """One call; a draft or fill without --page whose guidance runs over pages is called again for
+    each next page, and answers its last, which holds the template."""
     code = se_templates.main([*arguments])
     captured = capsys.readouterr()
+    while code == 0 and "--page" not in arguments and (more := NEXT_PAGE.search(captured.out)):
+        code = se_templates.main([*arguments, "--page", more[1]])
+        captured = capsys.readouterr()
     return code, captured.out, captured.err
 
 
 def drafted_template(out: str, name: str = "work") -> str:
     """What an answer gives after its guidance: the template, on its last page."""
     guidance, heading, template = out.partition(f"\n{se_templates.TEMPLATE_HEADING.format(name=name)}\n\n")
-    assert heading and guidance.startswith(f"Guidance for the template {name}: "), out[:200]
+    assert heading and guidance.startswith(f"Guidance for the template {name}"), out[:200]
     return template
 
 
