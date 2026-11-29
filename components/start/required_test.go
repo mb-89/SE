@@ -61,7 +61,7 @@ func TestStartedInAFolderThatIsNoRepositoryTheReportListsSEKernObsAndObsHTMLAsTh
 	if len(filtered(report, start.Stop)) > 0 {
 		t.Fatal(report)
 	}
-	equal(t, report[len(report)-1], "Newest versions not read yet; the next start shows them.") // the required rows count too
+	equal(t, updateLine(report), "Newest versions not read yet; the next start shows them.") // the required rows count too
 	place, probe, run := f.loaders.calls[0], f.loaders.calls[1], f.loaders.calls[2]
 	equal(t, place, []string{"uv", "run", "--no-project", "--python", ">=3.11", "python", filepath.ToSlash(filepath.Join(f.se, "scripts", "se_modules.py")), "--root", f.se, "--local", f.config, "sync", "--quiet"}) // SE's own tree, placed from SE's root
 	equal(t, f.loaders.asked, [][2]string{{"/bin/se-kern-0.2.0", f.se}})                                                                                                                                              // the core runs for SE's root
@@ -77,7 +77,7 @@ func TestTheUpdateLineCountsTheRequiredRowsWhoseNewestIsNotRead(t *testing.T) {
 	report, _ := f.requiredStart("")
 	equal(t, table(report)[0], "| SE | 1.2.0 | 1.2.0 |")
 	lineWith(t, report, "| obs | 10.3.2 | unknown |")
-	equal(t, report[len(report)-1], "Newest versions not read yet; the next start shows them.")
+	equal(t, updateLine(report), "Newest versions not read yet; the next start shows them.")
 }
 
 func (f *fixture) newestRead(se, kern, obs, obsHTML string) {
@@ -92,21 +92,21 @@ func TestARequiredRowBehindItsNewestNamesTheNextSEReleaseNeverEverythingCurrent(
 	f.newestRead("v1.2.0", "v0.3.0", "v10.4.0", "v0.5.2")
 	report, _ := f.requiredStart("")
 	equal(t, table(report), []string{"| SE | 1.2.0 | 1.2.0 |", "| kern | 0.2.0 | 0.3.0 |", "| obs | 10.3.2 | 10.4.0 |", "| obs-html | 0.5.2 | 0.5.2 |"})
-	equal(t, report[len(report)-1], "The next SE release brings kern 0.3.0 and obs 10.4.0.")
+	equal(t, updateLine(report), "The next SE release brings kern 0.3.0 and obs 10.4.0.")
 }
 
 func TestSEBehindAndARequiredRowBehindNameTheUpdateAndTheNextSERelease(t *testing.T) {
 	f := setup(t)
 	f.newestRead("v1.3.0", "v0.3.0", "v10.3.2", "v0.5.2")
 	report, _ := f.requiredStart("")
-	equal(t, report[len(report)-1], "To update: /se:update. The next SE release brings kern 0.3.0.")
+	equal(t, updateLine(report), "To update: /se:update. The next SE release brings kern 0.3.0.")
 }
 
 func TestAReportWhoseEveryRowIsCurrentSaysEverythingIsCurrent(t *testing.T) {
 	f := setup(t)
 	f.newestRead("v1.2.0", "v0.2.0", "v10.3.2", "v0.5.2")
 	report, _ := f.requiredStart("")
-	equal(t, report[len(report)-1], "Everything is current.")
+	equal(t, updateLine(report), "Everything is current.")
 }
 
 func TestARequiredComponentThatDidNotLoadIsNamedInTheLastLine(t *testing.T) {
@@ -115,7 +115,7 @@ func TestARequiredComponentThatDidNotLoadIsNamedInTheLastLine(t *testing.T) {
 	f.loaders.obs = ""
 	report, _ := f.requiredStart("")
 	lineWith(t, table(report), "| obs | none | 10.3.2 |")
-	equal(t, report[len(report)-1], "Not loaded: obs and obs-html. SE cannot start.")
+	equal(t, updateLine(report), "Not loaded: obs and obs-html. SE cannot start.")
 }
 
 func TestTheLastLineIsComputedFromTheTablesRowsAlone(t *testing.T) {
@@ -305,22 +305,52 @@ func TestUnderCopilotTheStartContextNamesTheRequestGuards(t *testing.T) {
 		f := setup(t)
 		guards := filtered(strings.Split(context_(f.hook("--host", host)), "\n"), "Copilot guards: ")
 		if host == "claude" && len(guards) != 0 || host == "copilot" && (len(guards) != 1 ||
-			!strings.Contains(guards[0], "refuse_stop = false: on") || !strings.Contains(guards[0], "start_sessions = true: off")) {
+			!strings.Contains(guards[0], "refuse_stop = false (built in): the Stop hook never refuses a stop")) {
 			t.Fatal(host, guards)
 		}
 	}
 }
 
-func TestTheCopilotGuardsLineNamesEachGuardAndAnUnreadableSetting(t *testing.T) {
-	// scripts/copilot_guards.py `state`, as the start context's line says it.
+func TestTheCopilotGuardsLineNamesWhatEachSettingMakesSEDo(t *testing.T) {
+	// scripts/copilot_guards.py `state`, as the start context's line says it: the setting, whether
+	// it is built in, and the behaviour it causes; Claude Code's greeting has no line.
 	root := t.TempDir()
 	equal(t, start.CopilotGuards(root, "claude"), []string(nil))
-	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = false: on, the Stop hook never refuses a stop; it says what is undelivered; [copilot] start_sessions = true: off, today's behaviour. docs/copilot.md \"What a session costs\" says what each costs."})
-	write(t, filepath.Join(root, "se.toml"), "[copilot]\nrefuse_stop = true\nstart_sessions = false\n")
-	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = true: off, today's behaviour; [copilot] start_sessions = false: on, SE starts no session; it prints the line that starts one. docs/copilot.md \"What a session costs\" says what each costs."})
+	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = false (built in): the Stop hook never refuses a stop; it says what is undelivered. docs/copilot.md \"What a session costs\" says what each costs."})
+	write(t, filepath.Join(root, "se.toml"), "[copilot]\nrefuse_stop = true\n")
+	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = true: the Stop hook refuses a stop while the work is undelivered, [stop] refusals times in a row. docs/copilot.md \"What a session costs\" says what each costs."})
+	write(t, filepath.Join(root, "se.toml"), "[copilot]\nrefuse_stop = false\n")
+	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = false (built in): the Stop hook never refuses a stop; it says what is undelivered. docs/copilot.md \"What a session costs\" says what each costs."})
+}
+
+func TestNoGuardLineNamesAStateWithoutItsBehaviour(t *testing.T) {
+	// The 24 Nov greeting read `start_sessions = true: off, today's behaviour`, which a session took
+	// for "starting is off" (retro #1810): a line says what SE does, never only `on` or `off`.
+	for _, text := range []string{"", "[copilot]\nrefuse_stop = true\n"} {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "se.toml"), text)
+		line := start.CopilotGuards(root, "copilot")[0]
+		if strings.Contains(line, ": on,") || strings.Contains(line, ": off,") || strings.Contains(line, "today's behaviour") ||
+			strings.Contains(line, "start_sessions") || !strings.Contains(line, "the Stop hook ") {
+			t.Fatal(line)
+		}
+	}
+}
+
+func TestAnUnreadableGuardSettingKeepsEveryGuardOnAndSaysSo(t *testing.T) {
+	for _, text := range []string{"[copilot]\nrefuse_stop = \"yes\"\n", "[copilot\n", "copilot = false\n", "copilot = \"refuse_stop\"\n", "copilot = [true]\n"} {
+		root := t.TempDir()
+		write(t, filepath.Join(root, "se.toml"), text)
+		line := start.CopilotGuards(root, "copilot")[0]
+		if !strings.HasPrefix(line, "Copilot guards: [copilot] refuse_stop = false: the Stop hook never refuses a stop; it says what is undelivered (") ||
+			!strings.Contains(line, "; every guard stays on)") || strings.Contains(line, "(built in)") {
+			t.Fatal(text, line)
+		}
+	}
+	root := t.TempDir()
 	write(t, filepath.Join(root, "se.toml"), "[copilot]\nrefuse_stop = \"yes\"\n")
 	broken := " (copilot.refuse_stop in " + filepath.Join(root, "se.toml") + " must be true or false; fix it or remove it for the built-in false; every guard stays on)"
-	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = false: on, the Stop hook never refuses a stop; it says what is undelivered" + broken + "; [copilot] start_sessions = false: on, SE starts no session; it prints the line that starts one" + broken + ". docs/copilot.md \"What a session costs\" says what each costs."})
+	equal(t, start.CopilotGuards(root, "copilot"), []string{"Copilot guards: [copilot] refuse_stop = false: the Stop hook never refuses a stop; it says what is undelivered" + broken + ". docs/copilot.md \"What a session costs\" says what each costs."})
 }
 
 // What is due in the work: a retro, an overhaul and the fleet's findings, from the cache.

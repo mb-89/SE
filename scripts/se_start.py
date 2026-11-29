@@ -623,17 +623,27 @@ def update_line(rows: list[tuple[dict[str, str], bool]]) -> dict[str, str]:
     return {"update": "current", "names": ""}
 
 
+#: The self-tests of a report rendered without the start's facts: none ran (docs/boot.md "Versions
+#: and self-tests"); the se binary's greeting reads every version and runs them (components/start).
+NOT_RUN = [{"name": "hooks", "result": "not run", "detail": "no checkout was read"},
+           {"name": "kern", "result": "not run", "detail": "the start asked no core"}]
+
+
 def report_values(report: Report) -> dict[str, object]:
     """The fields of the start report: SE's version, the counts and their pages, the table and the
     update line from its rows. The check's report holds SE and the project's own components; the se
-    binary's greeting (components/start) also shows SE's required components as they answered."""
+    binary's greeting (components/start) also shows SE's required components as they answered, and
+    reads the versions and runs the self-tests this report leaves unread (all but SE's) and not run."""
     local, c = report.local, report.local.counts
     states = [s for s in report.states if s.item.name != "se"]  # SE itself is its first row, "SE"
     rows = [(report_row(state), False) for state in states]  # read_local lists SE first
     return {"version": _v(local.se_version), "skills": str(c.skills), "rules": str(c.rules),
             "subagents": str(c.subagents), "docs": local.docs_url or ".",
             **{key: page_link(local.docs_url, page) for key, page in PAGE_OF.items()},
-            "components": [row for row, _ in rows], **update_line(rows)}
+            "components": [row for row, _ in rows], **update_line(rows),
+            "versions": [{"name": "SE", "version": se_modules.version_text(local.se_version) if local.se_version
+                          else "unknown", "source": "<se>/se.toml"}],
+            "agreement": "unread", "unread": "every part but SE", "selftests": NOT_RUN}
 
 
 def greeting(report: Report, se_root: Path) -> list[str]:

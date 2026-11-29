@@ -230,7 +230,7 @@ report, and then we collect it in the retros."
 7. **Notify the integrator**, as the last delivery step and only once: a worker whose prompt names
    an integrator session sends it the delivery notice `deliver` prints after `Notify <session>:`
    as it stands, using [Session messages](../skills/work-model/SKILL.md#session-messages):
-   inspect the recipient, steer if running or queue otherwise, then verify delivery once.
+   steer, never queue, then verify delivery once.
 
    It is `field report in PR #<m> for <branch>`, the interface template
    `templates/delivery-notice.md`. No questions, no other messages. A worker whose prompt names

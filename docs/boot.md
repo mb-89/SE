@@ -24,6 +24,18 @@ SE 12.0.1 started
 | obs-html | 0.5.2 | 0.5.2 |
 
 To update: /se:update. The next SE release brings kern 2.2.0.
+
+Versions:
+- SE: 12.0.1, from <se>/se.toml
+- se binary, running: 2.10.0, from the file name of the binary the start ran, se-2.10.0
+- se binary, pinned: 2.11.0, from <se>/components/release.toml
+- kern core: 2.1.0, from <se>/se.lock
+- host: Claude Code 2.1.42, from the host's CLAUDE_CODE_VERSION
+Mismatch: the se binary runs 2.10.0, SE 12.0.1 pins 2.11.0 (<se>/components/release.toml); restart the session, whose start places and runs the pinned binary.
+
+Self-tests:
+- hooks: pass, core.hooksPath names .githooks, which holds se's 5 hook files
+- kern: pass, its core answers running, kern 2.1.0
 ```
 
 - **Its shape is a template**, `templates/boot-report.md`: a snippet, a message of several lines
@@ -57,8 +69,32 @@ core switched `off` never are. In order, the first that holds:
 - `Everything is current.` where every row is current.
 
 The project's own lock of a required component has no row, so it changes no last line; where it
-differs from the version SE loaded, the session is told in one line. No path, no command line and
-no per-component line appears in the report.
+differs from the version SE loaded, the session is told in one line. No private path, no command
+line but a self-test's remedy and no per-component line appears in the report.
+
+### Versions and self-tests
+
+Below the update line the report names each part SE runs on with its version and where it was
+read, then two self-tests (the person, 24 Nov: "we have the versions and then maybe below that two
+self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` and `KernTest` in
+[components/start](../components/start/versions.go) fill them, where the start's greeting runs.
+
+- **The versions**: SE from its `se.toml`; the binary the start ran, from its file name
+  (`se-2.11.0`); the binary SE pins, from the `release.toml` its `se.toml` `[binary]` names, or
+  kern's pin for a bare kern; kern's core from the lock; the host from the variable it sets
+  (`CLAUDE_CODE_VERSION`), `version unknown` where it sets none.
+  - A path under SE's root reads `<se>/…`, under the project `<project>/…`, any other only its
+    last part.
+- **Their agreement**, from the versions alone: `Mismatch:` where the binary that runs is not the
+  pinned one, with both versions, the pin's source and the remedy; else `Not read:` naming each of
+  SE's parts without a version; else `Every version agrees.`
+- **Do the hooks hold**: `pass` where the project's checkout has a `core.hooksPath` whose folder
+  holds every file of `<se>/.githooks`, each executable; else `fail` with what is missing and the
+  setup command; `not run` outside a git checkout.
+- **Does kern run**: `pass` where its core answered running at this start, `fail` with the cause
+  the start's stop names, `not run` where the machine switched it off or the start asked none.
+
+### What the session gets
 
 - **What the session alone acts on** comes below the report in the start's hand-over, under `For
   the session, not part of the report:`: the bootstrap's notes, kern's state (no pid), a stale

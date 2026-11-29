@@ -130,6 +130,9 @@ type Report struct {
 	Components     Object
 	Required       []Loaded
 	RequiredStates []State
+	Versions       []Part    // each part's version and its source (Versions)
+	Agreement      Agreement // the case the versions make
+	Hooks          *SelfTest // the hooks' self-test; nil where none ran
 }
 
 // Errors are the reads that failed: the local ones and each item's check.

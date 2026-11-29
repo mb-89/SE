@@ -91,6 +91,9 @@ func Status(ctx context.Context, w World, req StatusRequest) (string, int) {
 	}
 	loaded, stops := LoadRequired(ctx, w, se, root, req.Local, told, a.ask)
 	report.Required = loaded
+	report.Versions, report.Agreement = Versions(se, root, kernBinary(told, kernRoot(se, root)), req.Host, w.Env)
+	hooks := HooksTest(ctx, se, root)
+	report.Hooks = &hooks
 	notes := append(stops, req.Notes...)
 	lines, err := Greeting(report, se)
 	if err != nil {

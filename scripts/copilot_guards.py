@@ -5,12 +5,11 @@ guard off. docs/copilot.md "What a session costs" owns the costs and their sourc
 
     [copilot]
     refuse_stop = false     # built in: the Stop hook never refuses; it says what is undelivered
-    start_sessions = true   # built in: SE dispatches sessions automatically
 
-The project's se.toml can override either default: false enables the guard, true disables it.
-Under Claude Code nothing reads them. A pure module: the project's root in, the settings and
-the lines that name them out. The start context's line under Copilot, the se binary's greeting,
-reads them in Go as `state` does (components/start `CopilotGuards`).
+The project's se.toml can override the default: false keeps the guard on, true turns it off.
+Under Claude Code nothing reads it. A pure module: the project's root in, the settings and the
+lines that name the behaviour each causes out. The start context's line under Copilot, the se
+binary's greeting, reads them in Go as `state` does (components/start `CopilotGuards`).
 """
 
 from __future__ import annotations
@@ -19,12 +18,15 @@ import tomllib
 from pathlib import Path
 
 TABLE = "copilot"
-#: Each guard's setting and what the guard does while it is on, the setting false.
+#: Each guard's setting and the behaviour each of its values causes under Copilot; false is the
+#: guard on.
 GUARDS = {
-    "refuse_stop": "the Stop hook never refuses a stop; it says what is undelivered",
-    "start_sessions": "SE starts no session; it prints the line that starts one",
+    "refuse_stop": {
+        False: "the Stop hook never refuses a stop; it says what is undelivered",
+        True: "the Stop hook refuses a stop while the work is undelivered, [stop] refusals times in a row",
+    },
 }
-DEFAULTS = {"refuse_stop": False, "start_sessions": True}
+DEFAULTS = {"refuse_stop": False}
 
 
 def settings(root: Path | None) -> dict[str, bool]:
@@ -61,13 +63,14 @@ def guarded(root: Path | None, name: str) -> bool:
 
 
 def state(root: Path | None) -> list[str]:
-    """One line per guard: `on` with what it does, or `off` with what returned; an unreadable
-    se.toml says so and names the guards on."""
+    """One line per guard: its setting, whether that is the built-in value, and the behaviour it
+    causes; an unreadable se.toml says so and names the behaviour of each guard kept on."""
     try:
         found = settings(root)
         broken = ""
     except ValueError as error:
         found, broken = dict.fromkeys(GUARDS, False), f" ({error}; every guard stays on)"
-    return [f"[{TABLE}] {name} = {str(value).lower()}: "
-            + (f"off, today's behaviour{broken}" if value else f"on, {GUARDS[name]}{broken}")
+    return [f"[{TABLE}] {name} = {str(value).lower()}"
+            + (" (built in)" if value == DEFAULTS[name] and not broken else "")
+            + f": {GUARDS[name][value]}{broken}"
             for name, value in found.items()]

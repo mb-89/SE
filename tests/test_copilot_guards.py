@@ -1,5 +1,6 @@
 """The request guards under Copilot (scripts/copilot_guards.py, docs/copilot.md "What a session
-costs"): dispatch defaults on, stop refusal off; projects can override either."""
+costs"): stop refusal off by default, a project can override it, and each line names the behaviour
+its setting causes."""
 import sys
 from pathlib import Path
 
@@ -17,46 +18,67 @@ def project(tmp_path: Path, text: str | None) -> Path:
 
 
 @pytest.mark.parametrize("text", (None, "", "[project]\nversion = \"1.0.0\"\n", "[copilot]\n"))
-def test_by_default_dispatch_is_on_and_stop_refusal_is_off(tmp_path, text):
+def test_by_default_stop_refusal_is_off_and_the_line_names_its_behaviour(tmp_path, text):
     root = project(tmp_path, text)
-    assert copilot_guards.settings(root) == {"refuse_stop": False, "start_sessions": True}
-    assert not copilot_guards.guarded(root, "start_sessions")
-    assert "[copilot] start_sessions = true: off, today's behaviour" in copilot_guards.state(root)
+    assert copilot_guards.settings(root) == {"refuse_stop": False}
+    assert copilot_guards.guarded(root, "refuse_stop")
     assert copilot_guards.guarded(None, "refuse_stop")
-    assert not copilot_guards.guarded(None, "start_sessions")
+    assert copilot_guards.state(root) == [
+        "[copilot] refuse_stop = false (built in): the Stop hook never refuses a stop; it says what is undelivered"]
 
 
 @pytest.mark.distinct("asserts each explicit setting")
 @pytest.mark.parametrize("name", sorted(copilot_guards.GUARDS))
 @pytest.mark.parametrize("value", (False, True))
-def test_each_explicit_setting_overrides_only_its_default(tmp_path, name, value):
+def test_each_explicit_setting_overrides_its_default_and_names_its_behaviour(tmp_path, name, value):
     root = project(tmp_path, f"[copilot]\n{name} = {str(value).lower()}\n")
-    expected = {"refuse_stop": False, "start_sessions": True}
-    expected[name] = value
+    expected = {**copilot_guards.DEFAULTS, name: value}
     assert copilot_guards.settings(root) == expected
     for guard, setting in expected.items():
         assert copilot_guards.guarded(root, guard) is not setting
     line = next(line for line in copilot_guards.state(root) if line.startswith(f"[copilot] {name} = "))
-    assert f"= {str(value).lower()}: {'off' if value else 'on'}," in line
+    assert line.endswith(f": {copilot_guards.GUARDS[name][value]}")
+    assert ("(built in)" in line) is (value == copilot_guards.DEFAULTS[name])
 
 
-@pytest.mark.parametrize("text", ('[copilot]\nstart_sessions = "yes"\n', "[copilot\n", "copilot = false\n",
-                                  'copilot = "start_sessions"\n', "copilot = [true]\n"))
+def test_no_line_names_a_state_without_its_behaviour(tmp_path):
+    """The 24 Nov greeting read `start_sessions = true: off, today's behaviour`, which a session took
+    for "starting is off" (retro #1810): a line says what SE does, never only `on` or `off`."""
+    for text in ("", "[copilot]\nrefuse_stop = true\n"):
+        for line in copilot_guards.state(project(tmp_path, text)):
+            assert ": on," not in line and ": off," not in line and "today's behaviour" not in line
+            assert any(behaviour in line for guard in copilot_guards.GUARDS.values() for behaviour in guard.values())
+
+
+@pytest.mark.parametrize("text", ('[copilot]\nrefuse_stop = "yes"\n', "[copilot\n", "copilot = false\n",
+                                  'copilot = "refuse_stop"\n', "copilot = [true]\n"))
 def test_an_unreadable_setting_keeps_every_guard_on_and_says_so(tmp_path, text):
     root = project(tmp_path, text)
     with pytest.raises(ValueError):
         copilot_guards.settings(root)
     assert all(copilot_guards.guarded(root, name) for name in copilot_guards.GUARDS)
-    assert all("every guard stays on" in line for line in copilot_guards.state(root))
+    lines = copilot_guards.state(root)
+    assert len(lines) == len(copilot_guards.GUARDS)
+    assert all("every guard stays on" in line and "(built in)" not in line for line in lines)
 
 
-PROCEDURES = ("agents/se.md", "agents/integrator.md", "skills/catch-up/SKILL.md", "skills/work-model/SKILL.md")
+PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", "skills/catch-up/SKILL.md",
+              "skills/work-model/SKILL.md")
 
 
-def test_every_role_that_starts_sessions_starts_none_under_copilot_unless_the_setting_says_so():
-    """No code starts a Copilot session (the roles do, by their procedure): each procedure that
-    starts one prints its line instead under Copilot, unless the greeting reads the setting true."""
-    for name in PROCEDURES:
-        text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
-        assert "`[copilot] start_sessions = true`" in text, name
-        assert "start no session" in text or "starts no session" in text or "start no worker" in text, name
+@pytest.mark.parametrize("name", PROCEDURES)
+def test_the_built_procedures_start_sessions_by_default_and_always_steer(name):
+    """The person, 24 Nov: "just always start sessions ... always send steer commands and never
+    queues": no built procedure keeps a setting that stops a role starting sessions, says it starts
+    none, or sends a message as `queue` by choice."""
+    text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
+    assert "start_sessions" not in text
+    for inverted in ("start no session", "starts no session by itself", "start no worker session",
+                     "queue otherwise"):
+        assert inverted not in text, (name, inverted)
+
+
+def test_the_messaging_rule_steers_always():
+    text = " ".join((ROOT / "skills/work-model/SKILL.md").read_text(encoding="utf-8").split())
+    rule = text[text.index("### Session messages"):text.index("## Issues")]
+    assert "Every message steers, never queues" in rule and 'delivery: "steer"' in rule

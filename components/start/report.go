@@ -175,8 +175,9 @@ func reportValues(r Report) template.Object {
 			{Key: "loaded", Value: row.Row.Loaded}, {Key: "newest", Value: row.Row.Newest}})
 	}
 	update, names := UpdateLine(rows)
-	return append(values, template.Pair{Key: "components", Value: table},
+	values = append(values, template.Pair{Key: "components", Value: table},
 		template.Pair{Key: "update", Value: update}, template.Pair{Key: "names", Value: names})
+	return append(values, versionPairs(r)...)
 }
 
 // Greeting is SE's start report, rendered from its template in SE's templates/.

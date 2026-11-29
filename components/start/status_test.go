@@ -40,6 +40,23 @@ func (o origins) Run(_ context.Context, c git.Command) (string, error) {
 	return "", &git.Error{Command: c, Code: 2, Stderr: "error: No such remote 'origin'", Err: errors.New("exit status 2")}
 }
 
+// checkouts answers origins as they do, and `git config --get core.hooksPath` of each checkout
+// hooks names; unset elsewhere.
+type checkouts struct {
+	origins
+	hooks map[string]string
+}
+
+func (c checkouts) Run(ctx context.Context, cmd git.Command) (string, error) {
+	if strings.Join(cmd.Args, " ") == "config --get core.hooksPath" {
+		if path, ok := c.hooks[cmd.Dir]; ok {
+			return path + "\n", nil
+		}
+		return "", &git.Error{Command: cmd, Code: 1, Err: errors.New("exit status 1")}
+	}
+	return c.origins.Run(ctx, cmd)
+}
+
 // loaders is the fake of the programs the greeting runs: SE's finder places SE's tree (refusing
 // with refusal), obs's probe answers obs and installed, `obs-components install` installs one that
 // offered holds, an adapter's --help answers 0 unless broken names it, kern's status answers
@@ -123,6 +140,7 @@ type fixture struct {
 	live                       start.Object
 	env                        map[string]string
 	origins                    origins
+	hooks                      map[string]string // each checkout's core.hooksPath
 }
 
 func (f *fixture) world() start.World {
@@ -163,7 +181,7 @@ func setup(t *testing.T) *fixture {
 	t.Setenv("USERPROFILE", filepath.Join(base, "home"))
 	f := &fixture{t: t, se: filepath.Join(base, "se"), project: filepath.Join(base, "project"),
 		config: filepath.Join(base, "local.toml"), cache: filepath.Join(base, "cache.json"), now: 1_000_000,
-		loaders: newLoaders(), env: map[string]string{"CLAUDE_CONFIG_DIR": filepath.Join(base, "claude-home")}, origins: origins{}}
+		loaders: newLoaders(), env: map[string]string{"CLAUDE_CONFIG_DIR": filepath.Join(base, "claude-home")}, origins: origins{}, hooks: map[string]string{}}
 	plugin(t, f.se, "1.2.0")
 	write(t, filepath.Join(f.se, ".git", "HEAD"), "")
 	f.origins[f.se] = seURL
@@ -175,7 +193,7 @@ func setup(t *testing.T) *fixture {
 		f.clone(f.project, name)
 	}
 	write(t, f.config, "[paths]\nmine = \""+filepath.ToSlash(local)+"\"\n")
-	t.Cleanup(git.Use(f.origins))
+	t.Cleanup(git.Use(checkouts{f.origins, f.hooks}))
 	return f
 }
 
@@ -267,6 +285,22 @@ func split(lines []string) (report, session []string) {
 		}
 	}
 	return lines, nil
+}
+
+// head is the report down to its update line: what comes before its versions and self-tests.
+func head(report []string) []string {
+	for i, line := range report {
+		if line == "Versions:" {
+			return report[:i-1]
+		}
+	}
+	return report
+}
+
+// updateLine is the report's update line, the last above its versions.
+func updateLine(report []string) string {
+	h := head(report)
+	return h[len(h)-1]
 }
 
 func (f *fixture) hook(args ...string) map[string]any {
@@ -381,7 +415,7 @@ func TestTheReportIsItsTemplateFilledATableOfEveryComponentAndTheOneUpdateLine(t
 	f := setup(t)
 	f.checked()
 	report, _ := split(f.said())
-	equal(t, report[5:], []string{"", "| component | loaded | newest |", "|---|---|---|",
+	equal(t, head(report)[5:], []string{"", "| component | loaded | newest |", "|---|---|---|",
 		"| SE | 1.2.0 | 2.0.0 |", "| lib | 1.2.0 | 2.0.0 |", "| tool | 2.0.3 | 2.1.0 |",
 		"| mine | 3.1.0 | local |", "| obs | none | 0.9.0 |", "", "To update: /se:update"})
 	text := strings.Join(report, "\n")
@@ -398,7 +432,7 @@ func TestAnSESeveralMajorsBehindIsOneRowAndTheOneUpdateLine(t *testing.T) {
 	write(t, filepath.Join(f.project, "se.lock"), "[components.se]\nversion = \"5.134.2\"\nref = \""+aSHA+"\"\n")
 	f.seed(map[string][]string{seURL: {"v5.134.2", "v11.1.0", "v12.0.0"}}, nil)
 	report, _ := split(f.said())
-	equal(t, report[len(report)-4:], []string{"|---|---|---|", "| SE | 5.134.2 | 12.0.0 |", "", "To update: /se:update"})
+	equal(t, head(report)[len(head(report))-4:], []string{"|---|---|---|", "| SE | 5.134.2 | 12.0.0 |", "", "To update: /se:update"})
 	lines := strings.Split(f.status(f.request("")), "\n")
 	lineWith(t, lines, `SE: in use 5.134.2; latest 12.0.0; up to date; 12.0.0 is outside SE's major 5, never applied by refresh; to take it, install SE 12.0.0 again as docs/install.md "Install" says, then follow SE's docs/upgrading.md, sections "SE 6" to "SE 12", in order`)
 }
@@ -408,7 +442,7 @@ func TestAnUpToDateReportSaysSoInItsLastLineAndTheSessionGetsNothing(t *testing.
 	write(t, filepath.Join(f.project, "se.toml"), "[components.lib]\nversion = \"^1.2\"\n\n[components.tool]\nversion = \"~2.0.1\"\n")
 	f.seed(map[string][]string{seURL: {"v1.2.0"}, libURL: {"v1.2.0"}, toolURL: {"v2.0.3"}}, nil)
 	lines := f.said()
-	equal(t, lines[len(lines)-1], "Everything is current.")
+	equal(t, updateLine(lines), "Everything is current.")
 	if _, session := split(lines); session != nil {
 		t.Fatal(session)
 	}
@@ -419,7 +453,7 @@ func TestAReportBeforeTheFirstCheckSaysTheNewestVersionsAreNotReadYet(t *testing
 	lines := f.said()
 	lineWith(t, lines, "| lib | 1.2.0 | unknown |")
 	report, _ := split(lines)
-	equal(t, report[len(report)-1], "Newest versions not read yet; the next start shows them.")
+	equal(t, updateLine(report), "Newest versions not read yet; the next start shows them.")
 }
 
 func TestANestedComponentTheLockHoldsIsARowOfItsOwn(t *testing.T) {

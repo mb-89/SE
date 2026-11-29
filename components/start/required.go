@@ -514,14 +514,19 @@ func LoadRequired(ctx context.Context, w World, se, root, localConfig string, k 
 }
 
 // Copilot's request guards (scripts/copilot_guards.py owns them, docs/copilot.md "What a
-// session costs"): each guard's setting in the project's se.toml [copilot] and what the guard
-// does while it is on.
-var guards = [][3]string{
-	{"refuse_stop", "the Stop hook never refuses a stop; it says what is undelivered", "false"},
-	{"start_sessions", "SE starts no session; it prints the line that starts one", "true"},
+// session costs"): each guard's setting in the project's se.toml [copilot], its built-in value,
+// and the behaviour each of its values causes under Copilot; false is the guard on.
+var guards = []struct {
+	name            string
+	builtIn         bool
+	ifFalse, ifTrue string
+}{
+	{"refuse_stop", false, "the Stop hook never refuses a stop; it says what is undelivered",
+		"the Stop hook refuses a stop while the work is undelivered, [stop] refusals times in a row"},
 }
 
-// copilotState is one line per guard, as copilot_guards.py `state` writes it.
+// copilotState is one line per guard, as copilot_guards.py `state` writes it: its setting,
+// whether that is the built-in value, and the behaviour it causes.
 func copilotState(root string) []string {
 	values := map[string]bool{}
 	broken := ""
@@ -548,16 +553,16 @@ func copilotState(root string) []string {
 			}
 		}
 		for _, g := range guards {
-			value, has := table[g[0]]
+			value, has := table[g.name]
 			if !has {
-				values[g[0]] = g[2] == "true"
+				values[g.name] = g.builtIn
 				continue
 			}
 			b, ok := value.(bool)
 			if !ok {
-				return fmt.Errorf("copilot.%s in %s must be true or false; fix it or remove it for the built-in %s", g[0], path, g[2])
+				return fmt.Errorf("copilot.%s in %s must be true or false; fix it or remove it for the built-in %t", g.name, path, g.builtIn)
 			}
-			values[g[0]] = b
+			values[g.name] = b
 		}
 		return nil
 	}()
@@ -567,17 +572,22 @@ func copilotState(root string) []string {
 	}
 	var out []string
 	for _, g := range guards {
-		if values[g[0]] {
-			out = append(out, fmt.Sprintf("[copilot] %s = true: off, today's behaviour%s", g[0], broken))
-		} else {
-			out = append(out, fmt.Sprintf("[copilot] %s = false: on, %s%s", g[0], g[1], broken))
+		value := values[g.name]
+		line := fmt.Sprintf("[copilot] %s = %t", g.name, value)
+		if value == g.builtIn && broken == "" {
+			line += " (built in)"
 		}
+		behaviour := g.ifFalse
+		if value {
+			behaviour = g.ifTrue
+		}
+		out = append(out, line+": "+behaviour+broken)
 	}
 	return out
 }
 
-// CopilotGuards is the start context's line under Copilot that names the guards' state; none
-// elsewhere.
+// CopilotGuards is the start context's line under Copilot that names what each guard makes SE
+// do; none elsewhere.
 func CopilotGuards(root, host string) []string {
 	if host != "copilot" {
 		return nil

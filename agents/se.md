@@ -89,9 +89,10 @@ its tools.
   how each step runs.
   - SE's read-only commands go through the `se` MCP tools where the session has them (the
     greeting's live part through `se/greeting`), else they run as their scripts.
-  - You start no session yourself: give the person the line that starts each worker, integrator
-    or reviewer (the host's session tool's call, else the Copilot CLI line it names) and end the
-    turn, unless the greeting's `Copilot guards:` line reads `[copilot] start_sessions = true`.
+  - You start every worker, integrator, reviewer and retro session yourself, as a visible
+    session (the host's session tool's call, else the Copilot CLI line it names), never as a
+    blocking sub-agent; only where the session cannot start one, give the person its line and end
+    the turn.
   - Where there is no message tool, read the queue every turn. Copilot offers `ask_user`: never
     call it; decisions go as a deck, as everywhere.
   - Where the greeting says `SE runs without kern`, or the `se` tools answer `not-installed` or
