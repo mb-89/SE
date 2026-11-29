@@ -183,6 +183,13 @@ group = "Integration"
 help = "list what finished work left behind, unchanged for a day: origin's branches that no open pull request or in-progress issue holds, by kind (unmerged, of a closed pull request, merged, a session's), the checkout's integrated worktrees and, with --sessions, finished sessions not archived; each with its last commit and age, then the one ref-maintenance run that deletes every branch among them under its lease. 'No leftovers' and exit code 0 when there is none, exit code 1 otherwise. It only reads"
 class = "batch"
 
+[commands."work_tickets.py work-check"]
+usage = "work_tickets.py work-check [--worktree WORKTREE]"
+summary = "print what is due in the work as JSON, for the se binary's start- ..."
+group = "Integration"
+help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings and the leftovers, each part with its error where its read failed; null without gh. It only reads"
+class = "batch"
+
 [commands."work_tickets.py settings-check"]
 usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--ruleset FILE]\n                               [--scheduled-tasks FILE] [--environment FILE] [--strict]"
 summary = "compare the fleet's settings the repository records ..."

@@ -499,25 +499,6 @@ def test_a_checkout_without_a_readme_fails_the_readme_check(tmp_path: Path) -> N
         "README.md: missing; every project opens with its one-page README"]
 
 
-def test_no_step_of_the_start_the_se_binary_runs_in_go_has_a_python_twin() -> None:
-    assert hygiene.ported_findings(ROOT) == []
-
-
-def test_a_python_twin_of_a_step_the_se_binary_runs_fails_the_ported_check(tmp_path: Path) -> None:
-    verbs = tmp_path / hygiene.PORTED_VERBS
-    verbs.parent.mkdir(parents=True)
-    verbs.write_text('var v = cli.Verb{\n\tName:  "start-hooks",\n}\n', encoding="utf-8")
-    script = tmp_path / hygiene.PORTED_FROM
-    script.parent.mkdir(parents=True)
-    script.write_text("import argparse\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser()\n"
-                      "    commands = parser.add_subparsers(dest='command')\n"
-                      "    commands.add_parser('status')\n    commands.add_parser('start-hooks')\n"
-                      "    return parser.parse_args(argv)\n", encoding="utf-8")
-    assert hygiene.ported_findings(tmp_path) == [
-        "scripts/se_start.py start-hooks: the se binary runs this step in Go (components/cmd/se/start.go); "
-        "remove its Python and call `se start-hooks` where it is called"]
-
-
 def test_an_import_of_the_python_template_engine_warns_and_at_the_level_error_fails(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # The check template-engine (work issue go-template-engine-only): every import of the Python

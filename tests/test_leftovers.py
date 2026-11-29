@@ -1,12 +1,14 @@
 """What finished work left behind (scripts/work_tickets.py find_leftovers, docs/fleet.md
 "Leftovers"): each leftover by kind, the report with the one ref-maintenance run that deletes the
-branches, and the start report's line, all against fake hosts."""
+branches, and the start's work check (`work_tickets.py work-check`, which the se binary's
+start-check caches), all against fake hosts. The start report's line is the Go greeting's
+(components/start/work_test.go)."""
 
 from __future__ import annotations
 
 import contextlib
 import io
-import types
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -14,9 +16,9 @@ import pytest
 
 import fake_git
 import git_door
-import se_start
-
-work_tickets = se_start._load("work_tickets")
+import go_door
+import retro
+import work_tickets
 
 pytestmark = pytest.mark.usefixtures("fake_git_door")
 
@@ -132,34 +134,77 @@ def test_finished_sessions_of_se_s_work_are_leftovers_past_a_day():
         "Archive each finished session")
 
 
-def test_the_start_report_names_a_leftover_branch_of_a_closed_pull_request(tmp_path, monkeypatch):
-    """The acceptance: the start's work check reads the fake host, and its line names the branch."""
+def test_the_start_work_check_names_a_leftover_branch_of_a_closed_pull_request(tmp_path, monkeypatch, capsys):
+    """The acceptance: the start's work check reads the fake host and names the branch, as the
+    command prints it for the se binary's start-check."""
     project = tmp_path / "project"
     (project / ".git").mkdir(parents=True)
     door = FakeLeftovers({"main": (sha(1), OLD), "landed": (sha(2), OLD)},
                          closed={"landed": [(4, sha(2))]})
-    retro = se_start._load("retro")
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "github.com/owner/repo")
     monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
     monkeypatch.setattr(work_tickets, "fleet_answer", lambda *args: [])
     monkeypatch.setattr(work_tickets, "Fleet", lambda *args: None)
     monkeypatch.setattr(retro, "countdowns", lambda *args: None)
-    monkeypatch.setattr(se_start._load("go_door"), "clock", lambda: NOW)  # the start's one reading
+    monkeypatch.setattr(go_door, "clock", lambda: NOW)  # the start's one reading
     monkeypatch.setattr(work_tickets, "LeftoverDoor", door)
-    work = se_start.work_check(project)
+    work = work_tickets.work_check(project)
     assert work["leftovers"] == {"found": [{"kind": "branch of a closed pull request", "name": "landed"}]}
-    report = types.SimpleNamespace(work=work, root=project)
-    (line,) = [line for line in se_start.work_lines(report, Path("/se")) if line.startswith("Leftovers")]
-    assert line == ("Leftovers: 1 branch of a closed pull request (landed); see each with its last "
-                    "commit and age, and the one ref-maintenance run that deletes the branches: "
-                    f"uv run python /se/scripts/work_tickets.py leftovers --worktree {project.as_posix()}")
+    assert work_tickets.main(["work-check", "--worktree", str(project)]) == 0
+    assert json.loads(capsys.readouterr().out) == work
 
 
-def test_a_failed_read_is_named_in_the_start_report(tmp_path):
-    report = types.SimpleNamespace(work={"leftovers": {"error": "gh api pulls failed"}}, root=None)
-    (line,) = se_start.work_lines(report, Path("/se"))
-    assert line.startswith("Leftovers not read: gh api pulls failed; ")
+def test_without_gh_the_work_check_reads_nothing(tmp_path, monkeypatch, capsys):
+    project = tmp_path / "project"
+    (project / ".git").mkdir(parents=True)
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
+    monkeypatch.setattr(work_tickets, "Fleet", lambda *a: pytest.fail("no read without gh"))
+    assert work_tickets.work_check(project) is None
+    assert work_tickets.work_check(None) is None
+    assert work_tickets.main(["work-check", "--worktree", str(project)]) == 0
+    assert capsys.readouterr().out == "null\n"
+
+
+def test_with_gh_each_part_of_the_work_check_keeps_its_answer_when_the_other_fails(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    (project / ".git").mkdir(parents=True)
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
+    monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "github.com/owner/repo")
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
+    monkeypatch.setattr(work_tickets, "repository_name", lambda root: "repo")
+    monkeypatch.setattr(work_tickets, "Fleet", lambda root, repo, base: (root, repo, base))
+    monkeypatch.setattr(work_tickets, "fleet_answer", lambda door, now, lease, name: [
+        work_tickets.Finding("stray branch", 3, "closed", "delete it", branch="feat/x"),
+        work_tickets.Finding("starting", 4, "started 5 minutes ago", "none")])  # healthy: not named
+    monkeypatch.setattr(work_tickets, "LeftoverDoor", lambda root, repo, base: (root, repo, base))
+    monkeypatch.setattr(work_tickets, "find_leftovers", lambda door, now: [
+        work_tickets.Leftover("unmerged branch", "feat/y", "a" * 40)])
+
+    def no_door(*args):
+        raise work_tickets.QueueError("gh api issues failed: HTTP 502")
+
+    monkeypatch.setattr(retro, "GhDoor", no_door)
+    # The overhaul countdown is on by default: a failed read names both countdowns.
+    assert work_tickets.work_check(project) == {"retro": {"error": "gh api issues failed: HTTP 502"},
+                                                "overhaul": {"error": "gh api issues failed: HTTP 502"},
+                                                "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]},
+                                                "leftovers": {"found": [{"kind": "unmerged branch",
+                                                                         "name": "feat/y"}]}}
+    (project / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
+    assert "overhaul" not in work_tickets.work_check(project)  # off: read not, named not
+    (project / "se.toml").unlink()
+    monkeypatch.setattr(retro, "GhDoor", lambda *args: "door")
+
+    def counted(door, repo, branch, root, now):
+        return {"retro": retro.Countdown("retro", None, None, 11, 1, 16, 20, 7, 3, False, "", [41]),
+                "overhaul": retro.Countdown("overhaul", None, None, 2, 0, 2, 3, 30, 3, False, "")}
+
+    monkeypatch.setattr(retro, "countdowns", counted)
+    work = work_tickets.work_check(project)
+    assert work["retro"] == {"count": 16, "landed": 11, "failed": 1, "due_after": 20, "due": False,
+                             "reason": "", "open": [41]}
+    assert work["overhaul"] == {"count": 2, "due_after": 3, "due": False, "reason": "", "open": []}
 
 
 def git(root: Path, *args: str) -> str:
