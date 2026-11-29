@@ -187,10 +187,6 @@
     "brief",
     "file",
 ]
-"rewrite_history.py" = [
-    "--identity",
-    "--repo",
-]
 "rule_book.py" = [
     "--book",
 ]

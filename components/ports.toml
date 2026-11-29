@@ -34,7 +34,7 @@ original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:o
 original = ["scripts/work_tickets.py:fleet_branches"]
 
 [ports."public-check"]
-original = ["scripts/public_check.py"]
+original = ["scripts/public_check.py", "scripts/rewrite_history.py"]
 
 [ports.queue]
 original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved"]

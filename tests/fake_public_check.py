@@ -21,7 +21,6 @@ TRACKER_REFERENCE = (r"(?<![\w./#&-])(?:[A-Za-z0-9][\w.-]*/)?[A-Za-z0-9][\w.-]*[
                      r"|(?<![\w&#])#\d+\b"
                      r"|(?i:(?<![\w/-])GH-\d+\b)"
                      r"|(?i:\bhttps?://[^\s/]+/[^\s/]+/[^\s/]+/(?:issues|pulls?)/\d+)")
-ATTRIBUTION_TRAILER = r"(?im)^[ \t]*(co-authored-by|claude-session)[ \t]*:"
 MESSAGE_ADDRESS = r"(?i)(?<![\w.%+-])[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b"
 WEB_FLOW = "GitHub <" + "noreply" + "@github.com>"
 GITHUB_ACCOUNT = re.compile(r"<(?:\d+\+)?([A-Za-z0-9-]+)@users\.noreply\.github\.com>$")
@@ -133,22 +132,11 @@ def answer(request: dict) -> dict:
     local = local_list(request.get("local"))
     text = request.get("text", "")
     if ask == "patterns":
-        email = next(p.regex.pattern for p in PUBLIC if p.label == "email-address")
-        return {"tracker_reference": TRACKER_REFERENCE, "attribution_trailer": ATTRIBUTION_TRAILER,
-                "message_address": MESSAGE_ADDRESS, "email_address": email}
+        return {"tracker_reference": TRACKER_REFERENCE}
     if ask == "message":
-        emails = []
-        for pattern in (p for p in PUBLIC if p.label == "email-address"):
-            for match in pattern.regex.finditer(text):
-                kind = ("personal" if pattern.accept(match) else
-                        "github-noreply" if match.group(2).lower() == "users.noreply.github.com" else "other")
-                emails.append({"line": line_of(text, match.start()), "kind": kind})
         return {"references": [{"line": line_of(text, m.start()), "text": m.group()}
                                for m in re.finditer(TRACKER_REFERENCE, text)],
-                "trailers": [{"line": line_of(text, m.start()), "text": m.group(1)}
-                             for m in re.finditer(ATTRIBUTION_TRAILER, text)],
-                "addresses": [line_of(text, m.start()) for m in re.finditer(MESSAGE_ADDRESS, text)],
-                "emails": emails}
+                "addresses": [line_of(text, m.start()) for m in re.finditer(MESSAGE_ADDRESS, text)]}
     if ask == "github-owner":
         account = GITHUB_ACCOUNT.search(request.get("author", ""))
         owner = request.get("owner", "")

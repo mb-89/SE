@@ -60,7 +60,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   `claude_settings.py`, `copilot.py` (`.github` settings),
   `host_size.py`, `se_switches.py`, `se_usage.py`, `verdicts.py`, `se_relay.py` (relay
   snapshots), `se_runtimes.py` (`RUNME.conf`), `se_modules.py` (`se.lock`), `gh_rest.py`
-  (gh's own output shape), `rewrite_history.py` (a commit map).
+  (gh's own output shape), the history rewrite (a commit map).
 - **Searched, nothing written but lines to a terminal or exit codes:** `copilot_guards.py`,
   `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py`,
   `kern_names.py`, `fleet_settings.py`, `cold_run.py`, `commit_checks.py`,

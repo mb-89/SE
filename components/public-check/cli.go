@@ -1,7 +1,6 @@
 package publiccheck
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 
@@ -13,8 +12,8 @@ import (
 // scripts ask with the request's JSON on stdin (text.go).
 var Verb = cli.Verb{
 	Name: "public-check",
-	Args: "[text] [--repo DIR] [--se DIR] [--staged | --rev REV | --message-file FILE | --built PATH] [--range REVS | --history REVS | --no-history] [--push BEFORE --branch B --default-branch D] [--remote NAME] [--digests]",
-	Doc:  "refuse work-specific or personal content (AGENTS.md 'Public safety'); `text` answers a text verb, the request's JSON on stdin",
+	Args: "[text | rewrite --repo CLONE [--identity 'NAME <EMAIL>']] [--repo DIR] [--se DIR] [--staged | --rev REV | --message-file FILE | --built PATH] [--range REVS | --history REVS | --no-history] [--push BEFORE --branch B --default-branch D] [--remote NAME] [--digests]",
+	Doc:  "refuse work-specific or personal content (AGENTS.md 'Public safety'); `text` answers a text verb, the request's JSON on stdin; `rewrite` rewrites a fresh clone's history once (rewrite.go)",
 	Lead: true,
 	Flags: func(fs *flag.FlagSet) {
 		fs.String("repo", ".", "repository to check; default: the working directory")
@@ -31,6 +30,7 @@ var Verb = cli.Verb{
 		fs.String("remote", "", "the remote a push goes to: the local list's 'remote:NAME <regex>' lines apply too, and without --range or --push the gate is the commits of --rev that remote does not hold yet")
 		fs.String("branch", "", "with --push: the branch pushed")
 		fs.String("default-branch", "", "with --push: the repository's default branch")
+		fs.String("identity", "", "with rewrite: 'Name <email>'; default: the project identity (se.toml [project] identity, or public_identity)")
 	},
 	Exit: "0 passed, 1 hits, 2 usage or setup error",
 	Run: func(c *cli.Call) int {
@@ -40,6 +40,9 @@ var Verb = cli.Verb{
 				return 1
 			}
 			return 0
+		}
+		if c.Lead == "rewrite" {
+			return Rewrite(c.String("repo"), c.String("identity"), c.Stdout, c.Stderr)
 		}
 		if c.Lead != "" || len(c.Args()) > 0 {
 			fmt.Fprintf(c.Stdout, "public-check: error (se commit unknown): unexpected arguments %q\n", append([]string{c.Lead}, c.Args()...))
@@ -68,5 +71,3 @@ var Verb = cli.Verb{
 		return Main(o, c.Stdout)
 	},
 }
-
-var _ = json.Marshal

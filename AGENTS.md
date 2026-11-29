@@ -314,7 +314,7 @@ pass it; they refuse:
   it through `.githooks/se-check`, which builds it from se's `components/` where no binary carries
   it, and SE's scripts through `scripts/public_check_door.py`.
 - History already pushed that the commit gates refuse is rewritten once, on a fresh clone, by
-  `scripts/rewrite_history.py --repo <clone>`, whose docstring owns what it changes; it pushes
-  nothing.
+  `se public-check rewrite --repo <clone>`, whose source (`components/public-check/rewrite.go`)
+  owns what it changes; it pushes nothing.
 
 Never bypass the hooks: [pub-006](src/skills/work-model/references/rules.md#pub-006-never-bypass-the-hooks).

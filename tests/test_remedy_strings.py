@@ -240,7 +240,7 @@ def test_the_scripts_name_only_commands_and_options_they_define(fake_git_door) -
     scripts = ROOT / "scripts"
     with_subcommands = {path.name for path in scripts.glob("*.py") if references.command_tree(path)}
     assert {"work_tickets.py", "templates.py", "review.py"} <= with_subcommands
-    assert "--repo" in references.command_options(scripts / "rewrite_history.py")
+    assert "--repo" in references.command_options(scripts / "pr_issues.py")
     message = verdict(sweep(ROOT))
     if message:
         pytest.fail(message)

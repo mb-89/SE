@@ -5,11 +5,12 @@ its own (work issue "go-port-replaces-original"; `components/ports.toml` names t
 
 `check` runs `se public-check <flags>` on a checkout and answers its exit code and output, as the
 hooks and CI's check job run it. The text verbs ask `se public-check text`, the request's JSON on
-stdin (scripts/go_door.py): a commit message's tracker references, attribution trailers and
-addresses, the regex sources a script composes (`patterns`), a squash commit GitHub made, a text
+stdin (scripts/go_door.py): a commit message's tracker references and
+addresses, the regex source a script composes (`patterns`), a squash commit GitHub made, a text
 masked by the lists, a templated text's findings of a private term, and what a local list switches
-off. A request names no folder: the door sends the local list's text (`local_text`), so a test
-answers it from the component's recording (tests/go_answers.py).
+off. A request names no folder: the door sends the local list's text (`local_text`). In a test
+the door's fake answers it (tests/fake_public_check.py), held to the component by the door's
+contract (tests/test_public_check_door.py).
 """
 
 from __future__ import annotations
@@ -99,16 +100,15 @@ def _with_local(request: dict, root: Path | str | None) -> dict:
 
 @functools.lru_cache(maxsize=None)
 def patterns() -> dict[str, str]:
-    """The regex sources of the commit gates' rules and of the public list's email-address term, in
-    Python's syntax, for a script that composes them: `tracker_reference`, `attribution_trailer`,
-    `message_address`, `email_address`."""
+    """The regex source of the tracker reference the commit gates refuse, in Python's syntax, for a
+    script that composes it: `tracker_reference`."""
     return _text({"ask": "patterns"})
 
 
 @functools.lru_cache(maxsize=4096)
 def message(text: str) -> dict:
-    """What the commit gates read in a commit message: `references` and `trailers` (each
-    `{line, text}`), `addresses` (the line of each address) and `emails` (each `{line, kind}`)."""
+    """What the commit gates read in a commit message: its tracker `references` (each `{line,
+    text}`) and `addresses` (the line of each address)."""
     return _text({"ask": "message", "text": text})
 
 
@@ -117,9 +117,6 @@ def tracker_references(text: str) -> list[tuple[int, str]]:
     return [(item["line"], item["text"]) for item in message(text)["references"]]
 
 
-def attribution_trailers(text: str) -> list[tuple[int, str]]:
-    """(line, trailer key) for every `Co-Authored-By:` or `Claude-Session:` line, in any case."""
-    return [(item["line"], item["text"]) for item in message(text)["trailers"]]
 
 
 def message_addresses(text: str) -> list[int]:
@@ -127,10 +124,6 @@ def message_addresses(text: str) -> list[int]:
     return list(message(text)["addresses"])
 
 
-def emails(text: str) -> list[tuple[int, str]]:
-    """(line, kind) of every e-mail address of the public list's email-address term: `personal`
-    where its filter flags it, `github-noreply` for a GitHub account's, `other` for the rest."""
-    return [(item["line"], item["kind"]) for item in message(text)["emails"]]
 
 
 def made_on_github_by_owner(author: str, committer: str, owner: str | None) -> bool:

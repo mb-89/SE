@@ -777,8 +777,8 @@ def test_an_orphan_branch_starts_without_files_or_parents_and_takes_another_bran
     assert git(root, "rev-parse", f"{joined}^{{tree}}") == git(root, "rev-parse", "main^{tree}")
 
 
-# What the history rewrite asks of git (tests/test_rewrite_history.py): its checks of a clone, and
-# the stream itself, which only real git runs
+# What the history rewrite asks of git (components/public-check rewrite.go): its checks of a clone,
+# and the commits and tags it writes, which only real git writes
 
 
 def test_rev_parse_names_a_bare_repository_and_a_checkout(door, tmp_path: Path) -> None:
@@ -841,31 +841,49 @@ def se_like_history(origin: Path) -> None:
     git(origin, "tag", "v1")
 
 
-def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp_path: Path, capsys,
-                                                                            monkeypatch) -> None:
-    """scripts/rewrite_history.py's rewrite of a fresh clone, end to end: `fast-export` through its
-    filter into `fast-import` streams only in real git (the fake streams nothing), so its parts
-    are tests/test_rewrite_history.py's and this case holds the whole against real git."""
-    import rewrite_history  # scripts/ is on the path (tests/conftest.py)
+def rewritten(se_binary: Path, home: Path, clone: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """`se public-check rewrite --repo <clone>` (components/public-check rewrite.go) on real git
+    with nothing of the machine's configuration, as `isolated_git` runs it."""
+    config = home / "gitconfig"
+    env = {name: value for name, value in os.environ.items()
+           if name not in RUNNER_VARIABLES and not name.startswith(PASSED_CONFIG)}
+    env.update(HOME=str(home), XDG_CONFIG_HOME=str(home), GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_GLOBAL=str(config), SE_GIT_DOOR="real")
+    return subprocess.run([str(se_binary), "public-check", "rewrite", "--repo", str(clone), *options], env=env,
+                          capture_output=True, text=True, check=False)
 
+
+def census(clone: Path) -> tuple[int, int]:
+    """The addresses in every identity and message of the clone's branches and tags, and its
+    identities other than the project's `mb <mb>`, read apart from the rewrite's own census."""
+    identities = git(clone, "log", "--format=%an <%ae>%n%cn <%ce>", "--branches", "--tags").splitlines()
+    identities += git(clone, "for-each-ref", "--format=%(taggername) %(taggeremail)", "refs/tags").splitlines()
+    texts = git(clone, "log", "--format=%an %ae %cn %ce %B", "--branches", "--tags")
+    texts += git(clone, "for-each-ref", "--format=%(taggername) %(taggeremail) %(contents)", "refs/tags")
+    foreign = sum(line.strip() not in ("mb <mb>", "") for line in identities)
+    return texts.count("@"), foreign
+
+
+@pytest.mark.spawns("contract: git, the history rewrite of components/public-check on real git, run as the se binary")
+def test_the_history_rewrite_rewrites_every_branch_and_tag_commit_by_commit(tmp_path: Path, se_binary: Path) -> None:
+    """The history rewrite of a fresh clone, end to end: it writes commits and tags, which only real
+    git does, so this case of the door's contract suite holds the whole against real git, its parts
+    the component's Go tests (components/public-check rewrite_test.go)."""
     home = tmp_path / "home"
-    monkeypatch.setenv("HOME", str(home))  # no machine's ~/.se identity for the check
     with git_door.use(isolated_git(home)):
         se_like_history(tmp_path / "origin")
         clone = fake_git.clone(tmp_path / "origin", tmp_path / "clone", "--no-local")
         git(clone, "branch", "-q", "feature", "origin/feature")
-        before = rewrite_history.census(clone, ("mb", "mb"))
-        assert before.total() and before.foreign  # the history as published carries both
+        before = census(clone)
+        assert before[0] and before[1]  # the history as published carries both
         old_head, old_tree = git(clone, "rev-parse", "main"), git(clone, "rev-parse", "main^{tree}")
         old_side_tree = git(clone, "rev-parse", "origin/side^{tree}")
         old_tags = {name: git(clone, "rev-parse", f"{name}^{{commit}}") for name in git(clone, "tag").split()}
-        capsys.readouterr()
+        done = rewritten(se_binary, home, clone)
+        assert done.returncode == 0, done.stdout + done.stderr
+        out = done.stdout
 
-        assert rewrite_history.main(["--repo", str(clone)]) == 0
-        out = capsys.readouterr().out
-
-        after = rewrite_history.census(clone, ("mb", "mb"))
-        assert (after.total(), after.foreign) == (0, 0), capsys.readouterr()
+        assert census(clone) == (0, 0), out
         messages = [m.lstrip("\n") for m in git(clone, "log", "--format=%B%x00", "main").split("\x00")]
         assert not any("co-authored-by" in m.lower() or "claude-session" in m.lower() for m in messages)
         assert "Add the feature (requirement 3)\n\nIt follows as asked.\n" in messages
@@ -878,7 +896,7 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
         assert git(clone, "rev-parse", "side^{tree}") == old_side_tree
         assert git(clone, "status", "--porcelain") == ""
         mapping = dict(line.split() for line in
-                       (clone / ".git" / rewrite_history.MAP_FILE).read_text().splitlines())
+                       (clone / ".git" / "rewrite-commit-map").read_text().splitlines())
         new_tags = {name: git(clone, "rev-parse", f"{name}^{{commit}}") for name in git(clone, "tag").split()}
         assert new_tags == {name: mapping[old] for name, old in old_tags.items()}
         assert new_tags["v0.1.0"] == old_tags["v0.1.0"]  # the clean root keeps its id
@@ -899,6 +917,28 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
     assert f"main {old_head[:12]} -> {mapping[old_head][:12]} (same tree)" in out
     assert "3 of 4 tags moved to their rewritten commits" in out
     assert "main: .public-check-allow line 1: commit:" in out and "delete it" in out
+
+@pytest.mark.spawns("contract: git, the history rewrite's refusals on real git, run as the se binary")
+def test_the_history_rewrite_refuses_a_shallow_a_bare_or_a_changed_clone_and_moves_nothing(
+        tmp_path: Path, se_binary: Path) -> None:
+    home = tmp_path / "home"
+    with git_door.use(isolated_git(home)):
+        se_like_history(tmp_path / "origin")
+        clone = fake_git.clone(tmp_path / "origin", tmp_path / "clone", "--no-local")
+        shallow = fake_git.clone((tmp_path / "origin").as_uri(), tmp_path / "shallow", "--depth", "1")
+        fake_git.init(tmp_path / "bare.git", "--bare")
+        (clone / "se.toml").write_text("changed\n", encoding="utf-8")
+        head = git(clone, "rev-parse", "main")
+    for repo, said in ((shallow, "fetch --unshallow"), (tmp_path / "bare.git", "is a bare repository"),
+                       (clone, "has local changes")):
+        done = rewritten(se_binary, home, repo)
+        assert done.returncode == 2 and said in done.stderr, done.stderr
+    with git_door.use(isolated_git(home)):
+        assert git(clone, "rev-parse", "main") == head
+        git(clone, "checkout", "-q", "--", "se.toml")
+    done = rewritten(se_binary, home, clone, "--identity", "alice")
+    assert done.returncode == 2 and "no project identity" in done.stderr
+
 
 # What the public check and se's hooks ask of git (tests/test_public_check.py, tests/test_push_guard.py)
 

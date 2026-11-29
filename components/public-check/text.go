@@ -77,17 +77,9 @@ func localOf(request TextRequest) (*LocalList, error) {
 func Text(request TextRequest) (any, error) {
 	switch request.Ask {
 	case "patterns":
-		email := ""
-		for _, p := range Generic {
-			if p.Label == "email-address" {
-				email = p.Regex.String()
-			}
-		}
-		return map[string]string{"tracker_reference": TrackerReference, "attribution_trailer": AttributionTrailer,
-			"message_address": MessageAddress, "email_address": email}, nil
+		return map[string]string{"tracker_reference": TrackerReference}, nil
 	case "message":
-		return map[string]any{"references": TrackerReferences(request.Text), "trailers": AttributionTrailers(request.Text),
-			"addresses": MessageAddresses(request.Text), "emails": Emails(request.Text)}, nil
+		return map[string]any{"references": TrackerReferences(request.Text), "addresses": MessageAddresses(request.Text)}, nil
 	case "github-owner":
 		return map[string]bool{"made": MadeOnGitHubByOwner(request.Author, request.Committer, request.Owner)}, nil
 	case "local":

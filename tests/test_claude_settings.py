@@ -54,7 +54,7 @@ RELEASES = [
 OTHERS = [
     "uv run python scripts/work_tickets.py integrate --worktree . 12",
     "uv run python scripts/work_tickets.py release-trailer --issue-body body.md feature",
-    "uv run python scripts/rewrite_history.py --repo .",
+    "se public-check rewrite --repo .",
 ]
 
 

@@ -46,7 +46,6 @@
   "tests/test_retro.py": 0.3,
   "tests/test_review.py": 0.1,
   "tests/test_review_gate.py": 0.0,
-  "tests/test_rewrite_history.py": 0.0,
   "tests/test_rule_book.py": 0.0,
   "tests/test_runme.py": 0.2,
   "tests/test_se_component.py": 0.0,
