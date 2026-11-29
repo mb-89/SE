@@ -4,7 +4,7 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 `components/ports.toml` names each port and the Python originals it retires).
 
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
-stdin and the answer's JSON on its stdout: `se template fill|check` (scripts/template_door.py),
+stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`). The binary is the session's: the one its
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such

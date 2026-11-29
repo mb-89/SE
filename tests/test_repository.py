@@ -513,11 +513,11 @@ def test_an_import_of_the_python_template_engine_warns_and_at_the_level_error_fa
                                                   encoding="utf-8")
     assert hygiene.template_engine_findings(tmp_path) == [
         "scripts/caller.py:2: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py (fill, check)",
+        "scripts/template_door.py",
         "scripts/caller.py:3: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py (fill, check)",
+        "scripts/template_door.py",
         "tests/test_x.py:1: imports the Python template engine; ask the Go engine through "
-        "scripts/template_door.py (fill, check)",
+        "scripts/template_door.py",
     ]
     found = {"template-engine": hygiene.template_engine_findings(tmp_path)}
     monkeypatch.setattr(hygiene, "checks", lambda root: found)

@@ -59,7 +59,7 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
   (`scripts/hygiene.py` `ORIGINALS_LEVEL`).
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
-  stdout: `se template fill|check` ([The template engine in Go](#the-template-engine-in-go)) and
+  stdout: `se template <verb>` ([The template engine in Go](#the-template-engine-in-go)) and
   `se fleet check` (`fleet/cli.go`), which `work_tickets.py fleet-check` and the greeting ask; the
   review trigger has its own door, `scripts/review_door.py` (`se review-due`).
 - **In tests.** No test starts the binary: the process door's fake answers a verb from the
@@ -123,13 +123,19 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   `drop`, `missing`, `with`, `none`, `text_as`, `title_as` and `result`. An adapter written wrong
   for its checker fails the check with the Python engine's error. The cases hold each adapter's
   texts: what its writer writes and every refusal.
-- **The command line's door.** `se template fill|check` (`cli.go`) answers one verb: the request's
-  JSON on stdin, its answer's JSON on stdout. A Python script asks the Go engine through
-  [scripts/template_door.py](../scripts/template_door.py) and keeps no engine of its own; where the
-  session's binary is older than the verb, the door runs it with `go run` from `components/`.
-  `accept` stays on the bus, as a filled template's seal holds only in the process that made it.
-  `retro_deck.py` fills the deck so; hygiene's check `template-engine` warns at each script that
-  still imports the Python engine (work issue go-template-engine-only).
+- **The command line's door.** `se template <verb>` (`cli.go`, `verbs.go`, `scaffold.go`) answers
+  one verb: the request's JSON on stdin, its answer's JSON on stdout. The verbs are `cli.go`
+  `Verbs`: fill and check as on the bus, parse, render, show (a template's fields and sections),
+  stamp, answers (a fielded template's answered fields), front (the YAML subset) and scaffold (a
+  code template's files). `--tree` reads the checkout's own templates from its working tree, `--at`
+  as they stood at a commit.
+  - A Python script asks the Go engine through [scripts/template_door.py](../scripts/template_door.py)
+    and keeps no engine of its own; where the session's binary is older than the verb, the door
+    runs it with `go run` from `components/`. `accept` stays on the bus, as a filled template's
+    seal holds only in the process that made it.
+  - Hygiene's check `template-engine` warns at each script that still imports the Python engine
+    (work issue go-template-engine-only); a test answers the scaffold from the engine's recording
+    (`template/testdata/answers.json`, `tests/go_answers.py`).
 - **Where Go answers otherwise.** Python keeps a lone surrogate of a JSON string, Go reads it as
   U+FFFD.
 
