@@ -12,8 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"kern/git"
-	"se/components/template"
+	"kern/v4/git"
 )
 
 // Hooks is the folder of se's git hooks, beside the se-script they run (AGENTS.md "Public safety").
@@ -152,8 +151,8 @@ func isFile(path string) bool {
 // SetHooks is the start's hooks step: it points a project checkout whose core.hooksPath is unset
 // at se's hooks, as scripts/setup.sh does, so a fresh clone's first commit already runs the public
 // check. A checkout that has one keeps it, whatever it names. The hooks are the checkout's own
-// where it carries se's (se's own checkout, `.githooks`), else those of the se component its
-// se.toml pins, else those of the SE at seRoot. It answers the line to show: empty where nothing
+// where it carries se's (se's own checkout, `.githooks`), else those of the SE at seRoot, as a
+// project pins no SE (docs/method.md "The pin"). It answers the line to show: empty where nothing
 // changed, else the checkout's own hooks that stop running with the command that keeps them; it
 // fails open.
 func SetHooks(ctx context.Context, seRoot, root string) string {
@@ -169,9 +168,6 @@ func SetHooks(ctx context.Context, seRoot, root string) string {
 	hooks := filepath.ToSlash(filepath.Join(seRoot, Hooks))
 	if isFile(filepath.Join(root, Hooks, "se-script")) {
 		hooks = Hooks
-	} else if dir, pinned, err := template.ComponentDir(root, "se"); err == nil && pinned &&
-		isFile(filepath.Join(dir, Hooks, "se-script")) {
-		hooks = filepath.ToSlash(filepath.Join(dir, Hooks)) // else the start goes on with this SE's hooks
 	}
 	folder, stopped := Own(ctx, root, hooks)
 	if _, err := git.Run(ctx, root, "config", "core.hooksPath", hooks); err != nil {

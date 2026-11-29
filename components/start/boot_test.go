@@ -228,12 +228,15 @@ func TestTheUpgradeMovesSEAndEachLockWithinItsPinAndTakesNoBreakingRelease(t *te
 	equal(t, r.lock(), lock)
 }
 
-func TestAProjectThatPinsSEKeepsSEWithinThatPin(t *testing.T) {
+func TestAProjectPinOfSEHoldsSENotBack(t *testing.T) {
+	// A project holds no se pin (docs/method.md "The pin"): the boot takes SE's newest release
+	// where the project's se.toml still holds one; the start's components step names its removal
+	// (TestAProjectPinOfSEIsNamedWithItsRemovalAndTheReportStillAppears).
 	r := booted(t)
 	path := filepath.Join(r.project, "se.toml")
 	write(t, path, readFile(t, path)+"\n[components.se]\nversion = \"^1\"\n")
 	lines, _ := r.boot(false)
-	equal(t, lines[2], `SE: installed 1.0.0, pinned ^1 by the project, newest 2.0.0: the upgrade takes 1.1.0; 2.0.0 lies beyond the pin, not taken; to take it, set version = "^2.0" in [components.se] of the project's se.toml`)
+	equal(t, lines[2], "SE: installed 1.0.0, newest 2.0.0: the upgrade takes 2.0.0")
 }
 
 func TestTheBootStopsAfterACheckoutItCannotBringCurrent(t *testing.T) {

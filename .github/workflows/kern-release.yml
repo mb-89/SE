@@ -1,11 +1,11 @@
 # kern's reusable release workflow, for an application's binary (kern's README "Release"): its core
 # plus its Go components, from the folder `directory` names, for six platforms with SHA256SUMS, the
-# same bytes for one commit, through kern's release tool (kern/tools/release, run from that
+# same bytes for one commit, through kern's release tool (kern/v4/tools/release, run from that
 # folder's module), which reads the folder's release.toml. On a pull request it only builds; on a
 # push to main it publishes the release that folder's release.toml names, where it does not exist
 # yet, so a push that changes the version cuts its release. kern's own release runs in kern's
-# repository. An application calls the copy SE writes into it (scripts/se_workflows.py, SE's docs/running.md
-# "Workflows"), with
+# repository. An application calls its own plain copy, made once (scripts/se_workflows.py, SE's
+# docs/running.md "Workflows"), with
 #
 #   jobs:
 #     release:
@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # kern at the release tag the folder's go.mod requires, which it replaces kern
-      # by: the one action the battery calls too (kern-at-pin), whose copy SE writes beside this
+      # by: the one action the battery calls too (kern-at-pin), whose copy stands beside this
       # workflow's (scripts/se_workflows.py).
       - name: kern at the pin
         uses: ./.github/actions/kern-at-pin
@@ -55,11 +55,11 @@ jobs:
       - name: The release the folder names
         id: plan
         working-directory: ${{ inputs.directory }}
-        run: go run kern/tools/release plan --dir . --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_OUTPUT"
+        run: go run kern/v4/tools/release plan --dir . --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_OUTPUT"
       - name: Six binaries and SHA256SUMS
         working-directory: ${{ inputs.directory }}
         run: |
-          go run kern/tools/release build --dir . --out "$RUNNER_TEMP/dist"
+          go run kern/v4/tools/release build --dir . --out "$RUNNER_TEMP/dist"
           ls -l "$RUNNER_TEMP/dist"
           cat "$RUNNER_TEMP/dist/SHA256SUMS"
           (cd "$RUNNER_TEMP/dist" && sha256sum -c SHA256SUMS)

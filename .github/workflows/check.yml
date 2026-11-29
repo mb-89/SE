@@ -9,9 +9,7 @@
 # also the work model's issue rule and its release-kind gate. kern's own tests run in kern's
 # repository, in its check.
 # The job passes only when all pass, so a push or pull request the hooks did not see still fails
-# here. Where se.toml [tests] trust_integrator is on, the job trust passes it on the integrator's
-# record of exactly the tree checked out, and the suite, the Go checks and kern-platforms do not run;
-# a nightly run is the safety net (docs/tests.md "Trusted landings"). SE keeps it off: everything runs, once per tree.
+# here.
 # A tree's suite runs once per landing: every pull request event and every push to main checks the
 # field report and the issue rule again and takes the result of the suite, the Go checks,
 # kern-platforms and showcase from the newest completed run of this landing's own pull requests (the
@@ -27,24 +25,22 @@ on:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   push:
     branches: [main]
-  # The safety net of trusted landings: main's full suite every night.
+  # main's full suite every night, every suite beside it included.
   schedule:
     - cron: "17 3 * * *"
 
 permissions:
   contents: read
   issues: read
-  # The trust job reads the integrator's record and its run; a full pass marks its commit.
-  checks: write
+  # The reuse job reads the runs of a landing's pull requests, which may hold its tree's result.
   actions: read
-  # The trust job reads the pull requests of a landing, whose runs may hold its tree's result.
   pull-requests: read
 
 jobs:
   check:
-    needs: [trust, kern-platforms, showcase]
+    needs: [reuse, kern-platforms, showcase]
     # It runs whatever kern-platforms and showcase answered, and its last steps fail unless each passed
-    # (or was skipped for a trusted landing): a required check that is skipped would count as passed.
+    # (or was skipped for an earlier result taken): a required check that is skipped would count as passed.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     steps:
@@ -154,7 +150,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: uv run python scripts/se_templates.py check-files --changed "origin/$BASE_REF"
       # SE's Go components, on the Go their go.mod pins.
-      - if: needs.trust.outputs.suite == 'run'
+      - if: needs.reuse.outputs.suite == 'run'
         uses: actions/setup-go@v6
         with:
           go-version-file: components/go.mod
@@ -168,14 +164,14 @@ jobs:
       # limit, into the obs folder the suite reads (tests/conftest.py OBS_LOCAL_FOLDER), so the suite's
       # obs fixture finds it installed and reads no github.com to install it again.
       - name: Install obs's adapter component obs-html
-        if: needs.trust.outputs.suite == 'run'
+        if: needs.reuse.outputs.suite == 'run'
         env:
           GH_TOKEN: ${{ github.token }}
           OBS_LOCAL_FOLDER: ${{ github.workspace }}/.se/obs-local
         run: uv run python scripts/build_docs.py --install-html
       # It runs se.toml [tests.checks] first: the layout before the suite's start regenerates it.
       - name: The complete suite and the suites beside it, within their budgets
-        if: needs.trust.outputs.suite == 'run'
+        if: needs.reuse.outputs.suite == 'run'
         env:
           EVENT: ${{ github.event_name }}
         run: |
@@ -187,12 +183,12 @@ jobs:
       # check's, which the gate above recorded on this tree. A
       # scheduled run gates nothing new, so it records no public check to read.
       - name: The tree is acceptable on main
-        if: needs.trust.outputs.suite == 'run' && github.event_name != 'schedule'
+        if: needs.reuse.outputs.suite == 'run' && github.event_name != 'schedule'
         run: uv run python scripts/work_tickets.py accept --worktree .
       # The seconds each test file took in this run, the PowerShell cases among them: the run's
       # artifact file-seconds, from which `work_tickets.py file-seconds` writes tests/file-seconds.json.
       - name: Keep the suite's file seconds
-        if: success() && needs.trust.outputs.suite == 'run'
+        if: success() && needs.reuse.outputs.suite == 'run'
         uses: actions/upload-artifact@v7
         with:
           name: file-seconds
@@ -201,20 +197,20 @@ jobs:
       # The suite's JUnit reports, also from a failed run: se.xml holds every test's seconds, setup
       # time, worker and start, and the runner's cpu; `work_tickets.py test-seconds` reads them.
       - name: Keep the suite's test reports
-        if: ${{ !cancelled() && needs.trust.outputs.suite == 'run' }}
+        if: ${{ !cancelled() && needs.reuse.outputs.suite == 'run' }}
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: ${{ runner.temp }}/test-reports
           if-no-files-found: ignore
-      # A run that took an earlier run's result of this tree (the job trust's decision,
+      # A run that took an earlier run's result of this tree (the job reuse's decision,
       # scripts/ci_reuse.py): passes or fails as that run did, naming it; showcase's result is taken too.
       - name: The suite, the Go checks and kern-platforms of an earlier run of this tree
-        if: needs.trust.outputs.suite == 'reused'
+        if: needs.reuse.outputs.suite == 'reused'
         env:
-          SOURCE: ${{ needs.trust.outputs.source }}
-          RESULT: ${{ needs.trust.outputs.result }}
-          WHY: ${{ needs.trust.outputs.why }}
+          SOURCE: ${{ needs.reuse.outputs.source }}
+          RESULT: ${{ needs.reuse.outputs.result }}
+          WHY: ${{ needs.reuse.outputs.why }}
         run: |
           if [ "$RESULT" = success ]; then
             echo "::notice title=se reused check::the suite, the Go checks, kern-platforms and showcase did not run again: $WHY ($SOURCE)"
@@ -225,11 +221,9 @@ jobs:
       - name: SE's start, hook and setup scripts passed on Windows
         env:
           PLATFORMS: ${{ needs.kern-platforms.result }}
-          SUITE: ${{ needs.trust.outputs.suite }}
+          SUITE: ${{ needs.reuse.outputs.suite }}
         run: |
-          if [ "$SUITE" = trusted ] && [ "$PLATFORMS" = skipped ]; then
-            echo "kern-platforms did not run: the integrator's record of this tree is trusted"
-          elif [ "$SUITE" = reused ] && [ "$PLATFORMS" = skipped ]; then
+          if [ "$SUITE" = reused ] && [ "$PLATFORMS" = skipped ]; then
             echo "kern-platforms did not run: its result is the earlier run's, taken in the step above"
           elif [ "$PLATFORMS" != success ]; then
             echo "::error::kern-platforms answered $PLATFORMS: SE's start, hook, setup and worktree tests on Windows (the job kern-platforms of this run) must pass"
@@ -238,7 +232,7 @@ jobs:
       - name: The README's one command ran green on a fresh runner
         env:
           SHOWCASE: ${{ needs.showcase.result }}
-          SUITE: ${{ needs.trust.outputs.suite }}
+          SUITE: ${{ needs.reuse.outputs.suite }}
         run: |
           if [ "$SUITE" != run ] && [ "$SHOWCASE" = skipped ]; then
             echo "showcase did not run: this run's suite is $SUITE"
@@ -246,18 +240,6 @@ jobs:
             echo "::error::showcase answered $SHOWCASE: the README's one command (the job showcase of this run) must run green on a fresh runner"
             exit 1
           fi
-      # The safety net's bookkeeping, where trust_integrator is on (else they do nothing): a full
-      # pass marks its commit; a failed full run names the trusted records since the last one.
-      - name: Mark the full pass
-        if: success() && needs.trust.outputs.suite == 'run'
-        uses: ./.github/actions/integrator-pass
-        with:
-          mode: full-pass
-      - name: Name the trusted records the failure came through
-        if: failure() && needs.trust.outputs.suite == 'run'
-        uses: ./.github/actions/integrator-pass
-        with:
-          mode: finding
   # The tests of SE's start and hook scripts on Windows, whose paths differ there (a zip), with
   # setup.ps1, RUNME and the worktree clean-up; kern's own tests on Windows run in kern's
   # repository. The job keeps its name, which scripts/work_tickets.py PLATFORM_JOB,
@@ -266,8 +248,8 @@ jobs:
   # `check` needs it and fails unless every leg passed, so the one required check covers it;
   # the Python suite and its budget stay on Linux.
   kern-platforms:
-    needs: trust
-    if: needs.trust.outputs.suite == 'run'
+    needs: reuse
+    if: needs.reuse.outputs.suite == 'run'
     # A leg that runs is bounded here; the time it waits for a runner counts against nothing here,
     # so kern-platforms-queue bounds that (docs/tests.md "Platform legs and their queue").
     timeout-minutes: 45
@@ -309,8 +291,8 @@ jobs:
   # for a runner after 20 minutes is reported as never run, not as a test failure, and the run is
   # cancelled; check-rerun.yml re-runs a first attempt so cancelled once.
   kern-platforms-queue:
-    needs: trust
-    if: needs.trust.outputs.suite == 'run'
+    needs: reuse
+    if: needs.reuse.outputs.suite == 'run'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -327,8 +309,8 @@ jobs:
   # under test, and it runs from an empty folder: it gets SE, RUNME installs what the runner lacks,
   # and the showcase exits non-zero when anything is broken. `check` needs it and fails unless it passed.
   showcase:
-    needs: trust
-    if: needs.trust.outputs.suite == 'run'
+    needs: reuse
+    if: needs.reuse.outputs.suite == 'run'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -342,13 +324,11 @@ jobs:
           echo "$command"
           folder=$(mktemp -d)
           cd "$folder" && bash -c "$command"
-  # Whether this run runs the suite, the Go checks and kern-platforms (output suite: run), or passes
-  # on the integrator's record of exactly this tree (trusted, docs/tests.md "Trusted landings": only where
-  # se.toml [tests] trust_integrator is on, never on the safety net's runs; its full history counts
-  # the landings for se.toml [tests] full_every), or takes an earlier run's result for this tree
-  # (reused, with source, result and why; docs/tests.md "One suite run per tree"). The decision step
-  # is named with this run's reuse key, from which a later run reads it.
-  trust:
+  # Whether this run runs the suite, the Go checks and kern-platforms (output suite: run), or takes
+  # an earlier run's result for this tree (reused, with source, result and why; docs/tests.md "One
+  # suite run per tree"). The decision step is named with this run's reuse key, from which a later
+  # run reads it.
+  reuse:
     runs-on: ubuntu-26.04
     outputs:
       suite: ${{ steps.reuse.outputs.suite }}
@@ -359,10 +339,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - id: lookup
-        uses: ./.github/actions/integrator-pass
-        with:
-          mode: lookup
       - id: key
         name: The reuse key of this tree and its Component kinds
         run: python3 scripts/ci_reuse.py key
@@ -370,5 +346,4 @@ jobs:
         name: Reuse an earlier result of this tree (reuse key ${{ steps.key.outputs.key }})
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TRUSTED: ${{ steps.lookup.outputs.trusted }}
-        run: python3 scripts/ci_reuse.py decide --trusted "$TRUSTED"
+        run: python3 scripts/ci_reuse.py decide

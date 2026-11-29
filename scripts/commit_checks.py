@@ -9,7 +9,10 @@ before it exists (docs/settings.md "Commit checks").
 forbids = ["go", "run", "./cmd/kern", "forbids"]
 ```
 
-Each entry is a check's name and its command, an argument array run without a shell. The hook runs
+Each entry is a check's name and its command, an argument array run without a shell. `<se>` in an
+argument stands for the SE that runs, so a project's check names SE's scripts with no SE clone
+and no pin (`["uv", "run", "--no-project", "python", "<se>/scripts/readme.py", "check"]`), and SE's
+`scripts/` leads `PYTHONPATH` for every check. The hook runs
 every check in a copy of the index, the tree the commit records, with the repository's git
 variables removed, so neither an unstaged edit nor the working tree's untracked files decide. The
 table is read from the staged `se.toml`, the settings the commit itself carries.
@@ -126,8 +129,23 @@ def write_tree(entries: list[tuple[str, str, str]], contents: list[bytes], folde
             target.chmod(0o755)
 
 
+SE_ROOT = Path(__file__).resolve().parents[1]
+SE_PLACEHOLDER = "<se>"  # in a check's argument: the SE that runs (docs/settings.md "Commit checks")
+
+
 def environment() -> dict[str, str]:
-    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION}
+    """The environment of a check: the hook's without git's location of the committing
+    repository, with SE's scripts first on `PYTHONPATH`."""
+    found = {name: value for name, value in os.environ.items() if name not in GIT_LOCATION}
+    scripts = str(SE_ROOT / "scripts")
+    paths = [part for part in found.get("PYTHONPATH", "").split(os.pathsep) if part and part != scripts]
+    found["PYTHONPATH"] = os.pathsep.join([scripts, *paths])
+    return found
+
+
+def resolved(command: list[str]) -> list[str]:
+    """`command` with each `<se>` standing for the SE that runs, by its POSIX path."""
+    return [part.replace(SE_PLACEHOLDER, SE_ROOT.as_posix()) for part in command]
 
 
 def run(root: Path, out=None, err=None) -> int:
@@ -152,7 +170,7 @@ def run(root: Path, out=None, err=None) -> int:
         for name, command in named.items():
             shown = " ".join(command)
             try:
-                result = process_door.run(command, cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
+                result = process_door.run(resolved(command), cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
                                          capture_output=True, text=True, errors="replace", check=False)
             except OSError as error:
                 print(f"commit check {name}: error: `{shown}` cannot start: {error}; refusing the "

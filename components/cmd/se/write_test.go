@@ -11,9 +11,9 @@ import (
 	"sync"
 	"testing"
 
-	"kern/components/clock"
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/clock"
+	"kern/v4/components/github"
+	"kern/v4/index"
 	"se/components/template"
 )
 

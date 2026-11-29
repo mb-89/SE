@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-import ci_trust  # scripts/ is on the path (tests/conftest.py)
 import fake_processes
 import se_modules
 
@@ -27,10 +26,10 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
     workflow = WORKFLOW.read_text(encoding="utf-8")
     jobs = workflow[workflow.index("\njobs:\n"):]
     assert re.findall(r"(?m)^  (\w[\w-]*):\n", jobs) == ["check", "kern-platforms", "kern-platforms-queue",
-                                                         "showcase", "trust"], (
+                                                         "showcase", "reuse"], (
         "the Go components run in the required job check, SE's start and hook on Windows in "
-        "kern-platforms, which check needs and kern-platforms-queue bounds the queue of; trust "
-        "decides whether either runs (docs/tests.md \"Trusted landings\")"
+        "kern-platforms, which check needs and kern-platforms-queue bounds the queue of; reuse "
+        "decides whether either runs (docs/tests.md \"One suite run per tree\")"
     )
     setups = re.findall(r"uses: actions/setup-go@v(\d+)\n        with:\n((?:          .*\n)+)", workflow)
     assert len(setups) == 1, "Go is set up on Linux only, for SE's Go components"
@@ -62,7 +61,7 @@ def test_the_check_places_kern_at_the_require_before_anything_reads_it() -> None
     assert ("      - name: kern at the pin components/go.mod requires\n"
             "        run: uv run python scripts/se_modules.py sync --fresh kern\n") in workflow
     replace = (PROJECT / "components" / "go.mod").read_text(encoding="utf-8")
-    assert re.search(r"(?m)^replace kern => \.\./\.se/modules/kern$", replace)
+    assert re.search(r"(?m)^replace kern/v4 => \.\./\.se/modules/kern$", replace)  # kern 4 on: the major in the path
 
 
 def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() -> None:
@@ -90,7 +89,7 @@ def test_the_required_check_fails_unless_ses_start_and_hook_passed_on_windows() 
     assert ("        if: runner.os == 'Windows'\n        shell: powershell\n"
             "        run: uv run pytest -q tests/test_windows_entry.py\n") in platforms
     assert "work_tickets.py suite" not in platforms, "the Python suite and its budget stay on Linux"
-    assert "    needs: [trust, kern-platforms, showcase]\n" in check
+    assert "    needs: [reuse, kern-platforms, showcase]\n" in check
     # A required check that is skipped counts as passed: check runs whatever kern-platforms answered.
     assert "    if: ${{ !cancelled() }}\n" in check
     assert re.search(r'if \[ "\$PLATFORMS" != success \]; then\n.*\n\s+exit 1', check), "check fails unless kern-platforms passed"
@@ -119,10 +118,6 @@ def step(job: dict, name: str) -> dict:
     return found[0]
 
 
-UNTRUSTED = "needs.trust.outputs.trusted != 'true'"
-KERN_AT_THE_PIN = {"repository": "${{ job.workflow_repository }}", "ref": "${{ job.workflow_sha }}",
-                   "path": ".kern-battery"}
-INTEGRATOR_PASS = "./.kern-battery/.github/actions/integrator-pass"
 # The one action that places kern, the battery's and the release's (docs/running.md "Workflows").
 KERN_AT_PIN = "./.github/actions/kern-at-pin"
 ACTION = PROJECT / KERN_AT_PIN / "action.yml"
@@ -142,61 +137,22 @@ def test_the_battery_holds_the_applications_tests_to_se_toml_tests() -> None:
     assert "if seconds > limit:" in tests["run"] and "if seconds > target:" in tests["run"]
 
 
-def test_the_battery_passes_on_the_integrators_record_through_kern_at_the_applications_pin() -> None:
-    """SE's docs/tests.md "Trusted landings": the job trust runs integrator-pass from the kern commit the
-    battery runs at, the tag the application pins, and the battery's vet and tests run only where
-    it does not vouch for the tree."""
+def test_the_battery_runs_in_full_on_the_callers_permissions_and_trusts_no_record() -> None:
+    """A project's CI runs its own tests its own way (SE's docs/method.md "What goes with the second
+    run"): the battery has one job, vets and tests every run, and reads no record of the integrator's."""
     battery = workflow(BATTERY)
-    assert list(battery["jobs"]) == ["trust", "battery"]
-    # The caller's permissions apply: contents: read where trust is off, checks: write and
-    # actions: read where an application turns it on.
-    assert "permissions" not in battery
-    assert all("permissions" not in job for job in battery["jobs"].values())
-    trust = battery["jobs"]["trust"]
-    assert trust["outputs"] == {"trusted": "${{ steps.lookup.outputs.trusted }}"}
-    assert trust["steps"][0] == {"uses": "actions/checkout@v7", "with": {"fetch-depth": 0}}, (
-        "the application's checkout, with the history full_every counts")
-    kern = step(trust, "kern at the tag the application pins")
-    assert kern["uses"] == "actions/checkout@v7" and KERN_AT_THE_PIN.items() <= kern["with"].items()
-    sparse = kern["with"]["sparse-checkout"].split()
-    lookup = step(trust, "The integrator's record of this tree")
-    assert lookup["id"] == "lookup" and lookup["uses"] == INTEGRATOR_PASS
-    assert lookup["with"] == {"mode": "lookup", "worktree": "${{ inputs.directory }}"}
-    # What the sparse checkout holds is what the action runs: its action.yml and SE's scripts.
-    action = PROJECT / INTEGRATOR_PASS.removeprefix("./.kern-battery/") / "action.yml"
-    assert action.is_file()
-    assert '"$GITHUB_ACTION_PATH/../../../scripts/ci_trust.py"' in action.read_text(encoding="utf-8")
-    assert sparse == [".github/actions", "scripts"]
-    assert (PROJECT / "scripts" / "ci_trust.py").is_file() and (PROJECT / "scripts" / "git_door.py").is_file()
-
+    assert list(battery["jobs"]) == ["battery"]
+    assert "permissions" not in battery and "permissions" not in battery["jobs"]["battery"]
     job = battery["jobs"]["battery"]
-    assert job["needs"] == "trust"
     assert job["steps"][0] == {"uses": "actions/checkout@v7"}
-    notice = step(job, "The integrator's record of this tree is trusted")
-    assert notice["if"] == "needs.trust.outputs.trusted == 'true'"
-    for name in ("kern at the pin", "actions/setup-go", "astral-sh/setup-uv", "The Go code vets",
-                 "The tests, within their budget"):
-        assert step(job, name)["if"] == UNTRUSTED, name
+    assert all("if" not in s for s in job["steps"]), "every step runs"
     # kern at the commit the application's se.lock locks, before the vet builds on it.
     kern = step(job, "kern at the pin")
     assert kern["uses"] == KERN_AT_PIN and kern["with"] == {"folder": "${{ inputs.directory }}"}
     order = [s.get("name") or s.get("uses") for s in job["steps"]]
     assert order.index("actions/checkout@v7") < order.index("kern at the pin") < order.index("The Go code vets")
-    # The safety net's bookkeeping, after the tests: kern's action at the pin, a full pass marked, a
-    # failure's trusted records named.
-    names = [s.get("name") for s in job["steps"]]
-    net = step(job, "kern at the tag the application pins, for the safety net")
-    assert names.index(net["name"]) > names.index("The tests, within their budget")
-    assert net["if"] == f"${{{{ !cancelled() && {UNTRUSTED} }}}}"
-    assert KERN_AT_THE_PIN.items() <= net["with"].items() and net["with"]["sparse-checkout"].split() == sparse
-    for name, mode, when in (("Mark the full pass", "full-pass", "success()"),
-                             ("Name the trusted records the failure came through", "finding", "failure()")):
-        bookkeeping = step(job, name)
-        assert bookkeeping["uses"] == INTEGRATOR_PASS
-        assert bookkeeping["with"] == {"mode": mode, "worktree": "${{ inputs.directory }}"}
-        assert bookkeeping["if"] == f"{when} && {UNTRUSTED}", name
-        assert names.index(name) > names.index(net["name"])
-    assert set(ci_trust.COMMANDS) >= {"lookup", "full-pass", "finding"}
+    text = BATTERY.read_text(encoding="utf-8")
+    assert "integrator-pass" not in text and "job.workflow" not in text and "trust" not in text
 
 
 def test_the_template_is_a_bare_application_in_ses_shape() -> None:
@@ -222,16 +178,12 @@ def test_the_template_is_a_bare_application_in_ses_shape() -> None:
     assert 'cli.Run("app", os.Args[1:], os.Stdout, os.Stderr)' in main
 
 
-def test_the_template_keeps_trust_off_so_its_ci_runs_the_full_battery() -> None:
-    """The template application leaves se.toml [tests] trust_integrator at its default, off: the
-    battery's trust job answers false, and its check grants only contents: read and no schedule."""
-    tests = tomllib.loads((TEMPLATE / "se.toml").read_text(encoding="utf-8"))["tests"]
-    assert "trust_integrator" not in tests and "full_every" not in tests
-    assert ci_trust.trust_settings(TEMPLATE).on is False
+def test_the_templates_check_runs_the_full_battery() -> None:
+    """The template application's check calls the battery on contents: read, with no schedule."""
     check = workflow(TEMPLATE / ".github" / "workflows" / "check.yml")
     assert check["jobs"] == {"check": {"uses": "./.github/workflows/kern-battery.yml"}}
     assert check["permissions"] == {"contents": "read"}
-    assert set(check["on"]) == {"pull_request", "push"}, "no nightly safety net: nothing is trusted"
+    assert set(check["on"]) == {"pull_request", "push"}
 
 
 def test_kerns_workflows_use_only_node_24_actions() -> None:
@@ -262,8 +214,8 @@ def test_the_release_is_reusable_built_on_every_change_and_published_only_from_m
     plan, archives = step(build, "The release the folder names"), step(build, "Six binaries and SHA256SUMS")
     for each in (plan, archives):
         assert each["working-directory"] == "${{ inputs.directory }}", "kern's tool runs from the binary's module"
-    assert plan["run"].startswith('go run kern/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
-    assert 'go run kern/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
+    assert plan["run"].startswith('go run kern/v4/tools/release plan --dir . --repository "$GITHUB_REPOSITORY"')
+    assert 'go run kern/v4/tools/release build --dir . --out "$RUNNER_TEMP/dist"' in archives["run"]
     assert "sha256sum -c SHA256SUMS" in archives["run"]
     assert build["outputs"]["binary"] == "${{ steps.plan.outputs.binary }}", "the artifact and title carry the binary's name"
     publish = release["jobs"]["publish"]

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers|scaffold|front>`: the request's JSON on

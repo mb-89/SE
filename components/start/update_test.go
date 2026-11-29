@@ -331,6 +331,20 @@ func TestSetRequireMovesTheGoPinsRequireIncompatibleAboveMajorOne(t *testing.T) 
 	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tgolang.org/x/sys v0.41.0\n\tkern v3.3.0+incompatible\n)\n")
 }
 
+func TestSetRequireMovesARequireWhosePathCarriesItsMajorToTheNewMajorPlain(t *testing.T) {
+	// kern from 4 on is kern/v<major> (se_modules.py `go_version`): no +incompatible, and a new
+	// major moves the path, whose imports kern's upgrade guide rewrites.
+	root := t.TempDir()
+	write(t, filepath.Join(root, "se.toml"), "[components.kern]\ngo = \"components/go.mod\"\n")
+	write(t, filepath.Join(root, "components", "go.mod"), "module se/components\n\nrequire (\n\tkern/v4 v4.0.0\n)\n")
+	old, err := start.SetRequire(root, "kern", "components/go.mod", start.Version{4, 3, 0})
+	equal(t, [2]any{old, err}, [2]any{"4.0.0", error(nil)})
+	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tkern/v4 v4.3.0\n)\n")
+	_, err = start.SetRequire(root, "kern", "components/go.mod", start.Version{5, 0, 0})
+	equal(t, err, error(nil))
+	equal(t, readFile(t, filepath.Join(root, "components", "go.mod")), "module se/components\n\nrequire (\n\tkern/v5 v5.0.0\n)\n")
+}
+
 func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *testing.T) {
 	base := t.TempDir()
 	se, project := filepath.Join(base, "se"), filepath.Join(base, "project")

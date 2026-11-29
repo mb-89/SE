@@ -1078,6 +1078,36 @@ def misses(refusals: list[str], check: str) -> bool:
     return any(refusal.startswith(f"{check}:") for refusal in refusals)
 
 
+# The one acceptance as one list (work model "One acceptance"): each named step of CI's `check`
+# job (.github/workflows/check.yml), with the functions by which `deliver` and `integrate` run the
+# same check, (deliver's, integrate's) for each check it holds; or why it is no check of the tree
+# a checkout can run. tests/test_work_tickets.py reads the job's steps, so a check CI runs and
+# neither command does fails there.
+CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
+    "Gate the commits": (("push_gate", "push_gate"),),
+    "The pull request names an open work issue": (("issue_rule", "landing_issue_rule"),),
+    "The pull request states its release kind": (("release_kind_problems", "release_trailer"),),
+    # The suite's tree check go-vet syncs kern lock-only first (se.toml [tests.checks.go-vet]).
+    "kern at the pin components/go.mod requires": (("run_suite", "run_suite"),),
+    "The pull request's field report follows the template": (
+        ("checked_report", "pull_request_report"), ("surface_proof", "surface_proof")),
+    "The changed files a template claims follow their templates": (
+        ("claimed_files_problem", "claimed_files_problem"),),
+    "Install obs's adapter component obs-html": "setup: installs what the suite's docs build reads",
+    "The complete suite and the suites beside it, within their budgets": (("run_suite", "run_suite"),),
+    "The tree is acceptable on main": (("guard_pushed_tree", "guard_pushed_tree"),),
+    "Keep the suite's file seconds": "keeps the run's file seconds; checks nothing",
+    "Keep the suite's test reports": "keeps the run's test reports; checks nothing",
+    "The suite, the Go checks and kern-platforms of an earlier run of this tree":
+        "takes an earlier run's verdicts on the same tree (ci_reuse.py); checks nothing new",
+    "SE's start, hook and setup scripts passed on Windows":
+        "reads the job kern-platforms, on Windows, which no Linux checkout runs; deliver names a "
+        "branch that needs its legs (platform_warning, guidance note platform-code-legs)",
+    "The README's one command ran green on a fresh runner":
+        "reads the job showcase, the README's command on a fresh runner, which no checkout is",
+}
+
+
 def run_acceptance(root: Path) -> None:
     """Run each check `acceptance` misses on HEAD, so its verdict is recorded on HEAD's tree, then
     refuse what still fails: `deliver` calls it after merging the newest integration branch, whose
@@ -1143,9 +1173,9 @@ def run_public_check(root: Path, previous: str) -> None:
                       "Remove the hits on the branch or add a reasoned allow entry, then integrate again")
 
 
-def public_check_gate(root: Path, arguments: list[str], remedy: str) -> None:
-    """se's public check of `root` with `arguments`; a failure refuses, nothing pushed, naming
-    `remedy`, the check's output and how a project turns the check off."""
+def public_check_gate(root: Path, arguments: list[str], remedy: str, done: str = "nothing was pushed") -> None:
+    """se's public check of `root` with `arguments`; a failure refuses, `done` (nothing pushed),
+    naming `remedy`, the check's output and how a project turns the check off."""
     result = process_door.run(
         [sys.executable, str(PUBLIC_CHECK), "--repo", str(root), *arguments],
         capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
@@ -1154,7 +1184,7 @@ def public_check_gate(root: Path, arguments: list[str], remedy: str) -> None:
         detail = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
         raise QueueError(
             f"Public check failed ({PUBLIC_CHECK.name}, required by project.public_check in "
-            f"se.toml); nothing was pushed. {remedy}: {detail}; "
+            f"se.toml); {done}. {remedy}: {detail}; "
             f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
         )
 
@@ -1293,6 +1323,7 @@ def synced(root: Path) -> str:
         main_ref = f"origin/{integration_branch(root)}"
     else:
         main_ref = integration_branch(root)
+    check_starting_tree(root, main_ref)
     merged = run_git(root, "merge", "--no-edit", main_ref)
     if merged.returncode != 0:
         detail = failure_detail(merged)
@@ -1316,39 +1347,42 @@ def synced(root: Path) -> str:
     commit = run_git(root, "rev-parse", "--short", main_ref)
     if commit.returncode != 0 or not commit.stdout.strip():
         raise QueueError(f"Merged {main_ref} but cannot determine its commit")
-    se_module_at_lock(root)
     return commit.stdout.strip()
 
 
-#: The module name of se itself, in a repository that pins it (docs/modules.md "Modules").
-SE_MODULE = "se"
+def is_se_checkout(root: Path) -> bool:
+    """Whether `root` is a checkout of SE itself, which carries its own public check and runs it
+    in its own CI; every other checkout is a project SE manages (docs/method.md "What CI still
+    checks")."""
+    return (root / "scripts" / PUBLIC_CHECK.name).is_file()
 
 
-def se_module_at_lock(root: Path) -> None:
-    """Move the checkout's clone of se (`.se/modules/se`) to the pin the merged se.lock names, so
-    the public check and the scripts run from it are at that pin after the merge; a repository
-    that pins no se, a local path in its place or a clone not placed yet is left as it is
-    (`se_modules.py sync se` places it)."""
-    modules = sibling("se_modules")
-    clone = root / modules.MODULES_DIR / SE_MODULE
-    if not (root / modules.MANIFEST).is_file() or not modules.is_populated(clone):
+def project_environment(root: Path, environ: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment a project's suite, setup, tree checks and suites beside run in: in a
+    project other than SE, SE's `scripts/` leads `PYTHONPATH`, so a project's tests and checks
+    reach SE's modules (the spawn guard among them) at the SE that runs, with no clone and no pin;
+    SE's own checkout runs as it is."""
+    environment = dict(os.environ if environ is None else environ)
+    if is_se_checkout(root):
+        return environment
+    scripts = str(PUBLIC_CHECK.parent)
+    paths = [part for part in environment.get("PYTHONPATH", "").split(os.pathsep) if part]
+    environment["PYTHONPATH"] = os.pathsep.join([scripts, *(part for part in paths if part != scripts)])
+    return environment
+
+
+def check_starting_tree(root: Path, start: str) -> None:
+    """The start check of a managed project: SE's public check of the tree `start` names, the
+    integration branch sync merges, before SE commits on top of it; a hit stops sync, naming each
+    finding. A project's own CI runs no SE check, so a push no SE session made meets it here
+    (docs/method.md "What CI still checks"). SE's own checkout, whose CI runs it, and a project
+    that turns the check off are left alone."""
+    if is_se_checkout(root) or not public_check_enabled(root):
         return
-    try:
-        module = next((item for item in modules.load_manifest(root) if item.name == SE_MODULE), None)
-        if module is None:
-            return
-        local = modules.load_local(modules.default_local_config())
-        source = modules.resolve(root, module, local)
-        if source.kind != "pinned":
-            return
-        before = modules.git(clone, "rev-parse", "HEAD")
-        line = modules.sync_tree(root, local, [SE_MODULE])[0]
-        after = modules.git(clone, "rev-parse", "HEAD")
-    except modules.ModuleError as error:
-        raise QueueError(f"sync: cannot move {clone} to the pin se.lock names: {error}; run "
-                         "se_modules.py sync se") from None
-    if after != before:
-        print(f"Moved {line}")
+    public_check_gate(root, ["--rev", start, "--no-history"],
+                      f"The tree sync starts from, {start}, holds what the public check refuses; SE "
+                      "commits nothing on top of it: remove each hit there (or add a reasoned allow "
+                      "entry) and sync again", done="nothing was merged")
 
 
 def fetch_issue(root: Path, number: int, repo: str | None,
@@ -4196,23 +4230,6 @@ def platform_warning(root: Path, report: str, check_runs: Path | None = None) ->
     )
 
 
-def refuse_se_outside_pin(root: Path) -> None:
-    """Refuse where the project pins se (`[components.se]`) and the se running this script lies
-    outside that pin, naming both versions: the push's public check refuses such an se
-    (pub-007, public_check.py `check_se_version`, its one owner), so a delivery stops first."""
-    check = sibling("public_check")
-    try:
-        pin = check.se_pin(root)
-        if pin is None:
-            return
-        check.check_se_version(root, check.se_commit() if "version" not in pin else None)
-    except check.SetupError as error:
-        raise QueueError(
-            f"deliver: this session's se ({SE_ROOT}) lies outside the project's se pin, so the "
-            f"push's public check would refuse it; nothing was pushed: {error}"
-        ) from error
-
-
 def deliver(root: Path) -> int:
     """Merge current main, check the field report against it, run the checks `acceptance` misses on
     the merge (run_acceptance), push, and open or update the pull request whose description carries
@@ -4256,6 +4273,12 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    feedback.phase("the API-surface proof")
+    surface_proof(root, report, integration_ref(root), "nothing was pushed")
+    if issue is not None:
+        feedback.phase("the issue rule on the description")
+        issue_rule(pull_request_body(issue, report), "the description deliver posts",
+                   int(issue["number"]), issue, str(issue.get("repo") or remote), "nothing was pushed")
     door = delivery_door(root, remote)
     run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
@@ -7792,7 +7815,8 @@ def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
             try:
                 result = process_door.run(
                     command, cwd=root / check.directory, shell=False, capture_output=True,
-                    text=True, encoding="utf-8", errors="replace", check=False)
+                    text=True, encoding="utf-8", errors="replace", check=False,
+                    env=project_environment(root))
                 code, output = result.returncode, (result.stdout + result.stderr).strip()
             except OSError as error:
                 code, output = 127, f"cannot run {command[0]}: {error}; install it"
@@ -7982,7 +8006,7 @@ def run_suite_setup(root: Path, setup: list[str]) -> None:
     started = clock()
     result = process_door.run(
         setup, cwd=root, shell=False, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", check=False,
+        encoding="utf-8", errors="replace", check=False, env=project_environment(root),
     )
     seconds = clock() - started
     output = (result.stdout + result.stderr).strip()
@@ -8168,7 +8192,7 @@ def time_suite(checkout: Path, command: list[str], keep_reports: Path | None = N
         result = process_door.run(
             command, cwd=checkout, shell=False, capture_output=True,
             text=True, encoding="utf-8", errors="replace", check=False,
-            env={**os.environ, TEST_REPORTS_VARIABLE: reports},
+            env={**project_environment(checkout), TEST_REPORTS_VARIABLE: reports},
         )
         seconds = clock() - started
         kept = keep_test_reports(Path(reports), keep_reports) if keep_reports is not None else None
@@ -8234,6 +8258,7 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
             result = process_door.run(
                 command, cwd=root / suite.directory, shell=False, capture_output=True,
                 text=True, encoding="utf-8", errors="replace", check=False,
+                env=project_environment(root),
             )
     except OSError as error:
         return (clock() - started, 127, f"cannot run {command[0]}: {error}; install it (the "
@@ -8530,103 +8555,6 @@ def suite_notice(seconds: float, limit: float, detail: str = "") -> str:
     """CI's suite time as the workflow notice ci_suite_time reads from the `check` run."""
     return (f"::notice title={CI_SUITE_TITLE}::Suite time: {seconds:.1f} s "
             f"(limit {limit:g} s{detail})")
-
-
-# A sharded suite (docs/tests.md "Test budget"): each shard records its time, `check` judges the slowest.
-SHARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-
-
-@dataclass(frozen=True)
-class ShardTime:
-    """One shard's record: its name, its command's wall time and exit code."""
-
-    name: str
-    seconds: float
-    exit_code: int
-
-
-def record_shard(root: Path, name: str, directory: Path, command: list[str]) -> int:
-    """Run one shard's command in `root`, its output shown as it runs, time it and write its
-    record, `<directory>/<name>.json`, for suite_time_of_shards; returns the command's exit code."""
-    if not SHARD_NAME.fullmatch(name):
-        raise QueueError(f"suite-shard: the shard name {name!r} must be letters, digits, '.', '_' "
-                         "or '-', starting with a letter or digit; name it so")
-    if not command:
-        raise QueueError("suite-shard: no shard command; give it after --, for example "
-                         "suite-shard --worktree . --name one --record <dir> -- pytest -q tests/a")
-    feedback.phase(f"suite shard {name}: {' '.join(command)}")
-    started = clock()
-    try:
-        code = process_door.run(command, cwd=root, shell=False, check=False).returncode
-    except OSError as error:
-        raise QueueError(f"suite-shard: cannot run {command[0]}: {error}") from error
-    seconds = clock() - started
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{name}.json"
-    path.write_text(json.dumps({"shard": name, "seconds": round(seconds, 3), "exit_code": code}),
-                    encoding="utf-8", newline="\n")
-    print(f"Shard {name}: {seconds:.1f} s, exit code {code}; recorded in {path}")
-    return code
-
-
-def shard_times(directory: Path) -> list[ShardTime]:
-    """The shard records in `directory`, by name; refuses one it cannot read, naming the file."""
-    shards = []
-    for path in sorted(directory.glob("*.json")) if directory.is_dir() else []:
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-            shard = ShardTime(str(record["shard"]), float(record["seconds"]),
-                              int(record["exit_code"]))
-        except (ValueError, KeyError, TypeError) as error:
-            raise QueueError(f"suite-time: {path} is no shard record suite-shard wrote ({error}); "
-                             "run the shard again") from error
-        shards.append(shard)
-    return shards
-
-
-def workflow_annotation(level: str, message: str) -> str:
-    """`message` as a GitHub workflow command `::<level>::` (error, warning), escaped so a line
-    break or `%` in it survives as text."""
-    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return f"::{level}::{escaped}"
-
-
-def suite_time_of_shards(root: Path, directory: Path, expect: int | None) -> str:
-    """CI's suite time of a sharded suite: the slowest shard's, as the shards run side by side.
-    Prints each shard, then holds the run to the budget as the reference run: refuses a missing
-    shard, and a failed one without printing a time, as a failed run's time is no suite time; prints
-    the notice ci_suite_time reads. A time over the target or the limit is recorded, never refused
-    (slow_line): a `::notice` annotation on stdout, in order with what it printed before it."""
-    budget = suite_budget(root)
-    shards = shard_times(directory)
-    if not shards:
-        raise QueueError(f"suite-time: no shard records in {directory}; each shard runs "
-                         "suite-shard --record <dir> and the check job collects them there")
-    if expect is not None and len(shards) != expect:
-        raise QueueError(f"suite-time: {len(shards)} shard records in {directory}, expected "
-                         f"{expect} ({', '.join(shard.name for shard in shards)}); a shard that "
-                         "did not record its time is missing; run it again")
-    print("Shards:\n" + "\n".join(f"  {shard.name}: {shard.seconds:.1f} s, exit code "
-                                   f"{shard.exit_code}" for shard in shards), flush=True)
-    failed = [shard for shard in shards if shard.exit_code != 0]
-    if failed:
-        raise QueueError(
-            f"suite-time: the run failed: shard {', '.join(shard.name for shard in failed)} failed "
-            f"(exit code {', '.join(str(shard.exit_code) for shard in failed)}), so it reports no "
-            "suite time; fix the failing tests its job names")
-    slowest = max(shards, key=lambda shard: shard.seconds)
-    seconds, limit = slowest.seconds, budget.limit_seconds
-    print(suite_notice(seconds, limit, f"; slowest of {len(shards)} shards: {seconds:.1f} s "
-                                       f"(shard {slowest.name})"), flush=True)
-    metrics.note(suite_seconds=round(seconds, 3), suite_limit_seconds=limit)
-    timing = (f"{seconds:.1f} s, the slowest of {len(shards)} shards (shard {slowest.name}) "
-              f"(target {budget.target_seconds:g} s, limit {limit:g} s)")
-    slow = slow_line("the sharded suite", seconds,
-                     (budget.target_seconds, "[tests] target_seconds in se.toml"),
-                     (limit, "[tests] limit_seconds in se.toml"))
-    if slow:
-        print(workflow_annotation("notice", slow), flush=True)
-    return timing
 
 
 def slow_line(what: str, seconds: float, target: tuple[float, str], limit: tuple[float, str]
@@ -9266,18 +9194,131 @@ def without_tool_footer(body: str) -> str:
 
 
 def landing_description(work_pull_url: str, work_pull_number: int, issue_url: str | None, kind: str,
-                        metrics_line: dict[str, object] | None = None) -> str:
+                        metrics_line: dict[str, object] | None = None,
+                        verdict_line: str | None = None) -> str:
     """The landing pull request's description: short enough for any tool argument, it names the
     work issue and the work pull request whose description is the field report, the marker CI's
     field-report step reads that report by (.github/workflows/check.yml) and the landing's
     `Release-kind: <kind>` line, the kind its squash commit's trailer carries, so CI's release-kind
     gate passes it (pr_issues.py --release-kind); it ends in the integration's metrics line, which
-    outlives a cloud integrator's container for `retro.py collect` (docs/running.md "Metrics")."""
+    outlives a cloud integrator's container for `retro.py collect` (docs/running.md "Metrics").
+    Before it stands the integrator's verdict line (`verdict_line`, `landing_verdict_line`): the
+    method's checks integrate ran on the landing head, in place of a project CI's run of them."""
     return ((f"Refs {issue_url}\n\n" if issue_url is not None else "")
             + f"Lands {work_pull_url}, whose description is the field report.\n\n"
             + FIELD_REPORT_IN.format(number=work_pull_number) + "\n\n"
             + release_kind_line(kind) + "\n"
+            + (f"\n{verdict_line}\n" if verdict_line is not None else "")
             + (f"\n{metrics.text(metrics_line)}\n" if metrics_line is not None else ""))
+
+
+# The integrator's verdict line of a landing (docs/method.md "The landing record"): the method's
+# checks integrate ran on the landing head, which no project's CI runs.
+VERDICT_PREFIX = "SE checks: "
+VERDICT_PATTERN = re.compile(r"^SE checks: se (?P<se>\S+) on tree (?P<tree>[0-9a-f]{40}|[0-9a-f]{64}): "
+                             r"(?P<checks>.+); suite (?P<suite>[0-9a-f]{12})$", re.MULTILINE)
+
+
+def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: int | None,
+                       work_issue: dict[str, object] | None, tracker: str) -> str:
+    """CI's issue rule (pr_issues.py, its one owner; the work model's "Integration branch"), run by
+    integrate on the work pull request, so no project's CI needs to: its description names its open
+    work issue (the one its field report names) by `Refs`, `Closes` or `Fixes`, or declares an
+    authorized fix. The verdict, or a refusal naming the remedy (issue_rule)."""
+    return issue_rule(str(pull.get("body") or ""), f"pull request #{pull_number}'s description",
+                      work_number, work_issue, tracker, "nothing was merged")
+
+
+def issue_rule(body: str, what: str, work_number: int | None, work_issue: dict[str, object] | None,
+               tracker: str, done: str) -> str:
+    """The issue rule on the description `body` (`what` names it in the refusal), whose work issue
+    `work_issue` was read already: `deliver` runs it on the description it is about to post,
+    integrate on the work pull request's. Its state and labels, where the read lacks them, are
+    said, not assumed: a missing state is the open one intake took, a missing label list passes as
+    not read."""
+    issues = sibling("pr_issues")
+    host, repository = repo_host(tracker) or "github.com", api_repo(tracker)
+    labels = (work_issue or {}).get("labels")
+    state = str((work_issue or {}).get("state") or "open").lower()
+
+    class Known:  # the door pr_issues reads through: the work issue already read
+        def __init__(self) -> None:
+            self.repository, self.host = repository, host
+
+        def issue(self, wanted: int) -> dict | None:
+            if wanted != work_number:
+                return None
+            return {"state": state, "labels": labels if labels is not None else [{"name": issues.WORK_LABEL}]}
+
+    lines: list[str] = []
+    if issues.names_work_issue(Known(), body, lines, lands=False):
+        if work_number is None:
+            return "passed (authorized fix)"
+        return "passed" if labels is not None else "passed (its labels not read)"
+    raise QueueError(
+        f"{what} fails the issue rule, which deliver and integrate run for the project's CI "
+        f"(pr_issues.py):{' '.join(lines) or ' it names no issue'}; {issues.REMEDY}; {done}")
+
+
+def surface_proof(root: Path, report: str, base: str, done: str) -> str:
+    """CI's API-surface proof (api_surface.py `proof`, docs/modules.md "SE's own surface") on the
+    tree at `root` against `base`, the integration branch, with the field report `report`: `deliver`
+    and `integrate` run it before their suites, so a removal not deprecated first is refused before
+    CI sees it. The verdict; a refusal names each removal and `done`."""
+    surface = sibling("api_surface")
+    try:
+        refused = surface.proof(root, base, report)
+    except surface.ProofError as error:
+        raise QueueError(f"the API-surface proof: {error}; {done}") from error
+    if refused:
+        raise QueueError("the API-surface proof (api_surface.py, docs/modules.md \"SE's own "
+                         f"surface\") refuses: {'; '.join(refused)}; {done}")
+    return "passed" if refused is not None else f"no surface at {base}"
+
+
+def landing_generated_check(root: Path) -> str:
+    """SE's generated-files check (scripts/generated.py, the guidance note
+    generated-files-are-marked) on the landing tree of a project that declares its generated files
+    (`generated.yaml`), with the fresh runs, as the project's CI ran it before it dropped SE's
+    steps: the verdict, or a refusal naming each finding. SE's own runs inside its hygiene, a
+    `[tests.checks]` of its suite; a project that declares none is not checked."""
+    if is_se_checkout(root):
+        return "in hygiene"
+    if not (root / "generated.yaml").is_file():
+        return "none declared"
+    found = generated_files.findings(root)
+    if found:
+        raise QueueError("The landing tree fails SE's generated-files check, which integrate runs "
+                         "for the project's CI (generated.py check): " + "; ".join(found)
+                         + "; nothing was merged")
+    return "passed"
+
+
+def landing_verdict_line(root: Path, landed: str, issue_rule: str, public_check: bool,
+                         generated: str = "none declared") -> str:
+    """The verdict line of the landing head `landed`: the SE commit that ran the checks, the
+    landed tree, each check's verdict and the suite's hash (scripts/ci_trust.py suite_hash)."""
+    commit = sibling("public_check").se_commit() or "unknown"
+    return (f"{VERDICT_PREFIX}se {commit[:12]} on tree {tree_of(root, landed)}: issue rule "
+            f"{issue_rule}; field report passed; generated files {generated}; public check "
+            f"{'passed' if public_check else 'off (project.public_check = false)'}; "
+            f"suite {trust.suite_hash(root, landed)[:12]}")
+
+
+def landed_verdict(root: Path, state: dict[str, object], landing_pull: int, description: str) -> None:
+    """Refuse a landing pull request whose `description` carries no verdict line, or one naming
+    another tree than the landed commit's (docs/method.md "The landing record"); nothing is
+    closed."""
+    found = VERDICT_PATTERN.search(without_tool_footer(description))
+    tree = tree_of(root, str(state["landed"]))
+    if found is None or found["tree"] != tree:
+        what = (f"names tree {found['tree'][:12]}, not the landed tree {tree[:12]}" if found is not None
+                else f"has no verdict line `{VERDICT_PREFIX}se <commit> on tree <tree>: ...`")
+        raise QueueError(
+            f"The landing pull request #{landing_pull}'s description {what}: integrate writes the "
+            "line of the method's checks it ran on the landing head, as the body of the plan's "
+            f"create_pull_request step. Update it to that body (update_pull_request #{landing_pull}), "
+            "save it again and read back again; nothing was closed")
 
 
 def parsed_identity(configured: object, source: str) -> tuple[str, str]:
@@ -9403,6 +9444,18 @@ FAST_FORWARD_REMEDY = (
     "the commit `check` passed is the one way in; then integrate again, which reuses the landing "
     f"pull request. Or set landing = \"{SQUASH}\" in [integrate] of se.toml"
 )
+
+
+def required_check(root: Path) -> str:
+    """se.toml [integrate] check: the name of the project's own required check, the one a landing
+    waits for and merges only on its success; "check" built in (docs/settings.md "Landing on
+    main")."""
+    value = se_table(root, "integrate").get("check", CHECK_NAME)
+    if not isinstance(value, str) or not value.strip():
+        raise QueueError(
+            f"[integrate] check in {root / 'se.toml'} is {value!r}; it names the project's required "
+            f"check, a non-empty string (built in {CHECK_NAME!r}); nothing was merged")
+    return value.strip()
 
 
 def landing_mode(root: Path) -> str:
@@ -9799,27 +9852,28 @@ class GitHub:
                 and pull.get("merged_at") and pull.get("head")] if isinstance(pulls, list) else []
 
 
-def wait_for_check(door: GitHub, sha: str, pull_url: str) -> str:
-    """Wait for the required check `check` on the landing head `sha`; its run's URL once it
-    succeeds, refused when it concludes otherwise or does not finish within CHECK_POLLS polls."""
+def wait_for_check(door: GitHub, sha: str, pull_url: str, name: str = CHECK_NAME) -> str:
+    """Wait for the required check `name` (se.toml [integrate] check, `required_check`) on the
+    landing head `sha`; its run's URL once it succeeds, refused when it concludes otherwise or
+    does not finish within CHECK_POLLS polls."""
     for poll in range(1, CHECK_POLLS + 1):
-        run = door.check_run(sha, CHECK_NAME)
+        run = door.check_run(sha, name)
         if run is not None and run.get("status") == "completed":
             url = str(run.get("html_url") or pull_url)
             if run.get("conclusion") == "success":
-                print(f"Check {CHECK_NAME}: success ({url})")
+                print(f"Check {name}: success ({url})")
                 return url
             raise QueueError(
-                f"The required check {CHECK_NAME} concluded {run.get('conclusion')} on {sha[:12]} "
+                f"The required check {name} concluded {run.get('conclusion')} on {sha[:12]} "
                 f"({url}); nothing was merged into the integration branch. Read the run, fix the "
                 "cause on the work branch, then integrate again"
             )
         state = "not started" if run is None else str(run.get("status"))
-        print(f"Check {CHECK_NAME}: {state} on {sha[:12]} (poll {poll}/{CHECK_POLLS}); "
+        print(f"Check {name}: {state} on {sha[:12]} (poll {poll}/{CHECK_POLLS}); "
               f"waiting {CHECK_POLL_SECONDS} s")
         github_wait(CHECK_POLL_SECONDS)
     raise QueueError(
-        f"The required check {CHECK_NAME} did not finish on {sha[:12]} within "
+        f"The required check {name} did not finish on {sha[:12]} within "
         f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was merged. Look at "
         "the pull request's checks, then integrate again, which reuses the pull request"
     )
@@ -9906,29 +9960,6 @@ def abandon_landing(root: Path, target: str, landing: str) -> None:
     run_git(root, "branch", "-D", landing)
 
 
-def record_steps(remote: str, landing: str, record: dict[str, str] | None) -> tuple[Step, ...]:
-    """Where se.toml [tests] trust_integrator is on, the integrator's record of its pass
-    (docs/tests.md "Trusted landings"): dispatch se-pass-record.yml on `landing` with `record`, wait for
-    its run, so the record is on the landing head before check starts; none where trust is off."""
-    if record is None:
-        return ()
-    where, workflow = owner_repo(remote), trust.RECORD_WORKFLOW
-    return (
-        Step("dispatch_record", "actions_run_trigger", {
-            **where, "method": "run_workflow", "workflow_id": workflow, "ref": landing,
-            "inputs": record},
-            note=f"First note the newest workflow_dispatch run of {workflow} (actions_list "
-                 "list_workflow_runs): the run this dispatch starts is the first one newer. Its "
-                 f"check run {trust.RECORD_CHECK} on {record['sha']} is the record check trusts"),
-        Step("wait_record", "actions_list", {
-            **where, "method": "list_workflow_runs", "resource_id": workflow,
-            "workflow_runs_filter": {"event": "workflow_dispatch"}},
-            note=f"Every {RUN_POLL_SECONDS} s, up to {RECORD_POLLS * RUN_POLL_SECONDS // 60} "
-                 "minutes, until that run completes; whatever its conclusion, go on: without a "
-                 "record check runs the full suite"),
-    )
-
-
 def landing_without_ci(root: Path, rev: str) -> bool:
     """Whether se.toml at `rev` (the integration branch a landing starts from) sets `[tests] ci =
     false`: the integrator's status is the verdict, not CI's check (docs/tests.md "Landing without CI")."""
@@ -9977,36 +10008,22 @@ def accept_status(door: GitHub, verdict: dict[str, str]) -> str:
     return verdict["url"]
 
 
-def integrator_record(root: Path, landed: str, tested: str) -> dict[str, str] | None:
-    """The record's inputs for the landing head `landed`, whose suite passed on `tested`, where
-    se.toml [tests] trust_integrator is on; None where it is off (docs/tests.md "Trusted landings")."""
-    try:
-        if not trust.trust_settings(root, landed).on:
-            return None
-        seconds = (metrics.snapshot() or {}).get("suite_seconds")
-        return trust.record_inputs(root, landed, tested,
-                                   float(seconds) if isinstance(seconds, (int, float)) else None)
-    except trust.TrustError as error:
-        raise QueueError(f"The integrator's record: {error}") from error
-
-
 def landing_plan(remote: str, landing: str, target: str, base: str, landed: str, title: str,
                  message: str, description: str, then: str, tracker: str,
-                 record: dict[str, str] | None = None, mode: str = SQUASH, *,
-                 verdict: dict[str, str] | None = None) -> Plan:
-    """The pause search on `tracker`, the integrator's record where trust is on, then open or
-    reuse the landing pull request, wait for `check` on `landed` and, for a squash landing,
+                 mode: str = SQUASH, *, verdict: dict[str, str] | None = None,
+                 check: str = CHECK_NAME) -> Plan:
+    """The pause search on `tracker`, then open or reuse the landing pull request, wait for `check` on `landed` and, for a squash landing,
     squash-merge it there with exactly `title` and `message`: the GitHub steps of landing on
     `target`. A fast-forward landing ends at the check: the push that moves `target` to `landed`
     is git's, the command's that follows (fast_forward). Where `verdict` names the integrator's
     status (a landing without CI), that status is written first and read in place of `check`."""
     where = owner_repo(remote)
-    recording = (*record_steps(remote, landing, record), *status_steps(remote, verdict))
+    recording = status_steps(remote, verdict)
     number = Later("pull number", 2 + len(recording))
     waiting = Step("wait_check", "pull_request_read", {
         **where, "method": "get_check_runs", "pullNumber": number},
         note=f"Every {CHECK_POLL_SECONDS} s, up to {CHECK_POLLS * CHECK_POLL_SECONDS // 60} "
-             f"minutes, until the check run {CHECK_NAME} on {landed} completes; any conclusion "
+             f"minutes, until the check run {check} on {landed} completes; any conclusion "
              "but success: merge nothing, fix the cause on the work branch, integrate again",
         gives=("check run url",))
     if verdict is not None:
@@ -10084,7 +10101,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
                 raise QueueError(f"{landing} is at {landed[:12]}, not the head {verdict['sha'][:12]} "
                                  "the integrator's status is for; nothing was merged")
             return {"check run url": accept_status(door, verdict)}
-        return {"check run url": wait_for_check(door, landed, seen["url"])}
+        return {"check run url": wait_for_check(door, landed, seen["url"], required_check(root))}
 
     def write_status(arguments: dict[str, object], _: str) -> None:
         sha = str(arguments["sha"])
@@ -10118,22 +10135,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
             )
         return {"merge commit sha": merged}
 
-    def dispatch_record(arguments: dict[str, object], _: str) -> None:
-        seen["record before"] = str(door.newest_run(trust.RECORD_WORKFLOW))
-        door.dispatch(str(arguments["workflow_id"]), str(arguments["ref"]),
-                      dict(arguments["inputs"]))
-
-    def wait_record(arguments: dict[str, object], _: str) -> None:
-        try:
-            _, run = wait_for_run(door, trust.RECORD_WORKFLOW, int(seen["record before"]),
-                                  "the integrator's record", RECORD_POLLS)
-        except QueueError as error:  # a landing without its record runs check in full
-            print(f"No integrator record: {error}; check runs the full suite")
-            return
-        print(f"The integrator's record: {run.get('conclusion')} ({run.get('html_url')})")
-
-    return {"paused": paused, "dispatch_record": dispatch_record, "wait_record": wait_record,
-            "write_status": write_status, "open_pull": open_pull, "wait_check": check,
+    return {"paused": paused, "write_status": write_status, "open_pull": open_pull, "wait_check": check,
             "squash": squash}
 
 
@@ -10143,7 +10145,8 @@ def push_landing(root: Path, door: GitHub, target: str, base: str, landed: str,
     read landing pull request `number` back, which GitHub marks merged at `landed` itself; the
     landed commit. `once` as fast_forward takes it."""
     fast_forward(root, target, base, landed, once,
-                 lambda: wait_for_check(door, landed, f"landing pull request #{number}"))
+                 lambda: wait_for_check(door, landed, f"landing pull request #{number}",
+                                        required_check(root)))
     read = door.pull(number, MERGE_CONFIRMATION.format(number=number))
     if read.get("merged"):
         print(f"Landing pull request #{number}: merged at {str(read.get('merge_commit_sha'))[:12]}")
@@ -10337,11 +10340,12 @@ def relay_work_issue(relay, pull_number: int, tracker: str, report: str, work_nu
     origin), with its comments, its body checked against the field report at project.version
     `version`."""
     owner, name = api_repo(tracker).split("/")
-    body = str(relay_issue_read(relay, owner, name, work_number)["body"])
+    issue = relay_issue_read(relay, owner, name, work_number)
+    body = str(issue["body"])
     problems = field_report_problems(report, body, version)
     if problems:
         raise field_report_error(f"in pull request #{pull_number}", problems)
-    return {"body": body}
+    return {"body": body, "labels": issue.get("labels") or []}
 
 
 def taken_verdict(root: Path, remote: str, head: str) -> str | None:
@@ -10492,6 +10496,15 @@ def integrate(
     issue_body = str(work_issue.get("body") or "") if work_issue is not None else ""
     kind = release_trailer(root, branch, issue_body, report)
     try:
+        feedback.phase("the issue rule on the work pull request")
+        issue_rule = landing_issue_rule(pull, pull_number, work_number, work_issue, tracker)
+        feedback.phase("the generated-files check on the landing tree")
+        generated = landing_generated_check(root)
+        feedback.phase("the API-surface proof on the landing tree")
+        surface_proof(root, report, base, "nothing was merged")
+        feedback.phase("the changed files a template claims, on the landing tree")
+        if (claimed := claimed_files_problem(root)) is not None:
+            raise QueueError(f"integrate: {claimed}; nothing was merged")
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
@@ -10555,13 +10568,11 @@ def integrate(
             "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
-            "landing_mode": mode, "took": took,
+            "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
             **({"landing_once": True} if once else {}),
         }
-        record = integrator_record(root, landed, tested)
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
-        first = 2 + len(record_steps(remote, landing, record)) + len(  # the landing pull request's step
-            status_steps(remote, verdict))
+        first = 2 + len(status_steps(remote, verdict))  # the landing pull request's step
         last = first + (2 if mode == SQUASH else 1)  # the merge, or the check a push follows
         landing_desc = ("--landing-description <file: the landing pull request's description, as "
                         f"pull_request_read get reads it after step {last}> ")
@@ -10573,9 +10584,10 @@ def integrate(
         description = landing_description(
             str(pull.get("url") or pull_url(remote, pull_number)), pull_number,
             issue_url(tracker, work_number) if work_number is not None else None,
-            state["release_kind"], metrics.snapshot())
+            state["release_kind"], metrics.snapshot(),
+            landing_verdict_line(root, landed, issue_rule, public_check_enabled(root), generated))
         plan = landing_plan(remote, landing, target, base, landed, title, message, description,
-                            then, tracker, record, mode, verdict=verdict)
+                            then, tracker, mode, verdict=verdict, check=required_check(root))
         door = relay_door(root, remote) if handing_off else None
         if door is not None:  # one call through kern: each GitHub step is a github.step
             feedback.phase("landing plan through kern's relay: the landing pull request, its "
@@ -10586,9 +10598,9 @@ def integrate(
                 given["merge commit sha"] = push_landing(root, door, target, base, landed,
                                                          landing_pull, once)
             feedback.phase("read back the landing pull request and the landed commit")
-            landed_metrics({**state, "plan": plan.data()}, landing_pull,
-                           str(door.pull(landing_pull, LANDING_READ_BACK.format(
-                               number=landing_pull)).get("body") or ""))
+            read = str(door.pull(landing_pull, LANDING_READ_BACK.format(number=landing_pull)).get("body") or "")
+            landed_metrics({**state, "plan": plan.data()}, landing_pull, read)
+            landed_verdict(root, state, landing_pull, read)
             commit = landing_read_back(root, target, base, landed, str(given["merge commit sha"]))
         elif handing_off:
             path = handoff_path(root, branch)
@@ -10792,6 +10804,7 @@ def read_back_integration(root: Path, branch: str, landing_pull: int, check_run:
         description = relayed_landing_description(root, state, landing_pull)
     metrics.note(issue=state["work_number"])
     landed_metrics(state, landing_pull, description)
+    landed_verdict(root, state, landing_pull, description)
     merged = None
     if state.get("landing_mode") == FAST_FORWARD:  # the plan ended at the check: the push is git's
         feedback.phase(f"fast-forward {state['target']} to the landing commit")
@@ -10883,16 +10896,20 @@ def record_fix(root: Path, branch: str) -> str:
             feedback.phase("public check")
             run_public_check(root, old)
         guard_pushed_tree(root, new)
-        record = integrator_record(root, new, new)
     finally:
         run_git(root, "switch", "-q", "--discard-changes", target)
     old_plan = state.get("plan") if isinstance(state.get("plan"), dict) else {}
     steps = {step.get("tool"): step.get("arguments") or {} for step in old_plan.get("steps", [])}
     opened, squashed = steps.get("create_pull_request", {}), steps.get("merge_pull_request", {})
+    body = str(opened.get("body") or "")
+    if (found := VERDICT_PATTERN.search(body)) is not None:  # the line names the new head's tree
+        body = body.replace(found[0], landing_verdict_line(
+            root, new, str(state.get("issue_rule") or "passed"), public_check_enabled(root),
+            str(state.get("generated") or "none declared")), 1)
     plan = landing_plan(str(state["remote"]), landing, target, str(state["base"]), new,
                         str(opened.get("title") or ""), str(squashed.get("commit_message") or ""),
-                        str(opened.get("body") or ""), str(old_plan.get("then") or ""),
-                        str(state["tracker"]), record, SQUASH)
+                        body, str(old_plan.get("then") or ""),
+                        str(state["tracker"]), SQUASH, check=required_check(root))
     state.update(landed=new, suite=suite_result, plan=plan.data(),
                  fixes=[*(state.get("fixes") or []), *fixes])
     path.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
@@ -11067,7 +11084,6 @@ def start_startable(root: Path, repo: str) -> tuple[int, int]:
 
 
 REF_WORKFLOW = "ref-maintenance.yml"
-RECORD_POLLS = 30  # five minutes: the record's job takes seconds once a runner picks it up
 REFS_REQUEST_MARKER = "<!-- se:refs-request -->"
 REFS_DRY_RUN_MARKER = "<!-- se:refs-dry-run -->"
 REFS_APPLIED_MARKER = "<!-- se:refs-applied -->"
@@ -12875,9 +12891,9 @@ def run_refs_apply(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("sync", "merge the newest integration branch (se.toml project.integration_branch, "
-                 "default main) from origin, or locally without origin, then move the se clone "
-                 "(.se/modules/se) of a repository that pins se to the pin the merged se.lock "
-                 "names", WORKTREE)
+                 "default main) from origin, or locally without origin; in a project other than "
+                 "SE it first runs the public check on that branch's tree and merges nothing on "
+                 "a hit, naming each finding", WORKTREE)
 def run_sync(root: Path, args: argparse.Namespace) -> int:
     print(f"Merged {integration_branch(root)} {sync(root)}")
     return 0
@@ -13278,42 +13294,6 @@ def run_test_seconds(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("suite-shard", "on CI, run one shard of a sharded suite, the COMMAND after --, show its "
-                        "output, time it and write its record DIR/NAME.json for suite-time; exit "
-                        "code the command's (docs/tests.md \"Test budget\")",
-         WORKTREE,
-         arg("--name", required=True, help="the shard's name, unique among the shards"),
-         arg("--record", required=True, type=Path, metavar="DIR",
-             help="directory the record is written to, collected for suite-time"),
-         arg("shard_command", nargs=argparse.REMAINDER, metavar="-- COMMAND",
-             help="the shard's command and its arguments, run without a shell"))
-def run_suite_shard(root: Path, args: argparse.Namespace) -> int:
-    command = args.shard_command[1:] if args.shard_command[:1] == ["--"] else args.shard_command
-    return record_shard(root, args.name, args.record, command)
-
-
-@command("suite-time", "in CI's check job, judge a sharded suite: its time is its slowest "
-                       "shard's, from the records suite-shard wrote; prints it as the notice CI's "
-                       "suite time is read from, and no time when a shard failed; refusals are "
-                       "error annotations and a time over the target or limit a notice, never "
-                       "refused; exit code 1 when a shard failed or is missing "
-                       "(docs/tests.md \"Test budget\")",
-         WORKTREE,
-         arg("--shards", required=True, type=Path, metavar="DIR",
-             help="directory holding the shards' records"),
-         arg("--expect", type=positive_int, metavar="N",
-             help="how many shards run; fewer or more records refuse"))
-def run_suite_time(root: Path, args: argparse.Namespace) -> int:
-    # Its refusals are `::error` annotations on stdout, after the shards it listed.
-    try:
-        timing = suite_time_of_shards(root, args.shards, args.expect)
-    except QueueError as error:
-        print(workflow_annotation("error", str(error)), flush=True)
-        return 1
-    print(f"Suite time: {timing}", flush=True)
-    return 0
-
-
 def iso_day(text: str) -> str:
     """A `YYYY-MM-DD` date argument, as given."""
     try:
@@ -13357,13 +13337,11 @@ def run_guard(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("deliver", "sync, check the field report, push, and create or update the pull request "
-                    "whose description carries it; files no issue. It first refuses an se outside "
-                    "the project's se pin ([components.se]), naming both versions, and never exits "
-                    "non-zero without a message",
+                    "whose description carries it; files no issue. It never exits non-zero "
+                    "without a message",
          WORKTREE,
          arg("--integrator-session", help=f"{SESSION_HELP} to notify"))
 def run_deliver(root: Path, args: argparse.Namespace) -> int:
-    refuse_se_outside_pin(root)
     issue = load_snapshot(root)
     session = config_value(
         "integrator_session", str(issue["repo"]) if issue is not None else remote_repo(root),
@@ -13787,8 +13765,8 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
              "remote": remote, "landing_mode": mode}
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
-                        release_description(tag, packages, kind), then, tracker, None, mode,
-                        verdict=verdict)
+                        release_description(tag, packages, kind), then, tracker, mode,
+                        verdict=verdict, check=required_check(root))
     door = relay_door(root, remote) if handing_off else None
     if handing_off and door is None:
         path = handoff_path(root, RELEASE_HANDOFF)
@@ -14808,8 +14786,8 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
-     ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite", "suite-shard",
-      "suite-time", "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+     ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
+      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs

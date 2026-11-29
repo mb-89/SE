@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // The start's checks and moves are verbs of the se binary: each names SE's root with --se, and

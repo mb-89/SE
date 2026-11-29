@@ -101,7 +101,7 @@ def test_the_workflow_bounds_the_legs_queue_and_re_runs_from_its_own_workflow() 
     watcher = check[check.index("\n  kern-platforms-queue:\n"):]
     watcher = watcher[:watcher.find("\n  # ", 1)]
     assert "python3 scripts/ci_queue.py watch --jobs kern-platforms --queue-minutes" in watcher
-    assert "actions: write" in watcher and "needs: trust" in watcher
+    assert "actions: write" in watcher and "needs: reuse" in watcher
     legs = check[check.index("\n  kern-platforms:\n"):]
     assert "\n    timeout-minutes: " in legs[:legs.index("steps:")], "a leg that runs is bounded too"
     rerun = (ROOT / ".github" / "workflows" / "check-rerun.yml").read_text(encoding="utf-8")

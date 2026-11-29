@@ -246,11 +246,30 @@ GO_REQUIRE = re.compile(r"^(?:require\s+)?(?P<module>\S+)\s+v(?P<version>\S+?)"
 INCOMPATIBLE = "+incompatible"
 
 
-def go_version(version: str) -> str:
-    """`version` as a go.mod's require spells it for a module path without /v<major>: v<version>,
-    with INCOMPATIBLE above major 1."""
+def go_version(version: str, path: str | None = None) -> str:
+    """`version` as a go.mod's require spells it: v<version>, with INCOMPATIBLE above major 1 for
+    a module path without /v<major>; a `path` that carries the major (`kern/v4`, kern from 4 on)
+    takes it plain."""
     parsed = parse_version(version)
+    if path is not None and major_suffix(path) is not None:
+        return f"v{version}"
     return f"v{version}{INCOMPATIBLE if parsed is not None and parsed[0] > 1 else ''}"
+
+
+#: A Go module path's major suffix, `/v<major>` (major 2 or more), as Go spells a major in the path.
+MAJOR_SUFFIX = re.compile(r"/v(?P<major>[2-9]|[1-9]\d+)$")
+
+
+def major_suffix(path: str) -> int | None:
+    """The major a Go module path carries (`kern/v4`: 4), or None for a path without one."""
+    found = MAJOR_SUFFIX.search(path)
+    return int(found["major"]) if found else None
+
+
+def names_module(path: str, name: str) -> bool:
+    """Whether the Go module path `path` is the component `name`'s: `name` itself, or `name/v<major>`
+    where the module carries its major in the path."""
+    return path == name or (major_suffix(path) is not None and MAJOR_SUFFIX.sub("", path) == name)
 
 
 def go_require(root: Path, name: str, value: object) -> tuple[str, str]:
@@ -282,7 +301,7 @@ def go_require_in(read: Callable[[str], str | None], where: str, name: str, valu
         if not (block or bare.startswith("require ")):
             continue
         match = GO_REQUIRE.match(bare if not block else f"require {bare}")
-        if match and match["module"] == name:
+        if match and names_module(match["module"], name):
             if parse_version(match["version"]) is None:
                 raise ModuleError(f"module {name}: {relative} requires {name} v{match['version']}, "
                                   "not vMAJOR.MINOR.PATCH")
@@ -294,12 +313,37 @@ RENAMED = (f"[modules] is [{COMPONENTS}] since se 8: rename each [modules.<name>
            f"[{COMPONENTS}.<name>] and drop its url, as a component is found by its name (docs/modules.md \"Modules\")")
 
 
+#: SE itself as a component: no project pins it, as SE works on every project at the SE that runs
+#: (docs/method.md "The pin").
+SE_NAME = "se"
+
+
+class SePinned(ModuleError):
+    """A project's se.toml pins SE, which no project does (docs/method.md "The pin")."""
+
+
+def se_pin_refusal(manifest: Path, data: dict) -> str | None:
+    """Why `data`, the se.toml at `manifest`, may not stand: it pins SE as `[components.se]` or the
+    old `[modules.se]`; None where it pins no SE."""
+    for table in (COMPONENTS, "modules"):
+        entries = data.get(table)
+        if isinstance(entries, dict) and any(name.lower() == SE_NAME for name in entries):
+            return (f"{manifest}: [{table}.{SE_NAME}] pins SE, and a project holds no SE pin: SE works on "
+                    f"every project at the SE version that runs; remove [{table}.{SE_NAME}] and its "
+                    f"entry in {LOCK}, the project's own package of docs/method.md \"The packages\"")
+    return None
+
+
 def load_manifest(root: Path) -> list[Module]:
-    """Read and validate the components `<root>/se.toml` lists, each range's lock applied."""
+    """Read and validate the components `<root>/se.toml` lists, each range's lock applied; an SE
+    pin is refused first (`SePinned`, `se_pin_refusal`)."""
     manifest = root / MANIFEST
     if not manifest.is_file():
         raise ModuleError(f"no {MANIFEST} in {root}")
     data = _read_toml(manifest)
+    refusal = se_pin_refusal(manifest, data)
+    if refusal:
+        raise SePinned(refusal)
     if "modules" in data:
         raise ModuleError(f"{manifest}: {RENAMED}")
     return parse_components(data, MANIFEST, lambda relative: _read_file(root / relative), read_lock(root))
@@ -1519,19 +1563,6 @@ def set_pin(root: Path, name: str, sha: str) -> None:
         raise ModuleError(f"{manifest}: rewriting the pin of {name} failed")
 
 
-def regenerate_workflows(root: Path, module: Module, clone: Path, commit: str) -> list[str]:
-    """Regenerate the project's copies of SE's workflows and actions at SE's new pin `commit`
-    (scripts/se_workflows.py), so they run the version the pin names; one report line per file."""
-    import se_workflows
-    if module.name != se_workflows.MODULE or not se_workflows.held(root):
-        return []
-    try:
-        plan = se_workflows.plan(root, [], ref=commit, source=clone)
-        return [f"  {line}" for line in se_workflows.write(root, plan)]
-    except se_workflows.WorkflowError as error:
-        raise ModuleError(f"module {module.name}: {error}") from error
-
-
 def resolve_target(source: Source, to: str | None) -> str:
     clone = source.checkout
     candidates = [f"refs/remotes/origin/{TRACKED_BRANCH}"] if to is None else [f"refs/remotes/origin/{to}", f"refs/tags/{to}", to]
@@ -1547,8 +1578,7 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
                   finder: Finder | None = None) -> list[str]:
     """Find the component again, then move its pin to the newest `main` commit (or to `to`), or a
     range's lock to its highest admitted release the first owner offers; report the commits
-    between, regenerate SE's workflows in the project at the new pin (regenerate_workflows) and
-    sync."""
+    between and sync."""
     if module.go:
         raise ModuleError(
             f"module {module.name}: pinned by {module.go}'s require {module.name} v{module.version}; "
@@ -1602,7 +1632,6 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
             report.append(f"  previous pin {old[:7]} is not in {pinned.url}; range unknown")
         if module.version is None:
             set_pin(root, module.name, new)
-    report.extend(regenerate_workflows(root, module, pinned.checkout, new))
     moved = Module(module.name, new, module.path, module.version, module.go, module.optional)
     source = resolve(root, moved, local)
     report.append(sync_module(Source(moved, source.kind, source.checkout, pinned.url, source.note)))
@@ -1685,7 +1714,7 @@ def build_parser() -> argparse.ArgumentParser:
                       "records; repeated (the se binary's boot --upgrade and update)")
     sync.add_argument("--quiet", action="store_true", help="print only what the run says besides each placed "
                       "component's line: the start's components step, which the se binary's start-components "
-                      "runs (components/start)")
+                      "runs (components/start); an SE pin it refuses is one line, and the start goes on")
     status = commands.add_parser("status", help="show the source of each component and its drift from the pin")
     status.add_argument("names", nargs="*", help="components; default: all")
     moved = commands.add_parser("breaking", help="list each pin of the component tree, nested ones "
@@ -1760,7 +1789,13 @@ def main(argv: list[str] | None = None) -> int:
             write_lock(root, {**read_lock(root), args.name: (args.version, args.commit.lower())})
             return 0
         local = load_local(args.local or default_local_config())
-        modules = load_manifest(root)
+        try:
+            modules = load_manifest(root)
+        except SePinned as error:
+            if args.command == "sync" and args.quiet:  # the start goes on: its core starts all the same
+                print(f"SE: {error}")
+                return 0
+            raise
         if args.command == "path":
             print(resolve(root, select(modules, [args.name])[0], local).dir)
             return 0
