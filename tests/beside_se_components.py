@@ -125,7 +125,6 @@ def worker_checkout(root: Path) -> Path:
     return root
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="se_hook.sh runs in bash")
 def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_directly(
         checkout: Path, tmp_path: Path, se_binary: Path) -> None:
     kern = se_binary
@@ -137,7 +136,8 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
     env = {"PATH": f"{no_gh}{os.pathsep}{os.environ['PATH']}"}
     bare = tmp_path / "bare"  # a project whose session start named no kern
     (bare / ".git").mkdir(parents=True)
-    hook = ["bash", str(checkout / "scripts" / "se_hook.sh"), "Stop"]
+    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook.
+    hook = [str(kern), "session-hook", "Stop", "--scripts", str(checkout / "scripts")]
     event = json.dumps({"session_id": "s1", "hook_event_name": "Stop", "cwd": str(worker),
                         "stop_hook_active": False})
 
