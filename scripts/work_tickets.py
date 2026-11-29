@@ -1046,6 +1046,7 @@ def acceptance(root: Path, commit: str) -> list[str]:
             root, SUITE_VERDICT, commit,
             f"check out {commit[:12]} clean and run work_tickets.py suite --worktree <checkout> "
             "until it passes (deliver runs it), then push again; there is no other way past",
+            verdicts.resolved_versions(root),
         )]
         if public_check_enabled(root):
             refusals.append(verdicts.refusal(
@@ -3702,7 +3703,8 @@ def release(root: Path, branch: str,
                 "-m", "\n".join(f"{name}: {kind}" for name, kind in packages),
                 *(("-m", "\n".join(statement.line() for statement in stated)) if stated else ()),
                 *(("-m", trailer) if trailer else ()), env=environment)
-    sibling("verdicts").carry(root, SUITE_VERDICT, "HEAD~1", "HEAD")
+    verdicts = sibling("verdicts")
+    verdicts.carry(root, SUITE_VERDICT, "HEAD~1", "HEAD", verdicts.resolved_versions(root))
     print(f"Release: {tag} ({kind}: {', '.join(name for name, _ in packages)})")
     return tag, packages
 
@@ -8388,14 +8390,46 @@ def refuse_leftover_folders(root: Path) -> None:
 
 
 def record_suite_verdict(root: Path, commit: str | None, passed: bool, seconds: float) -> None:
-    """Record the suite's verdict on `commit`'s tree, where the checkout still holds exactly it."""
+    """Record the suite's verdict on `commit`'s tree and the versions the run resolved, where the
+    checkout still holds exactly it; a failure names each dependency that moved since the
+    integration branch's last passing run (verdicts.moved_since_pass)."""
+    verdicts = sibling("verdicts")
+    resolved = verdicts.resolved_versions(root)
+    if not passed:
+        print("\n".join(verdicts.moved_since_pass(root, SUITE_VERDICT, integration_ref(root), resolved)))
     if commit is None or clean_commit(root) != commit:
         print("Suite verdict not recorded: the checkout differs from a commit (changed or untracked "
               "files, or HEAD moved); commit, then run suite again to push the integration branch")
         return
-    tree = sibling("verdicts").record(root, SUITE_VERDICT, commit, passed, seconds)
+    tree = verdicts.record(root, SUITE_VERDICT, commit, passed, seconds, resolved=resolved)
     print(f"Suite verdict recorded: {'passed' if passed else 'failed'} on tree {tree[:12]} "
-          f"(commit {commit[:12]})")
+          f"(commit {commit[:12]}, {len(resolved)} resolved versions)")
+
+
+def resolve_dependencies(root: Path) -> None:
+    """Resolve every dependency again before the suite, outside its budget (docs/modules.md "The
+    lock"): the components of se.toml `[components]` at the newest release each range admits
+    (se_modules.py sync --fresh), and a pyproject.toml's Python packages at the newest each
+    requirement admits, third-party ones once uv's `exclude-newer` lets them (`uv lock --upgrade`).
+    Both write only their ignored local caches, se.lock and uv.lock; a failure refuses the run."""
+    se_modules = sibling("se_modules")
+    try:
+        if (root / "se.toml").is_file() and se_modules.load_manifest(root):
+            feedback.phase("resolve the components: se_modules.py sync --fresh")
+            said = se_modules.place_tree(root, se_modules.load_local(se_modules.default_local_config()),
+                                         fresh=True)[1]
+            if said:
+                print("\n".join(said))
+    except se_modules.ModuleError as error:
+        raise QueueError(f"Resolving the components failed, so the suite did not run: {error}") from None
+    if (root / "pyproject.toml").is_file():
+        feedback.phase("resolve the Python packages: uv lock --upgrade")
+        result = process_door.run(["uv", "lock", "--upgrade"], cwd=root, shell=False, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", check=False)
+        if result.returncode != 0:
+            raise QueueError(f"Resolving the Python packages failed (uv lock --upgrade, exit code "
+                             f"{result.returncode}), so the suite did not run:\n"
+                             f"{(result.stdout + result.stderr).strip() or 'no output'}")
 
 
 # The reference run of the budget (docs/tests.md "Test budget"): the CI `check` job on GitHub's runner.
@@ -8722,11 +8756,13 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders)."""
+    holds a moved folder's ignored output (refuse_leftover_folders), and resolves every dependency
+    again before the setup (resolve_dependencies), whose versions key the verdict."""
     refuse_leftover_folders(root)
     stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
+    resolve_dependencies(root)
     if budget.setup:
         feedback.phase(f"suite setup: {' '.join(budget.setup)}")
         run_suite_setup(root, budget.setup)
