@@ -1,5 +1,5 @@
 # The clock: reads of the current time. It has no door's code yet, so `files` is empty and every read
-# counts. Read by scripts/door_report.py, whose docstring owns the keys. At warn while the scripts and
+# counts. Read by `se doors` (components/checks/doors.go), whose documentation owns the keys. At warn while the scripts and
 # tests that read the clock themselves move behind one door.
 door = "clock"
 level = "warn"

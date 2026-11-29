@@ -9,6 +9,8 @@ import (
 	"os"
 
 	"kern/v4/cli"
+	"se/components/checks"
+	"se/components/delegation"
 	"se/components/fleet"
 	"se/components/origin"
 	"se/components/queue"
@@ -51,7 +53,11 @@ func main() {
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(checks.HygieneVerb)
+	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
+	cli.Add(delegation.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

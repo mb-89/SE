@@ -1,0 +1,1263 @@
+{
+ "binary": {
+  "bin/data.bin": "AAECYmluYXJ5"
+ },
+ "facts": {
+  "scripts/broken.py": {
+   "error": "SyntaxError: invalid syntax (broken.py, line 1)"
+  },
+  "scripts/door.py": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "push",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ]
+  },
+  "scripts/extra.py": {
+   "features": [
+    [
+     "call",
+     1,
+     "print",
+     ""
+    ],
+    [
+     "arg0",
+     1,
+     "print",
+     "no row"
+    ],
+    [
+     "string",
+     1,
+     "no row",
+     ""
+    ],
+    [
+     "dcall",
+     1,
+     "print",
+     ""
+    ]
+   ]
+  },
+  "scripts/tool.py": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "import",
+     2,
+     "time",
+     0
+    ],
+    [
+     "import",
+     3,
+     "templates",
+     0
+    ],
+    [
+     "import",
+     4,
+     "pathlib",
+     0
+    ],
+    [
+     "def",
+     11,
+     "owner",
+     "top-function"
+    ],
+    [
+     "def",
+     15,
+     "other",
+     "top-function"
+    ],
+    [
+     "def",
+     26,
+     "old_function",
+     "top-function"
+    ],
+    [
+     "def",
+     30,
+     "Old",
+     "top-class"
+    ],
+    [
+     "name",
+     8,
+     "REGISTRY",
+     ""
+    ],
+    [
+     "def",
+     31,
+     "inner",
+     "function"
+    ],
+    [
+     "string",
+     8,
+     "a",
+     ""
+    ],
+    [
+     "call",
+     12,
+     "verdicts.refusal",
+     ""
+    ],
+    [
+     "call",
+     16,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "run",
+     17,
+     "git log",
+     ""
+    ],
+    [
+     "call",
+     17,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "arg0",
+     17,
+     "run",
+     "git log"
+    ],
+    [
+     "call",
+     18,
+     "verdicts.refusal",
+     ""
+    ],
+    [
+     "call",
+     19,
+     "refusal",
+     ""
+    ],
+    [
+     "call",
+     20,
+     "time.time",
+     ""
+    ],
+    [
+     "call",
+     21,
+     "reading",
+     ""
+    ],
+    [
+     "call",
+     22,
+     "sibling",
+     ""
+    ],
+    [
+     "arg0",
+     22,
+     "sibling",
+     "templates"
+    ],
+    [
+     "len",
+     23,
+     "REGISTRY",
+     ""
+    ],
+    [
+     "call",
+     27,
+     "Path",
+     ""
+    ],
+    [
+     "arg0",
+     27,
+     "Path",
+     "."
+    ],
+    [
+     "head",
+     16,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     17,
+     "git log",
+     ""
+    ],
+    [
+     "string",
+     22,
+     "templates",
+     ""
+    ],
+    [
+     "call",
+     23,
+     "len",
+     ""
+    ],
+    [
+     "string",
+     27,
+     ".",
+     ""
+    ],
+    [
+     "string",
+     16,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     16,
+     "status",
+     ""
+    ],
+    [
+     "call",
+     19,
+     "sibling",
+     ""
+    ],
+    [
+     "arg0",
+     19,
+     "sibling",
+     "verdicts"
+    ],
+    [
+     "string",
+     21,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     21,
+     "announced",
+     ""
+    ],
+    [
+     "name",
+     23,
+     "REGISTRY",
+     ""
+    ],
+    [
+     "string",
+     19,
+     "verdicts",
+     ""
+    ],
+    [
+     "dcall",
+     12,
+     "verdicts.refusal",
+     "owner"
+    ],
+    [
+     "dcall",
+     16,
+     "subprocess.run",
+     "other"
+    ],
+    [
+     "dcall",
+     17,
+     "subprocess.run",
+     "other"
+    ],
+    [
+     "dcall",
+     18,
+     "verdicts.refusal",
+     "other"
+    ],
+    [
+     "dcall",
+     19,
+     "verdicts.refusal",
+     "other"
+    ],
+    [
+     "dcall",
+     19,
+     "sibling",
+     "other"
+    ],
+    [
+     "dcall",
+     20,
+     "time.time",
+     "other"
+    ],
+    [
+     "dcall",
+     21,
+     "reading",
+     "other"
+    ],
+    [
+     "dcall",
+     22,
+     "sibling",
+     "other"
+    ],
+    [
+     "dcall",
+     23,
+     "len",
+     "other"
+    ],
+    [
+     "dcall",
+     27,
+     "Path",
+     "old_function"
+    ]
+   ]
+  },
+  "tests/test_tool.py": {
+   "features": [
+    [
+     "import",
+     1,
+     "hygiene",
+     0
+    ],
+    [
+     "def",
+     4,
+     "test_x",
+     "top-function"
+    ],
+    [
+     "len",
+     5,
+     "CHECKS",
+     ""
+    ],
+    [
+     "call",
+     5,
+     "len",
+     ""
+    ],
+    [
+     "name",
+     5,
+     "hygiene.CHECKS",
+     ""
+    ],
+    [
+     "dcall",
+     5,
+     "len",
+     "test_x"
+    ]
+   ]
+  }
+ },
+ "files": {
+  ".github/workflows/ci.yml": "name: ci\n# alice/fixture\n",
+  "README.md": "# fixture\n\nalice wrote it.\n",
+  "components/alpha/alpha.go": "package alpha\n\nimport \"os/exec\"\n\nvar c = exec.Command(\"git\", \"status\")\n",
+  "components/beta/beta.go": "package beta\n",
+  "components/delta/delta.go": "package delta\n",
+  "components/go.mod": "module fixture\n",
+  "components/ports.toml": "[ports.alpha]\noriginal = [\"scripts/tool.py:old_function\", \"scripts/tool.py:inner\", \"scripts/tool.py:Old\", \"scripts/gone.py\", \"scripts/extra.py\"]\n\n[ports.delta]\noriginal = []\n\n[ports.gamma]\noriginal = []\nwhy = \"no package\"\n",
+  "components/testdata/skip.go": "package skip\n",
+  "docs/allowed.md": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n",
+  "docs/big.md": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+  "docs/gen.md": "generated 0\ngenerated 1\ngenerated 2\ngenerated 3\ngenerated 4\ngenerated 5\ngenerated 6\ngenerated 7\ngenerated 8\n",
+  "docs/long.md": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\n",
+  "docs/notes.md": "alice is allowed here\n",
+  "docs/retro-2026.md": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n",
+  "docs/scripts-become-components.md": "# Scripts\n\n## The inventory\n\n| script | reads | writes | fate |\n|---|---|---|---|\n| `scripts/tool.py` | a | b | Go `checks`: the tool |\n| `scripts/broken.py` | a | b | nothing yet |\n| `scripts/door.py` | a | b | door: the process door |\n| `scripts/doors/` | | | data: the doors |\n| `scripts/gone.py` | a | b | ad hoc: gone |\n\n## After\n\n| `scripts/extra.py` | a | b | Go |\n",
+  "docs/unreasoned.md": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\n",
+  "generated.yaml": "generators:\n  - generator: gen\n    source: nothing\n    outputs:\n      - docs/gen.md\n    unchecked: \"a fixture\"\n",
+  "scripts/broken.py": "def broken(:\n",
+  "scripts/door.py": "import subprocess\nsubprocess.run(['git', 'push'])\n",
+  "scripts/doors/clock.toml": "door = \"clock\"\nlevel = \"warn\"\ncalls = [\"time.time\"]\n",
+  "scripts/doors/environment.toml": "door = \"environment\"\nlevel = \"warn\"\nnames = [\"os.environ\"]\n",
+  "scripts/doors/process.toml": "door = \"process\"\nlevel = \"error\"\nfiles = [\"scripts/door.py\"]\ncalls = [\"subprocess.run\"]\ncommands = [\"git\"]\n",
+  "scripts/extra.py": "print('no row')\n",
+  "scripts/tool.py": "import subprocess\nimport time\nimport templates\nfrom pathlib import Path\n\n# TODO: names no issue\n# TODO #12 names one\nREGISTRY = {'a': 1}\n\n\ndef owner():\n    return verdicts.refusal()\n\n\ndef other():\n    subprocess.run(['git', 'status'])\n    subprocess.run('git log', shell=True)\n    verdicts.refusal()\n    sibling('verdicts').refusal()\n    time.time()\n    reading(['git', 'announced'])\n    sibling('templates')\n    return len(REGISTRY) == 1\n\n\ndef old_function():\n    return Path('.')\n\n\nclass Old:\n    def inner(self):\n        pass\n",
+  "se.toml": "[long_files]\n\"docs/long.md\" = \"a fixture's long page\"\n\"docs/none.md\" = \"names nothing\"\n",
+  "src/agents/a.md": "---\nname: a\n---\none\ntwo\n",
+  "src/skills/x/SKILL.md": "---\nname: x\n---\none\ntwo\nthree\nfour\n",
+  "tests/test_tool.py": "import hygiene\n\n\ndef test_x():\n    assert len(hygiene.CHECKS) == 3\n    # TODO #7\n"
+ },
+ "generated": "by tests/checks_cases.py from its FILES and scripts/python_syntax.py; do not edit, write it anew with `uv run python tests/checks_cases.py`",
+ "parameters": {
+  "binary_allowed": [
+   "bin/gone.bin"
+  ],
+  "facts": {
+   "acceptance": {
+    "computes": [
+     "verdicts.refusal"
+    ],
+    "level": "error",
+    "owner": "scripts/tool.py:owner",
+    "what": "a fixture's fact"
+   },
+   "tally": {
+    "computes": [
+     "tally.count"
+    ],
+    "level": "warn",
+    "owner": "scripts/tool.py:gone",
+    "what": "a fact whose owner is gone"
+   }
+  },
+  "git_allowed": {
+   "scripts/stale.py": 1
+  },
+  "home_allowed": [
+   "docs/",
+   "gone/"
+  ],
+  "home_owner": "alice",
+  "large_allowed": [
+   "docs/allowed.md",
+   "docs/gone.md"
+  ],
+  "large_limit": 100,
+  "long_limit": 5,
+  "skill_limit": 3
+ },
+ "planted": {
+  "broken": {
+   "error": "SyntaxError: invalid syntax (broken.py, line 1)",
+   "text": "def (:\n"
+  },
+  "gh-api": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "gh",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "gh",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "api",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "-X",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "PUT",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "repos/o/r/pulls/5/merge",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nsubprocess.run(['gh', 'api', '-X', 'PUT', 'repos/o/r/pulls/5/merge'])\n"
+  },
+  "gh-merge": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "gh",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "gh",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "pr",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "merge",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "5",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nsubprocess.run(['gh', 'pr', 'merge', '5'])\n"
+  },
+  "git-lines": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "feedback.reading",
+     ""
+    ],
+    [
+     "arg0",
+     2,
+     "reading",
+     "the remote"
+    ],
+    [
+     "call",
+     3,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "run",
+     4,
+     "git status",
+     ""
+    ],
+    [
+     "call",
+     4,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "arg0",
+     4,
+     "run",
+     "git status"
+    ],
+    [
+     "run",
+     5,
+     "status",
+     ""
+    ],
+    [
+     "call",
+     5,
+     "git_door.run",
+     ""
+    ],
+    [
+     "arg0",
+     5,
+     "run",
+     "status"
+    ],
+    [
+     "string",
+     2,
+     "the remote",
+     ""
+    ],
+    [
+     "head",
+     3,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     4,
+     "git status",
+     ""
+    ],
+    [
+     "string",
+     5,
+     "status",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "fetch",
+     ""
+    ],
+    [
+     "string",
+     3,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     3,
+     "-C",
+     ""
+    ],
+    [
+     "name",
+     3,
+     "root",
+     ""
+    ],
+    [
+     "string",
+     3,
+     "status",
+     ""
+    ],
+    [
+     "name",
+     5,
+     "root",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "feedback.reading",
+     ""
+    ],
+    [
+     "dcall",
+     3,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "dcall",
+     4,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "dcall",
+     5,
+     "git_door.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nfeedback.reading('the remote', ['git', 'fetch'])\nsubprocess.run(['git', '-C', root, 'status'])\nsubprocess.run('git status', shell=True)\ngit_door.run('status', root=root)\n"
+  },
+  "git-push": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "push",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nsubprocess.run(['git', 'push'])\n"
+  },
+  "git-status": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "git",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "status",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nsubprocess.run(['git', 'status'])\n"
+  },
+  "go-build": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "call",
+     2,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "go",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "go",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "build",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "subprocess.run",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nsubprocess.run(['go', 'build'])\n"
+  },
+  "needle": {
+   "features": [
+    [
+     "name",
+     1,
+     "x",
+     ""
+    ],
+    [
+     "string",
+     1,
+     "needle",
+     ""
+    ]
+   ],
+   "text": "x = 'needle'\n"
+  },
+  "nothing": {
+   "features": [
+    [
+     "name",
+     1,
+     "x",
+     ""
+    ]
+   ],
+   "text": "x = 1\n"
+  },
+  "process-door": {
+   "features": [
+    [
+     "import",
+     1,
+     "process_door",
+     0
+    ],
+    [
+     "call",
+     2,
+     "process_door.run",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "go",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "go",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "build",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "process_door.run",
+     ""
+    ]
+   ],
+   "text": "import process_door\nprocess_door.run(['go', 'build'])\n"
+  },
+  "retro-countdown": {
+   "features": [
+    [
+     "def",
+     1,
+     "f",
+     "top-function"
+    ],
+    [
+     "call",
+     2,
+     "retro.retro_countdown",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "retro.retro_countdown",
+     "f"
+    ]
+   ],
+   "text": "def f(retro):\n    return retro.retro_countdown([], [], [])\n"
+  },
+  "retro-outcome": {
+   "features": [
+    [
+     "def",
+     1,
+     "g",
+     "top-function"
+    ],
+    [
+     "call",
+     2,
+     "retro.outcome_comment",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "issue",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "2",
+     ""
+    ],
+    [
+     "dcall",
+     2,
+     "retro.outcome_comment",
+     "g"
+    ]
+   ],
+   "text": "def g(retro):\n    return retro.outcome_comment(1, 'issue', '2')\n"
+  },
+  "tool-once": {
+   "features": [
+    [
+     "name",
+     1,
+     "z",
+     ""
+    ],
+    [
+     "head",
+     1,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     1,
+     "tool",
+     ""
+    ]
+   ],
+   "text": "z = ['tool']\n"
+  },
+  "tool-twice": {
+   "features": [
+    [
+     "name",
+     1,
+     "x",
+     ""
+    ],
+    [
+     "head",
+     1,
+     "tool",
+     ""
+    ],
+    [
+     "name",
+     2,
+     "y",
+     ""
+    ],
+    [
+     "head",
+     2,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     1,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     2,
+     "tool",
+     ""
+    ]
+   ],
+   "text": "x = ['tool']\ny = ['tool']\n"
+  },
+  "widget": {
+   "features": [
+    [
+     "import",
+     1,
+     "subprocess",
+     0
+    ],
+    [
+     "import",
+     2,
+     "widget.part",
+     0
+    ],
+    [
+     "import",
+     8,
+     "widgetry",
+     0
+    ],
+    [
+     "call",
+     3,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "run",
+     4,
+     "tool status",
+     ""
+    ],
+    [
+     "call",
+     4,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "arg0",
+     4,
+     "run",
+     "tool status"
+    ],
+    [
+     "call",
+     5,
+     "helper.reach_out",
+     ""
+    ],
+    [
+     "name",
+     6,
+     "URL",
+     ""
+    ],
+    [
+     "string",
+     6,
+     "https://example.com/endpoint/v1",
+     ""
+    ],
+    [
+     "call",
+     7,
+     "feedback.reading",
+     ""
+    ],
+    [
+     "arg0",
+     7,
+     "reading",
+     "the tool"
+    ],
+    [
+     "name",
+     9,
+     "when",
+     ""
+    ],
+    [
+     "call",
+     9,
+     "my.clock.read",
+     ""
+    ],
+    [
+     "name",
+     10,
+     "token",
+     ""
+    ],
+    [
+     "call",
+     11,
+     "read",
+     ""
+    ],
+    [
+     "name",
+     12,
+     "secrets",
+     ""
+    ],
+    [
+     "head",
+     3,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     4,
+     "tool status",
+     ""
+    ],
+    [
+     "string",
+     7,
+     "the tool",
+     ""
+    ],
+    [
+     "name",
+     10,
+     "vault.secrets",
+     ""
+    ],
+    [
+     "string",
+     10,
+     "key",
+     ""
+    ],
+    [
+     "string",
+     3,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     3,
+     "x",
+     ""
+    ],
+    [
+     "string",
+     7,
+     "tool",
+     ""
+    ],
+    [
+     "string",
+     7,
+     "y",
+     ""
+    ],
+    [
+     "dcall",
+     3,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "dcall",
+     4,
+     "subprocess.run",
+     ""
+    ],
+    [
+     "dcall",
+     5,
+     "helper.reach_out",
+     ""
+    ],
+    [
+     "dcall",
+     7,
+     "feedback.reading",
+     ""
+    ],
+    [
+     "dcall",
+     11,
+     "read",
+     ""
+    ]
+   ],
+   "text": "import subprocess\nfrom widget.part import piece\nsubprocess.run(['tool', 'x'])\nsubprocess.run('tool status', shell=True)\nhelper.reach_out(1)\nURL = 'https://example.com/endpoint/v1'\nfeedback.reading('the tool', ['tool', 'y'])\nimport widgetry\nwhen = my.clock.read()\ntoken = vault.secrets['key']\nread()\nsecrets = 1\n"
+  }
+ }
+}

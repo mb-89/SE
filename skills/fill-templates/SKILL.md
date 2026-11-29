@@ -19,7 +19,7 @@ with its template nodes beside it. Written by hand or imported from any tool, th
 [docs/templates.md "Filling templates from material"](../../docs/templates.md#filling-templates-from-material)
 holds the worked example this skill follows.
 
-`templates.py` below is `uv run python <se>/scripts/templates.py`, run from the new repository's
+`templates.py` below is `uv run --no-project python <se>/scripts/templates.py`, run from the new repository's
 root. Every call there passes `--root .`, so a name resolves in the new repository first; without
 it, a name resolves in SE's own checkout.
 

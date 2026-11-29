@@ -1,7 +1,7 @@
 [project]
 # The project's one semantic version, raised by work_tickets.py release when SE asks (docs/settings.md
 # "Project settings").
-version = "23.0.2"
+version = "24.0.0"
 # Its tag v<version> is pushed by the release workflow, not by work_tickets.py release (docs/settings.md
 # "Release tags").
 release = "workflow"
@@ -47,8 +47,9 @@ release = "components/release.toml"
 generated = ["uv", "run", "--no-project", "python", "scripts/generated.py", "check", "--no-rerun"]
 # The one-page README (scripts/readme.py, the guidance note readme-is-one-page).
 readme = ["uv", "run", "--no-project", "python", "scripts/readme.py", "check"]
-# Every reach outside a declared door, at its door's level (scripts/door_report.py).
-doors = ["uv", "run", "--no-project", "python", "scripts/door_report.py"]
+# Every reach outside a declared door, at its door's level (`se doors`, components/checks), asked
+# through the SE that runs, whose checkout builds the binary where the session's lacks the verb.
+doors = ["uv", "run", "--no-project", "python", "<se>/scripts/go_door.py", "doors", "--root", "."]
 # No block written twice and no dead code in scripts/ (scripts/overhaul.py check; des-005, des-015).
 code = ["uv", "run", "--no-project", "python", "scripts/overhaul.py", "check"]
 # At most five visible files and five visible folders per surface (scripts/rule_of_five.py).
@@ -93,9 +94,10 @@ command = ["uv", "run", "python", "scripts/se_plugin.py", "check"]
 [tests.checks.command-reference]
 command = ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
 
-# The checks of SE's own checkout, not of its code, through git's real door (scripts/hygiene.py).
+# The checks of SE's own checkout, not of its code, through git's real door (`se hygiene`,
+# components/checks).
 [tests.checks.hygiene]
-command = ["uv", "run", "python", "scripts/hygiene.py"]
+command = ["uv", "run", "python", "scripts/go_door.py", "hygiene", "--repo", "."]
 
 # SE's own surface file matches the scripts' code (scripts/api_surface.py, docs/modules.md "SE's own surface").
 [tests.checks.api-surface]
@@ -240,7 +242,7 @@ skills = []
 [overhaul]
 subset_tests = "warn"
 
-# Why each tracked file over 1,000 lines needs more (hygiene.py's check long-files, rule book
+# Why each tracked file over 1,000 lines needs more (`se hygiene`'s check long-files, rule book
 # des-007): its jobs and why they stay together, or where they go. A file does one job on one
 # abstraction level; past the bound the reason is asked for, not a cut enforced. Each overhaul
 # examines every one of them (templates/overhaul-questions.md).

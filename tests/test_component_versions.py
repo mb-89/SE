@@ -226,15 +226,15 @@ def test_every_file_that_pins_a_component_s_current_tag_is_on_the_landing_s_list
 
 @pytest.mark.distinct("asserts a made-up file is named")
 def test_the_completeness_check_fails_on_a_made_up_file_with_a_stale_pin(tmp_path: Path):
-    for name, text in {TEMPLATE: PINNED.format(version="4.5.6"),
-                       "components/release.toml": SE_RELEASE.format(version="4.5.6"),
-                       "docs/made-up.yml": "uses: example/se/.github/workflows/x.yml@se-v4.5.6\n",
-                       "docs/history.md": "se-v4.5.6 shipped; the template once said @se-v4.4.0\n",
-                       ".se/work/note.md": "@se-v4.5.6\n"}.items():
+    for name, text in {TEMPLATE: PINNED.format(version="0.5.6"),
+                       "components/release.toml": SE_RELEASE.format(version="0.5.6"),
+                       "docs/made-up.yml": "uses: example/se/.github/workflows/x.yml@se-v0.5.6\n",
+                       "docs/history.md": "se-v0.5.6 shipped; the template once said @se-v0.4.0\n",
+                       ".se/work/note.md": "@se-v0.5.6\n"}.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding="utf-8", newline="\n")
     assert unlisted_pins_in(tmp_path) == ["docs/made-up.yml"]
-    (tmp_path / "docs" / "made-up.yml").write_text("uses: x@se-v4.5.6\n", encoding="utf-8", newline="\n")
+    (tmp_path / "docs" / "made-up.yml").write_text("uses: x@se-v0.5.6\n", encoding="utf-8", newline="\n")
     assert unlisted_pins_in(tmp_path) == ["docs/made-up.yml"]
 
 
