@@ -46,11 +46,11 @@ def test_the_budgets_are_declared_once_and_every_interactive_run_notes_its_own(t
     monkeypatch.setenv("SE_METRICS", str(tmp_path / "metrics.jsonl"))
     lines = {command: metrics.recorded(command, lambda: 0)[1]
              for command in ("work_tickets.py queue", "work_tickets.py intake",
-                             "work_tickets.py status", "work_tickets.py metrics",
+                             "work_tickets.py metrics",
                              "work_tickets.py sync")}
     assert {command: line.get("budget_seconds") for command, line in lines.items()} == {
         "work_tickets.py queue": 5.0, "work_tickets.py intake": 5.0,
-        "work_tickets.py status": None, "work_tickets.py metrics": 5.0,
+        "work_tickets.py metrics": 5.0,
         "work_tickets.py sync": None}
     assert feedback.FIRST_LINE_SECONDS == 1.0 and feedback.INTERACTIVE_SECONDS == 5.0
     over = {**lines["work_tickets.py queue"], "wall_seconds": 11.5}

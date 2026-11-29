@@ -66,7 +66,7 @@ Where a package is worked and how its local tickets and notes are kept. Part of 
     issue at that branch's commit, merges `main` into it, then changes `ready` to `in-progress` and prints
     the launch line; without a worktree it refuses, unless the checkout's own claim holds the
     issue (above).
-- Removal happens only after integration, with `work_tickets.py close --remove
+- Removal happens only after integration, with `se queue close --remove
   --integration-target main --worktree <worktree>` or the project's removal script, never
   `git worktree remove --force` (it follows links into other checkouts). Removal refuses while
   tickets remain in `todo/` or `held/` or notes are unresolved.
@@ -79,7 +79,7 @@ A worker splits its work issue into local tickets in its worktree:
 .se/work/{todo,held,done,notes}/
 ```
 
-- `.se/` is ignored, worktree-local state and never merges. `work_tickets.py` moves the same
+- `.se/` is ignored, worktree-local state and never merges. `se queue move` moves the same
   ticket file between `todo/`, `held/` (in progress) and `done/`; there is no second task list.
   A ticket goes from `todo/` to `done/` in one move, with the same checks; `held/` is optional.
 - `intake` names each ticket by its work issue's and requirement's number,
@@ -91,7 +91,7 @@ A worker splits its work issue into local tickets in its worktree:
   existing standard issue.
   - A project that needs another ignored root declares it in its worker command with
     `--probe-root <relative-path>`.
-  - `work_tickets.py probe --command <command> --output <path>` appends the command and its output
+  - `se queue probe --command <command> --output <path>` appends the command and its output
     to the index; where no intake ran ([Without gh](without-gh.md#without-gh)), the first probe creates the
     default index. `field-report --draft` links that index in Delivered.
   - A discovery package that changes no file still delivers a branch: it commits its report as a
@@ -102,7 +102,7 @@ A worker splits its work issue into local tickets in its worktree:
   command. Check an acceptance item only with evidence; move a ticket to `done/` only when every
   item is satisfied. A ticket that cannot be finished stays in `held/` with the attempts and
   failure evidence, and the field report states it as not delivered with exact next steps.
-- One command writes a ticket: `create` makes it, and `move` writes its evidence and checks its
+- One command writes a ticket: `se queue create` makes it, and `se queue move` writes its evidence and checks its
   items on the way (`--evidence <line>`, `--checked <n>`, each repeatable).
   - A direct write to a ticket, a queue record or a generated file meets the queue's guard
     (components/queue, docs/scripts-become-components.md "The rule"): it warns after the write

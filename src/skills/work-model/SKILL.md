@@ -352,7 +352,7 @@ boundary.
     and where it moved, unless the work issue names the change.
 - **Mechanical first**: a procedure that repeats becomes a command in `work_tickets.py`
   (`intake`, `refresh`, `sync`, `guard`, `deliver`, `escalate`, `block`, `file`, `route`, `ready`,
-  `capacity`, `queue`, `start`, `close`, `config`); prose steps remain only for judgment. Escalations and product decisions stay
+  `capacity`, `queue`, `start`, `config`) and `se queue` (`create`, `move`, `close`); prose steps remain only for judgment. Escalations and product decisions stay
   manual.
 
 ### Friction and observation

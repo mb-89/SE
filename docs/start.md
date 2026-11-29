@@ -352,7 +352,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 | `greeting` | the live part of the [start greeting](#start-and-refresh): `retro-due/due` and `fleet/findings` | `components/cmd/se` `Greeting` |
 | `integration` | `config`, `ready`, `capacity`, `fleet-check`, `settings-check`, `parity`, `metrics` | `components/integration` |
 | `overhaul` | `overhaul.py facts` | `components/overhaul` |
-| `queue` | `queue status`, the ticket queue's status (`work_tickets.py status` asks the same) | `components/queue`, in Go |
+| `queue` | `queue status`, the ticket queue's status (`se queue status` on the command line) | `components/queue`, in Go |
 | `templates` | `list`, `draft`, `check` | `components/templates` |
 | `templates_write` | `fill`, which with `--repo` files the document it checked ([docs/templates.md "Fill"](templates.md#fill)) | `components/templates` |
 | `github_write` | `github issue-create`, `github issue-comment`, from a filled template the template component made | kern's GitHub component |

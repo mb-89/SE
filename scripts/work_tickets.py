@@ -313,19 +313,6 @@ def initialize_discovery(root: Path, configured: str | None) -> Path:
     return index
 
 
-def append_discovery_evidence(root: Path, command: str, output: str) -> Path:
-    """Append `command` and its `output` path to the evidence index; where no intake created one
-    (without gh, intake cannot run), the first probe creates the default index."""
-    if not command.strip() or not output.strip():
-        raise QueueError("Discovery evidence requires a command and output path")
-    if any(character in command + output for character in "\r\n|"):
-        raise QueueError("Discovery evidence command and output cannot contain newlines or pipes")
-    index = discovery_index(root) or initialize_discovery(root, None)
-    with index.open("a", encoding="utf-8", newline="\n") as stream:
-        stream.write(f"| `{command}` | `{output}` |\n")
-    return index
-
-
 def read_ticket(path: Path, state: str) -> Ticket:
     if path.is_symlink() or not path.is_file() or path.suffix.lower() != ".md":
         raise QueueError(f"Malformed ticket entry: {path.name}")
@@ -388,211 +375,6 @@ def section_content(content: str, section_name: str) -> list[str]:
     return selected
 
 
-def checklist_and_evidence_errors(content: str) -> list[str]:
-    acceptance = section_content(content, "acceptance")
-    unchecked_items = [
-        match.group(2)
-        for line in acceptance
-        if (match := CHECKBOX_PATTERN.fullmatch(line)) is not None
-        and match.group(1).casefold() != "x"
-    ]
-    problems: list[str] = []
-    if unchecked_items:
-        problems.append(
-            "unchecked acceptance items: " + "; ".join(unchecked_items)
-        )
-
-    evidence = "\n".join(section_content(content, "evidence"))
-    evidence = re.sub(r"<!--.*?-->", "", evidence, flags=re.DOTALL).strip()
-    if not evidence:
-        problems.append("empty Evidence section")
-    return problems
-
-
-def review_note(root: Path, note_name: str, disposition: str, backlog_ref: str | None) -> None:
-    if (
-        not note_name
-        or note_name in {".", ".."}
-        or Path(note_name).name != note_name
-        or "/" in note_name
-        or "\\" in note_name
-    ):
-        raise QueueError("Unsafe note filename")
-    if not disposition.strip() or any(character in disposition for character in "\r\n"):
-        raise QueueError("Disposition must be nonempty and on one line")
-    if backlog_ref is not None and (
-        not backlog_ref.strip() or any(character in backlog_ref for character in "\r\n")
-    ):
-        raise QueueError("Backlog reference must be nonempty and on one line")
-    paths = queue_paths(root)
-    note_path = paths["notes"] / note_name
-    inside_root(root, note_path)
-    if not note_path.is_file() or note_path.is_symlink():
-        raise QueueError("Note file not found or not a regular file")
-    entry = f"Disposition: {disposition.strip()}"
-    if backlog_ref is not None:
-        entry += f" (backlog-ref: {backlog_ref.strip()})"
-    try:
-        with note_path.open("a", encoding="utf-8", newline="") as stream:
-            stream.write(("" if note_path.stat().st_size == 0 else "\n") + entry + "\n")
-    except (OSError, UnicodeError) as error:
-        raise QueueError(f"Could not append note disposition: {error}") from error
-
-
-PLACEHOLDER_ACCEPTANCE = "Add a checkable acceptance criterion."
-
-
-def create_ticket(
-    root: Path, ticket_id: str, title: str, acceptance: list[str] | None = None
-) -> None:
-    if not valid_id(ticket_id):
-        raise QueueError(f"Unsafe ticket ID: {ticket_id!r}")
-    title = title.strip()
-    if not title or any(character in title for character in "\r\n"):
-        raise QueueError("Ticket title must be nonempty and on one line")
-    items = [item.strip() for item in acceptance or [PLACEHOLDER_ACCEPTANCE]]
-    if any(not item or any(character in item for character in "\r\n") for item in items):
-        raise QueueError(
-            "create: each --acceptance must be one nonempty line; "
-            "pass one --acceptance per acceptance item"
-        )
-    paths, tickets, errors = scan_queue(root)
-    if errors:
-        raise QueueError("; ".join(errors))
-    if any(ticket.ticket_id == ticket_id for ticket in tickets):
-        raise QueueError(f"Ticket ID already exists: {ticket_id}")
-
-    path = paths["todo"] / f"{ticket_id}.md"
-    inside_root(root, path)
-    template = (
-        f"# {ticket_id}: {title}\n\n"
-        "## Design\n\n"
-        "Link to the approved design owner.\n\n"
-        "## Scope\n\n"
-        "Describe the bounded objective and behavior to preserve.\n\n"
-        "## Dependencies\n\n"
-        "List dependencies, or write `None`.\n\n"
-        "## Acceptance\n\n"
-        + "".join(f"- [ ] {item}\n" for item in items)
-        + "\n## Evidence\n"
-    )
-    try:
-        with path.open("x", encoding="utf-8", newline="\n") as stream:
-            stream.write(template)
-    except FileExistsError as error:
-        raise QueueError(f"Refusing to overwrite existing ticket: {path.name}") from error
-
-
-def with_evidence(content: str, evidence: list[str], checked: list[int]) -> str:
-    """`content` with each acceptance item numbered in `checked` (1 for the first item of the
-    Acceptance sections) checked, and each line of `evidence` added to the end of its Evidence
-    section as a list item; a ticket without one gets the section."""
-    lines = content.splitlines()
-    section, items = "", []
-    for number, line in enumerate(lines):
-        heading = SECTION_PATTERN.fullmatch(line)
-        if heading:
-            section = heading.group(1).strip().casefold()
-        elif section.startswith("acceptance") and CHECKBOX_PATTERN.fullmatch(line):
-            items.append(number)
-    for item in checked:
-        if not 1 <= item <= len(items):
-            raise QueueError(f"--checked {item}: the ticket has {len(items)} acceptance item(s), numbered from 1")
-        lines[items[item - 1]] = re.sub(r"\[[ xX]\]", "[x]", lines[items[item - 1]], count=1)
-    for line in evidence:
-        if not line.strip() or any(character in line for character in "\r\n"):
-            raise QueueError("--evidence takes one nonempty line; pass one --evidence per line")
-    if evidence:
-        start = next((number for number, line in enumerate(lines)
-                      if (heading := SECTION_PATTERN.fullmatch(line))
-                      and heading.group(1).strip().casefold().startswith("evidence")), None)
-        if start is None:
-            lines += ["", "## Evidence"]
-            start = len(lines) - 1
-        end = next((number for number in range(start + 1, len(lines))
-                    if SECTION_PATTERN.fullmatch(lines[number])), len(lines))
-        while end > start + 1 and not lines[end - 1].strip():
-            end -= 1
-        lines[end:end] = ["", *(f"- {line.strip()}" for line in evidence)]
-    return "\n".join(lines) + "\n"
-
-
-def move_ticket(root: Path, ticket_id: str, destination: str,
-                issue_file: Path | None = None, evidence: list[str] | None = None,
-                checked: list[int] | None = None) -> None:
-    """Move the ticket `ticket_id` to `destination`, first checking the acceptance items `checked`
-    names and adding each line of `evidence` to it: the one way a ticket's evidence is written
-    (components/queue guard.go refuses a direct write)."""
-    if not valid_id(ticket_id):
-        raise QueueError(f"Unsafe ticket ID: {ticket_id!r}")
-    if destination not in STATES:
-        raise QueueError(f"Invalid destination state: {destination}")
-    paths, tickets, errors = scan_queue(root)
-    matches = [ticket for ticket in tickets if ticket.ticket_id == ticket_id]
-    if len(matches) > 1:
-        raise QueueError(f"Ticket ID is ambiguous: {ticket_id}")
-    if not matches:
-        if errors:
-            raise QueueError("; ".join(errors))
-        raise QueueError(f"Ticket not found: {ticket_id}")
-    ticket = matches[0]
-    allowed = {
-        "todo": {"held", "done"},
-        "held": {"todo", "done"},
-        "done": set(),
-    }
-    if destination not in allowed[ticket.state]:
-        raise QueueError(f"Invalid transition: {ticket.state} -> {destination}")
-    if errors:
-        raise QueueError("; ".join(errors))
-    if ticket.state == "todo":  # todo -> done is one move: the hold's re-read, then done's checks
-        reread_before_hold(root, issue_file)
-    content = ticket.content
-    if evidence or checked:
-        content = with_evidence(content, evidence or [], checked or [])
-    if destination == "done":
-        problems = checklist_and_evidence_errors(content)
-        location = ticket.path.relative_to(root).as_posix()
-        lines = content.splitlines()
-        placeholder = f"- [ ] {PLACEHOLDER_ACCEPTANCE}"
-        if placeholder in lines:
-            line = lines.index(placeholder) + 1
-            problems.append(
-                f"{location}:{line} still holds the placeholder acceptance item; "
-                "remedy: create tickets with `work_tickets.py create --acceptance <text>` "
-                f"(repeatable), or edit line {line} into a real, checked criterion"
-            )
-        if problems:
-            raise QueueError(
-                f"Cannot move {ticket_id} ({location}) to done: {'; '.join(problems)}"
-            )
-
-    target = paths[destination] / ticket.path.name
-    inside_root(root, target)
-    try:
-        if content == ticket.content:
-            with ticket.path.open("rb") as source, target.open("xb") as destination_file:
-                shutil.copyfileobj(source, destination_file)
-        else:
-            with target.open("x", encoding="utf-8", newline="\n") as destination_file:
-                destination_file.write(content)
-        ticket.path.unlink()
-    except FileExistsError as error:
-        raise QueueError(f"Refusing to overwrite existing ticket: {target.name}") from error
-    except OSError as error:
-        raise QueueError(f"Could not move ticket {ticket_id}: {error}") from error
-
-
-def primary_checkout_path(worktree_listing: str) -> Path | None:
-    for line in worktree_listing.splitlines():
-        if not line.startswith("worktree "):
-            continue
-        candidate = Path(line.removeprefix("worktree ")).resolve()
-        if (candidate / ".git").is_dir():
-            return candidate
-    return None
-
-
 def is_link(path: Path | str) -> bool:
     """Whether `path` is a symbolic link or, on Windows, a directory junction, which
     `os.path.islink` does not see (`os.path.isjunction` is Python 3.12 and later)."""
@@ -630,31 +412,6 @@ def remove_private_queue(path: Path) -> None:
         function(failed_path)
 
     shutil.rmtree(path, onerror=onerror)
-
-
-def remove_worktree(root: Path, report: dict[str, object]) -> None:
-    """Remove the worker's worktree `root` from its primary checkout, recording the outcome in
-    `report` (`removed`, or `cleanup_eligible` false with the reason)."""
-    listing = run_git(root, "worktree", "list", "--porcelain")
-    try:
-        admin_path = primary_checkout_path(listing.stdout)
-        if listing.returncode != 0 or admin_path is None:
-            raise OSError("Could not identify the primary checkout")
-        remove_private_queue(root / ".se")
-        make_worktree_removable(root)
-        removed = run_git(admin_path, "worktree", "remove", str(root))
-    except OSError:
-        removed = None
-    if removed is None or removed.returncode != 0:
-        report["cleanup_eligible"] = False
-        detail = (
-            removed.stderr.strip()
-            if removed is not None and removed.stderr.strip()
-            else "Normal Git worktree removal failed"
-        )
-        report["cleanup_reasons"] = [detail]
-    else:
-        report["removed"] = True
 
 
 def queue_status(root: Path, integration_target: str | None = None, *, text: bool = False
@@ -2020,43 +1777,6 @@ def reread_path(root: Path) -> Path:
     return path
 
 
-def reread_before_hold(root: Path, issue_file: Path | None) -> None:
-    """Without gh, the first move out of todo (to held or done) after an intake from files reads the
-    issue again: `issue_file`, the issue as the session's GitHub tools read it now, is compared
-    with intake's `updated_at`.
-    A changed body refuses the move until intake has read it; any other update passes, named.
-    The read is done once: the record intake wrote is removed."""
-    path = reread_path(root)
-    if not path.is_file():
-        return
-    snapshot = required_snapshot(root)
-    issue = f"#{snapshot['number']}"
-    if issue_file is None:
-        raise QueueError(
-            f"Before the first ticket leaves todo, read the work issue again with your GitHub tools "
-            f"(issue_read, method get), save the answer to a file and pass it: move --issue-body "
-            f"<file>; a body edited after intake read {issue} is caught there (work-model skill, "
-            "\"Without gh\")")
-    try:
-        read = str(json.loads(path.read_text(encoding="utf-8"))["updatedAt"])
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        raise QueueError(f"Cannot read {path}: {error}; run intake again") from error
-    now = issue_answer(issue_file)
-    if int(now["number"]) != int(snapshot["number"]):
-        raise QueueError(f"{issue_file} holds issue #{now['number']}, not the work issue {issue}")
-    updated = str(first_of(now, "updatedAt", "updated_at"))
-    if updated != read:
-        if body_hash(str(now.get("body") or "")) != body_hash(str(snapshot["body"])):
-            raise QueueError(
-                f"The work issue {issue} was updated at {updated}, after intake read it ({read}), "
-                "and its body changed: apply the change to the tickets, then run intake again "
-                "with this answer and its comments (intake --issue-body <file> --comments-file "
-                "<file>) and move the ticket again")
-        print(f"The work issue {issue} was updated at {updated}, after intake read it; its body "
-              "is unchanged: read its comments and labels for what changed")
-    path.unlink()
-
-
 def outside_cutoffs(root: Path) -> dict[str, int]:
     """se.toml's `[outside]` table: each repository SE watches for outside issues and the last
     issue number that existed before the fleet marked its own (the work model's "Outside issues")."""
@@ -2394,7 +2114,7 @@ def change_lines(change: dict[str, object]) -> list[str]:
         lines += [f"  requirement {row['number']} replaced: {row['text']}" for row in fields.get("replaced") or []]
         lines += [f"  acceptance added: {row['text']}" for row in fields.get("acceptance") or []]
         if fields.get("added") or fields.get("replaced") or fields.get("acceptance"):
-            lines.append("  add or edit a ticket for each (work_tickets.py create --acceptance <text>)")
+            lines.append("  add or edit a ticket for each (se queue create --acceptance <text>)")
     elif template == "planned-split":
         lines += [f"  piece {row['order']}: #{row['issue']} on {row['branch']}: {row['what']}"
                   for row in fields.get("pieces") or []]
@@ -11725,7 +11445,7 @@ def leftover_report(found: list[Leftover], now: datetime) -> str:
                   "(Actions, ref-maintenance, Run workflow) with dry_run off and these updates, "
                   "each under its lease:", updates]
     if any(item.kind == "integrated worktree" for item in found):
-        lines += ["", "Remove each worktree: work_tickets.py close --remove --integration-target "
+        lines += ["", "Remove each worktree: se queue close --remove --integration-target "
                   "<integration branch> --worktree <path>"]
     if any(item.kind == "finished session" for item in found):
         lines += ["", "Archive each finished session with the session tools (archive_session)"]
@@ -12238,85 +11958,6 @@ INTEGRATION_TARGET = arg("--integration-target", help="Git ref containing worker
 ISSUE_BODY = arg("--issue-body", required=True, type=Path, help="file holding the work issue's body")
 
 
-@command("init", "initialize the ticket queue", WORKTREE)
-def run_init(root: Path, args: argparse.Namespace) -> int:
-    initialize(root)
-    print(f"Initialized ticket queue in {root / '.se' / 'work'}")
-    return 0
-
-
-@command("create", "create a ticket in todo",
-         WORKTREE,
-         arg("--id", required=True, help="stable ticket ID"),
-         arg("--title", required=True, help="ticket title"),
-         arg("--acceptance", action="append",
-             help="one acceptance item, repeatable; replaces the placeholder item"))
-def run_create(root: Path, args: argparse.Namespace) -> int:
-    create_ticket(root, args.id, args.title, args.acceptance)
-    print(f"Created ticket {args.id} in todo")
-    return 0
-
-
-@command("move", "move a ticket between states; todo goes to held or straight to done",
-         WORKTREE,
-         arg("--id", required=True, help="ticket ID"),
-         arg("--to", required=True, choices=STATES),
-         arg("--issue-body", type=Path, metavar="FILE",
-             help="without gh, for the first move out of todo after an intake from files: the work "
-                  "issue as "
-                  "your GitHub tools read it now (issue_read, method get), its JSON saved to "
-                  "FILE; a body changed since intake refuses the move"),
-         arg("--evidence", action="append", metavar="LINE",
-             help="one line of evidence, repeatable: added to the ticket's Evidence section before "
-                  "the move's checks; the one way a ticket's evidence is written"),
-         arg("--checked", action="append", type=int, metavar="N",
-             help="check acceptance item N (the first is 1), repeatable, before the move's checks"))
-def run_move(root: Path, args: argparse.Namespace) -> int:
-    move_ticket(root, args.id, args.to, args.issue_body, args.evidence, args.checked)
-    print(f"Moved ticket {args.id} to {args.to}")
-    return 0
-
-
-@command("status", "report queue status, as se queue status answers it (components/queue)", WORKTREE, JSON_OUTPUT, INTEGRATION_TARGET)
-def run_status(root: Path, args: argparse.Namespace) -> int:
-    code, said = queue_status(root, args.integration_target, text=not args.json)
-    print(said, end="")
-    return code
-
-
-@command("review-note", "append a local note disposition",
-         WORKTREE,
-         arg("--note", required=True, help="note filename in work/notes"),
-         arg("--disposition", required=True, help="local review decision"),
-         arg("--backlog-ref", help="optional authored backlog reference"))
-def run_review_note(root: Path, args: argparse.Namespace) -> int:
-    review_note(root, args.note, args.disposition, args.backlog_ref)
-    print(f"Reviewed note {args.note}")
-    return 0
-
-
-@command("close", "check or close an integrated worktree",
-         WORKTREE, INTEGRATION_TARGET,
-         arg("--remove", action="store_true", help="remove eligible linked worktree"),
-         JSON_OUTPUT)
-def run_close(root: Path, args: argparse.Namespace) -> int:
-    if args.remove and not args.integration_target:
-        raise QueueError("--remove requires --integration-target")
-    report = status_of(root, args.integration_target)
-    report["removed"] = False
-    if report["cleanup_eligible"] and args.remove:
-        remove_worktree(root, report)
-    if args.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
-    else:
-        print(f"Cleanup eligible: {'yes' if report['cleanup_eligible'] else 'no'}")
-        for reason in report["cleanup_reasons"]:
-            print(f"reason: {reason}")
-        if report["removed"]:
-            print("removed: yes")
-    return 0 if report["cleanup_eligible"] else 1
-
-
 @command("intake", "read the work issue with gh, or from the files your GitHub tools' answers "
                    "were saved to, and write its tickets into todo; it lists the comments, each "
                    "with its author, a line ending [not the repository owner] where the "
@@ -12382,17 +12023,6 @@ def run_intake(root: Path, args: argparse.Namespace) -> int:
         for comment in issue["comments"]:
             print(f"  {comment['createdAt']} {comment['author']}: {comment['url']}"
                   f"{comment_mark(comment)}")
-    return 0
-
-
-@command("probe", "append a command and output path to the discovery evidence index",
-         WORKTREE,
-         arg("--command", required=True, dest="probe_command",
-             help="command that produced the output"),
-         arg("--output", required=True, help="path to the command output"))
-def run_probe(root: Path, args: argparse.Namespace) -> int:
-    print(f"Appended discovery evidence to "
-          f"{append_discovery_evidence(root, args.probe_command, args.output)}")
     return 0
 
 
@@ -14753,10 +14383,6 @@ REFERENCE_BEGIN, REFERENCE_END = generated_markers("`work_tickets.py docs`")
 #: (docs/start.md "Commands as components"): its name, its heading, its help, and its commands by their
 #: words. se_components.declarations reads each command's usage and help from make_parser.
 COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
-    ("tickets", "Tickets",
-     "The worker's local ticket queue under .se/work: tickets, notes, discovery evidence and the "
-     "worktree's close.",
-     ("init", "create", "move", "status", "review-note", "probe", "close")),
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",

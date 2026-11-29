@@ -164,13 +164,6 @@ def test_each_group_answers_its_commands_with_the_scripts_code(components, tmp_p
     (worktree / ".git").mkdir(parents=True)
     cwd = se_components.CWD + str(worktree)
 
-    # tickets: a write, then a read, in the directory the call names.
-    tickets = components["tickets"]
-    assert tickets.run("work_tickets.py init", cwd, "--worktree", ".") == (
-        f"Initialized ticket queue in {worktree / '.se' / 'work'}")
-    status = json.loads(tickets.run("work_tickets.py status", cwd, "--worktree", ".", "--json"))
-    assert status["initialized"] is True
-
     # issues: the body read the cloud path records, from a file.
     body = tmp_path / "issue.json"
     body.write_text(json.dumps({"body": "## Requirements\n\n1. One.\n"}), encoding="utf-8")
@@ -244,15 +237,15 @@ def test_docs_check_refuses_a_stale_declaration_and_docs_rewrites_it(tmp_path, m
                     encoding="utf-8")
     monkeypatch.setattr(work_tickets, "CHECKOUT", tmp_path)
     assert work_tickets.main(["docs"]) == 0
-    declaration = tmp_path / "components" / "tickets" / "component.toml"
+    declaration = tmp_path / "components" / "issues" / "component.toml"
     declaration.write_text(declaration.read_text(encoding="utf-8").replace(
-        "initialize the ticket queue", "stale"), encoding="utf-8")
+        "re-read the work issue and its comments and report changes", "stale"), encoding="utf-8")
     capsys.readouterr()
 
     assert work_tickets.main(["docs", "--check"]) == 1
-    assert "components/tickets/component.toml" in capsys.readouterr().err
+    assert "components/issues/component.toml" in capsys.readouterr().err
     assert work_tickets.main(["docs"]) == 0
-    assert capsys.readouterr().out == "wrote components/tickets/component.toml\n"
+    assert capsys.readouterr().out == "wrote components/issues/component.toml\n"
     assert work_tickets.main(["docs", "--check"]) == 0
 
 
@@ -870,5 +863,5 @@ def test_a_component_that_cannot_reload_refuses_and_the_command_runs_directly(
     monkeypatch.chdir(checkout)
     capsys.readouterr()
     monkeypatch.delenv(se_components.SWITCH)
-    assert se_components.routed(checkout / "scripts" / "work_tickets.py", ["status"], [], True) is None
-    assert capsys.readouterr().err == f"se: work_tickets.py status runs directly: {refused.value}\n"
+    assert se_components.routed(checkout / "scripts" / "work_tickets.py", ["config"], [], True) is None
+    assert capsys.readouterr().err == f"se: work_tickets.py config runs directly: {refused.value}\n"

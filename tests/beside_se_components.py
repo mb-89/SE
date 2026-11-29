@@ -76,12 +76,12 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
     queue = tmp_path / "queue"
     (queue / ".git").mkdir(parents=True)
     script = str(checkout / "scripts" / "work_tickets.py")
-    command = [sys.executable, script, "status", "--worktree", str(queue)]
-    assert run(sys.executable, script, "init", "--worktree", str(queue), cwd=checkout,
-               env={"SE_KERN": "off"}).returncode == 0
+    body = tmp_path / "issue.json"
+    body.write_text(json.dumps({"body": "## Requirements\n\n1. One.\n"}), encoding="utf-8")
+    command = [sys.executable, script, "body-read", "--body-file", str(body), "--worktree", str(queue)]
     direct = run(*command, cwd=checkout, env={"SE_KERN": "off"})
     refused = run(*command[:-1], str(tmp_path / "none"), cwd=checkout, env={"SE_KERN": "off"})
-    assert (direct.returncode, refused.returncode) == (0, 1) and "Initialized: yes" in direct.stdout
+    assert (direct.returncode, refused.returncode) == (0, 1) and "body" in direct.stdout
 
     started = run(str(kern), "start", "--root", str(checkout), cwd=checkout)
     assert started.returncode == 0, started.stderr
@@ -101,7 +101,7 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
         assert sorted(health["instances"]) == sorted(GROUPS + GO)
         # The Go components run in process, so attached with the core; the calls above waited
         # for their command's component to attach, and the other placed ones attached alone.
-        assert {"tickets", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
+        assert {"issues", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
         # The github instance names the backend it chose at start.
         assert health["backends"].get("github") in ("relay", "token")
     finally:

@@ -554,45 +554,6 @@ def test_intake_and_draft_from_the_github_tools_answers_match_the_gh_read(
         == snapshot
 
 
-def test_the_first_hold_after_an_intake_from_files_reads_the_issue_again(tmp_path, gh, capsys):
-    issue_file, comments_file = tool_answers(tmp_path, "tool")
-    worktree = tmp_path / "by-tool"
-    worktree.mkdir()
-    (worktree / "se.toml").write_text(IDENTITY, encoding="utf-8")
-    assert run(worktree, "intake", "--issue-body", str(issue_file),
-               "--comments-file", str(comments_file)) == 0
-    first, second = sorted(path.stem for path in (worktree / ".se" / "work" / "todo").iterdir())[:2]
-    capsys.readouterr()
-
-    assert run(worktree, "move", "--id", first, "--to", "held") == 1
-    assert "read the work issue again with your GitHub tools" in capsys.readouterr().err
-
-    def answer(name: str, **changes: object) -> Path:
-        path = tmp_path / name
-        path.write_text(json.dumps({**json.loads(issue_file.read_text(encoding="utf-8")),
-                                    **changes}), encoding="utf-8")
-        return path
-
-    edited = answer("edited.json", updated_at="2026-11-04T12:00:00Z", body=BODY + "\nEdited.\n")
-    assert run(worktree, "move", "--id", first, "--to", "held", "--issue-body", str(edited)) == 1
-    err = capsys.readouterr().err
-    assert "was updated at 2026-11-04T12:00:00Z, after intake read it (2026-11-04T10:00:00Z)" in err
-    assert "its body changed" in err and "intake --issue-body" in err
-    assert (worktree / ".se" / "work" / "todo" / f"{first}.md").is_file()
-
-    assert run(worktree, "intake", "--issue-body", str(edited),
-               "--comments-file", str(comments_file)) == 0
-    relabelled = answer("relabelled.json", updated_at="2026-11-04T13:00:00Z",
-                        body=BODY + "\nEdited.\n", labels=["work", "in-progress"])
-    capsys.readouterr()
-    assert run(worktree, "move", "--id", first, "--to", "held",
-               "--issue-body", str(relabelled)) == 0
-    out = capsys.readouterr().out
-    assert "updated at 2026-11-04T13:00:00Z, after intake read it; its body is unchanged" in out
-    assert run(worktree, "move", "--id", second, "--to", "held") == 0  # read once, at the first
-    assert gh.calls == []
-
-
 def test_intake_from_files_refuses_unread_comments_and_an_answer_that_is_no_issue(
         tmp_path, worktree, gh, capsys):
     issue_file, _ = tool_answers(tmp_path, "tool")
@@ -645,7 +606,7 @@ Bare: https://github.com/a/b/issues/3 and https://git.example/c/d/blob/main/x.md
     assert '"Writing work issues"' in warnings[0]
 
 
-def test_discovery_intake_creates_an_evidence_index_and_probe_appends_to_it(worktree, gh):
+def test_discovery_intake_creates_an_evidence_index_and_its_configuration(worktree, gh):
     assert run(worktree, "intake", "--issue", "5", "--discovery") == 0
 
     evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
@@ -654,33 +615,14 @@ def test_discovery_intake_creates_an_evidence_index_and_probe_appends_to_it(work
         "| Command | Output |\n"
         "|---|---|\n"
     )
-
-    assert run(
-        worktree, "probe", "--command", "uv run python inspect.py",
-        "--output", ".se/work/probe/result.json",
-    ) == 0
-    assert "| `uv run python inspect.py` | `.se/work/probe/result.json` |" in evidence.read_text(
-        encoding="utf-8"
-    )
+    # The configuration se queue probe reads to find the index.
+    assert json.loads((worktree / ".se" / "work" / "discovery.json").read_text(encoding="utf-8")) == {
+        "root": ".se/work/probe"}
 
 
-def test_probe_without_intake_creates_the_default_evidence_index(worktree):
-    # Without gh (Claude's cloud) intake cannot run, yet the work model lists probe as a command
-    # that still does: the first probe creates the index intake --discovery would have.
-    assert run(worktree, "probe", "--command", "gh api rate_limit", "--output", ".se/work/probe/limit.json") == 0
-
-    evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    assert evidence.read_text(encoding="utf-8") == (
-        "# Discovery evidence\n\n"
-        "| Command | Output |\n"
-        "|---|---|\n"
-        "| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
-    )
-
-
-def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
+def test_grouped_intake_keys_tickets_by_issue(worktree, gh):
     """Three work issues with the same requirement wording, taken by one worker: each keeps its
-    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
+    own tickets."""
     for number in (5, 6, 7):
         gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
         assert run(worktree, "intake", "--issue", str(number)) == 0
@@ -691,14 +633,6 @@ def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(wo
         "r2-issue-tooling-in-scripts-work-tickets-py")]
     assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
     assert sorted(path.stem for path in todo.iterdir()) == names
-
-    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
-    assert ticket.is_file()
-    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
-                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
-    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
 
 
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
@@ -715,17 +649,6 @@ def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     assert "Discovery evidence from the work issue." in delivery
     assert "Discovery evidence is complete and linked from the field report." in delivery
     assert "Tests:" not in delivery
-
-    ticket.write_text(ticket.read_text(encoding="utf-8").replace(
-        "- [ ] Requirement 1", "- [x] Requirement 1"
-    ).replace(
-        "- [ ] Discovery evidence", "- [x] Discovery evidence"
-    ) + "\nEvidence collected.\n", encoding="utf-8")
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "held") == 0
-    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
-
-    assert run(worktree, "move", "--id", "5-delivery", "--to", "held") == 0
-    assert run(worktree, "move", "--id", "5-delivery", "--to", "done") == 1
 
 
 def test_discovery_intake_uses_the_project_declared_probe_root(worktree, gh):
@@ -3889,7 +3812,7 @@ def test_integrate_keeps_worktree_when_cleanup_refuses(main_checkout, monkeypatc
     worker = main_checkout.parent / "blocked-worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/blocked", str(worker))
     work_tickets.initialize(worker)
-    work_tickets.create_ticket(worker, "T-1", "Unfinished")
+    (worker / ".se" / "work" / "todo" / "T-1.md").write_text("# T-1: Unfinished\n", encoding="utf-8")
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
@@ -9852,7 +9775,7 @@ def test_intake_of_an_issue_nobody_claims_records_no_beat(worktree, monkeypatch,
     assert "No claim to beat" in capsys.readouterr().out and gh.written == []
 
 
-def test_a_beat_is_no_change_to_the_issue_for_refresh_hold_or_the_field_report_check(
+def test_a_beat_is_no_change_to_the_issue_for_refresh_or_the_field_report_check(
         tmp_path, worktree, gh, capsys):
     run(worktree, "intake", "--issue", "5")
     recorded = work_tickets.load_body_read(worktree)
@@ -9866,21 +9789,15 @@ def test_a_beat_is_no_change_to_the_issue_for_refresh_hold_or_the_field_report_c
     assert work_tickets.changed_body_error(recorded, gh.issue["body"], "#5") is None
     assert work_tickets.changed_body_error(recorded, gh.issue["body"] + "Edited.\n", "#5") is not None
 
-    # The first hold after an intake from files compares the body: a beat passes it.
+    # An intake from files records what the first hold reads again (se queue move, whose Go tests
+    # hold that a beat passes it): the issue's updated_at.
     issue_file, comments_file = tool_answers(tmp_path, "tool")
     by_tool = tmp_path / "by-tool"
     by_tool.mkdir()
     (by_tool / "se.toml").write_text(IDENTITY, encoding="utf-8")
     assert run(by_tool, "intake", "--issue-body", str(issue_file), "--comments-file", str(comments_file)) == 0
-    first = sorted(path.stem for path in (by_tool / ".se" / "work" / "todo").iterdir())[0]
-    beaten = tmp_path / "beaten.json"
-    answer = json.loads(issue_file.read_text(encoding="utf-8"))
-    beaten.write_text(json.dumps({**answer, "updated_at": "2026-11-04T12:00:00Z",
-                                  "body": work_tickets.with_beat(answer["body"], NOW)}), encoding="utf-8")
-    capsys.readouterr()
-    assert run(by_tool, "move", "--id", first, "--to", "held", "--issue-body", str(beaten)) == 0
-    out = capsys.readouterr().out
-    assert "its body is unchanged" in out
+    record = json.loads((by_tool / ".se" / "work" / work_tickets.REREAD).read_text(encoding="utf-8"))
+    assert record["updatedAt"] == json.loads(issue_file.read_text(encoding="utf-8"))["updated_at"]
 
 
 def test_start_writes_the_first_beat_with_the_claim(main_checkout, local_config, monkeypatch, capsys):

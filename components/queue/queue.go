@@ -33,7 +33,7 @@ var (
 	commentPattern     = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
-// Report is the queue's status, its JSON keys as `work_tickets.py status --json` printed them.
+// Report is the queue's status, its JSON keys as `se queue status --json` prints them, those `work_tickets.py status --json` printed.
 type Report struct {
 	CleanupEligible bool                `json:"cleanup_eligible"`
 	CleanupReasons  []string            `json:"cleanup_reasons"`
@@ -422,7 +422,7 @@ func PrimaryCheckout(listing string) string {
 	return ""
 }
 
-// Text is the report as `work_tickets.py status` printed it for a person.
+// Text is the report as `se queue status` prints it for a person.
 func (r Report) Text() string {
 	var b strings.Builder
 	yes := func(v bool) string {
