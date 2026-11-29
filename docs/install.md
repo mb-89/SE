@@ -66,7 +66,7 @@ folder is outside your project. Claude Code asks you to allow this the first tim
 `--allowedTools Read Glob Grep Write Edit "Bash(uv run python:*)"`.
 
 Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
-(VS Code 1.110 and later), as the
+([VS Code 1.110 release notes](https://code.visualstudio.com/updates/v1_110)), as the
 [public check](../AGENTS.md#public-safety) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs

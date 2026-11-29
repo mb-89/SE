@@ -643,10 +643,8 @@ def vault(snapshot: dict, ages: bool = False) -> dict[str, str]:
         + "```base\n" + json.dumps(base(names), indent=1) + "\n```\n")}
     for rank, row in enumerate(table):
         link = f"[Open {text(row['number'] if isinstance(row['number'], str) else '#' + str(row['number']))} on GitHub](<{row['url']}>)"
-        # Its `url` makes the entry the reference note of its issue or release, the one note its link
-        # to GitHub may stand in (obs's input-model, "Reference notes and link text").
         files[row["path"]] = (frontmatter({key: row[key] for key in (*COLUMNS, "state", "state_reason", "labels", "delivery")}
-                                          | {"rank": rank, "url": row["url"]})
+                                          | {"rank": rank})
                               + "\n" + (text(row["goal"]) + "\n\n" if row["goal"] else "") + link + "\n")
     return files
 

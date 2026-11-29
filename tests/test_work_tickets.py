@@ -2371,7 +2371,7 @@ def test_stop_check_judges_a_worker_sub_agent_in_the_queue_its_transcript_last_t
     fake_pull_requests(monkeypatch, last, None)
     transcript = subagent_transcript(
         tmp_path / "agent.jsonl", "Work issue #5, no path named.",
-        f"se queue status --worktree {first}",
+        f"uv run python scripts/work_tickets.py status --worktree {first}",
         f"ls {last}/.se/work/todo", "git status")
     answer = stop_hook(session, monkeypatch, capsys, "SubagentStop", agent_type="worker",
                        agent_transcript_path=str(transcript))
