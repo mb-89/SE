@@ -14550,7 +14550,7 @@ def run_docs(root: None, args: argparse.Namespace) -> int:
 
 @command("format", "apply the fix of every check the check job runs that a fix can satisfy: write "
                    "the generated layout (se_plugin.py build), the interface templates' "
-                   "generated schemas (templates.py interfaces) and the command reference with "
+                   "generated schemas (interfaces.py write) and the command reference with "
                    "its declarations (docs); a second run writes nothing",
          arg("--root", type=Path, default=CHECKOUT,
              help="the se checkout to write; default: the one this script runs from"))
@@ -14561,9 +14561,13 @@ def run_format(root: None, args: argparse.Namespace) -> int:
     except se_plugin.SourceError as error:
         raise QueueError(f"format: se_plugin.py build: {error}") from error
     if (args.root / "templates").is_dir():
-        templates = sibling("templates")
-        written += [f"scripts/interfaces/{name}" for name in templates.write_interfaces(
-            templates.load(args.root, tree=True), args.root / "scripts" / "interfaces")]
+        interfaces, door = sibling("interfaces"), sibling("template_door")
+        try:
+            files = interfaces.wanted(args.root)
+        except door.TemplateDoorError as error:
+            raise QueueError(f"format: interfaces.py write: {error}") from error
+        written += [f"scripts/interfaces/{name}" for name in interfaces.write_files(
+            files, args.root / "scripts" / "interfaces")]
     written += write_command_reference(args.root)
     for path in written:
         print(f"wrote {path}")

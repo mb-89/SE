@@ -175,7 +175,7 @@
 - Fixes: `uv run python scripts/work_tickets.py format` writes what the `check` job's generated
   checks refuse; SE runs no code formatter or linter, and its other checks have no fix to apply.
   - the layout (`se_plugin.py check`);
-  - the interface templates' generated schemas (`templates.py interfaces --check`, held by
+  - the interface templates' generated schemas (`interfaces.py check`, held by
     `tests/test_interfaces.py`);
   - the command reference (`docs/work-commands.md`) with its components' declarations (`work_tickets.py docs
     --check`).

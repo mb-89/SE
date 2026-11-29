@@ -30,11 +30,12 @@ def catalog() -> dict[str, templates.Template]:
 def test_each_generated_schema_is_its_template_s_as_the_engine_generates_it(catalog):
     on_disk = sorted(path.name for path in interfaces.GENERATED.glob("*"))
     assert on_disk == sorted(f"{name}.json" for name in INTERFACES)
-    assert templates.interfaces_drift(catalog, interfaces.GENERATED) == []
+    files = interfaces.wanted()
+    assert interfaces.drift(files) == []
     for name in INTERFACES:
         template = catalog[name]
         data = interfaces.generated(name)
-        assert data == json.loads(templates.interface_files(catalog)[f"{name}.json"])
+        assert data == json.loads(files[f"{name}.json"])
         assert data["schema"] == templates.schema(template)
         assert (data["template"], data["version"], data["says"]) == (
             f"se/{name}", template.version, template.says)
@@ -42,8 +43,7 @@ def test_each_generated_schema_is_its_template_s_as_the_engine_generates_it(cata
         assert set(data["schema"]["properties"]) == {item.name for item in template.fields}
 
 
-def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_the_write_mends_it(
-        catalog, tmp_path):
+def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_the_write_mends_it(tmp_path):
     folder = tmp_path / "interfaces"
     shutil.copytree(interfaces.GENERATED, folder)
     edited = json.loads((folder / "escalation.json").read_text(encoding="utf-8"))
@@ -51,18 +51,18 @@ def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_t
     (folder / "escalation.json").write_text(json.dumps(edited), encoding="utf-8")
     (folder / "run-closed.json").unlink()
     (folder / "old.json").write_text("{}", encoding="utf-8")
-    assert templates.interfaces_drift(catalog, folder) == [
+    files = interfaces.wanted()
+    assert interfaces.drift(files, folder) == [
         "interfaces/run-closed.json: missing",
         "interfaces/escalation.json: differs from templates/escalation.md",
         "interfaces/old.json: no interface template makes it"]
-    assert templates.write_interfaces(catalog, folder) == ["old.json", "escalation.json",
-                                                            "run-closed.json"]
-    assert templates.interfaces_drift(catalog, folder) == []
-    assert templates.write_interfaces(catalog, folder) == []
+    assert interfaces.write_files(files, folder) == ["old.json", "escalation.json", "run-closed.json"]
+    assert interfaces.drift(files, folder) == []
+    assert interfaces.write_files(files, folder) == []
 
 
 def test_the_command_checks_the_committed_files(capsys):
-    assert templates.main(["interfaces", "--check"]) == 0
+    assert interfaces.main(["check"]) == 0
     assert capsys.readouterr().out == "interfaces: every generated schema matches its template\n"
 
 
@@ -174,7 +174,7 @@ def test_the_schema_checks_lists_choices_and_an_interface_without_a_line_is_no_m
     (tmp_path / "plain.json").write_text(json.dumps(plain), encoding="utf-8")
     with pytest.raises(interfaces.InterfaceError, match="plain is no message"):
         interfaces.write("plain", {}, tmp_path)
-    with pytest.raises(interfaces.InterfaceError, match="templates.py interfaces"):
+    with pytest.raises(interfaces.InterfaceError, match="interfaces.py write"):
         interfaces.generated("nope")
 
 

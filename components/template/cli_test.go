@@ -177,3 +177,36 @@ func TestAskReadsEachTemplateNoteOfAFolderWithItsOverlaysTags(t *testing.T) {
 		t.Fatalf("notes answers %+v for broken.md, and wants its reading's refusal naming where", notes[2])
 	}
 }
+
+// The verb interfaces answers each interface template's generated file as the committed one holds
+// it, key order included (scripts/interfaces/<name>.json, which interfaces.py write writes as JSON).
+func TestAskAnswersTheCommittedInterfaceFiles(t *testing.T) {
+	s.mu.Lock()
+	s.root, s.repository, s.se = filepath.Join("..", ".."), SERepository, ""
+	s.mu.Unlock()
+	answer, err := Ask(context.Background(), "interfaces", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatalf("interfaces answers %v", err)
+	}
+	files := answer.(InterfacesRead).Interfaces
+	folder := filepath.Join("..", "..", "scripts", "interfaces")
+	committed, _ := filepath.Glob(filepath.Join(folder, "*.json"))
+	if len(files) == 0 || len(files) != len(committed) {
+		t.Fatalf("interfaces answers %d files, and %d are committed", len(files), len(committed))
+	}
+	for _, file := range files {
+		text, err := os.ReadFile(filepath.Join(folder, file.Name+".json"))
+		if err != nil {
+			t.Fatalf("%s: %v", file.Name, err)
+		}
+		want, err := pyJSON(string(text))
+		if err != nil {
+			t.Fatalf("%s: %v", file.Name, err)
+		}
+		got, _ := json.Marshal(file.Data)
+		wanted, _ := json.Marshal(want)
+		if string(got) != string(wanted) {
+			t.Errorf("%s: interfaces answers\n%s\nand the committed file holds\n%s", file.Name, got, wanted)
+		}
+	}
+}

@@ -473,3 +473,56 @@ func noteFront(path, where string, read func(text, where string) (Object, error)
 	}
 	return read(string(data), where)
 }
+
+// InterfaceFile is one interface template's generated file, scripts/interfaces/<Name>.json, as its
+// data (scripts/interfaces.py "The generated files"): `template` (`<repository>/<name>`), `version`,
+// `says`, `message` where it has one, a snippet's `rows` and `cases`, and `schema`.
+type InterfaceFile struct {
+	Name string `json:"name"`
+	Data Object `json:"data"`
+}
+
+// InterfacesRead is what the verb interfaces answers: the generated file of each interface template
+// with fields of the catalog, by name.
+type InterfacesRead struct {
+	Interfaces []InterfaceFile `json:"interfaces"`
+}
+
+func interfacesVerb(_ context.Context) (InterfacesRead, error) {
+	templates, err := catalog()
+	if err != nil {
+		return InterfacesRead{}, err
+	}
+	answer := InterfacesRead{Interfaces: []InterfaceFile{}}
+	for _, name := range sortedKeys(templates) {
+		t := templates[name]
+		if t.Kind != interfaceKind || t.IsAdapter() {
+			continue
+		}
+		data := Object{}
+		data.Set("template", t.Repository+"/"+t.Name)
+		data.Set("version", t.Version)
+		data.Set("says", t.Says)
+		if t.Message != "" {
+			data.Set("message", t.Message)
+		}
+		rows, cases := Object{}, Object{}
+		for _, f := range t.Fields {
+			switch f.Kind {
+			case "rows":
+				rows.Set(f.Name, f.Row)
+			case "case":
+				cases.Set(f.Name, f.Cases)
+			}
+		}
+		if len(rows) > 0 {
+			data.Set("rows", rows)
+		}
+		if len(cases) > 0 {
+			data.Set("cases", cases)
+		}
+		data.Set("schema", Schema(t))
+		answer.Interfaces = append(answer.Interfaces, InterfaceFile{Name: t.Name, Data: data})
+	}
+	return answer, nil
+}

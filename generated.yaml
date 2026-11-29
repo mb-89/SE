@@ -28,12 +28,12 @@ generators:
       - components/*/component.toml
     check: ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
     regenerate: ["uv", "run", "python", "scripts/work_tickets.py", "docs"]
-  - generator: templates.py interfaces
+  - generator: interfaces.py write
     source: templates/
     outputs:
       - scripts/interfaces/*.json
-    check: ["uv", "run", "python", "scripts/templates.py", "interfaces", "--check"]
-    regenerate: ["uv", "run", "python", "scripts/templates.py", "interfaces"]
+    check: ["uv", "run", "python", "scripts/interfaces.py", "check"]
+    regenerate: ["uv", "run", "python", "scripts/interfaces.py", "write"]
   - generator: api_surface.py write
     source: scripts/*.py
     outputs:

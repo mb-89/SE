@@ -111,8 +111,9 @@ writes and its sessions pass to each other.
 No code sends `review-done` and `run-closed`, the reviewer's and the retro's end messages: their
 agents name them.
 
-`templates.py interfaces` writes each one's schema beside the code that uses it,
-`scripts/interfaces/<name>.json`, and `--check` names a file that differs from its template.
+`interfaces.py write` writes each one's schema beside the code that uses it,
+`scripts/interfaces/<name>.json`, from the data the Go template engine answers, and `interfaces.py
+check` names a file that differs from its template.
 
 Through `scripts/interfaces.py`:
 

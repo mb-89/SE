@@ -120,6 +120,9 @@
     "--images",
     "--repo",
 ]
+"interfaces.py" = [
+    "--root",
+]
 "overhaul.py" = [
     "--answers",
     "--draft",

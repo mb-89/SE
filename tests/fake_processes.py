@@ -368,6 +368,10 @@ def se_template(invocation: Invocation) -> Answer:
         catalog = {found.name: found}
     else:
         catalog = templates.load(root, tree=True)
+    if verb == "interfaces":  # each interface template's generated file, as its data
+        return Answer(0, json.dumps({"interfaces": [
+            {"name": name.removesuffix(".json"), "data": json.loads(text)}
+            for name, text in templates.interface_files(catalog).items()]}) + "\n")
     if verb == "fill":
         template = catalog[request["template"]]
         document, found, _ = templates.fill(template, request.get("fields") or {}, request.get("raw", ""),

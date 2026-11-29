@@ -1190,7 +1190,7 @@ def test_docs_check_refuses_a_stale_reference_and_docs_rewrites_it(tmp_path, mon
 
 def test_format_applies_every_fix_the_check_job_checks_and_a_second_run_writes_nothing(
         tmp_path, capsys):
-    """format writes what se_plugin.py check, templates.py interfaces --check and docs --check
+    """format writes what se_plugin.py check, interfaces.py check and docs --check
     refuse: the generated layouts, the interfaces' schemas and the command reference, in
     a misformatted copy of the checkout."""
     root = tmp_path / "se"
