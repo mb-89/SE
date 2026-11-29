@@ -799,10 +799,14 @@ def run_collect(options: argparse.Namespace) -> int:
             raise Usage("se_guidance.py collect: --json lists every note and keeps no record; "
                         "drop --session and --page")
         print(json.dumps([{"name": note.name, "path": note.where, "depth": note.depth,
-                           "tags": sorted(note.tags)} for note in notes], indent=2))
+                           "tags": sorted(note.tags), "text": note.body.strip()} for note in notes], indent=2))
         return 0
+    try:
+        tail = options.tail_file.read_text(encoding="utf-8") if options.tail_file is not None else ""
+    except OSError as error:
+        raise Usage(f"se_guidance.py collect: cannot read --tail-file {options.tail_file} ({error})") from error
     print(delivered(root, notes, heading, session=options.session, page=options.page,
-                    before=before), end="")
+                    before=before, tail=tail), end="")
     return 0
 
 
@@ -892,6 +896,9 @@ def make_parser() -> argparse.ArgumentParser:
     collecting.add_argument("--page", type=int, default=1,
                             help="without --session: the page of a longer answer (default: 1)")
     collecting.add_argument("--root", **root)
+    collecting.add_argument("--tail-file", type=Path,
+                            help="a text printed after the notes on the last page, such as the template "
+                            "a draft hands over (`se templates draft`)")
     checking = commands.add_parser(
         "check", help="find what docs/guidance.md refuses in the guidance trees",
         description="Check every note of the trees: front matter, keys, names, tags, orphans, "

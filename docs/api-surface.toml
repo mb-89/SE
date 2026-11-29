@@ -253,6 +253,7 @@
     "--root",
     "--session",
     "--tags",
+    "--tail-file",
     "--template",
     "check",
     "collect",
