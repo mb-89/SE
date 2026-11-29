@@ -170,8 +170,8 @@ def cpu_seconds() -> float:
     return now.user + now.system + now.children_user + now.children_system
 
 
-# What of se facts reads: its code, its tests and its authored content.
-SE_PARTS = ("scripts", "tests", "src", "docs", "README.md", "AGENTS.md", "se.toml")
+# What of se facts reads: its code, its tests, its authored content and its templates.
+SE_PARTS = ("scripts", "tests", "src", "docs", "templates", "README.md", "AGENTS.md", "se.toml")
 
 
 def test_facts_on_se_record_their_time_against_the_budget(capsys, tmp_path: Path, fake_git_door,
@@ -194,6 +194,9 @@ def test_facts_on_se_record_their_time_against_the_budget(capsys, tmp_path: Path
     found = facts(root, capsys)
     measure(cpu_seconds() - started, 10)
     assert {row["script"] for row in found["sizes"]} >= {"scripts/work_tickets.py"}
+    # SE's own scripts hold the code check's two classes at none (overhaul.py check, at error).
+    assert (found["duplicates"], found["helpers"]) == ([], [])
+    assert [item for item in found["unreached"] if not item["tests"]] == []
 
 
 # A coverage run (overhaul.py coverage) of the fixture: each case's lines in its call, its seconds
