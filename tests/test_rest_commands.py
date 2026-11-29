@@ -187,7 +187,7 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
     report = reported_at(head)
     rest_gh.issue(SLUG, 5, branch, "## Goal\n\nLand it.\n", labels=["work", "in-progress", "repo:repo"])
-    rest_gh.pull(SLUG, 7, branch, branch, body=report, sha=head)
+    rest_gh.pull(SLUG, 7, branch, branch, body=f"Refs #5\n\n{report}", sha=head)  # as pr-body writes it
     github = FakeGitHub()  # the landing's pull requests and check runs on the bare origin
     monkeypatch.setattr(work_tickets, "GitHub", github)
     monkeypatch.setattr(work_tickets, "wait", lambda seconds: None)

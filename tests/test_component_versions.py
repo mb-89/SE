@@ -118,7 +118,7 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": report,
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Refs #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
     return work_tickets.integrate(checkout, number, None, None)
@@ -370,7 +370,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": report,
+        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Refs #5\n\n{report}",
                     "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     commit = work_tickets.integrate(main_checkout, 7, None, None)
