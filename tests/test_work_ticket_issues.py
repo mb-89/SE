@@ -68,6 +68,14 @@ def missing_program(invocation: fake_programs.Invocation) -> None:
     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
 
 
+
+@pytest.fixture
+def accepted(monkeypatch):
+    """The tree is acceptable on the integration branch: a test of what deliver and push do besides
+    the one acceptance, whose own tests are tests/test_push_guard.py."""
+    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+
 @pytest.fixture
 def planted_scripts() -> None:
     """The scripts a test plants for a project's suite, its setup and the suites beside it (se.toml
@@ -383,15 +391,15 @@ def test_intake_writes_one_ticket_per_requirement_and_a_delivery_ticket(worktree
                            "--repo", "git.example/owner/repo"]
     todo = worktree / ".se" / "work" / "todo"
     assert sorted(path.name for path in todo.iterdir()) == [
-        "delivery.md", "r1-make-install-tools-installs-every-tool.md",
-        "r2-issue-tooling-in-scripts-work-tickets-py.md"]
-    first = (todo / "r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
-    assert first.startswith("# r1-make-install-tools-installs-every-tool: `make install-tools`: ")
+        "5-delivery.md", "5-r1-make-install-tools-installs-every-tool.md",
+        "5-r2-issue-tooling-in-scripts-work-tickets-py.md"]
+    first = (todo / "5-r1-make-install-tools-installs-every-tool.md").read_text(encoding="utf-8")
+    assert first.startswith("# 5-r1-make-install-tools-installs-every-tool: `make install-tools`: ")
     assert "Continued line of the first requirement." in first
     assert 'docs/design.md "Example".' in first and URL in first
-    second = (todo / "r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
-    assert "`r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
-    delivery = (todo / "delivery.md").read_text(encoding="utf-8")
+    second = (todo / "5-r2-issue-tooling-in-scripts-work-tickets-py.md").read_text(encoding="utf-8")
+    assert "`5-r1-make-install-tools-installs-every-tool`" in second.split("## Dependencies")[1]
+    delivery = (todo / "5-delivery.md").read_text(encoding="utf-8")
     assert "- [ ] Setup reports every tool.\n- [ ] Tooling has tests.\n" in delivery
     assert "## not a heading inside a fence" in delivery
     report = work_tickets.status_report(worktree)
@@ -670,14 +678,37 @@ def test_probe_without_intake_creates_the_default_evidence_index(worktree):
     )
 
 
+def test_grouped_intake_keys_tickets_by_issue_and_one_move_takes_todo_to_done(worktree, gh):
+    """Three work issues with the same requirement wording, taken by one worker: each keeps its
+    own tickets, and a ticket goes from todo to done in one move, with done's checks."""
+    for number in (5, 6, 7):
+        gh.issue = gh.issue | {"number": number, "url": f"{URL[:-1]}{number}"}
+        assert run(worktree, "intake", "--issue", str(number)) == 0
+    todo = worktree / ".se" / "work" / "todo"
+    names = sorted(path.stem for path in todo.iterdir())
+    assert names == [f"{number}-{name}" for number in (5, 6, 7) for name in (
+        "delivery", "r1-make-install-tools-installs-every-tool",
+        "r2-issue-tooling-in-scripts-work-tickets-py")]
+    assert run(worktree, "intake", "--issue", "6") == 0  # again: keeps every ticket
+    assert sorted(path.stem for path in todo.iterdir()) == names
+
+    ticket = todo / "6-r1-make-install-tools-installs-every-tool.md"
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 1  # unchecked, no evidence
+    assert ticket.is_file()
+    ticket.write_text(ticket.read_text(encoding="utf-8").replace("- [ ]", "- [x]")
+                      + "\nEvidence: focused test passed.\n", encoding="utf-8")
+    assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
+    assert (worktree / ".se" / "work" / "done" / ticket.name).is_file()
+
+
 def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     gh.issue["labels"] = [{"name": "work"}, {"name": "discovery"}]
 
     assert run(worktree, "intake", "--issue", "5") == 0
 
     evidence = worktree / ".se" / "work" / "probe" / "evidence.md"
-    ticket = next((worktree / ".se" / "work" / "todo").glob("r1-*.md"))
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    ticket = next((worktree / ".se" / "work" / "todo").glob("5-r1-*.md"))
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert evidence.is_file()
     assert "Discovery evidence is recorded in the evidence index." in ticket.read_text(encoding="utf-8")
     assert "focused tests" not in ticket.read_text(encoding="utf-8")
@@ -693,8 +724,8 @@ def test_discovery_label_creates_evidence_oriented_tickets(worktree, gh):
     assert run(worktree, "move", "--id", ticket.stem, "--to", "held") == 0
     assert run(worktree, "move", "--id", ticket.stem, "--to", "done") == 0
 
-    assert run(worktree, "move", "--id", "delivery", "--to", "held") == 0
-    assert run(worktree, "move", "--id", "delivery", "--to", "done") == 1
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "held") == 0
+    assert run(worktree, "move", "--id", "5-delivery", "--to", "done") == 1
 
 
 def test_discovery_intake_uses_the_project_declared_probe_root(worktree, gh):
@@ -1045,7 +1076,7 @@ OWNER_STEPS = ("## Owner step\n\n<!-- what the sessions' filters refuse -->\n\n"
 def test_intake_draft_and_check_carry_the_work_issues_owner_steps(worktree, gh, capsys):
     gh.issue["body"] = BODY.replace("## Verification", OWNER_STEPS + "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert ('- [ ] The field report\'s "## Owner step" carries the owner step: Schedule the '
             "follow-up run for Monday.\n" in delivery)
     assert "carries the owner step: Add `example.com` to the allow list.\n" in delivery
@@ -1068,7 +1099,7 @@ def test_a_work_issue_without_owner_steps_adds_no_ticket_item_and_no_report_sect
     gh.issue["body"] = BODY.replace("## Verification", "## Owner step\n\n<!-- none -->\n\n"
                                                        "## Verification")
     assert run(worktree, "intake", "--issue", "5") == 0
-    delivery = (worktree / ".se" / "work" / "todo" / "delivery.md").read_text(encoding="utf-8")
+    delivery = (worktree / ".se" / "work" / "todo" / "5-delivery.md").read_text(encoding="utf-8")
     assert "Owner step" not in delivery
     assert "## Owner step" not in draft_complete_field_report(worktree).read_text(encoding="utf-8")
     assert work_tickets.owner_steps(BODY) == []
@@ -1123,7 +1154,7 @@ def test_intake_and_refresh_read_requirements_under_changes_after_filing(worktre
     gh.issue["body"] = SIX_REQUIREMENTS
     run(worktree, "intake", "--issue", "5")
     todo = sorted(path.name for path in (worktree / ".se" / "work" / "todo").iterdir())
-    assert any(name.startswith("r6-added-after-filing") for name in todo), todo
+    assert any(name.startswith("5-r6-added-after-filing") for name in todo), todo
 
     gh.issue["body"] = SIX_REQUIREMENTS.replace(
         "6. Added after filing.\n", "6. Added after filing.\n7. Added later.\n")
@@ -1548,6 +1579,7 @@ def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config
     [[{"name": "work"}], [{"name": "work"}, {"name": "discovery"}]],
     ids=["standard", "discovery"],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_is_idempotent_and_prints_configured_notification(
         worktree, gh, local_config, monkeypatch, capsys, labels, scripted_git):
     gh.issue["labels"] = labels
@@ -1585,6 +1617,7 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
     assert "Notify ahp-session:/other: field report in PR #7" in capsys.readouterr().out
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
         worktree, gh, monkeypatch, capsys, scripted_git):
     """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
@@ -1629,6 +1662,7 @@ def test_a_deliver_that_fails_after_recording_puts_the_record_back(
     ("state", "creates"),
     [("open", False), ("merged", True), ("closed", True), ("missing", True)],
 )
+@pytest.mark.usefixtures("accepted")
 def test_deliver_uses_only_an_open_pull_request(
         worktree, gh, monkeypatch, state, creates, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -1648,6 +1682,7 @@ def test_deliver_uses_only_an_open_pull_request(
 
 
 @pytest.mark.parametrize("branch", [BRANCH, "example-work"], ids=["old-name", "name"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_issue(
         worktree, gh, monkeypatch, capsys, scripted_git, branch):
     gh.issue["title"] = branch
@@ -1675,6 +1710,7 @@ def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_
     assert not any(call[0] == "issue" and call[1] != "view" for call in gh.calls)
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_publishes_an_authorized_fix_without_a_work_issue(
         worktree, gh, monkeypatch, capsys):
     gh.pull_request = None
@@ -2116,7 +2152,7 @@ def test_six_startable_issues_with_a_limit_of_four_start_four_and_a_fifth_when_o
     monkeypatch.setattr(work_tickets, "ready_issues", fleet.ready)
     monkeypatch.setattr(work_tickets, "pause_issues", lambda root, repo: [])
     monkeypatch.setattr(work_tickets, "start_worktree",
-                        lambda root, number, repo, branch, worktree_root, create: worktree / branch)
+                        lambda root, number, repo, branch, worktree_root, create: (worktree / branch, None))
 
     assert work_tickets.start_startable(worktree, "git.example/owner/repo") == (4, 2)
     assert fleet.running() == [1, 2, 3, 4]
@@ -2140,7 +2176,7 @@ def startable_fleet(worktree: Path, monkeypatch, delivered: int, table: str = ""
     monkeypatch.setattr(work_tickets, "pause_issues", lambda root, repo: [])
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "start_worktree",
-                        lambda root, number, repo, branch, worktree_root, create: worktree / branch)
+                        lambda root, number, repo, branch, worktree_root, create: (worktree / branch, None))
     return fleet
 
 
@@ -2259,12 +2295,29 @@ def test_queue_filters_to_current_repository_unless_all_repositories(worktree, m
 
 
 class StartGh:
-    def __init__(self, labels: tuple[str, ...] = ("work", "ready"), blocked_by: int = 0) -> None:
+    """gh for a start of #5: its issue and blockers, and its comments over the REST API, where a
+    claim posts its Started comment and reads them back (`posted` lists each body posted)."""
+
+    def __init__(self, labels: tuple[str, ...] = ("work", "ready"), blocked_by: int = 0,
+                 comments: list[dict] | None = None) -> None:
         self.labels, self.blocked_by = labels, blocked_by
         self.calls: list[list[str]] = []
+        self.comments = [] if comments is None else comments
+
+    @property
+    def posted(self) -> list[str]:
+        return [comment["body"] for comment in self.comments]
 
     def __call__(self, root: Path, arguments: list[str]) -> str:
         self.calls.append(arguments)
+        if arguments[:4] == ["api", "-X", "GET", "repos/owner/repo/issues/5/comments?per_page=100&page=1"]:
+            return json.dumps(self.comments)
+        if arguments[:4] == ["api", "-X", "POST", "repos/owner/repo/issues/5/comments"]:
+            body = json.loads(Path(arguments[arguments.index("--input") + 1]).read_text(encoding="utf-8"))
+            number = len(self.comments) + 1
+            self.comments.append({"id": number, "body": body["body"],
+                                  "html_url": f"{URL}#issuecomment-{number}"})
+            return json.dumps(self.comments[-1])
         if arguments[:2] == ["issue", "view"]:
             return json.dumps({"number": 5, "title": BRANCH, "url": URL,
                                "labels": [{"name": label} for label in self.labels],
@@ -2602,8 +2655,8 @@ class ReadyGh(StartGh):
         return super().__call__(root, arguments)
 
 
-def ready_fakes(monkeypatch) -> ReadyGh:
-    fake = ReadyGh()
+def ready_fakes(monkeypatch, comments: list[dict] | None = None) -> ReadyGh:
+    fake = ReadyGh(comments=comments)
     monkeypatch.setattr(work_tickets, "run_gh", fake)
     monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
@@ -2622,12 +2675,18 @@ def unused_claim_of(main_checkout: Path) -> tuple[Path, str, str]:
     return origin, older, newest
 
 
+def started(commit: str) -> str:
+    """#5's Started comment, its claim, from integration commit `commit`."""
+    return work_tickets.started_comment(BRANCH, commit)
+
+
 def test_an_unused_claim_leaves_its_ready_issue_startable_and_start_takes_its_branch(
         main_checkout, monkeypatch, capsys):
     """An issue labelled work and ready whose branch on origin holds no commit beyond main is
-    listed by `ready`, and `start` moves that branch to the newest main and starts on it."""
+    listed by `ready`, and `start` claims it by its Started comment and starts at the newest main,
+    pushing nothing: the old branch stays as it was."""
     fake = ready_fakes(monkeypatch)
-    origin, _, newest = unused_claim_of(main_checkout)
+    origin, older, newest = unused_claim_of(main_checkout)
 
     assert [issue["number"] for issue in work_tickets.ready_issues(
         main_checkout, "git.example/owner/repo")] == [5]
@@ -2637,35 +2696,46 @@ def test_an_unused_claim_leaves_its_ready_issue_startable_and_start_takes_its_br
     assert run(main_checkout, "start", "5") == 0
     worktree = main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"
     assert f"worktree={worktree}" in capsys.readouterr().out
-    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == newest
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == older
     assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
     assert git_run(worktree, "rev-parse", "HEAD").stdout.strip() == newest
+    assert fake.posted == [started(newest)]
     assert ["issue", "edit", "5", "--remove-label", "ready", "--add-label", "in-progress",
             "--repo", "git.example/owner/repo"] in fake.calls
 
 
 def test_claim_takes_an_unused_claim_of_an_issue_not_in_progress_and_refuses_it_in_progress(
         main_checkout, monkeypatch, capsys):
-    ready_fakes(monkeypatch).labels = ("work", "in-progress")
+    """An in-progress issue's branch is its worker's; a ready issue's Started comment made at an
+    older main is an unused claim, which `claim` takes with its own; one at the newest main is a
+    start's claim in flight."""
+    comments: list[dict] = []
+    ready_fakes(monkeypatch, comments).labels = ("work", "in-progress")
     origin, older, newest = unused_claim_of(main_checkout)
 
     assert run(main_checkout, "claim", "5") == 1  # its issue in progress: its worker's branch
-    assert f"its branch {BRANCH} exists on origin" in capsys.readouterr().err
-    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == older
+    assert f"its branch {BRANCH} exists on origin, a worker's" in capsys.readouterr().err
+    assert comments == []
 
-    ready_fakes(monkeypatch)
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")
+    comments.append({"id": 1, "body": started(older), "html_url": f"{URL}#issuecomment-1"})
+    fake = ready_fakes(monkeypatch, comments)
     assert run(main_checkout, "claim", "5") == 0
-    assert f"Claimed #5: branch {BRANCH} on origin" in capsys.readouterr().out
-    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == newest
+    assert (f"Claimed #5: branch {BRANCH} from {newest[:12]}, by its Started comment; nothing "
+            "pushed") in capsys.readouterr().out
+    assert fake.posted == [started(older), started(newest)]
+    assert git_run(origin, "rev-parse", "--verify", "--quiet",
+                   f"refs/heads/{BRANCH}").returncode != 0
     assert run(main_checkout, "claim", "5") == 1  # now a claim at the newest main: a start's
-    assert "so another start holds its claim" in capsys.readouterr().err
+    assert f"{URL}#issuecomment-2 already claims it for another start" in capsys.readouterr().err
+    assert len(comments) == 2
 
 
 @pytest.mark.parametrize("branch", ["own commit", "at the newest main"])
 def test_a_claim_with_a_commit_of_its_own_or_at_the_newest_main_keeps_its_issue_unstartable(
         main_checkout, monkeypatch, capsys, branch):
-    """A worker's branch, or a claim a start is taking now (made at the newest main), is no unused
-    claim: `ready` leaves its issue out and `start` changes nothing."""
+    """A worker's branch, or a claim a start is taking now (its Started comment at the newest
+    main), is no unused claim: `start` changes nothing, and `ready` leaves a worker's branch out."""
     fake = ready_fakes(monkeypatch)
     origin, _, newest = unused_claim_of(main_checkout)
     if branch == "own commit":
@@ -2675,15 +2745,41 @@ def test_a_claim_with_a_commit_of_its_own_or_at_the_newest_main_keeps_its_issue_
         git_ok("-C", str(other), "-c", "user.name=Other", "-c", "user.email=other@example.invalid",
                "commit", "-q", "--allow-empty", "-m", "the worker's")
         git_ok("-C", str(other), "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}")
+        assert work_tickets.ready_issues(main_checkout, "git.example/owner/repo") == []
     else:
-        git_ok("-C", str(main_checkout), "push", "-q", "origin", f"+{newest}:refs/heads/{BRANCH}")
-    tip = git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip()
+        git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")
+        fake.comments.append({"id": 1, "body": started(newest), "html_url": f"{URL}#issuecomment-1"})
+    tip = git_run(origin, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").stdout.strip()
+    posted = list(fake.posted)
 
-    assert work_tickets.ready_issues(main_checkout, "git.example/owner/repo") == []
     assert run(main_checkout, "start", "5") == 1
     assert "Issue #5 is not startable" in capsys.readouterr().err
-    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == tip
+    assert git_run(origin, "rev-parse", "--verify", "--quiet",
+                   f"refs/heads/{BRANCH}").stdout.strip() == tip
+    assert fake.posted == posted
     assert not any(call[:2] == ["issue", "edit"] for call in fake.calls)
+
+
+def test_of_two_claims_posted_at_once_the_older_holds_and_the_younger_is_refused(
+        main_checkout, monkeypatch, capsys):
+    """Two starts that both read no claim and both post: the read-back finds the other's comment
+    first, so the younger start is refused and its comment stays, outranked."""
+    fake = ready_fakes(monkeypatch)
+    git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
+    newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
+    answer = fake.__call__
+
+    def racing(root, arguments):  # the other start posts just before this one
+        if arguments[:3] == ["api", "-X", "POST"] and not fake.comments:
+            fake.comments.append({"id": 1, "body": started(newest),
+                                  "html_url": f"{URL}#issuecomment-1"})
+        return answer(root, arguments)
+
+    monkeypatch.setattr(work_tickets, "run_gh", racing)
+    assert run(main_checkout, "claim", "5") == 1
+    assert f"{URL}#issuecomment-1 claimed it first" in capsys.readouterr().err
+    assert fake.posted == [started(newest), started(newest)]
+    assert not work_tickets.claimed_here(main_checkout, 5)
 
 
 ISSUE_REMOTE = "https://git.example/owner/repo.git"  # the host of the issue's repository
@@ -2744,9 +2840,11 @@ def test_the_first_of_two_starts_from_checkouts_with_different_origins_claims_th
 
     assert run(second, "start", "5", "--repo", "git.example/owner/repo") == 0
     out = capsys.readouterr().out
-    claimed = git_run(host, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip()
-    assert claimed == git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
-    assert git_run(mirror, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    claimed = git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
+    for remote in (host, mirror):  # a claim pushes no branch
+        assert git_run(remote, "rev-parse", "--verify", "--quiet",
+                       f"refs/heads/{BRANCH}").returncode != 0
+    assert fake.posted == [work_tickets.started_comment(BRANCH, claimed)]
     worktree = second.parent / "main.worktrees" / "feature-example-20261104"
     assert f"worktree={worktree}" in out
     assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
@@ -2756,10 +2854,10 @@ def test_the_first_of_two_starts_from_checkouts_with_different_origins_claims_th
 
     assert run(first, "start", "5", "--repo", "git.example/owner/repo") == 1
     err = capsys.readouterr().err
-    assert f"its branch {BRANCH} exists on origin, so another start holds its claim" in err
+    assert f"{URL}#issuecomment-1 already claims it for another start" in err
     assert not (first.parent / "main.worktrees").exists()
     assert [call for call in fake.calls if call[:2] == ["issue", "edit"]] == labelled
-    assert git_run(host, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == claimed
+    assert len(fake.posted) == 1
 
 
 def test_a_cloud_start_claims_the_branch_before_it_changes_a_label_and_a_second_changes_nothing(
@@ -2770,12 +2868,13 @@ def test_a_cloud_start_claims_the_branch_before_it_changes_a_label_and_a_second_
     arguments = ("start", "5", "--repo", "git.example/owner/repo", "--cloud-agent", "worker-login")
 
     assert run(first, *arguments) == 0
-    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode == 0
+    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    assert len(fake.posted) == 1
     assert len([call for call in fake.calls if call[:2] == ["issue", "edit"]]) == 1
 
     assert run(second, *arguments) == 1
     err = capsys.readouterr().err
-    assert f"its branch {BRANCH} exists on upstream" in err
+    assert "already claims it for another start" in err
     assert len([call for call in fake.calls if call[:2] == ["issue", "edit"]]) == 1
 
 
@@ -2785,13 +2884,15 @@ def test_claim_creates_the_branch_on_the_issue_remote_for_a_session_tool_start_a
     fake = claim_fakes(monkeypatch)
 
     assert run(second, "claim", "5", "--repo", "git.example/owner/repo") == 0
-    assert f"Claimed #5: branch {BRANCH} on upstream; start #5 here takes this claim\n" in \
-        capsys.readouterr().out
-    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode == 0
-    assert git_run(mirror, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    assert ("nothing pushed, the worker's first push is its delivery to upstream; start #5 here "
+            "takes this claim\n") in capsys.readouterr().out
+    for remote in (host, mirror):
+        assert git_run(remote, "rev-parse", "--verify", "--quiet",
+                       f"refs/heads/{BRANCH}").returncode != 0
 
     assert run(first, "claim", "5", "--repo", "git.example/owner/repo") == 1
-    assert f"its branch {BRANCH} exists on origin" in capsys.readouterr().err
+    assert "already claims it for another start" in capsys.readouterr().err
+    assert len(fake.posted) == 1
     assert not any(call[:2] == ["issue", "edit"] for call in fake.calls)  # the labels follow
 
 
@@ -2804,7 +2905,7 @@ def test_start_after_its_own_claim_takes_it_creates_the_worktree_labels_and_comm
     repo = ("--repo", "git.example/owner/repo")
 
     assert run(second, "claim", "5", *repo) == 0
-    claimed = git_run(host, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip()
+    claimed = git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
     assert run(first, "start", "5", *repo) == 1  # another checkout's claim is no claim of its own
     assert "Issue #5 is not startable" in capsys.readouterr().err
 
@@ -2815,8 +2916,8 @@ def test_start_after_its_own_claim_takes_it_creates_the_worktree_labels_and_comm
     assert git_run(worktree, "rev-parse", "HEAD").stdout.strip() == claimed
     assert ["issue", "edit", "5", "--remove-label", "ready", "--add-label", "in-progress",
             *repo] in fake.calls
-    assert [call[:3] for call in fake.calls if call[:2] == ["issue", "comment"]] == [
-        ["issue", "comment", "5"]]
+    assert fake.posted == [work_tickets.started_comment(BRANCH, claimed)]  # the claim, once
+    assert not any(call[:2] == ["issue", "comment"] for call in fake.calls)
     assert not work_tickets.claimed_here(second, 5)  # taken once: a second start claims anew
     assert run(second, "start", "5", *repo) == 1
 
@@ -2828,8 +2929,7 @@ def test_start_after_its_own_claim_reuses_the_worktree_on_the_claimed_branch(
     repo = ("--repo", "git.example/owner/repo")
     assert run(first, "claim", "5", *repo) == 0
     existing = tmp_path / "existing-worker"
-    git_ok("-C", str(first), "fetch", "-q", "origin", BRANCH)
-    git_ok("-C", str(first), "worktree", "add", "-b", BRANCH, str(existing), "FETCH_HEAD")
+    git_ok("-C", str(first), "worktree", "add", "-b", BRANCH, str(existing), "origin/main")
 
     assert run(first, "start", "5", *repo) == 0
     assert f"worktree={existing.resolve()}" in capsys.readouterr().out
@@ -2848,7 +2948,8 @@ def test_a_cloud_start_after_its_own_claim_takes_it_and_assigns_the_worker(
     assert "Launch worker:" not in capsys.readouterr().out
     assert ["issue", "edit", "5", "--add-assignee", "worker-login", "--remove-label", "ready",
             "--add-label", "in-progress", *repo] in fake.calls
-    assert any(call[:3] == ["issue", "comment", "5"] for call in fake.calls)
+    assert len(fake.posted) == 1  # the claim's Started comment, posted by claim
+    assert not any(call[:3] == ["issue", "comment", "5"] for call in fake.calls)
 
 
 def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_comment(
@@ -2862,8 +2963,7 @@ def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_com
     assert run(first, "start", "5", *repo, "--issue-body", str(answer), *no_queue(tmp_path)) == 0
     out = capsys.readouterr().out
     steps = [line.split(" ", 2)[1] for line in out.splitlines() if line[:1].isdigit()]
-    assert steps == ["list_issues", "issue_write", "issue_write", "issue_write", "add_issue_comment"]
-    assert f'"body": "Started: worker session on branch `{BRANCH}`\\n"' in out
+    assert steps == ["list_issues", "issue_write", "issue_write", "issue_write"]  # claimed before
     worktree = first.parent / "main.worktrees" / "feature-example-20261104"
     assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
 
@@ -2922,11 +3022,13 @@ def test_start_without_gh_prints_the_label_change_and_the_started_comment_as_ste
     assert out.startswith("GitHub plan: start #5\n1. list_issues ")
     steps = [line for line in out.splitlines() if line[:1].isdigit()]
     assert [line.split(" ", 2)[1] for line in steps] == [
-        "list_issues", "issue_write", "issue_write", "issue_write", "add_issue_comment"]
-    assert '"labels": "<the issue\'s labels without ready>"' in steps[1]
-    assert '"labels": "<the issue\'s labels with in-progress>"' in steps[2]
-    assert '"body": "<the issue\'s body with its beat line set to <!-- se:beat ' in steps[3]
-    assert f'"body": "Started: worker session on branch `{BRANCH}`\\n"' in steps[4]
+        "list_issues", "add_issue_comment", "issue_write", "issue_write", "issue_write"]
+    newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
+    assert f'"body": "Started: worker session on branch `{BRANCH}` at `{newest}`\\n"' in steps[1]
+    assert "another start holds the claim: stop here" in out
+    assert '"labels": "<the issue\'s labels without ready>"' in steps[2]
+    assert '"labels": "<the issue\'s labels with in-progress>"' in steps[3]
+    assert '"body": "<the issue\'s body with its beat line set to <!-- se:beat ' in steps[4]
     assert (f"Launch worker: agent=worker issue={URL} worktree={worktree} "
             f"title=SE/repo/worker/5/{BRANCH}") in out
     assert "Started #5 here; run the GitHub steps above" in out
@@ -3061,8 +3163,7 @@ def test_start_without_gh_starts_once_its_blocker_is_closed_as_completed(
     expected = capsys.readouterr().out
     git_ok("-C", str(main_checkout), "worktree", "remove", "--force",
            str(main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"))
-    git_ok("-C", str(main_checkout), "branch", "-D", BRANCH)
-    git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")  # its claim
+    git_ok("-C", str(main_checkout), "branch", "-D", BRANCH)  # its claim was its planned comment
 
     answer = blocked_answer(tmp_path, blocked_by("#4"))
     assert run(main_checkout, "start", "5", "--issue-body", str(answer), *no_queue(tmp_path),
@@ -3107,8 +3208,8 @@ def test_start_through_kerns_relay_reads_the_named_blocker_before_any_label_chan
 def test_start_through_kerns_relay_sends_the_label_change_and_the_started_comment(
         main_checkout, monkeypatch, capsys, tmp_path):
     """Where start runs as one call through kern (se_relay.steps set), the pause search, the
-    issue read, the label change and the Started comment are its GitHub steps; nothing is
-    printed for the session to run."""
+    issue read, the claim (its Started comment, between two reads of the comments) and the label
+    change are its GitHub steps; nothing is printed for the session to run."""
     started_without_gh(monkeypatch, tmp_path)
     labels = ["work", "ready"]
     asked: list[tuple[str, dict]] = []
@@ -3131,26 +3232,30 @@ def test_start_through_kerns_relay_sends_the_label_change_and_the_started_commen
         if tool == "issue_write":
             labels[:] = input_["labels"]
             return {"number": 5}
+        if tool == "issue_read" and method == "get_comments":
+            return {"comments": comments}
         if tool == "add_issue_comment":
-            return {"id": 41, "url": URL + "#issuecomment-41"}
+            comments.append({"id": 41, "body": input_["body"], "url": URL + "#issuecomment-41"})
+            return comments[-1]
         raise AssertionError(f"start asked an unexpected step: {tool} {input_}")
 
-    body = ["<!-- se:fleet -->\n\n## Situation\n"]
+    body, comments = ["<!-- se:fleet -->\n\n## Situation\n"], []
     monkeypatch.setattr(work_tickets, "utc_now", lambda: NOW)
     with work_tickets.sibling("se_relay").stepping(session):
         assert run(main_checkout, "start", "5") == 0
 
     assert [(tool, input_.get("method")) for tool, input_ in asked] == [
         ("list_issues", None), ("issue_read", "get"), ("list_pull_requests", None),
+        ("issue_read", "get_comments"), ("add_issue_comment", None), ("issue_read", "get_comments"),
         ("issue_read", "get_labels"), ("issue_write", "update"), ("issue_read", "get_labels"),
-        ("issue_write", "update"), ("issue_read", "get"), ("issue_write", "update"),
-        ("add_issue_comment", None)]
+        ("issue_write", "update"), ("issue_read", "get"), ("issue_write", "update")]
     assert asked[2][1] == {"owner": "owner", "repo": "repo", "state": "open", "base": "main",
                            "perPage": 100}
+    newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
+    assert asked[4][1]["body"] == f"Started: worker session on branch `{BRANCH}` at `{newest}`\n"
     assert labels == ["work", "in-progress"]
     assert body[0] == "<!-- se:fleet -->\n<!-- se:beat 2026-11-23T08:30Z -->\n\n## Situation\n"
-    assert asked[8][1]["labels"] == ["in-progress", "work"]  # the gate judges it by its template
-    assert asked[-1][1]["body"] == f"Started: worker session on branch `{BRANCH}`\n"
+    assert asked[11][1]["labels"] == ["in-progress", "work"]  # the gate judges it by its template
     out = capsys.readouterr().out
     assert "GitHub plan:" not in out and "Started #5\n" in out
 
@@ -6672,7 +6777,7 @@ NON_FAST_FORWARD = (
 
 
 @pytest.fixture
-def fake_push(main_checkout, monkeypatch):
+def fake_push(main_checkout, monkeypatch, accepted):
     """A fake git push answering from a script of (exit code, stderr); waits are recorded, not slept.
 
     Its checkout turns the public check off, so the retry tests reach the push; the gate's own
@@ -7527,6 +7632,7 @@ POST_MERGE_BODY = BODY.replace("- [ ] Tooling has tests.", "- [ ] CI is green on
 
 @pytest.mark.parametrize(
     ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
+@pytest.mark.usefixtures("accepted")
 def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_acceptance(
         worktree, gh, monkeypatch, body, keyword, scripted_git):
     gh.issue["body"] = body
@@ -7857,6 +7963,7 @@ class FlowGh:
         return ""
 
 
+@pytest.mark.usefixtures("accepted")
 def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
         main_checkout, monkeypatch, capsys):
     """Acceptance: draft, check, deliver, queue, release kind and integrate on fakes, from one work
@@ -8148,6 +8255,7 @@ def test_field_report_check_warns_on_platform_code_without_green_platform_legs(
         assert f"{run_['name']} {run_['conclusion']} {run_['html_url']}" in out
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")
@@ -8176,6 +8284,7 @@ def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
     assert any(call[:2] == ["pr", "edit"] for call in gh.calls)  # delivered all the same
 
 
+@pytest.mark.usefixtures("accepted")
 def test_deliver_warns_without_blocking_where_github_cannot_be_read(
         worktree, gh, monkeypatch, capsys, scripted_git):
     run(worktree, "intake", "--issue", "5")

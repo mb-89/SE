@@ -1,9 +1,9 @@
 # se:template se/python-module 1.0.0
 """The verdicts of se's checks on a tree, recorded in the checkout's git directory.
 
-`work_tickets.py suite` and `public_check.py --rev` record theirs. Before the integration branch is
-pushed, `work_tickets.py push` and the pre-push hook read them: nothing reaches it without a passing
-verdict of each check on exactly the tree pushed. A release commit carries its parent's suite
+`work_tickets.py suite` and `public_check.py --rev` record theirs; `work_tickets.py` `acceptance`, the
+one decision whether a tree is acceptable on the integration branch, reads them before any branch is
+pushed: nothing is pushed without a passing verdict of each check on exactly the tree pushed. A release commit carries its parent's suite
 verdict. A verdict is keyed by tree hash, so every worktree of a repository shares it."""
 
 from __future__ import annotations
@@ -70,5 +70,4 @@ def refusal(root: Path, check: str, commit: str, remedy: str) -> str | None:
         return None
     state = "no verdict is recorded" if found is None else "its recorded verdict is a failure"
     return (f"{check}: {state} for commit {commit[:12]} (tree {tree_hash[:12]}); "
-            f"nothing reaches the integration branch without a passing {check} on exactly that "
-            f"tree. Remedy: {remedy}")
+            f"nothing is pushed without a passing {check} on exactly that tree. Remedy: {remedy}")

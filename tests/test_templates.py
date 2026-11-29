@@ -830,7 +830,7 @@ def test_a_work_issue_rendered_from_fields_reads_as_the_hand_written_one(catalog
     rendered = templates.render(catalog["work"], fields)
 
     def issue(body: str) -> dict:
-        return {"title": "feat/x-20261116", "url": "https://example.com/1", "body": body, "labels": []}
+        return {"number": 1, "title": "feat/x-20261116", "url": "https://example.com/1", "body": body, "labels": []}
     assert work_tickets.requirement_items(rendered) == work_tickets.requirement_items(HAND_WRITTEN)
     assert work_tickets.planned_tickets(issue(rendered)) == work_tickets.planned_tickets(issue(HAND_WRITTEN))
     assert work_tickets.blockers_of(issue(rendered)) == work_tickets.blockers_of(issue(HAND_WRITTEN)) == [7, 9]
@@ -2084,6 +2084,9 @@ def beat_edit(catalog, monkeypatch) -> list[Case]:
             for body in (beaten, work_tickets.without_beat(beaten))]
 
 
+CLAIMED_AT = "0123456789abcdef0123456789abcdef01234567"  # the main commit a claim starts from
+
+
 def unclaimed(catalog, monkeypatch) -> list[Case]:
     """What `unclaim` sends: the work issue's own body without its beat line, and its one-line
     answer to the Started comment."""
@@ -2117,7 +2120,8 @@ CONTRACT = {
     "work_tickets:block": ("the blocker linker", blocker_link),
     "work_tickets:delivered_pull_request": ("deliver", delivered),
     "work_tickets:start_plan": ("start", plan_of(
-        lambda: without_beats(work_tickets.start_plan(REPO, 7, WORK_TITLE, "agent", False)),
+        lambda: without_beats(work_tickets.start_plan(REPO, 7, WORK_TITLE, "agent", False,
+                                                      CLAIMED_AT)),
         {"assign": NO_BODY, "comment_issue": FREE})),
     "work_tickets:beat_step": ("start and integrate", beat_edit),
     "work_tickets:beat_action_gh.run": ("start and integrate", beat_edit),
@@ -2125,8 +2129,10 @@ CONTRACT = {
     "work_tickets:beat": ("beat", beat_edit),
     "work_tickets:start_handed_off.assign": ("start", no_body()),
     "work_tickets:unclaim": ("unclaim", unclaimed),
-    "work_tickets:post_started": ("start", comment(
-        work_tickets.started_comment("feature/example"))),
+    "work_tickets:claim_step": ("claim and start", plan_of(
+        lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
+                                                                       CLAIMED_AT),)),
+        {"comment_issue": FREE})),
     "work_tickets:escalate": ("escalate", comment("Which of the two templates wins here?\n")),
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),

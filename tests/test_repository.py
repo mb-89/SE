@@ -23,7 +23,8 @@ import hygiene
 import pytest
 from conftest import (MACHINE_HOME, REAL_GIT, XDG_VARIABLES, RefusedGit, door_backend, door_variable,
                       machine_caches, runner_variables, use_machine_home)
-from hygiene import binary_findings, git_door_findings, large_findings, marker_findings
+from hygiene import (binary_findings, git_door_findings, large_findings, long_findings, long_reasons,
+                     marker_findings)
 from test_public_check import commit, repo, se_checkout  # noqa: F401  (repo: the public check's fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,6 +75,25 @@ def test_a_large_retro_report_passes_but_other_large_docs_do_not(tmp_path: Path,
     ]
 
 
+def test_a_long_file_without_a_stated_reason_fails_and_a_stale_reason_too(tmp_path: Path, fake_git_door) -> None:
+    long = b"line\n" * 8
+    repo = fixture_repo(tmp_path, {
+        "scripts/tool.py": long, "scripts/kept.py": long, "docs/retro-1.md": long, "short.py": b"x\n",
+        "out/made.txt": long, "logo.png": b"\x89PNG\0" + long,
+        "generated.yaml": b"generators:\n  - generator: gen.py\n    source: src\n    outputs:\n"
+                          b"      - out/*.txt\n    unchecked: a fixture\n",
+        "se.toml": b'[long_files]\n"scripts/kept.py" = "one job"\n"docs/retro-*.md" = "a record"\n'
+                   b'"short.py" = "shrank"\n"scripts/blank.py" = " "\n',
+    })
+
+    assert long_findings(repo, long_reasons(repo), limit=7) == [
+        'scripts/tool.py: 8 lines, over 7; split it by job, or state in se.toml [long_files] why it '
+        'needs more ("scripts/tool.py" = "<its jobs and why they stay together>")',
+        "se.toml [long_files] scripts/blank.py: names no tracked file over 7 lines; remove the entry",
+        "se.toml [long_files] short.py: names no tracked file over 7 lines; remove the entry",
+    ]
+
+
 def test_a_marker_without_an_issue_fails(tmp_path: Path, fake_git_door) -> None:
     todo, fixme = "TO" + "DO", "FIX" + "ME"
     repo = fixture_repo(
@@ -89,6 +109,76 @@ def test_a_marker_without_an_issue_fails(tmp_path: Path, fake_git_door) -> None:
         "scripts/a.py:1: names no issue; write the issue that owns it, #<n>",
         "tests/b.py:1: names no issue; write the issue that owns it, #<n>",
     ]
+
+
+# The check spot (rule book gen-002): a known fact is computed in its owner function only.
+
+OWNER = '''import verdicts
+
+
+def acceptance(root, commit):
+    return [verdicts.refusal(root, "suite", commit, "run the suite")]
+'''
+SECOND = '''def push(root, commit):
+    if sibling("verdicts").refusal(root, "suite", commit, "") is None:
+        return
+    raise SystemExit(acceptance(root, commit))
+'''
+
+
+def spot_fact(level: str) -> dict[str, hygiene.Fact]:
+    return {"acceptance": hygiene.Fact("scripts/gate.py:acceptance", ("verdicts.refusal",), level,
+                                       "whether a tree is acceptable")}
+
+
+def spot_repo(tmp_path: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_spot_refuses_a_second_computation_of_a_fact_naming_its_owner(tmp_path: Path, capsys) -> None:
+    """The owner's own call passes; a second one, through `sibling("verdicts")` too, is refused."""
+    repo = spot_repo(tmp_path, {"scripts/gate.py": OWNER, "scripts/push.py": SECOND})
+    assert hygiene.spot_findings(repo, spot_fact("error")) == [
+        "scripts/push.py:2: computes acceptance, whether a tree is acceptable, a second time "
+        "(verdicts.refusal); call its owner scripts/gate.py:acceptance instead (rule book gen-002)"]
+    assert capsys.readouterr().out == ""
+
+
+def test_spot_warns_first_for_a_fact_at_warn(tmp_path: Path, capsys) -> None:
+    repo = spot_repo(tmp_path, {"scripts/gate.py": OWNER, "scripts/push.py": SECOND})
+    assert hygiene.spot_findings(repo, spot_fact("warn")) == []
+    assert capsys.readouterr().out.startswith("hygiene: spot: warning: scripts/push.py:2: computes "
+                                              "acceptance")
+
+
+def test_spot_refuses_a_fact_whose_owner_is_gone(tmp_path: Path) -> None:
+    repo = spot_repo(tmp_path, {"scripts/gate.py": "def other():\n    pass\n"})
+    assert hygiene.spot_findings(repo, spot_fact("warn")) == [
+        "acceptance: its owner scripts/gate.py:acceptance is gone; name the function that computes "
+        "it now in KNOWN_FACTS (scripts/hygiene.py)"]
+
+
+def test_ses_known_facts_have_one_computation_each() -> None:
+    """SE's own scripts: each known fact at error, as its landing left it, with no second one."""
+    assert hygiene.spot_findings(ROOT) == []
+    assert {fact.level for fact in hygiene.KNOWN_FACTS.values()} <= {"warn", "error"}
+
+
+def test_fixed_count_refuses_a_registry_length_held_to_a_fixed_number(tmp_path: Path) -> None:
+    """Rule book tst-005: `len(<UPPER_CASE registry>)` compared with a whole number is a finding;
+    a count read from the registry, and the length of a local list, are not."""
+    repo = spot_repo(tmp_path, {"tests/test_x.py": (
+        "import hygiene\n"
+        "assert len(hygiene.CHECKS) == 14\n"
+        "assert 3 < len(RULES)\n"
+        "assert len(found) == 1\n"
+        "assert f'{len(hygiene.CHECKS)} checks'\n")})
+    assert hygiene.fixed_count_findings(repo) == [
+        f"tests/test_x.py:{line}: compares the length of a registry with a fixed number; derive "
+        "the count from the registry itself (rule book tst-005)" for line in (2, 3)]
 
 
 def test_the_allow_lists_say_why() -> None:
@@ -107,8 +197,10 @@ ONE_PAGE = ("# Clean\n\n```sh\n./run --demo\n```\n\nThe line installs and runs i
 
 @pytest.fixture
 def no_allow_lists(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A fixture checkout has none of SE's allowed files, so SE's lists would be stale there."""
-    for name in ("BINARY_ALLOWED", "LARGE_ALLOWED", "GIT_ALLOWED", "HOME_ALLOWED", "SECTIONS_SKIPPED"):
+    """A fixture checkout has none of SE's allowed files, so SE's lists would be stale there; nor
+    the owners of SE's known facts."""
+    for name in ("BINARY_ALLOWED", "LARGE_ALLOWED", "GIT_ALLOWED", "HOME_ALLOWED", "SECTIONS_SKIPPED",
+                 "KNOWN_FACTS"):
         monkeypatch.setattr(hygiene, name, {})
 
 
@@ -118,7 +210,7 @@ def test_hygiene_passes_a_clean_checkout(repo: Path, no_allow_lists: None, capsy
                   "scripts/tool.py": "import git_door\ngit_door.run('status')\n"})
     assert hygiene.main(["--repo", str(repo)]) == 0, capsys.readouterr().out
     out = capsys.readouterr().out.splitlines()
-    assert out[-1].startswith("hygiene: passed (16 checks) in ")
+    assert out[-1].startswith(f"hygiene: passed ({len(hygiene.CHECKS)} checks) in ")
     assert out[0].startswith("hygiene: neutral-home: skipped: ") and "no origin remote" in out[0]
     assert out[1] == "hygiene: doors: skipped: the checkout declares no door in scripts/doors"
 

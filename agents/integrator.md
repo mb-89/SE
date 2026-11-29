@@ -163,8 +163,11 @@ order never drives a merge or a start.
      worker to update the report in the pull request description, or include them with
      `--include-late <reason>` where
      the reason is yours to state.
-   - A merge conflict is reported with its files and left for you to resolve mechanically; a
-     semantic conflict or work that no longer fits is escalated to the worker.
+   - A merge conflict is reported with its files; a small one (mechanical, both sides kept, or
+     a regenerated file) you resolve yourself at the landing, and the pull request is not sent
+     back ([wrk-011](../skills/work-model/references/rules.md#wrk-011-small-merge-conflicts-are-the-integrators)).
+     Only a conflict that changes behaviour, or work that no longer fits, is escalated to the
+     worker.
    - A `check` that fails on the landing pull request merges nothing and escalates; one that has
      not finished within the hour, or an integration branch that moved meanwhile, merges nothing:
      integrate again, which reuses the landing pull request.
@@ -206,10 +209,15 @@ order never drives a merge or a start.
      home in the description; integrate again then. The next retro counts each partial landing as
      a failure.
 6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
-   retained worktree explicitly. Follow the work model's
+   retained worktree explicitly.
+
+   Follow the work model's
    [immediate cleanup rule](../skills/work-model/SKILL.md#visible-sessions), including archiving
-   the accepted worker's session and removing its local and remote branch. Where the host refuses
-   deleting an already automatically deleted head branch, read back its absence rather than retry.
+   the accepted worker's session right after the landing and removing its local and remote branch
+   ([Done work leaves nothing behind](../skills/work-model/SKILL.md#done-work-leaves-nothing-behind)).
+
+   Where the host refuses deleting an already automatically deleted head branch, read back its
+   absence rather than retry; the `branch-cleanup` workflow deletes it when its pull request closes.
 7. **Start what is unblocked**, after each landing, before the next delivered pull request.
 
    A landing in the cloud starts nothing on its own: `integrate`'s close-out claims no issue
@@ -266,9 +274,9 @@ order never drives a merge or a start.
    ([the claim](../skills/work-model/SKILL.md#worktrees)); where it refuses, start nothing for
    that issue.
 
-   Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim as its own,
-   creates or reuses the worktree on the claimed branch, changes the labels and posts the
-   `Started:` comment. Remove `in-progress` when you close the issue, as the work model's
+   Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim, its
+   `Started:` comment, as its own, creates or reuses the worktree on the claimed branch and
+   changes the labels; nothing is pushed until the worker delivers. Remove `in-progress` when you close the issue, as the work model's
    [scheduling](../skills/work-model/SKILL.md#freshness-dependencies-and-scheduling) says.
 
    Do not judge a worker by its session status right after starting it: a new session reads as

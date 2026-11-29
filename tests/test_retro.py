@@ -315,6 +315,110 @@ def test_the_check_rule_judges_a_landing_by_the_run_that_gated_its_merge(checkou
                                                  "merged at 2026-11-02T10:00:00Z"}
 
 
+class PagedChecks(FakeDoor):
+    """`FakeDoor`, whose check runs of landing #21 gh's door (GhDoor) reads from `github`."""
+
+    def __init__(self, given: dict[str, object], github) -> None:
+        super().__init__(given)
+        self.gh = github
+
+    def checks(self, found):
+        return self.gh.checks(found) if found.number == 21 else super().checks(found)
+
+
+class CheckPages:
+    """GitHub's check-runs answers for landing #21 as work_tickets.GitHub asks them: 101 completed
+    `check` runs, the 100 failed ones of earlier pushes on page 1, the one that gated the merge on
+    page 2; with `fail`, page 2 refuses. Records every path it answers."""
+
+    def __init__(self, fail: bool = False) -> None:
+        self.fail, self.calls = fail, []
+
+    def __call__(self, root, repo):
+        return self
+
+    def api(self, path: str):
+        self.calls.append(path)
+        if path.endswith("&page=1"):
+            return {"total_count": 101, "check_runs": [run("failure", "2026-11-02T09:00:00Z")] * 100}
+        if self.fail:
+            raise work_tickets.QueueError("gh api failed: HTTP 502")
+        return {"total_count": 101, "check_runs": [run("success", "2026-11-02T09:50:00Z")]}
+
+
+def test_a_landing_whose_passing_check_is_on_page_2_of_a_filtered_read_counts_as_checked(
+        checkout, monkeypatch):
+    """Retro #1961: collect read one page of a landing's check runs and reported a checked landing
+    as unchecked. gh's door asks for the completed runs of `check` only, every run of each
+    (`filter=all`), and reads every page."""
+    pages = CheckPages()
+    monkeypatch.setattr(work_tickets, "GitHub", pages)
+    door = PagedChecks(answers(checkout), retro.GhDoor(checkout, REPO, REPO))
+    found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW)
+    assert found is not None
+
+    path = f"commits/{21:040d}/check-runs?check_name=check&status=completed&filter=all&per_page=100"
+    assert pages.calls == [f"{path}&page=1", f"{path}&page=2"]
+    check = {item.name: item for item in found.checks}["check"]
+    assert check.checked == 3 and check.broken == [{"item": "#23", "what": "check failure"}]
+    assert check.unknown == []
+
+
+def test_a_read_that_fails_partway_reports_unknown_never_broken(checkout, monkeypatch, tmp_path):
+    """A check-runs read whose second page fails judges nothing: the landing is unknown, never a
+    violation, and the draft says so; so is an answer with fewer runs than its `total_count`."""
+    monkeypatch.setattr(work_tickets, "GitHub", CheckPages(fail=True))
+    door = PagedChecks(answers(checkout), retro.GhDoor(checkout, REPO, REPO))
+    found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW)
+    assert found is not None
+
+    check = {item.name: item for item in found.checks}["check"]
+    assert check.checked == 2 and check.broken == [{"item": "#23", "what": "check failure"}]
+    assert check.unknown == [{"item": "#21", "what": "its check runs were not read whole "
+                                                     "(page 2 failed: gh api failed: HTTP 502)"}]
+    lines = retro.collect_lines(found)
+    assert any(line.endswith("broken 1 of 2; unknown 1") for line in lines)
+    assert "  - #21 unknown: its check runs were not read whole " \
+           "(page 2 failed: gh api failed: HTTP 502)" in lines
+
+    assert retro.whole_runs([{"total_count": 101, "check_runs": [run("success", None)] * 30}]) \
+        == retro.Unread("30 of 101 check runs read")
+    saved = tmp_path / "answers"
+    saved.mkdir()
+    (saved / "checks-21.json").write_text(json.dumps(
+        {"total_count": 2, "check_runs": [run("success", "2026-11-02T09:50:00Z")]}), encoding="utf-8")
+    landing = retro.pull_of(pull(21, "land/feat/a", "", "2026-11-02T10:00:00Z"))
+    assert retro.FileDoor(saved, REPO, REPO).checks(landing) == retro.Unread("1 of 2 check runs read")
+
+
+def test_the_rule_checks_skip_releases_follow_landings_and_read_every_closing_line(checkout):
+    """Retro #2067 finding 3: a release landing names no work issue and the work-issue rule skips
+    it, as it skips an authorized fix's landing; a landing that names none of its own lands what the work pull request its marker names
+    names; a pull request that closes several issues on `Closes` lines carries the field report
+    of each."""
+    given = answers(checkout)
+    by = {item["number"]: item for item in given["pulls.json"]}
+    by[25]["head"]["ref"] = f"{work_tickets.RELEASE_LANDING}v2.0.0"
+    by[25]["body"] = "Release v2.0.0\n\nRelease-kind: minor\n"
+    by[21]["body"] = ("Lands https://github.com/owner/repo/pull/22, whose description is the "
+                      "field report.\n\n<!-- se:field-report-in 22 -->\n")
+    first_line, rest = by[24]["body"].split("\n", 1)
+    by[24]["body"] = f"{first_line}\n\nCloses #12\nCloses #14\n{rest}"
+    found = collected(checkout, given)
+    checks = {check.name: check for check in found.checks}
+
+    assert checks["work-issue"].checked == 2 and checks["work-issue"].kept
+    assert checks["field-report"].kept
+
+    by[22]["body"] = by[22]["body"].replace(f"Fixes {issue_url(11)}\n", "").replace(
+        "<!-- se:field-report -->\n", "<!-- se:field-report -->\n**Work issue:** none, authorized fix\n")
+    work_issue = {check.name: check for check in collected(checkout, given).checks}["work-issue"]
+    assert work_issue.checked == 1 and work_issue.kept
+    issues = {item.number: item for item in found.issues}
+    assert (issues[11].landing_pull, issues[11].report_pull) == (21, 22)
+    assert (issues[14].landing_pull, issues[14].report_pull) == (23, 24)
+
+
 def test_a_landing_naming_a_closed_or_foreign_issue_breaks_the_work_issue_check(checkout):
     given = answers(checkout)
     commit = shas(checkout)["Tidy up (#25)"]
@@ -673,7 +777,7 @@ def test_without_gh_the_plans_are_printed_and_the_answers_read(checkout, tmp_pat
     second = capsys.readouterr().out
     assert '"issue_number": 11, "method": "get_comments"' in second
     assert '"method": "get_check_runs", "owner": "owner", "pullNumber": 23' in second
-    assert f"Save the answer as JSON to {directory / 'checks-23.json'}" in second
+    assert f"save the answers of all pages as one JSON list to {directory / 'checks-23.json'}" in second
     assert not out.exists()
     for name, answer in given.items():
         (directory / name).write_text(json.dumps(answer), encoding="utf-8")

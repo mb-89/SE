@@ -171,7 +171,8 @@ below, a positive number of hours, default 12; other keys are refused.
   last line names the stale ones for SE to pass to the person; without gh, `ready --claimed
   <file>` judges the `list_issues` answer that `queue`'s plan reads.
   - Nothing frees a claim on its own. Releasing one is the person's step, which SE prepares:
-    delete its branch, take off `in-progress` and remove the beat line.
+    `work_tickets.py unclaim` answers its `Started:` comment, takes off `in-progress` and removes
+    the beat line.
 
 ### Commit checks
 

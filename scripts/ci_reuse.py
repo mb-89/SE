@@ -7,7 +7,7 @@ A tree is checked once per landing: the work pull request's run, the landing pul
 the push to the integration branch check the same tree when nothing moved between them, and a pull
 request's description and labels change many times without a new commit. Each such run checks the
 field report and the issue rule again, as the description can change them, and takes the result of
-the suite, the Go checks, kern-platforms and showcase from the newest completed run of `check` that
+the suite (which runs the Go checks, se.toml [tests.checks]), kern-platforms and showcase from the newest completed run of `check` that
 carries one for the same reuse key: the tree checked out (on a pull request the merge of the head
 into its base, so a moved base is another tree) and the Component kinds the description gives the
 suite's release guard.
@@ -48,7 +48,6 @@ DECIDE_STEP = "Reuse an earlier result of this tree"  # the trust job's step, na
 KEY_NAMED = re.compile(r"\(reuse key ([0-9a-f]{16})\)\s*$")
 CHECK_JOB, TRUST_JOB, PLATFORM_JOB, SHOWCASE_JOB = "check", "trust", "kern-platforms", "showcase"
 SUITE_STEP = "The complete suite and the suites beside it"
-VET_STEP = "SE's Go components vet"
 REPORT_IN = re.compile(r"(?m)^<!-- se:field-report-in ([0-9]+) -->[ \t\r]*$")
 REPORT_MARK = "<!-- se:field-report -->"
 RUNS_READ = 100  # earlier runs of the head read at most, newest first
@@ -116,7 +115,7 @@ class Decision:
 
 
 def run_everything(why: str) -> Decision:
-    return Decision("run", why + ": the suite, the Go checks, kern-platforms and showcase run")
+    return Decision("run", why + ": the suite, kern-platforms and showcase run")
 
 
 def work_pull(body: str | None) -> int | None:
@@ -141,11 +140,10 @@ def key_of(jobs: list[dict]) -> str | None:
 
 
 def results(jobs: list[dict]) -> dict[str, str]:
-    """What an earlier run concluded for each part this run would take: the Go checks, the suite,
-    each kern-platforms leg and showcase; `missing` where it has none."""
+    """What an earlier run concluded for each part this run would take: the suite (the Go checks
+    with it), each kern-platforms leg and showcase; `missing` where it has none."""
     check = job(jobs, CHECK_JOB)
-    found = {part: str((step(check, prefix) or {}).get("conclusion") or "missing")
-             for part, prefix in (("the Go checks", VET_STEP), ("the suite", SUITE_STEP))}
+    found = {"the suite": str((step(check, SUITE_STEP) or {}).get("conclusion") or "missing")}
     legs = [leg for leg in jobs if str(leg.get("name") or "") == PLATFORM_JOB
             or str(leg.get("name") or "").startswith(f"{PLATFORM_JOB} (")]
     for leg in legs:

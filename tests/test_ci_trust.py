@@ -450,9 +450,10 @@ def test_ses_check_gates_the_suite_and_kern_platforms_on_the_trust_job() -> None
     assert "needs: [trust, kern-platforms, showcase]" in jobs["check"]
     suite = re.search(r"(?ms)- name: The complete suite.*?\n(?=      - )", jobs["check"])[0]
     assert "if: needs.trust.outputs.suite == 'run'" in suite
-    # The cheap gates always run: the commits, the issue rule, the layout, the reference, the report.
-    for step in ("Gate the commits", "names an open work issue", "layout matches",
-                 "command reference", "field report follows"):
+    # The cheap gates always run: the commits, the issue rule, the report. The layout, the
+    # reference and hygiene run in the suite (se.toml [tests.checks]), whose result a trusted
+    # landing takes.
+    for step in ("Gate the commits", "names an open work issue", "field report follows"):
         block = re.search(rf"(?ms)- name: [^\n]*{step}.*?\n(?=      - )", jobs["check"])[0]
         assert "needs.trust" not in block, step
     assert re.search(r'(?m)^  schedule:\n    - cron: "[^"]+"$', workflow)  # the nightly safety net
