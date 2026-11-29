@@ -1,27 +1,10 @@
 {
   "template": "se/boot-report",
-  "version": "1.2.0",
-  "says": "SE's start report: its version, what it loaded with links into the documentation, each component's loaded and newest version, the one update command, each part's version with its source and whether they agree, and the self-tests of the hooks and kern.",
-  "message": "SE {version} started\n[{skills} skills]({skills_page})\n[{rules} rules]({rules_page})\n[{subagents} sub-agents]({subagents_page})\n[Documentation]({docs})\n\n| component | loaded | newest |\n|---|---|---|\n{components}\n\n{update}\n\nVersions:\n{versions}\n{agreement}\n\nSelf-tests:\n{selftests}",
+  "version": "2.0.0",
+  "says": "SE's start report: its version, then only what the start's battery found to do: a new major release with the question whether to update, a degraded capability, a fallback in use; nothing more where everything is fine.",
+  "message": "SE {version} started\n{findings}",
   "rows": {
-    "components": "| {name} | {loaded} | {newest} |",
-    "versions": "- {name}: {version}, from {source}",
-    "selftests": "- {name}: {result}, {detail}"
-  },
-  "cases": {
-    "update": {
-      "due": "To update: /se:update",
-      "next": "The next SE release brings {names}.",
-      "due_next": "To update: /se:update. The next SE release brings {names}.",
-      "stopped": "Not loaded: {names}. SE cannot start.",
-      "current": "Everything is current.",
-      "unknown": "Newest versions not read yet; the next start shows them."
-    },
-    "agreement": {
-      "agree": "Every version agrees.",
-      "mismatch": "Mismatch: {mismatch}.",
-      "unread": "Not read: {unread}; whether they agree is unknown."
-    }
+    "findings": "- {capability}: {finding}"
   },
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -31,154 +14,29 @@
         "type": "string",
         "description": "The version of the SE that runs, as its se.toml names it."
       },
-      "skills": {
-        "type": "string",
-        "description": "How many skills loaded, guidance notes aside."
-      },
-      "skills_page": {
-        "type": "string",
-        "description": "The documentation's page that lists the skills."
-      },
-      "rules": {
-        "type": "string",
-        "description": "How many rules are in force: the rule book's and every guidance note."
-      },
-      "rules_page": {
-        "type": "string",
-        "description": "The documentation's page that lists the rules."
-      },
-      "subagents": {
-        "type": "string",
-        "description": "How many sub-agents loaded: every agent but SE."
-      },
-      "subagents_page": {
-        "type": "string",
-        "description": "The documentation's page that lists the sub-agents."
-      },
-      "docs": {
-        "type": "string",
-        "description": "The documentation's home."
-      },
-      "components": {
+      "findings": {
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
-            "name": {
+            "capability": {
               "type": "string"
             },
-            "loaded": {
-              "type": "string"
-            },
-            "newest": {
+            "finding": {
               "type": "string"
             }
           },
           "required": [
-            "name",
-            "loaded",
-            "newest"
+            "capability",
+            "finding"
           ],
           "additionalProperties": false
         },
-        "description": "SE first, then SE's required components with the version that answered at this start (none where one did not load), then every component of the project's tree, nested ones included, but one a required row shows: its name, the version loaded and the newest release."
-      },
-      "update": {
-        "type": "string",
-        "enum": [
-          "due",
-          "next",
-          "due_next",
-          "stopped",
-          "current",
-          "unknown"
-        ],
-        "description": "From the table's rows alone (docs/boot.md \"The start report\"): stopped where a required row did not load; else next where a row SE locks is behind its newest release, due where another row is, due_next where both are; else unknown where a newest version is not read; else current."
-      },
-      "names": {
-        "type": "string",
-        "description": "What the case names: the required components that did not load, or each row SE locks that is behind, with its newest release (`kern 2.2.0 and obs 10.4.0`); empty for the other cases."
-      },
-      "versions": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "version": {
-              "type": "string"
-            },
-            "source": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "version",
-            "source"
-          ],
-          "additionalProperties": false
-        },
-        "description": "Each part SE runs on, with its version and where it was read (docs/boot.md \"Versions and self-tests\"): SE, the binary the start ran and the one SE pins, kern's core and the host; a path under SE's root as `<se>/…`, under the project as `<project>/…`."
-      },
-      "agreement": {
-        "type": "string",
-        "enum": [
-          "agree",
-          "mismatch",
-          "unread"
-        ],
-        "description": "From the versions alone: mismatch where the binary that runs is not the one SE pins; else unread where one of SE's parts has no version; else agree."
-      },
-      "mismatch": {
-        "type": "string",
-        "description": "The mismatch with both versions, the pin's source and the remedy; empty for the other cases."
-      },
-      "unread": {
-        "type": "string",
-        "description": "The parts whose version was not read; empty for the other cases."
-      },
-      "selftests": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "result": {
-              "type": "string"
-            },
-            "detail": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "result",
-            "detail"
-          ],
-          "additionalProperties": false
-        },
-        "description": "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy."
+        "description": "One row per capability the battery found not available (docs/boot.md \"The battery\"): the capability, then what it found with its fallback, or that it has none and the fix; or a new major release and the question whether to update. None where everything is fine."
       }
     },
     "required": [
-      "version",
-      "skills",
-      "skills_page",
-      "rules",
-      "rules_page",
-      "subagents",
-      "subagents_page",
-      "docs",
-      "components",
-      "update",
-      "versions",
-      "agreement",
-      "selftests"
+      "version"
     ],
     "additionalProperties": false
   }
