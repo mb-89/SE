@@ -252,9 +252,27 @@ func TestFactsFindUnreachedCodeDuplicatesAndUnnamedCommands(t *testing.T) {
 	}
 }
 
-func TestFactsMeasureSizesLengthsAndTheUntouched(t *testing.T) {
+// tree is every file under root with its text, what the facts must leave as it was.
+func tree(t *testing.T, root string) map[string]string {
+	t.Helper()
+	found := map[string]string{}
+	_ = filepath.WalkDir(root, func(at string, entry os.DirEntry, _ error) error {
+		if entry.Type().IsRegular() {
+			data, _ := os.ReadFile(at)
+			found[at] = string(data)
+		}
+		return nil
+	})
+	return found
+}
+
+func TestFactsMeasureSizesLengthsAndTheUntouchedAndChangeNothing(t *testing.T) {
 	root, _ := checkout(t)
+	before := tree(t, root)
 	found := facts(t, root, nil)
+	if !reflect.DeepEqual(tree(t, root), before) {
+		t.Fatal("the facts changed the checkout")
+	}
 	sizes := map[string][2]int{}
 	for _, row := range found.Sizes {
 		sizes[row.Script] = [2]int{row.Lines, row.TestLines}
@@ -443,9 +461,13 @@ func TestCoverageMeasuresTheSuiteOnceAndFailsWhereAClassIsAtError(t *testing.T) 
 		t.Fatalf("a level that is none refuses: %v", err)
 	}
 	os.Remove(filepath.Join(root, "se.toml"))
-	failing := func(context.Context, string, []string, []string) (string, string, int, error) { return "", "", 1, nil }
-	if _, _, _, err = Coverage(context.Background(), root, Source, failing); err == nil || !strings.Contains(err.Error(), "the suite under coverage exited 1") {
-		t.Fatalf("a failing suite refuses: %v", err)
+	failing := func(context.Context, string, []string, []string) (string, string, int, error) {
+		return "..F\nFAILED tests/test_app.py::test_first - assert 1 == 2\n1 failed, 2 passed in 0.10s\n", "Installed 7 packages\n", 1, nil
+	}
+	if _, _, _, err = Coverage(context.Background(), root, Source, failing); err == nil || !strings.HasSuffix(err.Error(),
+		"the suite under coverage exited 1 (pytest -q); make it pass, then measure again: "+
+			"FAILED tests/test_app.py::test_first - assert 1 == 2; 1 failed, 2 passed in 0.10s") {
+		t.Fatalf("a failing suite refuses, naming what failed: %v", err)
 	}
 }
 

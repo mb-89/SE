@@ -489,13 +489,13 @@ func Coverage(ctx context.Context, root, source string, run Run) (Repeats, []str
 	}
 	env := []string{"COVERAGE_FILE=" + filepath.Join(folder, CoverageData)}
 	for _, argv := range CoverageCommands(folder, source) {
-		_, stderr, code, err := run(ctx, root, env, argv)
+		stdout, stderr, code, err := run(ctx, root, env, argv)
 		if err != nil {
 			return Repeats{}, nil, false, fmt.Errorf("%s does not start: %v", argv[0], err)
 		}
 		if code != 0 {
 			return Repeats{}, nil, false, fmt.Errorf("the suite under coverage exited %d (%s); make it pass, then measure again%s",
-				code, strings.Join(argv[4:6], " "), tail(stderr))
+				code, strings.Join(argv[4:6], " "), why(stdout, stderr))
 		}
 	}
 	measured, err := ReadMeasurement(folder)
@@ -523,11 +523,29 @@ func Coverage(ctx context.Context, root, source string, run Run) (Repeats, []str
 	return result, said, failed, nil
 }
 
-// tail is the last line of a program's error output, as a clause.
-func tail(text string) string {
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-	if last := strings.TrimSpace(lines[len(lines)-1]); last != "" {
-		return ": " + last
+// why is what a failed run said, as a clause: each test pytest names FAILED or ERROR and its last
+// line, else the last line of its error output.
+func why(stdout, stderr string) string {
+	var said []string
+	last := ""
+	for _, line := range strings.Split(stdout, "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "FAILED ") || strings.HasPrefix(line, "ERROR ") {
+			said = append(said, line)
+		}
+		if line != "" {
+			last = line
+		}
 	}
-	return ""
+	if last == "" {
+		lines := strings.Split(strings.TrimSpace(stderr), "\n")
+		last = strings.TrimSpace(lines[len(lines)-1])
+	}
+	if last != "" {
+		said = append(said, last)
+	}
+	if len(said) == 0 {
+		return ""
+	}
+	return ": " + strings.Join(said, "; ")
 }
