@@ -61,6 +61,12 @@ A person never waits on a silent command. The budgets are declared once, in
   the read-back and the close-out), `release` (sync, the release commit, the checks, the push and
   the landing plan), `suite` (its setup and the suite; with `--compare`, each run)
   and `refresh`.
+- A command past its progress budget (`PROGRESS` in feedback.py) prints progress, and is silent
+  within it.
+  - `retro.py collect` counts its reads done, `<command>: <what>: <done> of <total>, <seconds> s`,
+    and makes its independent reads at once, up to `READ_WORKERS`.
+  - `work_tickets.py sync` and `suite` say that a fetch, a merge or a suite still runs,
+    `<command>: <what>, still running after <seconds> s`, once per budget.
 - A call that reads GitHub or a remote prints what it reads before it is made:
   `Reading GitHub: gh issue list --state open --label escalated` (without the options that only
   shape the output), `Reading the remote: git fetch origin`.
