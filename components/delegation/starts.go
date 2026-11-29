@@ -31,11 +31,12 @@ var startSpecs = map[string]spec{
 	"capacity":      {[]string{"worktree:s", "repo:s", "all-repos:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos]"},
 	"dispatch":      {[]string{"worktree:s", "repo:s", "fire:b", "dry-run:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--fire | --dry-run]"},
 	"turn-start":    {[]string{"worktree:s", "repo:s", "all-repos:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos]"},
+	"queue-plan":    {[]string{"worktree:s", "repo:s", "all-repos:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos]"},
 	"message write": {[]string{"fields-json:s", "fields:s"}, []string{"template"}, "template (--fields-json FIELDS_JSON | --fields FIELDS)"},
 }
 
 // StartCommands are the starts in the order the help lists them.
-var StartCommands = []string{"start", "claim", "unclaim", "ready", "capacity", "dispatch", "turn-start", "message write"}
+var StartCommands = []string{"start", "claim", "unclaim", "ready", "capacity", "dispatch", "turn-start", "queue-plan", "message write"}
 
 // startHandlers run each start once its arguments parsed.
 var startHandlers = map[string]func(ctx context.Context, env Env, a Args) (int, error){}

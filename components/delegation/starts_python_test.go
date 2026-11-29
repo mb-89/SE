@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -170,6 +171,52 @@ func (r *startGits) Run(_ context.Context, c git.Command) (string, error) {
 	return r.fill(run.Stdout), nil
 }
 
+// startGate answers each step asked of SE's Python from the first recorded one of its step and
+// request no step took yet: the turn start asks its steps at once.
+type startGate struct {
+	t              *testing.T
+	step           int
+	mu             sync.Mutex
+	events         []recordedGate
+	taken          []bool
+	norm, fill     func(string) string
+	stdout, stderr io.Writer
+}
+
+func (g *startGate) Ask(_ context.Context, step string, request *Obj) (*Obj, error) {
+	got := g.norm(Dumps(request, false))
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for i, want := range g.events {
+		if g.taken[i] || want.Step != step || !sameJSON(g.t, got, string(want.Request)) {
+			continue
+		}
+		g.taken[i] = true
+		fmt.Fprint(g.stdout, g.fill(want.Printed))
+		fmt.Fprint(g.stderr, g.fill(want.Stderr))
+		if want.Error != nil {
+			return nil, &Refusal{g.fill(*want.Error)}
+		}
+		v, err := Loads(g.fill(string(want.Answer)))
+		if err != nil {
+			g.t.Fatal(err)
+		}
+		return v.(*Obj), nil
+	}
+	g.t.Errorf("step %d: an unrecorded step asked of Python: %s %s", g.step, step, got)
+	return nil, &Refusal{"unrecorded"}
+}
+
+func (g *startGate) asked() int {
+	n := 0
+	for _, taken := range g.taken {
+		if taken {
+			n++
+		}
+	}
+	return n
+}
+
 // splitProgress is text without its progress lines (`Reading <what>: ...`), and those sorted.
 func splitProgress(text string) (string, []string) {
 	var kept, progress []string
@@ -275,7 +322,7 @@ func replayStarts(t *testing.T, scenario, se string) {
 		if command == "message" {
 			command, words = "message "+words[1], words[1:]
 		}
-		gate := &replayGate{t: t, step: n, events: step.Gate, norm: norm, fill: fill, stdout: stdout, stderr: stderr}
+		gate := &startGate{t: t, step: n, events: step.Gate, taken: make([]bool, len(step.Gate)), norm: norm, fill: fill, stdout: stdout, stderr: stderr}
 		fired := 0
 		env := Env{SE: se, Door: door, Gate: gate, Stdout: stdout, Stderr: stderr,
 			Now:    func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) },
@@ -304,7 +351,7 @@ func replayStarts(t *testing.T, scenario, se string) {
 		gotErr, gotProgress := splitProgress(norm(stderr.String()))
 		wantErr, wantProgress := splitProgress(step.Stderr)
 		got := map[string]any{"code": code, "stdout": norm(stdout.String()), "stderr": gotErr, "progress": gotProgress,
-			"files": worktreeFiles(t, root, base, se), "calls left": gh.left(), "gate": gate.next, "fires": fired}
+			"files": worktreeFiles(t, root, base, se), "calls left": gh.left(), "gate": gate.asked(), "fires": fired}
 		want := map[string]any{"code": step.Code, "stdout": step.Stdout, "stderr": wantErr, "progress": wantProgress,
 			"files": step.Files, "calls left": []string(nil), "gate": len(step.Gate), "fires": len(step.Fires)}
 		if want["files"] == nil {
