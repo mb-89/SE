@@ -4,24 +4,24 @@ contract = 1
 help = "The worker's local ticket queue under .se/work: tickets, notes, discovery evidence and the worktree's close."
 
 [commands."work_tickets.py init"]
-usage = "work_tickets.py init --worktree WORKTREE"
-summary = "initialize the ticket queue"
+usage = "work_tickets.py init --worktree WORKTREE [--discovery] [--probe-root PROBE_ROOT]"
+summary = "initialize the ticket queue, as se queue init does it (components/queue)"
 group = "Tickets"
-help = "initialize the ticket queue"
+help = "initialize the ticket queue, as se queue init does it (components/queue)"
 class = "batch"
 
 [commands."work_tickets.py create"]
 usage = "work_tickets.py create --worktree WORKTREE --id ID --title TITLE [--acceptance ACCEPTANCE]"
-summary = "create a ticket in todo"
+summary = "create a ticket in todo, as se queue create does it (components/queue)"
 group = "Tickets"
-help = "create a ticket in todo"
+help = "create a ticket in todo, as se queue create does it (components/queue)"
 class = "batch"
 
 [commands."work_tickets.py move"]
 usage = "work_tickets.py move --worktree WORKTREE --id ID --to {todo,held,done} [--issue-body FILE]\n                     [--evidence LINE] [--checked N]"
 summary = "move a ticket between states"
 group = "Tickets"
-help = "move a ticket between states; todo goes to held or straight to done"
+help = "move a ticket between states; todo goes to held or straight to done, as se queue move does it (components/queue)"
 class = "batch"
 
 [commands."work_tickets.py status"]
@@ -33,21 +33,21 @@ class = "batch"
 
 [commands."work_tickets.py review-note"]
 usage = "work_tickets.py review-note --worktree WORKTREE --note NOTE --disposition DISPOSITION\n                            [--backlog-ref BACKLOG_REF]"
-summary = "append a local note disposition"
+summary = "append a local note disposition, as se queue review-note does it ..."
 group = "Tickets"
-help = "append a local note disposition"
+help = "append a local note disposition, as se queue review-note does it (components/queue)"
 class = "batch"
 
 [commands."work_tickets.py probe"]
 usage = "work_tickets.py probe --worktree WORKTREE --command PROBE_COMMAND --output OUTPUT"
-summary = "append a command and output path to the discovery evidence index"
+summary = "append a command and output path to the discovery evidence index, as ..."
 group = "Tickets"
-help = "append a command and output path to the discovery evidence index"
+help = "append a command and output path to the discovery evidence index, as se queue probe does it (components/queue)"
 class = "batch"
 
 [commands."work_tickets.py close"]
 usage = "work_tickets.py close --worktree WORKTREE [--integration-target INTEGRATION_TARGET]\n                      [--remove] [--json]"
-summary = "check or close an integrated worktree"
+summary = "check or close an integrated worktree, as se queue close does it ..."
 group = "Tickets"
-help = "check or close an integrated worktree"
+help = "check or close an integrated worktree, as se queue close does it (components/queue)"
 class = "batch"
