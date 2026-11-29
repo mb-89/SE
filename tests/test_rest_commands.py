@@ -75,8 +75,9 @@ def test_file_route_and_ready_with_its_claims_run_over_rest(worktree, rest_gh, m
     assert run(worktree, "file", "--title", "feature/filed-20261106", "--body-file", str(body)) == 0
     assert capsys.readouterr().out == f"Filed work issue https://{HOST}/{SLUG}/issues/6\n"
     assert rest_gh.label_names(SLUG, 6) == ["work", "ready", "repo:repo"]
-    work = work_tickets.template_of("work")  # a body filed as given carries its template's marker
-    inputs = work_tickets.sibling("templates").input_line(work)
+    engine = work_tickets.sibling("templates")  # a body filed as given carries its template's marker
+    work = engine.load(work_tickets.SE_ROOT)["work"]
+    inputs = engine.input_line(work)
     assert rest_gh.issues[SLUG][6]["body"] == (f"{work_tickets.FLEET_MARKER}\n{work.marker_line}\n"
                                                f"{inputs}\n## Goal\n\nA filed package.\n")
 

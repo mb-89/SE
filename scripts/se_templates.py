@@ -26,7 +26,7 @@ model. `gate` is the hook's and not the door's; it writes only its count of refu
   `--worktree` names the project whose local list of private terms is read (default: the
   directory it runs in). It checks the text and the title as a filing command would file them
   (`templates.filled` with `[templates] enforce = "refuse"`, a fields object always rendered):
-  - the template's own check (`templates.check`, through `work_tickets.template_findings`, or
+  - the template's own check (`templates.check`, as `work_tickets.template_findings` runs it, or
     `templates.select`'s refused markers with `--action`);
   - the private terms of `templates.private_findings` for the project's root, as
     `work_tickets.template_findings` runs them: a finding names the field and the list, never the term;
@@ -904,9 +904,12 @@ def repository(root: Path, given: str | None) -> str:
 def findings(template, root: Path, repo: str, title: str | None, body: str) -> list:
     """Every finding a filing command would refuse or warn of for `title` and `body`."""
     templates, work_tickets = sibling("templates"), sibling("work_tickets")
-    try:
-        _, found = work_tickets.template_findings(root, repo, template, title or "", body)
-    except work_tickets.QueueError as error:
+    try:  # a filing's checks of the template of this catalog, which may be a project's
+        chosen = templates.inputs_for(template, body)
+        found = templates.private_findings(chosen, title or "", body, root) + templates.check(
+            chosen, templates.parse(chosen, body, title or ""), root=work_tickets.SE_ROOT,
+            bare_scripts=work_tickets.own_scripts(repo))
+    except templates.TemplateError as error:
         raise Usage(str(error)) from error
     title_field = next((item for item in template.fields if item.source == "title"), None)
     if title is None:  # no title given: the body alone is checked

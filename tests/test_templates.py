@@ -1308,7 +1308,8 @@ def test_frozen_inputs_survive_a_template_move_and_reopening_takes_new_inputs(
     assert parsed.recorded == "1.0.0"
     assert not templates.check(new, parsed)
     assert templates.render(new, parsed) == body
-    _, checked = work_tickets.template_findings(tmp_path, "owner/repo", new, "an-example", body)
+    filed = templates.inputs_for(new, body)  # a filing checks the body by the inputs it records
+    checked = templates.check(filed, templates.parse(filed, body, "an-example"))
     assert not [item for item in checked if item.severity == templates.REFUSE]
     reopened = templates.renew(new, body)
     document = templates.parse(new, reopened)
