@@ -4,6 +4,7 @@ failing and a passing fixture, the command, and the contracts with the writers S
 from __future__ import annotations
 
 import ast
+import fnmatch
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -11,7 +12,7 @@ import re
 import shutil
 import tomllib
 from dataclasses import dataclass, replace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -147,7 +148,8 @@ INTERFACES = ("boot-report", "boot-details", "delivery-notice", "escalation", "g
 FILES = ("work-file", "handover")
 #: The code templates (docs/templates.md "Code templates"): adapters whose body is the files their
 #: scaffold writes, each claiming the scripts or modules it shapes.
-CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module", "enum", "enum-entry")
+CODE_TEMPLATES = ("python-script", "python-module", "python-component", "go-module", "enum", "enum-entry", "software",
+                  "software-python-library", "software-go-library", "software-templates")
 EVERY = (*ISSUE_TEMPLATES, *ADAPTERS, *NESTING, *DECKS, *INTERFACES, *FILES, *CODE_TEMPLATES)
 
 
@@ -344,10 +346,14 @@ def judged_block(marker: str, block: dict) -> str:
 
 
 def code_example(name: str) -> str:
-    """The file a code template claims, as its scaffold writes it."""
+    """The file a code template claims, as its scaffold writes it: the first a path of the template
+    claims, else its one file, a module's go.mod or a component's __init__.py."""
     made = template_door.scaffolded(name, "x/thing", "Do it.", name="thing", **template_door.OWN)
-    return next(text for path, text in sorted(made.items())
-                if len(made) == 1 or Path(path).name in ("go.mod", "__init__.py"))
+    claims = templates.load(ROOT, tree=True)[name].paths
+    claimed = [text for path, text in sorted(made.items())
+               if any(fnmatch.fnmatch(PurePosixPath(path).relative_to("x/thing").as_posix(), glob) for glob in claims)]
+    return claimed[0] if claimed else next(text for path, text in sorted(made.items())
+                                           if len(made) == 1 or Path(path).name in ("go.mod", "__init__.py"))
 
 
 @pytest.mark.parametrize("name", EVERY)
@@ -979,11 +985,15 @@ def test_list_owned_names_each_glob_a_template_owns_with_its_template(capsys, tm
     """Requirement 1: the engine's one listing of the paths the templates own, SE's work issue body
     file's and its code templates' scripts and modules among them, and another folder's own."""
     assert templates.main(["list", "--owned", "--tree"]) == 0
-    assert capsys.readouterr().out == ("**/go.mod: go-module\n.se/components/*/__init__.py: python-component\n"
+    assert capsys.readouterr().out == ("**/go.mod: go-module\n.github/settings.toml: software\n"
+                                       ".se/components/*/__init__.py: python-component\n"
                                        ".se/handover.md: handover\n.se/issues/*.md: work-file\n"
                                        "go.mod: go-module\n"
                                        "scripts/*.py: python-module\nscripts/*.py: python-script\n"
-                                       "templates/enums/*/*.md: enum\ntemplates/enums/*/*.md: enum-entry\n")
+                                       "src/*/__main__.py: software-python-library\n"
+                                       "templates/enums/*/*.md: enum\ntemplates/enums/*/*.md: enum-entry\n"
+                                       "tests/test_template_shape.py: software-templates\n"
+                                       "version_test.go: software-go-library\n")
     write_template(tmp_path, "steps", MINIMAL.format(
         name="steps", extra='applies:\n  actions: ["file.write"]\n  paths: ["book/*/steps/*.md", "a/*.md"]\n'))
     assert templates.main(["list", "--owned", "--templates", str(tmp_path / "templates")]) == 0
