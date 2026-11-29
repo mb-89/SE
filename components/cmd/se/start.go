@@ -83,3 +83,30 @@ var startComponentsVerb = cli.Verb{
 		return 0
 	},
 }
+
+// startRefreshVerb is the refresh at the session's start, bootstrap.sh's first step: exit code 0
+// where SE moved, and the start runs again from the moved tree.
+var startRefreshVerb = cli.Verb{
+	Name:  "start-refresh",
+	Args:  "--se DIR [--root DIR]",
+	Hosts: true,
+	Doc:   "move an installed SE that is a git checkout to its latest release within its major; exit code 0 where it moved",
+	Flags: func(fs *flag.FlagSet) {
+		fs.String("se", "", "the installed SE's checkout")
+		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
+	},
+	Run: func(c *cli.Call) int {
+		if c.String("se") == "" {
+			fmt.Fprintln(c.Stderr, "se start-refresh: --se names SE's checkout")
+			return 2
+		}
+		line, moved := sestart.StartRefresh(context.Background(), c.String("se"), sestart.Project(c.String("root")), sestart.Program)
+		if line != "" {
+			fmt.Fprintln(c.Stdout, line)
+		}
+		if moved {
+			return 0
+		}
+		return 1
+	},
+}

@@ -237,13 +237,16 @@ def test_every_comment_syntax_wraps_the_generated_marker_s_words_and_reads_them_
 def test_the_started_and_claim_undone_comments_are_the_lines_start_and_unclaim_wrote_by_hand():
     import work_tickets
 
-    branch, started = "feature/x", "https://example.com/issues/7#issuecomment-1"
-    assert work_tickets.started_comment(branch) == "Started: worker session on branch `{branch}`\n".format(
-        branch=branch)
+    branch, started, commit = "feature/x", "https://example.com/issues/7#issuecomment-1", "0a1b2c3d"
+    assert work_tickets.started_comment(branch, commit) == (
+        "Started: worker session on branch `{branch}` at `{commit}`\n").format(branch=branch,
+                                                                              commit=commit)
+    assert work_tickets.live_claims([{"id": 1, "body": work_tickets.started_comment(branch, commit)}],
+                                    branch) == [work_tickets.ClaimComment("1", "", commit)]
     assert interfaces.write("claim-undone", {"started": started, "branch": branch}) + "\n" == (
         "Claim undone: {started} started no worker; `ready`, `claim` and `start` take its branch "
         "`{branch}` again.\n").format(started=started, branch=branch)
-    assert work_tickets.started_comment(branch).startswith(work_tickets.STARTED_PREFIX)
+    assert work_tickets.started_comment(branch, commit).startswith(work_tickets.STARTED_PREFIX)
     assert interfaces.write("claim-undone", {"started": started, "branch": branch}).startswith(
         work_tickets.UNCLAIMED_MARK)
 
