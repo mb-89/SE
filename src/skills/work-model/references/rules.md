@@ -786,7 +786,10 @@ branch, or at the pin the project sets.
 - **Without it:** sessions act on stale code and stale rules, and their results conflict.
 - **Prevents:** work done on a stale base; a check run by another se version than the project pins.
 - **Implementations:**
-  - se: `work_tickets.py sync` merges the newest integration branch before intake and every ticket;
+  - se: every session's start runs the update before its agent gets control, the checkout brought
+    to the newest integration branch and SE to its newest release (`se start-update`,
+    [docs/start.md](../../../../docs/start.md#start-and-refresh));
+    `work_tickets.py sync` merges the newest integration branch before intake and every ticket;
     the public check refuses an se off the project's pin
     ([Public safety](../../../../AGENTS.md#public-safety)).
 - **Related:** pub-007, wrk-001

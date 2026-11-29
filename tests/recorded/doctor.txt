@@ -11,4 +11,4 @@ SE doctor: 0 problems, 0 notes (read-only; nothing was changed)
   network  [seen] reached github.com
   copilot  [seen] under Copilot, [copilot] refuse_stop = false (built in): the Stop hook never refuses a stop; it says what is undelivered
   host     [seen] claude-code, a cloud session
-reused: se_start (plugin registry, cached release check, kern status, cloud marker), se_modules (binary pin)
+reused: the start's cached release check (se start-check), se_modules (binary pin)

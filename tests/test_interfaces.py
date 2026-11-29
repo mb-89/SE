@@ -181,6 +181,29 @@ def test_the_handover_is_the_local_file_its_template_claims_and_no_issue(catalog
         "open_issues", "branches", "decisions", "resume"}
 
 
+def test_the_close_on_a_local_device_writes_the_ignored_handover_file_and_files_nothing(
+        tmp_path, fake_git_door, fake_processes, capsys, monkeypatch):
+    """The catch-up's Close (src/skills/catch-up/SKILL.md) writes .se/handover.md with the fill it
+    names, from templates/handover.md: git ignores the file and nothing goes to GitHub; the next
+    start names it (components/start/status_test.go)."""
+    import git_door
+    project = tmp_path / "project"
+    project.mkdir()
+    assert git_door.run("init", "-q", "-b", "main", str(project)).returncode == 0
+    shutil.copyfile(ROOT / ".gitignore", project / ".gitignore")
+    monkeypatch.chdir(project)  # the main checkout, where the Close runs
+    fields = {"state": "All integrated, 25 Nov.", "open_issues": ["None"], "branches": ["None"],
+              "decisions": ["None"], "resume": "Catch up."}
+    code = templates.main(["fill", "handover", "--tree", "--path", ".se/handover.md", "--root", str(project),
+                           "--input", str(ROOT / "templates" / "handover.md"),
+                           "--fields-json", json.dumps(fields)])
+    assert code == 0, capsys.readouterr()
+    handover = project / ".se" / "handover.md"
+    assert "## How to resume\n\nCatch up.\n" in handover.read_text(encoding="utf-8")
+    assert git_door.run("check-ignore", "-q", ".se/handover.md", root=project).returncode == 0
+    assert [call.words for call in fake_processes.calls] == []  # no gh, no kern filing
+
+
 def test_a_message_selects_its_template_by_its_line(catalog):
     assert templates.select(catalog, "message.send", "field report in PR #7 for b").name == "delivery-notice"
     assert templates.select(catalog, "message.send", "escalated #7: Which?").name == "escalation"

@@ -33,10 +33,6 @@ FORCED_REMOVALS = {
         "the temporary worktree of `suite --compare`, made by SE under a temporary folder and "
         "removed in a `finally`"
     ),
-    ("scripts/se_start.py", "_trial"): (
-        "the start refresh's trial worktree, made by SE under a temporary folder and removed in "
-        "a `finally`"
-    ),
 }
 
 LINK_KINDS = [

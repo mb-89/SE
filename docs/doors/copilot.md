@@ -120,8 +120,8 @@ item links the file that assumes it.
 - **What reaches the session at start.** Of a `sessionStart` hook's answer only a top-level
   `additionalContext` is consumed, and output that does not parse as one JSON object counts as
   none. Source: https://docs.github.com/en/copilot/reference/hooks-configuration, read 2026-11-14.
-  `documented`. SE acts on it in [scripts/se_start.py](../../scripts/se_start.py), which answers
-  Copilot in that shape.
+  `documented`. SE acts on it in [components/start](../../components/start/report.go), whose
+  `start-status --hook --host copilot` answers Copilot in that shape.
 - **A stop blocks only by its answer.** A stop hook blocks with `decision` `"block"` and a
   non-empty `reason` on standard output, which forces another turn; after a run of consecutive
   blocks the CLI ends the turn anyway. Source:

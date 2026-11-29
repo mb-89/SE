@@ -12,11 +12,13 @@
 #            (binary_ready); a required one missing stops the start
 #   identity in --hook mode: the project's commit identity, set as setup.sh sets it
 #   hooks    in --hook mode: the project's core.hooksPath where it is unset, set as setup.sh sets it
-#   SE       in --hook mode: an installed SE that is a git checkout behind SE's latest release within
-#            its major is moved to it first by the se binary (`se start-refresh`, placed for it by
-#            binary_ready), and the start then runs again
-#            from the moved tree, so the core starts from its pins; a refresh that fails starts with
-#            the SE in place and says so in one line
+#   update   in --hook mode, before anything else of the session: the start's update, by the se binary
+#            (`se start-update`, placed for it by binary_ready): the project's checkout brought to the
+#            newest tip of its branch and the integration branch, SE moved to its newest release
+#            across a major too, and the project's pins and locks to the newest releases, as
+#            /se:update does; where SE moved, the start then runs again from the moved tree, so the
+#            core starts from its pins and the session reads the new agent file; an update that
+#            fails or stops starts with what is in place and says so in its lines
 #   kern     in --hook mode, for a project inside a git checkout: the application binary
 #            (se_modules.py app-binary) — kern's core plus the application's Go components where it
 #            has any (the `se` binary for SE), else the bare kern — fetched for this platform into ~/.se/bin/<name>-<version> in the background (or built
@@ -59,7 +61,7 @@ binary=false
 release_binary=false
 [ "${1:-}" = "--release-binary" ] && release_binary=true
 notes=()
-# The lines the start before a refresh said (se start-refresh), carried into this one.
+# The lines the start before SE's move said (se start-update), carried into this one.
 if [ -n "${SE_START_REFRESHED:-}" ]; then
   while IFS= read -r line; do [ -n "$line" ] && notes+=("$line"); done <<<"$SE_START_REFRESHED"
 fi
@@ -76,14 +78,27 @@ se_payload "$payload"
 payload="$se_payload_text"
 se_project "$payload"
 project="$se_project"
-# Once per session under Copilot, which runs every hook source it finds together (a project's and a
-# plugin's): a second start of the same session within a minute ends here, quietly. Claude Code
-# starts a session again after every compaction (the payload's source "compact"); that start is not
-# ended here, as the session keeps <se> and its greeting only from a start's context, but it skips
-# the steps that already ran (see compact below).
+# What kind of start this is: "compact" after a compaction (Claude Code's SessionStart source
+# "compact", or Copilot's PreCompact event), "clear" after a clear (the source "clear"), else
+# "start" (startup, resume, or none).
+start_kind=start
+if $hook; then
+  if [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"compact\" ]] ||
+    [[ $payload =~ \"hook_event_name\"[[:space:]]*:[[:space:]]*\"PreCompact\" ]]; then
+    start_kind=compact
+  elif [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"clear\" ]]; then
+    start_kind=clear
+  fi
+fi
+# Once per session and kind of start under Copilot, which runs every hook source it finds together
+# (a project's and a plugin's): a second start of the same session and kind within a minute ends
+# here, quietly; a clear or a compaction of that session is a start of its own. Claude Code starts
+# a session again after every clear and compaction; that start is not ended here, as the session
+# keeps <se> and its greeting only from a start's context, and it reloads SE (session_reload,
+# kern_reload), but a compaction skips the steps that already ran (see compact below).
 if $hook && [ "$se_payload_host" = copilot ] &&
   [[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"/\\]+)\" ]]; then
-  claim="$project/.se/.runtime/start-${BASH_REMATCH[1]}.claim"
+  claim="$project/.se/.runtime/start-${BASH_REMATCH[1]}-$start_kind.claim"
   mkdir -p "$project/.se/.runtime" 2>/dev/null
   if [ -e "$claim" ] && [ -n "$(find "$claim" -mmin -1 2>/dev/null)" ]; then
     exit 0
@@ -91,11 +106,11 @@ if $hook && [ "$se_payload_host" = copilot ] &&
   rm -f "$claim"
   (set -C && : >"$claim") 2>/dev/null || exit 0
 fi
-# A start after a compaction (Claude Code's payload source "compact") runs no release refresh, module
-# sync, commit identity or hooks again: they ran at the session's own start. Every other source
-# (startup, resume, clear, or none) runs every step.
+# A start after a compaction runs no update, module sync, commit identity or hooks again:
+# they ran at the session's own start. Every other kind (startup, resume, clear, or none) runs every
+# step.
 compact=false
-if $hook && [[ $payload =~ \"source\"[[:space:]]*:[[:space:]]*\"compact\" ]]; then compact=true; fi
+[ "$start_kind" = compact ] && compact=true
 uv_url="https://astral.sh/uv/install.sh"
 uv_ps_url="https://astral.sh/uv/install.ps1"
 python_version="3.11"
@@ -104,7 +119,28 @@ say() { notes+=("se bootstrap: $*"); }
 # The end: in --hook mode SE's greeting carrying the notes, where the se binary is in place to run
 # it (R4 of the start: the greeting appears even when a step failed); otherwise the notes as plain
 # lines.
+# The session's reload (docs/start.md "Clear and compact"): each hook start records the SE it ran on
+# for its session in ~/.se/.runtime/sessions/<session id>; where a later start of the same session
+# (a clear, a compaction, a resume) runs on another SE, its note asks the session to reread what it
+# loaded, as those files changed under it.
+session_reload() {
+  [[ $payload =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"/\\]+)\" ]] || return 0
+  local record="$HOME/.se/.runtime/sessions/${BASH_REMATCH[1]}" now="" before="" line
+  if [ -f "$se_root/.claude-plugin/plugin.json" ]; then
+    while IFS= read -r line; do
+      if [[ $line =~ \"version\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then now="${BASH_REMATCH[1]}"; break; fi
+    done <"$se_root/.claude-plugin/plugin.json"
+  fi
+  now="SE ${now:-of no version} at $se_root"
+  [ -f "$record" ] && IFS= read -r before <"$record"
+  if [ -n "$before" ] && [ "$before" != "$now" ]; then
+    notes+=("SE reloaded: this session ran $before and now runs $now; reread the agent file the hand-over names and every skill and guidance note loaded before this start, as their files changed")
+  fi
+  mkdir -p "${record%/*}" 2>/dev/null && printf '%s\n' "$now" >"$record" 2>/dev/null
+  return 0
+}
 finish() {
+  $hook && session_reload
   if $hook; then
     [ -n "${bin:-}" ] || { command -v uv >/dev/null 2>&1 && kern_locate; } || bin=""
   fi
@@ -278,6 +314,16 @@ kern_place() {
     notes+=("SE: placing kern for $se_root failed, so this start goes on without it: ${out##*$'\n'}")
   fi
 }
+# The core's reload: where the binary the last start named for this checkout (kern.path) is another
+# than this start's, as after an update moved its pin, that core is stopped, so the start runs the
+# new binary's core and no hook or MCP call is answered by the old one.
+kern_reload() { # <the binary the last start named>
+  [ -n "$1" ] && [ "${1%$'\r'}" != "$bin" ] && [ -x "${1%$'\r'}" ] || return 0
+  if "${1%$'\r'}" stop --root "$kern_root" >/dev/null 2>&1; then
+    notes+=("SE reloaded: the core of ${1##*/} stopped, and ${bin##*/} starts in its place")
+  fi
+  return 0
+}
 kern_step() {
   local start doing
   # kern is one of SE's required components (docs/boot.md "Required components"): it starts at every
@@ -293,12 +339,15 @@ kern_step() {
     return 0
   fi
   mkdir -p "$kern_root/.se/.runtime" 2>/dev/null
+  local before=""
+  [ -f "$kern_root/.se/.runtime/kern.path" ] && IFS= read -r before <"$kern_root/.se/.runtime/kern.path"
   # Where every later hook finds the binary (scripts/se_hook.sh), once it is in place; the
   # session's shells find it as `se` (kern_link).
   printf '%s\n' "$bin" >"$kern_root/.se/.runtime/kern.path"
   [ -n "${CLAUDE_ENV_FILE:-}" ] && printf 'export PATH="%s:$PATH"\n' "$HOME/.se/bin" >>"$CLAUDE_ENV_FILE"
   start="$kern_root/.se/.runtime/kern-session-start.json"
   printf '%s' "$payload" >"$start"
+  kern_reload "$before"
   if [ -x "$bin" ]; then
     kern_run "$bin" "$start" ||
       kern_args+=(--kern-failed "$name start: $(tail -n 1 "$kern_root/.se/.runtime/kern-start.err" 2>/dev/null)")
@@ -449,21 +498,23 @@ if ! uv python find ">=$python_version" >/dev/null 2>&1; then
     need "installing Python with uv failed (offline?). Run this again when online: uv python install $python_version"
 fi
 
-# SE itself (docs/start.md "Start and refresh"): where the installed SE moved to a newer release, the start
-# runs again from the moved tree, once, carrying what this one said. The se binary moves it
-# (`se start-refresh`, components/start), placed for it first (binary_ready). It fails open: a
-# refresh that cannot reach the remote or fails, or a binary not in place, says so in one line and
-# the start goes on with the SE in place.
+# The update at start (docs/start.md "Start and refresh"): every
+# session, whatever its agent, starts current, as the hook runs before the agent gets control and
+# needs no permission of the session's. The se binary runs it (`se start-update`, components/start),
+# placed for it first (binary_ready); where SE moved, the start runs again from the moved tree,
+# once, carrying what this one said. It fails open: an update that cannot reach a remote, stops at
+# the checkout or fails, or a binary not in place, says so in its lines and the start goes on with
+# what is in place.
 if $hook && ! $compact && [ -z "${SE_START_REFRESHED:-}" ]; then
   if binary_ready; then
-    if line="$("$bin" start-refresh --se "$se_root" --root "$project" 2>/dev/null)"; then
+    if said="$("$bin" start-update --se "$se_root" --root "$project" 2>/dev/null)"; then
       carried=""
       for note in ${notes[@]+"${notes[@]}"}; do carried+="$note"$'\n'; done
-      SE_START_REFRESHED="$carried$line" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
+      SE_START_REFRESHED="$carried$said" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
     fi
-    [ -n "$line" ] && notes+=("$line")
+    while IFS= read -r line; do [ -n "$line" ] && notes+=("$line"); done <<<"$said"
   else
-    notes+=("SE: no refresh at start: the se binary${bin:+ $bin} is not in place: $cause")
+    notes+=("SE: no update at start: the se binary${bin:+ $bin} is not in place: $cause")
   fi
 fi
 
