@@ -40,7 +40,13 @@ handover:
 housekeeping:
   - discover-cheap-load-late
   - guidance-comes-first
+integrator-prompt:
+  - discover-cheap-load-late
+  - guidance-comes-first
 landing:
+  - discover-cheap-load-late
+  - guidance-comes-first
+landing-report:
   - discover-cheap-load-late
   - guidance-comes-first
 limit-restart:
@@ -56,6 +62,9 @@ overhaul-judgment:
   - discover-cheap-load-late
   - guidance-comes-first
 overhaul-questions:
+  - discover-cheap-load-late
+  - guidance-comes-first
+planned-split:
   - discover-cheap-load-late
   - guidance-comes-first
 pugh:
@@ -79,10 +88,25 @@ raid-entry:
 raid-register:
   - discover-cheap-load-late
   - guidance-comes-first
+re-scope:
+  - discover-cheap-load-late
+  - guidance-comes-first
 release-trailer:
   - discover-cheap-load-late
   - guidance-comes-first
+reopen:
+  - discover-cheap-load-late
+  - guidance-comes-first
 requirement:
+  - discover-cheap-load-late
+  - guidance-comes-first
+research-done:
+  - discover-cheap-load-late
+  - guidance-comes-first
+research-report:
+  - discover-cheap-load-late
+  - guidance-comes-first
+researcher-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
 retro:
@@ -103,6 +127,9 @@ retro-judgment:
 retro-part:
   - discover-cheap-load-late
   - guidance-comes-first
+retro-prompt:
+  - discover-cheap-load-late
+  - guidance-comes-first
 review:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -110,6 +137,9 @@ review-declined:
   - discover-cheap-load-late
   - guidance-comes-first
 review-done:
+  - discover-cheap-load-late
+  - guidance-comes-first
+reviewer-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
 routed:
@@ -121,6 +151,12 @@ rules-page:
 run-closed:
   - discover-cheap-load-late
   - guidance-comes-first
+scope-change:
+  - discover-cheap-load-late
+  - guidance-comes-first
+scope-order:
+  - discover-cheap-load-late
+  - guidance-comes-first
 skills-page:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -128,6 +164,9 @@ standing-questions:
   - discover-cheap-load-late
   - guidance-comes-first
 started-comment:
+  - discover-cheap-load-late
+  - guidance-comes-first
+stop-report:
   - discover-cheap-load-late
   - guidance-comes-first
 sub-agents-page:
@@ -150,3 +189,6 @@ work-file:
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
+worker-prompt:
+  - discover-cheap-load-late
+  - guidance-comes-first
