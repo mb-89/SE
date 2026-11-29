@@ -30,10 +30,14 @@ func main() {
 	cli.Greeting = Greeting
 	cli.About = "se: SE's command line: the SE agent's start, and the core its hosts and hooks run"
 	cli.Add(agentVerb)
-	cli.Add(startRefreshVerb)
+	cli.Add(startUpdateVerb)
 	cli.Add(startHooksVerb)
 	cli.Add(startComponentsVerb)
 	cli.Add(startStatusVerb)
+	cli.Add(startCheckVerb)
+	cli.Add(refreshVerb)
+	cli.Add(bootVerb)
+	cli.Add(updateVerb)
 	cli.Add(stoppedHooksVerb)
 	cli.Add(mcpLaunchVerb)
 	cli.Add(template.Verb)

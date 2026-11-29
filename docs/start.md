@@ -3,33 +3,47 @@
 ## Start and refresh
 
 SE's first message is its start report ([docs/boot.md](boot.md#the-start-report)). The `se`
-binary's `start-status` writes it ([components/start](../components/start/status.go));
-[scripts/se_start.py](../scripts/se_start.py) implements the rest of this section:
+binary's `start-status` writes it, and its other verbs implement the rest of this section
+([components/start](../components/start/status.go)); `se` is the binary the start places in
+`~/.se/bin`, on the session's PATH:
 
 ```sh
 se start-status --se <se> [--greeting | --hook]
-uv run python <se>/scripts/se_start.py check
-uv run python <se>/scripts/se_start.py refresh
-uv run python <se>/scripts/se_start.py boot [--upgrade]
-uv run python <se>/scripts/se_start.py update
+se start-check --se <se>
+se refresh --se <se>
+se boot --se <se> [--upgrade]
+se update --se <se>
 ```
+
+Each also takes `--root <project>` (default: `$CLAUDE_PROJECT_DIR` or the nearest folder up with an
+`se.toml`), `--local <file>` and `--cache <file>`.
+
+Where the Go port lacks an implementation of its own, a verb asks SE's Python through the process
+door: the finder (`se_modules.py`), the work check (`work_tickets.py work-check`) and the upgrade
+guide (`upgrade_guide.py show --json`).
 
 - Where it runs: in Claude Code, the plugin's start hook (`bootstrap.sh --hook`) shows the greeting
   to the person and hands it to the session, together with SE's root (`SE root: <path>`), where the
   skills find SE's scripts; elsewhere SE's [instructions](../src/agents/se.md) run `start-status
   --greeting` first.
-- At the session's start, before the core starts, the hook moves an installed SE that is a git
-  checkout (the cloud's setup-script clone) to the latest release of its major, the `se` binary's
-  `se start-refresh` ([components/start](../components/start/refresh.go)): one read of the
-  remote's tags and, where it is behind, one fetch of that tag.
+- At the session's start, before anything else and before the agent gets control, the hook runs
+  [the update](boot.md#the-update) for every session, whatever its agent, with the `se` binary's
+  `se start-update` ([components/start](../components/start/startupdate.go)).
+  - It brings the project's checkout to the newest tip of its branch and of the integration
+    branch, SE to its newest release across a major too, and the project's pins and locks to the
+    newest releases.
+  - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
+    refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
   - The binary is put in place for it first, as for the components step below; where it cannot
-    be, the refresh fails open in one line.
-  - The move is `refresh`'s, trial start included; the start then runs again from the moved tree,
-    so the core starts from its pins, and the greeting names both versions.
-  - It fails open: a remote that cannot be read, or a move that fails, starts the session with the
-    SE it has, saying so in one line. A development checkout (local changes, a branch other than
-    `main`, or commits no remote branch or tag holds), the session's own working tree and a plugin
-    Claude Code installed are left to `refresh`.
+    be, the update fails open in one line.
+  - Its lines go to the session, each opening `Update at start:`; where it hands over sections of
+    the upgrade guide, its whole answer is in `<project>/.se/.runtime/start-update.md`, for the
+    session to follow and to commit what moved, as `/se:update` does.
+  - Where SE moved, the start then runs again from the moved tree, so the core starts from its
+    pins, the session reads the new agent file and the greeting names the new version.
+  - It fails open: a remote that cannot be read, a checkout it stops at (local changes, a
+    conflict) or a move that fails starts the session with what is in place, saying so. A
+    development checkout of SE stays, as the update leaves it.
   - Where the session's working tree is SE's own checkout, the core runs that checkout's release
     pins, not the installed SE's, so a session on `main` runs `main`'s.
 - Then, still before the core starts, the hook resolves the tree of the project's components with
@@ -57,11 +71,11 @@ uv run python <se>/scripts/se_start.py update
     ([docs/components.md "Runtimes"](components.md#runtimes)).
 - `start-status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
   (`--cache`, or `SE_START_CACHE`), so it answers within a second. A check older than an hour, or
-  none, starts `check`, still SE's Python, in the background; the next start shows its result.
-- `check` reads the version tags of SE's own remote and of every module's remote, once each and in
+  none, starts `start-check` in the background; the next start shows its result.
+- `start-check` reads the version tags of SE's own remote and of every module's remote, once each and in
   parallel. A failed read is named in the greeting with its remote, its cause and the command to see
   it; the greeting still appears.
-- What is due in the work: where gh reaches GitHub, signed in or over REST, `check` also counts
+- What is due in the work: where gh reaches GitHub, signed in or over REST, `start-check` also counts
   the [retro](fleet.md#retro-due) and, where it is on, the [overhaul](fleet.md#overhaul-due)
   countdown, runs the [fleet check](fleet.md#fleet-check), and caches them.
   - The greeting then names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
@@ -74,7 +88,7 @@ uv run python <se>/scripts/se_start.py update
     [se agent](../src/agents/se.md) runs the fleet check's plan at its first turn instead.
   - `refresh` reads no work: its checks keep the cached lines.
 - The project's components: where the project's `se.toml` sets `[project] components`, its
-  listing command ([Project settings](settings.md#project-settings)), `check` runs it in the checkout and
+  listing command ([Project settings](settings.md#project-settings)), `start-check` runs it in the checkout and
   caches its table; the greeting names, one line each, a component offered and not installed and
   an installed one with a newer release, with installed and newest version.
   - Each line names the command that takes it, the listing's `install <name>` or `update <name>`;
@@ -98,13 +112,15 @@ uv run python <se>/scripts/se_start.py update
   and never touched. A module pinned by commit is reported, and only the module command's
   [`update`](running.md#commands) moves it.
 - `refresh` takes no choices. It checks now, then moves each due item: it checks the new version
-  out into a temporary worktree first, checks that it starts (its `se.toml` names that version; for
-  SE, the se binary's `start-status` runs on it) and only then switches. A module's lock moves in
-  `se.lock`; commit it.
+  out into a temporary worktree first, checks that it starts (its `se.toml` names that version) and
+  only then switches. A module's lock moves in `se.lock`; commit it.
+  - For SE, the trial start is the new release's own entrance, `se_start.py --cache <file>
+    [--root <project>] status --offline`, which every released SE runs and which answers through
+    that release's own binary, never the running one; it must greet `SE <version> started`.
 - SE itself moves the way it was [installed](install.md#install):
   - a git checkout, including the cloud's setup-script clone, is fast-forwarded, or checked out
     where it is detached;
-  - an installed Claude Code plugin is updated with `claude plugin update`, then `start-status`
+  - an installed Claude Code plugin is updated with `claude plugin update`, then the trial start
     runs on the new install; where it does not start, Claude Code's record of the plugin is put back to the
     old install. Restart Claude Code to load the new one;
   - any other copy (a Copilot copy) is checked against the `repository` of its plugin manifest;
@@ -118,8 +134,8 @@ uv run python <se>/scripts/se_start.py update
   greeting's update check names the same cause.
   - Such a table is `[components]`, which replaced `[modules]` in se 8: an SE before 8 reads no
     component of it, and an SE 8 refuses a `[modules]` table, naming the rename.
-  - The remedy is a newer installed SE: `uv run python <se>/scripts/se_start.py refresh`, or a
-    new session, whose start moves it.
+  - The remedy is a newer installed SE: `se refresh --se <se>`, or a new session, whose start
+    moves it.
 
 ### Boot
 
@@ -190,6 +206,29 @@ no Go components. The plugin's hooks start the binary and post every session eve
 | `kern hook` alone, no core running; the core running | 6.0 to 6.6 ms; 7.0 to 7.8 ms |
 | for comparison, a Python start that does nothing: `python3 -c pass`; `uv run --no-project python -c pass` | 13 to 19 ms; 39 to 72 ms |
 
+### Clear and compact
+
+A clear or a compaction reloads SE's mechanical parts and guidance, so the session runs the SE
+installed now, as after an update ([The update](boot.md#the-update)); the greeting then comes again.
+
+- **Hooked on both hosts**: Claude Code fires `SessionStart` with the source `clear` or `compact`;
+  Copilot names no such source, so its hooks also register `PreCompact`, which runs the same start
+  as a compaction's (`scripts/se_plugin.py` `COPILOT_HOOKS`). Copilot's once-per-session claim is
+  per kind of start, so a clear or a compaction is not taken for the session's own start again.
+- **A compaction** skips the steps that already ran: the refresh, the components, the commit
+  identity, the hooks and the file gate. A clear runs every step, as a new start.
+- **The binary**: where the binary the last start named for the checkout (`kern.path`) is another
+  than this start's, as after an update moved its pin, its core is stopped and the new binary's
+  core starts, so no hook or MCP call reaches the old one; one line says so.
+  - The MCP door is the host's process: its calls reach the restarted core, and its tool list is
+    its own binary's until the host starts it again.
+- **The guidance**: each start records the SE it ran on for its session in
+  `~/.se/.runtime/sessions/<session id>`. Where a later start of that session runs on another SE,
+  a line asks the session to reread its agent file and every skill and guidance note it loaded.
+- **The greeting** is written again from the SE on disk, its versions the new ones. An installed
+  Claude Code plugin is the exception: its hooks run from the folder Claude Code loaded, so it
+  needs a restart of Claude Code, which the greeting's stale-plugin line names.
+
 ### Commands as components
 
 SE's script commands attach to kern as Python components ([docs/go-core.md
@@ -218,7 +257,7 @@ SE's script commands attach to kern as Python components ([docs/go-core.md
   them and says so in one line (`se: component <name> reloaded SE's code before answering: ...`).
   - Where it cannot reload, because another of its calls still runs on the old code or its run
     loop, `se_components.py`, changed, it refuses, and the command runs directly, saying so.
-  - `se_start.py update` restarts the core once it moves SE ([The update](boot.md#the-update)).
+  - `se update` restarts the core once it moves SE ([The update](boot.md#the-update)).
 - **Discovered:** `se_components.py commands [--json]` lists every command the checkout's
   components declare, with its usage, summary and class, from the declarations alone. It holds
   the discovery budget, the guidance note

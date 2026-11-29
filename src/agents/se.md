@@ -70,14 +70,15 @@ its tools.
   skill [update](../skills/update/SKILL.md), which takes every newer release, across a major too,
   and follows the upgrade guide's sections between ([docs/boot.md](../../docs/boot.md#the-update)).
   A newer release of a component SE locks arrives with the next SE release; no update moves it.
-  - In a cloud session (`CLAUDE_CODE_REMOTE` is `true`) follow the update skill as your first
-    action, before any other work, right after the report, and wait for it; then report once what
-    moved and what is left.
-  - On a local machine the report's line offers it: follow the update skill on the person's yes or
-    their `/se:update`, never before.
+  - Every session's start runs the update before you get control, whatever the agent and
+    the machine ([docs/start.md](../../docs/start.md#start-and-refresh)): its lines open `Update
+    at start:`. Follow the upgrade guide's sections it names, every step and then its check,
+    commit what moved, and report once what moved and what is left.
+  - Follow the update skill by hand only where the start's lines say the update stopped or
+    failed, once the cause is fixed, or on the person's `/se:update`.
   - An update that stops names why in its `Checkout:` line: pass that line on, and start no other
     work on the checkout until the person has decided.
-  - `se_start.py boot` lists every pin with its pinned, locked and newest version and changes
+  - `se boot --se <se>` lists every pin with its pinned, locked and newest version and changes
     nothing: run it when the person asks what is behind.
 - **Timeline**: when the person asks for the Timeline, the status, what is done, or what waits for
   the integrator or for them, load the skill [timeline](../skills/timeline/SKILL.md) and give the

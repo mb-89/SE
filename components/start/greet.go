@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,22 @@ func wallNow() float64 { return float64(time.Now().UnixNano()) / 1e9 }
 // uv's deprecated UV_NATIVE_TLS as UV_SYSTEM_CERTS, as the documentation build runs obs, and
 // nothing on its standard input.
 func Loader(ctx context.Context, dir string, argv []string) (string, string, int, error) {
+	return loader(ctx, dir, argv, nil)
+}
+
+// LoaderFed is Loader with the file at stdin on the program's standard input.
+func LoaderFed(ctx context.Context, dir string, argv []string, stdin string) (string, string, int, error) {
+	f, err := os.Open(stdin)
+	if err != nil {
+		return "", "", -1, err
+	}
+	defer f.Close()
+	return loader(ctx, dir, argv, f)
+}
+
+func loader(ctx context.Context, dir string, argv []string, stdin io.Reader) (string, string, int, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Stdin = stdin
 	cmd.Dir = dir
 	var env []string
 	native, certs := "", false
