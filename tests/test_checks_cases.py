@@ -33,3 +33,23 @@ def test_the_parser_reads_paths_from_stdin_and_names_each_file_it_cannot_parse(t
     assert ["name", 2, "os.environ", ""] in files["a.py"]["features"]
     assert files["b.py"]["error"].startswith("SyntaxError")
     assert files["missing.py"]["error"].startswith("FileNotFoundError")
+
+
+# The deprecated forwards of SE 24 (docs/upgrading.md "SE 24"): each runs its Go verb, keeping no
+# check of its own; the stubs of the reports that left the tree name where they went.
+
+def test_the_deprecated_forwards_run_the_go_verbs(fake_processes, tmp_path, capsys):
+    import cold_run
+    import door_report
+    import fake_processes as fake_programs
+    import hygiene
+    import session_cost
+    fake_processes.on(fake_programs.is_se_verb("hygiene"), lambda invocation: fake_programs.Answer(0, "hygiene: passed\n"))
+    fake_processes.on(fake_programs.is_se_verb("doors"), lambda invocation: fake_programs.Answer(1, "doors: refused\n"))
+    assert hygiene.main(["--repo", str(tmp_path)]) == 0
+    assert door_report.main(["--root", str(tmp_path), "--list"]) == 1
+    asked = [call.words[1:] for call in fake_processes.calls if fake_programs.is_se(call)]
+    assert asked == [["hygiene", "--repo", str(tmp_path.resolve())], ["doors", "--root", str(tmp_path.resolve()), "--list"]]
+    assert capsys.readouterr().out == "hygiene: passed\ndoors: refused\n"
+    assert session_cost.main(["--json"]) == 2 and cold_run.main(["report"]) == 2
+    assert "left SE's tree" in capsys.readouterr().err

@@ -57,6 +57,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
+| `scripts/cold_run.py` | nothing | a deprecated stub naming where the reader went | ad hoc: left the tree; the stub goes with the next major |
 | `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
 | `scripts/component_versions.py` | git, each component's version | the versions assigned at the landing | Go `integration`: component versions |
@@ -69,6 +70,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/deck_look.js` | a built page in Chromium | what it measured | data: the browser half of `deck_look.py` |
 | `scripts/deck_look.py` | a built page, Playwright as a process | its findings at each width and theme | Python `render`: it judges a page |
 | `scripts/dispatch.py` | GitHub's issues and the scheduled tasks | the fired integrator task | Go `delegation`: the dispatcher |
+| `scripts/door_report.py` | the se binary | the deprecated forward to `se doors` | Go `checks`: ported (`components/checks/doors.go`); the forward goes with the next major |
 | `scripts/doors/` | | | data: the doors' declarations, which `se doors` reads (components/checks) |
 | `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
 | `scripts/feedback.py` | the commands' time budgets | progress words | Go `delivery`: the feedback budgets, beside the commands they time |
@@ -83,6 +85,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/host_validate.py` | the hosts' validators as processes | a report | Python `components`: the hosts' validators the suite beside (`tests/beside_host_validators.py`) runs |
 | `scripts/hosts.py` | the environment, a hook payload | the host and the project | Go `start`: the host table, which `hosts.sh` keeps for the shell |
 | `scripts/hosts.sh` | the environment, a hook payload | the host and the project | launcher: the host table the hooks source |
+| `scripts/hygiene.py` | the se binary | the deprecated forward to `se hygiene` | Go `checks`: ported (`components/checks`); the forward goes with the next major |
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
@@ -130,6 +133,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |
 | `scripts/se_workflows.py` | git, the project's workflows | their generated local copies | Go `start`: the workflows |
+| `scripts/session_cost.py` | nothing | a deprecated stub naming where the report went | ad hoc: left the tree; the stub goes with the next major |
 | `scripts/setup.ps1` | git | the hooks, the identity, the local list | launcher: a clone's setup on Windows |
 | `scripts/setup.sh` | git | the hooks, the identity, the local list | launcher: a clone's setup |
 | `scripts/shell_door.py` | | the shell's answers | door: the shell's |

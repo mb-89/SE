@@ -59,4 +59,7 @@ original = ["scripts/se_start.py:status", "scripts/se_start.py:check", "scripts/
 original = ["scripts/templates.py", "scripts/se_templates.py"]
 
 [ports.checks]
-original = ["scripts/hygiene.py", "scripts/door_report.py"]
+# scripts/hygiene.py and scripts/door_report.py stand for SE 24 as deprecated forwards to its verbs
+# (docs/upgrading.md "SE 24"); the originals are their implementation, each named so none comes back.
+original = ["scripts/hygiene.py:checks", "scripts/hygiene.py:HygieneError", "scripts/door_report.py:scan",
+            "scripts/door_report.py:Declaration"]

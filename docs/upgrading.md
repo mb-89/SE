@@ -662,20 +662,21 @@ On main, released as 17.0.0 at the next release.
 
 ### The hygiene and the door check are the `se` binary's verbs
 
-- **Change:** `scripts/hygiene.py` and `scripts/door_report.py` are gone (components/checks).
+- **Change:** `scripts/hygiene.py` and `scripts/door_report.py` are the se binary's verbs (components/checks);
+  each script stands for this release as a deprecated forward to its verb and goes in the next major.
   - The hygiene is `se hygiene --repo <project> --se <se>`, the door check
     `se doors --root <project> --se <se>`, with the same checks, findings and exit codes.
   - A command line that names no binary runs them as
     `uv run python <se>/scripts/go_door.py hygiene --repo <project>`.
   - The ad hoc reports `scripts/cold_run.py` and `scripts/session_cost.py`, which nothing
-    called, left the tree.
+    called, left the tree; each stands for this release as a deprecated stub.
 - **Steps:** wherever the project's files name `hygiene.py` or `door_report.py` (its `se.toml`,
   scripts, docs, CI), run the verb in its place.
   - `uv run python <se>/scripts/hygiene.py [--repo <r>]` becomes `se hygiene --repo <r> --se <se>`.
   - `uv run python <se>/scripts/door_report.py [--root <r>] [--list]` becomes
     `se doors --root <r> [--list] --se <se>`.
   - An se binary older than SE 24's has neither: update it first (a new session's start places it).
-- **Check:** `git grep -nE "hygiene\.py|door_report\.py"` prints nothing, and
+- **Check:** `git grep -nE "hygiene\.py|door_report\.py"` prints no call of them, and
   `se hygiene --repo . --se <se>; echo $?` prints `0` last.
 
 ### Every start runs the update

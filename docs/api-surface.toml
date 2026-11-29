@@ -40,6 +40,9 @@
     "allow",
     "rules",
 ]
+"cold_run.py" = [
+    "report (deprecated)",
+]
 "commit_checks.py" = [
     "--repo",
 ]
@@ -77,6 +80,11 @@
     "--shots",
     "look",
 ]
+"door_report.py" = [
+    "--doors (deprecated)",
+    "--list (deprecated)",
+    "--root (deprecated)",
+]
 "enums.py" = [
     "--root",
     "check",
@@ -103,6 +111,9 @@
     "--root",
     "--skips-pass",
     "--timeout",
+]
+"hygiene.py" = [
+    "--repo (deprecated)",
 ]
 "input_log.py" = [
     "--adapter",
@@ -349,6 +360,10 @@
     "--source (deprecated)",
     "check (deprecated)",
     "write",
+]
+"session_cost.py" = [
+    "--json (deprecated)",
+    "--prices (deprecated)",
 ]
 "template_import.py" = [
     "--templates",
