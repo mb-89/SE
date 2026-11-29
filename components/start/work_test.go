@@ -311,3 +311,37 @@ func TestTheVerbRefusesWithoutSEsRoot(t *testing.T) {
 		t.Fatal(lines)
 	}
 }
+
+func TestTheLeftoversFromASeededCacheAreOneLineByKindWithTheCommandThatListsThem(t *testing.T) {
+	f := setup(t)
+	f.seedWork(map[string]any{"leftovers": map[string]any{"found": []any{
+		map[string]any{"kind": "unmerged branch", "name": "feat/y"},
+		map[string]any{"kind": "integrated worktree", "name": "/w/a"},
+		map[string]any{"kind": "unmerged branch", "name": "feat/z"}}}})
+	want := "Leftovers: 2 unmerged branches (feat/y, feat/z); 1 integrated worktree (/w/a); see each with its last " +
+		"commit and age, and the one ref-maintenance run that deletes the branches: uv run python " +
+		filepath.ToSlash(f.se) + "/scripts/work_tickets.py leftovers --worktree " + filepath.ToSlash(f.project)
+	equal(t, filtered(f.said(), "Leftovers"), []string{want})
+	f.seedWork(map[string]any{"leftovers": map[string]any{"error": "gh api failed: HTTP 502"}})
+	if got := filtered(f.said(), "Leftovers"); len(got) != 1 || !strings.HasPrefix(got[0], "Leftovers not read: gh api failed: HTTP 502; ") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestTheLeftoverKindsAreWorkTicketsOwn(t *testing.T) {
+	text, err := os.ReadFile(filepath.Join("..", "..", "scripts", "work_tickets.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := string(text)
+	block = block[strings.Index(block, "LEFTOVER_KINDS = {"):]
+	block = block[:strings.Index(block, "}")]
+	found := map[string]string{}
+	for _, pair := range strings.Split(block[strings.Index(block, "{")+1:], ",") {
+		k, v, ok := strings.Cut(pair, ":")
+		if ok {
+			found[strings.Trim(strings.TrimSpace(k), `"`)] = strings.Trim(strings.TrimSpace(v), `"`)
+		}
+	}
+	equal(t, found, start.LeftoverKinds)
+}

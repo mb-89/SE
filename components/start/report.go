@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 
@@ -423,7 +424,58 @@ func workLines(r Report, se string) []string {
 		out = append(out, "Fleet: "+plural(json.Number(fmt.Sprint(len(findings))), "finding")+" ("+strings.Join(parts, "; ")+")"+live+
 			"; see each with its remedy: uv run python "+s+"/scripts/work_tickets.py fleet-check"+where)
 	}
+	leftovers, _ := work["leftovers"].(map[string]any)
+	found, _ := leftovers["found"].([]any)
+	if e, has := leftovers["error"]; has {
+		out = append(out, "Leftovers not read: "+pyStr(e)+"; "+checkRemedy(se))
+	} else if summary := leftoverSummary(found); summary != "" {
+		where := ""
+		if r.Root != "" {
+			where = " --worktree " + filepath.ToSlash(r.Root)
+		}
+		out = append(out, "Leftovers: "+summary+"; see each with its last commit and age, and the one "+
+			"ref-maintenance run that deletes the branches: uv run python "+s+"/scripts/work_tickets.py leftovers"+where)
+	}
 	return out
+}
+
+// LeftoverKinds is each kind of leftover the work check names, singular to plural, as
+// scripts/work_tickets.py `LEFTOVER_KINDS` owns them (TestTheLeftoverKindsAreWorkTicketsOwn holds
+// the two equal).
+var LeftoverKinds = map[string]string{
+	"unmerged branch":                 "unmerged branches",
+	"branch of a closed pull request": "branches of closed pull requests",
+	"merged branch":                   "merged branches",
+	"session branch":                  "session branches",
+	"integrated worktree":             "integrated worktrees",
+	"finished session":                "finished sessions",
+}
+
+// leftoverSummary is the leftovers in one line, by kind in the order first found, as
+// work_tickets.py `leftover_summary` writes it; a kind it does not know is left out.
+func leftoverSummary(found []any) string {
+	var kinds []string
+	names := map[string][]string{}
+	for _, f := range found {
+		item, _ := f.(map[string]any)
+		kind := pyStr(item["kind"])
+		if _, known := LeftoverKinds[kind]; !known {
+			continue
+		}
+		if _, seen := names[kind]; !seen {
+			kinds = append(kinds, kind)
+		}
+		names[kind] = append(names[kind], pyStr(item["name"]))
+	}
+	var parts []string
+	for _, kind := range kinds {
+		word := kind
+		if len(names[kind]) != 1 {
+			word = LeftoverKinds[kind]
+		}
+		parts = append(parts, strconv.Itoa(len(names[kind]))+" "+word+" ("+strings.Join(names[kind], ", ")+")")
+	}
+	return strings.Join(parts, "; ")
 }
 
 func upgradeSections(inUse, newest int) string {

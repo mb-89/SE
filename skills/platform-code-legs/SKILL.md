@@ -11,7 +11,9 @@ files, and the start and hook scripts `kern-platforms` runs.
 
 - Push the branch and open its work pull request first (`deliver`, or without gh its steps), but
   do not notify the integrator yet.
-- Wait until that pull request's own `kern-platforms` legs are green. Fix a red leg on the branch
+- Wait until that pull request's own `kern-platforms` legs are green: `work_tickets.py checks
+  <pull request> --name kern-platforms`, run in the background, prints a line per poll and ends
+  with each leg's verdict and job link. Fix a red leg on the branch
   and push again, so a landing never debugs it.
 - Link each green leg's job page in the evidence table. Then check and deliver again, and notify.
 - The check and `deliver` warn, without refusing, where such a branch's report links no green job

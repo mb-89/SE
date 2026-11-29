@@ -33,7 +33,8 @@ as a plan for the session's GitHub tools and takes their answers from `--answers
 prints its comment and close as a plan, as the work model's "Without gh" says for `integrate`.
 
 `overhaul.py facts [--json] [--repo PATH]` lists what an overhaul's pruning judgment starts from:
-the functions and classes in `scripts/` that nothing but tests reaches, duplicate and
+the functions and classes in `scripts/` that nothing but tests reaches (one a later undecorated
+definition of its name replaces among them), duplicate and
 near-duplicate blocks, the lines of code and of tests per script, the longest functions, files and
 parameter lists, the files untouched longest, each script command that no authored text names,
 what is slow: each recorded run over a time budget (the metrics lines, docs/running.md
@@ -60,7 +61,6 @@ from __future__ import annotations
 import argparse
 import ast
 import bisect
-import importlib
 import io
 import json
 import keyword
@@ -92,6 +92,17 @@ SHINGLE = 8
 NEAR_ALIKE = 75
 COMMON = 8
 TOP = 10
+# The folder of SE's templates, read for the definitions they name.
+TEMPLATES = "templates/"
+# A definition a template names for a script beside it to resolve, `<script>:<name>`
+# (templates.py `resolve`, such as `when: retro:is_object`).
+SCRIPT_REFERENCE = re.compile(r"\b([a-z_][a-z0-9_]*):([A-Za-z_][A-Za-z0-9_]*)\b")
+# An import statement, and the entry every script ends with (templates/python-script.md), which a
+# duplicate block leaves out (`copied`).
+IMPORT = re.compile(r"(?:import|from)\s+[\w.]+")
+ENTRY = frozenset({'if __name__ == "__main__":', "raise SystemExit(se_script.run(main))"})
+# The prefix of the hooks pytest's plugin manager calls by name on a plugin it is handed.
+HOOK_PREFIX = "pytest_"
 
 # The authored text where se.toml names none: every tracked Markdown file.
 DEFAULT_AUTHORED = ["**/*.md"]
@@ -109,6 +120,15 @@ DISTINCT = "distinct"
 # The two classes of the rule, each with its built-in level; `[overhaul]` in se.toml sets them.
 LEVELS = ("error", "warn")
 REPEAT_LEVELS = {"repeated_tests": "error", "subset_tests": "warn"}
+# The classes `check` holds the code to (a block written twice, a definition nothing reaches, not
+# even a test), each with its built-in level and its remedy; `[overhaul]` in se.toml sets the levels.
+CHECK_LEVELS = {"duplicate_blocks": "error", "dead_code": "error"}
+CHECK_REMEDIES = {
+    "duplicate_blocks": f"make one helper each place calls (des-005): no block of {WINDOW} lines or more "
+                        "is written twice in scripts/, imports and the script entry aside",
+    "dead_code": "delete each: nothing reaches it, not even a test (des-015)",
+}
+
 NOT_MEASURED = f"not measured: run `overhaul.py coverage`, which keeps its run in {COVERAGE_DIR.as_posix()}"
 
 
@@ -128,6 +148,8 @@ class Checkout:
     file_seconds: dict[str, float] = field(default_factory=dict)
     # The coverage measurement where one is kept (`measurement`), and the rule's levels.
     coverage: Measurement | None = None
+    # SE's templates by path, whose `<script>:<name>` a script beside templates.py resolves.
+    templates: dict[str, str] = field(default_factory=dict)
     levels: dict[str, str] = field(default_factory=lambda: dict(REPEAT_LEVELS))
     # The files over hygiene.py's LONG_LINES by path, with their text and se.toml's reasons; each
     # script's commands by component (components/*/component.toml); the doors with their reaches
@@ -156,6 +178,8 @@ class Measurement:
 class Facts:
     unreached: list[dict] = field(default_factory=list)
     duplicates: list[dict] = field(default_factory=list)
+    # Each group of places the duplicate blocks join, one helper to make (`helpers`).
+    helpers: list[list[str]] = field(default_factory=list)
     near: list[dict] = field(default_factory=list)
     sizes: list[dict] = field(default_factory=list)
     long_functions: list[dict] = field(default_factory=list)
@@ -179,10 +203,7 @@ class Facts:
 
 
 def git(root: Path, *arguments: str) -> str:
-    result = git_door.run(*arguments, root=root)
-    if result.returncode != 0:
-        raise ValueError(f"git {' '.join(arguments)} failed in {root}: {result.stderr.strip()}")
-    return result.stdout
+    return git_door.output(*arguments, root=root, error=ValueError, binary=False)
 
 
 def glob_pattern(pattern: str) -> re.Pattern[str]:
@@ -213,8 +234,18 @@ def last_changes(root: Path) -> dict[str, int]:
     return changed
 
 
-def read(root: Path) -> Checkout:
-    tracked = [path for path in git(root, "ls-files", "-z").split("\0") if path]
+def tracked_files(root: Path) -> list[str]:
+    """The checkout's tracked files; a copy of a tree without git (a commit check's copy of the
+    index, commit_checks.py) holds only those, so there they are every file under `root`."""
+    if (root / ".git").exists():
+        return [path for path in git(root, "ls-files", "-z").split("\0") if path]
+    return sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
+
+
+def read(root: Path, history: bool = True) -> Checkout:
+    """The checkout as facts reads it; without `history`, as `check` does, no git history, no
+    coverage measurement, no levels of the coverage rule, and no long files, components or doors."""
+    tracked = tracked_files(root)
     patterns = [glob_pattern(pattern) for pattern in authored_patterns(root)]
 
     def text(path: str) -> str:
@@ -223,8 +254,8 @@ def read(root: Path) -> Checkout:
     present = [path for path in tracked if (root / path).is_file()]
     hygiene = sibling("hygiene")
     try:
-        long = hygiene.long_files(root)
-        reasons = hygiene.long_reasons(root)
+        long = hygiene.long_files(root) if history else {}
+        reasons = hygiene.long_reasons(root) if history else {}
     except hygiene.HygieneError as error:
         raise ValueError(str(error)) from error
     seconds = json.loads(text(FILE_SECONDS)) if FILE_SECONDS in present else {}
@@ -236,16 +267,17 @@ def read(root: Path) -> Checkout:
         authored={path: text(path) for path in present
                   if any(pattern.match(path) for pattern in patterns)},
         tracked=present,
-        changed=last_changes(root),
-        overruns=recorded_overruns(),
+        changed=last_changes(root) if history else {},
+        overruns=recorded_overruns() if history else [],
         file_seconds={path: float(value) for path, value in seconds.items()
                       if isinstance(value, (int, float)) and not isinstance(value, bool)},
-        coverage=measurement(root / COVERAGE_DIR),
-        levels=repeat_levels(root),
+        coverage=measurement(root / COVERAGE_DIR) if history else None,
+        levels=repeat_levels(root) if history else dict(REPEAT_LEVELS),
+        templates={path: text(path) for path in present if path.startswith(TEMPLATES)},
         long={path: text(path) for path in long},
         reasons=reasons,
-        components=scrutiny.components_of(root),
-        doors=scrutiny.door_rows(root),
+        components=scrutiny.components_of(root) if history else {},
+        doors=scrutiny.door_rows(root) if history else [],
     )
 
 
@@ -283,6 +315,7 @@ class Definition:
     node: ast.AST
     refs: set[str]
     external_base: bool = False
+    shadowed: bool = False  # a later undecorated definition of its name in its scope replaces it
 
 
 def names_in(*nodes: ast.AST) -> set[str]:
@@ -297,9 +330,10 @@ def names_in(*nodes: ast.AST) -> set[str]:
 
 
 def registers(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
-    """Whether a decorator registers the definition by name, `@command("sync", ...)`: the
-    registry, not a caller, reaches it."""
-    return any(isinstance(decorator, ast.Call) and decorator.args
+    """Whether a registry, not a caller, reaches the definition by name: a decorator that registers
+    it, `@command("sync", ...)`, or pytest's plugin manager, which calls every `pytest_<hook>`
+    function or method of a plugin it is handed (HOOK_PREFIX)."""
+    return node.name.startswith(HOOK_PREFIX) or any(isinstance(decorator, ast.Call) and decorator.args
                and isinstance(decorator.args[0], ast.Constant) and isinstance(decorator.args[0].value, str)
                for decorator in node.decorator_list)
 
@@ -325,12 +359,27 @@ def definitions(path: str, tree: ast.Module) -> tuple[list[Definition], set[str]
                 if isinstance(child, functions):
                     found.append(Definition(path, child.name, "method", statement.name, child,
                                             names_in(child)))
+                    if registers(child):
+                        roots.add(child.name)
         else:
             roots |= names_in(statement)
             continue
         if registers(statement):
             roots.add(statement.name)
+    shadow(found)
     return found, roots
+
+
+def shadow(found: list[Definition]) -> None:
+    """Mark each definition a later undecorated one of the same name and scope replaces at import:
+    nothing can reach it, whoever calls the name. A decorated one (`@x.setter`, `@overload`) keeps
+    the earlier one alive, so it shadows nothing."""
+    latest: dict[tuple[str, str], Definition] = {}
+    for definition in found:
+        key = (definition.owner, definition.name)
+        if key in latest and not definition.node.decorator_list:
+            latest[key].shadowed = True
+        latest[key] = definition
 
 
 def identifiers(text: str) -> set[str]:
@@ -366,10 +415,11 @@ def reached_from(every: list[Definition], roots: set[str]) -> set[int]:
     return reached
 
 
-def unreached(scripts: dict[str, ast.Module], tests: dict[str, str], authored: dict[str, str]
-              ) -> list[dict]:
-    """The definitions in scripts that no import-time code, command, reached definition or authored
-    code span (`name`, a documented interface) refers to by name: what nothing but tests reaches,
+def unreached(scripts: dict[str, ast.Module], tests: dict[str, str], authored: dict[str, str],
+              templates: dict[str, str] | None = None) -> list[dict]:
+    """The definitions in scripts that no import-time code, command, registry (`registers`),
+    reached definition, authored code span (`name`, a documented interface) or template's
+    `<script>:<name>` (SCRIPT_REFERENCE) refers to by name: what nothing but tests reaches,
     each marked with whether the tests reach it. Names are matched across scripts, so a name
     another script uses reaches every definition of it; the list errs towards missing dead code,
     never towards naming live code."""
@@ -381,12 +431,15 @@ def unreached(scripts: dict[str, ast.Module], tests: dict[str, str], authored: d
         roots |= module_roots
     for text in authored.values():
         roots |= set(re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)(?:\(\))?`", text))
+    stems = {Path(path).stem for path in scripts}
+    for text in (templates or {}).values():
+        roots |= {name for stem, name in SCRIPT_REFERENCE.findall(text) if stem in stems}
     reached = reached_from(every, roots)
     tested = reached_from(every, roots | set().union(*map(identifiers, tests.values())))
     return [{"at": f"{definition.path}:{definition.node.lineno}",
              "what": f"{definition.kind} {definition.owner + '.' if definition.owner else ''}{definition.name}",
-             "tests": id(definition) in tested}
-            for definition in every if id(definition) not in reached]
+             "tests": id(definition) in tested and not definition.shadowed}
+            for definition in every if id(definition) not in reached or definition.shadowed]
 
 
 def meaningful(line: str) -> str:
@@ -394,11 +447,19 @@ def meaningful(line: str) -> str:
     return "" if not stripped or stripped.startswith("#") else stripped
 
 
+def copied(line: str) -> str:
+    """The line as a copy is compared: `meaningful`, with an import and the python-script
+    template's entry (ENTRY) left out, as no helper could share what every script must write."""
+    text = meaningful(line)
+    return "" if IMPORT.match(text) or text in ENTRY else text
+
+
 def duplicate_blocks(scripts: dict[str, str]) -> list[dict]:
-    """Runs of WINDOW or more lines written alike in two places, blank and comment lines aside."""
+    """Runs of WINDOW or more lines written alike in two places, blank, comment and import lines
+    aside (`copied`)."""
     lines: dict[str, list[tuple[int, str]]] = {
         path: [(number, text) for number, raw in enumerate(source.splitlines(), 1)
-               if (text := meaningful(raw))]
+               if (text := copied(raw))]
         for path, source in scripts.items()}
     windows: dict[tuple[str, ...], list[tuple[str, int]]] = defaultdict(list)
     for path, kept in lines.items():
@@ -426,6 +487,36 @@ def duplicate_blocks(scripts: dict[str, str]) -> list[dict]:
 
         found.append({"lines": length, "a": span(path_a, start_a), "b": span(path_b, start_b)})
     return sorted(found, key=lambda block: (-block["lines"], block["a"]))
+
+
+def helpers(blocks: list[dict]) -> list[list[str]]:
+    """The helpers the duplicate blocks ask for: each group of places that blocks join, a place
+    joining every block whose span overlaps it in the same file, the most places first."""
+    spans = sorted({span for block in blocks for span in (block["a"], block["b"])})
+    parent = {span: span for span in spans}
+
+    def root(span: str) -> str:
+        while parent[span] != span:
+            parent[span] = parent[parent[span]]
+            span = parent[span]
+        return span
+
+    def lines(span: str) -> tuple[str, int, int]:
+        path, _, numbers = span.rpartition(":")
+        first, _, last = numbers.partition("-")
+        return path, int(first), int(last)
+
+    for block in blocks:
+        parent[root(block["a"])] = root(block["b"])
+    for index, one in enumerate(spans):
+        for other in spans[index + 1:]:
+            (path, start, end), (other_path, other_start, other_end) = lines(one), lines(other)
+            if path == other_path and start <= other_end and other_start <= end:
+                parent[root(one)] = root(other)
+    groups: dict[str, list[str]] = defaultdict(list)
+    for span in spans:
+        groups[root(span)].append(span)
+    return sorted(groups.values(), key=lambda group: (-len(group), group))
 
 
 def functions(path: str, tree: ast.Module):
@@ -679,11 +770,18 @@ def measurement(folder: Path) -> Measurement | None:
                        coverage_files(folder / COVERAGE_DATA))
 
 
-def repeat_levels(root: Path) -> dict[str, str]:
-    """The rule's level per class, `[overhaul]` of se.toml over REPEAT_LEVELS, each checked."""
-    given = sibling("work_tickets").se_table(root, "overhaul")
+def repeat_levels(root: Path, defaults: dict[str, str] = REPEAT_LEVELS) -> dict[str, str]:
+    """Each class's level, `[overhaul]` of se.toml over `defaults` (REPEAT_LEVELS, CHECK_LEVELS),
+    each checked."""
+    settings = root / "se.toml"
+    try:
+        given = tomllib.loads(settings.read_text(encoding="utf-8")).get("overhaul", {}) \
+            if settings.is_file() else {}
+    except (UnicodeError, tomllib.TOMLDecodeError) as error:
+        raise ValueError(f"cannot read {settings}: {error}") from error
+    given = given if isinstance(given, dict) else {}
     levels = {}
-    for key, default in REPEAT_LEVELS.items():
+    for key, default in defaults.items():
         value = given.get(key, default)
         if value not in LEVELS:
             raise ValueError(f"overhaul.{key} in {root / 'se.toml'} must be one of {', '.join(LEVELS)}; "
@@ -827,8 +925,9 @@ def find(checkout: Checkout) -> Facts:
     untouched = sorted((path for path in checkout.tracked if path in checkout.changed),
                        key=lambda path: (checkout.changed[path], path))
     return Facts(
-        unreached=unreached(trees, checkout.tests, checkout.authored),
-        duplicates=duplicate_blocks(checkout.scripts),
+        unreached=unreached(trees, checkout.tests, checkout.authored, checkout.templates),
+        duplicates=(blocks := duplicate_blocks(checkout.scripts)),
+        helpers=helpers(blocks),
         near=near_duplicates(checkout.scripts, trees),
         sizes=sizes(checkout.scripts, checkout.tests),
         long_functions=[{"at": at, "what": name, "lines": node.end_lineno - node.lineno + 1}
@@ -853,6 +952,35 @@ def find(checkout: Checkout) -> Facts:
 # The report
 
 
+def code_findings(checkout: Checkout) -> dict[str, list[str]]:
+    """What `check` refuses, by class (CHECK_LEVELS): each duplicate block, and each definition
+    nothing reaches, not even a test."""
+    trees = {path: ast.parse(source, filename=path) for path, source in checkout.scripts.items()}
+    return {
+        "duplicate_blocks": [f"{block['lines']} lines: {block['a']} and {block['b']}"
+                             for block in duplicate_blocks(checkout.scripts)],
+        "dead_code": [f"{item['at']} {item['what']}" for item in
+                      unreached(trees, checkout.tests, checkout.authored, checkout.templates)
+                      if not item["tests"]],
+    }
+
+
+def code_check(root: Path) -> tuple[list[str], list[str]]:
+    """The code check of `root` (`check`): the lines to print and those that refuse, each class
+    with findings at level `error` refusing, at `warn` printed while its cases are fixed."""
+    levels = repeat_levels(root, CHECK_LEVELS)
+    lines, refused = [], []
+    for key, found in code_findings(read(root, history=False)).items():
+        if not found:
+            continue
+        said = [f"{levels[key]}: {key}: {len(found)} found; {CHECK_REMEDIES[key]}",
+                *(f"  {item}" for item in found)]
+        lines += said
+        if levels[key] == "error":
+            refused += said
+    return lines, refused
+
+
 def question_fields() -> list[tuple[str, str]]:
     """The overhaul's own questions as SE's checkout holds them: each field with its heading."""
     return [(item.name, item.heading) for item in sibling("templates").own(scrutiny.QUESTIONS_TEMPLATE).fields]
@@ -871,6 +999,8 @@ def render(facts: Facts, questions: list[tuple[str, str]] | None = None) -> str:
              for item in facts.unreached])
     section(f"Duplicate blocks ({WINDOW} lines or more)",
             [f"{block['lines']} lines: {block['a']} and {block['b']}" for block in facts.duplicates])
+    section("Helpers to make, one per group of duplicate blocks",
+            [f"one helper for {', '.join(group)}" for group in facts.helpers])
     section(f"Near-duplicate functions ({NEAR_ALIKE}% alike or more)",
             [f"{pair['alike']}%: {pair['a']} and {pair['b']}" for pair in facts.near])
     total, tested = sum(row["lines"] for row in facts.sizes), sum(row["test_lines"] for row in facts.sizes)
@@ -915,13 +1045,7 @@ def repeat_sections(found: dict | None) -> list[str]:
 # The overhaul issue: new, read, file
 
 
-def sibling(name: str):
-    """The script `<name>.py` beside this one, imported when a command needs it: `facts` imports
-    only se_components, for its route, which uses the standard library alone."""
-    here = str(Path(__file__).resolve().parent)
-    if here not in sys.path:
-        sys.path.append(here)
-    return importlib.import_module(name)
+sibling = se_script.loader(__file__)
 
 
 SE_ROOT = Path(__file__).resolve().parents[1]
@@ -1039,46 +1163,16 @@ def is_overhaul(issue) -> bool:
 
 def countdown_on(root: Path) -> bool:
     """Whether the overhaul countdown is on: `[overhaul] due_after` or `days` above 0 (both
-    built in on, retro.py SETTINGS). Only then does an overhaul fall due, and the retro and the
+    built in on, by the review trigger, components/review-due). Only then does an overhaul fall due, and the retro and the
     overhaul list an earlier finding an open issue still takes as too early to score."""
     found = sibling("retro").settings(root, "overhaul")
     return bool(found["due_after"] or found["days"])
 
 
-def overhaul_countdown(closed: list, opened: list, settings: dict[str, int], now: datetime):
-    """The overhaul countdown, a pure function of the runs it is given (retro.py Issues): the
-    retros closed since the newest overhaul started (its creation: the counters reset when it
-    starts), else in the whole history; a retro closed as a duplicate or as not planned does not
-    count. Due at `due_after` retros, or `days` days after that start with a retro closed.
-    components/retro-due counts the same."""
-    retro = sibling("retro")
-    runs = [issue for issue in [*closed, *opened] if is_overhaul(issue)
-            and retro.counted_run(issue) and retro.run_start(issue)]
-    newest = max(runs, key=retro.run_start, default=None)
-    since = retro.run_start(newest) if newest else None
-    moments = [retro.when(issue.closed_at) for issue in closed
-               if retro.is_retro(issue) and retro.when(issue.closed_at)
-               and (since is None or retro.when(issue.closed_at) > since)
-               and retro.counted_run(issue)]
-    start = since or min(moments, default=None)
-    elapsed = (now - start).days if start else 0
-    reason = retro.due_reason("overhaul", len(moments), "retros closed", settings["due_after"],
-                              settings["days"], elapsed)
-    return retro.Countdown("overhaul", newest.created_at or newest.closed_at if newest else None,
-                           newest.number if newest else None, 0, 0, len(moments),
-                           settings["due_after"], settings["days"], elapsed, bool(reason), reason,
-                           sorted(issue.number for issue in opened if is_overhaul(issue)))
-
-
 def door_for(retro, work_tickets, args: argparse.Namespace, root: Path):
     """The read door: the answer files where given, else gh, else the plan's placeholders."""
     tracker = work_tickets.resolve_repo(root, args.repo)
-
-    if args.answers is not None:
-        return retro.FileDoor(args.answers, tracker, tracker)
-    if work_tickets.hand_off():
-        return retro.FileDoor(Path("<dir>"), tracker, tracker)
-    return retro.GhDoor(root, tracker, tracker)
+    return retro.read_door(root, args.answers, tracker, tracker)
 
 
 def last_block(texts: list[str], marker: str, reader) -> dict | None:
@@ -1173,34 +1267,29 @@ class Gathered:
                 "findings": [], "went_well": []}
 
 
-def last_overhaul(issues: list, number: int):
-    """The last closed overhaul among `issues` other than `number`; None where none closed."""
-    when = sibling("retro").when
-    overhauls = [issue for issue in issues if is_overhaul(issue) and issue.number != number
-                 and when(issue.closed_at)]
-    return max(overhauls, key=lambda issue: when(issue.closed_at), default=None)
-
-
 def gather(number: int, door, rules: list, facts: Facts, now: datetime,
-           show, too_early: bool = False) -> Gathered | None:
-    """Overhaul `number`'s draft data, read through `door`, each retro's block from the retro doc
-    its report links, read with `show(sha, path)` (retro.posted_block), earlier findings too early
-    to score set apart with `too_early` (the countdown on, `countdown_on`); None while the door is
-    still missing answers (`door.missing`)."""
+           show, too_early: bool = False, root: Path | None = None) -> Gathered | None:
+    """Overhaul `number`'s draft data, read through `door`: the retros its countdown counted, by
+    the review trigger at its start (retro.previous_run and the overhaul countdown's `counted`),
+    each retro's block from the retro doc its report links, read with `show(sha, path)`
+    (retro.posted_block), earlier findings too early to score set apart with `too_early` (the
+    countdown on, `countdown_on`); None while the door is still missing answers
+    (`door.missing`). `root` is the checkout whose se.toml the trigger reads."""
     retro = sibling("retro")
+    root = root or Path.cwd()
+    opened = [retro.issue_of(item) for item in door.open_issues()]
     if retro.windowed(door):
         # Server-side: the overhauls and retros by their labels, then only the closed issues
-        # updated since the last overhaul closed, as retro.read_window reads a retro's window.
+        # updated since the previous overhaul started, as retro.read_window reads a retro's window.
         def start(runs: list) -> str | None:
-            last = last_overhaul(runs, number)
-            return last.closed_at if last else None
+            last = retro.previous_run("overhaul", runs, number, root, now, door, opened)
+            return (last.created_at or last.closed_at) if last else None
 
         closed = retro.closed_since(door, (OVERHAUL_LABEL, retro.RETRO_LABEL), start)
         if closed is None:
             return None
     else:
         closed = [retro.issue_of(item) for item in door.closed_issues()]
-    opened = [retro.issue_of(item) for item in door.open_issues()]
     if door.missing:
         return None
     for issue in closed:
@@ -1210,11 +1299,14 @@ def gather(number: int, door, rules: list, facts: Facts, now: datetime,
             issue.body = issue.body or read.body
     if door.missing:
         return None
-    last = last_overhaul(closed, number)
-    since = retro.when(last.closed_at) if last else None
-    window = sorted((issue for issue in closed if retro.is_retro(issue)
-                     and retro.when(issue.closed_at)
-                     and (since is None or retro.when(issue.closed_at) > since)),
+    runs = [issue for issue in [*closed, *opened] if retro.run_kind_of(issue)]
+    numbers = {issue.number for issue in runs if issue.created_at or issue.closed_at}
+    countdown = retro.ask_due(retro.due_request(
+        [issue for issue in closed if retro.run_kind_of(issue)],
+        [issue for issue in opened if retro.run_kind_of(issue)], [], "", "", root, now,
+        number if number in numbers else 0))["overhaul"]
+    last = next((issue for issue in runs if issue.number == countdown.since_run), None)
+    window = sorted((issue for issue in closed if issue.number in countdown.counted),
                     key=lambda issue: retro.when(issue.closed_at))
 
     def texts(issue) -> list[str]:
@@ -1233,7 +1325,7 @@ def gather(number: int, door, rules: list, facts: Facts, now: datetime,
                     "findings": scored_findings(previous_block, last.number, closed, opened,
                                                 too_early)}
     return Gathered(
-        number, last.closed_at if last else None, last.number if last else None,
+        number, (last.created_at or last.closed_at) if last else None, last.number if last else None,
         now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         [{"id": rule.id, "name": rule.name, "statement": " ".join(rule.statement),
           "checked_by": checked_by(rule),
@@ -1253,10 +1345,10 @@ def draft(found: Gathered) -> str:
     review = sibling("review")
     lines = [f"# Overhaul draft for #{found.number}", ""]
     if found.since:
-        lines.append(f"Since overhaul #{found.since_overhaul} closed, {found.since}, up to "
+        lines.append(f"Since overhaul #{found.since_overhaul} started, {found.since}, up to "
                      f"{found.until}.")
     else:
-        lines.append(f"The whole history up to {found.until}; no overhaul issue has closed.")
+        lines.append(f"The whole history up to {found.until}; no overhaul has run.")
     kinds = Counter(kind for rule in found.rules for kind in rule["checked_by"])
     lines += ["", f"## The rule book ({len(found.rules)} rules)", "",
               "What checks each rule, from its live implementations: "
@@ -1614,7 +1706,7 @@ def run_read(args: argparse.Namespace) -> int:
     door = door_for(retro, work_tickets, args, root)
     checked(door, args.overhaul, "overhaul.py read")
     found = gather(args.overhaul, door, book_rules(root), find(read(root)),
-                   datetime.now(timezone.utc), retro.git_show(root), countdown_on(root))
+                   datetime.now(timezone.utc), retro.git_show(root), countdown_on(root), root)
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"overhaul.py read {args.overhaul} --answers {directory}"
@@ -1651,6 +1743,20 @@ def run_facts(args: argparse.Namespace) -> int:
     print(json.dumps(asdict(facts), indent=2) if args.json else render(facts, questions),
           end="" if not args.json else "\n")
     return 0
+
+
+def run_check(args: argparse.Namespace) -> int:
+    root = args.repo.resolve()
+    try:
+        lines, refused = code_check(root)
+    except (OSError, ValueError, SyntaxError) as error:
+        print(f"error: overhaul.py check: {error}", file=sys.stderr)
+        return 2
+    for line in lines:
+        print(line, file=sys.stderr if refused else sys.stdout)
+    if not lines:
+        print(f"overhaul.py check: passed: no duplicate block and no dead code in {root / 'scripts'}")
+    return 1 if refused else 0
 
 
 def coverage_command(folder: Path, source: str) -> list[str]:
@@ -1701,8 +1807,8 @@ COMPONENTS = (sibling("se_components").Group(
     "An overhaul: new files its issue, read writes its draft, deck builds its one report, a deck, "
     "from the judged draft, file checks the judged draft and posts its report, which blesses the "
     "overhaul until its last finding outcome closes it, facts lists a checkout's pruning facts, "
-    "and coverage measures the suite per test for them.",
-    ("new", "read", "deck", "file", "facts", "coverage")),)
+    "check refuses copies and dead code, and coverage measures the suite per test.",
+    ("new", "read", "deck", "file", "facts", "check", "coverage")),)
 #: The commands that go through kern where it runs (se_components.routed): facts, which only reads
 #: the checkout while a person waits; new, read and file write or read GitHub at length.
 INTERACTIVE_COMMANDS = frozenset({"facts"})
@@ -1710,6 +1816,8 @@ INTERACTIVE_COMMANDS = frozenset({"facts"})
 READ_ONLY_COMMANDS = {
     "facts": "Lists the pruning facts of a checkout, what an overhaul weighs. Use it when drafting "
              "or judging an overhaul.",
+    "check": "Refuses a block written twice or a definition nothing reaches in a checkout's scripts. "
+             "Use it before committing a change to scripts/, as the commit hook does.",
 }
 
 
@@ -1755,13 +1863,7 @@ def make_parser() -> argparse.ArgumentParser:
     deck_command.add_argument("overhaul", type=int, help="the overhaul issue's number")
     deck_command.add_argument("--draft", type=Path, required=True, metavar="FILE",
                               help="the draft overhaul.py read wrote, its block judged")
-    deck_command.add_argument("--destination", type=Path, required=True, metavar="HTML",
-                              help="the deck's HTML file")
-    deck_command.add_argument("--host", choices=sibling("deck").HOSTS,
-                              help="the host the person's answers go back to (deck.py build "
-                                   "--host; default: the one this runs under)")
-    deck_command.add_argument("--answers", type=Path, metavar="FILE",
-                              help="the person's answers (answers.json): build the deck as their record")
+    sibling("deck").report_arguments(deck_command)
     deck_command.set_defaults(run=run_deck)
     file_command = commands.add_parser(
         "file", help="check a judged overhaul draft and post its report on the overhaul issue",
@@ -1782,6 +1884,17 @@ def make_parser() -> argparse.ArgumentParser:
     facts_command.add_argument("--repo", type=Path, default=Path("."), help="the checkout (default: .)")
     facts_command.add_argument("--json", action="store_true", help="print the facts as JSON")
     facts_command.set_defaults(run=run_facts)
+    check_command = commands.add_parser(
+        "check", help="refuse a duplicate block or dead code in a checkout's scripts",
+        description="Check the checkout's scripts/ as the commit hook and hygiene.py do: each block "
+                    f"of {WINDOW} lines or more written twice (duplicate_blocks; imports and the "
+                    "script entry aside) and each definition nothing reaches, not even a test "
+                    "(dead_code), as facts lists them. Each class fails the check at its level "
+                    "error, built in, and warns at warn ([overhaul] in se.toml); there is no "
+                    "baseline. It reads the files, not git, so it runs on a commit check's copy "
+                    "of the index.")
+    check_command.add_argument("--repo", type=Path, default=Path("."), help="the checkout (default: .)")
+    check_command.set_defaults(run=run_check)
     coverage_command_parser = commands.add_parser(
         "coverage", help="measure the suite's coverage per test for the facts",
         description=f"Run the suite once under coverage with per-test contexts and keep the run in "
@@ -1798,18 +1911,8 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = make_parser().parse_args(argv)
-    words = [args.command]
-    routed = sibling("se_components").routed(
-        Path(__file__), words, list(sys.argv[1 + len(words):] if argv is None else argv[len(words):]),
-        args.command in INTERACTIVE_COMMANDS)
-    if routed is not None:
-        return routed
-    try:
-        return args.run(args)
-    except sibling("work_tickets").QueueError as error:
-        print(f"overhaul.py: {error}", file=sys.stderr)
-        return 1
+    return se_script.dispatch(__file__, make_parser().parse_args(argv), argv, INTERACTIVE_COMMANDS,
+                              refused=lambda: sibling("work_tickets").QueueError)
 
 
 if __name__ == "__main__":

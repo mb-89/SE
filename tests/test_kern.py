@@ -41,7 +41,7 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
     # command reference imports its SDK), Go is set up before the suite, and the suite step vets
     # and runs the components' tests as se.toml declares them.
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", jobs)[1]
-    steps = ["uv run python scripts/se_modules.py sync kern", "git diff --exit-code -- se.lock",
+    steps = ["uv run python scripts/se_modules.py sync --frozen kern",
              "actions/setup-go", "scripts/work_tickets.py suite --worktree .",
              "needs.kern-platforms.result"]
     assert [check.index(step) for step in steps] == sorted(check.index(step) for step in steps)
@@ -54,30 +54,13 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
         "and [tests.beside.go-components]")
 
 
-def lock_step() -> str:
-    """The shell of the check job's step that places kern and holds se.lock to the require."""
-    workflow = WORKFLOW.read_text(encoding="utf-8")
-    step = workflow[workflow.index("      - name: kern at the pin components/go.mod requires\n"):]
-    lines = step.splitlines()
-    lines = lines[lines.index("        run: |") + 1:]
-    block = []
-    for line in lines:
-        if line.strip() and not line.startswith(" " * 10):
-            break
-        block.append(line[10:])
-    return "\n".join(block)
-
-
 def test_a_committed_lock_that_lags_the_require_fails_the_check_naming_the_sync() -> None:
     """The step runs before the components' vet, where trust is on too (it takes a second): it
-    syncs kern and fails where se.lock then differs from what was committed."""
+    places kern lock-only, which refuses a se.lock that lags the require, naming the update
+    (tests/test_se_modules.py, the frozen sync's tests)."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
-    shell = lock_step()
-    assert shell.splitlines()[:2] == ["uv run python scripts/se_modules.py sync kern",
-                                      "if ! git diff --exit-code -- se.lock; then"]
-    assert ("::error::se.lock does not lock the kern components/go.mod requires: run uv run python "
-            "scripts/se_modules.py sync kern and commit se.lock") in shell
-    assert "      - name: kern at the pin components/go.mod requires\n        run: |\n" in workflow
+    assert ("      - name: kern at the pin components/go.mod requires\n"
+            "        run: uv run python scripts/se_modules.py sync --frozen kern\n") in workflow
     replace = (PROJECT / "components" / "go.mod").read_text(encoding="utf-8")
     assert re.search(r"(?m)^replace kern => \.\./\.se/modules/kern$", replace)
 

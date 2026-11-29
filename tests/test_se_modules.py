@@ -638,6 +638,76 @@ def test_a_locked_range_stays_until_update_and_status_says_a_newer_tag_exists(re
     assert git(released.cache, "rev-parse", "HEAD") == newer
 
 
+def test_a_frozen_sync_installs_exactly_the_lock_and_writes_none(released, capsys):
+    """Lock-only installs (docs/modules.md "Lock-only installs"): a newer release the range admits is
+    not taken, and the lock is left as it is."""
+    assert run(released, capsys, "sync")[0] == 0
+    lock = (released.root / se_modules.LOCK).read_text()
+    commit(released.upstream, "v1.11.0", {"version.txt": "1.11.0\n"})
+    git(released.upstream, "tag", "v1.11.0")
+    code, out = run(released, capsys, "sync", "--frozen")
+    assert code == 0, out
+    assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
+    assert (released.root / se_modules.LOCK).read_text() == lock
+
+
+def test_a_frozen_sync_refuses_a_lock_that_lacks_or_no_longer_admits_a_pin(released, capsys):
+    code, out = run(released, capsys, "sync", "--frozen")
+    assert code == 1
+    assert "component consumer -> lib: se.lock records no release for ^1.4" in out, out
+    assert "run se_modules.py update lib and commit se.lock" in out
+    assert not (released.root / se_modules.LOCK).exists(), "a frozen sync writes no lock"
+    assert run(released, capsys, "sync")[0] == 0
+    released.manifest.write_text(released.manifest.read_text().replace("^1.4", "~1.4.0"))
+    code, out = run(released, capsys, "sync", "--frozen")
+    assert code == 1 and "se.lock records v1.10.1, which ~1.4.0 no longer admits" in out, out
+    assert locked(released)["lib"] == ("1.10.1", released.tags["v1.10.1"])
+
+
+def test_a_frozen_sync_refuses_a_lock_entry_the_tree_no_longer_reaches(released, capsys):
+    assert run(released, capsys, "sync")[0] == 0
+    lock = released.root / se_modules.LOCK
+    lock.write_text(lock.read_text() + f'\n[components.gone]\nversion = "1.0.0"\nref = "{SHA_A}"\n')
+    code, out = run(released, capsys, "sync", "--frozen")
+    assert code == 1 and "se.lock records gone, which the tree no longer reaches" in out, out
+
+
+def test_a_candidate_runs_the_check_at_the_candidate_and_places_the_lock_back(released, capsys, fake_processes):
+    """A consumer's test of a component's release candidate (docs/modules.md "Candidates before
+    the tag"): the check sees the candidate, the clone goes back to the lock, nothing is written."""
+    assert run(released, capsys, "sync")[0] == 0
+    files = {name: (released.root / name).read_text() for name in ("se.toml", se_modules.LOCK)}
+    seen: list[str] = []
+
+    def suite(call):
+        seen.append(git(released.cache, "rev-parse", "HEAD"))
+        return len(seen) - 1
+
+    fake_processes.on("suite", suite)
+    code, out = run(released, capsys, "candidate", "lib", "v2.0.0", "--", "suite", "-q")
+    assert code == 0, out
+    assert seen == [released.tags["v2.0.0"]]
+    assert f"consumer passes with lib at v2.0.0 ({released.tags['v2.0.0'][:12]}): suite -q" in out
+    assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
+    assert {name: (released.root / name).read_text() for name in files} == files
+    code, out = run(released, capsys, "candidate", "lib", "v1.4.2", "--", "suite")
+    assert code == 1 and "consumer fails (exit code 1) with lib at v1.4.2" in out, out
+    assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
+
+
+def test_a_candidate_without_a_command_runs_the_projects_suite_and_names_a_missing_one(released, capsys,
+                                                                                       fake_processes):
+    assert run(released, capsys, "sync")[0] == 0
+    code, out = run(released, capsys, "candidate", "lib", "v2.0.0")
+    assert code == 1 and "has no [tests] command to run on the candidate" in out, out
+    released.manifest.write_text(released.manifest.read_text() + '\n[tests]\ncommand = ["suite"]\n')
+    fake_processes.on("suite", lambda call: 0)
+    code, out = run(released, capsys, "candidate", "lib", "v2.0.0")
+    assert code == 0 and "consumer passes with lib at v2.0.0" in out, out
+    code, out = run(released, capsys, "candidate", "other", "v1.0.0")
+    assert code == 1 and "component other: the tree of consumer does not reach it" in out
+
+
 def test_a_changed_range_is_resolved_again(released, capsys):
     assert run(released, capsys, "sync")[0] == 0
     released.manifest.write_text(released.manifest.read_text().replace("^1.4", "~1.4.0"))

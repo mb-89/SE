@@ -49,6 +49,8 @@ generated = ["uv", "run", "--no-project", "python", "scripts/generated.py", "che
 readme = ["uv", "run", "--no-project", "python", "scripts/readme.py", "check"]
 # Every reach outside a declared door, at its door's level (scripts/door_report.py).
 doors = ["uv", "run", "--no-project", "python", "scripts/door_report.py"]
+# No block written twice and no dead code in scripts/ (scripts/overhaul.py check; des-005, des-015).
+code = ["uv", "run", "--no-project", "python", "scripts/overhaul.py", "check"]
 # At most five visible files and five visible folders per surface (scripts/rule_of_five.py).
 rule-of-five = ["uv", "run", "--no-project", "python", "scripts/rule_of_five.py", "check"]
 
@@ -94,6 +96,10 @@ command = ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
 # The checks of SE's own checkout, not of its code, through git's real door (scripts/hygiene.py).
 [tests.checks.hygiene]
 command = ["uv", "run", "python", "scripts/hygiene.py"]
+
+# SE's own surface file matches the scripts' code (scripts/api_surface.py, docs/modules.md "SE's own surface").
+[tests.checks.api-surface]
+command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
 
 # SE's Go components, on kern at its pin, as their tests below.
 [tests.checks.go-vet]
@@ -235,7 +241,7 @@ subset_tests = "warn"
 [long_files]
 "scripts/work_tickets.py" = "the work model's one command, nine jobs (tickets, issues, delivery, integration, the suite, upkeep, the GitHub core); its system jobs move to Go component by component (overhaul #1993 finding 9)"
 "scripts/templates.py" = "the Python template engine: parse, check, render, schema and its command line; the Go engine, components/template, takes its jobs over (overhaul #1993 finding 20)"
-"scripts/retro.py" = "the retro's collect, check, deck, file and due; collect and file move out (overhaul #1993 finding 17)"
+"scripts/retro.py" = "the retro's collect, check, deck and file, its due asking the Go trigger (components/review-due); collect and file move out (overhaul #1993 finding 17)"
 "scripts/se_start.py" = "the start's status, refresh, core start and hooks; its steps move to the se binary one by one (overhaul #1993 finding 16)"
 "scripts/se_templates.py" = "SE's filing checks on the Python template engine; it goes with that engine (overhaul #1993 finding 20)"
 "scripts/se_modules.py" = "module sync, pins and locks, one job; it moves to Go with the start (overhaul #1993 finding 16)"

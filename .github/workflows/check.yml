@@ -95,21 +95,18 @@ jobs:
         uses: ./.github/actions/release-kind
       - uses: astral-sh/setup-uv@v7
       # kern at the version components/go.mod requires (se.toml [components.kern], docs/modules.md "Modules"),
-      # in .se/modules/kern, which go.mod's replace names; a committed se.lock that lags the require
-      # fails here. First, as the command reference (kern's SDK) and the suite read it.
+      # in .se/modules/kern, which go.mod's replace names; lock-only (docs/modules.md "Lock-only
+      # installs"), so a committed se.lock that lags the require fails here, naming the remedy.
+      # First, as the command reference (kern's SDK) and the suite read it.
       - name: kern at the pin components/go.mod requires
-        run: |
-          uv run python scripts/se_modules.py sync kern
-          if ! git diff --exit-code -- se.lock; then
-            echo "::error::se.lock does not lock the kern components/go.mod requires: run uv run python scripts/se_modules.py sync kern and commit se.lock"
-            exit 1
-          fi
+        run: uv run python scripts/se_modules.py sync --frozen kern
       - name: The pull request's field report follows the template
         if: github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           # A work pull request carries its field report; it is checked against its work issue,
           # the issue its first line `Fixes|Refs <issue url>` names, or is explicitly declared an
@@ -146,6 +143,9 @@ jobs:
           kinds=()
           if [ -z "$work" ]; then kinds=(--component-kinds-to "$GITHUB_ENV"); fi
           uv run python scripts/work_tickets.py field-report --check "$body" "${issue_args[@]}" "${kinds[@]}"
+          # SE's own surface, its release proof (docs/modules.md "SE's own surface"): a command or
+          # option removed without its deprecation on the base, or without the report's Breaking line.
+          uv run python scripts/api_surface.py check --base "origin/$BASE_REF" --report "$body"
       # The changed files a template claims (docs/templating.md "Templates"): the command passes, reading no git,
       # where no template claims a path.
       - name: The changed files a template claims follow their templates

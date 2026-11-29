@@ -10,3 +10,20 @@ commands = ["git"]
 imports = []
 calls = []
 literals = []
+
+# The raw git writes an agent's shell call is refused before it runs (scripts/version_control.py owns
+# the keys and the command layer); scripts/se_hook.sh's GIT_WRITES holds a word of each entry, so the
+# hook hands such a call on.
+[[refused]]
+shell = ["git", "push"]
+use = "`work_tickets.py push` (`deliver` and `integrate` push through it; `integrate` pushes main to each mirror)"
+
+[[refused]]
+shell = ["git", "*"]
+options = ["--no-verify"]
+use = "the same git command without `--no-verify`, once what the hook refuses is fixed (rule book pub-006)"
+
+[[refused]]
+shell = ["git", "commit"]
+options = ["-n"]
+use = "`git commit` without `-n`, once what the hook refuses is fixed (rule book pub-006)"

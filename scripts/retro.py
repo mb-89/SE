@@ -121,7 +121,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
 import json
 import re
 import subprocess
@@ -134,15 +133,7 @@ from urllib.parse import quote, unquote
 import se_script
 
 
-def sibling(name: str):
-    """The script `<name>.py` beside this one, loaded once under its own name."""
-    module = sys.modules.get(name)
-    if module is None:
-        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().with_name(f"{name}.py"))
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return module
+sibling = se_script.loader(__file__)
 
 
 work_tickets = sibling("work_tickets")
@@ -260,9 +251,6 @@ RULE_CHECKS = {
     "outside-pr": "no commit reached the integration branch outside a pull request",
     "field-report": "every closed work issue has a field report",
 }
-# A retro is due once what came back since the last one weighs this much (se.toml [retro]
-# due_after): a landing 1, a failure its failure_weight (SETTINGS).
-DUE_AFTER = 20
 # The state of an earlier run's finding whose issue is still open: it had no time to land, so the
 # run lists it and scores it neither way (no failure, no recurrence).
 TOO_EARLY = "too early to score"
@@ -819,10 +807,10 @@ def not_delivered(report: str) -> list[str]:
     return [one_line(item) for item in bullets[1:] if one_line(item).lower() not in EMPTY]
 
 
-# Where a window starts (Window.start): the close of the last closed retro issue (or of the one
-# --retro names), the time --since gives, or nowhere: the whole history, where no retro issue has
-# closed.
-CLOSED_RETRO, GIVEN, HISTORY = "closed-retro", "given", "history"
+# Where a window starts (Window.start): where the previous retro started, as the review trigger
+# answers it at this retro's start (or where the one --retro names started), the time --since
+# gives, or nowhere: the whole history, where no retro has run.
+STARTED_RETRO, GIVEN, HISTORY = "started-retro", "given", "history"
 
 
 @dataclass
@@ -832,6 +820,7 @@ class Window:
     since_retro: int | None
     until: str
     start: str
+    countdown: "Countdown | None" = None
 
 
 @dataclass
@@ -958,9 +947,10 @@ def first_parent_commits(root: Path, ref: str) -> list[tuple[str, str, str]]:
 
 @dataclass
 class Read:
-    """What a window's reads give: the closed issues, the pull requests, the previous retro (the
-    last closed retro other than the one collecting, or the one --retro names), where the window
-    starts (`since`, from `since_retro`, by `start`) and the work issues closed after it."""
+    """What a window's reads give: the closed issues, the pull requests, the previous retro (where
+    the retro countdown started at the collecting retro's start, or the one --retro names), where
+    the window starts (`since`, from `since_retro`, by `start`) and ends (`until`, the collecting
+    retro's start; None: now) and the work issues closed in it."""
 
     issues: list[Issue]
     pulls: list[Pull]
@@ -969,20 +959,23 @@ class Read:
     since: str | None
     since_retro: int | None
     start: str
+    until: str | None = None
+    opened: list[Issue] = field(default_factory=list)
 
     def in_window(self, value: str) -> bool:
-        moment, since = when(value), when(self.since)
-        return moment is not None and (since is None or moment > since)
+        moment, since, until = when(value), when(self.since), when(self.until)
+        return (moment is not None and (since is None or moment > since)
+                and (until is None or moment <= until))
 
 
 def window_start(last: Issue | None, since: str | None) -> tuple[str | None, int | None, str]:
     """Where the window starts, as (since, since_retro, start): the time `since` gives, else the
-    close of `last`, else the whole history, from the project's first issue: a first retro
-    covers everything up to its start (docs/fleet.md "Retro due"), an open retro issue included."""
+    start of `last`, the previous retro, else the whole history, from the project's first issue: a
+    first retro covers everything up to its start (docs/fleet.md "Retro due")."""
     if since is not None:
         return since, None, GIVEN
     if last is not None:
-        return last.closed_at, last.number, CLOSED_RETRO
+        return last.created_at or last.closed_at, last.number, STARTED_RETRO
     return None, None, HISTORY
 
 
@@ -1040,6 +1033,14 @@ def window_pulls(door, since: datetime | None, window: list[Issue], tracker: str
     issue's creation, as a landing merged before the window started counts for an issue closed
     in it (`recent_reads` reads the countdowns' the same way)."""
     waiting = {issue.number: when(issue.created_at) for issue in window}
+    return [pull_of(item) for item in door.pulls_until(landings_read(since, waiting, tracker, branch))]
+
+
+def landings_read(since: datetime | None, waiting: dict[int, datetime | None], tracker: str,
+                  branch: str):
+    """The stop of a read of closed pull requests, newest update first: past `since` once no work
+    issue of `waiting` (number: creation) still lacks its landing on `branch`, each landing read
+    taking its issue out of `waiting`."""
 
     def stop(item: dict) -> bool:
         updated = when(first(item, "updated_at", "updatedAt"))
@@ -1051,40 +1052,82 @@ def window_pulls(door, since: datetime | None, window: list[Issue], tracker: str
             waiting.pop(reference(found, tracker), None)
         return False
 
-    return [pull_of(item) for item in door.pulls_until(stop)]
+    return stop
 
 
-def last_retro(issues: list[Issue], number: int, retro: int | None) -> Issue | None:
-    """The previous retro of retro `number` among `issues`: the one `retro` names, else the last
-    to close."""
-    retros = [issue for issue in issues if is_retro(issue) and issue.number != number
-              and when(issue.closed_at)]
-    if retro is None:
-        return max(retros, key=lambda issue: when(issue.closed_at), default=None)
-    last = next((issue for issue in retros if issue.number == retro), None)
-    if last is None:
-        raise QueueError(f"--retro {retro}: #{retro} is no closed retro issue (titled "
-                         f"{RETRO_TITLE}... or labelled {RETRO_LABEL}) other than #{number}")
-    return last
+def last_retro(issues: list[Issue], number: int, retro: int | None, root: Path,
+               now: datetime, door=None, opened: list[Issue] = ()) -> Issue | None:
+    """The previous retro of retro `number` among `issues` (0: of the next retro): the one
+    `retro` names, else the one the review trigger starts the retro's countdown at, at the start
+    of retro `number` (`ask_due` with `run`), so collect's window is the one the countdown counted.
+    Retro `number` itself is read through `door` where `issues` lack it."""
+    if retro is not None:
+        last = next((issue for issue in issues if issue.number == retro and is_retro(issue)
+                     and issue.number != number and when(issue.closed_at)), None)
+        if last is None:
+            raise QueueError(f"--retro {retro}: #{retro} is no closed retro issue (titled "
+                             f"{RETRO_TITLE}... or labelled {RETRO_LABEL}) other than #{number}")
+        return last
+    return previous_run("retro", issues, number, root, now, door, opened)
 
 
-def read_window(door, number: int, since: str | None = None, retro: int | None = None,
-                tracker: str = "", branch: str = "") -> Read | None:
-    """The window of retro `number` (0: of the next retro) read through `door`, starting at
-    `since` or, with `retro`, where that closed retro issue closed; None where the door is still
-    missing answers (`door.missing`).
+def previous_run(kind: str, issues: list[Issue], number: int, root: Path, now: datetime,
+                 door=None, opened: list[Issue] = ()) -> Issue | None:
+    """The run of `kind` among `issues` where the review trigger starts that kind's countdown at
+    the start of run `number` (0: now), with the runs of every kind it is given; run `number`
+    itself is read through `door` where `issues` and the open issues `opened` lack it. The
+    trigger answers it, so a run's window is the one its countdown counted."""
+    runs = {issue.number: issue for issue in issues if run_kind_of(issue)}
+    opened = {issue.number: issue for issue in opened
+              if run_kind_of(issue) and issue.number not in runs}
+    if number and number not in runs and number not in opened and door is not None:
+        item = door.issue(number)
+        issue = issue_of(item) if item and "pull_request" not in item else None
+        if issue is not None and run_kind_of(issue):
+            if str(item.get("state") or "").lower() == "open":
+                opened[number] = issue
+            else:
+                runs[number] = issue
+    target = runs.get(number) or opened.get(number)
+    # A run that names no start (a list that gives no creation, an open run) is counted as of now.
+    run = number if target is not None and (target.created_at or target.closed_at) else 0
+    found = ask_due(due_request(list(runs.values()), list(opened.values()), [], "", "", root, now,
+                                run))
+    return {**opened, **runs}.get(found[kind].since_run or 0)
+
+
+def run_started(door, issues: list[Issue], number: int) -> str | None:
+    """When run `number` started (its creation, else its close): where its window ends; None for
+    the next retro (0) or one the reads do not name as a run."""
+    issue = next((issue for issue in issues if issue.number == number), None)
+    if issue is None and number:
+        item = door.issue(number)
+        issue = issue_of(item) if item and "pull_request" not in item else None
+    if issue is None or not run_kind_of(issue):
+        return None
+    return issue.created_at or issue.closed_at or None
+
+
+def read_window(door, number: int, root: Path, now: datetime, since: str | None = None,
+                retro: int | None = None, tracker: str = "", branch: str = "") -> Read | None:
+    """The window of retro `number` (0: of the next retro) read through `door`, from where the
+    retro countdown started at its start (`last_retro`), or from `since`, or from where the closed
+    retro `retro` started, up to its own start (`run_started`; the next retro's: now); None where
+    the door is still missing answers (`door.missing`).
 
     A door that reads the window server-side (`windowed`) reads the retros by their label (and
     the one `retro` names), then only the closed issues updated since the window's start
     (`closed_since`) and the pull requests back to it (`window_pulls`): the reads scale with
     the window, not with the history. Any other door is read whole."""
     cut = windowed(door)
+    opened = [issue_of(item) for item in door.open_issues()]
     if cut:
         def start(runs: list[Issue]) -> str | None:
             if since is not None:
                 return since
-            last = last_retro([issue for issue in runs if is_retro(issue)], number, retro)
-            return last.closed_at if last else None
+            last = last_retro([issue for issue in runs if is_retro(issue)], number, retro, root,
+                              now, door, opened)
+            return (last.created_at or last.closed_at) if last else None
 
         found_issues = closed_since(door, (RETRO_LABEL,), start,
                                     (retro,) if retro is not None and since is None else ())
@@ -1099,15 +1142,18 @@ def read_window(door, number: int, since: str | None = None, retro: int | None =
     if not complete_closes(door, [issue for issue in issues
                                   if is_retro(issue) and issue.number != number]):
         return None
-    last = last_retro(issues, number, retro)
+    last = last_retro(issues, number, retro, root, now, door, opened)
     start = window_start(last, since)
     moment = when(start[0])
+    until = run_started(door, issues, number)
+    if door.missing:
+        return None
     # An issue closed in the window was updated in it: only those are read one by one.
     if not complete_closes(door, [issue for issue in issues if WORK_LABEL in issue.labels
                                   and not is_retro(issue) and (moment is None or not issue.updated_at
                                                                or when(issue.updated_at) > moment)]):
         return None
-    found = Read(issues, pulls, last, [], *start)
+    found = Read(issues, pulls, last, [], *start, until=until, opened=opened)
     found.window = sorted((issue for issue in issues if WORK_LABEL in issue.labels
                            and not is_retro(issue) and found.in_window(issue.closed_at)),
                           key=lambda issue: issue.number)
@@ -1145,23 +1191,14 @@ def landed(issue: Issue, landing: Pull | None) -> bool:
     return landing is not None and not is_duplicate(issue) and issue.state_reason != "not_planned"
 
 
-def run_start(issue: Issue) -> datetime | None:
-    """When a run (a retro or an overhaul issue) started: its creation, else, where the list
-    names none, its close."""
-    return when(issue.created_at) or when(issue.closed_at)
-
-
-def counted_run(issue: Issue) -> bool:
-    """A run that counts: not closed as a duplicate or as not planned."""
-    return not is_duplicate(issue) and issue.state_reason != "not_planned"
-
-
 @dataclass
 class Countdown:
-    """When a retro or an overhaul falls due (docs/fleet.md "Retro due"): what came back since the newest
-    run of that kind started (`since`, from run `since_run`; None: the whole history), weighted
-    into `count`, and whether that, or `days` days since the start with anything come back, makes
-    one due; with the runs of that kind still open."""
+    """One kind's countdown, as SE's one review trigger answers it (components/review-due,
+    asked through scripts/review_door.py; docs/fleet.md "Retro due"): what came back since the
+    newest run of that kind started (`since`, from run `since_run`; None: the whole history),
+    weighted into `count`, the days since that start, whether that makes one due (`reason`) or the
+    kind's min gap holds it (`held`), the min gap and the control loop's points, and the runs of
+    that kind still open."""
 
     kind: str
     since: str | None
@@ -1175,81 +1212,72 @@ class Countdown:
     due: bool
     reason: str
     open: list[int] = field(default_factory=list)
+    held: str = ""
+    min_gap_days: float = 0.0
+    budget: int = 0
+    shares: list[dict] = field(default_factory=list)
+    counted: list[int] = field(default_factory=list)
 
 
-def due_reason(kind: str, count: int, what: str, due_after: int, days: int, elapsed: int) -> str:
-    """Why a countdown is due, or "" where it is not: `count` at or above `due_after` (0: that
-    rule off), or `days` days (0: off) since its start with anything counted."""
-    if due_after and count >= due_after:
-        return f"{count} {what} since the last {kind} (due at {due_after})"
-    if days and count and elapsed >= days:
-        return f"{elapsed} days since the last {kind} with {count} {what} (due after {days} days)"
-    return ""
+def countdown_of(answer: dict) -> Countdown:
+    """A kind's countdown from the trigger's answer for that kind."""
+    settings = answer.get("settings") or {}
+    return Countdown(answer["kind"], answer.get("since") or None, answer.get("since_run") or None,
+                     answer.get("landed", 0), answer.get("failed", 0), answer.get("count", 0),
+                     settings.get("due_after", 0), settings.get("days", 0),
+                     answer.get("elapsed_days", 0), bool(answer.get("due")), answer.get("reason", ""),
+                     list(answer.get("open") or []), answer.get("held_reason", ""),
+                     answer.get("min_gap_days", 0.0), settings.get("budget", 0),
+                     list(answer.get("shares") or []), list(answer.get("counted") or []))
 
 
-def retro_countdown(closed: list[Issue], opened: list[Issue], pulls: list[Pull], tracker: str,
-                    branch: str, settings: dict[str, int], now: datetime) -> Countdown:
-    """The retro countdown, a pure function of the issues and pull requests it is given: what
-    came back since the newest run, a retro or an overhaul, started (its creation: the counters
-    reset when one starts, so a late retro never makes the next one due at once, and an overhaul,
-    which reads the retros, leaves none due behind it). A work issue that landed adds 1, a partial
-    landing among them (one labelled ESCALATED_LABEL whose pull request merged into the branch);
-    any other work issue labelled ESCALATED_LABEL (an escalation or a refused landing) updated
-    since then adds `failure_weight`. Opening an issue counts nothing. components/retro-due counts
-    the same."""
-    overhaul = sibling("overhaul")
-    runs = [issue for issue in [*closed, *opened]
-            if (is_retro(issue) or overhaul.is_overhaul(issue)) and counted_run(issue)
-            and run_start(issue)]
-    newest = max(runs, key=run_start, default=None)
-    since = run_start(newest) if newest else None
-
-    def after(value: str) -> datetime | None:
-        moment = when(value)
-        return moment if moment and (since is None or moment > since) else None
-
-    naming: dict[int, list[Pull]] = {}
-    for pull in pulls:
-        number = reference(pull, tracker)
-        if number is not None:
-            naming.setdefault(number, []).append(pull)
-    moments: list[datetime] = []
-    landed = failed = 0
-    counted: set[int] = set()
-    for issue in closed:
-        moment = after(issue.closed_at)
-        if (WORK_LABEL in issue.labels and not is_retro(issue) and moment
-                and landed_issue(issue, naming.get(issue.number, []), branch)):
-            landed += 1
-            counted.add(issue.number)
-            moments.append(moment)
-    for issue in [*closed, *opened]:
-        if WORK_LABEL not in issue.labels or ESCALATED_LABEL not in issue.labels or is_retro(issue):
-            continue
-        partial = landing_of(issue, naming.get(issue.number, []), branch)
-        if partial is not None:  # a partial landing is a landing, never a failure
-            moment = after(partial.merged_at)
-            if moment and issue.number not in counted:
-                landed += 1
-                moments.append(moment)
-            continue
-        moment = after(issue.updated_at)
-        if moment:
-            failed += 1
-            moments.append(moment)
-    count = landed + failed * settings["failure_weight"]
-    start = since or min(moments, default=None)
-    elapsed = (now - start).days if start else 0
-    reason = due_reason("retro", count, "came back", settings["due_after"], settings["days"],
-                        elapsed)
-    return Countdown("retro", newest.created_at or newest.closed_at if newest else None,
-                     newest.number if newest else None, landed, failed, count,
-                     settings["due_after"], settings["days"], elapsed, bool(reason), reason,
-                     sorted(issue.number for issue in opened if is_retro(issue)))
+def issue_json(issue: Issue, state: str) -> dict:
+    """An issue as the trigger reads it (components/review-due Issue)."""
+    return {"number": issue.number, "title": issue.title, "state": state,
+            "state_reason": issue.state_reason, "labels": list(issue.labels),
+            "closed_at": issue.closed_at, "created_at": issue.created_at,
+            "updated_at": issue.updated_at}
 
 
-def landed_issue(issue: Issue, naming: list[Pull], branch: str) -> bool:
-    return landed(issue, landing_of(issue, naming, branch))
+def pull_json(pull: Pull) -> dict:
+    """A pull request as the trigger reads it (components/review-due Pull)."""
+    return {"number": pull.number, "base": pull.base, "body": pull.body,
+            "merged_at": pull.merged_at}
+
+
+def due_request(closed: list[Issue], opened: list[Issue], pulls: list[Pull], tracker: str,
+                branch: str, root: Path, now: datetime, run: int = 0) -> dict:
+    """The trigger's request over what was read: the closed and the open issues, the pull
+    requests, the project's [retro] and [overhaul] tables as written, and with `run` the run
+    whose window it reads."""
+    request = {"now": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+               "tracker": tracker, "base": branch,
+               "settings": {table: work_tickets.se_table(root, table) for table in RUN_KINDS},
+               "issues": [*(issue_json(issue, "closed") for issue in closed),
+                          *(issue_json(issue, "open") for issue in opened)],
+               "pulls": [pull_json(pull) for pull in pulls]}
+    if run:
+        request["run"] = run
+    return request
+
+
+def ask_due(request: dict) -> dict[str, Countdown]:
+    """Both countdowns of `request` from SE's one review trigger (scripts/review_door.py); its
+    refusal, a setting out of range among them, as QueueError."""
+    review_door = sibling("review_door")
+    try:
+        answer = review_door.ask(request)
+    except review_door.ReviewDoorError as error:
+        raise QueueError(f"the review trigger refused: {error}") from error
+    return {kind: countdown_of(answer[kind]) for kind in RUN_KINDS}
+
+
+def settings(root: Path, table: str) -> dict[str, int]:
+    """`[<table>]` of se.toml as the trigger reads it, each key over its built-in (`retro` or
+    `overhaul`), by asking the trigger itself, which owns the built-ins and the ranges."""
+    # No issue read, so no moment matters: the epoch, not the clock.
+    found = ask_due(due_request([], [], [], "", "", root, datetime.fromtimestamp(0, timezone.utc)))[table]
+    return {"due_after": found.due_after, "days": found.days, "budget": found.budget}
 
 
 #: The reads a door offers for the cut-off read of the countdowns (`recent_reads`); a door
@@ -1257,145 +1285,118 @@ def landed_issue(issue: Issue, naming: list[Pull], branch: str) -> bool:
 CUT_OFF_READS = ("closed_issues_labelled", "closed_issues_until", "pulls_until")
 
 
-def recent_reads(door, opened: list[Issue], overhauls: bool, tracker: str,
-                 branch: str) -> tuple[list[Issue], list[Pull]]:
+def run_starts(runs: list[Issue], opened: list[Issue], root: Path,
+               now: datetime) -> dict[str, datetime | None]:
+    """Where each kind's countdown starts, by the trigger over the runs alone (a start depends on
+    nothing else): the newest counted run's start, None for the whole history."""
+    found = ask_due(due_request(runs, [issue for issue in opened if run_kind_of(issue)], [], "",
+                                "", root, now))
+    return {kind: when(item.since) if item.since else None for kind, item in found.items()}
+
+
+def recent_reads(door, opened: list[Issue], overhauls: bool, tracker: str, branch: str,
+                 root: Path, now: datetime) -> tuple[list[Issue], list[Pull]]:
     """The closed issues and pull requests the countdowns need, from a door that reads them newest
     update first (`closed_issues_until`, `pulls_until`) and the runs by their label
     (`closed_issues_labelled`, RETRO_LABEL and the overhaul's): the runs first, then the closed
-    issues back to the start of the newest counted retro and, with `overhauls` and an overhaul
-    found, the newest overhaul, whichever is older; an older issue cannot count, as its update is
-    never before its creation or its close. With no retro yet, every closed issue is read.
+    issues back to where the retro's countdown starts and, with `overhauls` and an overhaul found,
+    the overhaul's, whichever is older (`run_starts`, the trigger's answer); an older issue cannot
+    count, as its update is never before its creation or its close. With no retro yet, every
+    closed issue is read.
 
-    The pull requests are read back to the newest retro's start and on while a work issue closed
-    since then has no landing read yet, down to that issue's creation: a landing merged before
-    the retro started counts for an issue closed after it.
+    The pull requests are read back to the retro's start and on while a work issue closed since
+    then has no landing read yet, down to that issue's creation: a landing merged before the retro
+    started counts for an issue closed after it.
 
     The countdowns are those of the whole read wherever every run older than the cut-off carries
-    its label, as the filing labels them (overhaul.py file_run): the overhaul countdown counts
-    the retros the label reads find, and those the closed issues read find by their title."""
+    its label, as the filing labels them (overhaul.py file_run)."""
     overhaul = sibling("overhaul")
-    newest: dict[str, datetime | None] = {"retro": None, "overhaul": None}
-    kinds = ("retro", "overhaul") if overhauls else ("retro",)
-
-    def note(issue: Issue) -> None:
-        start = run_start(issue)
-        if not start or not counted_run(issue):
-            return
-        for kind, test in (("retro", is_retro), ("overhaul", overhaul.is_overhaul)):
-            if test(issue) and (newest[kind] is None or start > newest[kind]):
-                newest[kind] = start
-
-    def cutoff() -> datetime | None:
-        """The older of the newest retro's start and, where that countdown is on and one was
-        found, the newest overhaul's; None with no retro yet (read everything)."""
-        starts = [newest[kind] for kind in kinds if kind == "retro" or newest[kind]]
-        return None if None in starts else min(starts)
-
-    for issue in opened:
-        note(issue)
     runs: dict[int, Issue] = {}
     for label in (RETRO_LABEL, overhaul.OVERHAUL_LABEL):
         for item in door.closed_issues_labelled(label):
             issue = issue_of(item)
-            if "pull_request" not in item and (is_retro(issue) or overhaul.is_overhaul(issue)):
-                note(issue)
+            if "pull_request" not in item and run_kind_of(issue):
                 runs[issue.number] = issue
+    if not complete_closes(door, list(runs.values())):
+        return list(runs.values()), []
+    starts = run_starts(list(runs.values()), opened, root, now)
+    kinds = ("retro", "overhaul") if overhauls else ("retro",)
+    limits = [starts[kind] for kind in kinds if kind == "retro" or starts[kind]]
+    limit = None if None in limits else min(limits)
     closed: dict[int, Issue] = {}
 
     def stop_issue(item: dict) -> bool:
         issue = issue_of(item)
-        limit, updated = cutoff(), when(issue.updated_at)
+        updated = when(issue.updated_at)
         if limit and updated and updated < limit:
             return True
         if "pull_request" not in item:
-            note(issue)
             closed[issue.number] = issue
         return False
 
     door.closed_issues_until(stop_issue)
     closed = {**runs, **closed}
-    since = newest["retro"]
+    since = starts["retro"]
     waiting = {issue.number: when(issue.created_at) for issue in closed.values()
-               if WORK_LABEL in issue.labels and not is_retro(issue) and counted_run(issue)
+               if WORK_LABEL in issue.labels and not is_retro(issue)
                and (since is None or not issue.closed_at or when(issue.closed_at) > since)}
-
-    def stop_pull(item: dict) -> bool:
-        updated = when(first(item, "updated_at", "updatedAt"))
-        if since and updated and updated < since and all(
-                created and updated < created for created in waiting.values()):
-            return True
-        found = pull_of(item)
-        if found.merged_at and found.base == branch:
-            waiting.pop(reference(found, tracker), None)
-        return False
-
-    return list(closed.values()), [pull_of(item) for item in door.pulls_until(stop_pull)]
+    pulls = door.pulls_until(landings_read(since, waiting, tracker, branch))
+    return list(closed.values()), [pull_of(item) for item in pulls]
 
 
-def countdowns(door, tracker: str, branch: str, root: Path,
-               now: datetime) -> dict[str, Countdown] | None:
-    """The retro and the overhaul countdowns over what `door` reads: the open issues whole; the
-    closed issues and the pull requests only as far back as `recent_reads` says, where the door
-    has the cut-off reads (CUT_OFF_READS: GhDoor, ToolDoor), else whole (FileDoor), with the same
-    countdowns; each closed issue's close time read one by one where the list names none (the
-    host's `list_issues`), only for those updated since the newest run started; None where the
-    door is still missing answers."""
+def countdown_reads(door, tracker: str, branch: str, root: Path,
+                    now: datetime) -> tuple[list[Issue], list[Issue], list[Pull]] | None:
+    """What the countdowns read through `door`: the open issues whole; the closed issues and the
+    pull requests only as far back as `recent_reads` says, where the door has the cut-off reads
+    (CUT_OFF_READS: GhDoor, ToolDoor), else whole (FileDoor), with the same countdowns; each
+    closed issue's close time read one by one where the list names none (the host's
+    `list_issues`), only for the runs and the work issues updated since a countdown's start;
+    None where the door is still missing answers."""
     opened = [issue_of(item) for item in door.open_issues()]
     if all(hasattr(door, name) for name in CUT_OFF_READS):
         closed, pulls = recent_reads(door, opened, sibling("overhaul").countdown_on(root), tracker,
-                                     branch)
+                                     branch, root, now)
     else:
         closed = [issue_of(item) for item in door.closed_issues()]
         pulls = [pull_of(item) for item in door.pulls()]
     if door.missing:
         return None
-    overhaul = sibling("overhaul")
-    starts = [run_start(issue) for issue in [*closed, *opened]
-              if (is_retro(issue) or overhaul.is_overhaul(issue)) and issue.created_at]
-    oldest = min((moment for moment in starts if moment), default=None)
     for issue in closed:
-        if issue.closed_at:
-            continue
-        run = is_retro(issue) or overhaul.is_overhaul(issue)
-        if run or (WORK_LABEL in issue.labels and (oldest is None or not issue.updated_at
-                                                   or when(issue.updated_at) > oldest)):
-            read = issue_of(door.issue(issue.number))
-            issue.closed_at, issue.state_reason = read.closed_at, read.state_reason
-            issue.created_at = issue.created_at or read.created_at
+        if not issue.closed_at and run_kind_of(issue):
+            complete_closes(door, [issue])
     if door.missing:
         return None
-    return {"retro": retro_countdown(closed, opened, pulls, tracker, branch,
-                                     settings(root, "retro"), now),
-            "overhaul": overhaul.overhaul_countdown(closed, opened, settings(root, "overhaul"),
-                                                    now)}
+    starts = [moment for moment in run_starts([issue for issue in closed if run_kind_of(issue)],
+                                              opened, root, now).values() if moment]
+    oldest = min(starts, default=None)
+    complete_closes(door, [issue for issue in closed if not issue.closed_at
+                           and WORK_LABEL in issue.labels
+                           and (oldest is None or not issue.updated_at
+                                or when(issue.updated_at) > oldest)])
+    if door.missing:
+        return None
+    return closed, opened, pulls
 
 
-# The countdowns' settings (se.toml [retro] and [overhaul], docs/fleet.md "Retro due"), each with its
-# built-in: how much makes a run due, what a failure weighs, and after how many days one with
-# anything to look at is due. 0 switches a rule off, except a retro's due_after.
-SETTINGS = {"retro": {"due_after": DUE_AFTER, "failure_weight": 5, "days": 7},
-            "overhaul": {"due_after": 3, "days": 30}}
+def countdowns(door, tracker: str, branch: str, root: Path,
+               now: datetime) -> dict[str, Countdown] | None:
+    """The retro and the overhaul countdowns over what `door` reads (`countdown_reads`), as SE's
+    one review trigger answers them (`ask_due`); None where the door is still missing answers."""
+    read = countdown_reads(door, tracker, branch, root, now)
+    if read is None:
+        return None
+    return ask_due(due_request(*read, tracker, branch, root, now))
 
 
-def settings(root: Path, table: str) -> dict[str, int]:
-    """`[<table>]` of se.toml as SETTINGS reads it, each key checked: a whole number, 0 for off
-    (a retro's due_after positive)."""
-    given = work_tickets.se_table(root, table)
-    found = {}
-    for key, default in SETTINGS[table].items():
-        value = given.get(key, default)
-        least = 1 if (table, key) == ("retro", "due_after") else 0
-        if isinstance(value, bool) or not isinstance(value, int) or value < least:
-            kind = "a positive whole number" if least else "a whole number, 0 for off"
-            raise QueueError(f"{table}.{key} in {root / 'se.toml'} must be {kind}; "
-                             f"fix it or remove it for the built-in {default}")
-        found[key] = value
-    return found
-
-
-def due_after(root: Path, table: str = "retro") -> int:
-    """`[<table>] due_after` in se.toml (SETTINGS): how much makes a run of that kind due."""
-    return settings(root, table)["due_after"]
+def window_countdown(door, read: Read, number: int, tracker: str, branch: str, root: Path,
+                     now: datetime) -> Countdown | None:
+    """The retro countdown at retro `number`'s start (0: now) over its window's reads, the open
+    issues among them, by the review trigger: collect counts what `due` and the greeting counted,
+    from the same start; None where the door is still missing answers."""
+    if door.missing:
+        return None
+    return ask_due(due_request(read.issues, read.opened, read.pulls, tracker, branch, root, now,
+                               number if read.until else 0))["retro"]
 
 
 def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
@@ -1407,8 +1408,11 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     (`door.missing`). With `refusals`, the refused deliveries and declined reviews
     (`refusal_records`); with `signals`, the session signals of those files
     (`session_signals`)."""
-    read = read_window(door, number, since, retro, tracker, branch)
+    read = read_window(door, number, root, now, since, retro, tracker, branch)
     if read is None:
+        return None
+    countdown = window_countdown(door, read, number, tracker, branch, root, now)
+    if countdown is None:
         return None
     issues, pulls, last, window, in_window = read.issues, read.pulls, read.last, read.window, read.in_window
     by_number = {issue.number: issue for issue in issues}
@@ -1597,7 +1601,8 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     scripts = se_usage.script_candidates(uses, read.in_window)
     return Collected(
         Window(number, read.since, read.since_retro,
-               now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), read.start),
+               read.until or now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), read.start,
+               countdown),
         sizes, closed, list(checks.values()),
         {"retro": last.number, "sizes": previous.get("sizes"), "findings": scored,
          **({"classes": patterns} if patterns else {})}
@@ -2053,13 +2058,20 @@ def collect_lines(found: Collected) -> list[str]:
     """Step 1: what collect read, each part a `###` section."""
     window = found.window
     starts = {
-        CLOSED_RETRO: f"when retro #{window.since_retro} closed",
+        STARTED_RETRO: f"when retro #{window.since_retro} started",
         GIVEN: "as --since gives"}
     if window.since:
         lines = [f"Window: work issues closed after {window.since}, {starts[window.start]}, "
                  f"up to {window.until}."]
     else:
-        lines = [f"Window: the whole history up to {window.until}; no retro issue has closed."]
+        lines = [f"Window: the whole history up to {window.until}; no retro has run."]
+    counted = window.countdown
+    if counted is not None:
+        lines += ["", f"Count: {counted.count} came back ({counted.landed} landed, "
+                      f"{counted.failed} failed) "
+                      + (f"since #{counted.since_run} started {counted.since}" if counted.since_run
+                         else "in the whole history")
+                      + ", the retro countdown `retro.py due` and the greeting count."]
     previous = (found.previous or {}).get("sizes") or {}
     lines += ["", "### Sizes", ""]
     if previous:
@@ -3123,18 +3135,23 @@ def since_of(value: str | None) -> str | None:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def read_door(root: Path, answers: Path | None, tracker: str, remote: str):
+    """The door a command reads GitHub through: the answer files where `answers` names them, else
+    the plan's placeholders where the session hands GitHub off (without gh), else gh."""
+    if answers is not None:
+        return FileDoor(answers, tracker, remote)
+    if work_tickets.hand_off():
+        return FileDoor(Path("<dir>"), tracker, remote)
+    return GhDoor(root, tracker, remote)
+
+
 def run_collect(args: argparse.Namespace) -> int:
     root = work_tickets.worktree_root(args.worktree)
     tracker = work_tickets.resolve_repo(root, args.repo)
     remote = work_tickets.remote_repo(root) or tracker
     branch = work_tickets.integration_branch(root)
     ref = work_tickets.integration_ref(root)
-    if args.answers is not None:
-        door = FileDoor(args.answers, tracker, remote)
-    elif work_tickets.hand_off():
-        door = FileDoor(Path("<dir>"), tracker, remote)
-    else:
-        door = GhDoor(root, tracker, remote)
+    door = read_door(root, args.answers, tracker, remote)
     checked(door, args.retro, "retro.py collect")
     sessions = None
     if args.sessions is not None:
@@ -3207,7 +3224,8 @@ def countdown_lines(found: dict[str, Countdown]) -> list[str]:
                               else "in the whole history"),
             f"{kind}_days": str(item.elapsed_days),
             f"{kind}_state": (f"open: {', '.join(f'#{n}' for n in item.open)}" if item.open
-                              else f"due: {item.reason}" if item.due else "not due")}
+                              else f"due: {item.reason}" if item.due
+                              else f"held: {item.held}" if item.held else "not due")}
     return sibling("interfaces").write(DUE_TEMPLATE, values).split("\n")
 
 
@@ -3215,17 +3233,13 @@ def run_due(args: argparse.Namespace) -> int:
     root = work_tickets.worktree_root(args.worktree)
     tracker = work_tickets.resolve_repo(root, args.repo)
     remote = work_tickets.remote_repo(root) or tracker
-    if args.answers is not None:
-        door = FileDoor(args.answers, tracker, remote)
-    elif work_tickets.hand_off():
-        door = FileDoor(Path("<dir>"), tracker, remote)
-    else:
-        door = GhDoor(root, tracker, remote)
+    door = read_door(root, args.answers, tracker, remote)
     found = countdowns(door, tracker, work_tickets.integration_branch(root), root,
                        datetime.now(timezone.utc))
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"retro.py due --answers {directory}{' --json' if args.json else ''}"
+                f"{' --file' if args.file else ''}"
                 f"{f' --repo {args.repo}' if args.repo else ''} --worktree {root}")
         print("gh is not signed in, so the session runs these GitHub steps with its GitHub tools "
               f"and saves their answers into {directory}:")
@@ -3235,7 +3249,21 @@ def run_due(args: argparse.Namespace) -> int:
         print(json.dumps({kind: asdict(item) for kind, item in found.items()}, indent=2))
     else:
         print("\n".join(countdown_lines(found)))
+    if args.file:
+        print(file_due(root, args.repo, found))
     return 0
+
+
+def file_due(root: Path, repo: str | None, found: dict[str, Countdown]) -> str:
+    """`due --file`: file the due run and nothing else, the retro first where both are, as the
+    filing check would before any other issue; nothing while a run is open or none is due."""
+    opened = [f"{kind} #{number}" for kind, item in found.items() for number in item.open]
+    if opened:
+        return f"Filed nothing: {', '.join(opened)} is open."
+    for kind, filing in (("retro", file_new), ("overhaul", sibling("overhaul").file_new)):
+        if found[kind].due:
+            return filing(root, repo).strip()
+    return "Filed nothing: no retro or overhaul is due."
 
 
 #: retro.py's commands as one kern component (docs/start.md "Commands as components"), retro; each
@@ -3313,13 +3341,7 @@ def make_parser() -> argparse.ArgumentParser:
     deck_command.add_argument("--draft", type=Path, metavar="FILE",
                               help="the draft retro.py collect wrote, its block judged (default: "
                                    "its known path, where collect writes it)")
-    deck_command.add_argument("--destination", type=Path, required=True, metavar="HTML",
-                              help="the deck's HTML file")
-    deck_command.add_argument("--host", choices=sibling("deck").HOSTS,
-                              help="the host the person's answers go back to (deck.py build "
-                                   "--host; default: the one this runs under)")
-    deck_command.add_argument("--answers", type=Path, metavar="FILE",
-                              help="the person's answers (answers.json): build the deck as their record")
+    sibling("deck").report_arguments(deck_command)
     deck_command.add_argument("--worktree", default=".",
                               help="the checkout of the repository (default: .)")
     deck_command.set_defaults(run=run_deck)
@@ -3377,9 +3399,14 @@ def make_parser() -> argparse.ArgumentParser:
         description="Count what came back since the newest retro started (a landing 1, an "
                     "escalated work issue its failure_weight) and the retros closed since the "
                     "newest overhaul started, and say whether either is due by se.toml [retro] "
-                    "and [overhaul] (docs/fleet.md \"Retro due\") or a run of its kind is open; "
-                    "work_tickets.py file runs the same check first.")
+                    "and [overhaul], held by its min gap, or a run of its kind is open "
+                    "(docs/fleet.md \"Retro due\"), as SE's one review trigger "
+                    "(components/review-due) answers; work_tickets.py file runs the same check "
+                    "first.")
     due_command.add_argument("--json", action="store_true", help="the countdowns as JSON")
+    due_command.add_argument("--file", action="store_true",
+                             help="file the due run and nothing else (the retro first where "
+                                  "both are); nothing while a run is open or none is due")
     due_command.add_argument("--answers", type=Path, metavar="DIR",
                              help="without gh: the directory the session saves the plan's "
                                   "answers into")
@@ -3392,18 +3419,8 @@ def make_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = make_parser().parse_args(argv)
-    words = [args.command]
-    routed = sibling("se_components").routed(
-        Path(__file__), words, list(sys.argv[1 + len(words):] if argv is None else argv[len(words):]),
-        args.command in INTERACTIVE_COMMANDS)
-    if routed is not None:
-        return routed
-    try:
-        return args.run(args)
-    except QueueError as error:
-        print(f"retro.py: {error}", file=sys.stderr)
-        return 1
+    return se_script.dispatch(__file__, make_parser().parse_args(argv), argv, INTERACTIVE_COMMANDS,
+                              refused=QueueError)
 
 
 if __name__ == "__main__":

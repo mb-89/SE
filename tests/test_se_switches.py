@@ -248,7 +248,7 @@ def test_the_overhaul_countdown_is_on_without_se_toml(tmp_path):
     import retro
 
     switch = default_of("[overhaul] due_after")
-    assert retro.due_after(tmp_path, "overhaul") == 3 and overhaul.countdown_on(tmp_path)
+    assert retro.settings(tmp_path, "overhaul")["due_after"] == 3 and overhaul.countdown_on(tmp_path)
     assert switch.default == "on" and se_switches.state(switch, 0) == "off"
 
 
