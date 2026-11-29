@@ -2,7 +2,7 @@
 
 # Rules
 
-The 87 rules in force: the rule book's 74 and 13 guidance notes, the notes after the book.
+The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -86,6 +86,7 @@ The 87 rules in force: the rule book's 74 and 13 guidance notes, the notes after
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |
+| `new-dependency-license` | A branch that adds a dependency names its license in the field report: the SPDX id, the file and version it was read from, and what the binary links of it. Read it before you add a dependency. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
