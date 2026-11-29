@@ -101,30 +101,24 @@ after Pact's pending pacts.
 - **Counted:** `retro.py collect` counts each `Expectation:` item as a planning miss, since the
   design should have named the interface before the work started.
 
-## Needed by first
+## Unblock others first
 
-A piece that other work depends on lands first, whatever its size, and the dependency is written
-into both issues when SE files them, so the worker who starts only reads its own issue. The
-person, 29 Nov: "first of all, make sure you are not blocking anybody else. That's the first
-thing you should do."
+Issues are atomic, a box runs a batch of them, and what others wait on lands first. The person,
+29 Nov: "first of all, make sure you are not blocking anybody else. That's the first thing you
+should do. And then you can do stuff that doesn't block anybody."
 
-- **The split of scope:** a worker's scope is its own work; SE's scope is the whole system, and
-  SE does not do the work. The person: "Like a worker, the scope of a worker is its own work, not
+- **Issues are atomic:** a new feature is its own issue; a bug fix still rides as a comment on
+  the next related issue.
+- **Dependencies are GitHub's native links**, each meaning the whole issue: as issues are atomic,
+  no link needs a note, and no body text repeats it. The person: "I feel like issues in GitHub
+  have a way of being, like there is metadata that you can use to see if they are blocked by
+  something else, right?"
+- **Unblock others first:** a box delivers the issue another issue or box waits on before the
+  rest of its batch.
+- **The split of scope:** a worker's scope is its own batch, SE's is the whole system, and SE
+  does not do the work. The person: "Like a worker, the scope of a worker is its own work, not
   the whole system. The scope of SE is the whole system, but it doesn't do the work."
-- **At filing:** a piece another open or planned issue depends on is never grouped. `file` files
-  it alone where an open issue on the same part names it under Blocked by or Needed by, or where
-  it is blocked by that issue, and refuses `--attach` to such an issue; the same-part rule holds
-  for everything else.
-- **Both entries:** where the new issue needs another, `file --blocked-by <n> [--piece <text>]`
-  names `#<n>` under the new issue's Blocked by and writes `#<new> <title>: <piece>` under
-  #<n>'s Needed by; `block` does the same for an issue already filed.
-  - Where the new issue makes something an open issue needs, the two entries go the other way.
-  - SE writes both in the same step whenever it changes an issue (a rider, a redesign, a moved
-    piece) in a way another then depends on.
-- **The worker:** it does the pieces under its issue's Needed by first and delivers them first,
-  from its own branch, with `deliver --part-of`: the description names the issue `Part of`, so
-  the landing keeps it open and claimed. It merges main back and continues; its last pull
-  request, from the same branch, closes the issue. It never searches other issues for
-  dependents.
-- **Found during work:** a dependency a worker finds goes to SE through the integrator, and SE
-  records it in both issues; the worker does not.
+  - SE creates every dependency link when it files an issue, or when it changes one that others
+    then depend on.
+  - A worker reads only its issues and never searches for dependents; a dependency it finds
+    during work goes to SE.

@@ -266,11 +266,12 @@ its tools.
 - **Learnings** ([wrk-013](../skills/work-model/references/rules.md#wrk-013-every-mistake-becomes-a-learning)):
   each thing that went wrong on your side that teaches something becomes a learning, a rule or
   guidance note of at most three sentences, riding on a running worker as above.
-- **Needed by first** ([Needed by first](../skills/work-model/references/scheduling.md#needed-by-first)):
-  your scope is the whole system, a worker's its own work.
-  - When you file or change an issue, read the open issues and record each dependency in both:
-    Blocked by on the waiting issue and Needed by on the one it waits for (`file --blocked-by <n>
-    --piece <text>`, `block`); a piece another issue depends on is filed alone.
+- **Unblock others first** ([Unblock others first](../skills/work-model/references/scheduling.md#unblock-others-first)):
+  your scope is the whole system, a worker's its own batch, and you do not do the work.
+  - Issues are atomic: a new feature is its own issue; a bug fix rides as a comment on the next
+    related issue.
+  - You create every dependency link, GitHub's native one, meaning the whole issue, when you file
+    an issue or change one that others then depend on; no body text repeats it.
   - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs
     to be entered there."
 - **A need from another module**, escalated by an integrator: you own the designs and decide it

@@ -220,6 +220,8 @@ pull request carries its field report.
     `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
     which files it and records why it stands alone on it.
   - A retro or an overhaul groups its findings by part before filing.
+  - A new feature is never attached: issues are atomic, and a feature is its own issue
+    ([Unblock others first](references/scheduling.md#unblock-others-first)).
   - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
     each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
     worker instead of a second one.
@@ -355,9 +357,10 @@ boundary.
 - **What another issue owns**: a worker never makes a change another open issue owns, such as a
   component pin, a shared file's format or a rename. It names that issue as its blocker, says so
   to the integrator, and builds on that issue's branch once it lands.
-- **Needed by first**: what others depend on lands first, and SE records each dependency in both
-  issues when it files or changes one; a worker reads only its own issue
-  ([Needed by first](references/scheduling.md#needed-by-first)).
+- **Unblock others first**: issues are atomic, a dependency is GitHub's native link meaning the
+  whole issue, a box delivers what another waits on before the rest of its batch, and SE, whose
+  scope is the whole system, creates every link; a worker reads only its issues
+  ([Unblock others first](references/scheduling.md#unblock-others-first)).
 - **Every turn ends with what the person is needed for.** An agent that talks to the person ends
   each turn with a last line saying what it needs from them: each decision or action with its
   link, or `Nothing from you right now.` An agent that reports to another agent (a worker, a retro
