@@ -11887,6 +11887,85 @@ def run_file(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("file-drafts", "for SE: file a list of work issues as one operation: each as file files it, "
+                        "one line per issue as it goes, its labels read back, stopping at the first "
+                        "failure with its cause",
+         WORKTREE,
+         arg("drafts", type=Path,
+             help="a JSON list of drafts, each an object with title, body_file or fields, and "
+                  "optional labels and blocked_by; paths relative to the list's folder"),
+         REPO)
+def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
+    return file_drafts(root, args.drafts, args.repo)
+
+
+FILED_NUMBER = re.compile(r"/issues/(\d+)\b")
+
+
+def file_drafts(root: Path, listing: Path, repo: str | None) -> int:
+    """File each draft of `listing` as `file` files it, printing one line per draft as it goes; where
+    gh files it, read its labels back. Stops at the first draft that fails, naming it and the
+    cause, exit code 1; the drafts after it are not filed. Exit code 0 once every draft is filed."""
+    drafts = read_drafts(listing)
+    target = resolve_repo(root, repo)
+    total = len(drafts)
+    for index, draft in enumerate(drafts, 1):
+        said = f"draft {index} of {total} ({draft['title']})"
+        try:
+            line = file_work_issue(root, draft["title"], draft["body_file"], draft["blocked_by"], repo,
+                                   tuple(draft["labels"]), draft["fields"])
+            if line.startswith("Filed ") and not hand_off() and (found := FILED_NUMBER.search(line)):
+                missing = missing_labels(root, target, int(found[1]), draft["labels"])
+                if missing:
+                    raise QueueError(f"#{found[1]} was filed without the labels {', '.join(missing)}")
+        except QueueError as error:
+            print(f"{said}: stopped: {error}", flush=True)
+            print(f"file-drafts: stopped at {said}; {total - index} draft(s) after it not filed", flush=True)
+            return 1
+        print(f"{said}: {line}", flush=True)
+    print(f"file-drafts: {total} draft(s) filed", flush=True)
+    return 0
+
+
+def missing_labels(root: Path, repo: str, number: int, extra: list[str]) -> list[str]:
+    """The labels a filed work issue lacks, read back: `work`, its repository's and the draft's,
+    compared without case."""
+    wanted = [label for label in work_labels(root, repo) if label != "ready"] + list(extra)
+    read = json.loads(run_gh(root, ["issue", "view", str(number), "--json", "labels",
+                                    *repo_arguments(repo)]) or "{}")
+    have = {str(label.get("name", "")).casefold() for label in read.get("labels", [])
+            if isinstance(label, dict)}
+    return [label for label in wanted if label.casefold() not in have]
+
+
+def read_drafts(listing: Path) -> list[dict]:
+    """The drafts of the JSON list `listing`, each with title, body_file or fields (paths resolved
+    against the list's folder), labels and blocked_by; QueueError names the first wrong one."""
+    try:
+        data = json.loads(read_text_file(listing, "draft list"))
+    except json.JSONDecodeError as error:
+        raise QueueError(f"file-drafts: {listing} is no JSON ({error})") from error
+    if not isinstance(data, list) or not data:
+        raise QueueError(f"file-drafts: {listing} must hold a non-empty JSON list of drafts")
+    drafts = []
+    for index, item in enumerate(data, 1):
+        where = f"file-drafts: draft {index} of {listing}"
+        if not isinstance(item, dict) or not isinstance(item.get("title"), str) or not item["title"].strip():
+            raise QueueError(f"{where} needs a title")
+        if unknown := sorted(set(item) - {"title", "body_file", "fields", "labels", "blocked_by"}):
+            raise QueueError(f"{where}: unknown key {unknown[0]!r}")
+        if ("body_file" in item) == ("fields" in item):
+            raise QueueError(f"{where} needs exactly one of body_file and fields")
+        labels, blocked = item.get("labels", []), item.get("blocked_by", [])
+        if not isinstance(labels, list) or not all(isinstance(label, str) for label in labels):
+            raise QueueError(f"{where}: labels must be a list of strings")
+        if not isinstance(blocked, list) or not all(isinstance(n, int) and not isinstance(n, bool) for n in blocked):
+            raise QueueError(f"{where}: blocked_by must be a list of issue numbers")
+        paths = {key: listing.parent / str(item[key]) if key in item else None for key in ("body_file", "fields")}
+        drafts.append({"title": item["title"], **paths, "labels": labels, "blocked_by": blocked})
+    return drafts
+
+
 @command("route", "for SE: route a checked outside issue as a work issue in one edit: retitle it "
                   "to its name, label it work, ready and repo:<name>, and append the "
                   "routing section with the handled record to its body",
@@ -13727,7 +13806,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",
-     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "route",
+     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "file-drafts", "route",
       "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
@@ -13779,7 +13858,7 @@ READ_ONLY_COMMANDS = {
 #: checkout (se_components' streamed_call): progress streams, and each GitHub step of their plans
 #: goes through kern's `github.step` (RelayDoor) instead of a plan the session runs and reads back.
 STREAMED_COMMANDS = frozenset(
-    {"integrate", "rehearse", "refs request", "refs apply", "file", "route", "fleet-check",
+    {"integrate", "rehearse", "refs request", "refs apply", "file", "file-drafts", "route", "fleet-check",
      "start", "beat"})
 
 

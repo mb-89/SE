@@ -9756,3 +9756,82 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
     assert work_tickets.frozen_at(later) is None
     assert any("What took the longest" in problem
                for problem in work_tickets.field_report_problems(later, None))
+
+
+# Filing several issues as one operation (work_tickets.py file-drafts): each as `file` files it,
+# one line per draft as it goes, its labels read back, stopping at the first failure with its cause.
+
+
+def drafts_list(folder: Path, *titles: str, **extra) -> Path:
+    for title in titles:
+        (folder / f"{title}.md").write_text("## Goal\n\nA filed package.\n", encoding="utf-8")
+    listing = folder / "drafts.json"
+    listing.write_text(json.dumps([{"title": title, "body_file": f"{title}.md", **extra} for title in titles]),
+                       encoding="utf-8")
+    return listing
+
+
+def filing(numbers: dict[str, int | Exception], filed: list[tuple]):
+    """A stand-in for file_work_issue: the issue each title gets, or the error it raises."""
+    def file_work_issue(root, title, body, blocked, repo, extra=(), fields=None, *rest, **more):
+        filed.append((title, body.name, tuple(blocked), extra))
+        outcome = numbers[title]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return f"Filed work issue https://git.example/owner/repo/issues/{outcome}"
+    return file_work_issue
+
+
+def test_file_drafts_files_each_with_a_line_as_it_goes_reads_its_labels_back_and_exits_0(
+        worktree, gh, monkeypatch, capsys):
+    filed: list[tuple] = []
+    monkeypatch.setattr(work_tickets, "file_work_issue", filing({"one-thing": 11, "two-thing": 12}, filed))
+    gh.issue["labels"] = [{"name": "Work"}, {"name": "repo:REPO"}, {"name": "discovery"}]
+    listing = drafts_list(worktree, "one-thing", "two-thing", labels=["discovery"], blocked_by=[4])
+    assert run(worktree, "file-drafts", str(listing), "--repo", "git.example/owner/repo") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "draft 1 of 2 (one-thing): Filed work issue https://git.example/owner/repo/issues/11",
+        "draft 2 of 2 (two-thing): Filed work issue https://git.example/owner/repo/issues/12",
+        "file-drafts: 2 draft(s) filed"]
+    assert filed == [("one-thing", "one-thing.md", (4,), ("discovery",)),
+                     ("two-thing", "two-thing.md", (4,), ("discovery",))]
+    assert [call[:3] for call in gh.calls] == [["issue", "view", "11"], ["issue", "view", "12"]]
+
+
+def test_file_drafts_stops_at_the_first_failure_naming_the_draft_and_its_cause(worktree, gh, monkeypatch, capsys):
+    filed: list[tuple] = []
+    refused = work_tickets.QueueError("file: the work template refuses the body")
+    monkeypatch.setattr(work_tickets, "file_work_issue",
+                        filing({"one-thing": 11, "two-thing": refused, "three-thing": 13}, filed))
+    gh.issue["labels"] = [{"name": "work"}, {"name": "repo:repo"}]
+    listing = drafts_list(worktree, "one-thing", "two-thing", "three-thing")
+    assert run(worktree, "file-drafts", str(listing), "--repo", "git.example/owner/repo") == 1
+    assert capsys.readouterr().out.splitlines()[1:] == [
+        "draft 2 of 3 (two-thing): stopped: file: the work template refuses the body",
+        "file-drafts: stopped at draft 2 of 3 (two-thing); 1 draft(s) after it not filed"]
+    assert [title for title, *_ in filed] == ["one-thing", "two-thing"]
+
+
+def test_file_drafts_stops_where_a_filed_issue_lacks_a_label(worktree, gh, monkeypatch, capsys):
+    monkeypatch.setattr(work_tickets, "file_work_issue", filing({"one-thing": 11}, []))
+    gh.issue["labels"] = [{"name": "work"}]
+    listing = drafts_list(worktree, "one-thing", labels=["discovery"])
+    assert run(worktree, "file-drafts", str(listing), "--repo", "git.example/owner/repo") == 1
+    assert "draft 1 of 1 (one-thing): stopped: #11 was filed without the labels repo:repo, discovery" in (
+        capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("data, said", [
+    ("[]", "a non-empty JSON list"), ("{", "is no JSON"), ('[{"body_file": "x.md"}]', "needs a title"),
+    ('[{"title": "a-b"}]', "exactly one of body_file and fields"),
+    ('[{"title": "a-b", "body_file": "x", "fields": "y"}]', "exactly one of body_file and fields"),
+    ('[{"title": "a-b", "body_file": "x", "via": 1}]', "unknown key 'via'"),
+    ('[{"title": "a-b", "body_file": "x", "labels": "work"}]', "labels must be a list"),
+    ('[{"title": "a-b", "body_file": "x", "blocked_by": ["4"]}]', "blocked_by must be a list"),
+])
+def test_file_drafts_refuses_a_wrong_list_before_filing_anything(worktree, monkeypatch, data, said):
+    monkeypatch.setattr(work_tickets, "file_work_issue", lambda *a, **k: pytest.fail("filed"))
+    listing = worktree / "drafts.json"
+    listing.write_text(data, encoding="utf-8")
+    with pytest.raises(work_tickets.QueueError, match=re.escape(said)):
+        work_tickets.read_drafts(listing)
