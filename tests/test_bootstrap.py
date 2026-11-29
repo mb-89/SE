@@ -368,23 +368,41 @@ def test_a_start_that_moved_se_runs_once_more_carrying_what_it_said(machine):
     (home / "refresh-moves").touch()
     result = run(home, fake_bin(base), project, "--hook", stdin=START)
     assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
-    assert (home / "refreshes").read_text(encoding="utf-8").splitlines() == ["refresh"]  # once: no loop
+    assert (home / "refreshes").read_text(encoding="utf-8").splitlines() == ["update"]  # once: no loop
     notes = greeting_call(home).split(" --hook ")[1]
     assert notes.startswith("--note se bootstrap: installing uv into ")
     assert "--note se bootstrap: installing Python 3.11" in notes
-    assert notes.index("installing Python") < notes.index("--note SE: 1.0.0 -> 1.0.1, refreshed at this start")
+    assert notes.index("installing Python") < notes.index("--note SE: 1.0.0 -> 2.0.0, updated at this start")
 
 
 @HOOK_STEPS
-def test_a_refresh_whose_binary_cannot_be_placed_starts_with_the_se_in_place_in_one_line(machine):
-    """The se binary moves SE at start (components/start): where it cannot be placed, the refresh
+def test_every_start_runs_the_update_first_and_hands_its_lines_to_the_session(machine):
+    """The update at start (docs/start.md "Start and refresh"): whatever the agent, the start runs
+    the update before the components and the greeting, so no session starts on a stale checkout
+    or SE; what it says where SE did not move is the session's, line by line."""
+    home, project, base = machine
+    uv_in_place(home)
+    (home / "update-says").write_text("Checkout: main fast-forwarded to 1234567\nkern: 3.0.0 -> 3.1.0\n",
+                                      encoding="utf-8", newline="\n")
+    result = run(home, fake_bin(base), project, "--hook", stdin=START)
+    assert result.returncode == 0 and result.stdout == '{"greeting": 1}\n', result.stdout + result.stderr
+    assert (home / "refreshes").read_text(encoding="utf-8").splitlines() == ["update"]
+    notes = greeting_call(home)
+    assert "--note Checkout: main fast-forwarded to 1234567 --note kern: 3.0.0 -> 3.1.0" in notes
+    order = [line.split()[0] for line in calls(home) if line.split()[0] in ("components", "greeting")]
+    assert order == ["components", "greeting"]
+
+
+@HOOK_STEPS
+def test_an_update_whose_binary_cannot_be_placed_starts_with_what_is_in_place_in_one_line(machine):
+    """The se binary updates at start (components/start): where it cannot be placed, the update
     fails open, naming why, and the start goes on."""
     home, project, base = machine
     unplaced(home, project)
     result = run(home, fake_bin(base), project, "--hook", stdin=START)
     assert result.returncode == 0, result.stdout + result.stderr
     assert not (home / "refreshes").exists()
-    assert (f"SE: no refresh at start: the se binary {sh(kern_bin(home))} is not in place: no {NAME} "
+    assert (f"SE: no update at start: the se binary {sh(kern_bin(home))} is not in place: no {NAME} "
             f"{APP_VERSION} release at {APP_BASE}, and no go to build it from {sh(ROOT)}/{BUILD_DIR}") in result.stdout.splitlines()
 
 
@@ -411,8 +429,8 @@ ASSET = f"{NAME}-{APP_VERSION}-{PLATFORM}.{'zip' if WINDOWS else 'tar.gz'}"
 # `start-hooks`, the start's hooks step (components/start), is logged as `hooks <its arguments>`
 # and says nothing, as where the hooks are in place; its `start-components`, the components step,
 # is logged as `components <its arguments>`, prints `components-say` where it exists and stops the
-# start where `components-stop` does; its `start-refresh`, the refresh at start, is logged apart
-# and moves SE where `refresh-moves` exists, else has nothing to move; its `start-status`, SE's
+# start where `components-stop` does; its `start-update`, the update at start, is logged apart,
+# prints `update-says` where it exists and moves SE where `refresh-moves` exists, else moves no SE; its `start-status`, SE's
 # greeting, is logged as `greeting <its arguments>` and prints a greeting unless `status-fails`
 # exists.
 FAKE_KERN = """#!/bin/sh
@@ -421,10 +439,11 @@ case "$1" in start-status)
   echo "greeting $*" >> "$HOME/calls"
   [ -f "$HOME/status-fails" ] && exit 1; echo '{"greeting": 1}'; exit 0 ;;
 esac
-case "$1" in start-refresh)
-  echo refresh >> "$HOME/refreshes"
+case "$1" in start-update)
+  echo update >> "$HOME/refreshes"
+  [ -f "$HOME/update-says" ] && cat "$HOME/update-says"
   [ -f "$HOME/refresh-moves" ] || exit 1
-  echo "SE: 1.0.0 -> 1.0.1, refreshed at this start"; exit 0 ;;
+  echo "SE: 1.0.0 -> 2.0.0, updated at this start"; exit 0 ;;
 esac
 case "$1" in start-components)
   echo "components $*" >> "$HOME/calls"

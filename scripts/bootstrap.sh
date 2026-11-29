@@ -12,11 +12,13 @@
 #            (binary_ready); a required one missing stops the start
 #   identity in --hook mode: the project's commit identity, set as setup.sh sets it
 #   hooks    in --hook mode: the project's core.hooksPath where it is unset, set as setup.sh sets it
-#   SE       in --hook mode: an installed SE that is a git checkout behind SE's latest release within
-#            its major is moved to it first by the se binary (`se start-refresh`, placed for it by
-#            binary_ready), and the start then runs again
-#            from the moved tree, so the core starts from its pins; a refresh that fails starts with
-#            the SE in place and says so in one line
+#   update   in --hook mode, before anything else of the session: the start's update, by the se binary
+#            (`se start-update`, placed for it by binary_ready): the project's checkout brought to the
+#            newest tip of its branch and the integration branch, SE moved to its newest release
+#            across a major too, and the project's pins and locks to the newest releases, as
+#            /se:update does; where SE moved, the start then runs again from the moved tree, so the
+#            core starts from its pins and the session reads the new agent file; an update that
+#            fails or stops starts with what is in place and says so in its lines
 #   kern     in --hook mode, for a project inside a git checkout: the application binary
 #            (se_modules.py app-binary) — kern's core plus the application's Go components where it
 #            has any (the `se` binary for SE), else the bare kern — fetched for this platform into ~/.se/bin/<name>-<version> in the background (or built
@@ -57,7 +59,7 @@ hook=false
 binary=false
 [ "${1:-}" = "--binary" ] && binary=true
 notes=()
-# The lines the start before a refresh said (se start-refresh), carried into this one.
+# The lines the start before SE's move said (se start-update), carried into this one.
 if [ -n "${SE_START_REFRESHED:-}" ]; then
   while IFS= read -r line; do [ -n "$line" ] && notes+=("$line"); done <<<"$SE_START_REFRESHED"
 fi
@@ -102,7 +104,7 @@ if $hook && [ "$se_payload_host" = copilot ] &&
   rm -f "$claim"
   (set -C && : >"$claim") 2>/dev/null || exit 0
 fi
-# A start after a compaction runs no release refresh, module sync, commit identity or hooks again:
+# A start after a compaction runs no update, module sync, commit identity or hooks again:
 # they ran at the session's own start. Every other kind (startup, resume, clear, or none) runs every
 # step.
 compact=false
@@ -488,21 +490,23 @@ if ! uv python find ">=$python_version" >/dev/null 2>&1; then
     need "installing Python with uv failed (offline?). Run this again when online: uv python install $python_version"
 fi
 
-# SE itself (docs/start.md "Start and refresh"): where the installed SE moved to a newer release, the start
-# runs again from the moved tree, once, carrying what this one said. The se binary moves it
-# (`se start-refresh`, components/start), placed for it first (binary_ready). It fails open: a
-# refresh that cannot reach the remote or fails, or a binary not in place, says so in one line and
-# the start goes on with the SE in place.
+# The update at start (docs/start.md "Start and refresh"): every
+# session, whatever its agent, starts current, as the hook runs before the agent gets control and
+# needs no permission of the session's. The se binary runs it (`se start-update`, components/start),
+# placed for it first (binary_ready); where SE moved, the start runs again from the moved tree,
+# once, carrying what this one said. It fails open: an update that cannot reach a remote, stops at
+# the checkout or fails, or a binary not in place, says so in its lines and the start goes on with
+# what is in place.
 if $hook && ! $compact && [ -z "${SE_START_REFRESHED:-}" ]; then
   if binary_ready; then
-    if line="$("$bin" start-refresh --se "$se_root" --root "$project" 2>/dev/null)"; then
+    if said="$("$bin" start-update --se "$se_root" --root "$project" 2>/dev/null)"; then
       carried=""
       for note in ${notes[@]+"${notes[@]}"}; do carried+="$note"$'\n'; done
-      SE_START_REFRESHED="$carried$line" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
+      SE_START_REFRESHED="$carried$said" exec bash "$se_root/scripts/bootstrap.sh" --hook <<<"$payload"
     fi
-    [ -n "$line" ] && notes+=("$line")
+    while IFS= read -r line; do [ -n "$line" ] && notes+=("$line"); done <<<"$said"
   else
-    notes+=("SE: no refresh at start: the se binary${bin:+ $bin} is not in place: $cause")
+    notes+=("SE: no update at start: the se binary${bin:+ $bin} is not in place: $cause")
   fi
 fi
 
