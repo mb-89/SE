@@ -444,10 +444,12 @@ def greeting_call(home: Path) -> str:
     return start
 
 
-def settled(home: Path) -> list[str]:
-    """The calls once the background half of kern's first start has ended: its bash rings the
-    test's bell as it exits (BASH_RINGS)."""
-    BELLS[home].wait(lambda heard: any(line.startswith("background --kern-") for line in heard))
+def settled(home: Path, mode: str = "--kern-") -> list[str]:
+    """The calls once the background half of kern's first start has ended, the first whose mode
+    starts with `mode`: its bash rings the test's bell as it exits (BASH_RINGS). A hook start whose
+    binary is not in place can run two: the placement before the refresh (`--kern-place`) and,
+    where that outlasts the wait, the kern step's own fetch that starts the core."""
+    BELLS[home].wait(lambda heard: any(line.startswith(f"background {mode}") for line in heard))
     return calls(home)
 
 
@@ -848,7 +850,7 @@ def test_a_fetch_that_outlasts_the_wait_goes_on_and_the_start_names_kern_failed(
         f"--kern-failed fetching the {NAME} {APP_VERSION} release for {PLATFORM} took longer than 0 s and goes on "
         f"in the background; start the session again once {sh(kern_bin(home))} is in place")
     (home / "go-on").touch()
-    assert f"kern start --root {sh(project)} --home {SE_ROOT}" in settled(home), "the fetch went on"
+    assert f"kern start --root {sh(project)} --home {SE_ROOT}" in settled(home, "--kern-fetch"), "the fetch went on"
 
 
 @KERN_STEP
