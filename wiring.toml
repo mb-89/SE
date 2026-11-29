@@ -115,7 +115,7 @@ config = { level = "warn" }
 "github.template-accept" = "template.accept"
 
 # The Stop hooks (docs/fleet.md "Stop hook"): the delivery component's stop-check answers them inside the
-# hook, in its own warm process; scripts/se_hook.sh falls back to running it directly.
+# hook, in its own warm process; the session hook (components/hook) falls back to running it directly.
 [hooks]
 Stop = "work_tickets.py stop-check"
 SubagentStop = "work_tickets.py stop-check"

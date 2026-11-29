@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # The host table: the one place that names how SE tells which host and which cloud runs it, and how
-# each host's hook payload names its fields. The hook scripts source it (se_hook.sh, bootstrap.sh);
-# scripts/hosts.py reads the same lines as a pure module, environment in, host and cloud out. Each
-# table is one line `SE_<NAME>=(<entry> ...)`, so both can read it.
+# each host's hook payload names its fields. The hook scripts source it (se_hook.sh);
+# scripts/hosts.py reads the same lines as a pure module (se_bootstrap.py's), environment in, host
+# and cloud out. Each table is one line `SE_<NAME>=(<entry> ...)`, so both can read it.
 #
 # Where the project is, in this order: the first of these variables that is set, then the hook
 # payload's cwd, then the working directory. Copilot names no project variable that its docs hold to.
@@ -18,7 +18,7 @@ SE_HOOK_HOSTS=(SE_HOOK_HOST claude copilot)
 # The clouds, each `<cloud>:<variable>` (set and not empty) or `<cloud>:<variable>=<value>` (that
 # value, in any case). `ci` is any GitHub Actions run, not a host.
 SE_CLOUD_MARKS=(claude:CLAUDE_CODE_REMOTE=true ci:GITHUB_ACTIONS=true)
-# The field se_hook.sh adds to a Stop payload it posts for Copilot, `"<field>":"copilot"`: kern hands the
+# The field the session hook (components/hook) adds to a Stop payload it posts for Copilot, `"<field>":"copilot"`: kern hands the
 # payload on as it is, so the delivery check knows the host in whichever process judges it.
 SE_PAYLOAD_HOST=(se_host)
 # Copilot's camelCase payload fields and the snake_case name Claude Code's payload, kern and
