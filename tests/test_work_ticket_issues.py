@@ -2626,6 +2626,19 @@ def test_start_creates_a_worktree_from_the_newest_main_and_marks_the_issue(
             "--repo", "git.example/owner/repo"] in fake.calls
 
 
+def test_a_start_that_cannot_make_its_worktree_leaves_no_claim_no_label_and_no_branch(
+        main_checkout, monkeypatch, capsys):
+    fake = start_fakes(monkeypatch)
+    git_ok("-C", str(main_checkout), "branch", BRANCH)  # git worktree add -b refuses it
+
+    assert run(main_checkout, "start", "5") == 1
+    assert "is not claimed and nothing was changed" in capsys.readouterr().err
+    origin = main_checkout.parent / "origin.git"
+    assert git_run(origin, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    assert not [call for call in fake.calls if call[:2] in (["issue", "edit"], ["issue", "comment"])]
+    assert not (main_checkout.parent / f"{main_checkout.name}.worktrees").exists()
+
+
 def test_a_start_from_a_scratch_clone_puts_the_worktree_under_the_main_checkout_s_root(
         main_checkout, local_config, monkeypatch, capsys):
     """integrate run from a scratch clone starts its workers beside the project's main checkout,

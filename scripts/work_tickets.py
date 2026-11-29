@@ -5340,6 +5340,8 @@ def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_roo
                              "is not claimed and nothing was changed") from error
         added = run_git(root, "worktree", "add", "-b", branch, str(path), commit)
         if added.returncode != 0:
+            if made_root:
+                shutil.rmtree(directory_path, ignore_errors=True)
             raise QueueError(f"git worktree failed: {failure_detail(added)}; #{number} is not "
                              "claimed and nothing was changed")
         if own is not None:
