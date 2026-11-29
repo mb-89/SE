@@ -1,0 +1,28 @@
+# The template gate's triggers: which PreToolUse calls SE's session hook (the se binary's
+# `session-hook`, components/hook) hands to `se_templates.py gate`; every other call costs what it
+# did. Embedded in the binary; SE's Python tests read it too (tests/test_se_templates.py,
+# tests/test_version_control.py), so each list has one owner.
+
+# SE's guarded GitHub writes: the keys of scripts/se_templates.py GATE_TOOLS, in its order.
+gate_tools = ["issue_write", "add_issue_comment", "update_issue_comment", "create_pull_request",
+              "update_pull_request", "pull_request_review_write", "add_comment_to_pending_review",
+              "add_reply_to_pull_request_comment", "merge_pull_request"]
+
+# The file tools the gate judges where a template claims a path: Claude Code's by their whole name,
+# the GitHub ones as a guarded tool's name reads (se_templates.py FILE_TOOLS, GITHUB_FILE_TOOLS).
+file_tools = ["Write", "Edit", "MultiEdit"]
+github_file_tools = ["push_files", "create_or_update_file"]
+
+# The host's create_session, of any server, by the last part of its name: the session gate
+# (se_templates.py SESSION_TOOLS).
+session_tools = ["create_session"]
+
+# The command layer (scripts/version_control.py, the doors' block list), which no switch turns off:
+# a shell call naming `git` as a word whose command holds one of git_writes, and a GitHub tool of
+# vc_tools. Every git entry of the block list holds a word of git_writes and every tool entry is in
+# vc_tools (tests/test_version_control.py).
+git_writes = ["push", "no-verify", "commit"]
+vc_tools = ["update_pull_request_branch", "enable_pr_auto_merge"]
+
+# The input keys of a shell tool, whose string the shell reader reads (se_templates.py SHELL_KEYS).
+shell_keys = ["command", "input", "script"]
