@@ -39,7 +39,7 @@ def test_every_command_is_declared_once_and_the_wiring_places_every_group() -> N
         "review.py brief", "review.py file", "retro.py collect", "retro.py deck", "retro.py file",
         "retro.py due", "retro.py outcome", "retro.py bless", "retro.py overhaul-new", "retro.py overhaul-read",
         "retro.py overhaul-deck", "retro.py overhaul-file", "timeline.py",
-        "deck.py build", "deck.py answers", "se.py new app", "se.py component add",
+        "deck.py build", "deck.py answers", "se.py new app", "se.py new repo", "se.py component add",
         "se_templates.py list", "se_templates.py draft", "se_templates.py check", "se_templates.py fill",
         "se_templates.py gate",
         "se_templates.py check-files", "se_templates.py backstop", "se_guidance.py collect",
