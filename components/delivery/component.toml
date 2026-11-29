@@ -32,7 +32,7 @@ help = "set the checkout's commit identity (machine-local public_identity, else 
 class = "batch"
 
 [commands."work_tickets.py deliver"]
-usage = "work_tickets.py deliver --worktree WORKTREE [--integrator-session INTEGRATOR_SESSION]"
+usage = "work_tickets.py deliver --worktree WORKTREE [--integrator-session INTEGRATOR_SESSION]\n                        [--part-of]"
 summary = "sync, check the field report, push, and create or update the pull ..."
 group = "Delivery"
 help = "sync, check the field report, push, and create or update the pull request whose description carries it; files no issue. It never exits non-zero without a message"
@@ -60,7 +60,7 @@ help = "say whether a commit's tree is acceptable on the integration branch, the
 class = "batch"
 
 [commands."work_tickets.py pr-body"]
-usage = "work_tickets.py pr-body [--worktree WORKTREE] [--issue-body ISSUE_BODY]\n                        [--issue-url ISSUE_URL] --field-report FILE"
+usage = "work_tickets.py pr-body [--worktree WORKTREE] [--issue-body ISSUE_BODY]\n                        [--issue-url ISSUE_URL] --field-report FILE [--part-of]"
 summary = "print the pull request description deliver writes: Fixes <issue> ..."
 group = "Delivery"
 help = "print the pull request description deliver writes: Fixes <issue> where the report is complete and all its acceptance shows before the merge, else Refs <issue> (every partial, and acceptance seen only after the merge), then the field report between its markers; without a work issue, the report states `Work issue: none, authorized fix`"

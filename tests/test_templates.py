@@ -732,16 +732,18 @@ def test_a_field_names_a_pattern_a_function_a_list_and_a_mapping(tmp_path):
 # Contracts with SE's own writers
 
 
-def blocked(monkeypatch, body: str, blocker: int) -> str:
-    """`work_tickets.block`'s edited body, its GitHub calls faked."""
+def blocked(monkeypatch, body: str, blocker: int, edit: int = 0) -> str:
+    """`work_tickets.block`'s edited body, its GitHub calls faked: the waiting issue's (`edit` 0)
+    or, as the blocker reads the same body here, the blocker's with its Needed by (`edit` 1)."""
     written: list[str] = []
-    monkeypatch.setattr(work_tickets, "fetch_issue", lambda *_: {"repo": "o/r", "body": body})
+    monkeypatch.setattr(work_tickets, "fetch_issue",
+                        lambda *_: {"repo": "o/r", "title": WORK_TITLE, "body": body})
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "o/r")
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, arguments: "42")
     monkeypatch.setattr(work_tickets, "run_gh_with_body",
                         lambda root, arguments, text: written.append(text) or "")
     work_tickets.block(ROOT, 5, blocker, "o/r")
-    return written[-1]
+    return written[edit]
 
 
 def test_blocks_output_passes_the_work_template(catalog, monkeypatch):
@@ -754,6 +756,10 @@ def test_blocks_output_passes_the_work_template(catalog, monkeypatch):
         document = templates.parse(work, body, "feat/templates-20261116")
         assert not rules(templates.check(work, document), "refuse")
     assert templates.parse(work, twice).fields["blocked_by"] == ["#3", "#4", "#5"]
+    needing = blocked(monkeypatch, WORK_BODY, 12, edit=1)
+    assert f"## Needed by\n\n#5 {WORK_TITLE}: the whole issue\n" in needing
+    assert not rules(templates.check(work, templates.parse(work, needing, "feat/templates-20261116")),
+                     "refuse")
 
 
 def test_open_points_pass_the_work_template_and_survive_render(catalog):
@@ -2078,8 +2084,8 @@ def tracker_comment(catalog, monkeypatch) -> list[Case]:
 
 
 def blocker_link(catalog, monkeypatch) -> list[Case]:
-    return [Case("issue.edit", "work", blocked(monkeypatch, WORK_BODY, 12), WORK_TITLE,
-                 labels=WORK_LABELS)]
+    return [Case("issue.edit", "work", blocked(monkeypatch, WORK_BODY, 12, edit), WORK_TITLE,
+                 labels=WORK_LABELS) for edit in (0, 1)]
 
 
 def plan_of(make, templates_by_step: dict[str, str | None]):

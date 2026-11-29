@@ -4043,20 +4043,23 @@ def unhomed_pieces(report: str, work_number: int | None) -> list[str]:
     return [name for name, text in left_pieces(report) if piece_home(text, work_number) is None]
 
 
-def pull_request_body(issue: dict[str, object] | None, report: str) -> str:
+def pull_request_body(issue: dict[str, object] | None, report: str, part_of: bool = False) -> str:
     """The pull request description: `Fixes <issue>` only where the report is complete and all
     its acceptance shows before the merge, else `Refs <issue>`: for every partial report and for
     acceptance seen only after the merge, so the pull request never says it fixes what it left,
     and a merge of it on GitHub, outside `integrate`, would not close the issue; then the field
     report `report` between its markers, without the template's comments. An authorized fix has
-    no work issue and states that explicitly as its first line."""
+    no work issue and states that explicitly as its first line. With `part_of`, a delivery of the
+    pieces another issue needs first, it is `Part of <issue>`: the issue stays open and claimed
+    (closed_by), and the branch's last pull request closes it (work model "Needed by first")."""
     if issue is None:
         if field_report_issue(report) is not None:
             raise QueueError("An issue-free delivery must say `Work issue: none, authorized fix`")
         return "Work issue: none, authorized fix\n\n" + marked_report(report)
     result = FIELD_REPORT_RESULT_PATTERN.search(report)
     partial = result is not None and result.group(1) == "partial"
-    keyword = ("Refs" if partial or post_merge_acceptance(str(issue.get("body", ""))) else "Fixes")
+    keyword = ("Part of" if part_of else "Refs" if partial
+               or post_merge_acceptance(str(issue.get("body", ""))) else "Fixes")
     return f"{keyword} {issue['url']}\n\n{marked_report(report)}"
 
 
@@ -4228,11 +4231,12 @@ def platform_warning(root: Path, report: str, check_runs: Path | None = None) ->
     )
 
 
-def deliver(root: Path) -> int:
+def deliver(root: Path, part_of: bool = False) -> int:
     """Merge current main, check the field report against it, run the checks `acceptance` misses on
     the merge (run_acceptance), push, and open or update the pull request whose description carries
     the report; returns the pull request's number. No issue is
-    filed. Without an issue snapshot, the report must explicitly declare an authorized fix."""
+    filed. Without an issue snapshot, the report must explicitly declare an authorized fix. With
+    `part_of`, the description names the work issue `Part of` (pull_request_body)."""
     issue = load_snapshot(root)
     if issue is None:
         body = None
@@ -4275,13 +4279,14 @@ def deliver(root: Path) -> int:
     surface_proof(root, report, integration_ref(root), "nothing was pushed")
     if issue is not None:
         feedback.phase("the issue rule on the description")
-        issue_rule(pull_request_body(issue, report), "the description deliver posts",
+        issue_rule(pull_request_body(issue, report, part_of), "the description deliver posts",
                    int(issue["number"]), issue, str(issue.get("repo") or remote), "nothing was pushed")
     door = delivery_door(root, remote)
     run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
     try:
-        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report), door)
+        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report, part_of),
+                                      door)
     except BaseException:
         sibling("late_push").restore(root / ".se" / "work", before)
         raise
@@ -4700,7 +4705,10 @@ def hook_event_of(text: str) -> dict[str, object]:
     return data if isinstance(data, dict) else {}
 
 
-def block(root: Path, number: int, blocker: int, repo: str | None) -> None:
+def block(root: Path, number: int, blocker: int, repo: str | None, piece: str | None = None) -> None:
+    """Link #`number` as blocked by #`blocker`: GitHub's native link, `#<blocker>` under the
+    waiting issue's Blocked by, and the waiting issue with the `piece` it needs (the whole issue
+    where None) under the blocker's Needed by, so the blocker's worker delivers it first."""
     issue = fetch_issue(root, number, resolve_repo(root, repo))
     target_repo = issue["repo"]
     hostname = repo_host(target_repo)
@@ -4723,22 +4731,41 @@ def block(root: Path, number: int, blocker: int, repo: str | None) -> None:
             *hostname_argument, "-F", f"issue_id={internal_blocker_id}",
         ],
     )
-    sections = markdown_sections(issue["body"])
-    blocked = sections.get("blocked by", "")
-    entries = [line for line in blocked.splitlines() if line.strip()]
-    reference = f"#{blocker}"
-    if reference not in entries:
-        entries.append(reference)
-    replacement = "## Blocked by\n\n" + "\n".join(entries).rstrip() + "\n"
-    body = issue["body"]
-    pattern = r"^## Blocked by\s*\n.*?(?=^## |\Z)"
-    if re.search(pattern, body, flags=re.MULTILINE | re.DOTALL):
-        body = re.sub(pattern, replacement + "\n", body, flags=re.MULTILINE | re.DOTALL)
-    else:
-        body = body.rstrip() + "\n\n" + replacement
     run_gh_with_body(
-        root, ["issue", "edit", str(number), *repo_arguments(target_repo)], body
-    )
+        root, ["issue", "edit", str(number), *repo_arguments(target_repo)],
+        with_entry(str(issue["body"]), "Blocked by", f"#{blocker}"))
+    needing = str(fetch_issue(root, blocker, target_repo)["body"])
+    listed = section(markdown_sections(needing), NEEDED_BY.casefold())
+    if piece is None and re.search(rf"^#{number}\b", listed, flags=re.MULTILINE):
+        return  # named already, with the piece it waits for
+    run_gh_with_body(
+        root, ["issue", "edit", str(blocker), *repo_arguments(target_repo)],
+        with_entry(needing, NEEDED_BY, needed_by_entry(number, str(issue["title"]), piece)))
+
+
+# The section of a blocker that names each issue waiting on it and the piece it waits for, which
+# `block` writes beside the waiting issue's Blocked by (the work model's "Needed by first").
+NEEDED_BY = "Needed by"
+WHOLE_ISSUE = "the whole issue"
+
+
+def needed_by_entry(number: int, title: str, piece: str | None) -> str:
+    """One line of a blocker's Needed by: the waiting issue, its title and the piece it needs."""
+    return f"#{number} {title}: {piece or WHOLE_ISSUE}"
+
+
+def with_entry(body: str, heading: str, entry: str) -> str:
+    """`body` with `entry` as a line of its `## <heading>` section, once: the section is made at
+    the end where it is missing, and an entry already there is not repeated."""
+    sections = markdown_sections(body)
+    entries = [line for line in sections.get(heading.casefold(), "").splitlines() if line.strip()]
+    if entry not in entries:
+        entries.append(entry)
+    replacement = f"## {heading}\n\n" + "\n".join(entries).rstrip() + "\n"
+    pattern = rf"^## {re.escape(heading)}\s*\n.*?(?=^## |\Z)"
+    if re.search(pattern, body, flags=re.MULTILINE | re.DOTALL):
+        return re.sub(pattern, lambda _: replacement + "\n", body, flags=re.MULTILINE | re.DOTALL)
+    return body.rstrip() + "\n\n" + replacement
 
 
 def issue_api(root: Path, repo: str, path: str) -> dict[str, object]:
@@ -7231,14 +7258,16 @@ def file_work_issue(
     root: Path, title: str, file: Path | None, blockers: list[int], repo: str | None,
     extra: tuple[str, ...] = (), fields: Path | None = None, hold: bool = False, *,
     gate: bool = True, ready: bool = True, finding=None, attach: int | None = None,
-    separate: str | None = None,
+    separate: str | None = None, piece: str | None = None,
 ) -> str:
     """File a work issue with its labels and the `extra` ones, once (dedupe: work model, Issues);
     where an open work issue touches the same part (`shared_parts`), file nothing until `attach`
     names the issue the text is added to as a comment, or `separate` says why it stands alone,
     which is recorded on the filed issue (work model, Issues, "Same part, one issue");
     with blockers, link them first and add `ready` last, so the issue is never startable before its
-    blockers are linked. The body is `file`, or `fields` rendered through the work template, checked
+    blockers are linked, each blocker's Needed by naming the new issue and `piece` (`block`); a
+    piece another open issue depends on, or one that depends on one, is never grouped with it and
+    files alone (`same_part`). The body is `file`, or `fields` rendered through the work template, checked
     against it (docs/templating.md "Templates"). The filing check runs first (`filing_check`), unless `gate` is
     off: a run it files itself. Without `ready` the issue carries no `ready` label, as a run its
     own agent runs. Returns the filed issue's URL, or the line naming the twin it answered."""
@@ -7268,7 +7297,8 @@ def file_work_issue(
             "without --blocked-by and name the blockers as #<n> in the body's Blocked by, which "
             "holds the issue back from ready and start with no link, or run it where gh is "
             "signed in")
-    shared, listed = same_part(root, repo, title.strip(), body, attach, separate)
+    shared, listed, alone = same_part(root, repo, title.strip(), body, attach, separate, blockers)
+    separate = separate or alone
     if attach is not None:
         return attach_to(root, repo, attach, title.strip(), body)
     outcome = filed_once(root, repo, "file", title.strip(), body,
@@ -7285,7 +7315,7 @@ def file_work_issue(
                   f"with `retro.py outcome {finding} --issue <number>`.")
     if outcome.number is not None and not outcome.duplicate and blockers:
         for blocker in blockers:
-            block(root, outcome.number, blocker, repo)
+            block(root, outcome.number, blocker, repo, piece)
         if not outcome.held and ready:
             run_gh(root, ["issue", "edit", str(outcome.number), "--add-label", "ready",
                           *repo_arguments(repo)])
@@ -7293,11 +7323,14 @@ def file_work_issue(
 
 
 def same_part(root: Path, repo: str, title: str, body: str, attach: int | None,
-              separate: str | None) -> tuple[list[tuple[int, str, list[str]]], list[dict[str, object]] | None]:
+              separate: str | None, blockers: list[int] | None = None
+              ) -> tuple[list[tuple[int, str, list[str]]], list[dict[str, object]] | None, str | None]:
     """The open work issues on the part `body` touches (`shared_parts`), its title's twins aside,
-    as `file` reads them just before it files, and the open issues read; refused where there are
-    some and neither `attach` nor `separate` answers them. Without gh it reads through kern's
-    relay, else names the read for the session and gives none."""
+    as `file` reads them just before it files, the open issues read, and why it files alone where
+    a dependency decides that (`depended_on`); refused where some remain that neither `attach`
+    nor `separate` answers, and where `attach` names one it depends on, or that depends on it:
+    a piece another issue waits on is never grouped (work model, "Needed by first"). Without gh it
+    reads through kern's relay, else names the read for the session and gives none."""
     if hand_off():
         door = relay_door(root, repo)
         if door is None:
@@ -7305,7 +7338,7 @@ def same_part(root: Path, repo: str, title: str, body: str, attach: int | None,
                   "(list_issues); where one's Design owner names a path this body's Design owner "
                   "names, add the text to it as a comment instead (work model, Issues, \"Same part, "
                   "one issue\")")
-            return [], None
+            return [], None, None
         issues = door.open_issues()
     else:
         issues = open_issues(root, repo)
@@ -7315,12 +7348,39 @@ def same_part(root: Path, repo: str, title: str, body: str, attach: int | None,
     if attach is not None and attach not in {number for number, _, _ in shared}:
         raise QueueError(f"file --attach {attach}: #{attach} is no open work issue on the part this "
                          f"body's Design owner names; on it: {shared_lines(shared) or 'none'}")
-    if shared and attach is None and not separate:
+    linked = depended_on(title, body, blockers or [], shared, issues)
+    if attach is not None and attach in linked:
+        raise QueueError(f"file --attach {attach}: {linked[attach]}, so it is never grouped with "
+                         f"#{attach}; file it alone, each naming the other under Blocked by and "
+                         "Needed by (work model, \"Needed by first\")")
+    rest = [item for item in shared if item[0] not in linked]
+    alone = ("; ".join(f"#{number}: {why}" for number, why in sorted(linked.items()))
+             + ", and a piece another issue waits on is filed alone") if linked and not rest else None
+    if rest and attach is None and not separate:
+        shared = rest
         raise QueueError(
             f"file {title}: open work issues touch the same part, {shared_lines(shared)}; add the "
             "text to one with --attach <n>, or file it alone with --separate \"<why it stands "
             "alone>\" (work model, Issues, \"Same part, one issue\")")
-    return shared, issues
+    return shared, issues, alone
+
+
+def depended_on(title: str, body: str, blockers: list[int], shared: list[tuple[int, str, list[str]]],
+                issues: list[dict[str, object]]) -> dict[int, str]:
+    """The issues of `shared` a dependency links to the issue being filed, each with how: one it
+    is blocked by (`blockers`, or `#<n>` under its body's Blocked by), and one whose Blocked by or
+    Needed by names it, by `#<n>`-free title, as a plan names a piece not filed yet."""
+    own = {int(found) for found in re.findall(r"#(\d+)\b", section(markdown_sections(body), "blocked by"))}
+    bodies = {int(str(issue["number"])): str(issue.get("body") or "") for issue in issues}
+    linked = {}
+    for number, _, _ in shared:
+        theirs = markdown_sections(bodies.get(number, ""))
+        if number in blockers or number in own:
+            linked[number] = f"it is blocked by #{number}"
+        elif any(re.search(rf"(?<![\w/-]){re.escape(title)}(?![\w/-])", section(theirs, name))
+                 for name in ("blocked by", NEEDED_BY.casefold())):
+            linked[number] = f"#{number}'s Blocked by names it"
+    return linked
 
 
 def attach_comment(title: str, body: str) -> str:
@@ -10242,6 +10302,9 @@ def issue_line_pattern(*keywords: str) -> re.Pattern[str]:
 # issue, close it; `Refs` names one it leaves open.
 CLOSES_PATTERN = issue_line_pattern("closes", "fixes")
 REFS_PATTERN = issue_line_pattern("refs")
+# A delivery of the pieces another issue waits on (the work model's "Needed by first"): `Part of
+# <issue>` lands it, the issue stays open and its branch claimed, and the worker continues there.
+PART_OF_PATTERN = issue_line_pattern(r"part\s+of")
 
 
 def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[int]:
@@ -10251,24 +10314,36 @@ def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[i
                    if number or repo.casefold() == own})
 
 
-def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[list[int], bool]:
+def closed_by(description: str, tracker: str,
+              work_number: int | None) -> tuple[list[int], bool, bool]:
     """What `integrate` closes for the pull request `description`: every other issue of `tracker`
-    it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, and whether the work
-    issue closes, which it does unless the description names it only with `Refs`."""
+    it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, whether the work
+    issue closes, which it does unless the description names it only with `Refs` or `Part of`,
+    and whether it is a part (`is_part_of`), whose issue also stays claimed."""
     closes = named_by(description, tracker, CLOSES_PATTERN)
-    work = work_number in closes or work_number not in named_by(description, tracker, REFS_PATTERN)
-    return [number for number in closes if number != work_number], work
+    part = is_part_of(description, tracker, work_number)
+    work = not part and (work_number in closes
+                         or work_number not in named_by(description, tracker, REFS_PATTERN))
+    return [number for number in closes if number != work_number], work, part
+
+
+def is_part_of(description: str, tracker: str, work_number: int | None) -> bool:
+    """Whether `description` names its work issue with `Part of`: a delivery of the pieces another
+    issue needs first, after which the issue stays open and claimed (PART_OF_PATTERN)."""
+    return work_number is not None and work_number in named_by(description, tracker, PART_OF_PATTERN)
 
 
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
                   comment: str, pending: list[str], left: list[str] | None = None,
-                  also: list[int] | None = None, close_work: bool = True) -> Plan:
+                  also: list[int] | None = None, close_work: bool = True,
+                  part: bool = False) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
     Each issue of `also`, the others the description closes (`closed_by`), gets the same comment
     and closes with it. Without `close_work`, a description that names the work issue only with
-    `Refs`, the work issue gets its comment and stays open.
+    `Refs`, the work issue gets its comment and stays open. With `part`, a `Part of` delivery, it
+    also stays claimed: its `in-progress` label and beat stay, as its worker continues on it.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close."""
@@ -10289,10 +10364,10 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
              {**pulls, "pullNumber": pull_number, "state": "closed"}),
         Step("comment_issue", "add_issue_comment",
              {**issues, "issue_number": work_number, "body": comment}),
-        label_step(tracker, work_number, "in-progress", add=False),
-        beat_step(tracker, work_number, write=False),
+        *(() if part else (label_step(tracker, work_number, "in-progress", add=False),
+                           beat_step(tracker, work_number, write=False))),
         *unready,
-        *(() if pending or not close_work else (Step("close_issue", "issue_write", {
+        *(() if pending or not close_work or part else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
             "state_reason": "completed"}),)),
         *(step for number in also or () for step in (
@@ -10480,7 +10555,8 @@ def integrate(
         raise QueueError(f"Pull request #{pull_number} has no head branch")
     feedback.phase(f"guard {branch} against its field report")
     guard(root, branch, report)
-    unhomed = unhomed_pieces(report, work_number)
+    unhomed = ([] if is_part_of(str(pull.get("body") or ""), tracker, work_number)
+               else unhomed_pieces(report, work_number))  # a part's pieces stay on its own issue
     if unhomed:
         reason = (f"pull request #{pull_number} is a partial delivery whose Not delivered gives "
                   f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, so each "
@@ -11016,7 +11092,8 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     extra = (f"Includes {len(late)} commit(s) after the field report's Branch tip: {included}\n"
              if late else "")
     pending = list(state.get("pending") or [])
-    also, close_work = state.get("closes") or ([], True)
+    also, close_work, *rest = state.get("closes") or ([], True, False)
+    part = bool(rest and rest[0])
     points = list(state.get("open_points") or [])
     pieces = list(state.get("pieces") or [])
     left = list(state.get("left") or [])
@@ -11028,7 +11105,10 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if pieces:
         waits += ("Stays open for the planned pieces left, as the field report names them: "
                   + "; ".join(pieces) + "\n")
-    if left:
+    if part:
+        waits += ("Part of the work issue, the pieces others need first: it stays open and "
+                  "claimed, and its worker merges main and continues on its branch\n")
+    if left and not part:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
     comment = (
@@ -11038,7 +11118,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points, *pieces], left,
-                         [int(number) for number in also], bool(close_work))
+                         [int(number) for number in also], bool(close_work), part)
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):
@@ -11080,9 +11160,14 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if pieces:
         print(f"#{work_number} stays open for its planned pieces left; its last piece closes it: "
               f"{'; '.join(pieces)}")
-    if left:
+    if left and not part:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
+    if part:
+        print(f"#{work_number} stays open and claimed: a Part of delivery; its worker merges main "
+              f"into {branch} and continues, and its last pull request closes it")
+        print("Cleanup: none, the branch and its worktree stay for the rest of the work")
+        return finish_started(root, door, tracker, short)
     try:
         remove_worker_worktree(root, branch, took)
         print("Cleanup: worker worktree removed")
@@ -11093,6 +11178,11 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     summary = cleanup_refusals(refused)
     if summary:
         print(summary)
+    return finish_started(root, door, tracker, short)
+
+
+def finish_started(root: Path, door, tracker: str, short: str) -> str:
+    """The close-out's last step: start what the landing unblocked, where this run may; `short`."""
     if door is None or getattr(door, "relayed", False):
         print(f"{STARTED_NONE_HERE} ({WITHOUT_GH})")
         return short
@@ -12659,7 +12749,11 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
              help="after [templates] refusals of this issue in this session: file the text as given, "
                   "labelled off-template and not ready (docs/templating.md \"Templates\")"),
          arg("--blocked-by", type=int, action="append", default=[], metavar="N",
-             help="a native blocker to link before it is ready, repeatable"),
+             help="a native blocker to link before it is ready, repeatable; each blocker's Needed "
+                  "by names the new issue and its --piece"),
+         arg("--piece", metavar="TEXT",
+             help="with --blocked-by: the piece of the blocker the new issue waits for, written "
+                  "into the blocker's Needed by; default: the whole issue"),
          arg("--finding", type=finding_ref, metavar="RUN:FINDING",
              help="file only this finding of a run, a retro or an overhaul, in report state"),
          arg("--label", action="append", default=[], metavar="LABEL",
@@ -12675,7 +12769,7 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
 def run_file(root: Path, args: argparse.Namespace) -> int:
     print(file_work_issue(root, args.title, args.body_file, args.blocked_by, args.repo,
                           tuple(args.label), args.fields, args.hold, finding=args.finding,
-                          attach=args.attach, separate=args.separate))
+                          attach=args.attach, separate=args.separate, piece=args.piece))
     return 0
 
 
@@ -13384,13 +13478,17 @@ def run_guard(root: Path, args: argparse.Namespace) -> int:
                     "whose description carries it; files no issue. It never exits non-zero "
                     "without a message",
          WORKTREE,
-         arg("--integrator-session", help=f"{SESSION_HELP} to notify"))
+         arg("--integrator-session", help=f"{SESSION_HELP} to notify"),
+         arg("--part-of", action="store_true",
+             help="deliver the pieces another issue needs first: the description names the work "
+                  "issue `Part of`, so its landing keeps it open and claimed and you continue on "
+                  "the branch (work model \"Needed by first\")"))
 def run_deliver(root: Path, args: argparse.Namespace) -> int:
     issue = load_snapshot(root)
     session = config_value(
         "integrator_session", str(issue["repo"]) if issue is not None else remote_repo(root),
         args.integrator_session)
-    pr = deliver(root)
+    pr = deliver(root, args.part_of)
     notice = interface_message("delivery-notice", pr=str(pr), branch=current_branch(root))
     print(f"Notify {session or '<integrator session>'}: {notice}")
     return 0
@@ -13479,7 +13577,9 @@ def integrated_at(root: Path, commit: str) -> str | None:
          arg("--issue-body", type=Path, help="the work issue's body; required with --issue-url"),
          arg("--issue-url", help="the work issue's URL, ending in /issues/<n>"),
          arg("--field-report", required=True, type=Path, metavar="FILE",
-             help="the checked field report: " + PR_DESCRIPTION_HELP))
+             help="the checked field report: " + PR_DESCRIPTION_HELP),
+         arg("--part-of", action="store_true",
+             help="name the work issue `Part of`, as deliver --part-of does"))
 def run_pr_body(root: Path, args: argparse.Namespace) -> int:
     if args.issue_url is None:
         if args.issue_body is not None:
@@ -13494,7 +13594,7 @@ def run_pr_body(root: Path, args: argparse.Namespace) -> int:
         body = issue_body_text(args.issue_body)
         issue = {"number": number.group(1), "url": args.issue_url, "body": body}
     report = report_in(read_file(args.field_report, "field report"), str(args.field_report))
-    print(pull_request_body(issue, report), end="")
+    print(pull_request_body(issue, report, args.part_of), end="")
     return 0
 
 
@@ -14148,11 +14248,14 @@ def run_message_read(root: None, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("block", "link an issue to a native blocker",
+@command("block", "link an issue to a native blocker, named under its Blocked by, and name it "
+                  "and the piece it waits for under the blocker's Needed by",
          WORKTREE, arg("issue", type=int), arg("--by", required=True, type=int, dest="blocker"),
+         arg("--piece", metavar="TEXT",
+             help="the piece of the blocker the issue waits for; default: the whole issue"),
          REPO)
 def run_block(root: Path, args: argparse.Namespace) -> int:
-    block(root, args.issue, args.blocker, args.repo)
+    block(root, args.issue, args.blocker, args.repo, args.piece)
     print(f"Blocked #{args.issue} by #{args.blocker}")
     return 0
 

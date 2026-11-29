@@ -19,6 +19,7 @@ order:
   - reproduction
   - package_kind
   - blocked_by
+  - needed_by
   - user_requirement
   - design_owner
   - interfaces
@@ -73,6 +74,8 @@ fields:
     exact_heading: true
     required: true
     none_ok: true
+  - name: needed_by
+    kind: text
   - name: user_requirement
     kind: text
     verbatim: true
@@ -144,6 +147,10 @@ example:
 ## Blocked by
 
 <!-- blocked_by: The issues that must be closed first, one `#n` or link per line, or None. -->
+
+## Needed by
+
+<!-- needed_by: The issues that wait on a piece of this one, one `#n <title>: <piece>` per line, which `file --blocked-by` and `block` write: the worker delivers these pieces first, with `deliver --part-of` (work model "Needed by first"). -->
 
 ## User requirement (verbatim)
 

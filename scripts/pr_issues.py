@@ -8,7 +8,8 @@ enforces it in the job `check` of .github/workflows/check.yml. It reads the pull
 Actions event (`GITHUB_EVENT_PATH`) and the issues it names through the REST API with the Actions
 token (`GITHUB_TOKEN`), so it needs no `gh` sign-in.
 
-A reference is `Refs`, `Closes`, `Fixes` or `Lands`, then `#<n>` or this repository's
+A reference is `Refs`, `Closes`, `Fixes`, `Lands` or `Part of` (a delivery of the pieces another
+issue needs first, work model "Needed by first"), then `#<n>` or this repository's
 `https://github.com/<owner>/<repo>/issues/<n>` (or `/pull/<n>`). The pull request passes when:
 
 - one reference names an issue of this repository that is open and labelled `work`; or
@@ -64,7 +65,7 @@ WORK_LABEL = "work"
 HOUSEKEEPING_LABEL = "housekeeping"
 RELEASE_LANDING = re.compile(r"land/release-v\d+\.\d+\.\d+")  # work_tickets.py RELEASE_LANDING
 RETRO_REPORT = re.compile(r"<!-- se:retro-report ([1-9]\d*) -->")
-KEYWORDS = ("refs", "closes", "fixes", "lands")
+KEYWORDS = ("refs", "closes", "fixes", "lands", r"part\s+of")
 RETRY_SECONDS = 5  # the wait before the one read again after a server error
 AUTHORIZED_FIX_LINE = re.compile(r"^(?:\*\*)?Work issue:(?:\*\*)?[ \t]*none, authorized fix$")
 AUTHORIZED_FIX_HEADER = re.compile(
@@ -91,7 +92,7 @@ def references(body: str, repository: str, host: str = "github.com") -> list[tup
     )
     found: list[tuple[str, int]] = []
     for match in pattern.finditer(body):
-        pair = (match[1].lower(), int(match[2] or match[3]))
+        pair = (" ".join(match[1].lower().split()), int(match[2] or match[3]))
         if pair not in found:
             found.append(pair)
     return found
