@@ -508,15 +508,6 @@ On main, released as 17.0.0 at the next release.
   read a slow run from its `Slow, recorded:` line or its `::notice` annotation instead.
 - **Check:** `grep -rnE "exit code 3|== 3|-eq 3" .github` prints no line about the suite.
 
-### `[copilot] start_sessions` is gone
-
-- **Change:** SE starts every worker, integrator, reviewer and retro session itself under Copilot
-  too, and no setting turns that off: `se.toml` `[copilot] start_sessions` is read by nothing
-  ([docs/copilot.md "What a session costs"](copilot.md#what-a-session-costs)).
-- **Steps:** remove `start_sessions` from the project's `se.toml` `[copilot]` table, and the table
-  where it holds nothing else.
-- **Check:** `grep -c start_sessions se.toml` prints 0.
-
 ### One review trigger, and the retro's hand-back names what it waits for
 
 - **Change:** SE's one review trigger, `components/review-due`, decides when a retro or an
@@ -532,6 +523,17 @@ On main, released as 17.0.0 at the next release.
   them at 10 or less together. A retro agent's hand-back ends `; <what it waits for>`.
 - **Check:** `uv run python <se>/scripts/retro.py due --json --worktree .` prints both
   countdowns, each with its `min_gap_days`.
+
+## SE 22
+
+### `[copilot] start_sessions` is gone
+
+- **Change:** SE starts every worker, integrator, reviewer and retro session itself under Copilot
+  too, and no setting turns that off: `se.toml` `[copilot] start_sessions` is read by nothing
+  ([docs/copilot.md "What a session costs"](copilot.md#what-a-session-costs)).
+- **Steps:** remove `start_sessions` from the project's `se.toml` `[copilot]` table, and the table
+  where it holds nothing else.
+- **Check:** `grep -c start_sessions se.toml` prints 0.
 
 ## obs 6
 
