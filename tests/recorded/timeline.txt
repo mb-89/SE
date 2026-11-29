@@ -304,6 +304,7 @@ mark: "planned 2026-11-12"
 state: "open"
 labels: ["in-progress", "work"]
 rank: 0
+url: "https://github.com/o/a/issues/14"
 ---
 
 Planned work\.
@@ -320,6 +321,7 @@ mark: "planned 2026-11-14"
 state: "open"
 labels: ["se-person"]
 rank: 1
+url: "https://github.com/o/b/issues/12"
 ---
 
 Planned work\.
@@ -336,6 +338,7 @@ mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
 rank: 2
+url: "https://github.com/o/b/issues/30"
 ---
 
 Planned work\.
@@ -352,6 +355,7 @@ mark: "planned 2027-01-05"
 state: "open"
 labels: ["ready", "work"]
 rank: 3
+url: "https://github.com/o/a/issues/21"
 ---
 
 Planned work\.
@@ -367,6 +371,7 @@ status: "ready"
 state: "open"
 labels: ["ready", "work"]
 rank: 4
+url: "https://github.com/o/a/issues/20"
 ---
 
 Planned work\.
@@ -382,6 +387,7 @@ status: "ready"
 state: "open"
 labels: ["ready", "work"]
 rank: 5
+url: "https://github.com/o/a/issues/19"
 ---
 
 Was Planned\: 2026\-11\-13 in a sentence\.
@@ -397,6 +403,7 @@ status: "ready"
 state: "open"
 labels: ["ready", "work"]
 rank: 6
+url: "https://github.com/o/a/issues/16"
 ---
 
 No date\.
@@ -412,6 +419,7 @@ status: "ready"
 state: "open"
 labels: ["ready", "work"]
 rank: 7
+url: "https://github.com/o/a/issues/15"
 ---
 
 The goal\.
@@ -428,6 +436,7 @@ mark: "late, planned 2026-11-10"
 state: "open"
 labels: ["ready", "work"]
 rank: 8
+url: "https://github.com/o/a/issues/13"
 ---
 
 Planned work\.
@@ -444,6 +453,7 @@ mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
 rank: 9
+url: "https://github.com/o/a/issues/11"
 ---
 
 Planned work\.
@@ -460,6 +470,7 @@ mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
 rank: 10
+url: "https://github.com/o/a/issues/10"
 ---
 
 Planned work\.
@@ -475,6 +486,7 @@ status: "waiting for your input"
 state: "open"
 labels: ["backlogged", "se-person"]
 rank: 11
+url: "https://github.com/o/a/issues/17"
 ---
 
 Planned work\.
@@ -490,6 +502,7 @@ subject: "Release v1.0.0"
 status: "done"
 state: "closed"
 rank: 12
+url: "https://github.com/o/a/releases/tag/v1.0.0"
 ---
 
 [Open v1\.0\.0 on GitHub](<https://github.com/o/a/releases/tag/v1.0.0>)
@@ -505,6 +518,7 @@ state: "closed"
 state_reason: "completed"
 labels: ["work"]
 rank: 13
+url: "https://github.com/o/a/issues/18"
 ---
 
 Planned work\.

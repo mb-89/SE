@@ -152,7 +152,8 @@ def test_the_timeline_is_one_obs_table_with_a_note_per_row():
     assert view["sort"][0] == {"property": "date", "direction": "DESC"}
     assert front(files["entries/a-1.md"]) == {
         "repository": "a", "place": "Today", "date": "2026-11-01", "number": 1, "subject": "issue 1",
-        "status": "in progress", "state": "open", "labels": ["in-progress"], "rank": 0}
+        "status": "in progress", "state": "open", "labels": ["in-progress"], "rank": 0,
+        "url": "https://github.com/o/a/issues/1"}
     assert front(files["entries/a-v1.0.0.md"])["number"] == "v1.0.0"
 
 
@@ -179,7 +180,8 @@ def test_an_in_progress_issue_named_by_a_delivered_pull_request_waits_for_the_in
     assert front(files["entries/a-1.md"]) == {
         "repository": "a", "place": "Waiting for integrator", "date": "2026-11-01", "number": 1,
         "subject": "issue 1", "status": "delivered, waiting for the integrator", "mark": "pull request #9",
-        "state": "open", "labels": ["in-progress", "work"], "delivery": "https://github.com/o/a/pull/9", "rank": 1}
+        "state": "open", "labels": ["in-progress", "work"], "delivery": "https://github.com/o/a/pull/9", "rank": 1,
+        "url": "https://github.com/o/a/issues/1"}
     assert "delivery" not in front(files["entries/a-2.md"])
     assert "waits for the integrator under Waiting for integrator." in files["manifest.md"]
 
