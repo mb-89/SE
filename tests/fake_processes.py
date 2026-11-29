@@ -518,6 +518,27 @@ def queue_init(invocation: Invocation) -> Answer:
     return Answer(0, f"Initialized ticket queue in {work}\n")
 
 
+def asking_work_tickets():
+    """The work_tickets module whose route asked `se issues` (its `issues_command` on the stack), as
+    its namespace: a test module loads its own, and patches that one."""
+    import sys
+
+    frame = sys._getframe(1)
+    while frame is not None:
+        if frame.f_code.co_name == "issues_command":
+            return Namespace(frame.f_globals)
+        frame = frame.f_back
+    import work_tickets
+    return work_tickets
+
+
+class Namespace:
+    """A module's namespace read as its attributes."""
+
+    def __init__(self, names: dict) -> None:
+        self.__dict__.update(names)
+
+
 def is_issues_read(invocation: Invocation) -> bool:
     """A call of the Go issues commands `se issues comments-read` or `body-read` (components/delegation)."""
     return is_se(invocation) and invocation.words[1:2] == ["issues"] and invocation.words[2:3] in (
@@ -528,7 +549,7 @@ def issues_read(invocation: Invocation) -> Answer:
     """`se issues comments-read` and `body-read`, answered by writing their record as the Go command
     writes it (body-read from `--body-file`, else the snapshot's issue read through the test's gh),
     for a Python caller that checks against it (the field-report check, deliver)."""
-    import work_tickets
+    work_tickets = asking_work_tickets()
 
     words = invocation.words
     root = Path(words[words.index("--worktree") + 1])
@@ -560,7 +581,7 @@ def issues_intake(invocation: Invocation) -> Answer:
     `--issue-body` and `--comments-file`), then intake's snapshot and its comments-read and body-read
     records written as the Go command writes them. What intake writes, its tickets among them, is the
     Go command's tests' (components/delegation answers_python_test.go), so no Python twin plans them."""
-    import work_tickets
+    work_tickets = asking_work_tickets()
 
     words = invocation.words
 

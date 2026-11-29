@@ -141,6 +141,9 @@ LARGE_ALLOWED: dict[str, str] = {
                             "package of its own",
     "scripts/work_tickets.py": "the work model's one command; its split is a package of its own",
     "tests/test_work_ticket_issues.py": "the issue tests of work_tickets.py, which follow its size",
+    "components/delegation/testdata/python-answers/filing.json":
+        "the Python original's answers to the filing commands, recorded once before it went: every open-issue "
+        "list a filing reads carries each filed body with its template inputs, each value kept once",
 }
 
 # Dated reports that only list what one run found, kept whole however large (the owner's decision,

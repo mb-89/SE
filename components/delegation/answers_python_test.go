@@ -239,6 +239,44 @@ func TestTheIssuesCommandsAnswerAsPython(t *testing.T) {
 	}
 }
 
+// expanded is a recording with each value it keeps once, by its digest (`"values"`), written out
+// where it is named, `{"$": <digest>}`, its keys in their order.
+func expanded(t *testing.T, text string) string {
+	t.Helper()
+	v, err := Loads(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := v.(*Obj)
+	values, _ := file.Get("values").(*Obj)
+	var expand func(any) any
+	expand = func(v any) any {
+		switch v := v.(type) {
+		case *Obj:
+			if keys := v.Keys(); len(keys) == 1 && keys[0] == "$" {
+				named := Str(v.Get("$"))
+				if !values.Has(named) {
+					t.Fatalf("the recording names no value %s", named)
+				}
+				return expand(values.Get(named))
+			}
+			o := O()
+			for _, k := range v.Keys() {
+				o.Set(k, expand(v.Get(k)))
+			}
+			return o
+		case []any:
+			list := make([]any, len(v))
+			for i, x := range v {
+				list[i] = expand(x)
+			}
+			return list
+		}
+		return v
+	}
+	return Dumps(O("steps", expand(file.Get("steps"))), false)
+}
+
 func replay(t *testing.T, scenario, se string) {
 	data, err := os.ReadFile(scenario)
 	if err != nil {
@@ -247,7 +285,7 @@ func replay(t *testing.T, scenario, se string) {
 	var recorded struct {
 		Steps []recordedStep `json:"steps"`
 	}
-	if err := json.Unmarshal(data, &recorded); err != nil {
+	if err := json.Unmarshal([]byte(expanded(t, string(data))), &recorded); err != nil {
 		t.Fatal(err)
 	}
 	base, err := filepath.EvalSymlinks(t.TempDir())

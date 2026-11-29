@@ -58,7 +58,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
 | `scripts/cold_run.py` | a filled `docs/copilot-cold-run.toml` | a few lines | ad hoc: the cold run's reader, run by hand |
-| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
+| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment, ported (`components/delegation/authors.go`); the original stands for the field-report check's comment reads until `delivery` ports them |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
 | `scripts/component_versions.py` | git, each component's version | the versions assigned at the landing | Go `integration`: component versions |
 | `scripts/copilot.py` | git, Copilot's JSON lines | the opt-in install, the smoke verdict | Go `start`: SE under Copilot |
@@ -89,12 +89,12 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
-| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds |
+| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py and overhaul.py until their ports |
 | `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
 | `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
 | `scripts/limit_restart.py` | the sessions stopped on a usage limit | their findings | Go `fleet`: the fleet check's limits |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
-| `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data |
+| `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
@@ -263,7 +263,10 @@ port whole with its tests and its callers moved, its original deleted:
 3. **`queue`, the rest of `tickets`** (landed): `init`, `create`, `move` (with `--evidence` and
    `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` holds routes to
    the verbs only, and goes with the last prose caller that names them.
-4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group and the starts of
+4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group (landed: `se issues
+   <command>`, `components/delegation`, held word for word to the Python original's answers,
+   `testdata/python-answers/`; it asks `work_tickets.py filing-gate` for the template gate and the
+   filing check until their owners' ports) and the starts of
    `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
    `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
