@@ -18,6 +18,8 @@ TOTAL = 10
 START_GAP, MIN_GAP = timedelta(hours=48), timedelta(hours=24)
 OVERHAUL = re.compile(r"^(?:docs/)?overhaul-\d{8}$")
 REFERENCE = re.compile(r"(?i)\b(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b")
+#: components/review-due FailureMarks: each label one failure of a work issue, landed or not.
+FAILURE_MARKS = ("red-main", "limit-stop")
 
 
 class Refused(Exception):
@@ -192,7 +194,15 @@ def retro_count(issues: list[dict], pulls: list[dict], tracker: str, base: str, 
             moments.append(moment)
     for issue in issues:
         labels = issue.get("labels") or []
-        if "work" not in labels or "escalated" not in labels or is_retro(issue):
+        if "work" not in labels or is_retro(issue):
+            continue
+        marks = sum(mark in labels for mark in FAILURE_MARKS)
+        moment = after(issue.get("updated_at"))
+        if marks and moment:
+            failed += marks
+            numbers.append(issue["number"])
+            moments.append(moment)
+        if "escalated" not in labels:
             continue
         partial = landing(issue)
         if partial is not None:
@@ -210,7 +220,7 @@ def retro_count(issues: list[dict], pulls: list[dict], tracker: str, base: str, 
             moments.append(moment)
     answer = countdown("retro", issues, values, landed + failed * values["failure_weight"], "came back",
                        moments, now)
-    answer["landed"], answer["failed"], answer["counted"] = landed, failed, sorted(numbers)
+    answer["landed"], answer["failed"], answer["counted"] = landed, failed, sorted(set(numbers))
     return answer
 
 
@@ -247,7 +257,8 @@ def due(request: dict) -> dict:
                   and (not (is_retro(issue) or is_overhaul(issue)) or (start(issue)[0] and start(issue)[0] < moment))]
     return {"retro": retro_count(issues, list(request.get("pulls") or []), request.get("tracker", ""),
                                  request.get("base", ""), values["retro"], now),
-            "overhaul": overhaul_count(issues, values["overhaul"], now)}
+            "overhaul": overhaul_count(issues, values["overhaul"], now),
+            "failure_marks": list(FAILURE_MARKS)}
 
 
 def answer_text(stdin: str) -> tuple[int, str, str]:

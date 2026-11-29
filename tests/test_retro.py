@@ -3,15 +3,19 @@ answer files the session saved from the printed plans; the commits of main from 
 
 from __future__ import annotations
 
+import argparse
+
 import dataclasses
 import json
 import os
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
+import fake_review_filing
 import retro
 import issue_kinds
 import retro_deck
@@ -253,6 +257,35 @@ def collected(checkout: Path, given: dict[str, object] | None = None, **window) 
     found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW, **window)
     assert found is not None
     return found
+
+
+class ParallelDoor(FakeDoor):
+    """A door that takes parallel reads: the comments of the first two work issues wait for each
+    other, so collect finishes only where it reads them at once."""
+
+    workers = 4
+
+    def __init__(self, given: dict[str, object]) -> None:
+        super().__init__(given)
+        self.both = threading.Barrier(2)
+
+    def comments(self, number):
+        if number in (11, 12):
+            self.both.wait(5)
+        return super().comments(number)
+
+
+def test_collect_reads_at_once_through_a_parallel_door_and_counts_each_read_past_its_budget(
+        checkout, monkeypatch):
+    lines: list[str] = []
+    monkeypatch.setitem(retro.feedback.PROGRESS, retro.COLLECT, 0)
+    monkeypatch.setattr(retro.feedback, "progress", lines.append)
+    door = ParallelDoor(answers(checkout))
+    found = retro.collect(checkout, 30, door, REPO, "main", "origin/main", NOW)
+    assert found.sizes == collected(checkout).sizes, "the same window as one by one"
+    assert "retro.py collect: the comments of the window's work issues: 4 of 4, 0 s" in lines
+    assert any(line.startswith("retro.py collect: the check runs of the landings: ")
+               for line in lines)
 
 
 def test_the_window_gives_the_sizes_and_the_per_issue_counts(checkout):
@@ -676,8 +709,40 @@ def test_collect_reads_metrics_back_from_the_landings_and_counts_a_run_once(
     assert found.runs == [finished_a, landed_b, local_only]
     assert found.data()["metrics"] == {"landings": 2, "local": 2, "runs": 3}
     text = retro.draft(found)
-    assert f"3 runs: 2 from the landing pull requests, 2 from {local}, each run once." in text
+    assert "3 runs: 2 from the landing pull requests, 2 from $SE_METRICS, each run once." in text
     assert "work_tickets.py integrate: 2 runs, 145.0 s wall, 6 GitHub calls" in text
+
+
+def test_no_absolute_local_path_or_address_appears_in_a_collected_draft(checkout, tmp_path,
+                                                                        monkeypatch):
+    """retro #1810 finding 19: collect wrote the machine's metrics path into the draft; field
+    reports quote the paths and addresses of the machines they ran on. The draft names the
+    metrics file as `~/.se/metrics.jsonl` and shows every home folder as `~`."""
+    monkeypatch.delenv("SE_METRICS", raising=False)
+    home = str(Path.home())
+    other = "/".join(("", "Users", "alice", "x"))  # built here, as the public check refuses it
+    address = "@".join(("alice", "corp-mail.net"))
+    quoted = (f"Ran `{home}/SE/scripts/x.py`, then `/home/user/SE` and `{other}`; "
+              f"mailed {address}.")
+    given = answers(checkout)
+    given["pulls.json"][1]["body"] = report(answered(goes_badly=quoted, wished_tool=WISHED),
+                                            "None").replace(issue_url(0), issue_url(11))
+    window = collected(checkout, given)
+    monkeypatch.setattr(retro, "collect", lambda *arguments: window)
+    monkeypatch.setattr(retro, "breaking_releases", lambda root: None)
+    monkeypatch.setattr(retro.work_tickets, "resolve_repo", lambda root, repo: REPO)
+    monkeypatch.setattr(retro.work_tickets, "hand_off", lambda: True)
+    for flag in ([], ["--json"]):
+        out = tmp_path / f"draft{len(flag)}.md"
+        args = retro.make_parser().parse_args(["collect", "30", "--out", str(out), *flag])
+        args.worktree = str(checkout)
+        assert retro.run_collect(args) == 0
+        text = out.read_text(encoding="utf-8")
+        for local in (home, "/home/", "/Users/", "/root/", "alice@"):
+            assert local not in text, (flag, local)
+        assert "Ran `~/SE/scripts/x.py`, then `~/SE` and `~/x`" in text.replace("\\", "")
+    assert "from ~/.se/metrics.jsonl, each run once." in (tmp_path / "draft0.md").read_text(
+        encoding="utf-8")
 
 
 def test_a_block_that_is_not_json_is_refused():
@@ -1147,6 +1212,65 @@ LOST_REPORTS = {"name": "Lost reports", "cause": "a landing need not name a fiel
                 "home": "scripts/work_tickets.py", "home_kind": "refusal"}
 
 
+OLDER_RETRO = ("- **Went well:** the fake door kept it fast.\n"
+               "- **Cost time:** a slow fixture.\n"
+               "- **Proposed improvement:** None.")
+
+
+def test_collect_fills_cells_from_the_older_retro_bullets_and_marks_the_rest_needs_reading(
+        checkout):
+    """retro #1810 finding 18: 244 of 250 field reports answer in the older bullets, which
+    collect did not read, so the matrix stayed blank. Collect takes them, and marks each cell no
+    report answers as one to read, with the pull request to read."""
+    given = answers(checkout)
+    given["pulls.json"][1]["body"] = report(OLDER_RETRO, "None").replace(issue_url(0),
+                                                                         issue_url(11))
+    found = collected(checkout, given)
+    item = next(entry for entry in found.issues if entry.number == 11)
+    assert item.retro == {"goes_well": "the fake door kept it fast.",
+                          "goes_badly": "a slow fixture.", "longest": "a slow fixture."}
+    cells = {entry["cell"]: entry for entry in found.matrix()}
+    assert len(cells) == len(retro.questions().fields) * len(found.chapters())
+    assert cells["goes_well/1"]["source"] == retro.FIELD_REPORT
+    assert cells["goes_well/1"]["answer"] == "#11: the fake door kept it fast."
+    assert cells["real_use/1"] == {
+        "cell": "real_use/1", "question": "real_use", "chapter": 1,
+        "source": retro.NEEDS_READING, "answered": [], "none": [],
+        "read": [{"issue": 11, "pull": 22}], "answer": ""}
+    assert cells["start_stop/1"]["source"] == retro.NEEDS_READING, "an empty bullet answers none"
+    assert cells["real_use/2"] == {**cells["real_use/2"], "source": retro.FIELD_REPORT,
+                                   "none": [12], "answer": "none"}
+    assert cells["real_use/3"]["source"] == retro.NO_SOURCE
+    assert cells["real_use/3"]["answer"].startswith("no evidence: ")
+    text = retro.draft(found)
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in text
+    assert "| `real_use/1` | #11 (pull request #22) |" in text
+    with pytest.raises(work_tickets.QueueError, match="cell real_use/1 has no answer: read #11"):
+        retro.judged(fill_steps(text), 30)
+    block = {"matrix": judged_matrix(found.matrix())}
+    lines = retro.read_cell_lines(block)
+    assert "- `real_use/1`: The pull request's comments name no friction." in lines
+    assert not any("goes_well/1" in line for line in lines), "a report's answer is drafted already"
+
+
+def test_the_retro_agent_fills_every_needs_reading_cell_and_takes_a_report_s_answer():
+    agent = (Path(__file__).resolve().parents[1] / "src" / "agents" / "retro.md").read_text(
+        encoding="utf-8")
+    assert "Fill every cell of the matrix before you judge." in agent
+    assert "take it as it stands and do not redo\n   the analysis" in agent
+    assert all(name in agent for name in (retro.FIELD_REPORT, retro.NEEDS_READING, "`cells`"))
+
+
+def test_a_field_report_written_on_windows_answers_as_one_written_anywhere(checkout):
+    """Field reports delivered from Windows end their lines in CRLF, which hid their Retro
+    section from collect."""
+    given = answers(checkout)
+    body = report(OLDER_RETRO, "None").replace(issue_url(0), issue_url(11))
+    given["pulls.json"][1]["body"] = body.replace("\n", "\r\n")
+    item = next(entry for entry in collected(checkout, given).issues if entry.number == 11)
+    assert item.retro["goes_well"] == "the fake door kept it fast."
+
+
 def test_collect_lists_the_windows_answers_to_the_tooling_questions_so_a_gap_named_twice_shows(checkout):
     """The owner, 26 Nov: every field report says what took the longest and what tool it wished was
     present; the retro's collect lists the window's answers by question, so a gap two reports name
@@ -1159,21 +1283,32 @@ def test_collect_lists_the_windows_answers_to_the_tooling_questions_so_a_gap_nam
     assert lines[at + 2:at + 4] == [f"- #11: {WISHED}", f"- #12: {WISHED}"]
 
 
+# The cell the judged findings rest on: what went badly in the window's first chapter.
+CELL = "goes_badly/1"
+
+
+def judged_matrix(cells: list[dict]) -> list[dict]:
+    """`cells` as the judge leaves them: each needs-reading cell answered from what it reads."""
+    return [{**item, "answer": item["answer"] or "The pull request's comments name no friction."}
+            for item in cells]
+
+
 def judged_draft(checkout: Path, **changes: object) -> str:
     """The collect's draft of retro #30 with its block judged: two findings of one class, the
     second controversial; `changes` replace the judgment's lists."""
     data = collected(checkout).data()
+    data["matrix"] = judged_matrix(data["matrix"])
     data.update({
         "classes": [LOST_REPORTS],
         "findings": [
             {"title": "Refuse a landing whose work issue has no field report",
              "body": "#14 closed without one.", "class": "Lost reports",
              "home": "scripts/work_tickets.py", "controversial": False, "check": "field-report",
-             "others": "Gerrit and GitHub both gate a merge on its checks."},
+             "others": "Gerrit and GitHub both gate a merge on its checks.", "cells": [CELL]},
             {"title": "Make the field report a rule of the rule book",
              "body": "A rule, not a habit.", "class": "Lost reports",
              "home": retro.RULE_BOOK, "controversial": True, "why": "it changes a rule",
-             "others": "Gerrit and GitHub both gate a merge on its checks."}],
+             "others": "Gerrit and GitHub both gate a merge on its checks.", "cells": [CELL]}],
         "went_well": ["The fake door kept the tests fast."]})
     data.update(changes)
     text = fill_steps(retro.draft(collected(checkout)))
@@ -1184,7 +1319,7 @@ def judged_draft(checkout: Path, **changes: object) -> str:
 def finding(**changes: object) -> dict:
     return {"title": "Refuse a landing whose work issue has no field report", "body": "#14.",
             "class": "Lost reports", "home": "scripts/work_tickets.py", "controversial": False,
-            **changes}
+            "cells": [CELL], **changes}
 
 
 @pytest.mark.parametrize(("changes", "refusal"), [
@@ -1208,6 +1343,14 @@ def finding(**changes: object) -> dict:
     ({"findings": [finding(check="speed")]}, 'names the check "speed", which is no rule check'),
     ({"findings": [finding(issue=40)]}, "has the unknown field issue"),
     ({"went_well": []}, "`went_well` is empty: record what went well"),
+    ({"findings": [finding(cells=[])]}, 'names no cells: `cells` lists the matrix cells it rests on'),
+    ({"findings": [finding(cells=["goes_well/9"])]},
+     "names the cell goes_well/9, which `matrix` does not hold"),
+    ({"matrix": [{"cell": CELL, "answer": " ", "read": [{"issue": 14, "pull": 26}]}]},
+     "cell goes_badly/1 has no answer: read #14 (pull request #26), their comments and "
+     "transcripts"),
+    ({"matrix": [{"cell": CELL, "answer": "no evidence: "}]},
+     "cell goes_badly/1: `no evidence:` names the source it lacks"),
 ])
 def test_file_refuses_an_incomplete_judgment_and_writes_nothing(checkout, tmp_path, monkeypatch,
                                                                 changes, refusal):
@@ -1422,7 +1565,7 @@ def blessing(checkout, monkeypatch):
                 self.calls.append((name, arguments))
                 if name == "comment_issue":
                     self.given.append({"body": arguments["body"]})
-                    if retro.BLESSED_DRAFT.search(arguments["body"]):
+                    if fake_review_filing.BLESSED.search(arguments["body"]):
                         work_tickets.filing_check(root, REPO, "file", self,
                                                  datetime(2026, 11, 26, 9, 1, tzinfo=timezone.utc))
                         self.gate_open_at_bless = not self.closed
@@ -1570,22 +1713,24 @@ def test_private_drafts_are_refused_before_writing_or_posting(
     text = judged_draft(checkout).replace("## 1. Collect", f"{private}\n\n## 1. Collect")
     path = tmp_path / "draft.md"
     if command == "collect":
+        # Collect masks what the public check refuses (`masked`): the draft is written without it.
         found = collected(checkout)
         monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
         monkeypatch.setattr(retro, "collect", lambda *args, **kwargs: found)
         monkeypatch.setattr(retro, "draft", lambda _: text)
-        options = ["--out", str(path)]
-    else:
-        path.write_text(text, encoding="utf-8")
-        options = ["--draft", str(path)]
+        assert retro.main([command, "30", "--out", str(path), "--repo", REPO,
+                           "--worktree", str(checkout)]) == 0
+        assert private not in path.read_text(encoding="utf-8")
+        assert "~\\private\\notes.txt" in path.read_text(encoding="utf-8")
+        return
+    path.write_text(text, encoding="utf-8")
+    options = ["--draft", str(path)]
     assert retro.main([command, "30", *options, "--repo", REPO,
                        "--worktree", str(checkout)]) == 1
     output = capsys.readouterr()
     assert "private material" in output.err
     assert private not in output.out + output.err
     assert not blessing.calls
-    if command == "collect":
-        assert not path.exists()
 
 
 def test_record_outcome_closes_only_after_last_finding(monkeypatch, capsys):
@@ -1593,7 +1738,7 @@ def test_record_outcome_closes_only_after_last_finding(monkeypatch, capsys):
         missing = []
 
         def __init__(self):
-            self.given = [{"body": retro.report_state_comment("report", 2)}]
+            self.given = [{"body": fake_review_filing.state_marker("report", 2)}]
             self.closed = False
 
         def comments(self, number):
@@ -1666,7 +1811,7 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
     url = f"https://github.com/owner/repo/blob/{sha}/docs/retro-30.md"
     assert f"committed retro doc [docs/retro-30.md]({url}), at {sha[:12]}." in comment
     assert comment.endswith(retro.DOC_MARKER.format(sha=sha, path="docs/retro-30.md") + "\n")
-    assert calls[1][1]["body"] == retro.report_state_comment("report", 2) + "\n" + (
+    assert calls[1][1]["body"] == fake_review_filing.state_marker("report", 2) + "\n" + (
         "The report is in; record an outcome for each of its 2 findings.")
     assert "#### Sizes" not in comment and retro.BLOCK_MARKER not in comment  # in the doc
     assert retro.JUDGE_BEGIN not in comment and "## Judgment" not in comment
@@ -1714,15 +1859,53 @@ def test_the_finding_reference_is_the_finding_ref_message_that_collect_finds():
         retro.finding_reference("overhaul", 50, 1)).groups() == ("50", "1")
 
 
+def test_an_outcome_rides_along_on_an_issue_of_another_repository_named_in_a_comment(monkeypatch, capsys):
+    """obs retro #914: a finding taken by an existing issue elsewhere, named in a comment there, is
+    recorded as that issue, not as declined."""
+    run_comments = [{"body": fake_review_filing.state_marker("report", 1)}]
+    written = []
+
+    class Run(retro.GhDoor):
+        missing = []
+
+        def __init__(self):
+            pass
+
+        def comments(self, number):
+            return run_comments
+
+        def issue(self, number):
+            return {"number": 30, "state": "open", "labels": [{"name": "retro"}]} if number == 30 else {}
+
+    class Other(Run):
+        def comments(self, number):
+            return [{"body": "Rides along: retro #30 finding 1."}] if number == 12 else []
+
+        def issue(self, number):
+            return {"number": 12, "state": "open", "labels": [{"name": "work"}], "body": "Its own goal."}
+
+    asked = []
+    monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: asked.append(repo) or Other())
+    monkeypatch.setattr(retro, "issue_actions", lambda root, tracker, door: {
+        "comment_issue": lambda arguments, _: written.append(arguments["body"]),
+        "close_issue": lambda arguments, _: written.append("closed")})
+    assert retro.outcome_issue("https://git.example/owner/other/issues/12") == "owner/other#12"
+    retro.record_outcome(Path("."), REPO, retro.FindingRef("30:1"), "issue", "owner/other#12", Run())
+    assert asked == ["owner/other"]
+    assert written[0].endswith("Finding 1: filed as owner/other#12.") and written[-1] == "closed"
+    with pytest.raises(argparse.ArgumentTypeError, match="is no issue"):
+        retro.outcome_issue("owner#x")
+
+
 def test_filing_state_is_done_only_after_every_outcome_is_recorded():
-    comments = [{"body": retro.report_state_comment("report", 2)}]
+    comments = [{"body": fake_review_filing.state_marker("report", 2)}]
     assert retro.filing_state(comments).phase == "report"
-    comments.append({"body": retro.outcome_comment(1, "declined", "not needed")})
+    comments.append({"body": fake_review_filing.outcome_marker(1, "declined", "not needed")})
     assert retro.filing_state(comments).phase == "report"
-    comments.append({"body": retro.outcome_comment(2, "merged", "1")})
+    comments.append({"body": fake_review_filing.outcome_marker(2, "merged", "1")})
     assert retro.filing_state(comments).phase == "done"
     with pytest.raises(work_tickets.QueueError, match="marked done with 0 of 2"):
-        retro.filing_state([{"body": retro.report_state_comment("done", 2)}])
+        retro.filing_state([{"body": fake_review_filing.state_marker("done", 2)}])
 
 
 def test_finding_argument_is_a_positive_run_and_finding_pair():
@@ -1929,6 +2112,7 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given = answers(checkout)
     block = {"version": 1, "sizes": {"closed": 7}, "window": {"retro": 5},
              "classes": [{**LOST_REPORTS, "name": "C"}], "went_well": ["Something went well."],
+             "matrix": [{"cell": CELL, "answer": "A slow fixture."}],
              "findings": [
                  finding(**{"class": "C", "title": "Name the fake door in every test"}),
                  finding(**{"class": "C", "check": "check",
@@ -1970,11 +2154,11 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given["comments-5.json"] = [
         {"body": tracker.calls[0][1]["body"]},
         {"body": tracker.calls[1][1]["body"]},
-        {"body": retro.outcome_comment(1, "issue", "11")},
-        {"body": retro.outcome_comment(2, "declined", "duplicate")},
-        {"body": retro.outcome_comment(3, "merged", "2")},
-        {"body": retro.outcome_comment(4, "issue", "16")},
-        {"body": retro.report_state_comment("done", 4)},
+        {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
+        {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
+        {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
+        {"body": fake_review_filing.outcome_marker(4, "issue", "16")},
+        {"body": fake_review_filing.state_marker("done", 4)},
     ]
     found = collected(checkout, given)
     assert found.previous["sizes"] == {"closed": 7}
@@ -2005,11 +2189,11 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     given["comments-5.json"] = [
         {"body": tracker.calls[0][1]["body"]},
         {"body": tracker.calls[1][1]["body"]},
-        {"body": retro.outcome_comment(1, "issue", "11")},
-        {"body": retro.outcome_comment(2, "declined", "duplicate")},
-        {"body": retro.outcome_comment(3, "merged", "2")},
-        {"body": retro.outcome_comment(4, "issue", "16")},
-        {"body": retro.report_state_comment("done", 4)},
+        {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
+        {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
+        {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
+        {"body": fake_review_filing.outcome_marker(4, "issue", "16")},
+        {"body": fake_review_filing.state_marker("done", 4)},
     ]
 
     given["comments-5.json"] = [{"body": retro.DOC_MARKER.format(sha="f" * 40,
@@ -2139,6 +2323,46 @@ def test_signals_adds_one_block_of_counts_with_a_line_per_source(checkout, tmp_p
     assert "| corrections | 1 |" in text
     assert without_block(text, "### Session signals") == plain
     assert retro.read_block(text) == retro.read_block(plain)
+
+
+def shell(command: str, time: str) -> dict:
+    """A Claude Code transcript line: the agent's shell call running `command` at `time`."""
+    return {"type": "assistant", "timestamp": time, "message": {"role": "assistant", "content": [
+        {"type": "tool_use", "id": time, "name": "Bash", "input": {"command": command}}]}}
+
+
+def test_collect_reads_the_window_s_transcripts_from_the_session_store_and_counts_script_runs(
+        checkout, tmp_path, monkeypatch):
+    """retro #1810 findings 12 and 13: collect read no transcript, so it missed what happened in
+    sessions and could not count the scripts they ran. It reads the host's session store of the
+    checkout and counts each script and subcommand run in the window."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
+    store = retro.session_store(checkout)
+    assert store == tmp_path / "config" / "projects" / re.sub(r"[^A-Za-z0-9]", "-",
+                                                              str(checkout.resolve()))
+    store.mkdir(parents=True)
+    transcript(store / "a.jsonl",
+               shell("uv run python /x/se/scripts/work_tickets.py sync --worktree .",
+                     "2026-11-02T09:00:00Z"),
+               shell("cd w && uv run python scripts/work_tickets.py sync && "
+                     "uv run python scripts/retro.py collect 30", "2026-11-02T09:05:00Z"),
+               shell("uv run python scripts/work_tickets.py sync", "2026-10-30T09:00:00Z"))
+    transcript(store / "b.jsonl", shell("bash scripts/setup.sh", "2026-11-03T09:00:00Z"),
+               shell("uv run python scripts/work_tickets.py sync", "2026-11-03T09:01:00Z"))
+    transcript(store / "old.jsonl", shell("bash scripts/setup.sh", "2026-10-02T09:00:00Z"))
+    found = collected(checkout)
+    assert found.transcripts == {"files": ["a.jsonl", "b.jsonl"], "events": 4, "script_runs": [
+        {"script": "work_tickets.py sync", "runs": 3, "sessions": 2},
+        {"script": "retro.py collect", "runs": 1, "sessions": 1},
+        {"script": "setup.sh", "runs": 1, "sessions": 1}]}
+    text = retro.draft(found)
+    assert "2 transcripts read, 4 events in the window: `a.jsonl`, `b.jsonl`." in text
+    assert "| `work_tickets.py sync` | 3 | 2 |" in text
+    assert retro.read_block(text)["transcripts"]["files"] == ["a.jsonl", "b.jsonl"]
+
+
+def test_without_a_transcript_of_the_window_the_draft_says_so(checkout):
+    assert "No transcript of the window was read" in retro.draft(collected(checkout))
 
 
 def test_signals_with_no_file_read_says_so_and_counts_nothing(checkout, tmp_path):
@@ -2391,12 +2615,13 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
             "| 3 | 2026-11-04T12:00:00Z | 2026-11-04T12:00:00Z | #14 |") in text
     assert ("| #11 feat/a | 1 | the fake door | landed; 1 refused, 1 escalated, suite 35.4 s |  |"
             in text)
-    # The matrix names the issue whose field report answers a question in its chapter.
+    # The matrix names the issue whose field report answers a question in its chapter, one that
+    # answers None, and a chapter with nothing to read (#14 closed without a pull request).
     assert ("| question | 1 (2026-11-02 10:00) | 2 (2026-11-03 10:00) | 3 (2026-11-04 12:00) |"
             in text)
-    assert "| What goes well, and what makes it go well? | #11 |  |  |" in text
-    assert ("| Which rule, prompt or tool made each bad output, and what change stops it? |  | "
-            "#12 |  |") in text
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in text
+    assert ("| Which rule, prompt or tool made each bad output, and what change stops it? | "
+            "#11 none | #12 | no-source |") in text
     assert all(f"| {retro.cell(question.heading)} |" in text for question in retro.questions().fields)
     assert "Home order, strongest first: check, refusal, gate, prefill, checklist line, command, " \
            "setting, sentence." in text
@@ -2413,7 +2638,7 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
     at = [comment.index(f"\n## {heading}\n") for heading in headings]
     assert at == sorted(at)
     assert "## 1. Collect\n\nThe facts" in comment
-    assert "| What goes well, and what makes it go well? | #11 |  |  |" in comment
+    assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in comment
     assert ("Home: refusal (home 2 of 8), `scripts/work_tickets.py`; tree: open" in comment)
     assert "Open classes: Lost reports." in comment
     assert [finding.fix for finding in templates.check(template, templates.parse(
@@ -2477,7 +2702,7 @@ def test_collect_reads_the_session_tools_answers_from_a_file(checkout, tmp_path,
                      encoding="utf-8")
     args = retro.make_parser().parse_args(["collect", "30", "--sessions", str(saved)])
     seen: dict = {}
-    monkeypatch.setattr(retro, "collect", lambda *arguments: seen.update(sessions=arguments[-1]))
+    monkeypatch.setattr(retro, "collect", lambda *arguments: seen.update(sessions=arguments[-2]))
     monkeypatch.setattr(retro.work_tickets, "resolve_repo", lambda root, repo: REPO)
     monkeypatch.setattr(retro.work_tickets, "hand_off", lambda: True)
     args.worktree = str(checkout)

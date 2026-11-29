@@ -1,20 +1,27 @@
-# SE's one review trigger (components/review-due, docs/fleet.md "Retro due"): when a retro or an
-# overhaul is due. Read by scripts/door_report.py, whose docstring owns the keys. Go reaches it only
+# SE's one review in Go (components/review-due, docs/fleet.md "Retro due"): when a retro or an
+# overhaul is due, and its filing stage (a run's state, the writes of its report, outcomes and
+# blessing, the filing check's verdict). Read by scripts/door_report.py, whose docstring owns the keys. Go reaches it only
 # through the retro-due component and the commands that serve its verb; Python only through
 # scripts/review_door.py. The calls are the names of the Python countdowns the port to Go removed,
-# so no second trigger comes back under them. At error from day one: no reach was left when the
-# door was declared (work issue "one-retro-trigger-logic").
+# and filing rules the port to Go removed, so no second one comes back under them. At error from
+# day one: no reach was left when each was declared (work issues "one-retro-trigger-logic",
+# "review-stages-in-go").
 door = "review"
 level = "error"
 files = [
     "scripts/review_door.py",
     "tests/fake_review_due.py",
+    "tests/fake_review_filing.py",
     "components/review-due/review.go",
     "components/review-due/review_test.go",
+    "components/review-due/filing.go",
+    "components/review-due/filing_test.go",
     "components/cmd/review-due/main.go",
+    "components/cmd/review-filing/main.go",
     "components/cmd/se/review.go",
     "components/retro-due/retro.go",
 ]
 contract_tests = ["tests/test_review_door.py"]
 imports = ["se/components/review-due"]
-calls = ["retro_countdown", "overhaul_countdown", "due_reason", "counted_run"]
+calls = ["retro_countdown", "overhaul_countdown", "due_reason", "counted_run",
+         "report_state_comment", "outcome_comment"]

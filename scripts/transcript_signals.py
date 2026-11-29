@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
 """Transcript signals: counts of what sessions actually did, read from their transcripts, for a
-retro to rate on request. It draws no conclusions, files nothing and is called by nothing.
+retro to rate on request. It draws no conclusions and files nothing; `retro.py collect` calls it.
 
 The core is pure, data in and data out:
 
@@ -25,6 +25,11 @@ More signals, only with `--more`: `MORE_SIGNALS` is a second table beside `SIGNA
 - `greeting`: whether each session's first agent message carries SE's start greeting (`GREETING`)
   with the counts of the latest one handed before it, in a hook's context or a tool result.
 - Under `--more`, a file that yields no event is listed as `nothing read` and counted in no session.
+
+The script runs, `script_runs`, which `retro.py collect` counts over the window's transcripts:
+each script a shell call ran (`SCRIPT_RUN`: after its interpreter or at a command's start, never
+one a command only names), by its name and subcommand, with its runs and sessions. It never enters
+`tally`.
 
 The research list, `research`, lists the searches and fetches a session made (`RESEARCH_TOOLS`). It
 never enters `tally`; only `--research` writes it, as JSON lines, to
@@ -413,6 +418,31 @@ def scripts_written_twice(events: list[Event],
             hits.append(Hit(event.file, event.line))
         written.append((event.file, script))
     return hits
+
+
+#: A script a shell command runs: after its interpreter (with its options) or at the start of a
+#: command, by its name under a `scripts/` folder, and the subcommand word after it; a script a
+#: command only names (`sed`, `git add`) is no run.
+SCRIPT_RUN = re.compile(r"(?:(?:\bpython3?|\bbash|\bsh|\bpwsh|\bpowershell)(?:\s+-\S+)*\s+"
+                        r"|(?:^|[;&|]\s*))[\"']?[^\s\"';&|]*?\bscripts/([\w.-]+\.(?:py|sh|ps1))"
+                        r"(?:[\"']?\s+([a-z][a-z-]{0,23})\b)?", re.MULTILINE)
+
+
+def script_runs(events: list[Event]) -> list[dict]:
+    """The scripts the shell tool calls of `events` ran, each `<script> <subcommand>` (or the
+    script alone) with its runs and the sessions (transcript files) it ran in, the most run first;
+    a command that runs two counts both."""
+    found: dict[str, dict] = {}
+    for event in events:
+        if event.kind != "tool_call" or event.tool not in SHELL_TOOLS:
+            continue
+        for script, word in SCRIPT_RUN.findall(event.text):
+            name = f"{script} {word}" if word else script
+            entry = found.setdefault(name, {"script": name, "runs": 0, "sessions": set()})
+            entry["runs"] += 1
+            entry["sessions"].add(event.file)
+    return sorted(({**entry, "sessions": len(entry["sessions"])} for entry in found.values()),
+                  key=lambda entry: (-entry["runs"], entry["script"]))
 
 
 def denials(events: list[Event]) -> list[Hit]:

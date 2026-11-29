@@ -48,13 +48,26 @@ template's. Step 1, collect, holds
 
 step 2 the timeline in chapters of up to CHAPTER_HOURS, by when each issue came back (`chapters`),
 and per step (each issue) what went well, what it cost and whether a machine could do it, from its
-record and field report; step 3 the matrix of the standing questions against the chapters, each
-cell the issues whose report answers it there, and the questions for the judge to answer; step 4
+record and field report; step 3 the matrix of the standing questions against the chapters
+(`matrix_cells`, the block's `matrix`): each cell takes the answers of its chapter's field reports,
+from their `### <question>` sections or the older bullets (OLDER_BULLETS), a None among them, and
+is `field-report` where they answer it whole, `needs-reading` where an issue's report leaves it
+open (naming the issue and pull request to read, its answer the judge's) and `no-source` where
+nothing is there to read; then the questions for the judge to answer; step 4
 the home order (HOMES) and the previous retro's classes against the tree (`tree_state`: FIXED, PAST
 or OPEN). It ends in a JSON block under BLOCK_MARKER (JSON is YAML too), which `read_block` parses back for
 `retro.py file` and later collects. The judge fills the block's `findings`, `classes` and
-`went_well`; a class has CLASS_FIELDS, one cause and one fix, its home and the kind of home, the
-first of HOMES that holds.
+`went_well` and each `needs-reading` cell's `answer`, and each finding names the cells it rests
+on (`cells`); `retro.py file` refuses a blank cell (`cell_problems`); a class has CLASS_FIELDS, one
+cause and one fix, its home and the kind of home, the first of HOMES that holds.
+
+The draft names no path or address of a machine: the metrics file as `~/.se/metrics.jsonl` (or
+`$SE_METRICS`), every home folder a field report quotes as `~`, and each other term of the public
+check's lists as `<label>` (`masked`).
+
+Collect reads the window's transcripts, from the host's session store of the checkout
+(`session_store`, Claude Code's `~/.claude/projects/<checkout>`) or the files `--transcripts`
+names, and lists the script runs they hold, by script and subcommand (`window_transcripts`).
 
 Off by default, three additions leave that draft as it is without them:
 
@@ -122,6 +135,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -129,7 +143,6 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, unquote
 import se_script
 
 
@@ -142,6 +155,7 @@ se_usage = sibling("se_usage")
 QueueError = work_tickets.QueueError
 Step, Plan = work_tickets.Step, work_tickets.Plan
 metrics = work_tickets.metrics
+feedback = work_tickets.feedback
 
 BLOCK_MARKER = "<!-- se:retro-yaml -->"
 REPORT_MARKER = "<!-- se:retro-report -->"
@@ -177,14 +191,10 @@ def finding_pattern(kind: str) -> re.Pattern:
 
 FINDING_REFERENCE = finding_pattern("retro")
 FINDING_REF_ARGUMENT = re.compile(r"([1-9]\d*):([1-9]\d*)\Z")
-RETRO_STATE = re.compile(r"<!-- se:retro-state (report|done|blessed) findings=(\d+) -->")
-BLESSED_DRAFT = re.compile(r"<!-- se:retro-blessed sha256=([a-f0-9]{64}) -->")
 BLESS_SECONDS = 60
-RETRO_OUTCOME = re.compile(
-    r"<!-- se:retro-outcome finding=(\d+) kind=(issue|declined|merged) "
-    r"value=([A-Za-z0-9._~%-]+) -->")
 FINDING_TEMPLATE = "finding-ref"
-FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "check", "source", "others")
+FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "check", "source", "others",
+                  "cells")
 #: The one `source` a finding may name: the top-level SE session's input, marked in the deck.
 SE_SOURCE = "se"
 # The draft's parts the deck leaves out, as they repeat what it shows once (SE#1826, requirements 8 and
@@ -388,54 +398,39 @@ def issue_of(item: dict) -> Issue:
         created_at=str(first(item, "created_at", "createdAt") or ""))
 
 
+def filing(ask: str, **request: object) -> object:
+    """The review's filing stage in Go (components/review-due filing.go), asked through
+    scripts/review_door.py: the decision `ask` names over `request`; its refusal as QueueError."""
+    review_door = sibling("review_door")
+    try:
+        return review_door.filing(ask, **request)
+    except review_door.ReviewDoorError as error:
+        raise QueueError(str(error).removeprefix("se review-filing: ")) from error
+
+
+def bodies(comments: list[dict]) -> list[str]:
+    return [str(item.get("body") or "") for item in comments]
+
+
 def filing_state(comments: list[dict]) -> RetroState:
-    """The report/finding state recorded on a retro issue, from its machine-marked comments."""
-    states = [match for item in comments
-              if (match := RETRO_STATE.search(str(item.get("body") or "")))]
-    outcomes: dict[int, tuple[str, str]] = {}
-    for item in comments:
-        body = str(item.get("body") or "")
-        for match in RETRO_OUTCOME.finditer(body):
-            finding, kind, value = int(match[1]), match[2], unquote(match[3])
-            previous = outcomes.get(finding)
-            if previous is not None and previous != (kind, value):
-                raise QueueError(f"Retro finding {finding} has conflicting recorded outcomes")
-            outcomes[finding] = (kind, value)
-    if not states:
-        if outcomes:
-            raise QueueError("Retro finding outcomes exist without a recorded report state")
-        return RetroState("running", None, {}, None)
-    phase, total = states[-1][1], int(states[-1][2])
-    if total < 0:
-        raise QueueError("The retro report state has a negative finding count")
-    invalid = sorted(finding for finding in outcomes if finding < 1 or finding > total)
-    if invalid:
-        raise QueueError(f"Retro finding outcome(s) {', '.join(map(str, invalid))} are outside "
-                         f"the report's 1..{total} findings")
-    if phase == "done" and len(outcomes) != total:
-        raise QueueError(f"The retro is marked done with {len(outcomes)} of {total} finding "
-                         "outcomes")
-    return RetroState("blessed" if phase == "blessed" else
-                      "done" if phase == "done" or len(outcomes) == total else "report",
-                      total, outcomes, phase)
+    """The report/finding state a run's machine-marked comments record, as the filing stage reads
+    them."""
+    state = filing("state", comments=bodies(comments))
+    return RetroState(state["phase"], state["findings"],
+                      {int(k): (v["kind"], v["value"]) for k, v in state["outcomes"].items()},
+                      state["marker_phase"] or None)
 
 
-def report_state_comment(phase: str, findings: int) -> str:
-    """The machine-readable state comment on a retro issue."""
-    return f"<!-- se:retro-state {phase} findings={findings} -->"
-
-
-def outcome_comment(finding: int, kind: str, value: str) -> str:
-    """The machine-readable record and readable text for one finding's outcome."""
-    encoded = quote(value, safe="")
-    if kind == "issue":
-        detail = f"Finding {finding}: filed as #{value}."
-    elif kind == "declined":
-        detail = f"Finding {finding}: declined — {value}."
-    else:
-        detail = f"Finding {finding}: merged into finding {value}."
-    return (f"<!-- se:retro-outcome finding={finding} kind={kind} value={encoded} -->\n"
-            f"{detail}")
+def stage_steps(tracker: str, number: int, steps: list[dict]) -> tuple[Step, ...]:
+    """The filing stage's writes on run `number` as GitHub steps: each comment, and the close."""
+    issues = work_tickets.owner_repo(tracker)
+    return tuple(
+        Step("close_issue", "issue_write", {
+            **issues, "method": "update", "issue_number": number, "state": "closed",
+            "state_reason": "completed"}) if step.get("close") else
+        Step("comment_issue", "add_issue_comment", {
+            **issues, "issue_number": number, "body": step["comment"]})
+        for step in steps)
 
 
 def pull_of(item: dict) -> Pull:
@@ -443,7 +438,7 @@ def pull_of(item: dict) -> Pull:
     base = item.get("base") if isinstance(item.get("base"), dict) else {}
     return Pull(
         number=int(item.get("number") or 0), title=str(item.get("title") or ""),
-        body=str(item.get("body") or ""),
+        body=str(item.get("body") or "").replace("\r\n", "\n"),  # one written on Windows
         head=str(head.get("ref") or item.get("headRefName") or ""),
         head_sha=str(head.get("sha") or item.get("headRefOid") or ""),
         base=str(base.get("ref") or item.get("baseRefName") or ""),
@@ -476,6 +471,7 @@ class GhDoor:
     (`recent_reads`)."""
 
     PAGE = 100
+    workers = feedback.READ_WORKERS  # its one-by-one reads run at once (`reads`)
 
     def __init__(self, root: Path, tracker: str, remote: str) -> None:
         self.issues_door = work_tickets.GitHub(root, tracker)
@@ -787,12 +783,45 @@ def questions():
     return work_tickets.standing_questions()
 
 
+#: The bullets of the older Retro section (`**<bullet>:** <answer>`), which the field reports
+#: carried before the standing questions (docs/upgrading.md "Field reports answer the 13 standing
+#: questions"), each with the standing questions it answers.
+OLDER_BULLETS = {"Went well": ("goes_well",), "Cost time": ("goes_badly", "longest"),
+                 "Proposed improvement": ("start_stop", "bad_output_cause")}
+
+
+def older_entries(text: str) -> dict[str, str]:
+    """The older Retro section `text`'s answers (OLDER_BULLETS), by standing question field; an
+    empty bullet answers none."""
+    found: dict[str, str] = {}
+    for bullet, names in OLDER_BULLETS.items():
+        match = re.search(rf"\*\*{re.escape(bullet)}:?\*\*:?(.*?)(?=^\s*[-*] \*\*|\Z)", text,
+                          re.MULTILINE | re.DOTALL)
+        answer = one_line(match[1]) if match else ""
+        if answer.lower() not in EMPTY:
+            found.update({name: answer for name in names if name not in found})
+    return found
+
+
 def retro_entries(report: str) -> dict[str, str]:
     """The field report's answers to the standing questions (its Retro section), by question
-    field; a question left out or answered None is not in it."""
+    field, from its `### <question>` sections, else from the older bullets (`older_entries`); a
+    question left out or answered None is not in it (`none_entries`)."""
     text = section(report, work_tickets.QUESTIONS_SECTION)
-    return {name: one_line(answer)
-            for name, answer in templates().answers(questions(), text).items()}
+    found = {name: one_line(answer)
+             for name, answer in templates().answers(questions(), text).items()}
+    return found or older_entries(text)
+
+
+def none_entries(report: str) -> list[str]:
+    """The standing questions the field report's Retro section answers None, by field: an answer
+    the retro takes as it is, as `retro_entries` takes the others."""
+    text = section(report, work_tickets.QUESTIONS_SECTION)
+    read = templates().parse(questions(), text).fields
+    return [item.name for item in questions().fields
+            if read.get(item.name) is not None
+            and one_line(work_tickets.HTML_COMMENT_PATTERN.sub("", str(read[item.name])))
+            .rstrip(".").casefold() == "none"]
 
 
 def not_delivered(report: str) -> list[str]:
@@ -837,8 +866,10 @@ class Closed:
     suite_seconds: float | None
     landing_pull: int | None
     report_pull: int | None
-    # The field report's answers to the standing questions, by question field (`retro_entries`).
+    # The field report's answers to the standing questions, by question field (`retro_entries`),
+    # and the questions it answers None (`none_entries`).
     retro: dict[str, str] = field(default_factory=dict)
+    none: list[str] = field(default_factory=list)
     not_delivered: list[str] = field(default_factory=list)
     # When it came back: its landing's merge, else its close; the timeline orders by it.
     at: str = ""
@@ -879,6 +910,8 @@ class Collected:
     # The breaking-release check of the project's component tree, which run_collect runs at every
     # retro (`breaking_releases`); None where it did not run.
     breaking: dict | None = None
+    # The window's transcripts and the script runs they hold (`window_transcripts`).
+    transcripts: dict = field(default_factory=dict)
 
     def extras(self) -> dict:
         """What the flags asked for, by name: `--json` adds it beside the block's data."""
@@ -892,13 +925,17 @@ class Collected:
         """The window's timeline (`chapters`)."""
         return chapters(self.issues)
 
+    def matrix(self) -> list[dict]:
+        """The window's matrix (`matrix_cells`)."""
+        return matrix_cells(self.issues, self.chapters())
+
     def data(self) -> dict:
         return {"version": BLOCK_VERSION, "window": asdict(self.window), "sizes": self.sizes,
                 "issues": [asdict(item) for item in self.issues],
-                "chapters": self.chapters(),
+                "chapters": self.chapters(), "matrix": self.matrix(),
                 "rule_checks": [{**asdict(check), "kept": check.kept} for check in self.checks],
                 "metrics": {**self.run_sources, "runs": len(self.runs)},
-                "adhoc": self.adhoc, "scripts": self.scripts,
+                "adhoc": self.adhoc, "scripts": self.scripts, "transcripts": self.transcripts,
                 "previous": self.previous, **{name: [] for name in JUDGMENT}}
 
 
@@ -918,6 +955,78 @@ def chapters(issues: list[Closed]) -> list[dict]:
     if untimed:
         found.append({"chapter": len(found) + 1, "start": "", "end": "", "issues": untimed})
     return found
+
+
+# Where a cell of the matrix takes its answer (`matrix_cells`): the field reports of its chapter,
+# which answer it; the pull requests, comments and transcripts of the issues whose report does
+# not, which the judge reads; or nothing to read, which collect answers NO_EVIDENCE.
+FIELD_REPORT, NEEDS_READING, NO_SOURCE = "field-report", "needs-reading", "no-source"
+NO_EVIDENCE = "no evidence:"  # an answer that names the source it lacks after it
+NONE_ANSWER = "none"
+
+
+def cell_id(question: str, chapter: int) -> str:
+    """How a finding names a cell of the matrix: `<question field>/<chapter>`."""
+    return f"{question}/{chapter}"
+
+
+def matrix_cells(issues: list[Closed], timeline: list[dict]) -> list[dict]:
+    """The matrix: each standing question against each chapter of `timeline`, one cell each, by
+    question then chapter. A cell holds the answers of the chapter's field reports (`answered`,
+    `#<issue>: <answer>`, or `none` where each answered None) and, where an issue's report leaves
+    it open, what to read (`read`: the issue and its pull request), its `source` NEEDS_READING and
+    its `answer` empty for the judge; a cell its reports answer whole is FIELD_REPORT, its `answer`
+    theirs; a cell with neither is NO_SOURCE, its `answer` NO_EVIDENCE naming what is missing. A
+    duplicate or an issue closed as not planned did no run and is in no cell."""
+    by_number = {item.number: item for item in issues}
+    cells: list[dict] = []
+    for question in questions().fields:
+        for chapter in timeline:
+            ran = [by_number[number] for number in chapter["issues"]
+                   if not by_number[number].duplicate
+                   and by_number[number].state_reason != "not_planned"]
+            answered = [f"#{item.number}: {item.retro[question.name]}" for item in ran
+                        if question.name in item.retro]
+            nones = [item.number for item in ran if question.name in item.none]
+            unanswered = [item for item in ran if question.name not in item.retro
+                          and item.number not in nones]
+            read = [{"issue": item.number, "pull": item.report_pull or item.landing_pull}
+                    for item in unanswered if item.report_pull or item.landing_pull]
+            if read:
+                source, answer = NEEDS_READING, ""
+            elif answered or nones:
+                source, answer = FIELD_REPORT, "; ".join(answered) or NONE_ANSWER
+            else:
+                missing = ", ".join(f"#{item.number}" for item in unanswered)
+                source, answer = NO_SOURCE, (
+                    f"{NO_EVIDENCE} no pull request carries the field report of or lands "
+                    f"{missing}" if missing else f"{NO_EVIDENCE} no work issue of the chapter ran")
+            cells.append({"cell": cell_id(question.name, chapter["chapter"]),
+                          "question": question.name, "chapter": chapter["chapter"],
+                          "source": source, "answered": answered, "none": nones, "read": read,
+                          "answer": answer})
+    return cells
+
+
+def cell_problems(block: dict) -> list[str]:
+    """What keeps the matrix of `block` from being filled: a cell without an answer (an answer,
+    `none` or `no evidence: <source>`), each named by its cell and what to read."""
+    problems: list[str] = []
+    for item in block.get("matrix") or []:
+        if not isinstance(item, dict):
+            problems.append("a cell of `matrix` is not an object")
+            continue
+        answer = review.words(item.get("answer"))
+        name = item.get("cell") or cell_id(str(item.get("question")), item.get("chapter"))
+        if not answer:
+            sources = ", ".join(f"#{entry['issue']} (pull request #{entry['pull']})"
+                                for entry in item.get("read") or [] if isinstance(entry, dict))
+            problems.append(f"cell {name} has no answer: read {sources or 'its sources'}, their "
+                            f"comments and transcripts and write its answer, `{NONE_ANSWER}` or "
+                            f"`{NO_EVIDENCE} <source>`")
+        elif answer.casefold().startswith(NO_EVIDENCE) and not answer[len(NO_EVIDENCE):].strip():
+            problems.append(f"cell {name}: `{NO_EVIDENCE}` names the source it lacks")
+    return problems
 
 
 def read_block(text: str, marker: str = BLOCK_MARKER) -> dict | None:
@@ -991,15 +1100,26 @@ def windowed(door) -> bool:
     return all(hasattr(door, name) for name in WINDOW_READS)
 
 
+COLLECT = "retro.py collect"  # its progress budget's key (feedback.PROGRESS)
+
+
+def reads(door, what: str, items, call) -> list:
+    """`call(item)` for each of `items`, the results in their order: at once through a door that
+    takes parallel reads (its `workers`, GhDoor's), else one by one, each one done counted past
+    collect's progress budget (feedback.parallel)."""
+    return feedback.parallel(COLLECT, what, items, call, getattr(door, "workers", 1))
+
+
 def complete_closes(door, chosen: list[Issue]) -> bool:
     """Each of `chosen` with its close time and reason, read one by one where the list named
     none (the host's `list_issues`); False while the door still misses answers."""
-    for issue in chosen:
-        if not issue.closed_at:
-            read = issue_of(door.issue(issue.number))
-            issue.closed_at, issue.state_reason = read.closed_at, read.state_reason
-            issue.body = issue.body or read.body
-            issue.created_at = issue.created_at or read.created_at
+    unclosed = [issue for issue in chosen if not issue.closed_at]
+    for issue, item in zip(unclosed, reads(door, "close times", unclosed,
+                                           lambda issue: door.issue(issue.number))):
+        read = issue_of(item)
+        issue.closed_at, issue.state_reason = read.closed_at, read.state_reason
+        issue.body = issue.body or read.body
+        issue.created_at = issue.created_at or read.created_at
     return not door.missing
 
 
@@ -1402,12 +1522,14 @@ def window_countdown(door, read: Read, number: int, tracker: str, branch: str, r
 def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             now: datetime, since: str | None = None, retro: int | None = None,
             refusals: bool = False, signals: list[Path] | None = None,
-            sessions: list[dict] | None = None) -> Collected | None:
+            sessions: list[dict] | None = None,
+            transcripts: list[Path] | None = None) -> Collected | None:
     """The window of retro `number` read through `door`, starting at `since` or where retro
     `retro` closed where given (`read_window`); None where the door is still missing answers
     (`door.missing`). With `refusals`, the refused deliveries and declined reviews
     (`refusal_records`); with `signals`, the session signals of those files
-    (`session_signals`)."""
+    (`session_signals`). The window's transcripts are read from `transcripts`, the host's session
+    store of `root` where None (`session_store`, `window_transcripts`)."""
     read = read_window(door, number, root, now, since, retro, tracker, branch)
     if read is None:
         return None
@@ -1423,10 +1545,11 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     if cut:
         # Read server-side, the window holds no item from before it: the work pull request a
         # landing's field report marker names is read one by one.
-        for pull in landings:
-            marker = REPORT_IN.search(pull.body)
-            if marker and int(marker[1]) not in pull_numbers:
-                pull_numbers[int(marker[1])] = pull_of(door.pull(int(marker[1])))
+        named = sorted({int(marker[1]) for pull in landings
+                        if (marker := REPORT_IN.search(pull.body))} - set(pull_numbers))
+        for number, item in zip(named, reads(door, "the landings' work pull requests", named,
+                                             door.pull)):
+            pull_numbers[number] = pull_of(item)
         if door.missing:
             return None
 
@@ -1454,14 +1577,20 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     if cut:
         # What a landing names from before the window is read one by one, only where the
         # work-issue check needs it: its first issue.
-        for pull in landings:
-            named = (references[pull.number] or [None])[0]
-            if named is not None and named not in by_number and named not in pull_numbers:
-                item = door.issue(named)
-                if "pull_request" in item:
-                    pull_numbers[named] = pull_of(door.pull(named))
-                elif str(item.get("state") or "").lower() == "closed":
-                    by_number[named] = issue_of(item)
+        firsts = sorted({named for pull in landings
+                         if (named := (references[pull.number] or [None])[0]) is not None
+                         and named not in by_number and named not in pull_numbers})
+
+        def named_item(number: int) -> tuple[dict, dict | None]:
+            item = door.issue(number)
+            return item, door.pull(number) if "pull_request" in item else None
+
+        for named, (item, as_pull) in zip(firsts, reads(door, "the issues the landings name",
+                                                         firsts, named_item)):
+            if as_pull is not None:
+                pull_numbers[named] = pull_of(as_pull)
+            elif str(item.get("state") or "").lower() == "closed":
+                by_number[named] = issue_of(item)
         if door.missing:
             return None
 
@@ -1469,9 +1598,12 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     # What collect reads of each work issue, for the earlier classes' patterns, and its comments,
     # for the refusals.
     issue_texts: dict[int, list[str]] = {}
-    read_comments: dict[int, list[dict]] = {}
+    read_comments = dict(zip((issue.number for issue in window), reads(
+        door, "the comments of the window's work issues", window,
+        lambda issue: door.comments(issue.number))))
+    landing_runs = dict(zip((pull.number for pull in landings), reads(
+        door, "the check runs of the landings", landings, door.checks)))
     for issue in window:
-        read_comments[issue.number] = door.comments(issue.number)
         comments = [str(item.get("body") or "") for item in read_comments[issue.number]]
         refused = sum(body.lstrip().startswith(REFUSED) for body in comments)
         escalations = refused or int(ESCALATED_LABEL in issue.labels)
@@ -1503,6 +1635,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             landing_pull=landing.number if landing else None,
             report_pull=report_pull.number if report_pull else None,
             retro=retro_entries(report) if report else {},
+            none=none_entries(report) if report else [],
             not_delivered=not_delivered(report) if report else [],
             at=(landing.merged_at if landing is not None and landing.merged_at
                 else issue.closed_at)))
@@ -1524,7 +1657,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
             checks["work-issue"].checked += 1
             if problem:
                 checks["work-issue"].broken.append({"item": f"#{pull.number}", "what": problem})
-        runs = door.checks(pull)
+        runs = landing_runs[pull.number]
         if isinstance(runs, Unread):
             checks["check"].unknown.append({
                 "item": f"#{pull.number}",
@@ -1599,6 +1732,9 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
     uses = se_usage.read(root)
     adhoc = se_usage.candidates(uses, read.in_window)
     scripts = se_usage.script_candidates(uses, read.in_window)
+    read_transcripts = window_transcripts(
+        transcripts if transcripts is not None else [session_store(root)], read.since,
+        read.in_window)
     return Collected(
         Window(number, read.since, read.since_retro,
                read.until or now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), read.start,
@@ -1608,7 +1744,8 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
          **({"classes": patterns} if patterns else {})}
         if previous else None, runs, {"landings": len(landed_runs), "local": len(local)}, adhoc,
         scripts, session_signals(signals, root) if signals is not None else None, records,
-        cloud_costs(sessions, closed) if sessions is not None else None)
+        cloud_costs(sessions, closed) if sessions is not None else None,
+        transcripts=read_transcripts)
 
 
 def breaking_releases(root: Path) -> dict:
@@ -1763,6 +1900,34 @@ def class_patterns(previous: dict | None, texts: dict[int, list[str]],
         row["tree"] = tree_state(root, given, matches) if root is not None else OPEN
         found.append(row)
     return found
+
+
+def session_store(root: Path) -> Path:
+    """The host's session store of the checkout `root`: the folder of Claude Code's transcripts
+    of the sessions that ran in it, `<config>/projects/<root's path, each character but a letter
+    or digit a dash>`, `<config>` $CLAUDE_CONFIG_DIR or `~/.claude`."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude").expanduser()
+    return config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root.resolve()))
+
+
+def window_transcripts(paths: list[Path], since: str | None, in_window) -> dict:
+    """The transcripts at `paths` (files or folders of them) read for the window: each file
+    written to since `since` whose events fall in it (`in_window`), by its label, their events'
+    count and the script runs they hold (transcript_signals.py `script_runs`)."""
+    signals = sibling("transcript_signals")
+    start = when(since)
+    events: list = []
+    files: list[str] = []
+    for path, label in signals.transcripts([path for path in paths if path.exists()]):
+        if not path.is_file() or (start and path.stat().st_mtime < start.timestamp()):
+            continue
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            found = [event for event in signals.read_events(handle, label)
+                     if event.time and in_window(event.time.isoformat())]
+        if found:
+            files.append(label)
+            events += found
+    return {"files": files, "events": len(events), "script_runs": signals.script_runs(events)}
 
 
 def session_signals(paths: list[Path], root: Path) -> dict:
@@ -1936,7 +2101,7 @@ def scored_findings(previous: dict | None, retro: int, window: list[Issue],
         state = ("closed" if "completed" in reasons else TOO_EARLY if still
                  else reasons[0] if reasons else "none")
         kind, value = (outcomes or {}).get(number, ("", ""))
-        outcome = (f"issue #{value}" if kind == "issue" else
+        outcome = (f"issue {value if '#' in value else '#' + value}" if kind == "issue" else
                    f"declined: {value}" if kind == "declined" else
                    f"merged into finding {value}" if kind == "merged" else "not recorded")
         check = str(finding.get("check") or "")
@@ -2027,19 +2192,46 @@ def timeline_lines(found: Collected) -> list[str]:
     return lines
 
 
+def cell_text(item: dict) -> str:
+    """A cell of the matrix as step 3's table shows it: where its answer comes from and the
+    issues behind it."""
+    answered = [entry.split(":", 1)[0] for entry in item["answered"]]
+    answered += [f"#{number} none" for number in item["none"]]
+    if item["source"] == NEEDS_READING:
+        return ", ".join([*answered, "read " + ", ".join(
+            f"#{entry['issue']}" for entry in item["read"])])
+    if item["source"] == NO_SOURCE:
+        return NO_SOURCE
+    return ", ".join(answered)
+
+
 def matrix_lines(found: Collected) -> list[str]:
     """Step 3's matrix: each standing question against each chapter, a cell naming the work
-    issues whose field report answers it there; the judge fills the rest."""
+    issues whose field report answers it there and those the judge reads (`matrix_cells`), then
+    the cells to read, each with its sources."""
     chapters = found.chapters()
     if not chapters:
         return ["No chapter: no work issue came back in the window."]
-    by_number = {item.number: item for item in found.issues}
+    cells = {(item["question"], item["chapter"]): item for item in found.matrix()}
     lines = ["| question | " + " | ".join(chapter_label(chapter) for chapter in chapters) + " |",
              "|---|" + "---|" * len(chapters)]
     for question in questions().fields:
-        cells = [", ".join(f"#{number}" for number in chapter["issues"]
-                           if question.name in by_number[number].retro) for chapter in chapters]
-        lines.append(f"| {cell(question.heading)} | " + " | ".join(cells) + " |")
+        lines.append(f"| {cell(question.heading)} | " + " | ".join(
+            cell(cell_text(cells[question.name, chapter["chapter"]])) for chapter in chapters)
+            + " |")
+    reading = [item for item in cells.values() if item["source"] == NEEDS_READING]
+    counts = {source: sum(item["source"] == source for item in cells.values())
+              for source in (FIELD_REPORT, NEEDS_READING, NO_SOURCE)}
+    lines += ["", f"Cells: {counts[FIELD_REPORT]} {FIELD_REPORT}, {counts[NEEDS_READING]} "
+              f"{NEEDS_READING}, {counts[NO_SOURCE]} {NO_SOURCE}. The judge writes each "
+              f"{NEEDS_READING} cell's `answer` in the block's `matrix` from the pull requests, "
+              "their comments and the window's transcripts; a field report's answer is taken as "
+              "it stands."]
+    if reading:
+        lines += ["", "| cell | read |", "|---|---|"]
+        lines += [f"| `{item['cell']}` | " + ", ".join(
+            f"#{entry['issue']} (pull request #{entry['pull']})" for entry in item["read"]) + " |"
+            for item in reading]
     return lines
 
 
@@ -2121,7 +2313,7 @@ def collect_lines(found: Collected) -> list[str]:
         lines += [f"  - {item['item']} unknown: {item['what']}" for item in check.unknown]
     lines += ["", "### Metrics", "",
               f"{len(found.runs)} runs: {found.run_sources.get('landings', 0)} from the landing "
-              f"pull requests, {found.run_sources.get('local', 0)} from {metrics.path()}, each run "
+              f"pull requests, {found.run_sources.get('local', 0)} from {metrics.shown_path()}, each run "
               "once.", "", "```text", metrics.report(found.runs), "```"]
     lines += breaking_lines(found.breaking)
     lines += ["", "### Ad hoc components to promote", ""]
@@ -2143,6 +2335,7 @@ def collect_lines(found: Collected) -> list[str]:
                   for s in found.scripts]
     else:
         lines.append("None.")
+    lines += transcript_lines(found.transcripts)
     lines += ["", *answer_lines(found)]
     lines += ["", "### Planning misses", "", "What the field reports did not deliver:", ""]
     entries = [(item.number, text) for item in found.issues for text in item.not_delivered]
@@ -2156,6 +2349,26 @@ def collect_lines(found: Collected) -> list[str]:
     if extra:
         lines += sibling("review").demoted("\n".join(extra), 1).split("\n")
     return lines
+
+
+def transcript_lines(transcripts: dict) -> list[str]:
+    """The window's transcripts (`window_transcripts`): how many were read, then the script runs
+    they hold, the most run first, at most se_usage's SCRIPTS_LISTED."""
+    lines = ["", "### Transcripts of the window", ""]
+    files = transcripts.get("files") or []
+    if not files:
+        return lines + ["No transcript of the window was read: the host's session store holds "
+                        "none of it (`--transcripts` names others). The needs-reading cells are "
+                        "read from the pull requests and their comments."]
+    runs = transcripts.get("script_runs") or []
+    lines += [f"{len(files)} transcripts read, {transcripts.get('events', 0)} events in the "
+              f"window: {', '.join(f'`{label}`' for label in files)}.", ""]
+    if not runs:
+        return lines + ["No script run."]
+    lines += [f"Script runs, the most run first (at most {se_usage.SCRIPTS_LISTED} of "
+              f"{len(runs)}):", "", "| script | runs | sessions |", "|---|---|---|"]
+    return lines + [f"| `{item['script']}` | {item['runs']} | {item['sessions']} |"
+                    for item in runs[:se_usage.SCRIPTS_LISTED]]
 
 
 def classes_lines(found: Collected) -> list[str]:
@@ -2195,9 +2408,13 @@ def draft(found: Collected) -> str:
               "changes), `controversial` (true where it changes a rule, trades one metric for "
               "another, the judge is unsure, or it recurred after an earlier fix) with its `why`, "
               f"and optionally `check` (a rule check: {', '.join(RULE_CHECKS)}) and `source` "
-              f"(\"{SE_SOURCE}\" where it comes from the top-level SE session's input), and for the "
+              f"(\"{SE_SOURCE}\" where it comes from the top-level SE session's input), `cells` "
+              "(the matrix cells it rests on, `<question>/<chapter>`), and for the "
               "deck `others` (how two or more outside tools or conventions solve the same problem, "
-              "its decision note's What others do); a class has "
+              "its decision note's What others do); every cell of `matrix` holds an `answer`: "
+              f"collect fills the {FIELD_REPORT} and {NO_SOURCE} cells, the judge each "
+              f"{NEEDS_READING} cell from what its `read` names (an answer, `{NONE_ANSWER}` or "
+              f"`{NO_EVIDENCE} <source>`); a class has "
               f"`name`, `cause`, `fix`, `home` and `home_kind` (one of: {', '.join(HOMES)}), and "
               f"optionally {', '.join(f'`{key}`' for key in CLASS_KEYS)}; `went_well` lists what "
               "went well. Step 5 leaves the person's decisions open for the deck; the report and "
@@ -2338,6 +2555,7 @@ def judgment_problems(block: dict) -> list[str]:
                 problems.append(f'class "{name}": home_kind is the first of the home order that '
                                 f"holds: {', '.join(HOMES)}")
         classes[name] = review.words(given.get("fix"))
+    cells = {item.get("cell") for item in block.get("matrix") or [] if isinstance(item, dict)}
     recurred = {item.get("check") for item in ((block.get("previous") or {}).get("findings") or [])
                 if isinstance(item, dict) and item.get("recurred")}
     for index, given in enumerate(lists["findings"], 1):
@@ -2359,6 +2577,13 @@ def judgment_problems(block: dict) -> list[str]:
             problems.append(f"{name}: controversial is true or false")
         if given.get("source") not in (None, SE_SOURCE):
             problems.append(f'{name}: source is "{SE_SOURCE}" (SE\'s input) or left out')
+        named = given.get("cells")
+        if not isinstance(named, list) or not named:
+            problems.append(f"{name} names no cells: `cells` lists the matrix cells it rests on "
+                            "(`<question>/<chapter>`)")
+        else:
+            problems += [f"{name} names the cell {entry}, which `matrix` does not hold"
+                         for entry in named if entry not in cells][:1]
         check = review.words(given.get("check"))
         if check and check not in RULE_CHECKS:
             problems.append(f'{name} names the check "{check}", which is no rule check '
@@ -2373,7 +2598,7 @@ def judgment_problems(block: dict) -> list[str]:
             problems.append(f"{name} is controversial without a why")
     if not [entry for entry in lists["went_well"] if review.words(entry)]:
         problems.append("`went_well` is empty: record what went well")
-    return problems
+    return problems + cell_problems(block)
 
 
 def is_object(value: object) -> bool:
@@ -2595,7 +2820,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
                     f"[{doc}]({url}), at {sha[:12]}." if doc
                     else (drafted.get("collect") or "None.")),
         "timeline": drafted.get("timeline") or "None.",
-        "matrix": drafted.get("matrix") or "None.",
+        "matrix": "\n".join([str(drafted.get("matrix") or "None."), *read_cell_lines(block)]),
         "answers": drafted.get("answers") or "None.",
         "classes": "\n".join(lines).strip(),
         "decisions": "\n\n".join(part for part in decided if part),
@@ -2603,6 +2828,17 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
     body = templates().render(template, fields)
     return (f"{REPORT_MARKER}\n# Retro #{number}: the report\n\n{body.rstrip()}\n"
             + (f"\n{doc_marker(sha, doc)}\n" if doc else ""))
+
+
+def read_cell_lines(block: dict) -> list[str]:
+    """The answers the judge wrote into the matrix's needs-reading cells, one line each, as the
+    report shows them below the drafted matrix; none where no cell needed reading."""
+    read = [item for item in block.get("matrix") or []
+            if isinstance(item, dict) and item.get("source") == NEEDS_READING]
+    if not read:
+        return []
+    return ["", "The cells read, as the judge answered them:", ""] + [
+        f"- `{item.get('cell')}`: {one_line(str(item.get('answer') or ''))}" for item in read]
 
 
 def finding_reference(kind: str, number: int, finding: str = "<k>") -> str:
@@ -2726,12 +2962,9 @@ def posted_block(texts: list[str], number: int, show) -> dict | None:
 
 def file_steps(tracker: str, number: int, comments: list[str], findings: int,
                what: str = "retro") -> Plan:
-    """The writes for the report of run `number` of kind `what` (RUN_KINDS): its parts, then its
-    state, which opens `file --finding` for its findings. The kind's filing rule is issue_kinds
-    KINDS' `report_blesses`: a retro's report is in report state until
-    its blessing (`bless`) or its last outcome; an overhaul's report is its blessing, so it holds
-    no filing from then on, and it stays open for its findings until the last outcome closes it
-    (`record_outcome`); a report with no finding is done at once and closes the run."""
+    """The writes for the report of run `number` of kind `what` (RUN_KINDS): its parts, then what
+    the filing stage writes after them (filing.go ReportSteps) by the kind's rule, issue_kinds
+    KINDS' `report_blesses`."""
     if what not in RUN_KINDS:
         raise ValueError(f"{what!r} is no run kind ({', '.join(RUN_KINDS)})")
     blesses = sibling("issue_kinds").KINDS[what].report_blesses
@@ -2740,28 +2973,8 @@ def file_steps(tracker: str, number: int, comments: list[str], findings: int,
         **issues, "issue_number": number, "body": comment},
         note=f"Part {index} of {len(comments)}: post the parts in order" if len(comments) > 1
         else "") for index, comment in enumerate(comments, 1))
-    close = Step("close_issue", "issue_write", {
-        **issues, "method": "update", "issue_number": number,
-        "state": "closed", "state_reason": "completed"})
-    if blesses and findings:
-        posts += (Step("comment_issue", "add_issue_comment", {
-            **issues, "issue_number": number,
-            "body": (report_state_comment("blessed", findings) + "\n"
-                     f"The report is in and blesses the overhaul; the filing gate is open. File "
-                     f"each of its {findings} findings with `work_tickets.py file --finding "
-                     f"{number}:<k>`, or record it with `retro.py outcome`; the last outcome "
-                     "closes it.")}),)
-        return Plan(f"the report of {what} #{number}", posts)
-    posts += (Step("comment_issue", "add_issue_comment", {
-        **issues, "issue_number": number,
-        "body": (report_state_comment("report", findings) + "\n"
-                 f"The report is in; record an outcome for each of its {findings} findings.")}),)
-    if findings == 0:
-        posts += (
-            Step("comment_issue", "add_issue_comment", {
-                **issues, "issue_number": number,
-                "body": report_state_comment("done", findings)}), close)
-    return Plan(f"the report of {what} #{number}", posts)
+    after = filing("report", report={"number": number, "findings": findings, "blesses": blesses})
+    return Plan(f"the report of {what} #{number}", posts + stage_steps(tracker, number, after))
 
 
 def issue_actions(root: Path, tracker: str, door) -> dict:
@@ -2778,18 +2991,19 @@ def issue_actions(root: Path, tracker: str, door) -> dict:
 def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str, value: str,
                    door=None) -> None:
     """Record one finding outcome on its report-in run, a retro or an overhaul (RUN_KINDS),
-    closing it after the last outcome."""
+    closing it after the last outcome: the filing stage decides the writes (filing.go
+    RecordOutcome), this reads and writes GitHub."""
     door = door if door is not None else work_tickets.filing_door(root, tracker)
     if door is None:
-        print(f"Record the outcome on run #{reference.run}: post "
-              f"`{outcome_comment(reference.finding, outcome, value)}`; when every finding has an "
-              "outcome, post its done state marker and close it. Run `retro.py due` afterwards.")
+        print(f"Record the outcome on run #{reference.run}: post the outcome marker "
+              f"`<!-- se:retro-outcome finding={reference.finding} kind={outcome} value=<value> -->`; "
+              "when every finding has an outcome, post its done state marker and close it. Run "
+              "`retro.py due` afterwards.")
         return
     comments = door.comments(reference.run)
     if getattr(door, "missing", []):
         raise QueueError(f"retro.py outcome: GitHub comments for run #{reference.run} are "
                          "missing; read them before recording an outcome")
-    state = filing_state(comments)
     run_issue = door.issue(reference.run)
     if not run_issue:
         raise QueueError(f"retro.py outcome: run issue #{reference.run} does not exist")
@@ -2797,69 +3011,62 @@ def record_outcome(root: Path, tracker: str, reference: FindingRef, outcome: str
     if kind is None:
         raise QueueError(f"retro.py outcome: #{reference.run} is no run of "
                          f"{' or '.join(RUN_KINDS)}")
-    run = f"{kind.name} #{reference.run}"
-    issue_open = str(run_issue.get("state") or "").lower() == "open"
-    if state.findings is None:
-        raise QueueError(f"retro.py outcome: {run} is still running; its report "
-                         "must be in before recording outcomes")
-    if reference.finding > state.findings:
-        raise QueueError(f"retro.py outcome: finding {reference.finding} is not in "
-                         f"{run}'s report (1..{state.findings})")
+    work, work_comments = None, []
     if outcome == "issue":
-        issue_number = int(value)
-        work_issue = door.issue(issue_number)
-        if not work_issue:
-            raise QueueError(f"retro.py outcome: work issue #{issue_number} does not exist")
-        labels = {label.lower() for label in label_names(work_issue)}
-        if (str(work_issue.get("state") or "").lower() != "open" or "work" not in labels
-                or not any(int(match[1]) == reference.run
-                           and int(match[2]) == reference.finding
-                           for match in kind.reference.finditer(str(work_issue.get("body") or "")))):
-            raise QueueError(f"retro.py outcome: #{issue_number} must be an open work issue that "
-                             f"names `{run} finding {reference.finding}`")
-    if outcome == "merged":
-        target = int(value)
-        if target == reference.finding or target > state.findings:
-            raise QueueError(f"retro.py outcome: finding {reference.finding} must merge into a "
-                             f"different finding in 1..{state.findings}")
-    desired = (outcome, value)
-    previous = state.outcomes.get(reference.finding)
-    if previous is not None and previous != desired:
-        raise QueueError(f"retro.py outcome: finding {reference.finding} already has outcome "
-                         f"{previous[0]} {previous[1]!r}")
-    issues = work_tickets.owner_repo(tracker)
-    steps = []
-    outcomes = dict(state.outcomes)
-    if previous is None:
-        steps.append(Step("comment_issue", "add_issue_comment", {
-            **issues, "issue_number": reference.run,
-            "body": outcome_comment(reference.finding, outcome, value)}))
-        outcomes[reference.finding] = desired
-    complete = len(outcomes) == state.findings
-    if complete:  # a blessed run still open (an overhaul) closes on its last outcome too
-        if state.marker_phase not in ("done", "blessed"):
-            steps.append(Step("comment_issue", "add_issue_comment", {
-                **issues, "issue_number": reference.run,
-                "body": report_state_comment("done", state.findings)}))
-        if issue_open:
-            steps.append(Step("close_issue", "issue_write", {
-                **issues, "method": "update", "issue_number": reference.run,
-                "state": "closed", "state_reason": "completed"}))
-    if not steps:
-        print(f"{run[0].upper()}{run[1:]} finding {reference.finding} already has this outcome")
+        other, _, number = value.rpartition("#")
+        issues = door
+        if other and other.lower() != "/".join(work_tickets.owner_repo(tracker).values()).lower():
+            issues = work_tickets.filing_door(root, other)  # a ride-along in another served repository
+            if issues is None:
+                raise QueueError(f"retro.py outcome: {value} is in another repository, which "
+                                 "needs a signed-in GitHub door to read")
+        work = issues.issue(int(number))
+        work_comments = bodies(issues.comments(int(number))) if work else []
+    answer = filing("outcome", outcome={
+        "run": reference.run, "kind": kind.name,
+        "open": str(run_issue.get("state") or "").lower() == "open",
+        "comments": bodies(comments), "finding": reference.finding, "outcome": outcome,
+        "value": value,
+        "issue": {"state": str(work.get("state") or ""), "labels": label_names(work),
+                  "body": str(work.get("body") or ""), "comments": work_comments}
+        if work else None})
+    if not answer["steps"]:
+        print(answer["then"])
         return
-    plan = Plan(f"record {run} finding {reference.finding}'s outcome",
-                tuple(steps), (f"{run} is done and closed" if complete and issue_open
-                               else f"{run} stays blessed; filing gate open"
-                               if state.marker_phase == "blessed" else
-                               f"{run} is done and closed" if complete
-                               else f"{run} remains open for its other findings"))
+    plan = Plan(f"record {kind.name} #{reference.run} finding {reference.finding}'s outcome",
+                stage_steps(tracker, reference.run, answer["steps"]), answer["then"])
     if not isinstance(door, (ToolDoor, GhDoor)):
         print("gh is not signed in, so the session runs these GitHub steps with its GitHub tools:")
         print(plan.text())
         return
     work_tickets.run_plan(plan, issue_actions(root, tracker, door))
     print(plan.then)
+
+
+PROFILE_PATH = "user-profile-path"  # the public list's label of a user's home folder
+
+
+def masked(root: Path, text: str) -> str:
+    """`text` as a draft may show it: the home folder and every user's home folder as `~`, and
+    each term of the public check's
+    lists (the public list, and the local list of `root` where it holds one) as `<label>`
+    (public_check.py `redact`). A field report quotes the paths and addresses of the machine it ran
+    on; the draft repeats none of them."""
+    home = str(Path.home())
+    if home.strip("/\\"):
+        text = re.sub(rf"{re.escape(home)}(?![\w.-])", "~", text)
+        text = re.sub(rf"{re.escape(json.dumps(home)[1:-1])}(?![\w.-])", "~", text)
+    check = sibling("public_check")
+    for pattern in check.GENERIC_PATTERNS:  # a generic one too, such as /home/user: still local
+        if pattern.label == PROFILE_PATH:
+            text = pattern.regex.sub("~", text)
+    try:
+        local = check.load_local(root)
+    except check.SetupError as error:
+        raise QueueError(f"retro.py: {error}") from error
+    patterns = [pattern for pattern in check.GENERIC_PATTERNS
+                if local is None or pattern.label not in local.off]
+    return check.redact(text, patterns + list(local.terms if local is not None else []))
 
 
 def public_draft(root: Path, text: str) -> None:
@@ -2939,37 +3146,15 @@ def bless(args: argparse.Namespace, deadline: float) -> int:
         raise QueueError(f"bless: retro #{args.retro}'s issue or comments are missing; "
                          "nothing was written")
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    marker = (report_state_comment("blessed", len(block["findings"])) + "\n"
-              f"<!-- se:retro-blessed sha256={digest} -->\n"
-              "Blessed: the filing gate is open. Finding outcomes are tracked separately.")
-    approvals = [item for item in given if BLESSED_DRAFT.search(str(item.get("body") or ""))]
-    if approvals and approvals[-1].get("body") != marker:
-        raise QueueError(f"bless: retro #{args.retro} was blessed with a different draft; "
-                         "restore that answered draft before retrying")
-    closed = str(issue.get("state") or "").lower() == "closed"
-    if closed and not approvals and filing_state(given).phase == "done":
+    answer = filing("bless", bless={
+        "run": args.retro, "comments": bodies(given),
+        "closed": str(issue.get("state") or "").lower() == "closed", "parts": comments,
+        "findings": len(block["findings"]), "digest": digest})
+    if answer["done"]:
         print(f"Retro #{args.retro}: its report closed it with no findings; it is done and the "
               "filing gate is open.")
         return 0
-    if closed and not approvals:
-        raise QueueError(f"bless: retro #{args.retro} is already closed without this blessing; "
-                         "nothing was written")
-    # Resume the same approved report after a partial write, including a lost API response.
-    written = [str(item.get("body") or "") for item in given]
-    pending = iter(written[written.index(marker) + 1:] if approvals else [])
-    remaining = []
-    for comment in comments:
-        if not any(item == comment for item in pending):
-            remaining.append(comment)
-    report_steps = tuple(Step("comment_issue", "add_issue_comment", {
-        **work_tickets.owner_repo(tracker), "issue_number": args.retro, "body": comment})
-        for comment in remaining)
-    approval_step = Step("comment_issue", "add_issue_comment", {
-        **work_tickets.owner_repo(tracker), "issue_number": args.retro, "body": marker})
-    close_step = Step("close_issue", "issue_write", {
-        **work_tickets.owner_repo(tracker), "method": "update", "issue_number": args.retro,
-        "state": "closed", "state_reason": "completed"})
-    steps = (() if approvals else (approval_step,)) + report_steps + (() if closed else (close_step,))
+    steps = stage_steps(tracker, args.retro, answer["steps"])
     actions = issue_actions(root, tracker, door)
     for step in steps:
         if time.monotonic() >= deadline:
@@ -3006,6 +3191,22 @@ def run_bless(args: argparse.Namespace) -> int:
     except subprocess.TimeoutExpired:
         raise QueueError("bless reached its one-minute network budget; repeat the same command "
                          "to read back and resume safely; an existing blessing keeps the gate open") from None
+
+
+#: An outcome's issue in another repository: `<owner>/<repo>#<n>`, or its URL.
+OTHER_ISSUE = re.compile(r"(?:https://[^/\s]+/)?([\w.-]+/[\w.-]+)(?:#|/issues/)([1-9]\d*)")
+
+
+def outcome_issue(value: str) -> str:
+    """`retro.py outcome --issue`'s value as the outcome records it: `<n>`, or
+    `<owner>/<repo>#<n>` for an issue of another repository."""
+    if re.fullmatch(r"[1-9]\d*", value.strip()):
+        return value.strip()
+    match = OTHER_ISSUE.fullmatch(value.strip())
+    if match is None:
+        raise argparse.ArgumentTypeError(f"{value!r} is no issue: write <n>, <owner>/<repo>#<n> or "
+                                         "its URL")
+    return f"{match[1]}#{match[2]}"
 
 
 def run_outcome(args: argparse.Namespace) -> int:
@@ -3163,7 +3364,8 @@ def run_collect(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return 1
     found = collect(root, args.retro, door, tracker, branch, ref, datetime.now(timezone.utc),
-                    since_of(args.since), args.since_retro, args.refusals, args.signals, sessions)
+                    since_of(args.since), args.since_retro, args.refusals, args.signals, sessions,
+                    args.transcripts)
     if found is None:
         directory = args.answers or Path("<dir>")
         window = (f" --since {args.since}" if args.since else "") + (
@@ -3182,6 +3384,7 @@ def run_collect(args: argparse.Namespace) -> int:
     found.breaking = breaking_releases(root)
     output = (json.dumps({**found.data(), **found.extras()}, indent=2, ensure_ascii=False) + "\n"
               if args.json else draft(found))
+    output = masked(root, output)
     public_draft(root, output)
     out = args.out
     if out is None and not args.json:
@@ -3307,6 +3510,10 @@ def make_parser() -> argparse.ArgumentParser:
     collect_command.add_argument("--signals", type=Path, nargs="+", metavar="FILE",
                                  help="add the counts of the transcript reader over these session "
                                       "records (files or directories), a line per source")
+    collect_command.add_argument("--transcripts", type=Path, nargs="+", metavar="PATH",
+                                 help="read the window's transcripts from these files or folders "
+                                      "(default: the host's session store of the checkout, "
+                                      "~/.claude/projects/<checkout>)")
     collect_command.add_argument("--refusals", action="store_true",
                                  help="add each refused delivery and declined review of the "
                                       "window with its link, its author's association and its "
@@ -3384,7 +3591,10 @@ def make_parser() -> argparse.ArgumentParser:
     outcome_command.add_argument("finding", type=FindingRef, metavar="RUN:FINDING",
                                  help="the run's issue and finding numbers")
     disposition = outcome_command.add_mutually_exclusive_group(required=True)
-    disposition.add_argument("--issue", type=int, help="the work issue filed for this finding")
+    disposition.add_argument("--issue", type=outcome_issue, metavar="ISSUE",
+                             help="the work issue that takes this finding: <n> in the run's "
+                                  "repository, or <owner>/<repo>#<n> or its URL in another served "
+                                  "repository; its body or one of its comments names the finding")
     disposition.add_argument("--declined", metavar="REASON",
                              help="decline the finding with a reason")
     disposition.add_argument("--merged-into", type=int, metavar="FINDING",

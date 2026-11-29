@@ -20,11 +20,11 @@ project's commands and hot files by the project's `AGENTS.md`.
   questions, confirmation prompts or approval prompts. They decide what is unclear, record it in
   their field report, and escalate only what they cannot decide.
 - **Never block on workers.** Every work package runs in a
-  [visible session](../work-model/SKILL.md#visible-sessions) (VS Code agent host:
+  [visible session](../work-model/references/sessions.md#visible-sessions) (VS Code agent host:
   `create_session` with `worktree: false` and the worker's worktree folder as `workspace`; Copilot
   CLI: a separate session). After dispatching, report and **end the turn**.
   - Under Copilot too, start each session yourself, as the work model's
-    [Host procedure under Copilot](../work-model/SKILL.md#host-procedure-under-copilot) says; only
+    [Host procedure under Copilot](../work-model/references/copilot.md#host-procedure-under-copilot) says; only
     where the session cannot start one, give the person its line.
   - Read the queue at each turn where no message tool announces a delivery.
 - **One worktree per worker.** Never two workers in one checkout, never a worker in a main checkout.
@@ -34,7 +34,7 @@ project's commands and hot files by the project's `AGENTS.md`.
   including filing the "Tickets for other repositories" from field reports.
 - To change a running worker's task, edit its work issue or comment on it; workers check it for a
   change before each ticket and reread it when it changed. Every message, upward or downward,
-  follows [Session messages](../work-model/SKILL.md#session-messages): steer always,
+  follows [Session messages](../work-model/references/sessions.md#session-messages): steer always,
   never queue, and verify once.
 - Look at workers only when the user asks ("status") or a pull request is delivered (`queue` lists
   the open ones with a complete field report): `list_sessions`, then the git state of their branch.
@@ -55,7 +55,7 @@ project's commands and hot files by the project's `AGENTS.md`.
   input needed" at the end of the `task_complete` summary.
 - No backwards compatibility unless the user asks for it; no bookkeeping files (hash receipts, index
   snapshots, adjudication JSON). Commit freely, with the environment's
-  [`commit_trailer`](../work-model/SKILL.md#what-the-project-provides) if it sets one.
+  [`commit_trailer`](../work-model/references/project.md#what-the-project-provides) if it sets one.
 
 ## Procedure
 
@@ -88,7 +88,7 @@ project's commands and hot files by the project's `AGENTS.md`.
      integrate the branch, in shared-file order.
    - **Stale, superseded**: its work is merged or reimplemented elsewhere (check `git branch --no-merged`,
      `git log --grep`, the files on `main`). Apply the work model's
-     [immediate cleanup rule](../work-model/SKILL.md#visible-sessions) where its work was accepted;
+     [immediate cleanup rule](../work-model/references/sessions.md#visible-sessions) where its work was accepted;
      otherwise feed its prototype into the package that now owns the topic.
 3. **Report briefly**: what is done (with commits and tags), what is open, which worktrees are live,
    stale or superseded.
@@ -113,14 +113,14 @@ project's commands and hot files by the project's `AGENTS.md`.
        [integrator-prompt.md](references/integrator-prompt.md), naming the integrator agent, the
        repository and this SE session.
      - Title it `work_tickets.py session-title integrator <project>` and tag it `SE`
-       ([Visible sessions](../work-model/SKILL.md#visible-sessions)).
+       ([Visible sessions](../work-model/references/sessions.md#visible-sessions)).
      - Start it at your own effort or lower, never higher; it starts its workers the same way,
        and a scheduled task that starts an integrator is set at or below your effort
-       ([effort ceiling](../work-model/SKILL.md#visible-sessions)).
+       ([effort ceiling](../work-model/references/sessions.md#visible-sessions)).
    - Work issues quote the user's requirement word for word; work follows the user's priority.
    - Apply the [capability-preservation rule](../work-model/SKILL.md#rules-for-all-roles) before
      writing a work issue, and ask for a change that is
-     [neutral by construction](../work-model/SKILL.md#neutral-by-construction).
+     [neutral by construction](../work-model/references/other-repositories.md#neutral-by-construction).
    - Stale unfinished worktrees: send their continuation requirements to that repository's
      integrator (step 2).
    - New packages: one work issue each from `.github/ISSUE_TEMPLATE/work.md`, title = branch name,
@@ -133,7 +133,7 @@ project's commands and hot files by the project's `AGENTS.md`.
        links them as native dependencies before it adds `ready`; then notify that repository's
        integrator.
      - The integrator starts workers for unblocked packages in fresh worktrees from the newest
-       `main` (the work model's [Worktrees](../work-model/SKILL.md#worktrees)).
+       `main` (the work model's [Worktrees](../work-model/references/worktrees.md#worktrees)).
    - Tell the user in one table: repository → integrator session → work issue.
 7. **Present decisions**, each a note from the [decision](../decision/SKILL.md) skill, as the
    [escalation ladder](../work-model/SKILL.md#escalation-ladder) says, and end the turn (or say
@@ -143,7 +143,7 @@ project's commands and hot files by the project's `AGENTS.md`.
    done, steer the integrator to merge, then present the next one. If the answer changes the
    requirement, research it (git history, old code), then dispatch.
 8. **Integration runs through the [integrator](../../agents/integrator.md)**, triggered as the
-   work model's [scheduling rules](../work-model/SKILL.md#freshness-dependencies-and-scheduling)
+   work model's [scheduling rules](../work-model/references/scheduling.md#freshness-dependencies-and-scheduling)
    say; start each of your own turns with the same `queue` check. You tell it the order when shared
    files are involved (owners first) and anything to watch.
 

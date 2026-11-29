@@ -42,6 +42,12 @@ def path() -> Path:
     return Path(os.environ.get(PATH_ENV) or PATH_DEFAULT).expanduser()
 
 
+def shown_path() -> str:
+    """Where the lines go as a shared text names it, never this machine's path: `$SE_METRICS`
+    where it is set, else `~/.se/metrics.jsonl`."""
+    return f"${PATH_ENV}" if os.environ.get(PATH_ENV) else PATH_DEFAULT.as_posix()
+
+
 @dataclass
 class Run:
     command: str

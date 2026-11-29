@@ -108,6 +108,33 @@ func TestAFailureWeighsItsFailureWeightAndAnUnlandedCloseNothing(t *testing.T) {
 	}
 }
 
+// SE#1747: a red post-merge check (red-main) and a worker's usage-limit stop (limit-stop) each
+// raise the count by failure_weight: a red main beside its landing's 1, a limit stop on work that
+// never landed; both reset when the next retro starts.
+func TestARedMainAndALimitStopEachWeighTheFailureWeight(t *testing.T) {
+	red := work(10, "2026-11-03T00:00:00Z", "", "work", reviewdue.RedMain)
+	stopped := work(11, "", "2026-11-03T00:00:00Z", "work", reviewdue.LimitStop)
+	pulls := []reviewdue.Pull{landing(10, "2026-11-02T00:00:00Z")}
+	r := due(t, reviewdue.Request{Now: day(4), Issues: []reviewdue.Issue{last, red}, Pulls: pulls}).Retro
+	if r.Landed != 1 || r.Failed != 1 || r.Count != 1+5 {
+		t.Fatalf("a red main: %+v, and wants its landing 1 and a failure 5", r)
+	}
+	r = due(t, reviewdue.Request{Now: day(4), Issues: []reviewdue.Issue{last, stopped}}).Retro
+	if r.Landed != 0 || r.Failed != 1 || r.Count != 5 {
+		t.Fatalf("a limit stop: %+v, and wants a failure 5", r)
+	}
+	given := map[string]map[string]any{"retro": {"failure_weight": float64(3)}}
+	r = due(t, reviewdue.Request{Now: day(4), Issues: []reviewdue.Issue{last, red, stopped}, Pulls: pulls, Given: given}).Retro
+	if r.Failed != 2 || r.Count != 1+2*3 || len(r.Counted) != 2 {
+		t.Fatalf("both at failure_weight 3: %+v", r)
+	}
+	next := retroRun(2, "2026-11-05T00:00:00Z", "")
+	r = due(t, reviewdue.Request{Now: day(6), Issues: []reviewdue.Issue{last, next, red, stopped}, Pulls: pulls}).Retro
+	if r.Count != 0 || r.Failed != 0 {
+		t.Fatalf("after the next retro started: %+v, and wants the marks reset", r)
+	}
+}
+
 // SE#2006: a partial landing (escalated, its pull request merged) is a landing, 1, open or closed;
 // an escalation with no landing stays a failure. An overhaul's start no longer resets the retro's
 // count: each kind counts from its own newest run, so the next retro's window is the one the

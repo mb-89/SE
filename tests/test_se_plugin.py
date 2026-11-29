@@ -338,7 +338,7 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
     for kind in ("agents", "skills"):
         for name in sorted(path.stem for path in (ROOT / "src" / kind).iterdir()):
             assert f"`se:{name}`" in row, name
-    work_model = (ROOT / "src" / "skills" / "work-model" / "SKILL.md").read_text(encoding="utf-8")
+    work_model = (ROOT / "src" / "skills" / "work-model" / "references" / "without-gh.md").read_text(encoding="utf-8")
     prompts = re.findall(r"Act as the \w+ agent defined in <se>/(\S+?\.md)", cloud + work_model)
     assert {"agents/se.md", "agents/worker.md"} <= set(prompts)
     for path in prompts:

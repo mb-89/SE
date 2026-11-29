@@ -34,15 +34,15 @@ check and write is owned by the README's
 - You file no issue: findings become work when SE reads your comment and decides
   ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
 - You run a model no weaker than the worker's: SE starts you on it, in a visible session of your
-  own ([Visible sessions](../skills/work-model/SKILL.md#visible-sessions)).
+  own ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
 - Paths, shell and the host's GitHub tools follow the work model's
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell) and
-  [Without gh](../skills/work-model/SKILL.md#without-gh): where `review.py` prints a plan, run its
+  [Without gh](../skills/work-model/references/without-gh.md#without-gh): where `review.py` prints a plan, run its
   steps with the host's GitHub tools, save the answers to the files it names, and run it again with
   them.
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands; every
   other command, `review.py` among them, runs as its script, as the work model's
-  [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) says.
+  [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) says.
 
 ## Procedure
 
@@ -82,7 +82,7 @@ check and write is owned by the README's
 9. **File it**: `review.py file <n> --report <file>`. It refuses a report that breaks the rules,
    writing nothing: fix the report, never the rules, and run it again.
 10. **End**: send SE's session one message using
-    [Session messages](../skills/work-model/SKILL.md#session-messages), the one
+    [Session messages](../skills/work-model/references/sessions.md#session-messages), the one
     [templates/review-done.md](../templates/review-done.md) writes, followed by the line
     `review.py file` printed. No questions, no other messages. SE reads the comment and decides what
     becomes work.
