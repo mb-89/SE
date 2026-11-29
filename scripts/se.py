@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""The `se` command: `uv run python <se>/scripts/se.py <command>`. Each command's module owns what it
+"""The `se` command: `uv run --no-project python <se>/scripts/se.py <command>`. Each command's module owns what it
 does; this file only names them (docs/applications.md "New application")."""
 
 from __future__ import annotations

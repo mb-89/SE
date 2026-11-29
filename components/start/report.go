@@ -404,8 +404,8 @@ func workLines(r Report, se string) []string {
 	s := filepath.ToSlash(se)
 	var out []string
 	for _, kind := range [][2]string{
-		{"retro", "uv run python " + s + "/scripts/retro.py collect <retro issue> --out <draft>"},
-		{"overhaul", "uv run python " + s + "/scripts/overhaul.py read <overhaul issue> --out <draft>"}} {
+		{"retro", scriptLine(s, "retro.py", "collect <retro issue> --out <draft>")},
+		{"overhaul", scriptLine(s, "overhaul.py", "read <overhaul issue> --out <draft>")}} {
 		part, _ := work[kind[0]].(map[string]any)
 		name := strings.ToUpper(kind[0][:1]) + kind[0][1:]
 		live := ""
@@ -453,7 +453,7 @@ func workLines(r Report, se string) []string {
 			parts = append(parts, kind+" "+strings.Join(issues[kind], ", "))
 		}
 		out = append(out, "Fleet: "+plural(json.Number(fmt.Sprint(len(findings))), "finding")+" ("+strings.Join(parts, "; ")+")"+live+
-			"; see each with its remedy: uv run python "+s+"/scripts/work_tickets.py fleet-check"+where)
+			"; see each with its remedy: "+scriptLine(s, "work_tickets.py", "fleet-check")+where)
 	}
 	leftovers, _ := work["leftovers"].(map[string]any)
 	found, _ := leftovers["found"].([]any)
@@ -465,7 +465,7 @@ func workLines(r Report, se string) []string {
 			where = " --worktree " + filepath.ToSlash(r.Root)
 		}
 		out = append(out, "Leftovers: "+summary+"; see each with its last commit and age, and the one "+
-			"ref-maintenance run that deletes the branches: uv run python "+s+"/scripts/work_tickets.py leftovers"+where)
+			"ref-maintenance run that deletes the branches: "+scriptLine(s, "work_tickets.py", "leftovers")+where)
 	}
 	return out
 }
@@ -526,8 +526,8 @@ func takeOutside(s State, root, se string) string {
 	if root != "" {
 		where = filepath.ToSlash(filepath.Join(root, "se.toml"))
 	}
-	return fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: uv run python %s/scripts/se_modules.py update %s`,
-		outside[0], outside[1], item.Name, where, filepath.ToSlash(se), item.Name)
+	return fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: %s`,
+		outside[0], outside[1], item.Name, where, scriptLine(se, "se_modules.py", "update", item.Name))
 }
 
 func rangeOf(item Item) string {
@@ -659,7 +659,7 @@ func HookOutput(lines, notes []string, self, se, host string, env func(string) s
 	found = append(found, session...)
 	context := Handed(shown, found) + "\n\n" + ReportRequest(self, se) + "\n\n" + RootLine(se) +
 		"\n`<se>` in SE's skills and agents is this path: run SE's scripts as " +
-		"`uv run python <se>/scripts/<name>.py`, never relative to the working directory."
+		"`" + scriptLine("<se>", "<name>.py") + "`, never relative to the working directory."
 	if sentence != "" {
 		context += "\n\n" + sentence
 	}

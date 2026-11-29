@@ -2344,7 +2344,7 @@ def test_collect_reads_the_window_s_transcripts_from_the_session_store_and_count
                                                               str(checkout.resolve()))
     store.mkdir(parents=True)
     transcript(store / "a.jsonl",
-               shell("uv run python /x/se/scripts/work_tickets.py sync --worktree .",
+               shell("uv run --no-project python /x/se/scripts/work_tickets.py sync --worktree .",
                      "2026-11-02T09:00:00Z"),
                shell("cd w && uv run python scripts/work_tickets.py sync && "
                      "uv run python scripts/retro.py collect 30", "2026-11-02T09:05:00Z"),

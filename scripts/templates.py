@@ -4074,10 +4074,10 @@ def report(command: str, template: Template, findings: list[Finding], *, refused
         tail = []
     if gate:
         tail.append(f"Get the template: the se server's templates tool, command \"se_templates.py draft\", "
-                    f"args [\"{template.name}\"] (or uv run python {scripts / 'templates.py'} draft "
-                    f"{template.name} --json)")
+                    f"args [\"{template.name}\"] (or "
+                    f"{se_script.command_line(scripts / 'templates.py', 'draft', template.name, '--json')})")
     else:
-        tail.append(f"The empty template: uv run python {scripts / 'templates.py'} draft {template.name}")
+        tail.append(f"The empty template: {se_script.command_line(scripts / 'templates.py', 'draft', template.name)}")
     if hold and gate:
         tail.append("Or file it with the filing command and --hold, or send the same issue write "
                     f"with the label {hold} and without ready; then fix its text on the issue "

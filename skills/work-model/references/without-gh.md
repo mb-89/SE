@@ -53,7 +53,7 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
   - Run each step with exactly the input the hook tells, one at a time; its answer reaches the
     command through the PostToolUse hook. No file is saved and no `--read-back` follows: the
     command finishes on its own and prints its result.
-  - After each step, call `uv run python <se>/scripts/se_relay.py next --root <checkout>` for the
+  - After each step, call `uv run --no-project python <se>/scripts/se_relay.py next --root <checkout>` for the
     next one ([Hand-offs through the relay](../../../docs/settings.md#hand-offs-through-the-relay)).
 - **Kern in the cloud, always**: in a cloud session, integrators and workers run SE's commands
   with kern, never with `SE_KERN=off`; the fallback works but bypasses kern, which SE requires
