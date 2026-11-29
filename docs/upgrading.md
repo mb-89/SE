@@ -508,6 +508,15 @@ On main, released as 17.0.0 at the next release.
   read a slow run from its `Slow, recorded:` line or its `::notice` annotation instead.
 - **Check:** `grep -rnE "exit code 3|== 3|-eq 3" .github` prints no line about the suite.
 
+### `[copilot] start_sessions` is gone
+
+- **Change:** SE starts every worker, integrator, reviewer and retro session itself under Copilot
+  too, and no setting turns that off: `se.toml` `[copilot] start_sessions` is read by nothing
+  ([docs/copilot.md "What a session costs"](copilot.md#what-a-session-costs)).
+- **Steps:** remove `start_sessions` from the project's `se.toml` `[copilot]` table, and the table
+  where it holds nothing else.
+- **Check:** `grep -c start_sessions se.toml` prints 0.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
