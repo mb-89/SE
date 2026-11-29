@@ -10089,3 +10089,14 @@ def test_start_refuses_an_issue_on_the_part_of_one_in_progress_and_separate_reco
     assert recorded == [(["issue", "comment", "1"], "Stands alone although it touches the same part as "
                          "#5 running (scripts/tool.py): its own command\n")]
 
+
+def test_integrate_closes_every_issue_the_report_closes_with_its_comment():
+    report = "**Work issue:** #7\n\nCloses #7\nCloses #8\n  closes #9 too\nRefs #10\n"
+    assert work_tickets.closed_by(report, 7) == [8, 9]
+    plan = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
+                                      "Landed.", "Integrated.", [], also=[8, 9])
+    steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
+    assert steps[-4:] == [("comment_issue", 8), ("close_issue", 8), ("comment_issue", 9), ("close_issue", 9)]
+    held = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
+                                      "Landed.", "Integrated.", ["seen after the merge"], also=[8])
+    assert [step.action for step in held.steps][-1] == "comment_issue"

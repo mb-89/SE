@@ -10012,11 +10012,25 @@ def landing_read_back(root: Path, target: str, base: str, landed: str,
     return commit
 
 
+# A field report's line that closes one more issue of its tracker: a grouped delivery's
+# `Closes #<n>`, one per issue.
+CLOSES_PATTERN = re.compile(r"^[ \t]*closes\s+#(\d+)\b", re.IGNORECASE | re.MULTILINE)
+
+
+def closed_by(report: str, work_number: int | None) -> list[int]:
+    """The issues besides `work_number` that `report` closes, one `Closes #<n>` line each, lowest
+    first: the other issues of a grouped delivery."""
+    return sorted({int(match) for match in CLOSES_PATTERN.findall(report)} - {work_number})
+
+
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
-                  comment: str, pending: list[str], left: list[str] | None = None) -> Plan:
+                  comment: str, pending: list[str], left: list[str] | None = None,
+                  also: list[int] | None = None) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
+    Each issue of `also`, the others the report closes (`closed_by`), gets the same comment and
+    closes with it.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close."""
@@ -10043,6 +10057,12 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
         *(() if pending else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
             "state_reason": "completed"}),)),
+        *(step for number in also or () for step in (
+            Step("comment_issue", "add_issue_comment",
+                 {**issues, "issue_number": number, "body": comment}),
+            *(() if pending else (Step("close_issue", "issue_write", {
+                **issues, "method": "update", "issue_number": number, "state": "closed",
+                "state_reason": "completed"}),)))),
     ))
 
 
@@ -10341,6 +10361,7 @@ def integrate(
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
             "pieces": planned_pieces(report), "left": partial_left(report),
+            "also_closes": closed_by(report, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took,
@@ -10751,7 +10772,8 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
-                         comment, [*pending, *points, *pieces], left)
+                         comment, [*pending, *points, *pieces], left,
+                         [int(number) for number in state.get("also_closes") or []])
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):

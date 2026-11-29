@@ -59,6 +59,8 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   field report, and one notification to the integrator. No field-report issue is filed: the
   integrator closes the work issue once integrated, or closes only the pull request for an
   authorized issue-free fix.
+  - A grouped delivery, one report for several issues, names each other issue it closes on a line
+    of its own, `Closes #<n>`; `integrate` closes each with the work issue.
   - The report's one template is the pull request template,
     [`.github/pull_request_template.md`](../../../.github/pull_request_template.md). The report
     sits between its `<!-- se:field-report -->` and `<!-- se:field-report:end -->` lines.
