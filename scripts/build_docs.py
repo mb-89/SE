@@ -5,7 +5,7 @@
 It hands its options to `se render docs` with `--se` this SE's root, says so in one line on stderr
 and answers with the verb's output and exit code (scripts/go_door.py `deprecated`); docs/documentation.md
 "Documentation" owns what the build makes. The script goes in the next major release (docs/upgrading.md
-"SE 24").
+"SE 25").
 """
 
 from __future__ import annotations

@@ -3,7 +3,7 @@
 """Deprecated: a story deck is checked by the `se` binary's `se render story-check` (components/render/story).
 
 The manifest goes on to that verb (scripts/go_door.py `deprecated`); the next major release removes
-this forward (docs/upgrading.md "SE 24").
+this forward (docs/upgrading.md "SE 25").
 """
 
 from __future__ import annotations

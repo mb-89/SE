@@ -586,30 +586,6 @@ On main, released as 17.0.0 at the next release.
 
 ## SE 24
 
-### SE's pages and decks render in Go: `se render`
-
-- **Change:** the documentation, decision decks and their answers, the research report's deck, story
-  checks, a page's look and the Timeline are the `se` binary's render component
-  ([components/render](../components/render/render.go)), each a lead of `se render` taking
-  `--se <se>`, SE's checkout. A retro's and an overhaul's deck is `se render run-deck`, which
-  `retro.py deck` and `overhaul.py deck` ask.
-  - `build_docs.py`, `deck.py`, `research_report.py`, `story_check.py`, `deck_look.py` and
-    `timeline.py` stand for this release as deprecated forwards to their verbs and go in the next
-    major; `retro_deck.py` is gone.
-  - A page's look runs Chromium through chromedp, no longer node's Playwright: `SE_CHROMIUM` names
-    the browser where none is found.
-- **Steps:** wherever the project's files name one of the scripts (scripts, docs, `AGENTS.md`,
-  CI), replace `uv run [--no-project] python <se>/scripts/<script>.py [<command>] <arguments>` by
-  `se render <lead> --se <se> <arguments>`; an se binary older than this release has no
-  `render`, so update it first.
-  - `build_docs.py` is `docs`, `deck.py build` and `answers` are `deck build` and `deck answers`,
-    `research_report.py build` is `research-report build`.
-  - `story_check.py` is `story-check`, `deck_look.py look` is `look` and `timeline.py` is
-    `timeline`.
-- **Check:** `git grep -nE '(build_docs|deck|research_report|story_check|deck_look|timeline)\.py'`
-  prints no command line, and `se render story-check --se <se> <se>/components/render/story/copilot-install/deck.md`
-  prints `problems: none` last.
-
 ### A project holds no SE pin
 
 - **Change:** SE works on every project at the SE version that runs ([docs/method.md "The
@@ -719,6 +695,32 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** replace each command that runs `<se>/scripts/se.py component add <name>` in the
   project's scripts, notes or prompts with `se component add <name> --se <se>`.
 - **Check:** `git grep -n "se.py component add"` prints nothing.
+
+## SE 25
+
+### SE's render scripts are gone: `se render`
+
+- **Change:** the documentation, decision decks and their answers, the research report's deck, story
+  checks, a page's look and the Timeline are the `se` binary's render component
+  ([components/render](../components/render/render.go)), each a lead of `se render` taking
+  `--se <se>`, SE's checkout. A retro's and an overhaul's deck is `se render run-deck`, which
+  `retro.py deck` and `overhaul.py deck` ask.
+  - `build_docs.py`, `deck.py`, `research_report.py`, `story_check.py`, `deck_look.py` and
+    `timeline.py` stood through SE 24's minor releases as deprecated forwards to their verbs and
+    are gone in this release; `retro_deck.py`, which had no command line, went with the port.
+  - A page's look runs Chromium through chromedp, no longer node's Playwright: `SE_CHROMIUM` names
+    the browser where none is found.
+- **Steps:** wherever the project's files name one of the scripts (scripts, docs, `AGENTS.md`,
+  CI), replace `uv run [--no-project] python <se>/scripts/<script>.py [<command>] <arguments>` by
+  `se render <lead> --se <se> <arguments>`; an se binary older than the SE 24 minor that
+  ported them has no `render`, so update it first.
+  - `build_docs.py` is `docs`, `deck.py build` and `answers` are `deck build` and `deck answers`,
+    `research_report.py build` is `research-report build`.
+  - `story_check.py` is `story-check`, `deck_look.py look` is `look` and `timeline.py` is
+    `timeline`.
+- **Check:** `git grep -nE '(build_docs|deck|research_report|story_check|deck_look|timeline)\.py'`
+  prints no command line, and `se render story-check --se <se> <se>/components/render/story/copilot-install/deck.md`
+  prints `problems: none` last.
 
 ## obs 6
 

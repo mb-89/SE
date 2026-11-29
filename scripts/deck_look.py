@@ -2,7 +2,7 @@
 # se:template se/python-script 1.0.0
 """Deprecated: a built page is looked at by the `se` binary's `se render look` (components/render/look),
 which drives Chromium through chromedp; this forward goes in the next major release (docs/upgrading.md
-"SE 24") and hands PAGE and its options on through scripts/go_door.py `deprecated`.
+"SE 25") and hands PAGE and its options on through scripts/go_door.py `deprecated`.
 """
 
 from __future__ import annotations

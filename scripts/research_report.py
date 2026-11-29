@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
 """Deprecated: a researcher's report is built by the `se` binary's `se render research-report build`
-(components/render/report). Until the next major release removes it (docs/upgrading.md "SE 24"), `build`
+(components/render/report). Until the next major release removes it (docs/upgrading.md "SE 25"), `build`
 forwards its fields file, destination and host to that verb (scripts/go_door.py `deprecated`).
 """
 

@@ -225,7 +225,7 @@ def finding_note(item: dict, problem: str, what: str, losses: str) -> str:
 
 def deprecated(script: str, words: list[str], argv: list[str]) -> int:
     """A deprecated script's forward to its `se render` verb: it says so in one line on stderr and
-    answers with the verb's output and exit code (docs/upgrading.md "SE 24")."""
+    answers with the verb's output and exit code (docs/upgrading.md "SE 25")."""
     command = [RENDER, *words, *argv]
     print(f"{script} is deprecated and goes in the next major release; run: se {' '.join(command)} --se {ROOT}",
           file=sys.stderr)

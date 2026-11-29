@@ -74,7 +74,7 @@ original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
 
 # SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
-# forward to its `se render` verb (docs/upgrading.md "SE 24"); the originals are its implementation,
+# forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,
 # each named here so none comes back.
 [ports.render]
 original = []

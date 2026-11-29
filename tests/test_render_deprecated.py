@@ -1,4 +1,4 @@
-"""The render scripts, deprecated for one release (docs/upgrading.md "SE 24"): each hands its arguments to
+"""The render scripts, deprecated for one release (docs/upgrading.md "SE 25"): each hands its arguments to
 the se binary's `se render` verb of the same job with `--se` this SE's root, says so in one line on stderr
 and answers with the verb's output and exit code (scripts/go_door.py `deprecated`)."""
 from __future__ import annotations
