@@ -3737,8 +3737,9 @@ def test_integrate_refuses_a_stale_local_branch_naming_it_before_merging(main_ch
     assert origin_main(main_checkout) == base
 
 
-def test_integrate_closes_a_complete_delivery_whose_description_names_its_issue_only_with_refs(
+def test_integrate_leaves_open_a_work_issue_its_description_names_only_with_refs(
         main_checkout, monkeypatch):
+    """It closes exactly what the description names with Fixes or Closes (SE#2116, 29 Nov)."""
     head, calls = delivered_worker(main_checkout, monkeypatch)
     body = "Refs https://git.example/owner/tracker/issues/5\n\n" + reported_at(head)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
@@ -3747,7 +3748,7 @@ def test_integrate_closes_a_complete_delivery_whose_description_names_its_issue_
         if args[:2] == ["pr", "view"] else ""))
 
     work_tickets.integrate(main_checkout, 7, None, None)
-    assert ["issue", "close", "5", "--repo", "git.example/owner/tracker"] in calls
+    assert not [call for call in calls if call[:2] == ["issue", "close"]]
 
 
 def test_a_partial_landing_whose_issue_stays_open_keeps_it_in_progress():

@@ -179,14 +179,11 @@ go = "components/go.mod"
 # stops where one does not answer (docs/boot.md "Required components"). obs builds the
 # documentation (docs/documentation.md "Documentation") with its adapter component obs-html, which obs installs at
 # the version locked here.
-# Held below 10.6 while obs 10.6.1's own worked example (spec/capabilities/templates.md, its
-# manifest's hand-written link list) fails its new query-list lint, which SE's test of that example
-# builds; the field report of SE work issue integration-to-go files it for obs.
 [components.obs]
-version = "~10.4.0"
+version = "^10.4.0"
 
 [components.obs-html]
-version = "^0.7.0"
+version = "^0.6.0"
 
 # The repositories the Timeline page shows, one lane each (scripts/timeline.py): a bare name beside
 # SE's home, which comes from origin (scripts/se_home.py).

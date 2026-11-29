@@ -11201,12 +11201,12 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     partial = state.get("result") == "partial"
-    # A complete delivery closes its work issue whatever its description says about closing.
+    # It closes exactly the issues the description names with Fixes or Closes, never one it names
+    # only with Refs (SE#2116's rider of 29 Nov).
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points, *pieces], left,
-                         [int(number) for number in also], bool(close_work) or not partial,
-                         partial)
+                         [int(number) for number in also], bool(close_work), partial)
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):

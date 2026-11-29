@@ -63,9 +63,8 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   integrator closes the work issue once integrated, or closes only the pull request for an
   authorized issue-free fix.
   - A grouped delivery, one report for several issues, names each other issue it closes on a line
-    of its own, `Closes #<n>`. `integrate` closes the work issue of every complete delivery,
-    whatever its description says about closing, and of the other issues exactly those the
-    description names with `Fixes` or `Closes`, never one it names only with `Refs`.
+    of its own, `Closes #<n>`. `integrate` closes exactly the issues the description names with
+    `Fixes` or `Closes`, all of them, and never one it names only with `Refs`.
   - The report's one template is the pull request template,
     [`.github/pull_request_template.md`](../../../.github/pull_request_template.md). The report
     sits between its `<!-- se:field-report -->` and `<!-- se:field-report:end -->` lines.
