@@ -81,16 +81,27 @@ def test_a_snippet_writes_its_rows_and_its_case_and_reads_back_through_schema_an
     template = catalog["boot-report"]
     values = dict(template.example["fields"])
     text = interfaces.write("boot-report", values)
-    assert text.splitlines()[-6:] == ["| SE | 12.0.1 | 13.0.0 |", "| kern | 2.1.0 | 2.2.0 |", "| obs | 10.3.2 | 10.3.2 |",
-                                      "| obs-html | 0.5.2 | 0.5.2 |", "",
-                                      "To update: /se:update. The next SE release brings kern 2.2.0."]
+    report = text.splitlines()
+    versions = report.index("Versions:")
+    assert report[versions - 7:versions - 1] == [
+        "| SE | 12.0.1 | 13.0.0 |", "| kern | 2.1.0 | 2.2.0 |", "| obs | 10.3.2 | 10.3.2 |",
+        "| obs-html | 0.5.2 | 0.5.2 |", "", "To update: /se:update. The next SE release brings kern 2.2.0."]
+    assert report[versions + 1:] == [
+        "- SE: 12.0.1, from <se>/se.toml",
+        "- se binary, running: 2.10.0, from the file name of the binary the start ran, se-2.10.0",
+        "- se binary, pinned: 2.11.0, from <se>/components/release.toml",
+        "- kern core: 2.1.0, from <se>/se.lock", "- host: Claude Code 2.1.42, from the host's CLAUDE_CODE_VERSION",
+        "Mismatch: the se binary runs 2.10.0, SE 12.0.1 pins 2.11.0 (<se>/components/release.toml); restart the "
+        "session, whose start places and runs the pinned binary.", "", "Self-tests:",
+        "- hooks: pass, core.hooksPath names .githooks, which holds se's 5 hook files",
+        "- kern: pass, its core answers running, kern 2.1.0"]
     assert text + "\n" == templates.render(template, values)
     assert interfaces.read("boot-report", text) == values
     assert templates.parse(template, text).fields == values
     assert templates.check(template, templates.parse(template, text)) == []
     one = [{"name": "SE", "loaded": "12.0.1", "newest": "12.0.1"}]
     current = interfaces.write("boot-report", {**values, "components": one, "update": "current", "names": ""})
-    assert current.endswith("|---|---|---|\n| SE | 12.0.1 | 12.0.1 |\n\nEverything is current.")
+    assert "|---|---|---|\n| SE | 12.0.1 | 12.0.1 |\n\nEverything is current.\n\nVersions:\n" in current
     assert interfaces.read("boot-report", current)["components"] == one
     assert interfaces.read("boot-report", text + "\nmore text") is None
 
