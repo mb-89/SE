@@ -184,12 +184,16 @@ no Go components. The plugin's hooks start the binary and post every session eve
 - **RUNME** places the binary once, with `bootstrap.sh --binary` (RUNME.conf's `get se` line): it
   fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and starts nothing.
 - **Every other event** (SessionEnd, SubagentStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop
-  and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, which hands the host's
-  JSON to the named binary's `kern hook <event>`.
+  and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, a launcher that
+  execs the named binary as `se session-hook <event>` with the host's JSON. The binary decides
+  in-process ([components/hook](../components/hook/hook.go)) and posts the event to the core, kern's
+  `hook`, in the same process.
   - SessionEnd returns the session's lease. The Stop hooks are answered by the delivery
     component's `stop-check`, and else by `stop-check` directly ([Stop hook](fleet.md#stop-hook)).
-  - It fails open: without kern's binary, or with no core answering within 500 ms, it prints
-    nothing and exits 0.
+  - It fails open: with no core answering within 500 ms it prints nothing and exits 0.
+  - Without a binary, named or at `~/.se/bin/se`, the launcher answers a Stop with `stop-check`
+    through `uv` and passes every other event: no template gate, no beat and no core, as the
+    session's start already said that SE cannot start.
 - **The greeting** hands the session the binary's state, never the person: `<name> <version>:
   running` (`se <version>` for SE), `starting: <why>`, or `failed: <cause>`.
 

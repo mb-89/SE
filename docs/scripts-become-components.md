@@ -119,7 +119,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |
 | `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
 | `scripts/se_home.py` | origin through git | the home | Go `start`: kern's `kern/home` answers the same |
-| `scripts/se_hook.sh` | the host's hook JSON | kern's answer | launcher: every session hook |
+| `scripts/se_hook.sh` | the host's hook JSON, the binary kern.path names | the `se session-hook` answer, else stop-check's | launcher: every session hook, which it hands to the `se` binary (components/hook) |
 | `scripts/se_mcp.ps1` | the release pin | starts `se mcp-launch` | launcher: the MCP door on Windows |
 | `scripts/se_mcp.sh` | the release pin | starts `se mcp-launch` | launcher: the MCP door |
 | `scripts/se_modules.py` | `se.toml`, `se.lock`, git, the network | the placed modules, the lock | Go `start`: finding and placing components, on the start's path |

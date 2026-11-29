@@ -75,7 +75,7 @@ and says `free: no template applies (<action>)` (on stderr with `--render`, the 
 
 **The gate.** `se_templates.py gate` reads one PreToolUse payload on stdin (Claude Code's, or
 Copilot's with `toolName` and `toolArgs`) and answers on stdout one JSON object or nothing; it
-exits 0. `scripts/se_hook.sh` runs it only for a guarded call (docs/templating.md "Templates"), with
+exits 0. The session hook (`se session-hook`, components/hook) runs it only for a guarded call (docs/templating.md "Templates"), with
 `--no-python-downloads`, and the hook prints its answer as its whole stdout; where it answers
 nothing, kern's answer to the same call is the hook's stdout, a guard's deny among them. The file tools are
 judged by their own rules (The file tools, below). The command layer comes first: a raw
@@ -94,7 +94,7 @@ version-control write the doors' block list refuses is denied before any templat
   The repository is `owner`/`repo`.
 - The shell reader (SHELL_KEYS to shell_writes): a call of any other tool whose input holds a
   string `command`, `input` or `script` naming `gh` as a word followed by a space (GH_WORD, the
-  filter se_hook.sh runs in builtins) is split with shlex at `&&`, `||`, `;`, `|`, `&` and line
+  filter the session hook runs in-process) is split with shlex at `&&`, `||`, `;`, `|`, `&` and line
   breaks, each part's assignments and prefixes `env`, `command`, `timeout` and `nohup` dropped;
   in a `powershell` tool's command a backslash escapes nothing, so a Windows path is read whole.
   Each part that is one of these writes is judged as the GitHub tools' call of its action:
@@ -179,7 +179,7 @@ version-control write the doors' block list refuses is denied before any templat
 **The file tools.** A path a `file.write` template claims holds only a document of it
 (docs/templates.md "Fill"): the gate judges the file a file tool's call (FILE_TOOLS,
 GITHUB_FILE_TOOLS) leaves behind, never the edit text, and denies one that breaks its template.
-`scripts/se_hook.sh` runs it for one only
+The session hook (components/hook) runs it for one only
 where SE's start (`gate --runtime <project>`, scripts/bootstrap.sh) found a template that claims a
 path and left the line `claimed` in `<project>/.se/.runtime/templates-files` (FILES_RUNTIME), then
 each glob the templates own, one a line, as `templates.py list --owned` lists them: the hook starts the gate
@@ -341,7 +341,7 @@ SESSION_TOOLS = ("create_session",)
 #: How `message write` fills a session prompt, as the session gate's refusal names it.
 PROMPT_FILL = ("uv run python {se}/scripts/work_tickets.py message write {template} --fields-json "
                "'<fields>'")
-#: The file SE's start writes for se_hook.sh (`gate --runtime`): there only where a template
+#: The file SE's start writes for the session hook (`gate --runtime`): there only where a template
 #: claims a path, its first line FILES_CLAIMED, then each glob a template owns (`templates.owned`).
 FILES_RUNTIME = Path(".se") / ".runtime" / "templates-files"
 FILES_CLAIMED = "claimed"
@@ -350,7 +350,7 @@ FILES_CLAIMED = "claimed"
 LOCAL_STATE = ".se/"
 #: The shell reader (the module docstring: The shell reader). The input keys of a shell tool.
 SHELL_KEYS = ("command", "input", "script")
-#: `gh` as a word followed by a space, as se_hook.sh's filter finds it (`\n` and `\t` as JSON
+#: `gh` as a word followed by a space, as the session hook's filter finds it (components/hook GHWord) (`\n` and `\t` as JSON
 #: writes a line break or a tab before it).
 GH_WORD = re.compile(r"(?:^|[ ;&|(/\n\t])gh ")
 #: The prefixes a command may stand behind, and their options that take a value.
