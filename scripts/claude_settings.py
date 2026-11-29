@@ -39,11 +39,12 @@ import se_script
 
 SETTINGS = PurePosixPath(".claude/settings.json")
 #: The permission rules SE needs in every repository and integrator session, each a Claude Code
-#: rule. In the first `*` stands for any text, so it holds every path of se's scripts and every
-#: argument of a release (`--worktree`, `--repo`, `--read-back <tag>`); the second is the prefix
-#: rule (`:*`) for the plugin's path in a cloud session, `/root/.claude/skills/se`.
-ALLOW = ("Bash(uv run python *work_tickets.py release *)",
-         "Bash(uv run python /root/.claude/skills/se/scripts/work_tickets.py release:*)")
+#: rule. In the first `*` stands for any text, so it holds every path of se's scripts, uv's options
+#: (the run form, `se_script.RUN`, or none in SE's own checkout) and every argument of a release
+#: (`--worktree`, `--repo`, `--read-back <tag>`); the second is the prefix rule (`:*`) for the
+#: plugin's path in a cloud session, `/root/.claude/skills/se`, in the run form.
+ALLOW = ("Bash(uv run *work_tickets.py release *)",
+         f"Bash({se_script.RUN} /root/.claude/skills/se/scripts/work_tickets.py release:*)")
 
 
 class SettingsError(Exception):

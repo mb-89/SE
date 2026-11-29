@@ -4200,7 +4200,7 @@ def delivered_pull(root: Path, branch: str) -> tuple[int, str] | None:
 
 def script_command(root: Path, words: str) -> str:
     """`words` as the command line that runs this script on the checkout `root`."""
-    return f"uv run python {Path(__file__).resolve()} {words} --worktree {root}"
+    return se_script.command_line(Path(__file__).resolve(), words, "--worktree", root)
 
 
 def delivery_problem(root: Path, branch: str) -> str | None:
@@ -7078,7 +7078,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                   "with this finding in range and no outcome marker for it; after the work issue "
                   f"is created, run `retro.py outcome {finding} --issue <number>`.")
         else:
-            print(f"Before filing: run `uv run python {SE_ROOT.as_posix()}/scripts/retro.py due "
+            print(f"Before filing: run `{se_script.command_line(f'{SE_ROOT.as_posix()}/scripts/retro.py', 'due')} "
                   f"--worktree {root.as_posix()}` and its plan; while it names a retro or an "
                   f"overhaul due or open, file nothing else ({REVIEW_HELP})")
         return None
@@ -7107,7 +7107,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
         "command": command, "runs": runs, "finding": checked,
         "due": {kind: {"due": found[kind].due, "reason": found[kind].reason}
                 for kind in retro.RUN_KINDS},
-        "post_report": f"`uv run python {SE_ROOT.as_posix()}/scripts/retro.py file {{run}} "
+        "post_report": f"`{se_script.command_line(f'{SE_ROOT.as_posix()}/scripts/retro.py', 'file')} {{run}} "
                        f"--worktree {root.as_posix()}` (it reads the draft at "
                        f"{retro.draft_path(repo, 0).with_name('retro-{run}.md')}, which "
                        "`retro.py collect {run}` writes)"})

@@ -5958,8 +5958,8 @@ def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push
 
     def suite(root, **_):
         checked.append(git_run(root, "rev-parse", "HEAD", check=True).stdout.strip())
-        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run python "
-                                      "scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
+        raise work_tickets.QueueError("The suite did not run: check hygiene failed: uv run "
+                                      "python scripts/hygiene.py in . exited 1 ([tests.checks.hygiene] in se.toml)")
 
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     before = origin_main(main_checkout)

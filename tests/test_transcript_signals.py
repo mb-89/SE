@@ -557,7 +557,7 @@ def test_the_more_output_never_shows_error_text_context_queries_or_addresses(tmp
 
 
 @pytest.mark.parametrize("command, runs", [
-    ("uv run python /x/se/scripts/work_tickets.py sync --worktree .", ["work_tickets.py sync"]),
+    ("uv run --no-project python /x/se/scripts/work_tickets.py sync --worktree .", ["work_tickets.py sync"]),
     ("cd w && uv run python scripts/work_tickets.py sync && uv run python scripts/retro.py collect 3",
      ["work_tickets.py sync", "retro.py collect"]),
     ("bash scripts/setup.sh", ["setup.sh"]),

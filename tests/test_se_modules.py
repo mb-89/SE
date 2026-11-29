@@ -577,7 +577,7 @@ def module_commands(markdown: str) -> list[str]:
 
 def spelled_one_way(commands: list[str]) -> bool:
     return bool(commands) and all(
-        line.startswith("uv run python <se>/scripts/se_modules.py ") for line in commands)
+        line.startswith("uv run --no-project python <se>/scripts/se_modules.py ") for line in commands)
 
 
 def test_readme_spells_the_module_command_one_way():
@@ -587,8 +587,8 @@ def test_readme_spells_the_module_command_one_way():
 
 def test_the_invocation_check_judges_commands_not_mentions():
     prose = ("Run the sync first; it is the\nse_modules.py sync of the pin, and `se_modules.py`\n"
-             "owns it.\n\n```sh\nuv run python <se>/scripts/se_modules.py sync\n```\n")
-    assert module_commands(prose) == ["uv run python <se>/scripts/se_modules.py sync"]
+             "owns it.\n\n```sh\nuv run --no-project python <se>/scripts/se_modules.py sync\n```\n")
+    assert module_commands(prose) == ["uv run --no-project python <se>/scripts/se_modules.py sync"]
     assert spelled_one_way(module_commands(prose))
     assert not spelled_one_way(module_commands("```sh\npython se_modules.py sync\n```\n"))
 

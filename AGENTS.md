@@ -161,6 +161,10 @@
   - It also fails where an enum under `templates/enums/` is off its templates' shape, or a front
     matter field named like an enum holds none of its entries (`scripts/enums.py`, its check
     `enums`).
+  - It also fails where a tracked text runs one of SE's scripts by a path outside SE's root with
+    `uv run python`, which syncs the project of the working directory and writes its `uv.lock` and
+    `.venv` there: SE's scripts run as `uv run --no-project python <se>/scripts/<name>.py`, the
+    form `scripts/se_script.py` `RUN` owns (its check `run-form`).
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it

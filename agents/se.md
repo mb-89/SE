@@ -204,7 +204,7 @@ its tools.
   - Find a running integrator by that exact title, or among the sessions you started
     (`list_sessions` with `children: true`), never by tag.
   - Start each integrator with `extra_allowed_tools` set to the list
-    `uv run python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
+    `uv run --no-project python <se>/scripts/claude_settings.py rules` prints, so the release you ask for
     passes its session's permission check. The host drops an entry your own session lacks, so
     your checkout's `.claude/settings.json` holds the same rules (docs/install.md "Claude Code cloud").
   - At your first turn, title your own session `SE` and add the tag `SE`; on the person's request,

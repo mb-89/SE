@@ -2,7 +2,7 @@
 # se:template se/python-script 1.0.0
 """SE's doctor: one read-only report of the box SE runs in, to paste whole when something half-works.
 
-    uv run python <se>/scripts/se_doctor.py [--root <dir>] [--json] [--strict] [--offline] [--probe] [--write]
+    uv run --no-project python <se>/scripts/se_doctor.py [--root <dir>] [--json] [--strict] [--offline] [--probe] [--write]
 
 It measures the host, the SE checkout against its upstream, the installed plugin and the `se`
 binary against the pins, whether the plugin's manifest declares the MCP door for Claude Code, the core (standing file, pid, boot id, the last lines of its log), each
