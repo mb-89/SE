@@ -38,7 +38,7 @@ TEMPLATE_KERN_TABLE = re.compile(r"(?m)^\[modules\.kern\][ \t]*\n(?:url[ \t]*=.*
 # replace of the template, by kern's source one folder up.
 KERN_REPLACE = re.compile(r"(?m)(?:^//.*\n)*^replace (?P<module>\S+) => \.\./?[ \t]*\n?")
 # go.mod's require of kern, whose version the application gets as the pin.
-KERN_REQUIRE = re.compile(r"(?m)^(?P<lead>(?:require[ \t]+|[ \t]+)kern[ \t]+)v\S+")
+KERN_REQUIRE = re.compile(r"(?m)^(?P<lead>(?:require[ \t]+|[ \t]+)(?P<path>kern(?:/v\d+)?)[ \t]+)v\S+")
 # The folder of kern's repository that is the application.
 TEMPLATE = "template"
 # Where the application's kern is: its clone at the pin (se_modules.py `kern_dir`), which git ignores.
@@ -200,7 +200,8 @@ def create(name: str, path: Path, se_root: Path = SE_ROOT) -> list[str]:
     commit = kern_lock(se_root, version, kern, ref)
     path.mkdir(parents=True, exist_ok=True)
     unpack(kern, ref, path, name)
-    _fill(path / "go.mod", KERN_REQUIRE, lambda match: f"{match['lead']}{modules.go_version(version)}", tag)
+    _fill(path / "go.mod", KERN_REQUIRE,
+          lambda match: f"{match['lead']}{modules.go_version(version, match['path'])}", tag)
     _fill(path / "go.mod", KERN_REPLACE, app_replace, tag)
     _fill(path / "se.toml", TEMPLATE_IDENTITY, f'identity = "{identity[0]} <{identity[1]}>"', tag)
     if KERN_TABLE not in (path / "se.toml").read_text(encoding="utf-8"):

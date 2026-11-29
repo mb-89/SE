@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode"
 
-	"kern/components/github"
-	"kern/index"
+	"kern/v4/components/github"
+	"kern/v4/index"
 	"se/components/snap"
 )
 

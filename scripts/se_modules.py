@@ -241,11 +241,30 @@ GO_REQUIRE = re.compile(r"^(?:require\s+)?(?P<module>\S+)\s+v(?P<version>\S+?)"
 INCOMPATIBLE = "+incompatible"
 
 
-def go_version(version: str) -> str:
-    """`version` as a go.mod's require spells it for a module path without /v<major>: v<version>,
-    with INCOMPATIBLE above major 1."""
+def go_version(version: str, path: str | None = None) -> str:
+    """`version` as a go.mod's require spells it: v<version>, with INCOMPATIBLE above major 1 for
+    a module path without /v<major>; a `path` that carries the major (`kern/v4`, kern from 4 on)
+    takes it plain."""
     parsed = parse_version(version)
+    if path is not None and major_suffix(path) is not None:
+        return f"v{version}"
     return f"v{version}{INCOMPATIBLE if parsed is not None and parsed[0] > 1 else ''}"
+
+
+#: A Go module path's major suffix, `/v<major>` (major 2 or more), as Go spells a major in the path.
+MAJOR_SUFFIX = re.compile(r"/v(?P<major>[2-9]|[1-9]\d+)$")
+
+
+def major_suffix(path: str) -> int | None:
+    """The major a Go module path carries (`kern/v4`: 4), or None for a path without one."""
+    found = MAJOR_SUFFIX.search(path)
+    return int(found["major"]) if found else None
+
+
+def names_module(path: str, name: str) -> bool:
+    """Whether the Go module path `path` is the component `name`'s: `name` itself, or `name/v<major>`
+    where the module carries its major in the path."""
+    return path == name or (major_suffix(path) is not None and MAJOR_SUFFIX.sub("", path) == name)
 
 
 def go_require(root: Path, name: str, value: object) -> tuple[str, str]:
@@ -277,7 +296,7 @@ def go_require_in(read: Callable[[str], str | None], where: str, name: str, valu
         if not (block or bare.startswith("require ")):
             continue
         match = GO_REQUIRE.match(bare if not block else f"require {bare}")
-        if match and match["module"] == name:
+        if match and names_module(match["module"], name):
             if parse_version(match["version"]) is None:
                 raise ModuleError(f"module {name}: {relative} requires {name} v{match['version']}, "
                                   "not vMAJOR.MINOR.PATCH")

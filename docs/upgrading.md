@@ -833,3 +833,10 @@ commit `<go.mod>`, `go.sum` and `se.lock`.
   `issue-create`, in its declaration and its wire in `wiring.toml`.
 - **Check:** `<binary> lint --root . 2>&1 | grep -c 'of one name'` prints `0`, `<binary>` the
   application's core (`kern` for a bare application).
+
+## kern 4
+
+kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --guide <kern>/docs/upgrading.md
+--name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run python <se>/scripts/se_modules.py
+path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
+kern names `kern/v4/`.
