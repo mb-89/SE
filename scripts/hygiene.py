@@ -78,6 +78,15 @@ each named with its check.
   templates' shape, and every front matter field named like an enum holds one of its entries
   (`scripts/enums.py`, which owns the notes and the scope); it has no baseline.
 
+- scripts: every tracked entry directly under `scripts/` (a file, or a folder as `<name>/`) has its row
+  in INVENTORY, `docs/scripts-become-components.md` "The inventory", whose last column starts with
+  one of FATES; an entry without a row, a row of no tracked entry and a row of no fate are findings,
+  from the first, with no baseline, so a new tracked script names what it becomes before it lands.
+  A checkout without the inventory skips it.
+- scripts-standing: each tracked script whose fate is one of STANDING_FATES still stands, naming
+  what it becomes. It warns at SCRIPTS_STANDING_LEVEL "warn" while the ports land, and the landing
+  that moves the last sets "error".
+
 A check at the level "warn" (LEVELS) prints its findings as warnings and passes.
 
 An allow list's entry that no longer names such a file is refused, so the lists stay true.
@@ -182,8 +191,18 @@ TEMPLATE_ENGINE_LEVEL = "warn"
 PORTS = "components/ports.toml"
 # "warn" while the originals go; the landing that retires the last sets "error".
 ORIGINALS_LEVEL = "warn"
+# The inventory of SE's tracked scripts, each with its fate (docs/scripts-become-components.md).
+INVENTORY = "docs/scripts-become-components.md"
+INVENTORY_SECTION = "The inventory"
+# The fates a row's last column starts with; STANDING_FATES are work that still stands.
+FATES = ("Go", "Python", "ad hoc", "door", "launcher", "data")
+STANDING_FATES = {"Go", "Python", "ad hoc"}
+INVENTORY_ROW = re.compile(r"^\|\s*`(scripts/[^`]+)`\s*\|(?:[^|]*\|)*\s*([^|]*?)\s*\|\s*$")
+# "warn" while the ports land; the landing that moves the last standing script sets "error".
+SCRIPTS_STANDING_LEVEL = "warn"
 # Each check's level where it is not "error" (refuse): its findings print as warnings and pass.
-LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL, "originals": ORIGINALS_LEVEL}
+LEVELS = {"template-engine": TEMPLATE_ENGINE_LEVEL, "originals": ORIGINALS_LEVEL,
+          "scripts-standing": SCRIPTS_STANDING_LEVEL}
 
 
 
@@ -774,6 +793,59 @@ def original_findings(root: Path) -> list[str]:
     return found
 
 
+def inventory(root: Path) -> dict[str, str] | None:
+    """INVENTORY's rows of `root`, each entry with its fate column, None where it has no inventory."""
+    path = root / INVENTORY
+    if not path.is_file():
+        return None
+    rows, inside = {}, False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            inside = line[3:].strip() == INVENTORY_SECTION
+        elif inside and (row := INVENTORY_ROW.match(line)):
+            rows[row[1]] = row[2]
+    return rows
+
+
+def fate(column: str) -> str | None:
+    """The fate a row's last column starts with, None for none of FATES."""
+    return next((name for name in FATES if column == name or column.startswith(name + " ")
+                 or column.startswith(name + ":")), None)
+
+
+def script_entries(root: Path) -> set[str]:
+    """Each tracked entry directly under `scripts/`: a file, or a folder as `scripts/<name>/`."""
+    entries = set()
+    for name in tracked(root):
+        parts = name.split("/")
+        if parts[0] == "scripts" and len(parts) > 1:
+            entries.add(name if len(parts) == 2 else f"scripts/{parts[1]}/")
+    return entries
+
+
+def script_findings(root: Path) -> list[str]:
+    """Each tracked script INVENTORY does not list, each row of no tracked entry, each row of no fate."""
+    rows = inventory(root)
+    if rows is None:
+        return []
+    entries = script_entries(root)
+    found = [f"{entry}: a tracked script {INVENTORY} \"{INVENTORY_SECTION}\" does not list; add its row with "
+             f"what it reads and writes and what it becomes ({', '.join(FATES)}), or keep an ad hoc script "
+             "untracked" for entry in sorted(entries - rows.keys())]
+    found += [f"{INVENTORY}: the row of {entry} names no tracked entry; remove it" for entry in sorted(rows.keys() - entries)]
+    found += [f"{INVENTORY}: the row of {entry} names no fate; start its last column with one of {', '.join(FATES)}"
+              for entry, column in sorted(rows.items()) if entry in entries and fate(column) is None]
+    return found
+
+
+def standing_script_findings(root: Path) -> list[str]:
+    """Each tracked script whose fate is one of STANDING_FATES, with what it becomes."""
+    rows = inventory(root) or {}
+    entries = script_entries(root)
+    return [f"{entry}: still a script; it becomes {column.partition(':')[0]} ({INVENTORY})"
+            for entry, column in sorted(rows.items()) if entry in entries and fate(column) in STANDING_FATES]
+
+
 def neutral_home_findings(root: Path) -> list[str]:
     """The check neutral-home, where the checkout's home can be known (home_skip says why not)."""
     home = se_home.find(root)
@@ -803,6 +875,8 @@ CHECKS: dict[str, Callable[[Path], list[str]]] = {
     "fixed-count": lambda root: fixed_count_findings(root),
     "ports": lambda root: port_findings(root),
     "originals": lambda root: original_findings(root),
+    "scripts": lambda root: script_findings(root),
+    "scripts-standing": lambda root: standing_script_findings(root),
     "enums": lambda root: enums.findings(root),
 }
 

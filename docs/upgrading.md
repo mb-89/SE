@@ -601,6 +601,18 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `uv run python <se>/scripts/work_tickets.py escalate --help` lists `--option`,
   `--recommend` and `--decides`.
 
+### The MCP tool `tickets` is `queue`
+
+- **Change:** the ticket queue's status is the Go component `queue` (components/queue): kern's
+  MCP door serves it as the tool `queue`, its command `queue status`; the tool `tickets` and its
+  command `work_tickets.py status` are gone from the door. `work_tickets.py status` still answers
+  on the command line, through `se queue status`.
+- **Steps:** in each prompt, agent file, permission rule or host configuration of the project that
+  names the tool `tickets` (`se/tickets`, `mcp__se__tickets`), name `queue` (`se/queue`,
+  `mcp__se__queue`) and its command `queue status` instead.
+- **Check:** `git grep -nE "se/tickets|mcp__se__tickets"` prints nothing, and
+  `se queue status --worktree .` prints the queue's report.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

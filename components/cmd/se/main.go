@@ -10,6 +10,7 @@ import (
 
 	"kern/cli"
 	"se/components/fleet"
+	"se/components/queue"
 	"se/components/template"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/components/clock"
@@ -42,6 +43,7 @@ func main() {
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
+	cli.Add(queue.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }
