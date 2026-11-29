@@ -656,7 +656,7 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** wherever the project's scripts read `Started: <count>` from `integrate`'s output,
   read its line `Start each with ...: #<n>, ...` instead, and run `start` for each issue it names;
   an integrator prompt with `Scope:` rows passes them as `--scope`.
-- **Check:** `uv run python <se>/scripts/work_tickets.py integrate --help` lists `--scope`.
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py integrate --help` lists `--scope`.
 
 ### Every landing records its report's release kind
 
