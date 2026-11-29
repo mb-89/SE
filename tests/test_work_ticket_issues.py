@@ -1283,11 +1283,15 @@ def test_comments_print_on_a_legacy_console_encoding(worktree, gh, monkeypatch):
     assert "Order: first ? second ?" in console.buffer.getvalue().decode("cp1252")
 
 
+#: What intake, a streamed command, says first under SE_KERN=off (se_components `fell_back`).
+INTAKE_FELL_BACK = "se: work_tickets.py intake fell back to the file-based hand-off: SE_KERN=off\n"
+
+
 def test_missing_gh_names_the_command_the_tool_and_the_without_gh_section(worktree, monkeypatch, capsys):
     worktree.mkdir(exist_ok=True)
     monkeypatch.setattr(work_tickets.shutil, "which", lambda name: None)
     assert run(worktree, "intake", "--issue", "5", "--repo", "git.example/owner/repo") == 1
-    error = capsys.readouterr().err
+    error = capsys.readouterr().err.removeprefix(INTAKE_FELL_BACK)
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is not on PATH.")
     assert "setup command" in error
     section = error.rstrip().removesuffix(" says").rsplit(" ", 1)[-1]
@@ -1457,7 +1461,7 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
     assert work_tickets.gh_usable() is False
     assert run(worktree, "intake", "--issue", "5", "--repo", "git.example/owner/repo") == 1
     checks = "Reading GitHub: gh auth status\nReading GitHub: gh api rate_limit\n"
-    announced, _, error = capsys.readouterr().err.rpartition(checks)
+    announced, _, error = capsys.readouterr().err.replace(INTAKE_FELL_BACK, "", 1).rpartition(checks)
     assert announced == checks  # each check is announced first
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is "
                             "installed but neither signed in")

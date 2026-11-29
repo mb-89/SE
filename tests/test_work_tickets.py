@@ -790,6 +790,14 @@ def test_guard_refuses_a_moved_folder_whose_destination_cannot_be_fetched(
     assert "name each test the branch deletes under adapters/html under Removed behaviour" in message
 
 
+def without_fell_back(error: str, command: str) -> str:
+    """`error` past its first line, which says the streamed `command` runs without kern's relay
+    (se_components `fell_back`), as every streamed command says it under SE_KERN=off."""
+    said = f"se: work_tickets.py {command} fell back to the file-based hand-off: SE_KERN=off\n"
+    assert error.startswith(said), error
+    return error.removeprefix(said)
+
+
 def test_deliver_refuses_an_se_outside_the_projects_se_pin_naming_both_versions(
         worktree, monkeypatch, capsys):
     (worktree / "se.toml").write_text('[components.se]\nversion = "^1.0"\n', encoding="utf-8", newline="\n")
@@ -798,7 +806,7 @@ def test_deliver_refuses_an_se_outside_the_projects_se_pin_naming_both_versions(
 
     assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == 1
 
-    error = capsys.readouterr().err
+    error = without_fell_back(capsys.readouterr().err, "deliver")
     assert error.startswith("error: deliver: this session's se (")
     assert "lies outside the project's se pin" in error and "nothing was pushed" in error
     assert f"pins se at version '^1.0', but this check runs se {running}" in error
@@ -824,7 +832,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     monkeypatch.setattr(work_tickets, "refuse_se_outside_pin", stopped)
 
     assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == (3 if isinstance(stop, SystemExit) else 1)
-    assert capsys.readouterr().err.startswith(said)
+    assert without_fell_back(capsys.readouterr().err, "deliver").startswith(said)
 
 
 @pytest.mark.usefixtures("accepted")
@@ -860,6 +868,7 @@ def test_deliver_and_its_check_run_the_landing_guard_before_any_push_or_pull_req
     monkeypatch.setattr(work_tickets, "open_pull_request_number", lambda *args: None)
     monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, arguments, body: (
         posted.append(body) or "https://git.example/o/r/pull/9"))
+    monkeypatch.setattr(work_tickets, "delivery_door", lambda root, remote: None)  # through gh
     unlisted = "docs/guide.md: This sentence is rewritten."
     check = ["field-report", "--check", str(report), "--worktree", str(repository),
              "--issue-body", str(issue_body)]
@@ -963,6 +972,7 @@ def stub_delivery_outside_git(monkeypatch: pytest.MonkeyPatch, pushed: list[str]
     monkeypatch.setattr(work_tickets, "open_pull_request_number", lambda *args: None)
     monkeypatch.setattr(work_tickets, "run_gh_with_body",
                         lambda root, arguments, body: "https://git.example/o/r/pull/9")
+    monkeypatch.setattr(work_tickets, "delivery_door", lambda root, remote: None)  # through gh
 
 
 @pytest.mark.usefixtures("accepted")
@@ -1003,6 +1013,76 @@ def test_deliver_stops_on_a_conflicting_merge_naming_its_files(
     assert pushed == []
     assert git(repository, "rev-parse", "HEAD").stdout.strip() == tip
     assert git(repository, "status", "--porcelain", "--untracked-files=no").stdout == ""
+
+
+def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -> tuple[Path, list[str]]:
+    """A branch ready to deliver where gh is not usable (Claude's cloud): its git side real, its
+    GitHub side only kern's relay; a gh call fails the test."""
+    repository, _ = behind_main_repository(
+        worktree.parent / case, GUIDE.replace("Last line.", "Last line, as main landed it."),
+        GUIDE.replace("First line.", "First, reworded."))
+    pushed: list[str] = []
+    stub_delivery_outside_git(monkeypatch, pushed)
+    monkeypatch.setattr(work_tickets, "delivery_door", DELIVERY_DOOR)
+    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
+    for name in ("run_gh", "run_gh_with_body", "open_pull_request_number"):
+        monkeypatch.setattr(work_tickets, name, lambda *args, name=name: pytest.fail(f"{name} {args}"))
+    return repository, pushed
+
+
+DELIVERY_DOOR = work_tickets.delivery_door
+
+
+@pytest.mark.usefixtures("accepted")
+def test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_relay(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The cloud worker's delivery as one call through kern: each GitHub write is a relay step,
+    no hand-written GitHub call, and the pull request is kept for the Stop hook."""
+    repository, pushed = relay_delivery(monkeypatch, worktree, "relay-delivery-case")
+    asked: list[tuple[str, dict]] = []
+    open_pulls: list[dict] = []
+
+    def session(tool: str, input_: dict, note: str, wait: str) -> object:
+        asked.append((tool, input_))
+        if tool == "list_pull_requests":
+            return list(open_pulls)
+        if tool == "create_pull_request":
+            open_pulls.append({"number": 12})
+            return {"id": "1", "url": "https://git.example/o/r/pull/12"}
+        if tool == "update_pull_request":
+            return {"number": input_["pullNumber"]}
+        raise AssertionError(f"deliver asked an unexpected step: {tool} {input_}")
+
+    with work_tickets.sibling("se_relay").stepping(session):
+        assert work_tickets.deliver(repository) == 12
+        assert work_tickets.deliver(repository) == 12
+
+    assert [tool for tool, _ in asked] == ["list_pull_requests", "create_pull_request",
+                                           "list_pull_requests", "update_pull_request"]
+    assert asked[0][1] == {"owner": "o", "repo": "r", "state": "open", "head": "o:behind-main",
+                           "base": "main"}
+    created, updated = asked[1][1], asked[3][1]
+    assert (created["head"], created["base"], created["title"]) == ("behind-main", "main", "behind-main")
+    assert "<!-- se:field-report -->" in created["body"] and updated["pullNumber"] == 12
+    assert len(pushed) == 2
+    kept = json.loads(work_tickets.delivered_pull_path(repository).read_text(encoding="utf-8"))
+    assert (kept["number"], kept["branch"]) == (12, "behind-main")
+    assert kept["body"] == updated["body"]
+    assert "GitHub step through kern's relay: create_pull_request" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("accepted")
+def test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository, pushed = relay_delivery(monkeypatch, worktree, "no-relay-delivery-case")
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.deliver(repository)
+    assert "nothing was pushed" in str(refused.value) and "kern's GitHub relay" in str(refused.value)
+    assert pushed == []
+    assert not work_tickets.delivered_pull_path(repository).exists()
 
 
 def test_queue_lifecycle_requires_checklist_and_evidence(worktree: Path) -> None:

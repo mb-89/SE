@@ -1452,6 +1452,28 @@ def relay_issue_read(relay, owner: str, name: str, number: int,
     return issue_record(issue, comments if isinstance(comments, list) else [], associations)
 
 
+def issue_relay(root: Path, repo: str):
+    """kern's relay as a work-issue reader: its steps where this command runs as one call through
+    kern (`relay_door`, `StepReads`), else its snapshots (`relay_for`); None where it serves
+    neither."""
+    door = relay_door(root, repo)
+    return StepReads(root, door) if door is not None else relay_for(root)
+
+
+def read_issue(root: Path, number: int, repo: str,
+               associations: bool = False) -> dict[str, object]:
+    """The work issue and its comments: through gh first; where the host gives gh no account,
+    through kern's relay (`issue_relay`); else the no-gh refusal (MissingGhError)."""
+    keep = {"associations": True} if associations else {}
+    try:
+        return fetch_issue(root, number, repo, **keep)
+    except MissingGhError:
+        relay = issue_relay(root, repo)
+        if relay is None:
+            raise
+        return relay_issue(relay, root, repo, number, **keep)
+
+
 def first_of(item: dict[str, object], *keys: str) -> object:
     """The first of `keys` that `item` holds a value for: gh's camelCase name or the REST API's
     and the GitHub tools' snake_case one."""
@@ -2024,13 +2046,7 @@ def intake(
     if answered is not None:
         issue = answered
     else:
-        try:  # gh first; where the host gives it no account, kern's relay, else the no-gh message
-            issue = fetch_issue(root, number, resolve_repo(root, repo))
-        except MissingGhError:
-            relay = relay_for(root)
-            if relay is None:
-                raise
-            issue = relay_issue(relay, root, resolve_repo(root, repo), number)
+        issue = read_issue(root, number, resolve_repo(root, repo))
     kinds = sibling("issue_kinds")
     kinds.check(issue, kinds.WORK, "work_tickets.py intake", QueueError)
     existing = [ticket.ticket_id for ticket in tickets]
@@ -2391,15 +2407,7 @@ def refresh(root: Path, number: int | None, repo: str | None) -> dict[str, objec
                 "No repository: pass --repo [HOST/]OWNER/REPO or add a git remote origin")
     inside = outside_switch(root)
     feedback.phase(f"read work issue #{number}")
-    try:  # gh first; where the host gives it no account, kern's relay, else the no-gh message
-        issue = (fetch_issue(root, number, repo) if inside is None
-                 else fetch_issue(root, number, repo, associations=True))
-    except MissingGhError:
-        relay = relay_for(root)
-        if relay is None:
-            raise
-        issue = (relay_issue(relay, root, repo, number) if inside is None
-                 else relay_issue(relay, root, repo, number, associations=True))
+    issue = read_issue(root, number, repo, associations=inside is not None)
     kinds = sibling("issue_kinds")
     kinds.check(issue, kinds.WORK, "work_tickets.py refresh", QueueError)
     if previous is not None and previous["number"] != number:
@@ -4244,18 +4252,44 @@ def deliver(root: Path) -> int:
             f"deliver: {root} has no origin remote to push {branch} to and open its pull request "
             "on; add it with git remote add origin <url>"
         )
+    door = delivery_door(root, remote)
     run_acceptance(root)
     before = record_delivered_tip(root, branch, branch_tip(root))  # its own push is no late one
     try:
-        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report))
+        return delivered_pull_request(root, remote, branch, pull_request_body(issue, report), door)
     except BaseException:
         sibling("late_push").restore(root / ".se" / "work", before)
         raise
 
 
-def delivered_pull_request(root: Path, remote: str, branch: str, body: str) -> int:
-    """Push `branch` and open or update its pull request with `body`; returns its number."""
+def delivery_door(root: Path, remote: str) -> RelayDoor | None:
+    """Where `deliver` writes its pull request: None through gh; where gh is not usable, kern's
+    relay door, as `deliver` runs as one call through kern. Refused before anything is pushed
+    where neither reaches GitHub."""
+    if gh_usable():
+        return None
+    door = relay_door(root, remote)
+    if door is None:
+        raise QueueError(
+            "deliver: gh is not usable and this call does not run through kern's GitHub relay, so "
+            "it cannot open the pull request; nothing was pushed. In a cloud session run deliver "
+            "with kern, in the background, and run each GitHub step it names; where kern does not "
+            f"serve the checkout, deliver by hand as {WITHOUT_GH} says")
+    return door
+
+
+def delivered_pull_request(root: Path, remote: str, branch: str, body: str,
+                           door: RelayDoor | None = None) -> int:
+    """Push `branch` and open or update its pull request with `body`; returns its number. Through
+    gh, or through kern's relay `door`, each write one GitHub step, the pull request then kept
+    for the Stop hook as `stop-check --pull` keeps it (`keep_delivered_pull`)."""
     push(root, branch)
+    if door is not None:
+        found = door.open_pull(branch, integration_branch(root))
+        number = (int(door.update_pull(int(found["number"]), branch, body)["number"]) if found
+                  else int(door.create_pull(branch, integration_branch(root), branch, body)["number"]))
+        keep_delivered_pull(root, number, body)
+        return number
     pr = open_pull_request_number(root, remote, branch)
     if pr is None:
         output = run_gh_with_body(
@@ -4417,7 +4451,12 @@ def record_delivered_tip(root: Path, branch: str, tip: str | None) -> dict[str, 
 def record_delivered_pull(root: Path, number: int, description: Path) -> None:
     """Keep the pull request the session's GitHub tools opened, the Stop hook's answer file
     without gh: its number, its description as they read it, and the branch it is from."""
-    body = read_file(description, "pull request description")
+    keep_delivered_pull(root, number, read_file(description, "pull request description"))
+
+
+def keep_delivered_pull(root: Path, number: int, body: str) -> None:
+    """Keep pull request #`number` of the current branch with its description `body`, the Stop
+    hook's answer file without gh, and the delivered tip its Branch tip names."""
     path = delivered_pull_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"number": number, "branch": current_branch(root), "body": body},
@@ -6086,15 +6125,10 @@ def check_issue_read(
         if snapshot is None:
             raise missing
         try:  # gh first; where the host gives it no account, kern's relay
-            number, repo = int(snapshot["number"]), str(snapshot["repo"])
-            fetched = (fetch_issue(root, number, repo) if inside is None
-                       else fetch_issue(root, number, repo, associations=True))
+            fetched = read_issue(root, int(snapshot["number"]), str(snapshot["repo"]),
+                                 associations=inside is not None)
         except MissingGhError:
-            relay = relay_for(root)
-            if relay is None:
-                raise missing from None
-            fetched = (relay_issue(relay, root, repo, number) if inside is None
-                       else relay_issue(relay, root, repo, number, associations=True))
+            raise missing from None
         if current is None:
             comments = fetched["comments"]
             current = comment_state(comments)
@@ -14407,7 +14441,7 @@ READ_ONLY_COMMANDS = {
 #: goes through kern's `github.step` (RelayDoor) instead of a plan the session runs and reads back.
 STREAMED_COMMANDS = frozenset(
     {"integrate", "rehearse", "refs request", "refs apply", "file", "file-drafts", "route", "fleet-check",
-     "start", "beat"})
+     "start", "beat", "intake", "refresh", "field-report", "deliver"})
 
 
 def command_declarations(root: Path) -> dict[Path, str]:

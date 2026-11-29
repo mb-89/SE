@@ -332,12 +332,12 @@ Where kern serves the checkout with its GitHub component on the relay backend (a
 whose proxy does not answer REST), the hand-off needs neither a retyped file nor a second run
 ([docs/go-core.md "GitHub in the cloud"](go-core.md#github-in-the-cloud)):
 
-- **Reads.** `intake`, `field-report --check`, `deliver` and `integrate` read the issue, its
+- **Reads.** `intake`, `refresh`, `field-report --check`, `deliver` and `integrate` read the issue, its
   comments and the pull request from kern's snapshots, which every GitHub tool answer the session
   receives fills through the PostToolUse hook ([scripts/se_relay.py](../scripts/se_relay.py)).
-- **One call.** `integrate`, `refs request`, `refs apply`, `file`, `route`, `fleet-check` and
-  `start` (`work_tickets.py` `STREAMED_COMMANDS`) run as one call through kern's `call.`, from the same
-  command line.
+- **One call.** `integrate`, `refs request`, `refs apply`, `file`, `route`, `fleet-check`,
+  `start`, `intake`, `refresh`, `field-report` and `deliver` (`work_tickets.py`
+  `STREAMED_COMMANDS`) run as one call through kern's `call.`, from the same command line.
   - Their component runs the command in a thread of its own; each GitHub step of its plan is one
     `github.step` request on the component's `step` port, which `wiring.toml` binds to the GitHub
     component (`RelayDoor` in `work_tickets.py`, `Stepped` in
