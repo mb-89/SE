@@ -2003,19 +2003,10 @@ class BlockedReady:
                    and call[1].endswith(f"/issues/{number}"))
 
 
-def test_holding_blockers_reads_only_the_lists_same_repository_numbers():
-    body = ("## Blocked by\n\n- #4\n- #5 <!-- #6 -->\n- owner/other#3\n"
-            "- https://example.com/owner/repo/issues/7\n- #8\n- #9\n")
-    issue = work_tickets.fleet_issue({"number": 1, "body": body})
-    states = {4: {"state": "open", "reason": ""}, 5: {"state": "closed", "reason": "completed"},
-              8: {"state": "closed", "reason": "not_planned"}}
-    assert work_tickets.holding_blockers(issue, states) == [
-        (4, "open"), (8, "closed as not planned"), (9, "not read")]
-    assert work_tickets.holding_blockers(work_tickets.fleet_issue({"number": 1}), {}) == []
-
-
 def test_ready_holds_a_candidate_whose_blocked_by_names_an_open_or_not_planned_issue(
-        worktree, monkeypatch, scripted_git):
+        worktree, monkeypatch, scripted_git, capsys):
+    """#2's blocker is another repository's issue its line names no release of: the work queue
+    holds it until a release that holds the blocker is named (retro obs#914 finding 2)."""
     candidates = [
         {"number": 1, "title": "feature/one", "body": blocked_by("#20")},
         {"number": 2, "title": "feature/two", "body": blocked_by("owner/other#3")},
@@ -2028,7 +2019,7 @@ def test_ready_holds_a_candidate_whose_blocked_by_names_an_open_or_not_planned_i
     monkeypatch.setattr(work_tickets, "run_gh", gh)
     scripted_git.answer = lambda argv: (1, "")
     assert [issue["number"] for issue in work_tickets.ready_issues(
-        worktree, "git.example/owner/repo")] == [1, 2]
+        worktree, "git.example/owner/repo")] == [1]
     assert gh.reads(3) == 1 and not any("other" in call[1] for call in gh.calls if call[0] == "api")
 
 
@@ -2046,7 +2037,7 @@ def test_ready_reads_each_blocker_once_and_an_unread_one_holds_only_its_candidat
     scripted_git.answer = lambda argv: (1, "")
     assert [issue["number"] for issue in work_tickets.ready_issues(
         worktree, "git.example/owner/repo")] == [2]
-    assert "#3 is held: its blocker #31 could not be read" in capsys.readouterr().err
+    assert "#3 is held: blocked by #31, which could not be read" in capsys.readouterr().err
     assert gh.reads(30) == 1 and gh.reads(31) == 1
     assert gh.reads(9) == 0  # an in-progress issue: open, not read
     assert sum(1 for call in gh.calls if call[0] == "api" and call[1].endswith("/issues/2")) == 1
@@ -3085,7 +3076,7 @@ def test_start_without_gh_assigns_a_cloud_worker_in_its_steps(
 
 
 @pytest.mark.parametrize(("labels", "given", "message"), [
-    (("work", "in-progress"), True, "not startable: it is labelled in-progress, work"),
+    (("work", "in-progress"), True, "not startable: not labelled work and ready"),
     (("work", "ready"), False, "pass --issue-body <file>"),
 ])
 def test_start_without_gh_refuses_an_unstartable_or_unread_issue(
@@ -3185,12 +3176,12 @@ def test_start_without_gh_holds_an_issue_whose_blocked_by_names_an_open_or_unrea
 
     assert run(main_checkout, "start", "5", "--issue-body", str(answer), *no_queue(tmp_path)) == 1
     err = capsys.readouterr().err
-    assert "#4 (not read)" in err and "--blockers <file>" in err
+    assert "#4, which could not be read" in err and "--blockers <file>" in err
     assert not worktrees.exists()
 
     assert run(main_checkout, "start", "5", "--issue-body", str(answer), *no_queue(tmp_path),
                "--blockers", str(blockers_file(tmp_path, "open", None))) == 1
-    assert "#4 (open)" in capsys.readouterr().err
+    assert "#4, open" in capsys.readouterr().err
     assert not worktrees.exists()
 
 
@@ -3216,7 +3207,7 @@ def test_start_without_gh_holds_an_issue_its_answer_counts_a_link_for(
     started_without_gh(monkeypatch, tmp_path)
     answer = blocked_answer(tmp_path, blocked_by(), summary=1)
     assert run(main_checkout, "start", "5", "--issue-body", str(answer), *no_queue(tmp_path)) == 1
-    assert "linked as blocking it" in capsys.readouterr().err
+    assert "GitHub's dependencies" in capsys.readouterr().err
     assert not (main_checkout.parent / f"{main_checkout.name}.worktrees").exists()
 
 
@@ -3241,7 +3232,7 @@ def test_start_through_kerns_relay_reads_the_named_blocker_before_any_label_chan
 
     assert [(tool, input_.get("method"), input_.get("issue_number")) for tool, input_ in asked] == [
         ("list_issues", None, None), ("issue_read", "get", 5), ("issue_read", "get", 4)]
-    assert "#4 (open)" in capsys.readouterr().err
+    assert "#4, open" in capsys.readouterr().err
     assert not (main_checkout.parent / f"{main_checkout.name}.worktrees").exists()
 
 
@@ -6702,7 +6693,7 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     # The released binary holds what the checkout builds (kern's README "Release"): se's alone.
     assert (release_guard.name, release_guard.directory, release_guard.setup) == (
         "release-guard", "components", ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"])
-    assert release_guard.command == ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+    assert release_guard.command == ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
     assert release_guard.target_seconds < release_guard.limit_seconds < budget.limit_seconds
     assert (new_app.name, new_app.command[-1]) == ("new-app", "tests/beside_new_app.py")
     assert new_app.target_seconds < new_app.limit_seconds < budget.limit_seconds

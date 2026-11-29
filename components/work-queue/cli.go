@@ -38,8 +38,14 @@ type Request struct {
 	RetroReason    string               `json:"retro_reason"`
 	OverhaulReason string               `json:"overhaul_reason"`
 	// Capacity is how many more workers may start; absent, no limit.
-	Capacity  *int       `json:"capacity"`
-	Reviewed  []string   `json:"reviewed"`
+	Capacity *int     `json:"capacity"`
+	Reviewed []string `json:"reviewed"`
+	// Delivered are the issues, <owner>/<repo>#<n>, a pull request the caller read delivers.
+	Delivered []string `json:"delivered"`
+	// Only names the one part of the queue to answer: "lanes" the lanes alone and "rules" their
+	// rules alone, as the Timeline asks them, "worker" the worker's items and the holds, as ready
+	// and start ask them; none, the whole queue.
+	Only      string     `json:"only"`
 	Worktrees []Worktree `json:"worktrees"`
 }
 
@@ -83,6 +89,10 @@ func Answer(in io.Reader) (Queue, error) {
 	for _, b := range req.Unused {
 		s.Unused[b] = true
 	}
+	s.Delivered = map[string]bool{}
+	for _, d := range req.Delivered {
+		s.Delivered[strings.ToLower(d)] = true
+	}
 	for _, r := range req.Reviewed {
 		s.Reviewed[strings.ToLower(r)] = true
 	}
@@ -98,7 +108,19 @@ func Answer(in io.Reader) (Queue, error) {
 			s.Pulls = append(s.Pulls, p)
 		}
 	}
-	return Build(s), nil
+	q := Build(s)
+	switch req.Only {
+	case "":
+	case "lanes":
+		q.Entries, q.Holds, q.LaneRules = []Item{}, map[string]string{}, nil
+	case "rules":
+		q.Entries, q.Holds, q.Lanes = []Item{}, map[string]string{}, map[string]string{}
+	case Worker:
+		q.Entries, q.Lanes, q.LaneRules = Of(q, Worker), map[string]string{}, nil
+	default:
+		return Queue{}, fmt.Errorf("only %q is no part of the queue: lanes, rules, worker, or none for the whole queue", req.Only)
+	}
+	return q, nil
 }
 
 // The flags' view of the queue.

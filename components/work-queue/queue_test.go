@@ -184,8 +184,8 @@ func TestEligibility(t *testing.T) {
 func TestFindingsAreStuckForTheirRole(t *testing.T) {
 	pull := 30
 	s := state([]snap.Issue{issue(31, "w", "", WorkLabel)}, []snap.Pull{{Number: 30, Repo: homeRepo, State: "open", Base: "dev"}})
-	s.Findings = []fleet.Finding{{Kind: "conflict", Issue: 31, Pull: &pull, Remedy: "sync it"},
-		{Kind: "block cycle", Issue: 31, Remedy: "SE decides"}, {Kind: "waiting on the person", Issue: 31}}
+	s.Findings = []fleet.Finding{{Kind: "conflict", Issue: 31, Pull: &pull, Remedy: "sync it", Role: fleet.Remedier["conflict"]},
+		{Kind: "block cycle", Issue: 31, Remedy: "SE decides", Role: fleet.Remedier["block cycle"]}, {Kind: "waiting on the person", Issue: 31}}
 	q := Build(s)
 	if got := of(q, Integrator)[0]; got.Place != Stuck || got.Step != "sync it" || got.Number != 30 {
 		t.Errorf("integrator: %+v", got)

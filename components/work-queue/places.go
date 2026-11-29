@@ -89,17 +89,3 @@ var Actionable = map[string][]string{
 
 // Idle are the places an agent role's queue continues with once its actionable places are empty.
 var Idle = []string{ClarifyBacklog, OpenNotes, NotDelivered}
-
-// FindingRole is which role takes the remedy of a fleet finding of a kind (components/fleet
-// Kinds); a kind it does not name is for no agent: the person's finding is the person's own
-// place, and the starting work is neither stuck nor stray.
-var FindingRole = map[string]string{
-	"failed check":       Integrator,
-	"conflict":           Integrator,
-	"stray branch":       Integrator,
-	"no branch":          SE,
-	"quiet branch":       SE,
-	"impossible block":   SE,
-	"block cycle":        SE,
-	"stopped on a limit": SE,
-}

@@ -52,6 +52,24 @@ type Finding struct {
 	What   string  `json:"what"`
 	Remedy string  `json:"remedy"`
 	Holds  []int   `json:"holds"`
+	// Role is the role whose step the remedy is (Remedier), "" for none: the work queue's place
+	// Stuck lists it for that role.
+	Role string `json:"role"`
+}
+
+// Remedier is which role takes the remedy of a finding of each kind: the integrator what is wrong
+// with a delivery or a branch it removes, SE what a worker or a decision must restart or untangle.
+// A kind it does not name is no agent's: the person's finding is the person's own place in the
+// work queue, and starting work is neither stuck nor stray.
+var Remedier = map[string]string{
+	"failed check":     "integrator",
+	"conflict":         "integrator",
+	"stray branch":     "integrator",
+	"no branch":        "se",
+	"quiet branch":     "se",
+	"impossible block": "se",
+	"block cycle":      "se",
+	LimitKind:          "se",
 }
 
 // Findings is the component's output: the findings, when they were
@@ -86,12 +104,12 @@ type In struct {
 	PullLists  map[string]github.List     `index:"pull-lists"`
 	// Open are the whole open lists the GitHub component's open-list read (the work queue asks
 	// them): each counts as the repository's open issues and its open pull requests read whole.
-	Open map[string]github.Open `index:"open-lists"`
-	Branches   map[string]time.Time       `index:"branches"`
-	LeaseHours float64                    `index:"config/lease-hours"`
-	Repository string                     `index:"config/repository"`
-	Base       string                     `index:"config/base"`
-	Ages       bool                       `index:"config/ages"`
+	Open       map[string]github.Open `index:"open-lists"`
+	Branches   map[string]time.Time   `index:"branches"`
+	LeaseHours float64                `index:"config/lease-hours"`
+	Repository string                 `index:"config/repository"`
+	Base       string                 `index:"config/base"`
+	Ages       bool                   `index:"config/ages"`
 }
 
 // Now is the clock the lease is counted on; a test replaces it.
@@ -264,6 +282,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		if f.Holds == nil {
 			f.Holds = []int{}
 		}
+		f.Role = Remedier[f.Kind]
 		found = append(found, f)
 	}
 	here := func(i issue) bool {

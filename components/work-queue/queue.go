@@ -73,7 +73,9 @@ type Queue struct {
 	Paused       []int             `json:"paused"`
 	Entries      []Item            `json:"entries"`
 	Lanes        map[string]string `json:"lanes"`
-	// Holds are why each open work issue labelled ready is not startable, by its key.
+	// LaneRules are the Timeline's lane rules, which Lanes were placed by.
+	LaneRules []LaneRule `json:"lane_rules,omitempty"`
+	// Holds are why each open issue is not startable, by its key: the first reason Hold gives.
 	Holds map[string]string `json:"holds"`
 	Error string            `json:"error,omitempty"`
 }
@@ -127,6 +129,9 @@ type State struct {
 	Capacity int
 	// Reviewed are the pull requests, <owner>/<repo>#<n>, a review comment was read on.
 	Reviewed map[string]bool
+	// Delivered are the issues, <owner>/<repo>#<n>, a caller read a delivering pull request of,
+	// beside those the pulls deliver.
+	Delivered map[string]bool
 	// Worktrees are this machine's, the checkout's own first.
 	Worktrees []Worktree
 	Now       time.Time
@@ -206,37 +211,67 @@ func sectionText(body, name string) string {
 	return strings.TrimSpace(regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(b.String(), ""))
 }
 
-// Lane is where the Timeline shows an issue: done, backlog, waiting, today, needs-you, next, or ""
-// (hidden); delivered is whether a pull request carries its field report. It is the Timeline's
-// one rule of lanes (scripts/timeline.py reads it from the queue's lanes).
+// LaneRule is one row of the Timeline's lane rules: an issue whose Field equals Equals (a label it
+// carries, its state or state reason), or that has the field at all where Exists, goes to Lane;
+// the first rule that matches wins, and a rule with no field matches every issue. Lane "" hides it.
+type LaneRule struct {
+	Field  string `json:"field,omitempty"`
+	Equals string `json:"equals,omitempty"`
+	Exists bool   `json:"exists,omitempty"`
+	Lane   string `json:"lane"`
+}
+
+// LaneRules are the Timeline's one rule of lanes, in order: Lane reads them, and the Timeline's
+// page writes them into its live read's derive (scripts/timeline.py), so the page and a build
+// place every issue alike. delivery is whether a pull request carries the issue's field report.
+var LaneRules = []LaneRule{
+	{Field: "labels", Equals: FieldReport, Lane: ""},
+	{Field: "state_reason", Equals: "not_planned", Lane: ""},
+	{Field: "state_reason", Equals: "duplicate", Lane: ""},
+	{Field: "state", Equals: "closed", Lane: "done"},
+	{Field: "labels", Equals: Backlogged, Lane: "backlog"},
+	{Field: "delivery", Exists: true, Lane: "waiting"},
+	{Field: "labels", Equals: InProgress, Lane: "today"},
+	{Field: "labels", Equals: ReadyLabel, Lane: "next"},
+	{Field: "labels", Equals: PersonLabel, Lane: "needs-you"},
+	{Lane: ""},
+}
+
+// Lane is where the Timeline shows an issue, by LaneRules: done, backlog, waiting, today,
+// needs-you, next, or "" (hidden); delivered is whether a pull request carries its field report.
 func Lane(i snap.Issue, delivered bool) string {
-	switch {
-	case has(i.Labels, FieldReport):
-		return ""
-	case i.State == "closed":
-		if i.Reason == "not_planned" || i.Reason == "duplicate" {
-			return ""
+	for _, r := range LaneRules {
+		match := false
+		switch r.Field {
+		case "":
+			match = true
+		case "labels":
+			match = has(i.Labels, r.Equals)
+		case "state":
+			match = i.State == r.Equals
+		case "state_reason":
+			match = i.Reason == r.Equals
+		case "delivery":
+			match = delivered
 		}
-		return "done"
-	case has(i.Labels, Backlogged):
-		return "backlog"
-	case delivered:
-		return "waiting"
-	case has(i.Labels, InProgress):
-		return "today"
-	case has(i.Labels, ReadyLabel):
-		return "next"
-	case has(i.Labels, PersonLabel):
-		return "needs-you"
+		if match {
+			return r.Lane
+		}
 	}
 	return ""
 }
 
-// Hold is why an issue is not startable, "" where it is.
+// Hold is why an issue is not startable, "" where it is: closed, held by a blocker (Blocked), not
+// labelled work and ready, labelled as not startable or waiting on the person, assigned, or
+// claimed by its branch on origin.
 func Hold(i snap.Issue, s *State, open map[string]snap.Issue, known map[string]snap.Issue) string {
-	switch {
-	case i.State != "open":
+	if i.State != "open" {
 		return "closed"
+	}
+	if why := Blocked(i, open, known); why != "" {
+		return why
+	}
+	switch {
 	case !has(i.Labels, WorkLabel) || !has(i.Labels, ReadyLabel):
 		return "not labelled work and ready"
 	case has(i.Labels, NotStartable...):
@@ -245,26 +280,6 @@ func Hold(i snap.Issue, s *State, open map[string]snap.Issue, known map[string]s
 		return "waits on the person (" + strings.Join(matching(i.Labels, WaitingOnPerson), ", ") + ")"
 	case len(i.Assignees) > 0:
 		return "assigned to " + strings.Join(i.Assignees, ", ")
-	case i.BlockedBy > 0:
-		return fmt.Sprintf("blocked by %d open issue(s) (GitHub's dependencies)", i.BlockedBy)
-	}
-	for _, b := range BlockersOf(i) {
-		k := key(b.Repo, b.Number)
-		if _, ok := open[k]; ok {
-			return fmt.Sprintf("blocked by %s#%d, open", b.Repo, b.Number)
-		}
-		closed, read := known[k]
-		if closed.Reason == "not_planned" {
-			return fmt.Sprintf("blocked by %s#%d, closed as not planned", b.Repo, b.Number)
-		}
-		if !strings.EqualFold(b.Repo, i.Repo) {
-			switch {
-			case !read && !s.inRoot(b.Repo):
-				return fmt.Sprintf("blocked by %s#%d, outside the work root and not read", b.Repo, b.Number)
-			case !b.Released:
-				return fmt.Sprintf("blocked by %s#%d until a release holds it: its Blocked by line names none", b.Repo, b.Number)
-			}
-		}
 	}
 	if strings.EqualFold(i.Repo, s.Home) {
 		if _, ok := s.Branches[i.Title]; ok && !s.Unused[i.Title] {
@@ -274,13 +289,33 @@ func Hold(i snap.Issue, s *State, open map[string]snap.Issue, known map[string]s
 	return ""
 }
 
-func (s *State) inRoot(repo string) bool {
-	for _, r := range s.Repositories {
-		if strings.EqualFold(r, repo) {
-			return true
+// Blocked is why a blocker holds an issue, "" where none does: GitHub's issue dependencies, an
+// issue its Blocked by names that is open, not read or closed as not planned, or another
+// repository's issue whose line names no release that holds it.
+func Blocked(i snap.Issue, open map[string]snap.Issue, known map[string]snap.Issue) string {
+	if i.BlockedBy > 0 {
+		return fmt.Sprintf("blocked by %d open issue(s) (GitHub's dependencies)", i.BlockedBy)
+	}
+	for _, b := range BlockersOf(i) {
+		k := key(b.Repo, b.Number)
+		name := fmt.Sprintf("#%d", b.Number)
+		if !strings.EqualFold(b.Repo, i.Repo) {
+			name = b.Repo + name
+		}
+		if _, ok := open[k]; ok {
+			return "blocked by " + name + ", open"
+		}
+		blocker, read := known[k]
+		switch {
+		case read && blocker.State != "closed":
+			return "blocked by " + name + ", which could not be read"
+		case blocker.Reason == "not_planned":
+			return "blocked by " + name + ", closed as not planned"
+		case !strings.EqualFold(b.Repo, i.Repo) && !b.Released:
+			return "blocked by " + name + " until a release holds it: its Blocked by line names none"
 		}
 	}
-	return false
+	return ""
 }
 
 func matching(labels, names []string) []string {
@@ -305,7 +340,7 @@ type candidate struct {
 // components/README.md "The work queue").
 func Build(s State) Queue {
 	q := Queue{Since: s.Since, Complete: s.Complete, Repositories: append([]string{}, s.Repositories...),
-		Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}}
+		Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, LaneRules: LaneRules}
 	order := map[string]int{}
 	for i, r := range s.Repositories {
 		order[strings.ToLower(r)] = i
@@ -348,6 +383,9 @@ func Build(s State) Queue {
 	}
 
 	delivered := map[string]bool{}
+	for k := range s.Delivered {
+		delivered[strings.ToLower(k)] = true
+	}
 	var deliveries []snap.Pull
 	for _, p := range pulls {
 		if (s.Base == "" || p.Base == s.Base) && strings.Contains(p.Body, ReportMarker) {
@@ -413,9 +451,7 @@ func Build(s State) Queue {
 	}
 	for _, i := range issues {
 		if why := Hold(i, &s, open, known); why != "" {
-			if has(i.Labels, ReadyLabel) {
-				q.Holds[key(i.Repo, i.Number)] = why
-			}
+			q.Holds[key(i.Repo, i.Number)] = why
 			continue
 		}
 		why := "open, work and ready, unclaimed, and no blocker open"
@@ -439,8 +475,8 @@ func Build(s State) Queue {
 
 	// The fleet's findings, each for the role its kind names.
 	for _, f := range s.Findings {
-		role, ok := FindingRole[f.Kind]
-		if !ok {
+		role := f.Role
+		if !Agent(role) {
 			continue
 		}
 		c := candidate{Item: Item{Kind: "finding", Repo: s.Home, Number: f.Issue, Title: f.Kind + ": " + f.What,

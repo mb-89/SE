@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""Build the Timeline: one obs table of the repositories in se.toml `[timeline]`, newest first.
+"""Build the Timeline: one obs table of the repositories of the work root, newest first.
 
 The page builds itself from GitHub, so nobody maintains it: one read, then pure, then obs.
 
@@ -18,20 +18,13 @@ The page builds itself from GitHub, so nobody maintains it: one read, then pure,
   that does not exist) is one gap, not a failed build: the snapshot keeps it under `unreadable`
   with GitHub's answer, the page has no rows of it and names it, with that answer, above the
   table, and the command warns on stderr. Only where no repository can be read does the build fail.
-- Compute: the rows come from the snapshot alone. Pull requests and field reports (label
-  `field-report`) are left out. An issue goes to exactly one place:
-  - closed as not planned or duplicate: hidden;
-  - closed otherwise: Done, dated the day (UTC) it closed;
-  - open and `backlogged`: Backlog;
-  - open and delivered, named by an open pull request to its repository's integration branch that
-    carries a field report: Waiting for integrator; its row keeps that pull request's link
-    (`delivery`);
-  - open and `in-progress`: Today;
-  - open and `ready`: Next;
-  - open and `se-person`: Needs you;
-  - any other open issue: hidden.
-  An open issue is dated the day it was opened. A release is a tag `v<major>.<minor>.<patch>`, a
-  Done row dated the day (UTC) it was tagged.
+- Compute: the rows come from the snapshot alone. Pull requests are left out. An issue goes to
+  exactly one place, the lane SE's work queue gives it (components/work-queue `LaneRules`, asked
+  `se work-queue answer` through scripts/go_door.py), each lane shown under its name in `PLACES`;
+  an issue is delivered where an open pull request to its repository's integration branch that
+  carries a field report names it, and its row keeps that pull request's link (`delivery`). A
+  closed issue is dated the day (UTC) it closed, an open issue the day it was opened. A release is
+  a tag `v<major>.<minor>.<patch>`, a Done row dated the day (UTC) it was tagged.
 - Status, from state, labels and delivery alone: done; waiting for your input (`backlogged`: a
   backlog idea waits for the person before it is work); needs you (`se-person`); delivered, waiting
   for the integrator; in progress; ready.
@@ -52,7 +45,10 @@ The page builds itself from GitHub, so nobody maintains it: one read, then pure,
   obs's table filter offers each column's values, the repository and the place among them. Opening
   a row shows the first paragraph of its Goal and its link. The text above the table names the day
   of the snapshot; obs refuses a time of day in a page.
-- Live: the table declares obs's live source (`live_source`): when the page opens, it asks GitHub's
+- Repositories: the work root's, as se.toml `[work] repositories` names them, the override a host
+  without roots reads (components/work-queue `Roots`), as where CI builds the page no host opens any.
+- Live: the table declares obs's live source (`live_source`), its places derived by the same lane
+  rules: when the page opens, it asks GitHub's
   public REST list of each repository's issues, with no token, for what changed since an hour
   before the snapshot, and an issue that changed moves to the place and status its state and labels
   give; obs's line under the table then says "Showing current data". Where GitHub does not answer,
@@ -86,12 +82,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "se.toml"
 API = "https://api.github.com"
 
-FIELD_REPORT = "field-report"
 BACKLOGGED = "backlogged"
 IN_PROGRESS = "in-progress"
 READY = "ready"
 PERSON = "se-person"
-HIDDEN_REASONS = ("not_planned", "duplicate")
 # A field report sits in a pull request's description between these markers (work_tickets.py
 # REPORT_BEGIN and REPORT_END, which write it).
 REPORT_BEGIN = "<!-- se:field-report -->"
@@ -103,16 +97,16 @@ class ReadError(Exception):
 
 
 def repositories(config: Path = CONFIG, home=None) -> list[str]:
-    """se.toml's `[timeline] repositories`: the one list of the repositories the page shows, each
-    `<owner>/<repo>`; a bare `<repo>` lies beside the home of the config's checkout, read from its
-    origin (`scripts/se_home.py`) where `home` is not given."""
+    """se.toml's `[work] repositories`: the work root where no host opens it, the repositories the
+    page shows, each `<owner>/<repo>`; a bare `<repo>` lies beside the home of the config's
+    checkout, read from its origin (`scripts/se_home.py`) where `home` is not given."""
     try:
         data = tomllib.loads(config.read_text(encoding="utf-8"))
-        names = data["timeline"]["repositories"]
+        names = data["work"]["repositories"]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as error:
-        raise SystemExit(f"timeline: {config} has no [timeline] repositories ({error})") from error
+        raise SystemExit(f"timeline: {config} has no [work] repositories ({error})") from error
     if not names or not all(isinstance(name, str) and re.fullmatch(r"(?:[\w.-]+/)?[\w.-]+", name) for name in names):
-        raise SystemExit(f"timeline: [timeline] repositories in {config} must be <repo> or <owner>/<repo> strings")
+        raise SystemExit(f"timeline: [work] repositories in {config} must be <repo> or <owner>/<repo> strings")
     if all("/" in name for name in names):
         return list(names)
     se_home = sibling("se_home")
@@ -120,7 +114,7 @@ def repositories(config: Path = CONFIG, home=None) -> list[str]:
         try:
             home = se_home.home(config.parent)
         except se_home.NoHome as error:
-            raise SystemExit(f"timeline: [timeline] repositories in {config} names a bare repository: {error}") from error
+            raise SystemExit(f"timeline: [work] repositories in {config} names a bare repository: {error}") from error
     return [name if "/" in name else f"{home.owner}/{name}" for name in names]
 
 
@@ -264,7 +258,7 @@ def read_repository(name: str, post: Poster, ages: bool) -> dict:
                                   "withTags": more["tags"], "withPulls": more["pulls"], "withConfig": first})
         repository = data.get("repository")
         if repository is None:
-            raise ReadError(f"GitHub returned no repository {name}; check [timeline] in se.toml")
+            raise ReadError(f"GitHub returned no repository {name}; check [work] repositories in se.toml")
         if first:
             config = (repository.get("config") or {}).get("text")
             first = False
@@ -341,25 +335,31 @@ def deliveries(data: dict) -> dict[int, dict]:
     return found
 
 
-def place(issue: dict) -> str | None:
-    """Where an issue goes: done, backlog, waiting, today, needs-you, next, or None (hidden). An issue
-    is delivered where its row keeps a pull request (`delivery`)."""
-    labels = set(issue["labels"])
-    if FIELD_REPORT in labels:
-        return None
-    if issue["state"] == "closed":
-        return None if issue.get("state_reason") in HIDDEN_REASONS else "done"
-    if BACKLOGGED in labels:
-        return "backlog"
-    if issue.get("delivery"):
-        return "waiting"
-    if IN_PROGRESS in labels:
-        return "today"
-    if READY in labels:
-        return "next"
-    if PERSON in labels:
-        return "needs-you"
-    return None
+def lanes(snapshot: dict, only: str = "lanes") -> dict:
+    """The work queue's answer for the snapshot's issues (components/work-queue): each issue's lane
+    under `lanes`, by `<owner>/<repo>#<n>` in lower case; with `only` "rules", the rules it places
+    them by, `lane_rules`. Asked once per snapshot."""
+    key = only + json.dumps(snapshot, sort_keys=True)
+    if key not in _LANES:
+        names = list(snapshot["repositories"])
+        issues = [{"repo": name, "number": issue["number"], "title": issue["title"], "state": issue["state"],
+                   "state_reason": issue.get("state_reason") or "", "created_at": issue.get("created_at") or "",
+                   "labels": [{"name": label} for label in issue["labels"]]}
+                  for name, data in snapshot["repositories"].items() for issue in data["issues"]]
+        delivered = [f"{name}#{number}" for name, data in snapshot["repositories"].items()
+                     for number in deliveries(data)]
+        door = sibling("go_door")
+        try:
+            _LANES[key] = door.ask(["work-queue", "answer"], {  # a lane holds no time: one moment for all
+                "now": LANES_AT, "since": LANES_AT, "complete": True, "only": only,
+                "repositories": names or ["no/repository"], "issues": issues, "delivered": delivered})
+        except door.GoDoorError as error:
+            raise SystemExit(f"timeline: the work queue: {error}") from None
+    return _LANES[key]
+
+
+_LANES: dict[str, dict] = {}
+LANES_AT = "2000-01-01T00:00:00Z"
 
 
 def needs_you(issue: dict) -> bool:
@@ -504,7 +504,7 @@ def rows(snapshot: dict, ages: bool = False) -> list[dict]:
         for issue in data["issues"]:
             pull = delivered.get(issue["number"]) if issue["state"] == "open" else None
             issue = issue | ({"delivery": pull["url"], "delivery_number": pull["number"]} if pull else {})
-            where = place(issue)
+            where = lanes(snapshot)["lanes"].get(f"{name.lower()}#{issue['number']}")
             if where is None:
                 continue
             stamp = issue["closed_at"] if where == "done" else issue.get("created_at")
@@ -554,8 +554,13 @@ def live_source(names: list[str]) -> dict:
     none and takes the place its state and labels give (the module's docstring, Live).
     """
     delivered = [{"field": "delivery", "exists": True}]
-    hidden = [{"where": [{"field": "labels", "equals": FIELD_REPORT}], "value": "hidden"},
-              *({"where": [{"field": "state_reason", "equals": reason}], "value": "hidden"} for reason in HIDDEN_REASONS)]
+
+    def where(rule: dict) -> list[dict]:
+        if not rule.get("field"):
+            return []
+        return [{"field": rule["field"], "exists": True} if rule.get("exists")
+                else {"field": rule["field"], "equals": rule["equals"]}]
+    rules = lanes({"read_at": LANES_AT, "repositories": {}}, only="rules")["lane_rules"]
     return {
         "name": "GitHub",
         "key": ["repository", "number"],
@@ -564,14 +569,8 @@ def live_source(names: list[str]) -> dict:
                    "state_reason": "state_reason", "labels": "labels[].name", "pullRequest": "pull_request.url",
                    "delivery": "delivery"},
         "derive": {
-            "place": [*hidden,
-                      {"where": [{"field": "state", "equals": "closed"}], "value": PLACES["done"]},
-                      {"where": [{"field": "labels", "equals": BACKLOGGED}], "value": PLACES["backlog"]},
-                      {"where": delivered, "value": PLACES["waiting"]},
-                      {"where": [{"field": "labels", "equals": IN_PROGRESS}], "value": PLACES["today"]},
-                      {"where": [{"field": "labels", "equals": READY}], "value": PLACES["next"]},
-                      {"where": [{"field": "labels", "equals": PERSON}], "value": PLACES["needs-you"]},
-                      {"value": "hidden"}],
+            "place": [{**({"where": where(rule)} if where(rule) else {}),
+                       "value": PLACES.get(rule["lane"], "hidden")} for rule in rules],
             "status": [{"where": [{"field": "state", "equals": "closed"}], "value": "done"},
                        {"where": [{"field": "labels", "equals": BACKLOGGED}], "value": "waiting for your input"},
                        {"where": [{"field": "labels", "equals": PERSON}], "value": "needs you"},
@@ -714,7 +713,7 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--destination", type=Path, required=True, help="the HTML file to write")
     parser.add_argument("--snapshot", type=Path, help="build from this snapshot file instead of reading GitHub")
     parser.add_argument("--save-snapshot", type=Path, help="also write the snapshot read to this file")
-    parser.add_argument("--config", type=Path, default=CONFIG, help="the se.toml naming the repositories and [timeline] ages")
+    parser.add_argument("--config", type=Path, default=CONFIG, help="the se.toml naming the repositories ([work]) and [timeline] ages")
     return parser
 
 

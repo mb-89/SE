@@ -424,19 +424,19 @@ def test_more_pull_requests_than_a_page_continue_the_same_pass():
 
 def test_the_repositories_come_from_se_toml_beside_the_home():
     home = timeline.sibling("se_home").Home("example.com", "alice", "project")
-    assert timeline.repositories(home=home) == ["alice/SE", "alice/obs", "alice/kern", "alice/obs-html"]
+    assert timeline.repositories(home=home) == ["alice/SE", "alice/obs", "alice/kern", "alice/obs-html", "alice/obs-html-style-generic"]
 
 
 def test_a_bare_repository_takes_the_owner_of_the_config_checkout_origin(tmp_path, fake_git_door):
     config = fake_git.init(tmp_path / "project") / "se.toml"
-    config.write_text('[timeline]\nrepositories = ["project", "bob/tool"]\n', encoding="utf-8")
+    config.write_text('[work]\nrepositories = ["project", "bob/tool"]\n', encoding="utf-8")
     git_door.run("remote", "add", "origin", "git@example.com:alice/project.git", root=config.parent)
     assert timeline.repositories(config) == ["alice/project", "bob/tool"]
 
 
 def test_a_bare_repository_without_an_origin_is_a_setup_error(tmp_path, fake_git_door):
     config = fake_git.init(tmp_path / "project") / "se.toml"
-    config.write_text('[timeline]\nrepositories = ["project"]\n', encoding="utf-8")
+    config.write_text('[work]\nrepositories = ["project"]\n', encoding="utf-8")
     with pytest.raises(SystemExit, match="no origin remote"):
         timeline.repositories(config)
 
@@ -482,7 +482,7 @@ def test_the_page_builds_from_a_snapshot_with_no_network(tmp_path, monkeypatch, 
 def absolute_config(tmp_path):
     """A se.toml naming its repositories as `<owner>/<repo>`, which needs no origin."""
     config = tmp_path / "se.toml"
-    config.write_text('[timeline]\nrepositories = ["alice/SE", "alice/obs"]\n', encoding="utf-8")
+    config.write_text('[work]\nrepositories = ["alice/SE", "alice/obs"]\n', encoding="utf-8")
     return config
 
 
@@ -758,7 +758,7 @@ def test_a_delivered_issue_the_read_returns_changed_takes_the_place_its_labels_g
 def config(tmp_path, ages: str | None) -> str:
     """A --config file naming the two fake repositories, with `ages = <ages>` where given."""
     path = tmp_path / "se.toml"
-    lines = ["[timeline]", 'repositories = ["o/a", "o/b"]'] + ([f"ages = {ages}"] if ages is not None else [])
+    lines = ["[work]", 'repositories = ["o/a", "o/b"]', "[timeline]"] + ([f"ages = {ages}"] if ages is not None else [])
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return str(path)
 
@@ -884,7 +884,7 @@ def test_a_snapshot_of_three_repositories_shows_each_with_kerns_release():
 
 def three_repositories_config(tmp_path):
     config = tmp_path / "se.toml"
-    config.write_text('[timeline]\nrepositories = ["alice/SE", "alice/obs", "alice/kern"]\n', encoding="utf-8")
+    config.write_text('[work]\nrepositories = ["alice/SE", "alice/obs", "alice/kern"]\n', encoding="utf-8")
     return config
 
 

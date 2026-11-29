@@ -167,7 +167,7 @@ PERSON_LABEL = "se-person"
 PAUSE_LABEL = "pause"  # an open issue with it pauses the fleet (work model, Pause)
 # Work, owned by the work model's "Issues": SE files a work issue, or routes an outside issue, with
 # WORK_LABELS (its record that the issue was checked and may be worked) and the issue's `repo:`
-# label; `ready` and `start` take only those, and never an issue that carries a NOT_STARTABLE label.
+# label; which of them `ready` and `start` take is the work queue's (components/work-queue `Hold`).
 WORK_LABELS = ("work", "ready")
 IN_PROGRESS_LABEL = "in-progress"
 # A claim's heartbeat, owned by the work model's "Issues": the claim is the issue's `in-progress`
@@ -185,7 +185,6 @@ BEAT_CLAIM = "beat.claim"  # the hook's claim on a beat it started, which `beat`
 BEAT_RETRY = timedelta(minutes=15)  # after a beat that failed, the next is due this much later
 # An issue filed with --hold past its template's refusals (docs/templating.md "Templates"): never started until fixed.
 OFF_TEMPLATE_LABEL = "off-template"
-NOT_STARTABLE_LABELS = frozenset({BACKLOG_LABEL, FLEET_LABEL, IN_PROGRESS_LABEL, OFF_TEMPLATE_LABEL})
 LABEL_DESCRIPTIONS = {
     "work": "A work issue: one package for one worker",
     "ready": "Checked by SE and may be worked",
@@ -5408,46 +5407,40 @@ def start_plan(repo: str, number: int, branch: str, agent: str | None, paused: b
 
 def blocker_answers(file: Path) -> dict[int, dict[str, object]]:
     """The blockers' states from `file`: the GitHub tools' `issue_read` (method `get`) answers of
-    them, or the REST API's, saved unchanged as one JSON list; each as `fleet_issue` reads it."""
+    them, or the REST API's, saved unchanged as one JSON list; each as it was saved, by its number."""
     items = unlisted(json_answer(file, "blockers"), "issues")
-    return {issue["number"]: issue for issue in map(fleet_issue, (
-        item for item in items if "number" in item))}
+    return {int(item["number"]): item for item in items if isinstance(item, dict) and "number" in item}
 
 
 def refuse_held_start(number: int, issue: dict[str, object], door: object | None,
                       blockers_file: Path | None) -> None:
-    """Refuse `start` without gh while `issue` is held: by a native link its answer counts, or by
-    an issue its Blocked by names that is open, closed as not planned, or whose state is not known.
+    """Refuse `start` without gh while the work queue holds `issue` (components/work-queue `Hold`):
+    by its labels or assignees, by a native link its answer counts, or by an issue its Blocked by
+    names that is open, closed as not planned, or whose state is not known.
     Through kern's relay each blocker is read with `issue_read` (method `get`); otherwise from
     `blockers_file`. An issue whose Blocked by names nothing reads nothing more."""
-    summary = issue.get("issue_dependencies_summary")
-    linked = int(summary.get("blocked_by") or 0) if isinstance(summary, dict) else 0
-    if linked > 0:
-        raise QueueError(f"Issue #{number} is not startable: {linked} issue(s) linked as blocking "
-                         "it are still open")
     record = fleet_issue(issue)
     numbers = blockers_of(record)
-    if not numbers:
-        return
+    states: dict[int, dict[str, object] | None] = {}
     if door is not None:
-        states: dict[int, dict[str, object] | None] = {}
         for blocker in numbers:
             answer = door.ask("issue_read", {"method": "get", "issue_number": blocker})
-            states[blocker] = (fleet_issue(answer) if isinstance(answer, dict) and "number" in answer
-                               else None)
+            states[blocker] = answer if isinstance(answer, dict) and "number" in answer else None
     elif blockers_file is not None:
         states = dict(blocker_answers(blockers_file))
-    else:
-        states = {}
-    held = holding_blockers(record, states)
-    if not held:
+    tracker = "local/start"  # one repository: the issue's and its blockers', which the queue names by number
+    answer = work_queue({"repositories": [tracker], "home": "", "complete": True, "only": "worker", "issues": [
+        {**issue, "number": number, "repo": tracker, "state": "open"},
+        *({**(states.get(blocker) or {"state": "unknown"}), "number": blocker, "repo": tracker}
+          for blocker in numbers)]})
+    why = answer["holds"].get(f"{tracker}#{number}", "")
+    if not why:
         return
-    unread = [blocker for blocker, why in held if why == "not read"]
+    unread = [blocker for blocker in numbers if states.get(blocker) is None]
     remedy = (f"; read {', '.join(f'#{blocker}' for blocker in unread)} with your GitHub tools "
               "(issue_read, method get), save the answers unchanged as one JSON list and pass "
-              f"--blockers <file> ({WITHOUT_GH})" if unread else "")
-    raise QueueError(f"Issue #{number} is not startable: its Blocked by holds it: "
-                     f"{held_by(held)}{remedy}")
+              f"--blockers <file> ({WITHOUT_GH})" if unread and "could not be read" in why else "")
+    raise QueueError(f"Issue #{number} is not startable: {why}{remedy}")
 
 
 def running_step(root: Path, repo: str) -> Step:
@@ -5578,13 +5571,6 @@ def start_handed_off(
             f"({WITHOUT_GH})")
     if int(issue.get("number") or 0) != number or not issue.get("title"):
         raise QueueError(f"start: the issue read is not #{number}: give issue_read's answer of it")
-    labels = issue_labels(issue)
-    if not {"work", "ready"} <= labels:
-        raise QueueError(f"Issue #{number} is not startable: it is labelled "
-                         f"{', '.join(sorted(labels)) or 'nothing'}, not work and ready")
-    if labels & NOT_STARTABLE_LABELS:
-        raise QueueError(f"Issue #{number} is not startable: it is labelled "
-                         f"{', '.join(sorted(labels & NOT_STARTABLE_LABELS))}")
     refuse_held_start(number, issue, door, blockers_file)
     refuse_long_queue(root, number, delivered_count(root, number, repo, door, delivered_file,
                                                     "start"))
@@ -5723,17 +5709,17 @@ def ready_and_claimed(
     root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False,
     allow_shared: bool = False,
 ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """The startable work issues: open, `work` and `ready`, not held, not waiting on a person
-    (`waiting_on_person`), unblocked, with no branch yet (or only an unused claim of it on the
-    issue's remote, `unused_claim`, which `start` takes) and, unless `allow_shared`, on no part an
-    issue in progress touches (`shared_parts`, kept on each under SHARED_KEY); and the claimed ones, the open issues labelled in-progress, with their bodies
-    (`claim_of`). The two listings are read at once,
-    then each candidate's blockers and branch at once."""
+    """The startable work issues, as the work queue places them in the worker's Next
+    (components/work-queue, `work_queue`), unless `allow_shared` on no part an issue in progress
+    touches (`shared_parts`, kept on each under SHARED_KEY); and the claimed ones, the open issues
+    labelled in-progress, with their bodies (`claim_of`). This reads what the queue stands on: the
+    two listings at once, then each candidate's dependencies and branch and the blockers its
+    Blocked by names at once. With `allow_existing_branch` a branch claims nothing."""
     labels = repository_label_arguments(root, all_repos)
     candidates, active = (json.loads(listing) for listing in concurrently(
         lambda: run_gh(root, [
             "issue", "list", "--state", "open", "--label", "work", "--label", "ready",
-            "--json", "number,title,body,labels,assignees", "--limit", "200", *labels,
+            "--json", "number,title,body,labels,assignees,createdAt", "--limit", "200", *labels,
             *repo_arguments(repo),
         ]),
         lambda: run_gh(root, [
@@ -5744,41 +5730,67 @@ def ready_and_claimed(
     for candidate in candidates:
         if shared := shared_parts(str(candidate.get("body") or ""), active, int(str(candidate["number"]))):
             candidate[SHARED_KEY] = shared
-    startable = [candidate for candidate in candidates
-                 if not issue_labels(candidate) & NOT_STARTABLE_LABELS
-                 and not waiting_on_person(candidate)
-                 and (allow_shared or SHARED_KEY not in candidate)]
 
-    def ready(candidate: dict[str, object]) -> bool:
-        detail = issue_api(root, repo, f"issues/{int(candidate['number'])}")
-        blockers = int((detail.get("issue_dependencies_summary") or {}).get("blocked_by", 0))
+    def detail(candidate: dict[str, object]) -> tuple[dict[str, object], str | None]:
+        summary = issue_api(root, repo, f"issues/{int(candidate['number'])}").get("issue_dependencies_summary")
         branch = str(candidate["title"])
-        return blockers == 0 and (allow_existing_branch or not branch_exists(root, branch, repo)
-                                  or (not local_branch(root, branch)
-                                      and unused_claim(root, repo, branch) is not None))
+        claimed = (not allow_existing_branch and branch_exists(root, branch, repo)
+                   and (local_branch(root, branch) or unused_claim(root, repo, branch) is None))
+        return (summary if isinstance(summary, dict) else {}), (branch if claimed else None)
 
-    def state(number: int) -> dict[str, object] | None:
+    def state(number: int) -> dict[str, object]:
         try:
-            return fleet_issue({**issue_api(root, repo, f"issues/{number}"), "number": number})
+            return {**issue_api(root, repo, f"issues/{number}"), "number": number}
         except (QueueError, KeyError, TypeError, ValueError):
-            return None  # not read: it holds its candidates (rule gen-003)
+            return {"number": number, "state": "unknown"}  # not read: it holds its candidates (rule gen-003)
 
-    listed = {int(item["number"]): {"state": "open", "reason": ""} for item in [*candidates, *active]}
-    named = sorted({number for candidate in startable for number in blockers_of(fleet_issue(candidate))}
-                   - set(listed))
-    results = concurrently(*(lambda candidate=candidate: ready(candidate) for candidate in startable),
+    listed = {int(item["number"]) for item in [*candidates, *active]}
+    named = sorted({number for candidate in candidates for number in blockers_of(fleet_issue(candidate))}
+                   - listed)
+    results = concurrently(*(lambda candidate=candidate: detail(candidate) for candidate in candidates),
                            *(lambda number=number: state(number) for number in named))
-    verdicts, states = results[:len(startable)], {**listed, **dict(zip(named, results[len(startable):]))}
-    found = []
-    for candidate, verdict in zip(startable, verdicts):
-        held = holding_blockers(fleet_issue(candidate), states)
-        for number, why in held:
-            if why == "not read":
-                print(f"ready: #{candidate['number']} is held: its blocker #{number} could not be "
-                      "read", file=sys.stderr)
-        if verdict and not held:
-            found.append(candidate)
+    details, blockers = results[:len(candidates)], results[len(candidates):]
+    tracker = api_repo(repo)
+
+    def read_with(issue: dict[str, object], *listed: str) -> list[dict[str, str]]:
+        """The issue's labels with those its listing asked, which it carries as listed."""
+        return [{"name": name} for name in sorted(issue_labels(issue) | set(listed))]
+
+    issues = [*({**candidate, "repo": tracker, "state": "open", "labels": read_with(candidate, *WORK_LABELS),
+                 "issue_dependencies_summary": summary}
+                for candidate, (summary, _) in zip(candidates, details)),
+              *({**issue, "repo": tracker, "state": "open", "labels": read_with(issue, IN_PROGRESS_LABEL)}
+                for issue in active),
+              *({**blocker, "repo": tracker} for blocker in blockers)]
+    answer = work_queue({"repositories": [tracker], "home": tracker, "complete": True, "only": "worker", "issues": issues,
+                         "branches": {branch: go_door.clock().astimezone(timezone.utc).isoformat()
+                                      for _, branch in details if branch}})
+    for candidate in candidates:
+        why = answer["holds"].get(f"{tracker.lower()}#{candidate['number']}", "")
+        if "could not be read" in why:
+            print(f"ready: #{candidate['number']} is held: {why}", file=sys.stderr)
+    nexts = {item["number"] for item in queue_items(answer, "worker", "Next")}
+    found = [candidate for candidate in candidates if int(str(candidate["number"])) in nexts
+             and (allow_shared or SHARED_KEY not in candidate)]
     return found, active
+
+
+def work_queue(request: dict[str, object]) -> dict[str, object]:
+    """The work queue SE's Go component builds from what a caller read (components/work-queue,
+    asked `se work-queue answer` through scripts/go_door.py): every role's items in their places
+    and order, each open issue's hold and Timeline lane. It owns which issue is startable; the
+    caller reads and asks."""
+    try:
+        return go_door.ask(["work-queue", "answer"],
+                           {"now": go_door.clock().astimezone(timezone.utc).isoformat(), **request})
+    except go_door.GoDoorError as error:
+        raise QueueError(f"the work queue: {error}") from None
+
+
+def queue_items(answer: dict[str, object], role: str, place: str | None = None) -> list[dict[str, object]]:
+    """The items of `role` in the work queue `answer`, in order; only those of `place` where given."""
+    return [item for item in answer.get("entries") or []
+            if item.get("role") == role and (place is None or item.get("place") == place)]
 
 
 LOCAL_WORKERS = 4  # [workers] local, unset: at most this many working agents at once on a device
@@ -5961,14 +5973,6 @@ def queue(
 
 # An issue labelled so waits on a person (the owner, or SE's decision on an escalation): not
 # startable, whatever its other labels say.
-WAITING_ON_PERSON_LABELS = frozenset({PERSON_LABEL, "escalated"})
-
-
-def waiting_on_person(issue: dict[str, object]) -> bool:
-    """Whether `issue` waits on a person: labelled WAITING_ON_PERSON_LABELS or assigned to someone."""
-    return bool(issue_labels(issue) & WAITING_ON_PERSON_LABELS) or bool(issue.get("assignees"))
-
-
 def quoted(text: str) -> str:
     lines = text.splitlines() or [""]
     if all(line.startswith(">") or not line.strip() for line in lines):
@@ -11830,31 +11834,6 @@ def blockers_of(issue: dict[str, object]) -> list[int]:
     return sorted({int(number) for number in BLOCKER_PATTERN.findall(blocked)})
 
 
-def holding_blockers(
-    issue: dict[str, object], states: Mapping[int, Mapping[str, object] | None],
-) -> list[tuple[int, str]]:
-    """The blockers its Blocked by names (`blockers_of`) that still hold `issue`, each with why:
-    `open`, `closed as not planned` (the fleet check's impossible block, held until SE takes it
-    out), or `not read` where `states` (number to the blocker as `fleet_issue` reads it, its
-    state and state reason) has none. A blocker closed for any other reason does not hold. It
-    reads nothing itself."""
-    held = []
-    for number in blockers_of(issue):
-        state = states.get(number)
-        if state is None:
-            held.append((number, "not read"))
-        elif state.get("state") != "closed":
-            held.append((number, "open"))
-        elif state.get("reason") == "not_planned":
-            held.append((number, "closed as not planned"))
-    return held
-
-
-def held_by(held: list[tuple[int, str]]) -> str:
-    """The blockers `holding_blockers` found, as one line: `#4 (open), #9 (not read)`."""
-    return ", ".join(f"#{number} ({why})" for number, why in held)
-
-
 def fleet_branches(root: Path) -> dict[str, datetime]:
     """Origin's branches, each with the committer time of its tip, fetched with git."""
     checked_git(root, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
@@ -14053,10 +14032,8 @@ def queue_plan(root: Path, repo: str, all_repos: bool = False) -> Plan:
         delivered_step(root, repo),
         Step("ready", "list_issues", {**where, "state": "OPEN", "labels": ["work", "ready", *labels],
                                       "perPage": 100},
-             note="startable: none of the labels " + ", ".join(sorted(NOT_STARTABLE_LABELS
-                  | WAITING_ON_PERSON_LABELS)) + ", no assignee, no open blocker (its Blocked by), "
-                  "no branch yet (or only an unused claim: a branch behind main with no commit "
-                  "of its own) and no file ownership an in-progress issue holds"),
+             note="which of them are startable is the work queue's: `se work-queue --role worker` "
+                  "(components/work-queue), and no file ownership an in-progress issue holds"),
         *([] if limit is None else [running_step(root, repo)]),
         Step("claimed", "list_issues", {**where, "state": "OPEN",
                                         "labels": ["work", "in-progress", *labels], "perPage": 100},

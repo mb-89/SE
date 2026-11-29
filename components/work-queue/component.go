@@ -150,7 +150,7 @@ type In struct {
 // Now is the clock the queue is built at; a test replaces it.
 var Now = time.Now
 
-var queueOut = index.Output("queue", Queue{Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, Repositories: []string{}},
+var queueOut = index.Output("queue", Queue{Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, LaneRules: LaneRules, Repositories: []string{}},
 	"Each role's ordered items, each with its place, step, guidance, templates and why; since, complete and the work root.").Served(Served,
 	"Use it to know what to do next: `role` is your role (worker, integrator, reviewer, se or person), `head` 1 for the one next step.")
 
@@ -193,7 +193,7 @@ func init() {
 // the other snapshots for what they add, and the rest of the names as they stand.
 func Derive(in In, now time.Time) Queue {
 	if in.Root.Error != "" {
-		return Queue{Since: now, Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, Repositories: []string{}, Error: in.Root.Error}
+		return Queue{Since: now, Paused: []int{}, Entries: []Item{}, Lanes: map[string]string{}, Holds: map[string]string{}, LaneRules: LaneRules, Repositories: []string{}, Error: in.Root.Error}
 	}
 	s := State{Home: in.Root.Home, Branches: in.Branches, Unused: map[string]bool{}, Base: in.Base,
 		Findings: in.Findings.Findings, RetroDue: in.Due.Due, OverhaulDue: in.Due.OverhaulDue,

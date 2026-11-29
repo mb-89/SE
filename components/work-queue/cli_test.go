@@ -66,7 +66,6 @@ func TestJSONIsTheToolsAnswer(t *testing.T) {
 	}
 }
 
-
 // --head alone keeps the one next item, --head=N the first N; the text names a partial read.
 func TestHeadAndText(t *testing.T) {
 	var n int
