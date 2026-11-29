@@ -649,6 +649,15 @@ def test_obs_child_environment_ignores_callers_project_environment(monkeypatch):
     assert environment["UV_LOCKED"] == "1"
 
 
+def test_obs_child_environment_names_ses_own_obs_folder_unless_the_machine_names_one(monkeypatch):
+    """SE#1991: SE's start and its builds install obs's components in SE's own folder, never one
+    another SE or project shares with other locks, which had each start reinstall them."""
+    monkeypatch.delenv("OBS_LOCAL_FOLDER")
+    assert build_docs.child_environment()["OBS_LOCAL_FOLDER"] == str(build_docs.ROOT / ".se" / "obs-local")
+    monkeypatch.setenv("OBS_LOCAL_FOLDER", "machine")
+    assert build_docs.child_environment()["OBS_LOCAL_FOLDER"] == "machine"
+
+
 def test_obs_document_runs_on_obs_environments_python_not_through_uv_run(tmp_path, monkeypatch, fake_processes):
     """uv run would set VIRTUAL_ENV, which obs hands on to obs-html's own uv run."""
     obs, python = tmp_path / "obs", tmp_path / "obs" / ".venv" / "bin" / "python3"

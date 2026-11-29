@@ -53,7 +53,7 @@ func loader(ctx context.Context, dir string, argv []string, stdin io.Reader) (st
 	if native != "" && !certs {
 		env = append(env, "UV_SYSTEM_CERTS=1")
 	}
-	cmd.Env = env
+	cmd.Env = append(env, Env(ctx)...)
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err := cmd.Run()

@@ -354,3 +354,47 @@ func TestAnUnreadableGuardSettingKeepsEveryGuardOnAndSaysSo(t *testing.T) {
 }
 
 // What is due in the work: a retro, an overhaul and the fleet's findings, from the cache.
+
+func TestSEsObsCallsUseSEsOwnObsFolderSoTwoSEsNeverReinstallEachOthersComponents(t *testing.T) {
+	// SE#1991: an installed SE and its newer checkout locked different obs-html releases in one
+	// machine folder, and each start reinstalled the other's, fetch and build included. Every obs
+	// call of SE's start now names SE's own folder; the tree placement names none.
+	f := setup(t)
+	f.loaders.installed, f.loaders.offered = map[string]any{}, []string{"obs-html"}
+	f.requiredStart("")
+	own := []string{"OBS_LOCAL_FOLDER=" + filepath.Join(f.se, ".se", "obs-local")}
+	equal(t, len(f.loaders.envs), len(f.loaders.calls))
+	equal(t, f.loaders.envs[0], []string(nil)) // the placement of SE's tree
+	for i := range f.loaders.calls[1:] {
+		equal(t, f.loaders.envs[i+1], own)
+	}
+}
+
+func TestTheMachinesObsFolderWinsOverSEsOwn(t *testing.T) {
+	f := setup(t)
+	f.env["OBS_LOCAL_FOLDER"] = "/machine/obs"
+	f.requiredStart("")
+	for i, call := range f.loaders.calls {
+		if len(f.loaders.envs[i]) != 0 {
+			t.Fatalf("%q carries %q", call, f.loaders.envs[i])
+		}
+	}
+}
+
+func TestAWarmStartRunsOnlyItsPlacementProbeAndAdapterHelpNeverAnInstall(t *testing.T) {
+	// SE#1991's budget held by the work a start does, not the clock (docs/tests.md "Test budget"):
+	// with obs-html installed at SE's lock, a start installs and fetches nothing, one call per
+	// required component obs loads and one placement.
+	f := setup(t)
+	f.requiredStart("")
+	if install := filteredCalls(f.loaders.calls, "obs-components"); len(install) != 0 {
+		t.Fatalf("a warm start installed: %q", install)
+	}
+	adapters := 0
+	for _, entry := range f.loaders.installed {
+		if entry.(map[string]any)["kind"] == "adapter" {
+			adapters++
+		}
+	}
+	equal(t, len(f.loaders.calls), 1+1+adapters) // the placement, obs's probe, each adapter's --help
+}

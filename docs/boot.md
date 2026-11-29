@@ -133,6 +133,10 @@ in SE's `se.lock`, apart from any project's tree.
   - **Every other** is a component obs installs (obs-html, its adapter): where obs has none or
     another version, `obs-components install <name> <version>` installs SE's locked one, and an
     adapter then runs its command with `--help`. Its row is the version obs has installed.
+    - obs installs them in SE's own folder, `<se>/.se/obs-local`, unless the machine names one
+      (`OBS_LOCAL_FOLDER`); SE's builds use the same folder. One machine folder shared by two SEs
+      that lock different releases had each start reinstall the other's, 30 to 119 s a start
+      (SE#1991).
 - **One that does not load stops the start**: one line each above the report, naming the component
   and the cause, `SE cannot start: the required component <name> did not load: <cause>`, and its row
   says `none`. A tree that cannot be placed is one line naming every required component.

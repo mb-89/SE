@@ -68,6 +68,7 @@ type loaders struct {
 	offered, broken []string
 	answer          func(root string) any
 	calls           [][]string
+	envs            [][]string // each call's variables over the process's (start.Env), as calls
 	asked           [][2]string
 }
 
@@ -89,7 +90,10 @@ func holds(list []string, item string) bool {
 	return false
 }
 
-func (l *loaders) run(_ context.Context, dir string, argv []string) (string, string, int, error) {
+func (l *loaders) run(ctx context.Context, dir string, argv []string) (string, string, int, error) {
+	if !(len(argv) > 2 && argv[1] == "status" && argv[2] == "--root") {
+		l.envs = append(l.envs, start.Env(ctx))
+	}
 	switch {
 	case len(argv) > 2 && argv[1] == "status" && argv[2] == "--root":
 		l.asked = append(l.asked, [2]string{argv[0], argv[3]})
