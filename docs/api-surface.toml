@@ -68,6 +68,7 @@
     "--destination",
     "--host",
     "--record",
+    "--state",
     "answers",
     "build",
 ]
