@@ -1126,7 +1126,7 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
     )
     assert work_tickets.gh_usable() is False
     with pytest.raises(work_tickets.MissingGhError) as refused:
-        work_tickets.gh_executable()
+        work_tickets.run_gh(worktree, ["issue", "view", "5"])  # through the gh door's one caller
     error = str(refused.value)
     checks = "Reading GitHub: gh auth status\nReading GitHub: gh api rate_limit\n"
     assert capsys.readouterr().err == checks * 2  # each check is announced first, at each probe
@@ -7748,7 +7748,7 @@ def test_the_working_trees_templates_table_changes_nothing_while_the_integration
     body = without_problem(worktree)
     code, filed = gate_files(worktree, WORK_TITLE, body)
     assert code == 0 and " template " not in capsys.readouterr().err
-    assert filed == work_tickets.FLEET_MARKER + "\n" + work_tickets.sibling("templates").stamped(
+    assert filed == work_tickets.FLEET_MARKER + "\n" + TEMPLATES.stamped(
         TEMPLATES.load(work_tickets.SE_ROOT)["work"], body.read_text(encoding="utf-8").strip() + "\n")
 
     fake_git.git("-C", str(worktree), "add", "-A")
