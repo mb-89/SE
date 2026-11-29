@@ -152,7 +152,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 | P10 | `se_guidance collect`'s answer: `## <name>`, a line of path, depth and tags, the body, in pages | `se_guidance.py:668-750` | snippet `guidance-collect` | `--json` | `test_guidance.py:105,372,412,443` | No: C5 and pagination. |
 | P11 | The template note `template_import.py` writes | `scripts/template_import.py:234-256` | it writes templates; its shape is the engine's own | none | `tests/test_template_import.py:90` | No: C8 (a `fields` list from data). |
 | P12 | The manifest `docs.md` and the build's front matter edit | `docs.md:1-25`; `build_docs.py:315-363` (`without_verdict`) | obs's template-manifest form, with the title-page switch | obs's Document, `--document` at `build_docs.py:236` | `test_docs.py:360-371` | No: it is written by hand, with no generator to compare against, and C8. |
-| P13 | Messages agent text states and no code writes: `review of PR #<n>: <verdict>, <comment URL>`, `<retro\|overhaul> #<n> closed: <report link>` | agent text `src/agents/reviewer.md:80-82`, `src/agents/retro.md:61` | interfaces `review-done`, `run-closed` (messages) | none | each template's example renders the line its agent text states | **Yes, T14.** |
+| P13 | Messages agent text states and no code writes: `review of PR #<n>: <verdict>, <comment URL>`, `<retro\|overhaul> #<n> closed: report and outcomes on its issue, <report link>; <waiting>` | agent text `src/agents/reviewer.md:80-82`, `src/agents/retro.md:61` | interfaces `review-done`, `run-closed` (messages) | none | each template's example renders the line its agent text states | **Yes, T14.** |
 | P14 | The integrator's report per integration | agent text `src/agents/integrator.md:291-295` | snippet | none | none: no code writes it | No: rows of statements, C3. |
 | P15 | `**Component kinds:**` in a field report | `scripts/component_versions.py:29-31,62-89` | already inside the `field-report` adapter's checker (`work_tickets.py:5434`) | none | — | Already done. |
 
@@ -503,7 +503,7 @@ survey's scratch prototype (the inventory's rows say how).
   the escalation are templates.
 - **Goal:** both are interface templates, and the agents' text names them.
 - **Approach:** messages `review-done` (`pr`, `verdict` a choice of the review's verdicts, `url`)
-  and `run-closed` (`kind`, `number`, `link`). Not picked: a command that sends them, which kern's
+  and `run-closed` (`kind`, `number`, `link`, `waiting`). Not picked: a command that sends them, which kern's
   door does not offer.
 - **Design owner:** `src/agents/reviewer.md`; `src/agents/retro.md`; `docs/templates.md` "SE's
   templates".
