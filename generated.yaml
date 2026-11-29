@@ -73,6 +73,11 @@ generators:
     outputs:
       - components/*/testdata/answers.json
     held_by: components/fleet/answers_test.go
+  - generator: tickets-commands-to-go recording
+    source: scripts/work_tickets.py's ticket commands, before they went
+    outputs:
+      - components/queue/testdata/python-answers.json
+    unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/queue/answers_python_test.go holds the Go commands to them"
   - generator: mcp_surface_test.go -golden
     source: SE's live tool list
     outputs:
