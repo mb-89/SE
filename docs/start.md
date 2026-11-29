@@ -3,16 +3,24 @@
 ## Start and refresh
 
 SE's first message is its start report ([docs/boot.md](boot.md#the-start-report)). The `se`
-binary's `start-status` writes it ([components/start](../components/start/status.go));
-[scripts/se_start.py](../scripts/se_start.py) implements the rest of this section:
+binary's `start-status` writes it, and its other verbs implement the rest of this section
+([components/start](../components/start/status.go)); `se` is the binary the start places in
+`~/.se/bin`, on the session's PATH:
 
 ```sh
 se start-status --se <se> [--greeting | --hook]
-uv run python <se>/scripts/se_start.py check
-uv run python <se>/scripts/se_start.py refresh
-uv run python <se>/scripts/se_start.py boot [--upgrade]
-uv run python <se>/scripts/se_start.py update
+se start-check --se <se>
+se refresh --se <se>
+se boot --se <se> [--upgrade]
+se update --se <se>
 ```
+
+Each also takes `--root <project>` (default: `$CLAUDE_PROJECT_DIR` or the nearest folder up with an
+`se.toml`), `--local <file>` and `--cache <file>`.
+
+Where the Go port lacks an implementation of its own, a verb asks SE's Python through the process
+door: the finder (`se_modules.py`), the work check (`work_tickets.py work-check`) and the upgrade
+guide (`upgrade_guide.py show --json`).
 
 - Where it runs: in Claude Code, the plugin's start hook (`bootstrap.sh --hook`) shows the greeting
   to the person and hands it to the session, together with SE's root (`SE root: <path>`), where the
@@ -57,11 +65,11 @@ uv run python <se>/scripts/se_start.py update
     ([docs/components.md "Runtimes"](components.md#runtimes)).
 - `start-status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
   (`--cache`, or `SE_START_CACHE`), so it answers within a second. A check older than an hour, or
-  none, starts `check`, still SE's Python, in the background; the next start shows its result.
-- `check` reads the version tags of SE's own remote and of every module's remote, once each and in
+  none, starts `start-check` in the background; the next start shows its result.
+- `start-check` reads the version tags of SE's own remote and of every module's remote, once each and in
   parallel. A failed read is named in the greeting with its remote, its cause and the command to see
   it; the greeting still appears.
-- What is due in the work: where gh reaches GitHub, signed in or over REST, `check` also counts
+- What is due in the work: where gh reaches GitHub, signed in or over REST, `start-check` also counts
   the [retro](fleet.md#retro-due) and, where it is on, the [overhaul](fleet.md#overhaul-due)
   countdown, runs the [fleet check](fleet.md#fleet-check), and caches them.
   - The greeting then names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
@@ -74,7 +82,7 @@ uv run python <se>/scripts/se_start.py update
     [se agent](../src/agents/se.md) runs the fleet check's plan at its first turn instead.
   - `refresh` reads no work: its checks keep the cached lines.
 - The project's components: where the project's `se.toml` sets `[project] components`, its
-  listing command ([Project settings](settings.md#project-settings)), `check` runs it in the checkout and
+  listing command ([Project settings](settings.md#project-settings)), `start-check` runs it in the checkout and
   caches its table; the greeting names, one line each, a component offered and not installed and
   an installed one with a newer release, with installed and newest version.
   - Each line names the command that takes it, the listing's `install <name>` or `update <name>`;
@@ -118,8 +126,8 @@ uv run python <se>/scripts/se_start.py update
   greeting's update check names the same cause.
   - Such a table is `[components]`, which replaced `[modules]` in se 8: an SE before 8 reads no
     component of it, and an SE 8 refuses a `[modules]` table, naming the rename.
-  - The remedy is a newer installed SE: `uv run python <se>/scripts/se_start.py refresh`, or a
-    new session, whose start moves it.
+  - The remedy is a newer installed SE: `se refresh --se <se>`, or a new session, whose start
+    moves it.
 
 ### Boot
 
@@ -241,7 +249,7 @@ SE's script commands attach to kern as Python components ([docs/go-core.md
   them and says so in one line (`se: component <name> reloaded SE's code before answering: ...`).
   - Where it cannot reload, because another of its calls still runs on the old code or its run
     loop, `se_components.py`, changed, it refuses, and the command runs directly, saying so.
-  - `se_start.py update` restarts the core once it moves SE ([The update](boot.md#the-update)).
+  - `se update` restarts the core once it moves SE ([The update](boot.md#the-update)).
 - **Discovered:** `se_components.py commands [--json]` lists every command the checkout's
   components declare, with its usage, summary and class, from the declarations alone. It holds
   the discovery budget, the guidance note

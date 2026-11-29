@@ -16,8 +16,9 @@ Placeholders, used throughout:
 
 ## Following the guide
 
-An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 to 4 by itself:
-`/se:update` ([docs/boot.md "The update"](boot.md#the-update)). An older one follows them by hand.
+An SE that has the update (`se update` from SE 22 on, `se_start.py update` from SE 13.1) runs
+steps 1 to 4 by itself: `/se:update` ([docs/boot.md "The update"](boot.md#the-update)). An older
+one follows them by hand.
 
 1. **Install the newest SE.** The start's refresh moves SE only within its major, so a newer major
    is an install again, as [Install](install.md#install) says: for a clone,
@@ -26,10 +27,10 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
    - Then run `bash <se>/scripts/setup.sh <project>` once, so the project's hooks are the new SE's.
    - Check: `grep -m1 '^version' <se>/se.toml` prints the newest version, and
      `git -C <project> config core.hooksPath` names `<se>/.githooks`.
-2. **Take what the pins admit, then list what lies beyond them.** `uv run python
-   <se>/scripts/se_start.py boot --upgrade` brings the checkout current and moves SE and every lock
-   to the newest release its pin admits ([docs/boot.md "The boot"](boot.md#the-boot)); its rows
-   name each release beyond a pin, `breaking` or `newer`, whose sections this guide holds.
+2. **Take what the pins admit, then list what lies beyond them.** `se boot --se <se> --upgrade`
+   (`se_start.py boot --upgrade` before SE 22) brings the checkout current and moves SE and every
+   lock to the newest release its pin admits ([docs/boot.md "The boot"](boot.md#the-boot)); its
+   rows name each release beyond a pin, `breaking` or `newer`, whose sections this guide holds.
    - A `se.toml` that still holds `[modules]` is refused from SE 8 on: there, run it after the
      [SE 8](#se-8) section.
 3. **List the sections to follow.** The start greeting names them on the line
@@ -43,7 +44,7 @@ An SE that has the update (`se_start.py update`, from SE 13.1 on) runs steps 1 t
 5. **Finish.** Each of these prints what it names:
    - `uv run python <se>/scripts/se_modules.py sync` exits 0;
    - `uv run python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
-   - `uv run python <se>/scripts/se_start.py boot; echo $?` prints no `Left:` line and `0` last;
+   - `se boot --se <se>; echo $?` prints no `Left:` line and `0` last;
    - `uv run python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
    - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
@@ -547,6 +548,19 @@ On main, released as 17.0.0 at the next release.
 - **Check:** for each open retro's draft `<draft>`, `uv run python -c "import sys;
   sys.path.insert(0, '<se>/scripts'); import retro;
   print(retro.judgment_problems(retro.read_block(open('<draft>').read())))"` prints `[]`.
+
+### The start's checks and moves are the `se` binary's verbs
+
+- **Change:** `scripts/se_start.py` is gone: its `check`, `refresh`, `boot` and `update` are the
+  `se` binary's `start-check`, `refresh`, `boot` and `update`, each taking `--se <se>` with the
+  `--root`, `--local` and `--cache` the script took ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
+  Its deprecated `status` goes too: the greeting is `se start-status`.
+- **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
+  replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
+  `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 22's has
+  none of them, so update it first (a new session's start places it).
+- **Check:** `git grep -n se_start.py` prints nothing, and `se boot --se <se>; echo $?` prints `0`
+  last.
 
 ## obs 6
 

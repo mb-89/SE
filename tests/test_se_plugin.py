@@ -346,7 +346,7 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
         assert (checkout / path).is_file(), path
 
 
-@pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_start.py",
+@pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_modules.py",
                                    "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh"))
 def test_a_source_naming_a_script_without_ses_root_is_refused(checkout, capsys, named):
     source = checkout / "src" / "skills" / "decision" / "SKILL.md"

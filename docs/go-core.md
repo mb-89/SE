@@ -421,7 +421,7 @@ so each cloud session has its own core.
   SE's Python components therefore answer only from the code on disk. Before each call one
   compares SE's version and the digest of each script it imported with the files, and reloads
   them, saying so in one line. Where it cannot, it refuses, and the command runs directly
-  (`scripts/se_components.py` "Fresh"). `se_start.py update` restarts the core once it moves SE
+  (`scripts/se_components.py` "Fresh"). `se update` restarts the core once it moves SE
   ([The update](boot.md#the-update)).
 
 ### The start budget: feedback within 1 s

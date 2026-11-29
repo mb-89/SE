@@ -59,7 +59,6 @@
   "tests/test_se_new.py": 0.1,
   "tests/test_se_plugin.py": 3.4,
   "tests/test_se_relay.py": 0.1,
-  "tests/test_se_start.py": 6.9,
   "tests/test_se_switches.py": 0.1,
   "tests/test_se_usage.py": 0.0,
   "tests/test_se_workflows.py": 0.1,

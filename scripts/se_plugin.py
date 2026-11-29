@@ -360,7 +360,7 @@ def _generated_file(source: PurePosixPath, root: Path,
 
 def guidance():
     """scripts/se_guidance.py, which reads and checks guidance notes, loaded when first needed, so a
-    reader of the roles alone (se_start.py) needs no more scripts than before."""
+    reader of the roles alone needs no more scripts than before."""
     found = sys.modules.get("se_guidance")
     if found is None:
         spec = importlib.util.spec_from_file_location("se_guidance", Path(__file__).with_name("se_guidance.py"))

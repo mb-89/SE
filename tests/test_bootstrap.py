@@ -678,7 +678,7 @@ def test_copilots_pre_compact_is_a_compactions_start_of_its_own_past_the_session
     assert before["modules"] and start_steps(home) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), False)
 
 
-# The components at start (se_start.py start-components, docs/components.md "Required and optional
+# The components at start (se start-components, docs/components.md "Required and optional
 # at start"): a required one missing stops the start, its message shown as it is.
 STOP = ("SE cannot start: the required component obs is missing (project -> obs).\n"
         "No remote's owner offers a repository obs marked as a component (read: origin).\n"

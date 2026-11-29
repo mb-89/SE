@@ -2495,7 +2495,7 @@ def test_the_metrics_report_ranks_spenders_and_flags_an_overrun():
          "exit_code": 0, "issue": 749, "suite_seconds": 130.5, "suite_limit_seconds": 120},
         {"command": "work_tickets.py sync", "start": "2026-11-11T09:00:00Z", "wall_seconds": 5,
          "gh_calls": 0, "gh_refusals": 0, "gh_wait_seconds": 0, "exit_code": 0},
-        {"command": "se_start.py status", "start": "2026-11-12T09:00:00Z", "wall_seconds": 1.5,
+        {"command": "retro.py due", "start": "2026-11-12T09:00:00Z", "wall_seconds": 1.5,
          "gh_calls": 0, "gh_refusals": 0, "gh_wait_seconds": 0, "exit_code": 0,
          "budget_seconds": 1.0},
         {"command": "work_tickets.py suite", "start": "2026-11-12T10:00:00Z", "wall_seconds": 50,
@@ -2511,12 +2511,12 @@ def test_the_metrics_report_ranks_spenders_and_flags_an_overrun():
         "  work_tickets.py integrate: 1 runs, 300.0 s wall, 40 GitHub calls, 2 refused, 120 s waiting",
         "  work_tickets.py suite: 1 runs, 50.0 s wall, 0 GitHub calls, 0 refused, 0 s waiting",
         "  work_tickets.py sync: 1 runs, 5.0 s wall, 0 GitHub calls, 0 refused, 0 s waiting",
-        "  se_start.py status: 1 runs, 1.5 s wall, 0 GitHub calls, 0 refused, 0 s waiting",
+        "  retro.py due: 1 runs, 1.5 s wall, 0 GitHub calls, 0 refused, 0 s waiting",
         "Top spenders by GitHub calls:",
         "  work_tickets.py integrate: 1 runs, 300.0 s wall, 40 GitHub calls, 2 refused, 120 s waiting",
         "Overruns: 2",
         "  2026-11-10T09:00:00Z work_tickets.py integrate #749: suite 130.5 s over its budget 120 s",
-        "  2026-11-12T09:00:00Z se_start.py status: wall time 1.5 s over its budget 1 s",
+        "  2026-11-12T09:00:00Z retro.py due: wall time 1.5 s over its budget 1 s",
     ]
 
 

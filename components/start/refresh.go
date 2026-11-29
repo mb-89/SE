@@ -203,28 +203,32 @@ func StartRefresh(ctx context.Context, seRoot, root string, run Run) (string, bo
 	if due == nil {
 		return "", false
 	}
-	if err := RefreshSE(ctx, seRoot, root, *due, run); err != nil {
+	if err := RefreshSE(ctx, seRoot, root, *due, run, ReadTimeout); err != nil {
 		return "SE: no refresh at start to " + due.String() + ", " + stays + ": " + err.Error(), false
 	}
 	return fmt.Sprintf("SE: %s -> %s, refreshed at this start (%s)", version, *due, filepath.ToSlash(seRoot)), true
 }
 
 // RefreshSE brings the se checkout at seRoot to the tag v<version>, after that release started
-// in a trial worktree; a detached checkout moves to it, a branch only by fast-forward.
-func RefreshSE(ctx context.Context, seRoot, root string, version Version, run Run) error {
+// in a trial worktree; a detached checkout moves to it, a branch only by fast-forward. fetch bounds
+// the tag's fetch; 0 bounds it not.
+func RefreshSE(ctx context.Context, seRoot, root string, version Version, run Run, fetch time.Duration) error {
 	tag := "v" + version.String()
 	if changed, err := dirty(ctx, seRoot); err != nil {
 		return err
 	} else if changed {
 		return fmt.Errorf("the se checkout %s has local changes; commit or discard them", seRoot)
 	}
-	fetch, cancel := context.WithTimeout(ctx, ReadTimeout)
-	_, err := git.RunEnv(fetch, seRoot, noPrompt, "fetch", "--quiet", "origin", "refs/tags/"+tag+":refs/tags/"+tag)
-	timedOut := fetch.Err() != nil
+	fetched, cancel := ctx, context.CancelFunc(func() {})
+	if fetch > 0 {
+		fetched, cancel = context.WithTimeout(ctx, fetch)
+	}
+	_, err := git.RunEnv(fetched, seRoot, noPrompt, "fetch", "--quiet", "origin", "refs/tags/"+tag+":refs/tags/"+tag)
+	timedOut := fetched.Err() != nil
 	cancel()
 	if err != nil {
 		if timedOut {
-			return fmt.Errorf("fetching %s took over %s", tag, ReadTimeout)
+			return fmt.Errorf("fetching %s took over %g s", tag, fetch.Seconds())
 		}
 		return fmt.Errorf("fetching %s failed: %s", tag, tail(err))
 	}
@@ -249,25 +253,39 @@ func RefreshSE(ctx context.Context, seRoot, root string, version Version, run Ru
 	return nil
 }
 
-// trial checks sha out into a new worktree of seRoot, holds it to version and starts it there
-// (this binary's `start-status --offline` on it greets with that version), and removes the
-// worktree again.
+// trial checks sha out into a new worktree of seRoot, holds it to version and starts it there,
+// and removes the worktree again.
 func trial(ctx context.Context, seRoot, root, sha string, version Version, run Run) error {
+	return inTrial(ctx, seRoot, sha, func(at, scratch string) error {
+		if err := expectVersion(at, version, "SE v"+version.String()); err != nil {
+			return err
+		}
+		return starts(ctx, at, root, scratch, version, run)
+	})
+}
+
+// inTrial checks sha out into a new worktree of repo, verifies it there (verify gets the worktree
+// and a scratch folder beside it) and removes the worktree again.
+func inTrial(ctx context.Context, repo, sha string, verify func(at, scratch string) error) error {
 	parent, err := os.MkdirTemp("", "se-refresh-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(parent)
 	at := filepath.Join(parent, "trial")
-	if _, err := git.Run(ctx, seRoot, "worktree", "add", "--quiet", "--detach", at, sha); err != nil {
+	if _, err := gitDo(ctx, repo, "worktree", "add", "--quiet", "--detach", at, sha); err != nil {
 		return err
 	}
 	defer func() {
-		git.Run(ctx, seRoot, "worktree", "remove", "--force", at)
-		git.Run(ctx, seRoot, "worktree", "prune")
+		git.Run(ctx, repo, "worktree", "remove", "--force", at)
+		git.Run(ctx, repo, "worktree", "prune")
 	}()
-	what := "SE v" + version.String()
-	found, ok, err := CheckoutVersion(at)
+	return verify(at, parent)
+}
+
+// expectVersion holds the checkout at path to version: its se.toml sets it.
+func expectVersion(path string, version Version, what string) error {
+	found, ok, err := CheckoutVersion(path)
 	if err != nil {
 		return fmt.Errorf("%s: %v", what, err)
 	}
@@ -278,14 +296,20 @@ func trial(ctx context.Context, seRoot, root, sha string, version Version, run R
 		}
 		return fmt.Errorf("%s: v%s sets version %s in its se.toml", what, version, sets)
 	}
-	argv := []string{Self(), "start-status", "--se", at, "--cache", filepath.Join(parent, "cache.json")}
+	return nil
+}
+
+// starts says whether SE at se starts: this binary's `start-status --offline` on it greets with
+// version, its cache in scratch.
+func starts(ctx context.Context, se, root, scratch string, version Version, run Run) error {
+	argv := []string{Self(), "start-status", "--se", se, "--cache", filepath.Join(scratch, "cache.json")}
 	if root != "" {
 		argv = append(argv, "--root", root)
 	}
 	argv = append(argv, "--offline")
 	started, cancel := context.WithTimeout(ctx, TrialTimeout)
 	defer cancel()
-	out, errs, code, err := run(started, at, argv)
+	out, errs, code, err := run(started, se, argv)
 	if err == nil && code == 0 && strings.Contains(out, "SE "+version.String()+" started") {
 		return nil
 	}

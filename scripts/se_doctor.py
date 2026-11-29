@@ -37,9 +37,9 @@ Otherwise it writes nothing, starts nothing that stays, and prints no secret: ne
 environment value, an e-mail address or a private path (home is `~`, the checkout `<checkout>`, any
 other path only its last part). It exits 0, or with `--strict` 1 where a finding is a problem.
 
-What it reuses rather than computes again: se_start's plugin registry and skills folder
-(`plugin_registry`, `_claude_dir`), its cached release check (`Cache`, `default_cache`), its
-`kern_status` and cloud marker (`CLOUD_ENV`); se_modules' binary pin (`app_binary`, `app_root`).
+What it reuses rather than computes again: the start's cached release check, as the se binary's
+`start-check` writes it (`read_cache`, `default_cache`), the core's own `status --json`
+(`kern_status`); se_modules' binary pin (`app_binary`, `app_root`).
 """
 
 from __future__ import annotations
@@ -69,7 +69,6 @@ _load = se_script.loader(__file__)
 
 git_door = _load("git_door")
 se_modules = _load("se_modules")
-se_start = _load("se_start")
 se_home = _load("se_home")
 # The fix lines' `{tracker}` where SE's checkout has no home (scripts/se_home.py): a placeholder.
 UNKNOWN_TRACKER = "<owner>/<repository>"
@@ -78,6 +77,49 @@ copilot_guards = _load("copilot_guards")
 
 SE_ROOT = Path(__file__).resolve().parents[1]
 SEEN, SILENT, NOT_MEASURED = "seen", "silent", "not measured"
+PLUGIN_MANIFEST = ".claude-plugin/plugin.json"  # Claude Code's plugin manifest in a checkout or copy
+CLOUD_ENV = "CLAUDE_CODE_REMOTE"  # "true" in a Claude Code cloud session
+CACHE_DEFAULT = Path("~/.se/start-check.json")  # the start's update check (se start-check)
+CACHE_ENV = "SE_START_CACHE"
+KERN_WAIT = 10  # seconds `<binary> status` waits for a core that is still starting
+
+
+def default_cache() -> Path:
+    """Where the se binary's `start-check` caches the update check: $SE_START_CACHE, else
+    ~/.se/start-check.json."""
+    return Path(os.environ.get(CACHE_ENV) or CACHE_DEFAULT).expanduser()
+
+
+def read_cache(path: Path) -> dict:
+    """The cached update check, `checked_at` and `remotes` (per URL its versions or its error);
+    {} where it cannot be read."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def kern_status(binary: Path, root: Path) -> dict | None:
+    """`<binary> status --json` of the core in the checkout at root, waiting `KERN_WAIT` for one
+    still starting: its state and health, or None where the binary does not answer."""
+    try:
+        result = process_door.run([str(binary), "status", "--root", str(root), "--wait", f"{KERN_WAIT}s", "--json"],
+                                  capture_output=True, text=True, timeout=KERN_WAIT + 5)
+        return json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def checkout_origin(root: Path) -> str | None:
+    """The origin of the git checkout at root; None where root is none (an installed copy)."""
+    return se_home.origin(root) if (root / ".git").exists() else None
+
+
+def plugin_repository(root: Path) -> str | None:
+    """The repository an installed copy names in its plugin manifest, where its versions are tagged."""
+    repository = (_json(root / PLUGIN_MANIFEST) or {}).get("repository")
+    return repository if isinstance(repository, str) and repository else None
 PROBLEM, NOTE, OK = "problem", "note", "ok"
 # The hosts SE fetches from: GitHub (clones, releases, the API), uv's installer, Python and Go
 # packages.
@@ -154,7 +196,7 @@ def gather_host(env: dict[str, str]) -> dict:
     marker). Small on purpose: a host table SE keeps elsewhere replaces it."""
     names = set(env)
     if "CLAUDECODE" in names or "CLAUDE_CODE_ENTRYPOINT" in names:
-        return {"name": "claude-code", "cloud": env.get(se_start.CLOUD_ENV) == "true"}
+        return {"name": "claude-code", "cloud": env.get(CLOUD_ENV) == "true"}
     if any(n.startswith(("COPILOT_", "GITHUB_COPILOT")) for n in names):
         return {"name": "copilot", "cloud": env.get("GITHUB_ACTIONS") == "true"}
     return {"name": "other", "cloud": env.get("GITHUB_ACTIONS") == "true"}
@@ -200,7 +242,7 @@ def _plugin_roots(claude_dir: Path, registry: Path) -> list[Path]:
         for entry in entries if isinstance(entries, list) else [entries]:
             if isinstance(entry, dict) and isinstance(entry.get("installPath"), str):
                 roots.append(Path(entry["installPath"]))
-    for manifest in sorted((claude_dir / "skills").glob(f"*/{se_start.PLUGIN_MANIFEST}")):
+    for manifest in sorted((claude_dir / "skills").glob(f"*/{PLUGIN_MANIFEST}")):
         if (_json(manifest) or {}).get("name") == "se":
             roots.append(manifest.parent.parent)
     return list(dict.fromkeys(roots))
@@ -217,7 +259,7 @@ def gather_plugins(roots: list[Path], checkout: Path, home: Path) -> list[dict]:
     for Claude Code (se.toml [plugin] claude_mcp, docs/start.md "The MCP door")."""
     found = []
     for root in roots:
-        manifest = _json(root / se_start.PLUGIN_MANIFEST) or {}
+        manifest = _json(root / PLUGIN_MANIFEST) or {}
         found.append({"where": shown(root, checkout, home), "version": manifest.get("version"),
                       "exists": root.is_dir(), "door": _declares_door(manifest)})
     return found
@@ -226,14 +268,16 @@ def gather_plugins(roots: list[Path], checkout: Path, home: Path) -> list[dict]:
 def gather_latest(cache_path: Path, now: float, se_url: str | None = None) -> dict | None:
     """SE's latest release as the start's last update check cached it, under `se_url`, where SE
     itself is looked up (its checkout's origin, as the start reads it); else the first entry."""
-    cache = se_start.Cache.read(cache_path)
-    if cache.checked_at is None:
+    cache = read_cache(cache_path)
+    checked_at, remotes = cache.get("checked_at"), cache.get("remotes")
+    if not isinstance(checked_at, (int, float)) or not isinstance(remotes, dict):
         return None
-    entry = (cache.remotes.get(se_url) if se_url else None) or next(iter(cache.remotes.values()), {})
-    versions = [tuple(v) for v in entry.get("versions", []) if isinstance(v, list) and len(v) == 3]
+    entry = (remotes.get(se_url) if se_url else None) or next(iter(remotes.values()), {})
+    versions = [tuple(v) for v in (entry.get("versions", []) if isinstance(entry, dict) else [])
+                if isinstance(v, list) and len(v) == 3]
     if not versions:
         return None
-    return {"version": ".".join(map(str, max(versions))), "age_seconds": int(now - cache.checked_at)}
+    return {"version": ".".join(map(str, max(versions))), "age_seconds": int(now - checked_at)}
 
 
 def gather_binary(app_root: Path, project: Path, home: Path, checkout: Path) -> dict:
@@ -267,7 +311,7 @@ def _pid_alive(pid: int) -> bool | None:
 
 
 def gather_core(project: Path, binary: Path | None, home: Path, checkout: Path,
-                status=se_start.kern_status) -> dict:
+                status=kern_status) -> dict:
     runtime = project / ".se" / ".runtime"
     standing = _json(runtime / "standing.json")
     answer = status(binary, project) if binary and binary.exists() else None
@@ -369,8 +413,8 @@ def gather_registrations(plugins: list[Path], project: Path, home: Path, claude_
     base = {"HOME": home, "CLAUDE_PROJECT_DIR": project}
     files: list[tuple[Path, str, Path | None]] = []  # file, kind, plugin root
     for root in plugins:
-        files += [(root / se_start.PLUGIN_MANIFEST, "hooks", root), (root / "hooks" / "hooks.json", "hooks", root),
-                  (root / se_start.PLUGIN_MANIFEST, "mcp", root), (root / ".mcp.json", "mcp", root)]
+        files += [(root / PLUGIN_MANIFEST, "hooks", root), (root / "hooks" / "hooks.json", "hooks", root),
+                  (root / PLUGIN_MANIFEST, "mcp", root), (root / ".mcp.json", "mcp", root)]
     for settings in (project / ".claude" / "settings.json", project / ".claude" / "settings.local.json",
                      claude_dir / "settings.json"):
         files.append((settings, "hooks", None))
@@ -646,8 +690,8 @@ def gather(se_root: Path, project: Path, offline: bool = False, env: dict[str, s
         "host": gather_host(env),
         "checkout": gather_checkout(checkout),
         "plugins": gather_plugins(roots, checkout, home),
-        "latest": gather_latest(se_start.default_cache(), time.time(),
-                                se_start._origin(se_root) or se_start._plugin_repository(se_root)),
+        "latest": gather_latest(default_cache(), time.time(),
+                                checkout_origin(se_root) or plugin_repository(se_root)),
         "binary": binary,
         "core": gather_core(project, core_binary, home, checkout),
         "registrations": gather_registrations(roots, project, home, claude_dir, checkout),
@@ -659,7 +703,7 @@ def gather(se_root: Path, project: Path, offline: bool = False, env: dict[str, s
     if instructions:  # only where a file is found, so a box without one reports as before
         facts["instructions"] = instructions
     if probe:
-        origin = se_start._origin(checkout)  # an installed copy without git has none
+        origin = checkout_origin(checkout)  # an installed copy without git has none
         found = se_home.parse(origin) if origin else None
         facts["probe"] = gather_probe(project, home, checkout, roots, platform_name(), _toml(HOST_FACTS),
                                       copilot=copilot_plugins(env, home),
@@ -719,8 +763,8 @@ def check_plugins(plugins: list[dict] | None, checkout: dict | None, latest: dic
             findings.append(Finding("plugin", SEEN, OK, f"SE {version} at {where}, current"))
         if "door" in plugin:
             findings.append(Finding("plugin", SEEN, OK, f"SE plugin at {where}: " + (
-                f"{se_start.PLUGIN_MANIFEST} declares the MCP door for Claude Code" if plugin["door"] else
-                f"{se_start.PLUGIN_MANIFEST} declares no MCP door for Claude Code (se.toml [plugin] claude_mcp off)")))
+                f"{PLUGIN_MANIFEST} declares the MCP door for Claude Code" if plugin["door"] else
+                f"{PLUGIN_MANIFEST} declares no MCP door for Claude Code (se.toml [plugin] claude_mcp off)")))
     return findings
 
 
@@ -873,8 +917,7 @@ def diagnose(facts: dict) -> list[Finding]:
 # Output
 
 
-REUSED = ("reused: se_start (plugin registry, cached release check, kern status, cloud marker), "
-          "se_modules (binary pin)")
+REUSED = "reused: the start's cached release check (se start-check), se_modules (binary pin)"
 
 
 READ_ONLY = "read-only; nothing was changed"
