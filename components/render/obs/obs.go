@@ -24,6 +24,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"se/components/start"
 )
 
 // Adapter is the adapter component every build here runs through, docs, decks and the Timeline
@@ -109,7 +111,9 @@ func (d *Door) getenv(name string) string {
 }
 
 // ChildEnvironment is the environment obs runs in: its own synced project environment, not the
-// caller's uv project context.
+// caller's uv project context, with SE's own obs folder (start.ObsFolder) where the machine names
+// none (SE#1991: one machine folder shared with another SE or project that locks other releases had
+// each reinstall the other's).
 func (d *Door) ChildEnvironment() []string {
 	drop := map[string]bool{"VIRTUAL_ENV": true, "UV_PROJECT_ENVIRONMENT": true, "UV_NO_SYNC": true,
 		"UV_NO_PROJECT": true, "UV_PROJECT": true, "UV_WORKING_DIR": true, "UV_ISOLATED": true, "UV_ENV_FILE": true}
@@ -130,6 +134,9 @@ func (d *Door) ChildEnvironment() []string {
 	}
 	if native && !certs {
 		env = append(env, "UV_SYSTEM_CERTS=1")
+	}
+	if d.getenv(start.ObsFolderVariable) == "" && d.SE != "" {
+		env = append(env, start.ObsFolderVariable+"="+start.ObsFolder(d.SE))
 	}
 	return env
 }
@@ -277,11 +284,15 @@ func (d *Door) Document(ctx context.Context, obs string, args []string, o Option
 	return 0
 }
 
-// LocalFolder is obs's machine folder: OBS_LOCAL_FOLDER where set and not empty, else obs in the
-// user's configuration folder (obs's components.py `local_folder`).
+// LocalFolder is obs's machine folder as obs runs here: OBS_LOCAL_FOLDER where set and not empty,
+// else SE's own (ChildEnvironment), else obs in the user's configuration folder (obs's
+// components.py `local_folder`).
 func (d *Door) LocalFolder() string {
-	if folder := d.getenv("OBS_LOCAL_FOLDER"); folder != "" {
+	if folder := d.getenv(start.ObsFolderVariable); folder != "" {
 		return folder
+	}
+	if d.SE != "" {
+		return start.ObsFolder(d.SE)
 	}
 	home := d.getenv("HOME")
 	if home == "" {

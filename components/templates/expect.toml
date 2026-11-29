@@ -1,11 +1,24 @@
 # What the templates component's tests rely on of the requests it sends (kern's README
 # "Expectations"): a fill makes its filled template with SE's template component's fill, files it
 # through kern's GitHub component's write verbs, that filled template and never a body, and reads
-# back where it filed. TOML, as kern reads this file.
+# back where it filed. TOML, as kern reads this file. SE's wiring check holds each to its claimer
+# (cmd/se/shared_test.go): the fill to SE's template component, the writes to kern's GitHub
+# module, whose placeholder repository is owner/repo with its issue 1.
+
+# Where a work template fills from its raw input alone, its fill with a title answers the filled
+# template with that title, as an issue takes it, and its fill without one the filled template.
+[[expect]]
+name = "template.fill"
+request = "fill-template"
+given = "the template work fills from its raw input alone"
+ask = { template = "work", title = "plain-titles", raw = "The person said: plain titles." }
+exact = ["ask.template", "ask.title"]
+answer = { template = "work", version = "1.0.0", title = "plain-titles", document = "<!-- se:form work -->\n", seal = "made-by-fill" }
 
 [[expect]]
 name = "template.fill"
 request = "fill-template"
+given = "the template work fills from its raw input alone"
 ask = { template = "work", raw = "The person said: plain titles." }
 exact = ["ask.template"]
 answer = { template = "work", version = "1.0.0", document = "<!-- se:form work -->\n", seal = "made-by-fill" }
@@ -13,12 +26,12 @@ answer = { template = "work", version = "1.0.0", document = "<!-- se:form work -
 [[expect]]
 name = "github.issue-create"
 request = "file-issue"
-ask = { owner = "alice", repo = "demo", filled = { template = "work", version = "1.0.0", document = "<!-- se:form work -->\n", seal = "made-by-fill" } }
+ask = { owner = "owner", repo = "repo", filled = { template = "work", version = "1.0.0", title = "plain-titles", document = "<!-- se:form work -->\n", seal = "made-by-fill" } }
 exact = ["ask.filled"]
-answer = { repo = "alice/demo", number = 21, url = "https://github.com/alice/demo/issues/21" }
+answer = { repo = "owner/repo", number = 1, url = "https://github.com/owner/repo/issues/1" }
 
 [[expect]]
 name = "github.issue-comment"
 request = "file-comment"
-ask = { owner = "alice", repo = "demo", number = 7, filled = { template = "work", version = "1.0.0", document = "<!-- se:form work -->\n", seal = "made-by-fill" } }
-answer = { repo = "alice/demo", number = 7, url = "https://github.com/alice/demo/issues/7#issuecomment-99" }
+ask = { owner = "owner", repo = "repo", number = 1, filled = { template = "work", version = "1.0.0", document = "<!-- se:form work -->\n", seal = "made-by-fill" } }
+answer = { repo = "owner/repo", number = 1, url = "https://github.com/owner/repo/issues/1#issuecomment-1" }

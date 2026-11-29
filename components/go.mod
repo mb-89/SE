@@ -10,7 +10,7 @@ require (
 	github.com/nats-io/nats.go v1.45.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	golang.org/x/sys v0.41.0
-	kern/v4 v4.0.0
+	kern/v4 v4.3.0
 )
 
 require (

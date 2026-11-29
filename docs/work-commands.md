@@ -162,11 +162,11 @@ facts, check refuses copies and dead code, and coverage measures the suite per t
 #### Scaffold
 
 `components/scaffold`: What SE scaffolds: a new application on kern, and an ad hoc component in a
-checkout.
+checkout (deprecated here: the se binary's se component add).
 
 | Command | Usage | What it does |
 |---|---|---|
-| `se.py component add` | `se.py component add [--root ROOT] name` | scaffold an ad hoc component under the ignored .se/components/ |
+| `se.py component add` | `se.py component add [--root ROOT] name` | Deprecated: forwards to the se binary's se component add, and goes with the next major release (docs/upgrading.md "SE 24") |
 | `se.py new app` | `se.py new app --path PATH name` | create an application on kern from kern's template at SE's kern pin |
 
 #### Templates

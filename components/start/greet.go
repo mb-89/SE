@@ -53,7 +53,7 @@ func loader(ctx context.Context, dir string, argv []string, stdin io.Reader) (st
 	if native != "" && !certs {
 		env = append(env, "UV_SYSTEM_CERTS=1")
 	}
-	cmd.Env = env
+	cmd.Env = append(env, Env(ctx)...)
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err := cmd.Run()
@@ -87,6 +87,10 @@ func Status(ctx context.Context, w World, req StatusRequest) (string, int) {
 	if root != "" {
 		root = resolved(root)
 	}
+	var switched []string
+	if checkout := SECheckout(se, root); checkout != "" {
+		switched, se = checkoutLines(se, checkout), checkout
+	}
 	cache := req.Cache
 	if cache == "" {
 		cache = DefaultCache(w.Env)
@@ -110,12 +114,28 @@ func Status(ctx context.Context, w World, req StatusRequest) (string, int) {
 	report.Versions, report.Agreement = Versions(se, root, kernBinary(told, kernRoot(se, root)), req.Host, w.Env)
 	hooks := HooksTest(ctx, se, root)
 	report.Hooks = &hooks
+	var probes []Probe
+	if w.Probe != nil {
+		probes = w.Probe()
+	}
+	report.Capabilities = Battery(ctx, probes, ProbeInput{Report: report, SE: se, Root: root, World: w,
+		Binary: kernBinary(told, kernRoot(se, root))}, w.Now())
+	var session []string
+	if err := WriteRecord(RecordPath(se, root), report.Capabilities); err != nil {
+		session = append(session, "Capability record not kept: "+err.Error())
+	}
 	notes := append(stops, req.Notes...)
 	lines, err := Greeting(report, se)
+	if err == nil && req.Full {
+		var details []string
+		if details, err = Details(report, se); err == nil {
+			lines = append(lines, details...)
+		}
+	}
 	if err != nil {
 		lines = []string{Stop + ": the start report cannot be written: " + err.Error()}
 	}
-	session := append(found, SessionLines(report, se, w.Env)...)
+	session = append(append(append(session, switched...), found...), SessionLines(report, se, w.Env)...)
 	if req.Hook {
 		return HookOutput(lines, notes, w.Self, se, req.Host, w.Env, session), 0
 	}

@@ -1172,7 +1172,7 @@ class Stepped:
 def main(argv: list[str] | None = None) -> int:
     """`se_components.py run <name>`: the process of SE's component <name>, as wiring.toml places it;
     `run-adhoc <name>` runs an ad hoc component under .se/components/<name>, as the ad hoc wiring
-    overlay places it (se_component.py); `commands` lists every declared command (Discovered)."""
+    overlay places it (`se component add`, components/start/adhoc.go); `commands` lists every declared command (Discovered)."""
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["commands"]:
         parser = se_script.parser(prog="se_components.py commands",

@@ -96,7 +96,7 @@ func TestAnInProgressIssueNamedByADeliveredPullRequestWaitsForTheIntegrator(t *t
 	same(t, "front", front(t, files["entries/a-1.md"]), decoded(t, `{"repository": "a", "place": "Waiting for integrator",
 		"date": "2026-11-01", "number": 1, "subject": "issue 1", "status": "delivered, waiting for the integrator",
 		"mark": "pull request #9", "state": "open", "labels": ["in-progress", "work"],
-		"delivery": "https://github.com/o/a/pull/9", "rank": 1}`))
+		"delivery": "https://github.com/o/a/pull/9", "rank": 1, "url": "https://github.com/o/a/issues/1"}`))
 	if _, ok := front(t, files["entries/a-2.md"])["delivery"]; ok {
 		t.Error("an issue in progress carries a delivery")
 	}

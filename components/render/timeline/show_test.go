@@ -32,7 +32,7 @@ func TestTheTimelineIsOneObsTableWithANotePerRow(t *testing.T) {
 	same(t, "sort", view["sort"].([]any)[0], decoded(t, `{"property": "date", "direction": "DESC"}`))
 	same(t, "front", front(t, files["entries/a-1.md"]), decoded(t, `{"repository": "a", "place": "Today",
 		"date": "2026-11-01", "number": 1, "subject": "issue 1", "status": "in progress", "state": "open",
-		"labels": ["in-progress"], "rank": 0}`))
+		"labels": ["in-progress"], "rank": 0, "url": "https://github.com/o/a/issues/1"}`))
 	same(t, "release", front(t, files["entries/a-v1.0.0.md"])["number"], "v1.0.0")
 }
 

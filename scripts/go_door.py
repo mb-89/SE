@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import subprocess
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,6 +55,37 @@ OLDER_THAN_TREE = ("' is none of ", " has unknown keys ", " has kind ")
 def older_than_tree(stderr: str) -> bool:
     """Whether a refusal says the binary cannot load the checkout's templates, being older."""
     return any(marker in stderr for marker in OLDER_THAN_TREE) and "templates/" in stderr
+
+
+#: How a session comes to run the binary its checkout pins, as the start says it
+#: (components/start PinnedRemedy).
+PINNED_REMEDY = "restart the session, whose start places and runs the pinned binary"
+_REFUSED_TEMPLATE = re.compile(r"templates/([\w.-]+)\.md")
+_VERSION = re.compile(r"^version:[ \t]*[\"']?([^\"'\s]+)", re.MULTILINE)
+_BINARY_VERSION = re.compile(r"-(\d+\.\d+\.\d+)(?:\.exe)?$")
+
+
+def older_engine(binary_path: str, stderr: str, root: Path = ROOT) -> str:
+    """What a gate says where the binary `binary_path` cannot load the checkout's templates
+    (`older_than_tree`): the template it refused with its version, the binary's version and the one
+    `root` pins, and the update (SE#1988)."""
+    name = Path(binary_path).resolve().name if binary_path else ""
+    running = (found[1] if (found := _BINARY_VERSION.search(name)) else "unknown")
+    try:
+        pinned = tomllib.loads((root / "components" / "release.toml").read_text(encoding="utf-8"))["version"]
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        pinned = "unknown"
+    refused = "the checkout's templates"
+    if named := _REFUSED_TEMPLATE.search(stderr):
+        refused = f"templates/{named[1]}.md"
+        try:
+            text = (root / "templates" / f"{named[1]}.md").read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if version := _VERSION.search(text):
+            refused += f" {version[1]}"
+    return (f"the se binary {running} cannot load {refused}, which needs the se {pinned} the checkout pins; "
+            f"to update: {PINNED_REMEDY}")
 
 
 def binary(root: Path = ROOT) -> str:
@@ -103,13 +136,21 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
     checkout `root`, built from SE's own `components/` where that binary is older than the call;
     GoDoorError where no binary answers."""
     data = "" if request is None else json.dumps(request)
+    engine, too_old = binary(root), ""
     try:
-        done = process_door.run([binary(root), *words], input=data,
+        done = process_door.run([engine, *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8")
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
+        if done.returncode != 0 and older_than_tree(done.stderr or ""):
+            too_old = older_engine(engine, done.stderr, ROOT)
+        older = done.returncode == 2 or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+    if too_old and not (ROOT / "components" / "go.mod").is_file():
+        raise GoDoorError(f"{too_old}; the gate refuses rather than skip the check: {done.stderr.strip()}")
+    if too_old:
+        print(f"go_door: {too_old}; this gate runs the checkout's own engine (go run) and skips no check",
+              file=sys.stderr)
     if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
                                 capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")

@@ -195,7 +195,7 @@ func Vault(s *Snapshot, ages bool) map[string]string {
 		link := fmt.Sprintf("[Open %s on GitHub](<%s>)", Text(item), row.URL)
 		note := frontmatter(object("repository", row.Repository, "place", row.Place, "date", row.Date, "number", number,
 			"subject", row.Subject, "status", row.Status, "mark", row.Mark, "state", row.State,
-			"state_reason", row.StateReason, "labels", row.Labels, "delivery", row.Delivery, "rank", rank)) + "\n"
+			"state_reason", row.StateReason, "labels", row.Labels, "delivery", row.Delivery, "url", row.URL, "rank", rank)) + "\n"
 		if row.Goal != "" {
 			note += Text(row.Goal) + "\n\n"
 		}

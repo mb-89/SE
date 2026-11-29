@@ -306,14 +306,26 @@ func TestObsChildEnvironmentIgnoresTheCallersProjectEnvironment(t *testing.T) {
 	for _, name := range caller {
 		env = append(env, name+"=caller")
 	}
-	door := &Door{Env: append(env, "UV_NATIVE_TLS=1", "UV_LOCKED=1")}
+	door := &Door{Env: append(env, "UV_NATIVE_TLS=1", "UV_LOCKED=1", "OBS_LOCAL_FOLDER=machine")}
 	got := strings.Join(door.ChildEnvironment(), "\n")
 	for _, name := range caller {
 		if strings.Contains(got, name+"=") {
 			t.Fatalf("%s kept: %s", name, got)
 		}
 	}
-	if got != "UV_LOCKED=1\nUV_SYSTEM_CERTS=1" {
+	if got != "UV_LOCKED=1\nOBS_LOCAL_FOLDER=machine\nUV_SYSTEM_CERTS=1" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestObsRunsWithSEsOwnFolderUnlessTheMachineNamesOne(t *testing.T) {
+	door := &Door{SE: "/se", Env: []string{"PATH=/bin"}}
+	if got := strings.Join(door.ChildEnvironment(), "\n"); got != "PATH=/bin\nOBS_LOCAL_FOLDER="+filepath.Join("/se", ".se", "obs-local") ||
+		door.LocalFolder() != filepath.Join("/se", ".se", "obs-local") {
+		t.Fatalf("%q, %s", got, door.LocalFolder())
+	}
+	door.Env = append(door.Env, "OBS_LOCAL_FOLDER=machine")
+	if got := strings.Join(door.ChildEnvironment(), "\n"); got != "PATH=/bin\nOBS_LOCAL_FOLDER=machine" || door.LocalFolder() != "machine" {
 		t.Fatalf("%q", got)
 	}
 }

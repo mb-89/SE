@@ -136,7 +136,7 @@ NESTING = ("decision", "raid-register", "raid-entry", "requirement", "retro", "o
 #: The documents a deck is built from (deck.build): the retro's and the overhaul's one report.
 DECKS = ("retro-deck", "research-report")
 #: The interface templates with fields: the texts SE's sessions pass to each other.
-INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker",
+INTERFACES = ("boot-report", "boot-details", "delivery-notice", "escalation", "generated-marker",
               "rules-page", "skills-page", "sub-agents-page", "retro-due", "retro-part", "retro-doc",
               "finding-ref", "started-comment", "claim-undone", "review-declined", "limit-restart",
               "release-trailer", "review-done", "run-closed", "worker-prompt", "integrator-prompt",

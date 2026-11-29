@@ -1,0 +1,15 @@
+# What the delivery component's streamed commands rely on of the GitHub step they ask (the
+# Expectations section of kern's docs/tests.md): its request port step, which the wiring binds to
+# kern's GitHub component's verb step, answers the tool's answer, whose data the command reads
+# (scripts/se_components.py `step`). No line names the component that answers it; SE's wiring check
+# holds it to its claimer (cmd/se/shared_test.go). owner and repo are placeholders.
+
+# Once the session answers the step, a tool call of issue_read answers the tool, its input and the
+# issue the tool read.
+[[expect]]
+name = "github.step"
+request = "step"
+given = "the session answers the step"
+ask = { tool = "issue_read", input = { method = "get", owner = "owner", repo = "repo", issue_number = 1 }, note = "read the issue" }
+answer = { tool = "issue_read", input = { method = "get", owner = "owner", repo = "repo", issue_number = 1 }, read = "2026-11-22T09:00:00Z", data = { number = 1, title = "a title" } }
+exact = ["ask", "answer.tool"]

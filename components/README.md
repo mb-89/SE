@@ -194,7 +194,22 @@ Python paths one snapshot (`agreement/testdata/snapshot.json`, in the REST and t
 fleet finds every kind on it, and the greeting, `retro.py due` and `retro.py collect` give the same
 count from the same start, Python asking the trigger through its real door. The fleet's recording
 (`fleet/testdata/answers.json`) holds the answers SE's Python tests stand on to the component
-([The ports](#the-ports)). `cmd/se` starts the real core
+([The ports](#the-ports)).
+
+The names SE's components share are held to their writers (the Expectations section of kern's
+docs/tests.md):
+
+- **What a reader states.** Each SE component the wiring has read a name or ask a verb of another
+  instance keeps `expect.toml` beside it, stating what it relies on; a writer's file claims the
+  names it writes. A Go reader's own test is answered from its file (`kerntest.Expecting`), the
+  templates group's by kern's Python fake.
+- **The check.** `cmd/se/shared_test.go` runs `kerntest.CheckShared` over the root `wiring.toml`
+  and every component it names, the readers and the shared names derived from them; kern's GitHub
+  module (kern's `githubtest`) and SE's origin and template modules meet each expectation under
+  its given. A name only a kern component reads is kern's own file's to state, and the check
+  fails once kern states it, so its filter goes.
+
+`cmd/se` starts the real core
 with the checkout's root `wiring.toml` (its Go instances), lands GitHub tool answers through
 PostToolUse and reads both names as a client. `se.toml` `[tests.beside.go-components]` runs them
 after the suite; `[tests.beside.se-components]` (`tests/beside_se_components.py`) builds the `se`
