@@ -33,6 +33,12 @@ generators:
       - scripts/interfaces/*.json
     check: ["uv", "run", "python", "scripts/templates.py", "interfaces", "--check"]
     regenerate: ["uv", "run", "python", "scripts/templates.py", "interfaces"]
+  - generator: api_surface.py write
+    source: scripts/*.py
+    outputs:
+      - scripts/api-surface.toml
+    check: ["uv", "run", "python", "scripts/api_surface.py", "check"]
+    regenerate: ["uv", "run", "python", "scripts/api_surface.py", "write"]
   - generator: se_modules.py sync
     source: se.toml
     outputs:

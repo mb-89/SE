@@ -106,6 +106,7 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           # A work pull request carries its field report; it is checked against its work issue,
           # the issue its first line `Fixes|Refs <issue url>` names, or is explicitly declared an
@@ -142,6 +143,9 @@ jobs:
           kinds=()
           if [ -z "$work" ]; then kinds=(--component-kinds-to "$GITHUB_ENV"); fi
           uv run python scripts/work_tickets.py field-report --check "$body" "${issue_args[@]}" "${kinds[@]}"
+          # SE's own surface, its release proof (docs/modules.md "SE's own surface"): a command or
+          # option removed without its deprecation on the base, or without the report's Breaking line.
+          uv run python scripts/api_surface.py check --base "origin/$BASE_REF" --report "$body"
       # The changed files a template claims (docs/templating.md "Templates"): the command passes, reading no git,
       # where no template claims a path.
       - name: The changed files a template claims follow their templates

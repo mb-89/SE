@@ -95,6 +95,10 @@ command = ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
 [tests.checks.hygiene]
 command = ["uv", "run", "python", "scripts/hygiene.py"]
 
+# SE's own surface file matches the scripts' code (scripts/api_surface.py, docs/modules.md "SE's own surface").
+[tests.checks.api-surface]
+command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
+
 # SE's Go components, on kern at its pin, as their tests below.
 [tests.checks.go-vet]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]

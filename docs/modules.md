@@ -92,6 +92,18 @@ in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit>
 - A red consumer blocks a release that is not breaking; a breaking release instead files a
   migration issue in each red consumer, beside its section of the upgrade guide.
 
+#### SE's own surface
+
+Other projects call SE's scripts at their se pin, so each script's commands and options are SE's
+public surface; `scripts/api_surface.py` owns how it is read and checked.
+
+- `scripts/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
+  write`); an entry whose help starts with "Deprecated" is marked deprecated there.
+- Deprecate before removing: CI's field-report step diffs it against the pull request's base and
+  refuses a removed entry the base did not mark deprecated.
+- An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
+  which makes the release major ([Release kind](../src/skills/work-model/SKILL.md#release-kind)).
+
 #### The tree
 
 Resolving is recursive: each placed component's own `se.toml` `[components]`, read from its
