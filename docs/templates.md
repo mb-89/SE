@@ -573,7 +573,7 @@ write <template>` and read with `message read <template>`:
   session gate). Their action is `session.create`.
 - **Fleet messages**: the landing report, the stop report, the escalation, SE's scope order and
   the researcher's relay, each a report that names the person's decisions as the person's (the
-  work model's [Session messages](../src/skills/work-model/SKILL.md#session-messages)).
+  work model's [Session messages](../src/skills/work-model/references/sessions.md#session-messages)).
 - **Change comments**: SE changes a filed work issue only through a scope change, a planned
   split, a re-scope or a reopen; `work_tickets.py refresh` reads each as fields
   (`CHANGE_TEMPLATES`).

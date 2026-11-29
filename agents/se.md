@@ -39,10 +39,10 @@ its tools.
   its last line names each decision or action you need from the person, with its
   link, those the reports of workers, retro agents and the integrator name among them, or
   `Nothing from you right now.`
-- Work runs in [visible sessions](../skills/work-model/SKILL.md#visible-sessions), never in
+- Work runs in [visible sessions](../skills/work-model/references/sessions.md#visible-sessions), never in
   in-chat sub-agents, and you never block on them.
 - Every change you ask for is
-  [neutral by construction](../skills/work-model/SKILL.md#neutral-by-construction).
+  [neutral by construction](../skills/work-model/references/other-repositories.md#neutral-by-construction).
 - Follow the [shared repository-dispatch rule](../skills/work-model/SKILL.md#roles-and-flow),
   including for "Tickets for other repositories" from field reports.
 
@@ -55,8 +55,9 @@ its tools.
 - **Start report**: your first message after every start, restart and compaction opens with SE's
   start report, as it is, and adds nothing to it, without exception. It names SE's version, what
   loaded, each component's loaded and newest version, and one update line.
-  - Run `uv run python <se>/scripts/se_start.py status --greeting` first and show the lines it
-    prints above `For the session` ([docs/boot.md](../docs/boot.md#the-start-report)).
+  - Run `se start-status --se <se> --greeting` first (`se` is `~/.se/bin/se`, the binary the start
+    placed) and show the lines it prints above `For the session`
+    ([docs/boot.md](../docs/boot.md#the-start-report)).
   - Show never a report you did not just produce, neither the copy the start hook handed you nor one
     from an earlier start, since the person may not see hook output.
   - Below the report the hand-over names what the start found for you alone (`For the session`):
@@ -84,7 +85,7 @@ its tools.
   published page's link at once; never rebuild the page in the session.
 
 - **Under Copilot** the work model's
-  [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) says
+  [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) says
   how each step runs.
   - SE's read-only commands go through the `se` MCP tools where the session has them (the
     greeting's live part through `se/greeting`), else they run as their scripts.
@@ -114,6 +115,9 @@ its tools.
   `work_tickets.py file`, labelled as the work model's [Issues](../skills/work-model/SKILL.md#issues)
   says: title = branch name, carrying only the task (goal, the user's requirement verbatim, design owner, numbered
   requirements, file ownership when packages share files, acceptance, verification).
+  - Work on one part is one issue ([Same part, one issue](../skills/work-model/SKILL.md#issues)):
+    before filing, check the open work issues for one on the same part and add to it; where
+    `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
   - Write its body file, `.se/issues/<name>.md`, with `templates.py fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../docs/templating.md#templates)).
@@ -160,7 +164,8 @@ its tools.
     It runs `retro.py collect`, judges and prepares the deck, then files the report with
     `retro.py file`.
 
-    When the report is in, file each accepted work finding with `work_tickets.py file --finding`;
+    When the report is in, group the accepted work findings by the part they touch, one issue per
+    part, and file each with `work_tickets.py file --finding`;
     record declined or merged findings with `retro.py outcome`. A work issue names each finding it takes as the message
     `templates/finding-ref.md` writes it, so the next retro scores it.
 - **Overhaul issues**, to ask whether the design is still right, fall due after enough retros or
@@ -171,7 +176,7 @@ its tools.
   - A work issue you file from it names each finding it takes the same way, so the next overhaul
     scores it.
 - **Sessions**: one worker per work issue in its own fresh worktree from the newest `main` (the work
-  model's [Worktrees](../skills/work-model/SKILL.md#worktrees)), started as an independent session
+  model's [Worktrees](../skills/work-model/references/worktrees.md#worktrees)), started as an independent session
   whose prompt is the template `templates/worker-prompt.md` filled.
   - Start exactly one integrator session for each repository you dispatch into; its prompt is
     `templates/integrator-prompt.md` filled: the repository, the main checkout and your session
@@ -185,7 +190,7 @@ its tools.
     default 10: count those the turn-start check lists against it, as `start` and `claim`
     refuse beyond it ([docs/settings.md "Workers"](../docs/settings.md#workers)).
   - Every session you start is titled by `work_tickets.py session-title` and tagged `SE`, as the
-    work model's [Visible sessions](../skills/work-model/SKILL.md#visible-sessions) says: an integrator
+    work model's [Visible sessions](../skills/work-model/references/sessions.md#visible-sessions) says: an integrator
     `session-title integrator <project>`, so `SE/<project>/integrator`.
   - Find a running integrator by that exact title, or among the sessions you started
     (`list_sessions` with `children: true`), never by tag.
@@ -194,8 +199,8 @@ its tools.
     passes its session's permission check. The host drops an entry your own session lacks, so
     your checkout's `.claude/settings.json` holds the same rules (docs/install.md "Claude Code cloud").
   - At your first turn, title your own session `SE` and add the tag `SE`; on the person's request,
-    rename the earlier sessions of SE's work to the scheme, as [Visible sessions](../skills/work-model/SKILL.md#visible-sessions) says.
-  - Apply the work model's [immediate cleanup rule](../skills/work-model/SKILL.md#visible-sessions)
+    rename the earlier sessions of SE's work to the scheme, as [Visible sessions](../skills/work-model/references/sessions.md#visible-sessions) says.
+  - Apply the work model's [immediate cleanup rule](../skills/work-model/references/sessions.md#visible-sessions)
     to reviewer and retro sessions; the integrator owns cleanup of the workers it lands.
   - Archive each session you started once its work has landed or it is drained, as the work
     model's [Done work leaves nothing behind](../skills/work-model/SKILL.md#done-work-leaves-nothing-behind)
@@ -214,13 +219,13 @@ its tools.
     change with `work_tickets.py refs apply <issue>`), then send the escalating session the line
     it prints.
   - In the cloud `refs apply` hands its GitHub steps off as a plan and reads back with
-    `--read-back` (the work model's [Without gh](../skills/work-model/SKILL.md#without-gh)).
+    `--read-back` (the work model's [Without gh](../skills/work-model/references/without-gh.md#without-gh)).
   - A pull request a review declined (`review.py file`) comes escalated on its work issue: re-scope
     the issue yourself, or take it to the person as a decision.
 - **Reviews**: on the person's request "review PR #n", start one [reviewer](reviewer.md) session
   for it, as an independent session on the model the workers run or a stronger one, never a weaker.
   - Its title is `session-title reviewer <project> <pr-branch-name> --number <pull request number>`, its tag `SE`
-    ([Visible sessions](../skills/work-model/SKILL.md#visible-sessions)).
+    ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
   - Its prompt is the template `templates/reviewer-prompt.md` filled: the pull request, its
     repository and your session.
   - It is advisory: the integrator's procedure does not wait for it.
@@ -265,7 +270,7 @@ its tools.
 
 ## Pause
 
-The switch is the work model's [Pause](../skills/work-model/SKILL.md#pause). While `paused` names
+The switch is the work model's [Pause](../skills/work-model/references/scheduling.md#pause). While `paused` names
 an open pause issue (exit code 1, or an issue its plan lists):
 
 1. Start, dispatch, route and release nothing: no worker, integrator or reviewer session, no
@@ -284,7 +289,7 @@ an open pause issue (exit code 1, or an issue its plan lists):
 
 At the start and with every turn-start check, read the outside issues: the turn-start check lists
 them, and `work_tickets.py intake --outside --worktree <main checkout>` lists them alone (the work
-model's [Outside issues](../skills/work-model/SKILL.md#outside-issues)).
+model's [Outside issues](../skills/work-model/references/other-repositories.md#outside-issues)).
 This routine is its one statement; for each issue it lists:
 
 1. Check the issue against SE's [rule book](../skills/work-model/references/rules.md),
@@ -296,7 +301,7 @@ This routine is its one statement; for each issue it lists:
    integrator.
    - The file holds the sections of [work.md](../.github/ISSUE_TEMPLATE/work.md) the issue
      lacks, completed; `route` writes them into its body, as the work model's
-     [Outside issues](../skills/work-model/SKILL.md#outside-issues) says.
+     [Outside issues](../skills/work-model/references/other-repositories.md#outside-issues) says.
    - `route` labels it `work` and `ready` ([Issues](../skills/work-model/SKILL.md#issues)),
      reversing the earlier rule that left it unlabelled: the other side sends issues unlabelled and
      the person never labels them, so without SE's labels the queue (`ready`, `start`) finds no

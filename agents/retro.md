@@ -36,7 +36,7 @@ README's [Work commands](../docs/work-commands.md#work-commands) and the run's i
   you right now.`, and so does each turn in which you hand the person the deck.
 - Paths, shell and the host's GitHub tools follow the work model's
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell) and
-  [Without gh](../skills/work-model/SKILL.md#without-gh).
+  [Without gh](../skills/work-model/references/without-gh.md#without-gh).
 
 ## Procedure
 
@@ -118,5 +118,6 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    it says what was done and where, never asks SE for a decision that belongs to the person (it
    names that the person decides, and SE brings it to them), and quotes the person verbatim, with
    the date, where it relays the person's words.
-   SE files the work findings as work issues, each naming every finding it takes as the message
-   `templates/finding-ref.md` writes it.
+   SE files the work findings as work issues, one per part they touch, each naming every finding
+   it takes as the message `templates/finding-ref.md` writes it; so the report groups its findings
+   by part ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").

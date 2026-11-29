@@ -250,7 +250,8 @@ func RefreshSE(ctx context.Context, seRoot, root string, version Version, run Ru
 }
 
 // trial checks sha out into a new worktree of seRoot, holds it to version and starts it there
-// (its `se_start.py status --offline` greets with that version), and removes the worktree again.
+// (this binary's `start-status --offline` on it greets with that version), and removes the
+// worktree again.
 func trial(ctx context.Context, seRoot, root, sha string, version Version, run Run) error {
 	parent, err := os.MkdirTemp("", "se-refresh-")
 	if err != nil {
@@ -277,12 +278,11 @@ func trial(ctx context.Context, seRoot, root, sha string, version Version, run R
 		}
 		return fmt.Errorf("%s: v%s sets version %s in its se.toml", what, version, sets)
 	}
-	argv := []string{"uv", "run", "--no-project", "--python", ">=" + PythonVersion, "python",
-		filepath.Join(at, "scripts", "se_start.py"), "--cache", filepath.Join(parent, "cache.json")}
+	argv := []string{Self(), "start-status", "--se", at, "--cache", filepath.Join(parent, "cache.json")}
 	if root != "" {
 		argv = append(argv, "--root", root)
 	}
-	argv = append(argv, "status", "--offline")
+	argv = append(argv, "--offline")
 	started, cancel := context.WithTimeout(ctx, TrialTimeout)
 	defer cancel()
 	out, errs, code, err := run(started, at, argv)
@@ -300,6 +300,15 @@ func trial(ctx context.Context, seRoot, root, sha string, version Version, run R
 		said = said[len(said)-300:]
 	}
 	return fmt.Errorf("SE v%s does not start: %s", version, said)
+}
+
+// Self is the running se binary, whose start-status greets a trial's tree.
+var Self = func() string {
+	self, err := os.Executable()
+	if err != nil {
+		return "se"
+	}
+	return self
 }
 
 func exists(path string) bool {

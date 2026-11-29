@@ -34,7 +34,7 @@ with that identity explicitly, whatever the checkout's configuration or environm
 differs from it.
 
 `integration_branch` is owned by the
-[work model](../src/skills/work-model/SKILL.md#integration-branch).
+[work model](../src/skills/work-model/references/delivery.md#integration-branch).
 
 `public_check` makes `work_tickets.py integrate` run se's
 [public check](../AGENTS.md#public-safety) on the merged tree and every merged commit before it pushes
@@ -75,7 +75,7 @@ integration branch the one commit it lands as ([Landing on main](#landing-on-mai
 - on a re-integration (an integration `Integrate <branch>` of the same branch is already on the
   integration branch) the field report's "Re-integration kind", `patch` unless it says otherwise;
 - else the field report's "Release kind", which the
-  [work model](../src/skills/work-model/SKILL.md#release-kind) owns; a missing or unknown kind is
+  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns; a missing or unknown kind is
   refused before anything is merged.
   - `field-report --draft` only proposes it; the worker keeps or replaces it by what changed.
   - It proposes the kind a breaking change takes at the project's `version` where the work
@@ -325,7 +325,7 @@ the refs through `git ls-remote` and prints the rest.
 
 Where `gh` reaches GitHub over REST (Claude Code's cloud: `gh api` answers though `gh auth
 status` fails), no command hands off and the relay is not used: each reads and writes GitHub itself
-in one call (the work model's [Without gh](../src/skills/work-model/SKILL.md#without-gh) owns the
+in one call (the work model's [Without gh](../src/skills/work-model/references/without-gh.md#without-gh) owns the
 order of the paths). The relay is the path where REST does not answer either.
 
 Where kern serves the checkout with its GitHub component on the relay backend (a cloud session

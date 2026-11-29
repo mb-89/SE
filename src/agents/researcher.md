@@ -56,5 +56,5 @@ by its docstring; this file is how you use it.
    and keep its link.
 7. **Relay to SE**, once: send SE's session the message `templates/research-done.md` writes,
    `work_tickets.py message write research-done --fields-json '<fields>'` printing it, using the
-   work model's [Session messages](../skills/work-model/SKILL.md#session-messages). It is a report,
+   work model's [Session messages](../skills/work-model/references/sessions.md#session-messages). It is a report,
    never a question: the person decides the recommendation, and SE brings it to them.

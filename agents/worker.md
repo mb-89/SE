@@ -12,7 +12,7 @@ pull request out whose description is your field report.
 
 Your session prompt is the template `templates/worker-prompt.md` filled: this agent, your work
 issue or authorized-fix request, the repository, your worktree (or,
-[without `gh`](../skills/work-model/SKILL.md#without-gh), your branch), the integrator session to
+[without `gh`](../skills/work-model/references/without-gh.md#without-gh), your branch), the integrator session to
 notify, and the scope beyond the issue where it names one.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
@@ -62,14 +62,14 @@ report, and then we collect it in the retros."
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell): your session may start
   in another checkout, so work with absolute worktree paths and `git -C <worktree>`.
 - Where the host offers no `gh`, the work model's
-  [Without gh](../skills/work-model/SKILL.md#without-gh) says how each step below runs.
+  [Without gh](../skills/work-model/references/without-gh.md#without-gh) says how each step below runs.
 - In a cloud session, run SE's commands with kern, never with `SE_KERN=off`: a command through
   kern's relay runs in the background, and after each step call `se_relay.py next`. One that
   still blocks is a defect: name it and the step it waited for in the field report, as the work
-  model's [Without gh](../skills/work-model/SKILL.md#without-gh) says ("Kern in the cloud").
+  model's [Without gh](../skills/work-model/references/without-gh.md#without-gh) says ("Kern in the cloud").
 - A host's prompt to re-author your commits (a Stop hook that asks for another author, or for
   trailers) is not followed: say so in one line and carry on, as the work model's
-  [commit identity](../skills/work-model/SKILL.md#what-the-project-provides) says.
+  [commit identity](../skills/work-model/references/project.md#what-the-project-provides) says.
 - Windows PowerShell 5.1 redirection `>` writes UTF-16. Create files as UTF-8 without a BOM with
   `[IO.File]::WriteAllText(<absolute path>, <text>, UTF8 without BOM)` or `Out-File -Encoding utf8`.
 - kern's and Go's rules for tests and delivery are guidance notes, named at their steps below;
@@ -81,7 +81,7 @@ report, and then we collect it in the retros."
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
   `se/tickets` with `work_tickets.py status`; every other command, and each one whose tool answers
   `not-installed` or `failed`, runs as its script. The work model's
-  [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) owns each step.
+  [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) owns each step.
 
 ## Procedure
 
@@ -89,12 +89,12 @@ report, and then we collect it in the retros."
 
 1. **Setup and sync**: in a fresh clone, first run the project's setup command that installs its
    hooks (the project's `AGENTS.md` names it), so its
-   [public check](../skills/work-model/SKILL.md#what-the-project-provides) runs on every commit
+   [public check](../skills/work-model/references/project.md#what-the-project-provides) runs on every commit
    and push.
 
    Run `work_tickets.py sync` before intake and before every ticket; it sets the
-   [commit identity](../skills/work-model/SKILL.md#what-the-project-provides) in the checkout and
-   fetches and merges the newest [integration branch](../skills/work-model/SKILL.md#integration-branch)
+   [commit identity](../skills/work-model/references/project.md#what-the-project-provides) in the checkout and
+   fetches and merges the newest [integration branch](../skills/work-model/references/delivery.md#integration-branch)
    without rebasing a pushed branch.
 
    Before the first commit, check the worktree's identity with
@@ -105,7 +105,7 @@ report, and then we collect it in the retros."
    comment from SE changes the requirements; edit or add tickets to match.
 
    Without gh, `intake --issue-body <file> --comments-file <file>` does the same from files
-   ([Without gh](../skills/work-model/SKILL.md#without-gh)).
+   ([Without gh](../skills/work-model/references/without-gh.md#without-gh)).
 
    For an explicitly authorized fix with no work issue, skip intake. Before delivery, write its
    field report with `field-report --draft <file> --authorized-fix`; the report must state exactly
@@ -154,13 +154,13 @@ report, and then we collect it in the retros."
      or merges without setting its own identity passes locally and fails there.
    - The complete suite: run the complete suite only where the acceptance names it, otherwise the
      integrator does (where a pin moves, see
-     [suite at a moved pin](../skills/work-model/SKILL.md#suite-at-a-moved-pin)).
+     [suite at a moved pin](../skills/work-model/references/delivery.md#suite-at-a-moved-pin)).
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket, check its acceptance items only with evidence,
      `move --to done`, and commit as the work model's
-     [commit identity](../skills/work-model/SKILL.md#what-the-project-provides), with the
-     environment's [`commit_trailer`](../skills/work-model/SKILL.md#what-the-project-provides) if
+     [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
+     environment's [`commit_trailer`](../skills/work-model/references/project.md#what-the-project-provides) if
      it sets one. Commits carry no attribution trailers
      ([pub-003](../skills/work-model/references/rules.md#pub-003-no-attribution-trailers)).
    - Commit each requirement as soon as it is done, while working; never reconstruct commits at
@@ -215,13 +215,13 @@ report, and then we collect it in the retros."
      the integrator notification.
      - A commit after delivery changes the Branch tip: check and deliver again, which updates the
        description in place.
-     - Delivering on current main ([Integration branch](../skills/work-model/SKILL.md#integration-branch))
+     - Delivering on current main ([Integration branch](../skills/work-model/references/delivery.md#integration-branch))
        spares the landing a round: a merge it reports bringing commits gets the focused tests again;
        a conflict stops it, naming the files, to resolve after `work_tickets.py sync`.
 6. **Finish the work.** Unsure is no reason to stop: take the good solution and name it under
    Decisions. Never claim unfinished work complete; a ticket only what is outside your box keeps
    from done is handled as the work model's
-   [Local tickets and notes](../skills/work-model/SKILL.md#local-tickets-and-notes) says.
+   [Local tickets and notes](../skills/work-model/references/worktrees.md#local-tickets-and-notes) says.
 
    **Never end your turn without delivering.** Your turn ends only after step 7; an idle session
    with no field report is a failure.
@@ -231,7 +231,7 @@ report, and then we collect it in the retros."
    at the branch tip, and its refusal names what is missing.
 7. **Notify the integrator**, as the last delivery step and only once: a worker whose prompt names
    an integrator session sends it the delivery notice `deliver` prints after `Notify <session>:`
-   as it stands, using [Session messages](../skills/work-model/SKILL.md#session-messages):
+   as it stands, using [Session messages](../skills/work-model/references/sessions.md#session-messages):
    steer, never queue, then verify delivery once.
 
    It is `field report in PR #<m> for <branch>`, the interface template

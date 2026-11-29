@@ -211,7 +211,7 @@ The logic lives in one place, and each host adapter is thin and generated from i
 - **Implementations:**
   - se: one source in `src/`, generated into Claude Code's and Copilot's agents and their shared skills by
     [`<se>/scripts/se_plugin.py`](../../../scripts/se_plugin.py); the
-    [adapter sync contract](../SKILL.md#adapter-sync-contract).
+    [adapter sync contract](project.md#adapter-sync-contract).
   - Go line (frozen): the Go program owned the logic; the plugin, the CLI and the generated UI were
     thin.
 - **Related:** gen-002, des-002
@@ -238,7 +238,7 @@ door, and a run reads its inputs once, computes, then writes its outputs.
       there is no baseline.
     - [`<se>/scripts/work_tickets.py`](../../../scripts/work_tickets.py) reaches GitHub only
       through its `run_gh` functions, and without `gh` a role uses the host's GitHub tools
-      ([Without gh](../SKILL.md#without-gh)); otherwise by judgment.
+      ([Without gh](without-gh.md#without-gh)); otherwise by judgment.
   - kern: git only through its Go door, `kern/git`, which kern's own repository holds to the same
     rule in its CI.
   - Go line (frozen): the battery's `io-module` and `programs` rules (`proc.Programs`; GitHub
@@ -708,6 +708,23 @@ visible folders.
     the Go line's src/internal/rules/five.yaml, with an allowlist that only shrinks.
 - **Related:** doc-002, tst-004
 
+### doc-007 A skill fits one read
+
+No skill, agent or guidance note holds more than 500 lines of body; what a role needs only at one
+moment is a reference file one level below it, read when the role reaches that moment.
+
+- **Why:** a file every role loads whole costs every session its length, and a long one is skimmed
+  where it matters.
+- **Without it:** the shared file grows with every rule until a weak model skips the part its work
+  needs.
+- **Prevents:** a skill too long to read in one answer; references nested so deep that a role never
+  reaches them.
+- **Implementations:**
+  - se: `hygiene.py`'s check `skill-lines` ([`<se>/scripts/hygiene.py`](../../../scripts/hygiene.py)),
+    with no baseline; the work model's core and its reference files
+    ([Work model](../SKILL.md#work-model)).
+- **Related:** doc-006, des-015
+
 ## wrk: work and fleet
 
 ### wrk-001 GitHub is the only shared state
@@ -721,7 +738,7 @@ What a later session needs lives on GitHub, never only in a session or on a mach
 - **Implementations:**
   - se: work issues, and pull requests whose descriptions are the field reports
     ([Roles and flow](../SKILL.md#roles-and-flow)); local tickets only as a worker's scratch
-    ([Local tickets and notes](../SKILL.md#local-tickets-and-notes)).
+    ([Local tickets and notes](worktrees.md#local-tickets-and-notes)).
 - **Related:** wrk-002
 
 ### wrk-002 One work system
@@ -836,9 +853,9 @@ written.
 - **Prevents:** a host, owner or repository path in a tracked file; a workflow call bound to one
   host's owner.
 - **Implementations:**
-  - se: the owner's rule as landed, [Neutral by construction](../SKILL.md#neutral-by-construction),
-    its workflows, [Neutral workflows](../SKILL.md#neutral-workflows), and a checkout with more
-    than one remote, [More than one remote](../SKILL.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
+  - se: the owner's rule as landed, [Neutral by construction](other-repositories.md#neutral-by-construction),
+    its workflows, [Neutral workflows](other-repositories.md#neutral-workflows), and a checkout with more
+    than one remote, [More than one remote](other-repositories.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
     check `neutral-home` ([Neutral home](../../../AGENTS.md#neutral-home)).
 - **Related:** pub-001, pub-005, gen-001
 
@@ -852,7 +869,7 @@ role that starts them never blocks on them.
   turn.
 - **Prevents:** invisible in-chat work; a starting role stuck in a blocking wait or polling loop.
 - **Implementations:**
-  - se: the owner's rule as landed, [Visible sessions](../SKILL.md#visible-sessions); by
+  - se: the owner's rule as landed, [Visible sessions](sessions.md#visible-sessions); by
     judgment.
 - **Related:** wrk-004, wrk-001, dec-011
 
@@ -886,7 +903,7 @@ worker.
   - se: `integrate` takes the integration branch's side of a regenerated file and regenerates it,
     and merges component versions past their claims (`<se>/scripts/component_versions.py`);
     `deliver` merges the newest integration branch first, so the worker sees its conflicts before
-    it pushes ([Integration branch](../SKILL.md#integration-branch)).
+    it pushes ([Integration branch](delivery.md#integration-branch)).
   - se: the integrator resolves any other small conflict by hand, by judgment
     ([the integrator's procedure](../../../agents/integrator.md)).
 - **Related:** wrk-005, gen-002
@@ -1111,7 +1128,7 @@ se), and never a real e-mail address.
   not use.
 - **Implementations:**
   - se: `work_tickets.py sync` writes the identity into the checkout
-    ([Commit identity and public check](../SKILL.md#what-the-project-provides)); the public check's
+    ([Commit identity and public check](project.md#what-the-project-provides)); the public check's
     commit gates refuse another identity ([Public safety](../../../AGENTS.md#public-safety)).
 - **Related:** pub-001, pub-003
 
@@ -1128,7 +1145,7 @@ a host's attribution reminder says.
 - **Implementations:**
   - se: the public check's commit gates ([Public safety](../../../AGENTS.md#public-safety));
     `commit_trailer` is the one trailer a machine may set
-    ([What the project provides](../SKILL.md#what-the-project-provides)).
+    ([What the project provides](project.md#what-the-project-provides)).
 - **Related:** pub-002
 
 ### pub-004 No tracker references in commit messages
@@ -1142,7 +1159,7 @@ an issue or pull request URL).
 - **Implementations:**
   - se: the public check's commit gates ([Public safety](../../../AGENTS.md#public-safety));
     `integrate` writes its merge messages without them
-    ([What the project provides](../SKILL.md#what-the-project-provides)).
+    ([What the project provides](project.md#what-the-project-provides)).
 - **Related:** pub-001
 
 ### pub-005 Private terms stay local

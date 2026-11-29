@@ -35,7 +35,6 @@ INTERACTIVE = {  # command -> the seconds it may take
     "work_tickets.py intake": INTERACTIVE_SECONDS,
     "work_tickets.py metrics": INTERACTIVE_SECONDS,
     "work_tickets.py paused": INTERACTIVE_SECONDS,
-    "se_start.py status": 10.0,  # the session's greeting: answers from disk and its cache
 }
 PROGRESS = {  # command -> the seconds it runs silently; past them, a progress line each as long
     "retro.py collect": 10.0,

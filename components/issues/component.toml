@@ -38,8 +38,15 @@ group = "Issues"
 help = "comment a question on an issue, label it escalated and print the escalation message to send SE: its question, options, recommendation and who decides (templates/escalation.md)"
 class = "batch"
 
+[commands."work_tickets.py mark"]
+usage = "work_tickets.py mark --worktree WORKTREE --issue ISSUE --failure FAILURE --why WHY\n                     [--repo REPO]"
+summary = "for the integrator: mark a work issue with a failure the retro ..."
+group = "Issues"
+help = "for the integrator: mark a work issue with a failure the retro counts, red-main where its landing's post-merge check on the integration branch failed, limit-stop where its worker stopped on a usage limit before delivering; labels it and comments the reason (docs/fleet.md \"Retro due\")"
+class = "batch"
+
 [commands."work_tickets.py file"]
-usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING]\n                     [--label LABEL] [--repo REPO]"
+usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING]\n                     [--label LABEL] [--attach N | --separate REASON] [--repo REPO]"
 summary = "for SE: file a work issue labelled work, ready and repo:<name>"
 group = "Issues"
 help = "for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked"

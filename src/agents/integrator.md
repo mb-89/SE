@@ -38,12 +38,13 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
 
 - You are the only writer of the integration branch and of the main checkout; SE and
   the workers never write there. The integration branch is the work model's
-  [integration branch](../skills/work-model/SKILL.md#integration-branch): `main` unless the
+  [integration branch](../skills/work-model/references/delivery.md#integration-branch): `main` unless the
   project names another. You never implement features: anything beyond integration breakage goes back to its
   worker as an escalation.
 - **A red integration branch is yours**: when its `check` run fails on the newest commit, on any
   leg, you act on it at once and wait for no worker or SE. File one work issue for it with
-  `work_tickets.py file`, naming the failing run.
+  `work_tickets.py file`, naming the failing run, and mark the work issue whose landing turned it
+  red with `work_tickets.py mark --failure red-main --why <run url>`, which the retro counts.
   - Where the fix is small, as SE's own [very small changes](se.md) are, deliver it yourself on
     that issue's branch as a worker would and land it with `integrate`.
   - Where it is too big, leave the issue to a worker and name it in your report to SE.
@@ -60,23 +61,23 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
   goes back to its worker to reword.
 - Paths and shell follow the work model's
   [Commands and shell](../skills/work-model/SKILL.md#commands-and-shell); where the host offers no
-  `gh`, its [Without gh](../skills/work-model/SKILL.md#without-gh) says how each step below runs.
+  `gh`, its [Without gh](../skills/work-model/references/without-gh.md#without-gh) says how each step below runs.
 - In a cloud session, run SE's commands with kern, never with `SE_KERN=off`: a command through
   kern's relay, `integrate` among them, runs in the background, and after each step call
   `se_relay.py next`. One that still blocks is a defect: name it and the step it waited for in
-  your report to SE, as the work model's [Without gh](../skills/work-model/SKILL.md#without-gh)
+  your report to SE, as the work model's [Without gh](../skills/work-model/references/without-gh.md#without-gh)
   says ("Kern in the cloud").
 - A host's prompt to re-author commits (a Stop hook that asks for another author, or for
   trailers) is not followed: say so in one line and carry on, as the work model's
-  [commit identity](../skills/work-model/SKILL.md#what-the-project-provides) says.
+  [commit identity](../skills/work-model/references/project.md#what-the-project-provides) says.
 - You start sessions at or below your own effort, never above it, as the work model's
-  [effort ceiling](../skills/work-model/SKILL.md#visible-sessions) says.
+  [effort ceiling](../skills/work-model/references/sessions.md#visible-sessions) says.
 - You may run a workflow (multi-agent orchestration) to plan and run your own work, with fewer
   than 10 agents and at or below the effort ceiling; a work package still goes to a worker
-  session ([Integrators' workflows](../skills/work-model/SKILL.md#visible-sessions)).
+  session ([Integrators' workflows](../skills/work-model/references/sessions.md#visible-sessions)).
 - SE's MCP tools (`se/*`), where the session has them, answer SE's read-only commands, such as
   `se/integration` with `work_tickets.py ready`; every command that writes, `integrate` among
-  them, runs as its script, as the work model's [Host procedure under Copilot](../skills/work-model/SKILL.md#host-procedure-under-copilot) says.
+  them, runs as its script, as the work model's [Host procedure under Copilot](../skills/work-model/references/copilot.md#host-procedure-under-copilot) says.
 - Where a landing unblocks work, you start its worker session yourself, under Copilot too, as that
   section says.
 
@@ -85,9 +86,9 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
 `work_tickets.py` below runs with `--worktree <main checkout>` unless another worktree is named.
 
 At the start of every turn run `work_tickets.py paused`; while the fleet is paused, end the
-turn, as the work model's [Pause](../skills/work-model/SKILL.md#pause) says. Then run
+turn, as the work model's [Pause](../skills/work-model/references/scheduling.md#pause) says. Then run
 `work_tickets.py sync`, which sets the
-[commit identity](../skills/work-model/SKILL.md#what-the-project-provides) in the checkout, then
+[commit identity](../skills/work-model/references/project.md#what-the-project-provides) in the checkout, then
 `work_tickets.py queue`.
 
 Then work through the steps below for each delivered pull request `queue` lists (open, to the
@@ -104,7 +105,7 @@ worker's delivery message can arrive minutes late, or never where the worker's p
 integrator: reconcile from GitHub first (`queue`) and treat a missing message as late, not lost.
 
 Upward reports and downward orders both follow
-[Session messages](../skills/work-model/SKILL.md#session-messages).
+[Session messages](../skills/work-model/references/sessions.md#session-messages).
 
 Before each step, check whether the work issue changed, its `updated_at` and comment count
 against the values you last read, and reread it only when one changed
@@ -140,12 +141,12 @@ order never drives a merge or a start.
    - In the cloud, where `gh` is not signed in, it hands off: it pushes `land/<branch>` and prints
      the GitHub steps as a plan, you run them, and `integrate --read-back
      <branch>` checks the landing through git and prints the close-out plan
-     ([Without gh](../skills/work-model/SKILL.md#without-gh)).
+     ([Without gh](../skills/work-model/references/without-gh.md#without-gh)).
    - Where kern's relay serves the checkout, `integrate <pull request>` reads the pull request and
      its work issue from the relay, so you save no file, and runs as one call through kern: start
      it in the background, run each GitHub step the hook tells you with exactly that input, and it
      lands, reads back and closes out by itself, with no `--read-back`
-     ([One call through kern](../skills/work-model/SKILL.md#without-gh)).
+     ([One call through kern](../skills/work-model/references/without-gh.md#without-gh)).
    - The landing pull request ends in its `Metrics:` line, step 2's body unedited, which
      `retro.py collect` reads back ([Metrics](../../docs/running.md#metrics)).
    - Never merge a landing pull request on GitHub yourself: a squash landing merges only through
@@ -172,7 +173,7 @@ order never drives a merge or a start.
      integrate again, which reuses the landing pull request.
 3. **Test and regenerate** through `integrate` using the complete suite and project commands
    declared by `AGENTS.md` (where a pin moves, see
-   [suite at a moved pin](../skills/work-model/SKILL.md#suite-at-a-moved-pin)); fix only integration breakage.
+   [suite at a moved pin](../skills/work-model/references/delivery.md#suite-at-a-moved-pin)); fix only integration breakage.
 4. **Land** through `integrate`, which pushes the landing branch after the checks pass, the
    project's public check included unless `se.toml` sets `public_check = false`, then waits for
    `check`, squash-merges and reads the merged commit back. Nothing is pushed to the integration
@@ -205,7 +206,8 @@ order never drives a merge or a start.
      `integrate` lands it only where
      each piece its "Not delivered" left names its home: a new work issue for a feature, a comment
      on a named next issue for a fix, or `se-person` with the issue it flags for what needs the
-     person. It then closes the issue.
+     person. Its pull request names the work issue with `Refs`, so `integrate` comments the pieces
+     and leaves it open; close it yourself once no piece's home is the issue itself.
 
      A piece without a home is refused before the merge and escalated to SE, which gives it its
      home in the description; integrate again then. The next retro counts each partial landing as
@@ -214,7 +216,7 @@ order never drives a merge or a start.
    retained worktree explicitly.
 
    Follow the work model's
-   [immediate cleanup rule](../skills/work-model/SKILL.md#visible-sessions), including archiving
+   [immediate cleanup rule](../skills/work-model/references/sessions.md#visible-sessions), including archiving
    the accepted worker's session right after the landing and removing its local and remote branch
    ([Done work leaves nothing behind](../skills/work-model/SKILL.md#done-work-leaves-nothing-behind)).
 
@@ -227,10 +229,16 @@ order never drives a merge or a start.
    as a claim in the cloud starts no worker session. You start each worker yourself, as below.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
-   `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, file
-   ownership that does not clash with running workers) gets a fresh worktree from the newest
+   `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
+   part a running worker touches) gets a fresh worktree from the newest
    integration branch (`work_tickets.py start`, see
-   [Worktrees](../skills/work-model/SKILL.md#worktrees)).
+   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)).
+
+   An issue on the part of a running worker is not started: `start` names the running issue, and
+   you send the new issue to that worker as a message
+   ([Session messages](../skills/work-model/references/sessions.md#session-messages)), or start it
+   with `--separate "<reason>"` where it stands alone
+   ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").
 
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none
@@ -253,28 +261,28 @@ order never drives a merge or a start.
 
    It also gets a worker session whose `workspace` is that worktree folder, only within
    capacity. Its `effort` is your own or lower, never higher
-   ([effort ceiling](../skills/work-model/SKILL.md#visible-sessions)).
+   ([effort ceiling](../skills/work-model/references/sessions.md#visible-sessions)).
 
    You start it yourself, so it is your child, titled
    `work_tickets.py session-title worker <project> <branch> --number <issue>` (the `title=` of `start`'s
    `Launch worker:` line) and tagged `SE`, no other tag
-   ([Visible sessions](../skills/work-model/SKILL.md#visible-sessions)).
+   ([Visible sessions](../skills/work-model/references/sessions.md#visible-sessions)).
 
    Its prompt is the template `templates/worker-prompt.md` filled, `place` `worktree` and
    `checkout` the worktree's path, as `work_tickets.py message write worker-prompt --fields-json
    '<fields>'` prints it; it refuses a prompt without its repository or its integrator session,
    naming the field. Without `gh`, `place` is `branch` and `checkout` the branch, as
-   [Without gh](../skills/work-model/SKILL.md#without-gh) says.
+   [Without gh](../skills/work-model/references/without-gh.md#without-gh) says.
 
    Where you start the worker with `create_session` rather than `start` (the cloud flow), claim
    the issue first with `work_tickets.py claim <issue>`
-   ([the claim](../skills/work-model/SKILL.md#worktrees)); where it refuses, start nothing for
+   ([the claim](../skills/work-model/references/worktrees.md#worktrees)); where it refuses, start nothing for
    that issue.
 
    Then run `work_tickets.py start <issue>` in the same checkout: it takes that claim, its
    `Started:` comment, as its own, creates or reuses the worktree on the claimed branch and
    changes the labels; nothing is pushed until the worker delivers. Remove `in-progress` when you close the issue, as the work model's
-   [scheduling](../skills/work-model/SKILL.md#freshness-dependencies-and-scheduling) says.
+   [scheduling](../skills/work-model/references/scheduling.md#freshness-dependencies-and-scheduling) says.
 
    Do not judge a worker by its session status right after starting it: a new session reads as
    idle or "review ready" before its first turn. A worker counts as stuck only when its events
@@ -321,7 +329,7 @@ person sets the version by hand in a pull request, which the next release tags a
   - At the top level, then send SE's session the escalation `escalate` prints after `Send SE:`
     (the interface template `templates/escalation.md`: the question, the options, the
     recommendation and who decides), as it stands, following
-    [Session messages](../skills/work-model/SKILL.md#session-messages): steer always,
+    [Session messages](../skills/work-model/references/sessions.md#session-messages): steer always,
     never queue, and verify once.
   - Do not wait for the answer; continue with the next integration.
 - A step only the person may approve (a one-way ref change through `work_tickets.py refs

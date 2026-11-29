@@ -2,7 +2,7 @@
 
 # Rules
 
-The 82 rules in force: the rule book's 69 and 13 guidance notes, the notes after the book.
+The 83 rules in force: the rule book's 70 and 13 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -43,6 +43,7 @@ The 82 rules in force: the rule book's 69 and 13 guidance notes, the notes after
 | `doc-004` | A table, not a long list |
 | `doc-005` | A tool's documentation opens with its README and its command line |
 | `doc-006` | The rule of five |
+| `doc-007` | A skill fits one read |
 | `wrk-001` | GitHub is the only shared state |
 | `wrk-002` | One work system |
 | `wrk-003` | Every session starts at the newest integration branch |
