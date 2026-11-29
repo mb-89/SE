@@ -98,7 +98,9 @@ func jsonAfter(body, marker string) (any, bool, error) {
 	}
 	v, err := pyJSON(blocks[len(blocks)-1])
 	if err != nil {
-		return nil, true, refuseWith("the %s block is not JSON: %s", marker, err)
+		// The parser's words and position differ between Python versions, so the finding
+		// names none, as the Python engine's does.
+		return nil, true, refuseWith("the %s block is not JSON", marker)
 	}
 	return v, true, nil
 }
