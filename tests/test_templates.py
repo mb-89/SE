@@ -3293,11 +3293,8 @@ def test_obs_builds_the_document_se_fills_from_obs_s_worked_example(tmp_path, ob
     assert filled_by_main(capsys, folder, "--fields-json", json.dumps(MANIFEST_FILLED), "--input-text", BRIEF,
                           "--out", str(vault / "manifest.md"))[0] == 0
     parsed = tmp_path / "document.json"
-    # obs 10.6's query-list lint warns on its own worked example's table of contents, the manifest's
-    # list of its sections (a ticket for obs); that one warning fails nothing here.
     code = build_docs.obs_document(obs, ["--source", str(vault / "manifest.md"), "--document", str(parsed)],
-                                   "templates", adapter=False,
-                                   allowed=("manifest.md:13: hand-written list in a template-controlled note (query-list)",))
+                                   "templates", adapter=False)
     assert code == 0, capsys.readouterr().err
     built = parsed.read_text(encoding="utf-8")
     assert '"derived-from"' in built and '"guidance"' not in built and "{{slot}}" not in built
