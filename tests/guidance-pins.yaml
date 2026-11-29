@@ -32,6 +32,7 @@ field-report:
   - discover-cheap-load-late
   - guidance-comes-first
   - flake-at-base
+  - new-dependency-license
   - platform-code-legs
   - test-paths-on-windows
   - tests-spawn-no-processes
