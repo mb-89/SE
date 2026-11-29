@@ -18,7 +18,11 @@ def item(number=7, title="feat-x", labels=(), body="") -> dict:
 @pytest.mark.parametrize(("issue", "kind"), [
     (item(body=MARKER.format(name="overhaul"), labels=("work",)), "overhaul"),  # the marker wins
     (item(body=MARKER.format(name="retro")), "retro"),
-    (item(body=MARKER.format(name="work"), title="overhaul-20261127"), "work"),
+    # A run is filed through the work template (overhaul.py file_run), so its marker names work and
+    # its title or its label names the run (retro #2067 and overhaul #1993 were refused before).
+    (item(body=MARKER.format(name="work"), title="overhaul-20261127", labels=("work", "discovery")), "overhaul"),
+    (item(body=MARKER.format(name="work"), title="retro-due-20261129", labels=("work", "retro")), "retro"),
+    (item(body=MARKER.format(name="work"), title="overhaul-the-tests", labels=("work", "discovery")), "work"),
     (item(title="overhaul-20261127", labels=("discovery",)), "overhaul"),
     (item(title="docs/overhaul-20261112"), "overhaul"),
     (item(title="docs/retro-20261101"), "retro"),
