@@ -250,7 +250,7 @@ func run(c *cli.Call) int {
 		}
 		return 0
 	}
-	q, err := fromCore(root, c.Duration("wait"))
+	q, err := FromCore(root, c.Duration("wait"))
 	if err != nil {
 		fmt.Fprintf(c.Stderr, "%s %s: %v\n", c.Name, Served, err)
 		return 1
@@ -355,8 +355,11 @@ func Text(q Queue, role string, head int) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// fromCore reads the queue from the core in the checkout at root, starting it where none runs;
-// where the queue is not complete it asks work-root read once and reads it again.
+// FromCore reads the queue from the core in the checkout at root, starting it where none runs;
+// where the queue is not complete it asks work-root read once and reads it again. A test
+// replaces it.
+var FromCore = fromCore
+
 func fromCore(root string, wait time.Duration) (Queue, error) {
 	bin, err := os.Executable()
 	if err != nil {

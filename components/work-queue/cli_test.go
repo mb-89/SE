@@ -10,9 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"kern/v4/cli"
 	"kern/v4/git"
 	"kern/v4/host"
 	"kern/v4/mcp"
+	"se/components/snap"
 )
 
 func env(vars map[string]string) func() {
@@ -192,3 +194,58 @@ func TestTheDefaultRole(t *testing.T) {
 		restore()
 	}
 }
+
+// At a person's terminal the queue opens as one page; --text and --json write none, and an agent's
+// role prints its text.
+func TestThePageOpensOnlyForThePersonAtATerminal(t *testing.T) {
+	q := Build(state([]snapIssue{issue(50, "decide", "", PersonLabel)}, nil))
+	oldCore, oldPage, oldTerminal := FromCore, Page, Terminal
+	defer func() { FromCore, Page, Terminal = oldCore, oldPage, oldTerminal }()
+	FromCore = func(string, time.Duration) (Queue, error) { return q, nil }
+	Terminal = func() bool { return true }
+	pages := 0
+	Page = func(got Queue, role string) (string, bool, error) {
+		pages++
+		return filepath.Join(os.TempDir(), "se-work-queue", "work-queue.html"), false, nil
+	}
+	ask := func(args ...string) string {
+		var out, errs bytes.Buffer
+		if code := cli.Run("se", append([]string{Served, "--root", t.TempDir()}, args...), &out, &errs); code != 0 {
+			t.Fatalf("%v: exit %d: %s", args, code, errs.String())
+		}
+		return out.String()
+	}
+	defer env(map[string]string{})()
+	cli.Add(Verb)
+	if got := ask("--role", Person); pages != 1 || strings.TrimSpace(got) != filepath.Join(os.TempDir(), "se-work-queue", "work-queue.html") {
+		t.Fatalf("the person's page: %d pages, %q", pages, got)
+	}
+	ask("--role", Person, "--text")
+	ask("--role", Person, "--json")
+	if got := ask("--role", Worker, "--head"); pages != 1 || !strings.HasPrefix(got, "Nothing: nothing to do") {
+		t.Fatalf("%d pages; the worker reads %q", pages, got)
+	}
+}
+
+// One state, every place a role's queue gives an issue is the lane the Timeline shows it in: the
+// startable work is Next, a delivery Waiting, what needs the person Needs you, the backlog Backlog.
+func TestThePlacesAgreeWithTheLanes(t *testing.T) {
+	q := Build(state([]snapIssue{
+		issue(60, "ready", "", WorkLabel, ReadyLabel), issue(61, "ask", "", PersonLabel),
+		issue(62, "idea", "", Backlogged), issue(63, "delivered", "", WorkLabel, InProgress),
+	}, []snapPull{{Number: 64, Repo: homeRepo, State: "open", Base: "main", Body: "Work issue: #63\n" + ReportMarker}}))
+	lane := map[string]string{Next: "next", NeedsYou: "needs-you", ClarifyBacklog: "backlog"}
+	for _, e := range q.Entries {
+		if want, ok := lane[e.Place]; ok && q.Lanes[key(e.Repo, e.Number)] != want {
+			t.Errorf("%s places #%d in %s, the Timeline in %q", e.Role, e.Number, e.Place, q.Lanes[key(e.Repo, e.Number)])
+		}
+	}
+	if q.Lanes[key(homeRepo, 63)] != "waiting" || Of(q, Integrator)[0].Place != Waiting {
+		t.Errorf("the delivery: lane %q, integrator %+v", q.Lanes[key(homeRepo, 63)], Of(q, Integrator)[0])
+	}
+}
+
+type (
+	snapIssue = snap.Issue
+	snapPull  = snap.Pull
+)
