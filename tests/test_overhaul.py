@@ -14,6 +14,7 @@ import pytest
 import git_door
 import overhaul
 import overhaul_scrutiny
+import fake_review_filing
 import retro
 import retro_deck
 import templates
@@ -849,7 +850,7 @@ def test_file_marks_rule_changes_for_the_person_posts_the_report_and_files_nothi
     # (SE#2006).
     assert [name for name, _ in tracker.calls] == ["comment_issue", "comment_issue"]
     assert all(arguments["issue_number"] == THIS for _, arguments in tracker.calls)
-    assert tracker.calls[1][1]["body"].startswith(retro.report_state_comment("blessed", 3))
+    assert tracker.calls[1][1]["body"].startswith(fake_review_filing.state_marker("blessed", 3))
     comment = tracker.calls[0][1]["body"]
     assert comment.startswith(overhaul.REPORT_MARKER + "\n# Overhaul #50: the report\n")
     template = overhaul.overhaul_template()

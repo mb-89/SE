@@ -275,8 +275,6 @@ def test_the_started_and_claim_undone_comments_are_the_lines_start_and_unclaim_w
     assert work_tickets.started_comment(branch, commit) == (
         "Started: worker session on branch `{branch}` at `{commit}`\n").format(branch=branch,
                                                                               commit=commit)
-    assert work_tickets.live_claims([{"id": 1, "body": work_tickets.started_comment(branch, commit)}],
-                                    branch) == [work_tickets.ClaimComment("1", "", commit)]
     assert interfaces.write("claim-undone", {"started": started, "branch": branch}) + "\n" == (
         "Claim undone: {started} started no worker; `ready`, `claim` and `start` take its branch "
         "`{branch}` again.\n").format(started=started, branch=branch)

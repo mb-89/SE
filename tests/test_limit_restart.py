@@ -62,9 +62,11 @@ def test_the_limit_stop_is_reported_and_restarted_only_when_on():
     assert (off.issue, off.branch) == (7, BRANCH)
     assert off.what == (f"worker session session_a stopped on a usage limit at 2026-11-14T10:00Z "
                         f"without delivering {BRANCH}; the limit lifts at 2026-11-14T11:55Z")
-    assert off.remedy.startswith("none: reported only, as se.toml [fleet] restart_after_limit is "
-                                 "off")
-    on, = found(stop, on=True)
+    mark = ('mark it a failure (`work_tickets.py mark --issue 7 --failure limit-stop --why '
+            '"session session_a stopped on a usage limit"`); then ')
+    assert off.remedy.startswith(mark + "none: reported only, as se.toml [fleet] restart_after_limit "
+                                 "is off")
+    on, = found(stop, on=True, comments=[{"body": "Marked limit-stop: session session_a stopped"}])
     assert on.remedy == ("the limit has lifted: resume session session_a with one message to "
                          "continue #7 and deliver, then comment `Restarted after a usage limit: "
                          "session session_a` on #7; once per issue")
@@ -73,13 +75,13 @@ def test_the_limit_stop_is_reported_and_restarted_only_when_on():
 def test_a_restart_waits_for_the_limit_and_happens_once_per_issue():
     later = int((NOW + timedelta(hours=2)).timestamp() * 1000)  # milliseconds
     waiting, = found([session(rejected(later))], on=True)
-    assert waiting.remedy.startswith("once the limit lifts at 2026-11-14T14:00Z, resume session")
+    assert waiting.remedy.split("; then ", 1)[1].startswith("once the limit lifts at 2026-11-14T14:00Z, resume session")
     unknown, = found([session(result("Usage limit reached"))], on=True)
-    assert unknown.remedy.startswith("once the limit lifts, resume session session_a")
+    assert unknown.remedy.split("; then ", 1)[1].startswith("once the limit lifts, resume session session_a")
     assert "its events do not say when the limit lifts" in unknown.what
     once = [{"body": "Restarted after a usage limit: session session_a"}]
     again, = found([session(result("Usage limit reached"))], on=True, comments=once)
-    assert again.remedy.startswith("none: #7 was restarted after a usage limit once already")
+    assert again.remedy.split("; then ", 1)[1].startswith("none: #7 was restarted after a usage limit once already")
 
 
 def test_only_an_undelivered_in_progress_issue_a_session_names_is_reported():

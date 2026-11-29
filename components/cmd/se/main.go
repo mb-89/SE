@@ -40,6 +40,7 @@ func main() {
 	cli.Add(stoppedHooksVerb)
 	cli.Add(template.Verb)
 	cli.Add(reviewDueVerb)
+	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))

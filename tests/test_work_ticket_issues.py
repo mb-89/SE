@@ -1274,6 +1274,20 @@ def test_escalate_comments_through_a_body_file_labels_and_prints_the_escalation_
                      "--repo", "git.example/owner/repo"]
 
 
+def test_mark_labels_the_work_issue_with_a_failure_the_review_trigger_counts(worktree, gh, capsys):
+    run(worktree, "intake", "--issue", "5")
+    capsys.readouterr()
+    assert run(worktree, "mark", "--issue", "8", "--failure", "red-main",
+               "--why", "check failed on main: https://git.example/owner/repo/actions/runs/1") == 0
+    assert capsys.readouterr().out.strip() == "Marked #8 red-main: the retro counts it as a failure"
+    comment, label = gh.calls[-2], gh.calls[-1]
+    assert comment[:3] == ["issue", "comment", "8"]
+    assert gh.bodies[-1] == "Marked red-main: check failed on main: https://git.example/owner/repo/actions/runs/1\n"
+    assert label == ["issue", "edit", "8", "--add-label", "red-main", "--repo", "git.example/owner/repo"]
+    assert run(worktree, "mark", "--issue", "8", "--failure", "flaky", "--why", "x") == 1
+    assert "'flaky' is no failure mark; the review trigger counts red-main, limit-stop" in capsys.readouterr().err
+
+
 def test_comments_print_on_a_legacy_console_encoding(worktree, gh, monkeypatch):
     console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict")
     monkeypatch.setattr(sys, "stdout", console)
@@ -1283,11 +1297,15 @@ def test_comments_print_on_a_legacy_console_encoding(worktree, gh, monkeypatch):
     assert "Order: first ? second ?" in console.buffer.getvalue().decode("cp1252")
 
 
+#: What intake, a streamed command, says first under SE_KERN=off (se_components `fell_back`).
+INTAKE_FELL_BACK = "se: work_tickets.py intake fell back to the file-based hand-off: SE_KERN=off\n"
+
+
 def test_missing_gh_names_the_command_the_tool_and_the_without_gh_section(worktree, monkeypatch, capsys):
     worktree.mkdir(exist_ok=True)
     monkeypatch.setattr(work_tickets.shutil, "which", lambda name: None)
     assert run(worktree, "intake", "--issue", "5", "--repo", "git.example/owner/repo") == 1
-    error = capsys.readouterr().err
+    error = capsys.readouterr().err.removeprefix(INTAKE_FELL_BACK)
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is not on PATH.")
     assert "setup command" in error
     section = error.rstrip().removesuffix(" says").rsplit(" ", 1)[-1]
@@ -1457,7 +1475,7 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
     assert work_tickets.gh_usable() is False
     assert run(worktree, "intake", "--issue", "5", "--repo", "git.example/owner/repo") == 1
     checks = "Reading GitHub: gh auth status\nReading GitHub: gh api rate_limit\n"
-    announced, _, error = capsys.readouterr().err.rpartition(checks)
+    announced, _, error = capsys.readouterr().err.replace(INTAKE_FELL_BACK, "", 1).rpartition(checks)
     assert announced == checks  # each check is announced first
     assert error.startswith("error: work_tickets.py intake needs the GitHub CLI (gh), which is "
                             "installed but neither signed in")
@@ -2683,10 +2701,10 @@ def started(commit: str) -> str:
 def test_an_unused_claim_leaves_its_ready_issue_startable_and_start_takes_its_branch(
         main_checkout, monkeypatch, capsys):
     """An issue labelled work and ready whose branch on origin holds no commit beyond main is
-    listed by `ready`, and `start` claims it by its Started comment and starts at the newest main,
-    pushing nothing: the old branch stays as it was."""
+    listed by `ready`, and `start` moves that branch to the newest main, the claim, posts its
+    Started comment and starts on it."""
     fake = ready_fakes(monkeypatch)
-    origin, older, newest = unused_claim_of(main_checkout)
+    origin, _, newest = unused_claim_of(main_checkout)
 
     assert [issue["number"] for issue in work_tickets.ready_issues(
         main_checkout, "git.example/owner/repo")] == [5]
@@ -2696,7 +2714,7 @@ def test_an_unused_claim_leaves_its_ready_issue_startable_and_start_takes_its_br
     assert run(main_checkout, "start", "5") == 0
     worktree = main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"
     assert f"worktree={worktree}" in capsys.readouterr().out
-    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == older
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == newest
     assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
     assert git_run(worktree, "rev-parse", "HEAD").stdout.strip() == newest
     assert fake.posted == [started(newest)]
@@ -2706,36 +2724,35 @@ def test_an_unused_claim_leaves_its_ready_issue_startable_and_start_takes_its_br
 
 def test_claim_takes_an_unused_claim_of_an_issue_not_in_progress_and_refuses_it_in_progress(
         main_checkout, monkeypatch, capsys):
-    """An in-progress issue's branch is its worker's; a ready issue's Started comment made at an
-    older main is an unused claim, which `claim` takes with its own; one at the newest main is a
+    """An in-progress issue's branch is its worker's; a ready issue's branch made at an older main
+    is an unused claim, which `claim` moves to the newest main; one at the newest main is a
     start's claim in flight."""
     comments: list[dict] = []
     ready_fakes(monkeypatch, comments).labels = ("work", "in-progress")
     origin, older, newest = unused_claim_of(main_checkout)
 
     assert run(main_checkout, "claim", "5") == 1  # its issue in progress: its worker's branch
-    assert f"its branch {BRANCH} exists on origin, a worker's" in capsys.readouterr().err
+    assert f"its branch {BRANCH} exists on origin, so another start holds its claim" in \
+        capsys.readouterr().err
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == older
     assert comments == []
 
-    git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")
-    comments.append({"id": 1, "body": started(older), "html_url": f"{URL}#issuecomment-1"})
     fake = ready_fakes(monkeypatch, comments)
     assert run(main_checkout, "claim", "5") == 0
-    assert (f"Claimed #5: branch {BRANCH} from {newest[:12]}, by its Started comment; nothing "
-            "pushed") in capsys.readouterr().out
-    assert fake.posted == [started(older), started(newest)]
-    assert git_run(origin, "rev-parse", "--verify", "--quiet",
-                   f"refs/heads/{BRANCH}").returncode != 0
+    assert (f"Claimed #5: branch {BRANCH} from {newest[:12]}, pushed to origin as its claim") in \
+        capsys.readouterr().out
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == newest
+    assert fake.posted == [started(newest)]
     assert run(main_checkout, "claim", "5") == 1  # now a claim at the newest main: a start's
-    assert f"{URL}#issuecomment-2 already claims it for another start" in capsys.readouterr().err
-    assert len(comments) == 2
+    assert "so another start holds its claim" in capsys.readouterr().err
+    assert len(comments) == 1
 
 
 @pytest.mark.parametrize("branch", ["own commit", "at the newest main"])
 def test_a_claim_with_a_commit_of_its_own_or_at_the_newest_main_keeps_its_issue_unstartable(
         main_checkout, monkeypatch, capsys, branch):
-    """A worker's branch, or a claim a start is taking now (its Started comment at the newest
-    main), is no unused claim: `start` changes nothing, and `ready` leaves a worker's branch out."""
+    """A worker's branch, or a claim a start is taking now (made at the newest main), is no unused
+    claim: `ready` leaves its issue out and `start` changes nothing."""
     fake = ready_fakes(monkeypatch)
     origin, _, newest = unused_claim_of(main_checkout)
     if branch == "own commit":
@@ -2745,40 +2762,35 @@ def test_a_claim_with_a_commit_of_its_own_or_at_the_newest_main_keeps_its_issue_
         git_ok("-C", str(other), "-c", "user.name=Other", "-c", "user.email=other@example.invalid",
                "commit", "-q", "--allow-empty", "-m", "the worker's")
         git_ok("-C", str(other), "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}")
-        assert work_tickets.ready_issues(main_checkout, "git.example/owner/repo") == []
     else:
-        git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")
-        fake.comments.append({"id": 1, "body": started(newest), "html_url": f"{URL}#issuecomment-1"})
-    tip = git_run(origin, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").stdout.strip()
-    posted = list(fake.posted)
+        git_ok("-C", str(main_checkout), "push", "-q", "origin", f"+{newest}:refs/heads/{BRANCH}")
+    tip = git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip()
 
+    assert work_tickets.ready_issues(main_checkout, "git.example/owner/repo") == []
     assert run(main_checkout, "start", "5") == 1
     assert "Issue #5 is not startable" in capsys.readouterr().err
-    assert git_run(origin, "rev-parse", "--verify", "--quiet",
-                   f"refs/heads/{BRANCH}").stdout.strip() == tip
-    assert fake.posted == posted
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == tip
+    assert fake.posted == []
     assert not any(call[:2] == ["issue", "edit"] for call in fake.calls)
 
 
-def test_of_two_claims_posted_at_once_the_older_holds_and_the_younger_is_refused(
+def test_of_two_claims_at_once_the_first_push_holds_and_the_second_is_refused(
         main_checkout, monkeypatch, capsys):
-    """Two starts that both read no claim and both post: the read-back finds the other's comment
-    first, so the younger start is refused and its comment stays, outranked."""
+    """The branch is the claim: two claims that both read no branch push at once, and the host
+    lets only the first create it; the second posts no comment and records no claim."""
     fake = ready_fakes(monkeypatch)
     git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
     newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
-    answer = fake.__call__
+    push = work_tickets.run_git_push
 
-    def racing(root, arguments):  # the other start posts just before this one
-        if arguments[:3] == ["api", "-X", "POST"] and not fake.comments:
-            fake.comments.append({"id": 1, "body": started(newest),
-                                  "html_url": f"{URL}#issuecomment-1"})
-        return answer(root, arguments)
+    def racing(root, arguments):  # the other start's push lands just before this one
+        git_ok("-C", str(main_checkout), "push", "-q", "origin", f"{newest}:refs/heads/{BRANCH}")
+        return push(root, arguments)
 
-    monkeypatch.setattr(work_tickets, "run_gh", racing)
+    monkeypatch.setattr(work_tickets, "run_git_push", racing)
     assert run(main_checkout, "claim", "5") == 1
-    assert f"{URL}#issuecomment-1 claimed it first" in capsys.readouterr().err
-    assert fake.posted == [started(newest), started(newest)]
+    assert "so another start holds its claim" in capsys.readouterr().err
+    assert fake.posted == []
     assert not work_tickets.claimed_here(main_checkout, 5)
 
 
@@ -2840,10 +2852,9 @@ def test_the_first_of_two_starts_from_checkouts_with_different_origins_claims_th
 
     assert run(second, "start", "5", "--repo", "git.example/owner/repo") == 0
     out = capsys.readouterr().out
-    claimed = git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
-    for remote in (host, mirror):  # a claim pushes no branch
-        assert git_run(remote, "rev-parse", "--verify", "--quiet",
-                       f"refs/heads/{BRANCH}").returncode != 0
+    claimed = git_run(host, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip()
+    assert claimed == git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
+    assert git_run(mirror, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
     assert fake.posted == [work_tickets.started_comment(BRANCH, claimed)]
     worktree = second.parent / "main.worktrees" / "feature-example-20261104"
     assert f"worktree={worktree}" in out
@@ -2854,9 +2865,10 @@ def test_the_first_of_two_starts_from_checkouts_with_different_origins_claims_th
 
     assert run(first, "start", "5", "--repo", "git.example/owner/repo") == 1
     err = capsys.readouterr().err
-    assert f"{URL}#issuecomment-1 already claims it for another start" in err
+    assert f"its branch {BRANCH} exists on origin, so another start holds its claim" in err
     assert not (first.parent / "main.worktrees").exists()
     assert [call for call in fake.calls if call[:2] == ["issue", "edit"]] == labelled
+    assert git_run(host, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == claimed
     assert len(fake.posted) == 1
 
 
@@ -2868,13 +2880,13 @@ def test_a_cloud_start_claims_the_branch_before_it_changes_a_label_and_a_second_
     arguments = ("start", "5", "--repo", "git.example/owner/repo", "--cloud-agent", "worker-login")
 
     assert run(first, *arguments) == 0
-    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode == 0
     assert len(fake.posted) == 1
     assert len([call for call in fake.calls if call[:2] == ["issue", "edit"]]) == 1
 
     assert run(second, *arguments) == 1
     err = capsys.readouterr().err
-    assert "already claims it for another start" in err
+    assert f"its branch {BRANCH} exists on upstream, so another start holds its claim" in err
     assert len([call for call in fake.calls if call[:2] == ["issue", "edit"]]) == 1
 
 
@@ -2884,14 +2896,14 @@ def test_claim_creates_the_branch_on_the_issue_remote_for_a_session_tool_start_a
     fake = claim_fakes(monkeypatch)
 
     assert run(second, "claim", "5", "--repo", "git.example/owner/repo") == 0
-    assert ("nothing pushed, the worker's first push is its delivery to upstream; start #5 here "
-            "takes this claim\n") in capsys.readouterr().out
-    for remote in (host, mirror):
-        assert git_run(remote, "rev-parse", "--verify", "--quiet",
-                       f"refs/heads/{BRANCH}").returncode != 0
+    assert ("pushed to upstream as its claim; the worker's session starts on it, and start #5 "
+            "here takes this claim\n") in capsys.readouterr().out
+    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode == 0
+    assert git_run(mirror, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
 
     assert run(first, "claim", "5", "--repo", "git.example/owner/repo") == 1
-    assert "already claims it for another start" in capsys.readouterr().err
+    assert f"its branch {BRANCH} exists on origin, so another start holds its claim" in \
+        capsys.readouterr().err
     assert len(fake.posted) == 1
     assert not any(call[:2] == ["issue", "edit"] for call in fake.calls)  # the labels follow
 
@@ -2952,8 +2964,10 @@ def test_a_cloud_start_after_its_own_claim_takes_it_and_assigns_the_worker(
     assert not any(call[:3] == ["issue", "comment", "5"] for call in fake.calls)
 
 
-def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_comment(
+def test_a_cloud_start_without_gh_after_its_own_claim_plans_the_labels_and_creates_no_worktree(
         tmp_path, fake_git_door, monkeypatch, capsys):
+    """In the cloud the worker runs in a container of its own, on the branch the claim pushed:
+    start takes the claim without creating a worktree here, and leaves none behind."""
     _, _, first, _ = two_checkouts(tmp_path, fake_git_door, monkeypatch)
     claim_fakes(monkeypatch)
     repo = ("--repo", "git.example/owner/repo")
@@ -2964,8 +2978,31 @@ def test_start_without_gh_after_its_own_claim_plans_the_label_change_and_the_com
     out = capsys.readouterr().out
     steps = [line.split(" ", 2)[1] for line in out.splitlines() if line[:1].isdigit()]
     assert steps == ["list_issues", "issue_write", "issue_write", "issue_write"]  # claimed before
-    worktree = first.parent / "main.worktrees" / "feature-example-20261104"
-    assert git_run(worktree, "branch", "--show-current").stdout.strip() == BRANCH
+    assert "no worktree is created here" in out and "Launch worker:" not in out
+    assert not (first.parent / "main.worktrees").exists()
+    assert work_tickets.branch_worktree(first, BRANCH) is None
+    assert not work_tickets.claimed_here(first, 5)
+
+
+def test_start_no_create_takes_its_own_claim_without_a_worktree(
+        tmp_path, fake_git_door, monkeypatch, capsys):
+    """`start --no-create` after this checkout's own claim changes the labels and expects no
+    worktree: the worker's session starts on the branch the claim pushed."""
+    _, _, first, _ = two_checkouts(tmp_path, fake_git_door, monkeypatch)
+    fake = claim_fakes(monkeypatch)
+    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, **_: (
+        [{"number": 5, "title": BRANCH}] if allow_existing_branch else []))
+    repo = ("--repo", "git.example/owner/repo")
+    assert run(first, "claim", "5", *repo) == 0
+
+    assert run(first, "start", "5", *repo, "--no-create") == 0
+    out = capsys.readouterr().out
+    assert "no worktree is created here" in out and "Started #5" in out
+    assert "Launch worker:" not in out
+    assert work_tickets.branch_worktree(first, BRANCH) is None
+    assert ["issue", "edit", "5", "--remove-label", "ready", "--add-label", "in-progress",
+            *repo] in fake.calls
+    assert len(fake.posted) == 1  # the claim's Started comment, once
 
 
 def test_the_issue_remote_is_the_remote_naming_the_issue_repository_else_its_url(
@@ -3025,7 +3062,9 @@ def test_start_without_gh_prints_the_label_change_and_the_started_comment_as_ste
         "list_issues", "add_issue_comment", "issue_write", "issue_write", "issue_write"]
     newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
     assert f'"body": "Started: worker session on branch `{BRANCH}` at `{newest}`\\n"' in steps[1]
-    assert "another start holds the claim: stop here" in out
+    assert f"the branch {BRANCH}, pushed, holds the claim" in out
+    origin = main_checkout.parent / "origin.git"
+    assert git_run(origin, "rev-parse", f"refs/heads/{BRANCH}", check=True).stdout.strip() == newest
     assert '"labels": "<the issue\'s labels without ready>"' in steps[2]
     assert '"labels": "<the issue\'s labels with in-progress>"' in steps[3]
     assert '"body": "<the issue\'s body with its beat line set to <!-- se:beat ' in steps[4]
@@ -3163,7 +3202,8 @@ def test_start_without_gh_starts_once_its_blocker_is_closed_as_completed(
     expected = capsys.readouterr().out
     git_ok("-C", str(main_checkout), "worktree", "remove", "--force",
            str(main_checkout.parent / f"{main_checkout.name}.worktrees" / "feature-example-20261104"))
-    git_ok("-C", str(main_checkout), "branch", "-D", BRANCH)  # its claim was its planned comment
+    git_ok("-C", str(main_checkout), "branch", "-D", BRANCH)
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", f":refs/heads/{BRANCH}")  # its claim
 
     answer = blocked_answer(tmp_path, blocked_by("#4"))
     assert run(main_checkout, "start", "5", "--issue-body", str(answer), *no_queue(tmp_path),
@@ -3208,8 +3248,8 @@ def test_start_through_kerns_relay_reads_the_named_blocker_before_any_label_chan
 def test_start_through_kerns_relay_sends_the_label_change_and_the_started_comment(
         main_checkout, monkeypatch, capsys, tmp_path):
     """Where start runs as one call through kern (se_relay.steps set), the pause search, the
-    issue read, the claim (its Started comment, between two reads of the comments) and the label
-    change are its GitHub steps; nothing is printed for the session to run."""
+    issue read, the claim's Started comment (its branch pushed first) and the label change are its
+    GitHub steps; nothing is printed for the session to run."""
     started_without_gh(monkeypatch, tmp_path)
     labels = ["work", "ready"]
     asked: list[tuple[str, dict]] = []
@@ -3247,17 +3287,16 @@ def test_start_through_kerns_relay_sends_the_label_change_and_the_started_commen
     assert [(tool, input_.get("method")) for tool, input_ in asked] == [
         ("list_issues", None), ("issue_read", "get"), ("list_pull_requests", None),
         ("list_issues", None),  # the work in progress, read for the same part
-        ("issue_read", "get_comments"), ("add_issue_comment", None), ("issue_read", "get_comments"),
-        ("issue_read", "get_labels"), ("issue_write", "update"), ("issue_read", "get_labels"),
+        ("add_issue_comment", None), ("issue_read", "get_labels"), ("issue_write", "update"), ("issue_read", "get_labels"),
         ("issue_write", "update"), ("issue_read", "get"), ("issue_write", "update")]
     assert asked[2][1] == {"owner": "owner", "repo": "repo", "state": "open", "base": "main",
                            "perPage": 100}
     assert asked[3][1]["labels"][0] == "in-progress"
     newest = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout.strip()
-    assert asked[5][1]["body"] == f"Started: worker session on branch `{BRANCH}` at `{newest}`\n"
+    assert asked[4][1]["body"] == f"Started: worker session on branch `{BRANCH}` at `{newest}`\n"
     assert labels == ["work", "in-progress"]
     assert body[0] == "<!-- se:fleet -->\n<!-- se:beat 2026-11-23T08:30Z -->\n\n## Situation\n"
-    assert asked[12][1]["labels"] == ["in-progress", "work"]  # the gate judges it by its template
+    assert asked[10][1]["labels"] == ["in-progress", "work"]  # the gate judges it by its template
     out = capsys.readouterr().out
     assert "GitHub plan:" not in out and "Started #5\n" in out
 
