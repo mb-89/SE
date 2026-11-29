@@ -101,9 +101,10 @@ command = ["uv", "run", "python", "scripts/hygiene.py"]
 [tests.checks.api-surface]
 command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
 
-# SE's Go components, on kern at its pin, as their tests below.
+# SE's Go components, on kern at its pin, as their tests below; lock-only, so a committed se.lock
+# that lags components/go.mod's require fails here, as in CI's check job (work_tickets.py CI_CHECKS).
 [tests.checks.go-vet]
-setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "--frozen", "kern"]
 command = ["go", "vet", "./..."]
 directory = "components"
 
@@ -124,7 +125,7 @@ limit_seconds = 60
 # tag not fetched yet refuses nothing.
 [tests.beside.release-guard]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "run", "kern/tools/release", "guard", "--dir", "."]
+command = ["go", "run", "kern/v4/tools/release", "guard", "--dir", "."]
 directory = "components"
 target_seconds = 10
 limit_seconds = 30
