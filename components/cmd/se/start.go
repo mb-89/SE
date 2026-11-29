@@ -110,3 +110,56 @@ var startRefreshVerb = cli.Verb{
 		return 1
 	},
 }
+
+// startStatusVerb is the start's greeting (docs/start.md "Start and refresh"): bootstrap.sh's
+// last step with --hook, a session's first with --greeting, and the refresh's trial start; kern's
+// own `status` is the core's, so the greeting is start-status.
+var startStatusVerb = cli.Verb{
+	Name:  "start-status",
+	Args:  "--se DIR [--root DIR] [--local FILE] [--cache FILE] [--greeting | --hook [--host claude|copilot]] [--note LINE]... [--offline] [--kern-bin FILE | --kern-failed WHY | --kern-off WHY]",
+	Hosts: true,
+	Doc:   "SE's version, what it loaded, each component and the documentation, from the cached update check; --greeting the start report, --hook the SessionStart hook JSON",
+	Flags: func(fs *flag.FlagSet) {
+		fs.String("se", "", "SE's root, whose start this is")
+		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
+		fs.String("local", "", "machine-local configuration; default: ~/.se/local.toml")
+		fs.String("cache", "", "the update check's cache; default: $"+sestart.CacheEnv+" or ~/.se/start-check.json")
+		fs.Bool("greeting", false, "only the greeting: the start report and what the start found for the session")
+		fs.Bool("hook", false, "the greeting as the SessionStart hook JSON")
+		fs.String("host", "claude", "with --hook: the host whose payload started the session (scripts/hosts.sh), claude or copilot")
+		fs.Var(&notes{}, "note", "a line to show above the greeting; repeated")
+		fs.Bool("offline", false, "never start the update check")
+		fs.String("kern-bin", "", "bootstrap.sh: the kern binary it started for the project")
+		fs.String("kern-failed", "", "bootstrap.sh: why kern failed to start")
+		fs.String("kern-off", "", "bootstrap.sh: why the machine switched the core off")
+	},
+	Run: func(c *cli.Call) int {
+		if c.String("se") == "" {
+			fmt.Fprintln(c.Stderr, "se start-status: --se names SE's checkout")
+			return 2
+		}
+		host := c.String("host")
+		if host != "claude" && host != "copilot" {
+			fmt.Fprintf(c.Stderr, "se start-status: --host %q is neither claude nor copilot\n", host)
+			return 2
+		}
+		req := sestart.StatusRequest{SE: c.String("se"), Root: sestart.Project(c.String("root")),
+			Local: c.String("local"), Cache: c.String("cache"), Greeting: c.Bool("greeting"), Hook: c.Bool("hook"),
+			Host: host, Notes: c.Flags.Lookup("note").Value.(*notes).lines, Offline: c.Bool("offline"),
+			KernBin: c.String("kern-bin"), KernFailed: c.String("kern-failed"), KernOff: c.String("kern-off")}
+		out, code := sestart.Status(context.Background(), sestart.Real(), req)
+		if code != 0 {
+			fmt.Fprintln(c.Stderr, out)
+			return code
+		}
+		fmt.Fprintln(c.Stdout, out)
+		return 0
+	},
+}
+
+// notes is a repeated flag: each --note one line, in order.
+type notes struct{ lines []string }
+
+func (n *notes) String() string     { return strings.Join(n.lines, "\n") }
+func (n *notes) Set(v string) error { n.lines = append(n.lines, v); return nil }
+func (n *notes) Get() any           { return n.lines }

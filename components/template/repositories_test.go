@@ -137,3 +137,23 @@ func TestTemplateRepositoriesResolveAsThePythonEnginesCatalog(t *testing.T) {
 		t.Errorf("%d of %d resolutions differ from the Python engine's", c.failed, len(cases))
 	}
 }
+
+// A go pin above major 1 of a module path without /v<major>, as kern's is, is required with
+// +incompatible: its version is the one before the mark, as se_modules.py `go_require` reads it.
+func TestAGoPinsIncompatibleRequireIsItsVersion(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module se\n\nrequire (\n\tkern v3.0.0+incompatible // the core\n)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "se.toml"), []byte("[components.kern]\ngo = true\n\n[components.obs]\nversion = \"^1\"\noptional = true\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found, err := Components(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || found[0] != (Declared{Name: "kern", Version: "3.0.0", Go: "go.mod"}) ||
+		found[1] != (Declared{Name: "obs", Version: "^1", Optional: true}) {
+		t.Fatalf("%+v", found)
+	}
+}

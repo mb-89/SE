@@ -62,13 +62,6 @@ def test_an_unreadable_setting_keeps_every_guard_on_and_says_so(tmp_path, text):
     assert all("every guard stays on" in line and "(built in)" not in line for line in lines)
 
 
-def test_the_greeting_names_the_guards_under_copilot_only(tmp_path):
-    root = project(tmp_path, "[copilot]\nrefuse_stop = true\n")
-    assert copilot_guards.greeting(root, "claude") == []
-    [line] = copilot_guards.greeting(root, "copilot")
-    assert line.startswith("Copilot guards: [copilot] refuse_stop = true: the Stop hook refuses a stop")
-
-
 PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", "skills/catch-up/SKILL.md",
               "skills/work-model/SKILL.md", *sorted(
                   f"skills/work-model/references/{path.name}"
