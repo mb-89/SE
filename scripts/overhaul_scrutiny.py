@@ -3,8 +3,8 @@
 
 `overhaul.py facts` imports it for the facts its questions on tests and long files are answered
 from (templates/overhaul-questions.md): each door with its reaches outside (`door_rows`), the
-tests' spawn marks by kind (`spawn_marks`), the slowest test files by CI's seconds
-(`slowest_files`), the lines BROAD tests or more run (`broad_lines`), and, for each file over
+tests' spawn marks by kind (`spawn_marks`), the lines BROAD tests or more run (`broad_lines`), and,
+for each file over
 hygiene.py's LONG_LINES, its commands by component (`components_of`) and the roots each command's
 lines are reached from (`command_roots`), or a Markdown file's lines per section
 (`markdown_jobs`). QUESTION_FACTS names, for every question of the overhaul's own, the facts it is
@@ -15,7 +15,6 @@ neither. It only reads, and judges nothing.
 from __future__ import annotations
 
 import ast
-import json
 import re
 import tomllib
 from collections import Counter, defaultdict
@@ -25,8 +24,6 @@ import door_report
 
 # A line this many tests run or more is run by an over-broad battery (`broad_lines`).
 BROAD = 200
-# CI's seconds per test file (AGENTS.md "Tests", File order), which the slowest files are read from.
-FILE_SECONDS = "tests/file-seconds.json"
 # A spawn mark, `@pytest.mark.spawns("<kind>: <why>")` (scripts/spawn_guard.py): its kind is the
 # words before the colon.
 SPAWN_MARK = re.compile(r'mark\.spawns\(\s*"([a-z][a-z ]*):')
@@ -46,7 +43,7 @@ QUESTION_FACTS: dict[str, tuple[str, ...] | str] = {
     "doors": ("doors",),
     "door_tests": ("doors", "spawn_marks"),
     "superfluous_tests": ("repeats", "broad_lines"),
-    "slowest_tests": ("slowest_files",),
+    "slowest_tests": ("slow",),
     "long_files": ("long_file_jobs",),
 }
 
@@ -114,18 +111,6 @@ def door_rows(root: Path) -> list[dict]:
     return [{"door": result.door.door, "level": result.door.level,
              "contract_tests": list(result.door.contract_tests), "reaches": len(result.reaches),
              "files": len({reach.path for reach in result.reaches})} for result in results]
-
-
-def file_seconds(root: Path) -> dict[str, float]:
-    """CI's seconds per test file (FILE_SECONDS); none where the checkout keeps none."""
-    path = root / FILE_SECONDS
-    if not path.is_file():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
-        raise ValueError(f"{path}: {error}") from error
-    return {str(name): float(seconds) for name, seconds in data.items()}
 
 
 # The facts
@@ -213,12 +198,6 @@ def spawn_marks(tests: dict[str, str]) -> list[dict]:
     return sorted(rows, key=lambda row: (-row["marks"], row["kind"]))
 
 
-def slowest_files(seconds: dict[str, float], top: int) -> list[dict]:
-    """The `top` slowest test files by CI's seconds, the slowest first."""
-    rows = sorted(seconds.items(), key=lambda item: (-item[1], item[0]))[:top]
-    return [{"file": path, "seconds": took} for path, took in rows]
-
-
 def broad_lines(lines: dict[str, frozenset], files: dict[int, str], top: int, broad: int | None = None) -> list[dict]:
     """The lines (file id, line) `broad` tests or more run in their calls, by file (`files` names
     each id), the `top` with the most first: where an over-broad battery runs the same code again
@@ -236,10 +215,10 @@ def broad_lines(lines: dict[str, frozenset], files: dict[int, str], top: int, br
 # The report
 
 
-def sections(long_file_jobs: list[dict], doors: list[dict], marks: list[dict], slowest: list[dict],
+def sections(long_file_jobs: list[dict], doors: list[dict], marks: list[dict],
              broad: list[dict] | None, bound: int, unmeasured: str) -> list[str]:
-    """The report's sections of the files over the `bound`, the doors, the spawn marks, the slowest
-    test files and the lines BROAD tests or more run (`unmeasured` where no run is kept)."""
+    """The report's sections of the files over the `bound`, the doors, the spawn marks and the
+    lines BROAD tests or more run (`unmeasured` where no run is kept)."""
     out = [f"## Files over {bound} lines and their jobs ({len(long_file_jobs)})", ""]
     for row in long_file_jobs:
         commands = "; ".join(f"{name}: {', '.join(words)}" for name, words in row["components"].items())
@@ -253,8 +232,6 @@ def sections(long_file_jobs: list[dict], doors: list[dict], marks: list[dict], s
             f"contract tests: {', '.join(row['contract_tests']) or 'none'}" for row in doors] or ["none"]
     out += ["", "## Spawn marks by kind", ""]
     out += [f"- {row['kind']}: {row['marks']} marks in {len(row['files'])} files" for row in marks] or ["none"]
-    out += ["", f"## Slowest test files ({FILE_SECONDS})", ""]
-    out += [f"- {row['file']}: {row['seconds']:.1f} s" for row in slowest] or ["none"]
     out += ["", f"## Lines {BROAD} tests or more run", ""]
     if broad is None:
         out.append(unmeasured)

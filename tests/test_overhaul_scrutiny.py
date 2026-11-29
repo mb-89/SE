@@ -1,8 +1,11 @@
 """The overhaul's scrutiny facts (scripts/overhaul_scrutiny.py), through `overhaul.py facts` on the
 fixture checkout of tests/test_overhaul.py: the files over the bound with their jobs, the doors, the
-spawn marks, the slowest test files, the lines many tests run, and every question's facts."""
+spawn marks, what is slow (the recorded overruns and the slowest test files), the lines many tests
+run, and every question's facts."""
 
 from __future__ import annotations
+
+import json
 
 import hygiene
 import overhaul
@@ -69,15 +72,15 @@ def test_facts_scrutinize_the_long_files_the_doors_the_spawn_marks_and_the_slowe
                                "reaches": 1, "files": 1}]
     assert found["spawn_marks"] == [{"kind": "shell", "marks": 2, "files": ["tests/test_slow.py"]},
                                     {"kind": "contract", "marks": 1, "files": ["tests/test_clock.py"]}]
-    assert [row["file"] for row in found["slowest_files"]] == [
-        "tests/test_slow.py", "tests/test_app.py", "tests/test_clock.py"]
+    assert [line for line in found["slow"] if line.endswith("(tests/file-seconds.json)")] == [f"{path}: {seconds:g} s on CI (tests/file-seconds.json)" for path, seconds in [
+        ("tests/test_slow.py", 9.0), ("tests/test_app.py", 0.5), ("tests/test_clock.py", 0.1)]]
     assert found["broad_lines"] is None
     assert overhaul.main(["facts", "--repo", str(checkout)]) == 0
     report = capsys.readouterr().out
     assert (f"- scripts/app.py: {len(APP.splitlines())} lines; the fixture's commands, one job each; commands by "
             "component: app: ship, forgotten; lines per job: ship 10, forgotten 0, no command 15") in report
     assert "- clock (warn): 1 reaches in 1 files outside; contract tests: tests/test_clock.py" in report
-    assert "- Which test files are slowest, and what makes them slow? slowest_files" in report
+    assert "- Which test files are slowest, and what makes them slow? slow\n" in report
     (checkout / "se.toml").write_text('[project]\nauthored_content = ["README.md"]\n', encoding="utf-8")
     assert facts(checkout, capsys)["long_file_jobs"][0]["reason"] == ""
 
@@ -100,3 +103,35 @@ def test_the_lines_many_tests_run_are_counted_by_file():
     lines = {f"t{number}": frozenset({(1, 1), (1, 2)} | ({(2, 9)} if number < 2 else set())) for number in range(3)}
     assert overhaul_scrutiny.broad_lines(lines, {1: "scripts/app.py"}, top=10, broad=2) == [
         {"file": "scripts/app.py", "lines": 2, "most": 3}, {"file": "2", "lines": 1, "most": 2}]
+
+
+def test_facts_collect_the_recorded_overruns_and_the_slowest_test_files(
+        checkout, capsys, tmp_path, monkeypatch):
+    """No time budget refuses work (rule tst-003): the overhaul collects what is slow, each
+    overrun the metrics lines record, newest first and once each, and the slowest test files."""
+    lines = tmp_path / "metrics.jsonl"
+    lines.write_text("\n".join(json.dumps(line) for line in [
+        {"command": "integrate", "start": "2026-11-01T10:00:00Z", "suite_seconds": 130.0,
+         "suite_limit_seconds": 120},
+        {"command": "suite", "start": "2026-11-02T10:00:00Z", "suite_seconds": 50.0,
+         "suite_limit_seconds": 120,
+         "measured_over": {"tests.test_app::test_list": [2.5, 1]}},
+        {"command": "integrate", "start": "2026-10-01T10:00:00Z", "suite_seconds": 130.0,
+         "suite_limit_seconds": 120},
+    ]) + "\n", encoding="utf-8")
+    monkeypatch.setenv("SE_METRICS", str(lines))
+    (checkout / "tests" / "file-seconds.json").write_text(
+        json.dumps({"tests/test_app.py": 4.5, "tests/test_lib.py": 9.0, "tests/test_idle.py": 0.0}),
+        encoding="utf-8")
+    git(checkout, "add", ".")
+    git(checkout, "commit", "-q", "-m", "The seconds")
+
+    assert facts(checkout, capsys)["slow"] == [
+        "suite 2026-11-02: test tests.test_app::test_list measured 2.50 s over its budget 1 s",
+        "integrate 2026-11-01: suite 130.0 s over its budget 120 s",
+        "integrate 2026-10-01: suite 130.0 s over its budget 120 s",
+        "tests/test_lib.py: 9 s on CI (tests/file-seconds.json)",
+        "tests/test_app.py: 4.5 s on CI (tests/file-seconds.json)",
+    ]
+    assert overhaul.main(["facts", "--repo", str(checkout)]) == 0
+    assert "## Slow: recorded overruns and the slowest test files" in capsys.readouterr().out
