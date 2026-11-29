@@ -80,7 +80,7 @@ description: 'worker: Procedure.'
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
      through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
-   - Never edit a ticket by hand: the queue's guard warns about it and will refuse it. Then
+   - Never edit a ticket by hand: the queue's guard refuses it. Then
      commit as the work model's
      [commit identity](../../guidance/work/provides/01-what-the-project-provides.md), with the
      environment's [`commit_trailer`](../../guidance/work/provides/01-what-the-project-provides.md) if
