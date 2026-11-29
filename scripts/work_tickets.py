@@ -8798,10 +8798,12 @@ COMPARE_RUNS = 2
 @contextmanager
 def ref_checkout(root: Path, ref: str):
     """A temporary detached worktree of `ref` as published (`published_ref`), removed afterwards;
-    yields its path and what it checked out, `<ref> (<published ref> at <commit>)`."""
+    yields its path and what it checked out, `<ref> (<published ref> at <commit>)`. It is made
+    beside the checkout, in the checkout's parent folder, so a relative path the project's setup or
+    suite reads (obs-html's `../obs`) resolves in it as in the checkout."""
     resolved = published_ref(root, ref)
-    with tempfile.TemporaryDirectory(prefix="se-compare-") as directory:
-        path = Path(directory) / "ref"
+    path = Path(tempfile.mkdtemp(prefix=f"{root.name}.compare-", dir=root.parent))
+    try:
         added = run_git(root, "worktree", "add", "--detach", str(path), resolved)
         if added.returncode != 0:
             detail = failure_detail(added)
@@ -8815,6 +8817,8 @@ def ref_checkout(root: Path, ref: str):
             yield path, ref if where == ref else f"{ref} ({where})"
         finally:
             run_git(root, "worktree", "remove", "--force", str(path))
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def compare_verdict(current: list[float], other: list[float]) -> tuple[float, float, str]:

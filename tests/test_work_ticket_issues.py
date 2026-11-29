@@ -6861,6 +6861,35 @@ def test_suite_compare_refuses_a_ref_that_predates_tests_naming_it_and_the_remed
     assert git_run(checkout, "worktree", "list").stdout.count("\n") == 1
 
 
+def test_suite_compare_runs_a_setup_that_reads_a_sibling_by_a_relative_path(
+        compare_checkout, fake_processes, capsys):
+    """obs-html's setup reads its core beside it (`../obs`): the compare worktree sits beside the
+    checkout, so the relative path resolves there as in the checkout, and it is gone afterwards."""
+    checkout, calls, durations = compare_checkout
+    (checkout.parent / "sibling").mkdir()
+    (checkout / "se.toml").write_text(
+        '[tests]\ncommand = ["pytest"]\nsetup = ["uv", "run", "--directory", "../sibling", "setup"]\n',
+        encoding="utf-8")
+    git_ok("-C", str(checkout), "commit", "-q", "-am", "setup reads the sibling")
+    git_ok("-C", str(checkout), "branch", "-D", "base")
+    git_ok("-C", str(checkout), "branch", "base")
+    setups = []
+
+    def setup(invocation):
+        setups.append(invocation.cwd)
+        return 0 if (invocation.cwd / ".." / "sibling").is_dir() else 2
+
+    fake_processes.on("uv", setup)
+    durations["HEAD"] += [1.0, 10.0, 10.0]
+    durations["base"] += [1.0, 10.0, 10.0]
+
+    assert work_tickets.main(["suite", "--compare", "base", "--worktree", str(checkout)]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("Verdict: not slower")
+    assert setups[0] == checkout and setups[1].parent == checkout.parent
+    assert not setups[1].exists()
+    assert git_run(checkout, "worktree", "list").stdout.count("\n") == 1
+
+
 def test_suite_compare_refuses_a_ref_it_cannot_check_out(compare_checkout, capsys):
     checkout, calls, _ = compare_checkout
 
