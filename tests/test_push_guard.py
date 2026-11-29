@@ -759,9 +759,8 @@ UNRESOLVED = {
 
 
 def test_the_push_gate_takes_the_branch_its_claim_names_not_the_issue_s_title(checkout, capsys):
-    """The reproduction (#1911): the worker could push only its session's branch, but the push gate
-    named the branch from the issue's title. The claim's Started comment is the one place: the
-    oldest after the last `Claim undone:` answer holds it."""
+    """The reproduction (#1911): the push gate named the issue's title, not the claim's branch, which
+    the oldest Started comment after the last `Claim undone:` answer names."""
     claimed = work_tickets.started_comment(WORK_BRANCH, "0" * 40)
     work_issue(checkout, "title-of-the-issue", comments=(
         work_tickets.started_comment("an-undone-claim", "1" * 40),
