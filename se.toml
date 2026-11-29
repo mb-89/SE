@@ -211,8 +211,8 @@ root_mcp = false
 claude_mcp = false
 
 # The outside skills each role relies on, `<plugin>@<marketplace>:<skill>`: se_plugin.py build
-# preloads them into that agent and the start greeting names one the session lacks (AGENTS.md
-# "Agents and skills"). SE's agents rely on none outside SE today.
+# preloads them into that agent and the start greeting names one the session lacks
+# (guidance/project/agents-and-skills.md). SE's agents rely on none outside SE today.
 [roles.se]
 skills = []
 

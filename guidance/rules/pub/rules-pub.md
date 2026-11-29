@@ -6,4 +6,4 @@ description: 'The section pub of SE''s rules: publishing and security. Each of i
 # pub: publishing and security
 
 The public check enforces these rules on tracked files, commit messages and identities; its
-behaviour, lists and hooks are owned by [Public safety](../../../AGENTS.md#public-safety).
+behaviour, lists and hooks are owned by [Public safety](../../project/public-safety.md).

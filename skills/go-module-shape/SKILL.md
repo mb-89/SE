@@ -12,7 +12,7 @@ fills in only its own content.
   `<name>_test.go`, each marked with the template and version; it builds and tests green as it
   stands. SE's gate refuses a `go.mod` written any other way and names the scaffold call.
 - **go.mod keeps its marker.** Its first line is `// se:template se/go-module <version>`, then the
-  `module` line, a path that names no host (AGENTS.md "Neutral home"), and the `go` line.
+  `module` line, a path that names no host (guidance/project/neutral-home.md), and the `go` line.
 - **Fill the slots.** `In` and `Out` take the module's own fields, `Run` its logic, the test its
   cases; a package of SE's components module is a component under `components/`, which follows
   kern's component contract instead (`components/README.md`).

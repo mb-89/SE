@@ -67,7 +67,7 @@ kind = "local-file"
 reader = "scripts/public_check.py"
 default = "off"
 layers = ["public-check-local"]
-help = "AGENTS.md#public-safety"
+help = "guidance/project/public-check-lists.md"
 note = "on: the public entries of that label are switched off for this source"
 
 [[switch]]

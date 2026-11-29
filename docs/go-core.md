@@ -655,7 +655,7 @@ the most-run first, with their runs and sessions: the scripts that deserve to be
 The core gets a repository of its own; creating it is the owner's step, since no session here can.
 
 - **Name:** `<owner>/kern`, beside SE under the same owner (`<owner>` is the owner of the SE you
-  work from), Go module `kern`, a path that names no host (AGENTS.md "Neutral home"). The binary an
+  work from), Go module `kern`, a path that names no host (guidance/project/neutral-home.md). The binary an
   application builds is named after the application (`se` for SE); the bare one is `kern`.
 - **What belongs in it:** what every application needs, and nothing that names an application:
   the core, the bus, the fakes, the contract suite, the Python SDK, the template, the reusable CI,

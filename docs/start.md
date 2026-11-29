@@ -96,7 +96,7 @@ guide (`upgrade_guide.py show --json`).
   - A listing that fails, prints no table or runs past 60 seconds is one warning line, and the
     greeting still appears; without the setting nothing runs and nothing prints.
 - The outside skills SE's agents rely on (`[roles]` of SE's `se.toml`,
-  [AGENTS.md "Agents and skills"](../AGENTS.md#agents-and-skills)): the greeting names, in one line,
+  [guidance/project/agents-and-skills.md](../guidance/project/agents-and-skills.md)): the greeting names, in one line,
   each one whose plugin the session lacks, with the roles that rely on it.
   - A plugin counts as present where Claude Code's record of the installed plugins names it with
     its marketplace, or where it is cloned into `~/.claude/skills/` (as the cloud's SE is).

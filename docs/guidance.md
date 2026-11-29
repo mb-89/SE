@@ -40,7 +40,7 @@ tags and calls "collect the guidance for this template"
   is the union of both.
 - **Every note is also a skill.** Its front matter carries the two keys a skill needs, `name` and
   `description`, beside `tags` and the optional `overrides`. The build that writes SE's agents and
-  skills into the layout both hosts read ([AGENTS.md "Agents and skills"](../AGENTS.md#agents-and-skills))
+  skills into the layout both hosts read ([guidance/project/agents-and-skills.md](../guidance/project/agents-and-skills.md))
   writes each note as one skill, so a host that offers skills to the agent offers each note too.
 
 ```markdown

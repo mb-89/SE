@@ -9,7 +9,7 @@ version: 1.0.0
 kind: interface
 reader: fleet
 says: "A cold reviewer session's prompt: its agent file, the pull request, the repository, SE's session, and an optional scope."
-tags: ["prompt", "session", "reviewer"]
+tags: ["prompt", "session", "reviewer", "project"]
 message: "Act as the reviewer agent defined in {se}/agents/reviewer.md.\nPull request: {pr}\nRepository: {repository}\nSE session: {report_to}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

@@ -2,7 +2,7 @@
 
 # Rules
 
-The 93 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 100 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -80,6 +80,13 @@ The 93 rules in force, one per guidance note: each rule of the rule book (guidan
 | `rules-pub` | The section pub of SE's rules: publishing and security. Each of its rules is a note beside this one. |
 | `rules-tst` | The section tst of SE's rules: testing and quality. Each of its rules is a note beside this one. |
 | `rules-wrk` | The section wrk of SE's rules: work and fleet. Each of its rules is a note beside this one. |
+| `se-agent-guide` | SE's own repository at a glance: publishable, one owner per fact, no backwards compatibility, scripts ad hoc and components long-term. Read it before any change to SE. |
+| `se-agents-and-skills` | How SE's agents, skills and guidance notes are written once and built for both hosts. Read it before you change an agent, a skill or a guidance note of SE. |
+| `se-neutral-home` | No tracked file of SE names where SE lives; how SE derives its own location. Read it before you write a host, an owner or a repository into SE. |
+| `se-public-check-lists` | The public check's lists of terms, its false positives, its hooks and the history rewrite. Read it before you add a term, an allow entry or a hook to SE's public check. |
+| `se-public-safety` | The check that keeps SE publishable: its commit gates, the project identity and CI's gate. Read it before you commit, push or change the public check. |
+| `se-repository-hygiene` | What SE's repository hygiene and its dangling-reference check refuse, and the one command that writes the fixes. Read it before you add a file, a script or a link to SE. |
+| `se-tests` | SE's test suites, when each runs, and the rules its tests keep: no processes, no mutated checkout, file order, kern, the test environment. Read it before you test a change to SE. |
 | `test-paths-on-windows` | How a new test builds and compares paths so the Windows leg of CI passes. Load it before writing a test that builds a path. |
 | `tests-spawn-no-processes` | Tests start no processes: code under test runs in-process, each door is real in one contract test only. Load it before writing or changing a test. |
 | `tst-001` | Fakes that behave: Each door has a fake held to one contract suite that runs against both the fake and the real thing, every other test uses the fake, and the real thing is called only in that suite and once for each affected command at delivery. |

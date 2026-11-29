@@ -13,7 +13,7 @@ an issue or pull request URL).
 - **Without it:** history fills with references that point nowhere or reveal a private tracker.
 - **Prevents:** a dangling reference in history; a private tracker named in a public repository.
 - **Implementations:**
-  - se: the public check's commit gates ([Public safety](../../AGENTS.md#public-safety));
+  - se: the public check's commit gates ([Public safety](../../guidance/project/public-safety.md));
     `integrate` writes its merge messages without them
     ([What the project provides](../work-model/references/project.md#what-the-project-provides)).
 - **Related:** pub-001

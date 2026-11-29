@@ -15,7 +15,7 @@ integration branch past a failing one.
   in CI.
 - **Implementations:**
   - se: the suite (`uv run pytest -q`) that `integrate` runs before each integration push, the
-    [public check](../../AGENTS.md#public-safety) on every push, and this book's check.
+    [public check](../../guidance/project/public-safety.md) on every push, and this book's check.
   - se: each overhaul scrutinizes the tests with the questions of `templates/overhaul-questions.md`,
     each answered from a fact [`<se>/scripts/overhaul.py facts`](../../scripts/overhaul.py)
     computes: the doors and their reaches, the spawn marks, the repeated and over-broad tests and

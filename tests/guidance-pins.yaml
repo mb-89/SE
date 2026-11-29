@@ -42,6 +42,13 @@ escalation:
 field-report:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
   - rule-ids
   - flake-at-base
   - platform-code-legs
@@ -82,9 +89,23 @@ housekeeping:
 integrator-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
 landing:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
 landing-report:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -329,6 +350,13 @@ retro-part:
 retro-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
 review:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -421,6 +449,13 @@ review-done:
 reviewer-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
 routed:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -471,3 +506,10 @@ work-file:
 worker-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests

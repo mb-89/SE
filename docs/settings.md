@@ -30,14 +30,14 @@ key, which matches no project identity and so verifies nothing.
 
 `work_tickets.py push` refuses without one, and `work_tickets.py release` commits its release
 with that identity explicitly, whatever the checkout's configuration or environment says. The
-[public check](../AGENTS.md#public-safety) refuses a commit not yet pushed whose author or committer
+[public check](../guidance/project/public-safety.md) refuses a commit not yet pushed whose author or committer
 differs from it.
 
 `integration_branch` is owned by the
 [work model](../src/skills/work-model/references/delivery.md#integration-branch).
 
 `public_check` makes `work_tickets.py integrate` run se's
-[public check](../AGENTS.md#public-safety) on the merged tree and every merged commit before it pushes
+[public check](../guidance/project/public-safety.md) on the merged tree and every merged commit before it pushes
 its landing branch; on a failure it pushes nothing, leaves the integration branch as it was and
 escalates. `work_tickets.py push` runs its push gate first.
 
@@ -53,7 +53,7 @@ remote-tracking branches count as held by origin; a local tag proves nothing abo
 The check before every push knows its destination remote: it gates each commit that remote does
 not hold yet, and a local-list line `remote:<remote name> <regex>` stops only the pushes to that
 remote, so one checkout with two remotes keeps a term from one while the other may receive it.
-The local list's line forms are [Public safety](../AGENTS.md#public-safety)'s.
+The local list's line forms are [Public safety](../guidance/project/public-safety.md)'s.
 
 `components` is the project's component listing command, an argument array run without a shell
 in the checkout, such as obs's `["uv", "run", "obs-components"]`.
@@ -183,7 +183,7 @@ forbids = ["go", "run", "./cmd/kern", "forbids"]
 
 `[commit_checks]` names a project's own commit checks, each a name and its command, an argument
 array run without a shell. se's commit hook (`.githooks/pre-commit`, after the
-[public check](../AGENTS.md#public-safety)) runs each in a copy of the staged tree, so code that
+[public check](../guidance/project/public-safety.md)) runs each in a copy of the staged tree, so code that
 breaks one is refused before it is committed, not first at landing.
 
 - **The staged tree.** The copy holds the index, the tree the commit records: an unstaged edit
@@ -193,7 +193,7 @@ breaks one is refused before it is committed, not first at landing.
   code and its command, with its output below; one that cannot start refuses it too. Each passing
   one prints `commit check <name>: passed`.
 - **Every project.** A repository that runs se's hooks from se as a module runs its own table
-  ([Public safety](../AGENTS.md#public-safety), "Hooks"); unset, the hook runs nothing more.
+  ([Public safety](../guidance/project/public-safety.md), "Hooks"); unset, the hook runs nothing more.
   `scripts/commit_checks.py` owns the table and the run.
 
 ### Rule of five
@@ -221,7 +221,7 @@ A project runs it at commit as one of its [commit checks](#commit-checks):
 Every integration lands on the integration branch through a landing pull request and its check
 `check`, as one commit on the tested base: se's `main` ruleset allows no force push and no
 deletion, keeps the history linear and requires `check`
-([AGENTS.md "Public safety"](../AGENTS.md#public-safety)). How that commit reaches `main` is the
+([guidance/project/public-safety.md](../guidance/project/public-safety.md)). How that commit reaches `main` is the
 setting `landing` below. `work_tickets.py integrate` does all of it:
 
 1. It merges the work branch into origin's newest integration branch on `land/<branch>` (the
@@ -254,7 +254,7 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      marker `<!-- se:field-report-in <n> -->`.
    - The check's field-report step reads that marker and checks the description of work pull
      request `<n>`, the field report, against its work issue
-     ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).
+     ([guidance/project/public-safety.md](../guidance/project/public-safety.md)).
 3. It waits for the check `check` on the landing head, polling every 30 s for up to an hour; a
    conclusion other than success merges nothing and escalates. A repository whose host has no
    runners accepts the integrator's status instead ([Landing without CI](tests.md#landing-without-ci)).

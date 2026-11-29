@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""SE's own checkout's hygiene: the checks of the repository, not of its code (AGENTS.md "Tests").
+"""SE's own checkout's hygiene: the checks of the repository, not of its code (guidance/project/tests.md).
 
 They read SE's checkout through git's real door, so they are a check of the tree (se.toml
 `[tests.checks.hygiene]`, run before the suite wherever it runs), not tests;
@@ -19,7 +19,7 @@ each named with its check.
   missing file and no undefined subcommand (`scripts/references.py`);
 - public: the checkout passes its public check (pub-001), with its history: SE's own line (`se_line`);
 - neutral-home: no tracked text file names the owner of the checkout's origin, nor its
-  `<owner>/<repository>`, which `scripts/se_home.py` reads from origin (AGENTS.md "Neutral home"),
+  `<owner>/<repository>`, which `scripts/se_home.py` reads from origin (guidance/project/neutral-home.md),
   outside HOME_ALLOWED; a workflow or action (`.github/workflows/`, `.github/actions/`, at any depth)
   is checked even inside an allowed folder, as it calls SE's files as local copies
   (`scripts/se_workflows.py`); a checkout whose home cannot be known skips it, naming why;

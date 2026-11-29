@@ -14,7 +14,7 @@ Every push goes through a command that runs its gates, and a gate is never bypas
 - **Implementations:**
   - se: `work_tickets.py push` (never `git push` by hand) and `deliver`
     ([worker procedure](../../agents/worker.md#procedure)); pre-push hooks and CI
-    ([Public safety](../../AGENTS.md#public-safety)); the PreToolUse hook refuses a
+    ([Public safety](../../guidance/project/public-safety.md)); the PreToolUse hook refuses a
     hand-typed `git push`, `--no-verify` or raw GitHub write by the doors' block list
     ([templating.md "Templates"](../../docs/templating.md#templates)).
 - **Related:** wrk-005, pub-006

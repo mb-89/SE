@@ -17,5 +17,5 @@ se), and never a real e-mail address.
 - **Implementations:**
   - se: `work_tickets.py sync` writes the identity into the checkout
     ([Commit identity and public check](../work-model/references/project.md#what-the-project-provides)); the public check's
-    commit gates refuse another identity ([Public safety](../../AGENTS.md#public-safety)).
+    commit gates refuse another identity ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** pub-001, pub-003

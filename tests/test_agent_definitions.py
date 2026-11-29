@@ -666,8 +666,7 @@ def test_the_host_procedure_uses_the_se_tools_where_present_and_the_scripts_othe
 
 
 def test_agents_md_names_the_focused_and_complete_test_commands():
-    text = normalized(ROOT / "AGENTS.md")
-    tests = text.split("## Tests", 1)[1].split(" ## ", 1)[0]
+    tests = normalized(ROOT / "guidance" / "project" / "tests.md")
     assert "| Suite | Command | When it runs |" in tests
     assert "| Focused | `uv run pytest -q tests/<file>.py`" in tests
     assert "| Complete | `uv run pytest -q` and the suites beside it |" in tests
@@ -683,8 +682,8 @@ def test_the_work_model_owns_where_the_commit_identity_and_the_public_check_come
     assert "runs the project's setup command before its first commit" in provides
     assert "else the project's `identity` (`mb <mb>` for se), and never a real e-mail address" in rule(
         "pub-002")
-    assert "[pub-002](guidance/rules/pub/pub-002.md)" in normalized(
-        ROOT / "AGENTS.md")
+    assert "[pub-002](../rules/pub/pub-002.md)" in normalized(
+        ROOT / "guidance" / "project" / "public-safety.md")
     assert "[commit identity](../skills/work-model/references/project.md#what-the-project-provides)" in normalized(
         AGENTS / "worker.md")
 
@@ -751,7 +750,7 @@ def test_the_worker_installs_the_hooks_before_its_first_commit():
     setup = procedure.index("in a fresh clone, first run the project's setup command that installs its hooks")
     assert setup < procedure.index("`work_tickets.py sync`") < procedure.index("commit as the work model's")
     assert "[public check](../skills/work-model/references/project.md#what-the-project-provides) runs on every commit and push" in worker
-    assert "`scripts/setup.sh`" in " ".join(normalized(ROOT / "AGENTS.md").split("## Public safety", 1)[1].split())
+    assert "`scripts/setup.sh`" in normalized(ROOT / "AGENTS.md")
 
 
 def test_the_worker_runs_what_the_acceptance_names_including_the_suite():

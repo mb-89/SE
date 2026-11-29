@@ -1,6 +1,6 @@
 """Repository hygiene's logic, on the git door's fake: the checks themselves are
 `scripts/hygiene.py`, a step of CI's `check` job that reads SE's own checkout through the real door
-(AGENTS.md "Tests"); here each fails on a fixture.
+(guidance/project/tests.md); here each fails on a fixture.
 
 Three rules hold for every tracked file: no binary file, no file over `MAX_BYTES`, and no marker
 of unfinished work in `scripts/` or `tests/` that names no issue. One holds for scripts, tests, kern

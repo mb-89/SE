@@ -7,7 +7,7 @@ version: 1.0.0
 kind: document
 reader: fleet
 says: "A work pull request's description: the field report between its markers."
-tags: ["pull-request", "field-report", "rules", "pub", "tst"]
+tags: ["pull-request", "field-report", "rules", "pub", "tst", "project"]
 checker: work_tickets:field_report_problems
 applies:
   actions: ["pr.create", "pr.edit"]

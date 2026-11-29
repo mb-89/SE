@@ -14,5 +14,5 @@ file.
 - **Prevents:** a private term published by the list that guards it.
 - **Implementations:**
   - se: the public check refuses to run while git tracks the local list; `<se>/scripts/setup.sh` and
-    `setup.ps1` add it to `.gitignore` ([Public safety](../../AGENTS.md#public-safety)).
+    `setup.ps1` add it to `.gitignore` ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** pub-001

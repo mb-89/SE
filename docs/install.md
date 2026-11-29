@@ -67,7 +67,7 @@ folder is outside your project. Claude Code asks you to allow this the first tim
 
 Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
 ([VS Code 1.110 release notes](https://code.visualstudio.com/updates/v1_110)), as the
-[public check](../AGENTS.md#public-safety) refuses a `Co-authored-by` line in every pushed commit.
+[public check](../guidance/project/public-safety.md) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs
 [scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home, Python 3.11 or

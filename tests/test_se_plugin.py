@@ -30,6 +30,8 @@ def checkout(tmp_path_factory):
     shutil.copytree(ROOT / "guidance", root / "guidance")
     shutil.copytree(ROOT / "templates", root / "templates")
     shutil.copytree(ROOT / "docs", root / "docs")  # the pages the agents and skills link
+    (root / "components").mkdir()
+    shutil.copy(ROOT / "components" / "README.md", root / "components")  # the project guidance links it
     shutil.copytree(ROOT / "scripts", root / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / ".github" / "ISSUE_TEMPLATE", root / ".github" / "ISSUE_TEMPLATE")
     shutil.copy(ROOT / ".github" / "pull_request_template.md", root / ".github")

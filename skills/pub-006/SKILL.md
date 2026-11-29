@@ -13,5 +13,5 @@ A finding is fixed by removing the content or by a reasoned allow entry, never b
 - **Prevents:** a leak pushed past a hook; a false positive silenced without a reason.
 - **Implementations:**
   - se: `.public-check-allow`, whose header owns its format; CI runs the commit gates on every push
-    to `main` ([Public safety](../../AGENTS.md#public-safety)).
+    to `main` ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** wrk-006, pub-001

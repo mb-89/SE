@@ -17,5 +17,5 @@ VCS content.
 - **Implementations:**
   - se: the decision skill's [note shape](../decision/SKILL.md#the-decision-note) uses roles;
     the public check applies private scan terms from the local list and names only locations
-    and labels in refusals ([Public safety](../../AGENTS.md#public-safety)).
+    and labels in refusals ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** pub-001, pub-005

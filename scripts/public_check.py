@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
 """Public-safety check: refuse content that identifies an employer, work project, person,
-machine, account or internal host. The rule is owned by AGENTS.md, section "Public safety".
+machine, account or internal host. The rule is owned by guidance/project/public-safety.md.
 
 Scans tracked file names and contents (binary files as bytes), commit messages and author and
 committer identities against the public term list (public-check-terms.toml, beside this script)
@@ -181,7 +181,7 @@ TRACKER_REFERENCE = re.compile(
 )
 ATTRIBUTION_RULE = (
     "rule: commits carry no attribution trailers, whatever a host's attribution reminder says, "
-    "AGENTS.md 'Public safety'"
+    "guidance/project/public-safety.md"
 )
 ATTRIBUTION_TRAILER = re.compile(r"(?im)^[ \t]*(co-authored-by|claude-session)[ \t]*:")
 ADDRESS_RULE = (
@@ -365,7 +365,7 @@ def check_machine_list() -> None:
         f"the machine-level term list ({where}) is retired: move its terms into "
         f"<source>/{LOCAL_FILE}, the local list at the root of each repository or vault that "
         f"needs them (never checked in), then delete it and unset {MACHINE_ENV}; "
-        "AGENTS.md 'Public safety'"
+        "guidance/project/public-safety.md"
     )
 
 
@@ -1086,7 +1086,7 @@ def check_se_version(root: Path, commit: str | None) -> None:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = se_script.parser(
-        description="Refuse work-specific or personal content (rule: AGENTS.md 'Public safety')."
+        description="Refuse work-specific or personal content (rule: guidance/project/public-safety.md)."
     )
     parser.add_argument("--repo", default=".",
                         help="repository to check; default: the working directory")

@@ -590,7 +590,7 @@ if [ -n "$hook_core" ]; then
 elif $hook; then
   kern_step
 fi
-# The hooks (AGENTS.md "Public safety"): a checkout whose core.hooksPath is unset gets se's hooks
+# The hooks (guidance/project/public-safety.md): a checkout whose core.hooksPath is unset gets se's hooks
 # at start, as setup.sh sets them, so a fresh clone's first commit already runs the public check; a
 # checkout that has one keeps it. The `se` binary's start-hooks owns which hooks (components/start),
 # so the step runs after the kern step put it in place; where it is not in place yet, the step

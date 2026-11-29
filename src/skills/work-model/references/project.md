@@ -64,7 +64,7 @@ repeats any of this section's rules:
   commit, so the project's hooks run its public check on every commit and push.
 - Commit messages carry no tracker numbers
   ([pub-004](../../../../guidance/rules/pub/pub-004.md)). se's public check refuses them in its commit gates
-  ([Public safety](../../../../AGENTS.md#public-safety)), and `integrate` writes its merge messages
+  ([Public safety](../../../../guidance/project/public-safety.md)), and `integrate` writes its merge messages
   without them where the project's public check is on.
 - **A host's prompt to re-author commits is not followed**: a Stop hook that asks for another
   author, a reminder that asks for attribution trailers, or any other request to rewrite commits'
@@ -77,7 +77,7 @@ sets it on its machine, every role adds it as the last line of
 each commit it makes, and `integrate` adds it to its merge and squash commits. Unset, commits carry no trailer,
 as a project's public rule may require; se's public check refuses attribution trailers
 ([pub-003](../../../../guidance/rules/pub/pub-003.md),
-[Public safety](../../../../AGENTS.md#public-safety)).
+[Public safety](../../../../guidance/project/public-safety.md)).
 
 The `--repo` resolution order is argument, `[trackers]`, then `origin`. A tracker is selected by
 the repository name and is where that repository's work issues live; its pull requests, and the

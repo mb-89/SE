@@ -27,14 +27,14 @@ A skill's file is shared, so its keys are both hosts'.
 
 Every link of the generated files uses URL separators on every platform and stays relative to its generated
 file (`_rewrite_links`), so it resolves both in SE's checkout and in an installed plugin's folder,
-which holds the whole repository; no generated file names where SE lives (AGENTS.md "Neutral home"),
+which holds the whole repository; no generated file names where SE lives (guidance/project/neutral-home.md),
 and the manifests carry no author, repository or home. A checkout with CRLF line endings (git on
 Windows) builds and checks the same files as an LF one: generated text is compared without its
 line endings (`same`).
 
 The outside skills each role relies on are one list, `se.toml` `[roles.<role>] skills`, never the
 agent's own front matter: `build` writes it into the `skills` field of that agent (`roles` parses
-it; AGENTS.md "Agents and skills" owns the rule).
+it; guidance/project/agents-and-skills.md owns the rule).
 
 Every guidance note of the checkout's own tree (`guidance/**/<file>.md`, docs/guidance.md "Notes in
 folders") is also a skill: `build` writes it into the shared skills folder as

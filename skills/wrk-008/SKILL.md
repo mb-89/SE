@@ -17,5 +17,5 @@ written.
   - se: the owner's rule as landed, [Neutral by construction](../work-model/references/other-repositories.md#neutral-by-construction),
     its workflows, [Neutral workflows](../work-model/references/other-repositories.md#neutral-workflows), and a checkout with more
     than one remote, [More than one remote](../work-model/references/other-repositories.md#more-than-one-remote); `<se>/scripts/hygiene.py`'s
-    check `neutral-home` ([Neutral home](../../AGENTS.md#neutral-home)).
+    check `neutral-home` ([Neutral home](../../guidance/project/neutral-home.md)).
 - **Related:** pub-001, pub-005, gen-001

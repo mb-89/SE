@@ -15,7 +15,7 @@ a host's attribution reminder says.
 - **Prevents:** an address or session link in public history; a host's default overriding the
   owner's rule.
 - **Implementations:**
-  - se: the public check's commit gates ([Public safety](../../AGENTS.md#public-safety));
+  - se: the public check's commit gates ([Public safety](../../guidance/project/public-safety.md));
     `commit_trailer` is the one trailer a machine may set
     ([What the project provides](../work-model/references/project.md#what-the-project-provides)).
 - **Related:** pub-002

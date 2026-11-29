@@ -35,7 +35,7 @@ go = "components/go.mod"                     # in place of ref: the version that
 | `url` | refused: an entry names no address, since a component is found by its name. A machine that needs another place says so in the machine-local file below. |
 | `se.lock` | next to `se.toml`, it records, as `[components.<name>]`, the release each `version` range and `go` pin of the tree chose, with its version and commit; `sync` and `update` write it and the repository commits it. |
 | Component names | the name of the component's repository, compared without case: 1 to 32 letters, digits and `-`, starting with a letter or digit. Other keys are errors. |
-| The component `se` | se itself; its pin is the se the [public check](../AGENTS.md#public-safety) must run: exactly its `ref`, or any se whose `se.toml` version its `version` range admits. |
+| The component `se` | se itself; its pin is the se the [public check](../guidance/project/public-safety.md) must run: exactly its `ref`, or any se whose `se.toml` version its `version` range admits. |
 
 A common repository lists only components that are public. Work-only components on private hosts
 are listed the same way, in a work repository that uses the common ones; a common repository never

@@ -1,4 +1,4 @@
-# The public term list of scripts/public_check.py (rule: AGENTS.md "Public safety"): the generic
+# The public term list of scripts/public_check.py (rule: guidance/project/public-safety.md): the generic
 # terms every source is checked against, read from the se module the check runs from. Terms a
 # source keeps private, and public entries it switches off, go into its local list,
 # .public-check.local, which is never checked in.

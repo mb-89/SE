@@ -11,7 +11,7 @@ only):
   web-flow committer included, so no account login remains;
 - every commit and tag message loses its attribution trailers (`Co-Authored-By:`,
   `Claude-Session:`, any case) and its tracker references, with the same detectors as the commit
-  gates (scripts/public_check.py, AGENTS.md "Public safety"), and every body line that holds an
+  gates (scripts/public_check.py, guidance/project/public-safety.md), and every body line that holds an
   email address, with the public list's `email-address` term read without its accept filter, so
   service and noreply addresses go too; an address in the subject line is cut out of it;
 - every tag moves to its commit's rewritten commit; trees, dates and tag names stay as they are,

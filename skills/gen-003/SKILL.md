@@ -16,6 +16,6 @@ Logging and help never block, and a check that guards something refuses when it 
 - **Implementations:**
   - se: [`<se>/scripts/public_check.py`](../../scripts/public_check.py) exits 2 on a setup
     error, on a shallow clone that hides commits and on a running se off its pin
-    ([Public safety](../../AGENTS.md#public-safety)); `field-report --check` refuses a report
+    ([Public safety](../../guidance/project/public-safety.md)); `field-report --check` refuses a report
     it cannot match to the issue.
 - **Related:** pub-001, pub-007, wrk-006

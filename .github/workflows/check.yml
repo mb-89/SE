@@ -1,4 +1,4 @@
-# SE's CI, the one check main's ruleset requires by its name `check` (AGENTS.md "Public safety"):
+# SE's CI, the one check main's ruleset requires by its name `check` (guidance/project/public-safety.md):
 # on every pull request and every push to the integration branch, every check the integration runs:
 # the public check's commit gate, the generated layout, the command reference, the
 # hygiene of SE's own checkout, a pull request's field report and the complete suite within its
@@ -70,7 +70,7 @@ jobs:
           # those after its old tip, or all its commits where that tip is unknown, without those
           # the integration branch holds; otherwise as to the integration branch. Its git goes
           # through se's git door (scripts/git_door.py).
-          refused="::error::public-check (scripts/public_check.py, AGENTS.md 'Public safety') refused the commits it names: amend each named commit as its line says (for a Co-authored-by line, without the line, and turn off the editor's co-author setting, docs/install.md 'Install'), then push again"
+          refused="::error::public-check (scripts/public_check.py, guidance/project/public-safety.md) refused the commits it names: amend each named commit as its line says (for a Co-authored-by line, without the line, and turn off the editor's co-author setting, docs/install.md 'Install'), then push again"
           if [ -n "$BASE_REF" ]; then
             range="refs/remotes/origin/$BASE_REF..$AFTER"
             echo "public-check: gating $range, the commits of the pull request into $BRANCH"

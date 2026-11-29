@@ -205,7 +205,7 @@ always rendered through the template.
     on it, then run `work_tickets.py unhold` with its number, which checks it against its template
     and lifts the hold where it passes.
 - The check also runs the two layers of `scripts/public_check.py` over the title and the body
-  ([Public safety](../AGENTS.md#public-safety)): the committed public list, and the checkout's
+  ([Public safety](../guidance/project/public-safety.md)): the committed public list, and the checkout's
   private `.public-check.local`, which nothing committed refers to, where it holds one.
   - A hit names the field and the list, never the term: stop and ask the owner. `--hold` never
     files such a text.

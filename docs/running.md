@@ -242,7 +242,7 @@ jobs:
 - A project's own commit gate gates a pull request with the first call below, in the
   checked-out merge of its head into its base, the tree its landing lands, judged by that tree's
   allow list; its range is the commits its head holds and its base does not.
-- It gates a push with the second call, by branch ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).
+- It gates a push with the second call, by branch ([guidance/project/public-safety.md](../guidance/project/public-safety.md)).
   To the integration branch: the commits after its old tip, or where that tip is unknown those no
   other branch holds, gated whole.
 - To a work branch, where the integration branch is the default branch and origin's ref for it

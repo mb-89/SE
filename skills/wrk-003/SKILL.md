@@ -18,5 +18,5 @@ branch, or at the pin the project sets.
     [docs/start.md](../../docs/start.md#start-and-refresh));
     `work_tickets.py sync` merges the newest integration branch before intake and every ticket;
     the public check refuses an se off the project's pin
-    ([Public safety](../../AGENTS.md#public-safety)).
+    ([Public safety](../../guidance/project/public-safety.md)).
 - **Related:** pub-007, wrk-001

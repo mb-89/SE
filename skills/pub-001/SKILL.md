@@ -16,6 +16,6 @@ account or an internal host.
 - **Implementations:**
   - se: [`<se>/scripts/public_check.py`](../../scripts/public_check.py) with the public and the
     local list, run by the hooks, by `work_tickets.py push` and in CI
-    ([Public safety](../../AGENTS.md#public-safety)); work-specific content lives in separate
+    ([Public safety](../../guidance/project/public-safety.md)); work-specific content lives in separate
     repositories that use se as a module.
 - **Related:** pub-002, pub-005, gen-003
