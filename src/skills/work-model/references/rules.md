@@ -1212,16 +1212,18 @@ A finding is fixed by removing the content or by a reasoned allow entry, never b
 
 ### pub-007 One se version per check
 
-A repository that pins se is checked only by se at that pin.
+Every verdict names the se commit that ran it, and a project holds no se pin: the se that runs is
+the one that checks it.
 
-- **Why:** two se versions apply two sets of rules; a verdict must say which one it used.
+- **Why:** two se versions apply two sets of rules; a verdict must say which one it used, and a pin
+  would make the project choose the version of the method an agent works on it with.
 - **Without it:** a check passes under one se and fails under another, and nobody can tell which
-  is right.
-- **Prevents:** a change that passes locally and fails in CI because the se versions differ.
+  is right; a project pinned to an old se never meets a newer check.
+- **Prevents:** a verdict that names no version; a project drifting on an old major of se.
 - **Implementations:**
-  - se: the public check refuses an se off the pin with exit code 2 and names the se commit in every
-    verdict; `<se>/scripts/se_modules.py sync` brings the clone there
-    ([Public safety](../../../../AGENTS.md#public-safety)).
+  - se: the public check names the se commit in every verdict and compares no pin; `se_modules.py`
+    refuses `[components.se]` or `[modules.se]` in a project, naming its removal
+    ([Public safety](../../../../AGENTS.md#public-safety), docs/method.md "The pin").
 - **Related:** wrk-003, gen-003
 
 ### pub-008 Roles, not personal names

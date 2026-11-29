@@ -9,7 +9,7 @@ require (
 	github.com/pelletier/go-toml/v2 v2.4.3
 	golang.org/x/sys v0.41.0
 	gopkg.in/yaml.v3 v3.0.1
-	kern v3.1.0+incompatible
+	kern/v4 v4.0.0
 )
 
 require (
@@ -33,4 +33,4 @@ require (
 
 // kern at the version required above, which `uv run python scripts/se_modules.py sync kern` places
 // there (se.toml [modules.kern]).
-replace kern => ../.se/modules/kern
+replace kern/v4 => ../.se/modules/kern

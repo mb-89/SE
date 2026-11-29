@@ -15,8 +15,8 @@ import (
 	toml "github.com/pelletier/go-toml/v2"
 	"gopkg.in/yaml.v3"
 
-	"kern/git"
-	"kern/home"
+	"kern/v4/git"
+	"kern/v4/home"
 )
 
 // SE's own checkout's hygiene, `se hygiene`: the checks of the repository, not of its code

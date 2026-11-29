@@ -1,8 +1,7 @@
-"""SE's composite actions for a sharded suite (docs/tests.md "Test budget")."""
+"""SE's composite actions, `kern-at-pin` and its own `release-kind` gate (docs/running.md "Workflows")."""
 
 import re
 from pathlib import Path
-from manual import page
 
 PROJECT = Path(__file__).resolve().parents[1]
 ACTIONS = sorted((PROJECT / ".github" / "actions").glob("*/action.yml"))
@@ -25,14 +24,3 @@ def test_the_actions_run_python_unbuffered_so_their_output_stays_in_order():
     for path in ACTIONS:
         text = path.read_text(encoding="utf-8")
         assert text.count("python3 ") == text.count('PYTHONUNBUFFERED: "1"') == 1, path
-
-
-def test_the_readme_states_the_actions_python_requirement_and_notice():
-    readme = page("tests")
-    budget = readme[readme.index("## Test budget"):]
-    budget = budget[:budget.index("\n## ", 1)]
-    assert "Python 3.11 or later" in budget and "`tomllib`" in budget
-    assert "Node 24" in budget
-    assert ("`Suite time: 66.1 s (limit 120 s; slowest of 2 shards: 66.1 s (shard\n  1))`"
-            in budget)
-    assert "Where a shard failed, it prints no time" in budget

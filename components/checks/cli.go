@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"kern/cli"
+	"kern/v4/cli"
 )
 
 // root is the checkout a verb checks: its flag, else the folder it runs in, made absolute.

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // The fixture of tests/checks_cases.py: a small checkout planting a finding of each check Go

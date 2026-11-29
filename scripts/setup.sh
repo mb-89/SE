@@ -1,9 +1,11 @@
 #!/bin/sh
 # Installs se's git hooks (public-safety check) into a repository: se itself by default, or the
-# repository given as the first argument, such as a project that uses se as a module. Also adds the
-# public check's local list (.public-check.local, never checked in) to the repository's .gitignore,
-# installs the merge driver of generated files (merge.se-generated), and sets the repository's
-# commit identity as work_tickets.py sync does, so its first commit already carries it. Its git
+# repository given as the first argument, such as a project SE works on. All of it is the
+# checkout's local configuration, never a file the project commits (docs/method.md "What CI still
+# checks"): it ignores the public check's local list (.public-check.local, never checked in) in
+# the checkout's info/exclude where no .gitignore of it does, installs the merge driver of generated
+# files (merge.se-generated), and sets the repository's commit identity as work_tickets.py sync
+# does, so its first commit already carries it. Its git
 # goes through se's git door (scripts/git_door.py). In se's own checkout it then installs obs's
 # adapter component obs-html where it is missing, which the docs and decks build with
 # (`build_docs.py --install-html`).
@@ -43,13 +45,14 @@ echo "core.hooksPath of $repo set to $hooks"
 "$script" git_door.py -C "$repo" config merge.se-generated.driver true
 echo "merge driver se-generated of $repo set"
 local_list=.public-check.local
-ignore="$repo/.gitignore"
-if ! grep -qxF -e "$local_list" -e "/$local_list" "$ignore" 2>/dev/null; then
-    if [ -s "$ignore" ] && [ -n "$(tail -c 1 "$ignore")" ]; then
-        echo >> "$ignore"
+exclude="$("$script" git_door.py -C "$repo" rev-parse --path-format=absolute --git-path info/exclude)"
+if ! grep -qxF -e "$local_list" -e "/$local_list" "$repo/.gitignore" "$exclude" 2>/dev/null; then
+    mkdir -p "$(dirname "$exclude")"
+    if [ -s "$exclude" ] && [ -n "$(tail -c 1 "$exclude")" ]; then
+        echo >> "$exclude"
     fi
-    echo "$local_list" >> "$ignore"
-    echo "$local_list added to $ignore"
+    echo "$local_list" >> "$exclude"
+    echo "$local_list added to $exclude"
 fi
 "$se_root/.githooks/se-script" work_tickets.py identity --worktree "$repo"
 if [ "$repo" = "$se_root" ]; then

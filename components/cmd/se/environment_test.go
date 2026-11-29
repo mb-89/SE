@@ -3,10 +3,10 @@ package main
 import (
 	"testing"
 
-	"kern/components/clock"
-	"kern/components/github"
-	"kern/components/session"
-	"kern/index"
+	"kern/v4/components/clock"
+	"kern/v4/components/github"
+	"kern/v4/components/session"
+	"kern/v4/index"
 )
 
 // SE's wiring reaches the environment only through the components kern's

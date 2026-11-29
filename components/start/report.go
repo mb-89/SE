@@ -496,20 +496,8 @@ func takeOutside(s State, root, se string) string {
 	if root != "" {
 		where = filepath.ToSlash(filepath.Join(root, "se.toml"))
 	}
-	remedy := fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: uv run python %s/scripts/se_modules.py update %s`,
+	return fmt.Sprintf(`to take it, set version = "^%d.%d" in [components.%s] of %s, then run: uv run python %s/scripts/se_modules.py update %s`,
 		outside[0], outside[1], item.Name, where, filepath.ToSlash(se), item.Name)
-	if item.Name != "se" {
-		return remedy
-	}
-	low, _, ok := item.bounds()
-	if !ok {
-		return remedy
-	}
-	inUse := low
-	if item.Version != nil {
-		inUse = *item.Version
-	}
-	return remedy + ", " + upgradeSections(inUse[0], outside[0])
 }
 
 func rangeOf(item Item) string {

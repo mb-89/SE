@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"kern/cli"
-	"kern/components/github"
+	"kern/v4/cli"
+	"kern/v4/components/github"
 )
 
 // Request is what `se fleet check` reads on stdin: what a caller read of the fleet, each issue and

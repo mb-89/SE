@@ -17,10 +17,9 @@ kind or a field key a later release added (OLDER_THAN_TREE), as a released binar
 release that carries them reaches the session.
 
 `go_door.py <verb> [<arguments>]` runs `se <verb>` so, for a command line that names no binary
-(se.toml `[tests.checks]`, `[commit_checks]`): the value of each of PATH_FLAGS made absolute, its
-stdout printed, its exit code 0 or 1 returned, 2 where it could not answer. A commit check runs in a copy of the index, which holds no kern clone
-to build from: there the door builds from the committing checkout, SE_CHECKOUT
-(scripts/commit_checks.py), where its own checkout holds none.
+(se.toml `[tests.checks]`, `[commit_checks]`, as `<se>/scripts/go_door.py`): the value of each of
+PATH_FLAGS made absolute, its stdout printed, its exit code 0 or 1 returned, 2 where it could not
+answer.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
@@ -107,15 +106,6 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def build_root() -> Path:
-    """The checkout the door builds the binary from: its own, else, where that holds no kern clone
-    (a commit check's copy of the index), the committing checkout SE_CHECKOUT names."""
-    named = os.environ.get("SE_CHECKOUT", "")
-    if not (ROOT / ".se" / "modules" / "kern").is_dir() and named and (Path(named) / "components").is_dir():
-        return Path(named)
-    return ROOT
-
-
 def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
          ) -> tuple[int, str]:
     """The exit code and stdout of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary
@@ -129,10 +119,9 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
         older = done.returncode == 2 or (done.returncode != 0 and older_than_tree(done.stderr or ""))
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
-    checkout = build_root()
-    if older and (checkout / "components" / "go.mod").is_file():
+    if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
-                                capture_output=True, text=True, encoding="utf-8", cwd=checkout / "components")
+                                capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")
     asked = " ".join(words[:2])
     if done is None:
         raise GoDoorError(f"no se binary answers se {asked}, and {ROOT} holds no components/ "

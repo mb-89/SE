@@ -414,3 +414,10 @@ def test_the_check_job_calls_the_release_kind_action_and_it_runs_the_gate() -> N
     assert ('python3 "$GITHUB_ACTION_PATH/../../../scripts/pr_issues.py" --release-kind '
             '--repo "$WORKTREE"') in action
     assert "GITHUB_TOKEN: ${{ inputs.token }}" in action and "default: ${{ github.token }}" in action
+
+
+def test_references_on_another_host_name_its_issue_urls():
+    # integrate runs the rule on a work pull request of any host (SE#1766): the issue's URL there counts.
+    body = "Refs https://git.example/owner/tracker/issues/5\n\nFixes https://github.com/owner/tracker/issues/6"
+    assert pr_issues.references(body, "owner/tracker", "git.example") == [("refs", 5)]
+    assert pr_issues.references(body, "owner/tracker") == [("fixes", 6)]

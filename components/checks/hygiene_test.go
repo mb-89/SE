@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // scripted answers SE's Python checks by script name: its stdout and exit code; python_syntax.py
