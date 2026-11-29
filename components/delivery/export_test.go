@@ -24,3 +24,6 @@ func DeletedAuthoredSentences(root, branch string) ([]string, error) {
 
 // ModuleURL is moduleURL, for its test.
 var ModuleURL = moduleURL
+
+// AuthoredText is authoredText, for its test.
+var AuthoredText = authoredText
