@@ -1,4 +1,4 @@
-"""scripts/se_start.py, deprecated for one release (docs/upgrading.md "SE 23"): each command hands its
+"""scripts/se_start.py, deprecated for one release (docs/upgrading.md "SE 24"): each command hands its
 options to the se binary's verb of the same job and answers with its output and exit code."""
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ spec.loader.exec_module(se_start)
     (["--root", "proj", "update"], ["update", "--root", "proj"]),
 ))
 def test_each_deprecated_command_hands_its_options_to_the_se_binarys_verb(argv, verb, fake_processes, monkeypatch, capsys):
-    monkeypatch.setattr(se_start.go_door, "binary", lambda root: "se")
+    monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: "se")
     fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 3, f"answered {' '.join(call.words[1:])}\n", ""))
     assert se_start.main(argv) == 3
     [call] = fake_processes.calls
@@ -32,10 +32,40 @@ def test_each_deprecated_command_hands_its_options_to_the_se_binarys_verb(argv, 
                           f"in the next major release; run: se {verb[0]} --se ")
 
 
+def test_a_released_ses_trial_start_of_this_release_answers_through_the_releases_own_binary(fake_processes, monkeypatch,
+                                                                                       capsys, tmp_path):
+    """SE 20 to 23 accept a new release only where its `se_start.py --cache <file> --root <project> status
+    --offline` exits 0 with `SE <version> started` (v21.0.0's `_starts`): the release's own binary
+    (go_door.start_binary, never the machine's installed `se`) answers it with its start-status."""
+    asked = []
+    monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: asked.append(root) or "se-9.9.9")
+    fake_processes.on("se-9.9.9", lambda call: subprocess.CompletedProcess(call.words, 0, "SE 9.9.9 started\n", ""))
+    cache, project = tmp_path / "cache.json", tmp_path / "project"
+    assert se_start.main(["--cache", str(cache), "--root", str(project), "status", "--offline"]) == 0
+    assert asked == [se_start.SE_ROOT]
+    [call] = fake_processes.calls
+    assert call.words == ["se-9.9.9", "start-status", "--se", str(se_start.SE_ROOT), "--root", str(project),
+                          "--cache", str(cache), "--offline"]
+    out, err = capsys.readouterr()
+    assert "SE 9.9.9 started" in out
+    assert err.startswith("se_start.py status is deprecated and stays only while released SEs trial-start through it")
+
+
+def test_status_hands_every_option_of_the_greeting_to_start_status(fake_processes, monkeypatch):
+    monkeypatch.setattr(se_start._load("go_door"), "start_binary", lambda root=None: "se")
+    fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 0, "", ""))
+    assert se_start.main(["status", "--hook", "--host", "copilot", "--note", "a", "--note", "b",
+                          "--kern-failed", "why"]) == 0
+    [call] = fake_processes.calls
+    assert call.words == ["se", "start-status", "--se", str(se_start.SE_ROOT), "--kern-failed", "why", "--hook",
+                          "--host", "copilot", "--note", "a", "--note", "b"]
+
+
 def test_every_option_and_command_says_it_is_deprecated():
     parser = se_start.build_parser()
     helps = [action.help for action in parser._actions if action.help and action.dest not in ("help",)]
     subparsers = next(action for action in parser._actions if action.dest == "command")
     helps += [choice.help for choice in subparsers._choices_actions]
     helps += [action.help for action in subparsers.choices["boot"]._actions if action.dest == "upgrade"]
+    helps += [action.help for action in subparsers.choices["status"]._actions if action.dest != "help"]
     assert helps and all(text.startswith("Deprecated") for text in helps), helps

@@ -112,13 +112,15 @@ guide (`upgrade_guide.py show --json`).
   and never touched. A module pinned by commit is reported, and only the module command's
   [`update`](running.md#commands) moves it.
 - `refresh` takes no choices. It checks now, then moves each due item: it checks the new version
-  out into a temporary worktree first, checks that it starts (its `se.toml` names that version; for
-  SE, the se binary's `start-status` runs on it) and only then switches. A module's lock moves in
-  `se.lock`; commit it.
+  out into a temporary worktree first, checks that it starts (its `se.toml` names that version) and
+  only then switches. A module's lock moves in `se.lock`; commit it.
+  - For SE, the trial start is the new release's own entrance, `se_start.py --cache <file>
+    [--root <project>] status --offline`, which every released SE runs and which answers through
+    that release's own binary, never the running one; it must greet `SE <version> started`.
 - SE itself moves the way it was [installed](install.md#install):
   - a git checkout, including the cloud's setup-script clone, is fast-forwarded, or checked out
     where it is detached;
-  - an installed Claude Code plugin is updated with `claude plugin update`, then `start-status`
+  - an installed Claude Code plugin is updated with `claude plugin update`, then the trial start
     runs on the new install; where it does not start, Claude Code's record of the plugin is put back to the
     old install. Restart Claude Code to load the new one;
   - any other copy (a Copilot copy) is checked against the `repository` of its plugin manifest;

@@ -249,14 +249,16 @@ func expectVersion(path string, version Version, what string) error {
 	return nil
 }
 
-// starts says whether SE at se starts: this binary's `start-status --offline` on it greets with
-// version, its cache in scratch.
+// starts says whether SE at se starts: its own trial entrance, `se_start.py --cache <file>
+// [--root <project>] status --offline`, greets with version, its cache in scratch. It is the
+// entrance every released SE trial-starts a new release through, and it runs that release's own
+// binary (scripts/go_door.py `start_binary`), never this one, which may lack what the new tree needs.
 func starts(ctx context.Context, se, root, scratch string, version Version, run Run) error {
-	argv := []string{Self(), "start-status", "--se", se, "--cache", filepath.Join(scratch, "cache.json")}
+	args := []string{"--cache", filepath.Join(scratch, "cache.json")}
 	if root != "" {
-		argv = append(argv, "--root", root)
+		args = append(args, "--root", root)
 	}
-	argv = append(argv, "--offline")
+	argv := python(se, "se_start.py", append(args, "status", "--offline")...)
 	started, cancel := context.WithTimeout(ctx, TrialTimeout)
 	defer cancel()
 	out, errs, code, err := run(started, se, argv)

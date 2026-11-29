@@ -16,7 +16,7 @@ Placeholders, used throughout:
 
 ## Following the guide
 
-An SE that has the update (`se update` from SE 23 on, `se_start.py update` from SE 13.1) runs
+An SE that has the update (`se update` from SE 24 on, `se_start.py update` from SE 13.1) runs
 steps 1 to 4 by itself: `/se:update` ([docs/boot.md "The update"](boot.md#the-update)). An older
 one follows them by hand.
 
@@ -28,7 +28,7 @@ one follows them by hand.
    - Check: `grep -m1 '^version' <se>/se.toml` prints the newest version, and
      `git -C <project> config core.hooksPath` names `<se>/.githooks`.
 2. **Take what the pins admit, then list what lies beyond them.** `se boot --se <se> --upgrade`
-   (`se_start.py boot --upgrade` before SE 23) brings the checkout current and moves SE and every
+   (`se_start.py boot --upgrade` before SE 24) brings the checkout current and moves SE and every
    lock to the newest release its pin admits ([docs/boot.md "The boot"](boot.md#the-boot)); its
    rows name each release beyond a pin, `breaking` or `newer`, whose sections this guide holds.
    - A `se.toml` that still holds `[modules]` is refused from SE 8 on: there, run it after the
@@ -551,35 +551,6 @@ On main, released as 17.0.0 at the next release.
 
 ## SE 23
 
-### The start's checks and moves are the `se` binary's verbs
-
-- **Change:** `scripts/se_start.py`'s `check`, `refresh`, `boot` and `update` are the `se`
-  binary's `start-check`, `refresh`, `boot` and `update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
-  - The script stands for this release as a deprecated forward to them and goes in the next
-    major. Each verb takes `--se <se>` with the `--root`, `--local` and `--cache` the script took.
-  - Its deprecated `status` is gone: the greeting is `se start-status`.
-- **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
-  replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
-  `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 23's has
-  none of them, so update it first (a new session's start places it).
-- **Check:** `git grep -n se_start.py` prints nothing, and `se boot --se <se>; echo $?` prints `0`
-  last.
-
-### Every start runs the update
-
-- **Change:** every session's start runs the update before its agent gets control, `se
-  start-update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)): the checkout
-  current, SE to its newest release across a major too, the pins and locks moved.
-  - Its lines open `Update at start:`, and the guide's sections are in
-    `.se/.runtime/start-update.md`.
-  - The refresh within a major, `se start-refresh`, is gone, and so is any step that asks an
-    agent to run `/se:update` first.
-- **Steps:** remove from the project's agent files, session prompts and instructions every step
-  that runs `/se:update` or `se_start.py update` at a session's start; keep `/se:update` for a
-  start whose lines say the update stopped or failed.
-- **Check:** `git grep -nE "se:update.{0,40}first|first.{0,40}se:update|start-refresh"` prints
-  nothing.
-
 ### A session starts with its role's prompt template
 
 - **Change:** every session SE's roles start takes its prompt from its role's template,
@@ -612,6 +583,38 @@ On main, released as 17.0.0 at the next release.
   `mcp__se__queue`) and its command `queue status` instead.
 - **Check:** `git grep -nE "se/tickets|mcp__se__tickets"` prints nothing, and
   `se queue status --worktree .` prints the queue's report.
+
+## SE 24
+
+### The start's checks and moves are the `se` binary's verbs
+
+- **Change:** `scripts/se_start.py`'s `check`, `refresh`, `boot` and `update` are the `se`
+  binary's `start-check`, `refresh`, `boot` and `update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)).
+  - The script stands for this release as a deprecated forward to them and goes in the next
+    major. Each verb takes `--se <se>` with the `--root`, `--local` and `--cache` the script took.
+  - Its `status` stays, deprecated, while a released SE trial-starts a new release through it
+    (`se_start.py --cache <file> [--root <project>] status --offline`); the greeting is `se start-status`.
+- **Steps:** wherever the project's files name `se_start.py` (scripts, docs, `AGENTS.md`, CI),
+  replace `uv run python <se>/scripts/se_start.py [--root <r>] <command>` by
+  `se <verb> --se <se> [--root <r>]`, `check` as `start-check`; an se binary older than SE 24's has
+  none of them, so update it first (a new session's start places it).
+- **Check:** `git grep -n se_start.py` prints no line but the trial start's `status`, and
+  `se boot --se <se>; echo $?` prints `0` last.
+
+### Every start runs the update
+
+- **Change:** every session's start runs the update before its agent gets control, `se
+  start-update` ([docs/start.md "Start and refresh"](start.md#start-and-refresh)): the checkout
+  current, SE to its newest release across a major too, the pins and locks moved.
+  - Its lines open `Update at start:`, and the guide's sections are in
+    `.se/.runtime/start-update.md`.
+  - The refresh within a major, `se start-refresh`, is gone, and so is any step that asks an
+    agent to run `/se:update` first.
+- **Steps:** remove from the project's agent files, session prompts and instructions every step
+  that runs `/se:update` or `se_start.py update` at a session's start; keep `/se:update` for a
+  start whose lines say the update stopped or failed.
+- **Check:** `git grep -nE "se:update.{0,40}first|first.{0,40}se:update|start-refresh"` prints
+  nothing.
 
 ## obs 6
 

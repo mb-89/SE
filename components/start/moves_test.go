@@ -24,7 +24,8 @@ const (
 	toolRemote = "https://git.example.org/team/tool.git"
 )
 
-// mover is the fake of the programs a move runs: the trial's `start-status`, which greets with the
+// mover is the fake of the programs a move runs: the trial's start, its tree's `se_start.py ...
+// status --offline` (trialTree), which greets with the
 // version its tree's se.toml sets or fails as its BROKEN file says; `se_modules.py lock`, which
 // writes the lock; Claude Code's command line, claude; SE's finder and upgrade guide, finder.
 type mover struct {
@@ -32,6 +33,18 @@ type mover struct {
 	claude func(args []string) (string, string, int)
 	finder func(dir string, argv []string) (string, string, int)
 	calls  [][]string
+}
+
+// trialTree is the SE tree whose trial entrance argv runs, `<se>/scripts/se_start.py --cache <file>
+// [--root <project>] status --offline` as released SEs run it; "" for any other command.
+func trialTree(argv []string) string {
+	for i, a := range argv {
+		if strings.HasSuffix(a, "/scripts/se_start.py") && len(argv) > i+2 && argv[len(argv)-2] == "status" &&
+			argv[len(argv)-1] == "--offline" && argv[i+1] == "--cache" {
+			return filepath.FromSlash(strings.TrimSuffix(a, "/scripts/se_start.py"))
+		}
+	}
+	return ""
 }
 
 func after(argv []string, flag string) string {
@@ -46,8 +59,8 @@ func after(argv []string, flag string) string {
 func (m *mover) run(_ context.Context, dir string, argv []string) (string, string, int, error) {
 	m.calls = append(m.calls, argv)
 	switch {
-	case len(argv) > 1 && argv[1] == "start-status":
-		se := after(argv, "--se")
+	case trialTree(argv) != "":
+		se := trialTree(argv)
 		if broken, err := os.ReadFile(filepath.Join(se, "BROKEN")); err == nil {
 			return "", string(broken), 1, nil
 		}
@@ -380,4 +393,28 @@ func TestSEAtALocalPathIsNeverTouched(t *testing.T) {
 		t.Fatal(lines)
 	}
 	equal(t, r.git.repos[r.se].head, head)
+}
+
+// A release is trial-started through its own entrance, as every released SE trial-starts it: its
+// tree's `se_start.py --cache <file> --root <project> status --offline` (v21.0.0's `_starts`),
+// which runs that release's own binary, never the running one.
+func TestASEReleaseIsTrialStartedThroughItsOwnEntranceAsReleasedSEsRunIt(t *testing.T) {
+	r := newRepos(t)
+	if lines, ok := r.refresh(); !ok {
+		t.Fatal(lines)
+	}
+	var trials [][]string
+	for _, call := range r.programs.calls {
+		if trialTree(call) != "" {
+			trials = append(trials, call)
+		}
+	}
+	if len(trials) == 0 {
+		t.Fatal("no trial start ran")
+	}
+	argv := trials[0]
+	at := trialTree(argv)
+	equal(t, argv[:6], []string{"uv", "run", "--no-project", "--python", ">=" + start.PythonVersion, "python"})
+	equal(t, argv[6:8], []string{filepath.ToSlash(filepath.Join(at, "scripts", "se_start.py")), "--cache"})
+	equal(t, argv[9:], []string{"--root", r.project, "status", "--offline"})
 }

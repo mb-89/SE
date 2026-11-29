@@ -284,12 +284,15 @@
 ]
 "se_start.py" = [
     "--cache (deprecated)",
+    "--host (deprecated)",
     "--local (deprecated)",
+    "--note (deprecated)",
     "--root (deprecated)",
     "--upgrade (deprecated)",
     "boot (deprecated)",
     "check (deprecated)",
     "refresh (deprecated)",
+    "status (deprecated)",
     "update (deprecated)",
 ]
 "se_switches.py" = [

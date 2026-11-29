@@ -78,3 +78,51 @@ def test_no_binary_at_all_hands_the_call_to_go_run(tmp_path, binary, fake_proces
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"], missing)
     fake_processes.on("go", lambda call: Answer(0, json.dumps({"template": "", "refused": False, "findings": []})))
     assert template_door.check("free text", root=tmp_path)["refused"] is False
+
+
+
+def released_tree(tmp_path: Path, version: str) -> Path:
+    """A release's tree: its components/ declare the se binary's version, beside its own bootstrap."""
+    tree = tmp_path / "release"
+    (tree / "components").mkdir(parents=True)
+    (tree / "components" / "release.toml").write_text(f'version = "{version}"\n', encoding="utf-8")
+    (tree / "scripts").mkdir()
+    (tree / "scripts" / "bootstrap.sh").write_text("", encoding="utf-8")
+    return tree
+
+
+def installed_old_binary(tmp_path: Path, monkeypatch) -> Path:
+    """The machine's `~/.se/bin/se`, an older binary than the release's, also PATH's `se`."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    installed = tmp_path / ".se" / "bin" / "se"
+    installed.parent.mkdir(parents=True)
+    installed.write_text("old", encoding="utf-8")
+    monkeypatch.setattr(go_door.shutil, "which", lambda name: str(installed) if name == "se" else None)
+    return installed
+
+
+def test_a_release_starts_with_its_own_binary_though_an_older_one_is_installed_and_on_path(
+        tmp_path, fake_shell, monkeypatch):
+    """A trial start of a new release, on a machine whose `~/.se/bin/se` and PATH's `se` are an older
+    binary without the release's verbs, runs the release's own binary: its bootstrap places it at
+    `~/.se/bin/se-<version>` (`--release-binary`), and `~/.se/bin/se` stays the old one."""
+    installed = installed_old_binary(tmp_path, monkeypatch)
+    tree = released_tree(tmp_path, "9.9.9")
+    placed = tmp_path / ".se" / "bin" / f"se-9.9.9{'.exe' if go_door.os.name == 'nt' else ''}"
+    places = []
+
+    def place(invocation):
+        places.append(invocation.arguments)
+        placed.write_text("new", encoding="utf-8")
+        return f"{placed}\n"
+    fake_shell.on("bash", place)
+    assert go_door.start_binary(tree) == str(placed) and placed.read_text(encoding="utf-8") == "new"
+    assert go_door.start_binary(tree) == str(placed) and len(places) == 1  # placed once, then found
+    assert places[0][-1] == "--release-binary" and installed.read_text(encoding="utf-8") == "old"
+
+
+def test_a_release_whose_binary_cannot_be_placed_starts_with_the_installed_one(tmp_path, fake_shell, monkeypatch):
+    installed = installed_old_binary(tmp_path, monkeypatch)
+    fake_shell.on("bash", lambda invocation: 1)
+    assert go_door.start_binary(released_tree(tmp_path, "9.9.9")) == str(installed)
+    assert go_door.start_binary(tmp_path / "no-release") == str(installed)
