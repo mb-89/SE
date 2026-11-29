@@ -29,6 +29,10 @@ SCRIPTS = PROJECT / "scripts"
 
 # Each forced worktree removal SE's scripts may make, keyed by file and enclosing function.
 FORCED_REMOVALS = {
+    ("scripts/work_tickets.py", "start_worktree"): (
+        "the worktree `start` made a moment before for a worker whose claim then failed: empty but "
+        "for the checkout at the newest main, removed so a failed start leaves nothing behind"
+    ),
     ("scripts/work_tickets.py", "ref_checkout"): (
         "the temporary worktree of `suite --compare`, made by SE in a temporary folder beside the "
         "checkout and "
