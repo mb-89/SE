@@ -23,9 +23,9 @@ from shell_paths import BASH, WINDOWS, sh
 ROOT = Path(__file__).resolve().parents[1]
 pytestmark = pytest.mark.skipif(BASH is None or shutil.which("uv") is None,
                                 reason="bootstrap.sh runs in bash and runs SE's scripts through uv")
-# What an installed SE's start reads: its scripts, its manifest, lock and release pins (kern's
-# among them, components/go.mod), its layout.
-TREE = ("scripts", "se.toml", "se.lock", ".claude-plugin", "agents", "skills", "components/release.toml",
+# What an installed SE's start reads: its scripts, its manifest and release pins (kern's among them,
+# components/go.mod), its layout; its se.lock is a local cache, never committed (kern_at_its_lock).
+TREE = ("scripts", "se.toml", ".claude-plugin", "agents", "skills", "components/release.toml",
         "components/go.mod", ".gitignore")
 # The greeting of the fake se binary below: SE's version from the se.toml of `--se`, and the
 # notes for the session.
@@ -128,10 +128,13 @@ def behind(tmp_path, shared_fake_git):
 
 
 def kern_at_its_lock(se: Path) -> None:
-    """The installed SE's kern clone at the commit its se.lock locks, as a placed one stands, so
-    the start places nothing (bootstrap.sh kern_place reads its HEAD file)."""
+    """The installed SE's kern clone at the commit its local cache se.lock records, as an earlier
+    start left both (docs/modules.md "The lock"), so the start places nothing (bootstrap.sh
+    kern_place reads its HEAD file). The cache is this checkout's, which the suite's setup wrote."""
     import tomllib
-    ref = tomllib.loads((se / "se.lock").read_text(encoding="utf-8"))["components"]["kern"]["ref"]
+    lock = (ROOT / "se.lock").read_text(encoding="utf-8")
+    (se / "se.lock").write_text(lock, encoding="utf-8", newline="\n")
+    ref = tomllib.loads(lock)["components"]["kern"]["ref"]
     head = se / ".se" / "modules" / "kern" / ".git" / "HEAD"
     head.parent.mkdir(parents=True)
     head.write_text(f"{ref}\n", encoding="utf-8", newline="\n")

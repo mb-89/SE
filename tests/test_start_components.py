@@ -221,7 +221,7 @@ def test_two_ranges_of_one_runtime_that_admit_no_common_version_stop_the_start_n
     ('[runtimes]\ncobol = "^1"\n', "se.toml: runtime 'cobol' is none SE knows; known: go, node, "
                                     "python, uv (se_runtimes.py PROBES adds one)"),
     ('[runtimes]\ngo = ">=1.22"\n', "se.toml: runtime go: module go: version must be a semver range "
-                                     "such as ^1.4, ~1.4.2 or 1.4.2, got '>=1.22'"),
+                                     "such as ^1.4, ~1.4.2, 1.4.2 or >=1.2,<2, got '>=1.22'"),
     ('[[runtimes]]\ngo = "^1"\n', 'se.toml: [runtimes] must be a table of <runtime> = "<version range>"'),
 ])
 def test_a_runtimes_table_it_cannot_read_stops_the_start_naming_it(tree, table, refusal):
