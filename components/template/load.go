@@ -19,6 +19,7 @@ const (
 	ProjectRepository = "project"
 	FileAction        = "file.write"
 	MessageAction     = "message.send"
+	SessionAction     = "session.create"
 	interfaceKind     = "interface"
 	codeKind          = "code"
 	NotInInput        = "Not in input"
@@ -35,7 +36,7 @@ const (
 
 var (
 	// Actions are the writes a template shapes.
-	Actions        = []string{"issue.create", "issue.edit", "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit", "deck.build", FileAction, MessageAction}
+	Actions        = []string{"issue.create", "issue.edit", "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit", "deck.build", FileAction, MessageAction, SessionAction}
 	readers        = []string{"owner", "fleet"}
 	fieldKinds     = []string{"line", "text", "choice", "list", "object", "issue", "checklist", "code", "node", "register", "rows", "case"}
 	templateKinds  = []string{"document", "block", "entry", "interface", "code"}

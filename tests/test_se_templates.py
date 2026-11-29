@@ -675,6 +675,14 @@ def test_the_plugins_hook_line_prints_exactly_the_deny(tmp_path, shared_fake_git
     assert "the work template refuses" in denial(result.stdout)
     calls = (tmp_path / "hook-home" / "calls").read_text(encoding="utf-8")
     assert calls.startswith(f"hook PreToolUse --root {sh(root)} <<") and SESSION in calls
+    # the host's create_session goes to the session gate as well, whatever its server
+    started = json.dumps({"hook_event_name": "PreToolUse", "session_id": SESSION, "cwd": str(root),
+                          "tool_name": "mcp__claude-code-remote__create_session",
+                          "tool_input": {"prompt": "Work on the issue.", "source_url": "https://example.com/a/b"}})
+    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root))
+    assert result.returncode == 0 and "session-prompt template" in denial(result.stdout)
+    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root), SE_TEMPLATES_GATE="off")
+    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
 
 
 @pytest_hook
@@ -1719,3 +1727,52 @@ def test_the_template_switch_leaves_the_command_layer_on(capsys, monkeypatch, tm
     text = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(tmp_path), "tool_name": "Bash",
                        "tool_input": {"command": "gi" + "t push"}})
     assert "raw version-control write" in denial(gate(capsys, monkeypatch, text))
+
+
+# The session gate: a role's session starts with its prompt template filled, and its repository.
+
+def session_payload(cwd: Path, **given) -> str:
+    return json.dumps({"hook_event_name": "PreToolUse", "session_id": SESSION, "cwd": str(cwd),
+                       "tool_name": "mcp__claude-code-remote__create_session", "tool_input": given})
+
+
+def worker_prompt(**changes) -> str:
+    return work_tickets.message_text("worker-prompt", {
+        "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
+        "place": "branch", "checkout": "templates-interfaces", "report_to": "session_0123", **changes})
+
+
+def test_the_session_gate_passes_a_filled_prompt_whose_repository_the_call_starts_with(
+        capsys, monkeypatch, tmp_path):
+    for source in ("https://example.com/alice/project", "https://example.com/Alice/project.git/"):
+        assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=worker_prompt(), source_url=source)) == ""
+    assert gate(capsys, monkeypatch, session_payload(tmp_path, title="no prompt")) == ""
+
+
+def test_the_session_gate_denies_a_prompt_that_is_no_filled_session_prompt_template(
+        capsys, monkeypatch, tmp_path):
+    source = "https://example.com/alice/project"
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt="Work on #12.", source_url=source)))
+    assert "is none of integrator-prompt, researcher-prompt, retro-prompt, reviewer-prompt, worker-prompt" in reason
+    assert "work_tickets.py message write <role>-prompt --fields-json" in reason
+    extra = worker_prompt() + "\nAlso clean up the docs."
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt=extra, source_url=source)))
+    assert "starts as the worker-prompt template but is not it as a whole" in reason
+    assert "notes" in reason
+    noted = worker_prompt(notes=[{"note": "Also clean up the docs."}])
+    assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=noted, source_url=source)) == ""
+
+
+def test_the_session_gate_denies_a_session_without_the_repository_its_prompt_names(
+        capsys, monkeypatch, tmp_path):
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt=worker_prompt())))
+    assert "the session would start without its repository" in reason and "alice/project" in reason
+    reason = denial(gate(capsys, monkeypatch, session_payload(
+        tmp_path, prompt=worker_prompt(), source_url="https://example.com/alice/other")))
+    assert "names the repository alice/project, and source_url https://example.com/alice/other another" in reason
+
+
+def test_the_hook_sends_create_session_to_the_gate_by_the_tool_the_gate_judges():
+    text = HOOK.read_text(encoding="utf-8")
+    assert se_templates.SESSION_TOOLS == ("create_session",)
+    assert '== *__create_session ||' in text and 'filed "$payload" || spawned "$payload"' in text

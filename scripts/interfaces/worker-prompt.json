@@ -1,0 +1,91 @@
+{
+  "template": "se/worker-prompt",
+  "version": "1.0.0",
+  "says": "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope.",
+  "message": "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\n{scope}\n{notes}",
+  "rows": {
+    "scope": "Scope: {item}",
+    "notes": "Note: {note}"
+  },
+  "cases": {
+    "place": {
+      "worktree": "Worktree: {checkout}",
+      "branch": "Branch: {checkout}"
+    }
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "se": {
+        "type": "string",
+        "description": "The root of the SE checkout the agent file lives under, `<se>` in SE's texts; `work_tickets.py message write` fills it with its own SE's root where it is not given."
+      },
+      "issue": {
+        "type": "string",
+        "description": "The work issue's URL, or the explicit authorized-fix request that stands in for it."
+      },
+      "repository": {
+        "type": "string",
+        "description": "The repository the session starts with, `<owner>/<repository>`: the create_session call's source_url names the same one, so the session never starts without its checkout."
+      },
+      "place": {
+        "type": "string",
+        "enum": [
+          "worktree",
+          "branch"
+        ],
+        "description": "worktree where the session works in a worktree its starter made (`work_tickets.py start`), branch where it is the session's outcome branch (the work model's Without gh)."
+      },
+      "checkout": {
+        "type": "string",
+        "description": "The worktree's absolute path, or the branch's name: the work issue's title."
+      },
+      "report_to": {
+        "type": "string",
+        "description": "The integrator session the worker sends its one delivery notice to."
+      },
+      "scope": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Optional: one row per issue, pull request or path the session's scope holds beyond what the lines above name, such as an issue grouped with the work issue."
+      },
+      "notes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "note"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Optional: one row per line the starter adds for this session alone, such as the person's words for it with their date; the agent file and the work model own every rule, so a note repeats none."
+      }
+    },
+    "required": [
+      "se",
+      "issue",
+      "repository",
+      "place",
+      "checkout",
+      "report_to"
+    ],
+    "additionalProperties": false
+  }
+}

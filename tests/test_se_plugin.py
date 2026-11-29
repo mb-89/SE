@@ -177,7 +177,7 @@ def test_check_refuses_a_generated_file_without_source_and_build_removes_it(chec
 
 
 def test_each_agent_and_skill_has_one_source_and_one_generated_file(checkout):
-    for role in ("se", "integrator", "worker", "reviewer"):
+    for role in sorted(path.stem for path in (checkout / "src" / "agents").glob("*.md")):
         assert (checkout / "src" / "agents" / f"{role}.md").is_file()
         assert (checkout / "agents" / f"{role}.md").is_file()
     assert not (checkout / ".github" / "agents").exists(), "one file per agent, or VS Code lists it twice"
@@ -188,7 +188,7 @@ def test_each_agent_and_skill_has_one_source_and_one_generated_file(checkout):
 
 def test_each_agent_keeps_every_tool_but_asking_in_its_one_file(checkout):
     """No `tools` list: Claude Code would read it as an allow-list and take Agent from the agent."""
-    for role in ("se", "integrator", "retro", "worker", "reviewer"):
+    for role in sorted(path.stem for path in (checkout / "src" / "agents").glob("*.md")):
         front_matter = (checkout / "agents" / f"{role}.md").read_text(encoding="utf-8").split("---")[1]
         assert "disallowedTools: AskUserQuestion" in front_matter, role
         assert "tools:" not in front_matter.replace("disallowedTools:", ""), role
@@ -338,9 +338,11 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
     for kind in ("agents", "skills"):
         for name in sorted(path.stem for path in (ROOT / "src" / kind).iterdir()):
             assert f"`se:{name}`" in row, name
-    work_model = (ROOT / "src" / "skills" / "work-model" / "SKILL.md").read_text(encoding="utf-8")
-    prompts = re.findall(r"Act as the \w+ agent defined in <se>/(\S+?\.md)", cloud + work_model)
-    assert {"agents/se.md", "agents/worker.md"} <= set(prompts)
+    # each role SE or an integrator starts takes its prompt from its template, `templates/<role>-prompt.md`
+    started = "\n".join(path.read_text(encoding="utf-8").replace("{se}", "<se>")
+                         for path in (ROOT / "templates").glob("*-prompt.md"))
+    prompts = re.findall(r"Act as the \w+ agent defined in <se>/(\S+?\.md)", cloud + started)
+    assert {f"agents/{path.name}" for path in (ROOT / "src" / "agents").glob("*.md")} == set(prompts)
     for path in prompts:
         assert (checkout / path).is_file(), path
 
@@ -384,8 +386,7 @@ def front(path: Path) -> list[str]:
 
 
 def test_se_toml_names_every_role_and_each_relies_on_no_outside_skill_today():
-    assert se_plugin.roles() == {"se": [], "integrator": [], "retro": [], "reviewer": [],
-                                 "worker": []}
+    assert se_plugin.roles() == {path.stem: [] for path in (ROOT / "src" / "agents").glob("*.md")}
 
 
 def test_a_roles_skills_are_preloaded_into_that_agent(tmp_path):
@@ -422,7 +423,7 @@ def test_an_agents_own_skills_field_is_refused_for_the_one_list(tmp_path, capsys
 def test_every_generated_agent_holds_to_copilots_fields_and_claude_codes_it_ignores(checkout):
     files = se_plugin.expected(checkout)
     agents = [path for path in files if path.parent.as_posix() == "agents"]
-    assert len(agents) == 5 and se_plugin.validate(files) == []
+    assert len(agents) == len(list((checkout / "src" / "agents").glob("*.md"))) and se_plugin.validate(files) == []
     for path in agents:
         fields = agent_lint.fields(files[path].decode())
         assert set(fields) <= agent_lint.COPILOT_AGENT_FIELDS | agent_lint.CLAUDE_AGENT_FIELDS, path

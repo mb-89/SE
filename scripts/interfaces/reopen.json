@@ -1,0 +1,30 @@
+{
+  "template": "se/reopen",
+  "version": "1.0.0",
+  "says": "A reopened work issue: the one follow-up it is reopened for, and when it closes.",
+  "message": "Reopened (SE, {date}) for one follow-up: {follow_up}\nCloses when: {closes}",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "date": {
+        "type": "string",
+        "description": "The day SE made the change, such as `29 Nov`."
+      },
+      "follow_up": {
+        "type": "string",
+        "description": "The one follow-up the issue is reopened for, in one line."
+      },
+      "closes": {
+        "type": "string",
+        "description": "When it closes: the checkable state that ends the follow-up."
+      }
+    },
+    "required": [
+      "date",
+      "follow_up",
+      "closes"
+    ],
+    "additionalProperties": false
+  }
+}

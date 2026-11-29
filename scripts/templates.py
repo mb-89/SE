@@ -26,7 +26,8 @@ are refused until quoted. It declares:
   inherited;
 - `applies.actions`, the actions it shapes (ACTIONS: `issue.create`, `issue.edit`, `pr.create`,
   `pr.edit`, `pr.merge`, `comment.create`, `comment.edit`, `deck.build`, `file.write`,
-  `message.send`, a message one session sends another): required,
+  `message.send`, a message one session sends another, `session.create`, the prompt a role's
+  session starts with): required,
   so a template without it does not load, except that a block or an entry (PART_KINDS) that only
   a node checks leaves `applies` out and shapes no action of its own; `paths`, the globs of the files a `file.write` template claims,
   relative to the project root (`*` and `?` within a folder, `**` across folders), which goes only
@@ -481,8 +482,10 @@ PROJECT_REPOSITORY = "project"  # that of a project's own, or a --templates fold
 ISSUE_ACTIONS = ("issue.create", "issue.edit")
 FILE_ACTION = "file.write"
 MESSAGE_ACTION = "message.send"
+#: The prompt a role's session starts with (the host's create_session), which the gate judges.
+SESSION_ACTION = "session.create"
 ACTIONS = (*ISSUE_ACTIONS, "pr.create", "pr.edit", "pr.merge", "comment.create", "comment.edit",
-           "deck.build", FILE_ACTION, MESSAGE_ACTION)
+           "deck.build", FILE_ACTION, MESSAGE_ACTION, SESSION_ACTION)
 READERS = ("owner", "fleet")
 KINDS = ("line", "text", "choice", "list", "object", "issue", "checklist", "code", "node", "register",
          "rows", "case")

@@ -134,12 +134,14 @@ ADAPTERS = ("field-report", "landing", "housekeeping", "merge-message", "review"
 NESTING = ("decision", "raid-register", "raid-entry", "requirement", "retro", "overhaul", "standing-questions",
            "overhaul-questions")
 #: The documents a deck is built from (deck.build): the retro's and the overhaul's one report.
-DECKS = ("retro-deck",)
+DECKS = ("retro-deck", "research-report")
 #: The interface templates with fields: the texts SE's sessions pass to each other.
 INTERFACES = ("boot-report", "delivery-notice", "escalation", "generated-marker",
               "rules-page", "skills-page", "sub-agents-page", "retro-due", "retro-part", "retro-doc",
               "finding-ref", "started-comment", "claim-undone", "review-declined", "limit-restart",
-              "release-trailer", "review-done", "run-closed")
+              "release-trailer", "review-done", "run-closed", "worker-prompt", "integrator-prompt",
+              "reviewer-prompt", "retro-prompt", "researcher-prompt", "landing-report", "stop-report",
+              "scope-order", "scope-change", "planned-split", "re-scope", "reopen", "research-done")
 #: The templates that claim files (`file.write`): the work issue's body file and the handover.
 FILES = ("work-file", "handover")
 #: The code templates (docs/templates.md "Code templates"): adapters whose body is the files their
