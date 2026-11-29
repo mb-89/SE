@@ -270,11 +270,11 @@ class Landing:
         method = input_.get("method")
         number = input_.get("pullNumber") or input_.get("issue_number")
         if tool == "pull_request_read" and method == "get" and number == 7:
-            return {"number": 7, "body": self.report, "html_url": "https://localhost/owner/repo/pull/7",
+            return {"number": 7, "body": f"Fixes #5\n\n{self.report}", "html_url": "https://localhost/owner/repo/pull/7",
                     "head": {"ref": "feature/worker", "sha": self.head}}
         if tool == "issue_read" and method == "get" and not self.body:
             return {"number": 5, "title": "feature/worker", "state": "open", "body": self.report,
-                    "comments": 1, "html_url": "https://localhost/owner/tracker/issues/5"}
+                    "labels": ["work"], "comments": 1, "html_url": "https://localhost/owner/tracker/issues/5"}
         if tool == "issue_read" and method == "get_comments":
             return [{"id": 1, "body": "Started: worker", "created_at": "2026-11-14T08:00:00Z",
                      "user": {"login": "owner"}}]

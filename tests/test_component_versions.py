@@ -117,9 +117,11 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
     if kinds:
         report = report.replace("**Release kind:**", f"**Component kinds:** {kinds}\n**Release kind:**", 1)
     integration_fakes(monkeypatch, head)
+    # The fixture's files carry no template marker; the claimed files' check has its own tests.
+    monkeypatch.setattr(work_tickets, "claimed_files_problem", lambda root: None)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, n, repo: {"body": report})
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": branch, "headRefOid": head, "body": report,
+        json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
     return work_tickets.integrate(checkout, number, None, None)
@@ -393,7 +395,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     integration_fakes(monkeypatch, head)
     monkeypatch.setattr(work_tickets, "run_suite", suite)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": report,
+        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": "https://git.example/owner/repo/pull/7"})
         if args[:2] == ["pr", "view"] else ""))
     commit = work_tickets.integrate(main_checkout, 7, None, None)
@@ -409,7 +411,7 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
 
 GUARD_RELEASE = ('version = "0.2.9"\ndownload = "releases/download/se-v{version}"\n'
                  'binary = "se"\npackage = "./cmd/se"\n')
-GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern v{kern}\n\nreplace kern => ./kern\n"
+GUARD_MOD = "module se/components\n\ngo 1.25.0\n\nrequire kern/v4 v{kern}\n\nreplace kern/v4 => ./kern\n"
 
 
 @pytest.mark.skipif(shutil.which("go") is None, reason="Go is not installed")
@@ -453,7 +455,7 @@ def guard_repository(tmp_path: Path) -> Path:
     components/go.mod's require kern to 0.15.0."""
     repo = tmp_path / "repo"
     git_door.run("init", "-q", "-b", "main", str(repo))
-    files = {"components/release.toml": GUARD_RELEASE, "components/go.mod": GUARD_MOD.format(kern="0.14.1"),
+    files = {"components/release.toml": GUARD_RELEASE, "components/go.mod": GUARD_MOD.format(kern="4.0.0"),
              "components/cmd/se/main.go": "package main\n\nfunc main() {}\n",
              "components/kern/go.mod": "module kern\n\ngo 1.25.0\n"}
     for name, text in files.items():
@@ -463,7 +465,7 @@ def guard_repository(tmp_path: Path) -> Path:
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "se 0.2.9", root=repo, env=identity).returncode == 0
     git_ok("-C", str(repo), "tag", "se-v0.2.9")
-    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="0.15.0"), encoding="utf-8", newline="\n")
+    (repo / "components" / "go.mod").write_text(GUARD_MOD.format(kern="4.0.1"), encoding="utf-8", newline="\n")
     git_ok("-C", str(repo), "add", "-A")
     assert git_door.run("commit", "-q", "-m", "kern 0.15.0", root=repo, env=identity).returncode == 0
     return repo
@@ -508,7 +510,8 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
         "generated.yaml": ("generators:\n  - generator: tests/template_cases.py\n    source: templates/\n"
                            f"    outputs:\n      - {CASES}/*.json\n    held_by: generated.yaml\n"
                            f"    regenerate: {json.dumps(command)}\n"),
-        ".gitattributes": f"/{CASES}/*.json linguist-generated merge=se-generated\n",
+        # Marked as SE's generated-files check, which integrate runs on a project's landing, wants it.
+        ".gitattributes": f"/{CASES}/*.json linguist-generated generated-by=tests/template_cases.py merge=se-generated\n",
         **{f"templates/{name}.md": text for name, text in base.items()}, **fresh_cases(base)}
     for name, text in files.items():
         (main_checkout / name).parent.mkdir(parents=True, exist_ok=True)

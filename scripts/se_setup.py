@@ -11,8 +11,10 @@ that uses se as a module. In order:
   places in ~/.se/bin where it is missing;
 - it sets core.hooksPath to se's `.githooks` (relative in se's own checkout) and the merge driver of
   generated files, merge.se-generated (scripts/generated.py "The merge");
-- it adds the public check's local list, `.public-check.local`, to the repository's .gitignore once,
-  after a newline where the file lacks its last;
+- it ignores the public check's local list, `.public-check.local`, in the checkout's `info/exclude`
+  where neither the repository's .gitignore nor that file names it yet, after a newline where the
+  file lacks its last: all of it is the checkout's local configuration, never a file the project
+  commits (docs/method.md "What CI still checks");
 - it sets the repository's commit identity as `work_tickets.py sync` does, so its first commit
   already carries it;
 - in se's own checkout it installs obs's adapter component obs-html where it is missing
@@ -84,16 +86,22 @@ def name_stopped_hooks(se_root: Path, repo: Path, hooks: str) -> None:
 
 
 def ignore_local_list(repo: Path) -> None:
-    """Add the local list to the repository's .gitignore where no line names it yet."""
-    ignore = repo / ".gitignore"
-    text = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
-    lines = text.splitlines()
-    if LOCAL_LIST in lines or f"/{LOCAL_LIST}" in lines:
-        return
+    """Ignore the local list in the checkout's info/exclude where neither it nor the repository's
+    .gitignore names it yet."""
+    found = git_door.run("rev-parse", "--path-format=absolute", "--git-path", "info/exclude", root=repo)
+    if found.returncode:
+        raise SetupError(f"git rev-parse --git-path info/exclude in {repo.as_posix()} failed: {found.stderr.strip()}")
+    exclude = Path(found.stdout.strip())
+    for named in (repo / ".gitignore", exclude):
+        lines = named.read_text(encoding="utf-8").splitlines() if named.is_file() else []
+        if LOCAL_LIST in lines or f"/{LOCAL_LIST}" in lines:
+            return
+    text = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
     if text and not text.endswith("\n"):
         text += "\n"
-    ignore.write_text(f"{text}{LOCAL_LIST}\n", encoding="utf-8", newline="\n")
-    print(f"{LOCAL_LIST} added to {ignore.as_posix()}")
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    exclude.write_text(f"{text}{LOCAL_LIST}\n", encoding="utf-8", newline="\n")
+    print(f"{LOCAL_LIST} added to {exclude.as_posix()}")
 
 
 def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
@@ -119,7 +127,7 @@ def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
             return code
     if copilot:
         import copilot as copilot_install
-        return copilot_install.install(repo, copilot_install.sync)
+        return copilot_install.install(repo)
     return 0
 
 

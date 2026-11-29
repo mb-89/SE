@@ -101,9 +101,10 @@ command = ["uv", "run", "python", "scripts/hygiene.py"]
 [tests.checks.api-surface]
 command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
 
-# SE's Go components, on kern at its pin, as their tests below.
+# SE's Go components, on kern at its pin, as their tests below; lock-only, so a committed se.lock
+# that lags components/go.mod's require fails here, as in CI's check job (work_tickets.py CI_CHECKS).
 [tests.checks.go-vet]
-setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "--frozen", "kern"]
 command = ["go", "vet", "./..."]
 directory = "components"
 
@@ -182,7 +183,7 @@ go = "components/go.mod"
 version = "^10.4.0"
 
 [components.obs-html]
-version = "^0.7.0"
+version = "^0.6.0"
 
 # The repositories the Timeline page shows, one lane each (scripts/timeline.py): a bare name beside
 # SE's home, which comes from origin (scripts/se_home.py).

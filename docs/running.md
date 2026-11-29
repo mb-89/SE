@@ -149,64 +149,45 @@ uv run python <se>/scripts/se_modules.py path <name>
 - `update`:
   - A `version` range moves to its highest matching tag in `se.lock` instead (`--to` is refused
     there; change the range).
-  - `update se` also regenerates the project's copies of SE's workflows and actions at the new
-    pin ([Workflows](#workflows)), so they run the version `se.toml` or `se.lock` pins.
 - Git runs without prompts; credentials come from the machine's git setup.
 
 ## Workflows
 
-A project calls SE's reusable workflows and actions as local copies, `uses: ./.github/...`, which
-SE writes into it at its SE pin. A call of SE's own files would name SE's home, which differs on
-each remote ([Neutral workflows](../src/skills/work-model/references/other-repositories.md#neutral-workflows)).
+A project calls the workflows SE ships as its own plain local copies, `uses: ./.github/...`,
+which SE copies into it once (docs/method.md "The workflows"). A call of SE's own files would name
+SE's home, which differs on each remote
+([Neutral workflows](../src/skills/work-model/references/other-repositories.md#neutral-workflows)), and would tie the
+project to SE's version.
 
 ```sh
-uv run python <se>/scripts/se_workflows.py write [<path>...]
-uv run python <se>/scripts/se_workflows.py check
+uv run python <se>/scripts/se_workflows.py write <path>...
 ```
 
-- What SE ships: `.github/workflows/` `branch-cleanup.yml`, `kern-battery.yml`, `kern-release.yml`
-  and `release.yml`, and the actions `integrator-pass`, `kern-at-pin`, `release-kind`,
-  `suite-shard` and `suite-time` (`SHIPPED` in `scripts/se_workflows.py`).
-  - Every project holds `release-kind`, whichever others it calls (`EVERY_PROJECT`): its required
-    check `check` calls it on each pull request (`uses: ./.github/actions/release-kind`), the gate
-    that refuses a pull request into the integration branch whose description states no release
-    kind ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)). `write` adds it where the
-    pin ships it, and `check` names it missing.
-  - Beside them, the files a project holds as SE has them: `RUNME.sh` and `RUNME.ps1`, the
-    installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`, which its owner
-    triggers by hand; each keeps its triggers (`WHOLE`).
+- What SE ships: `.github/workflows/` `branch-cleanup.yml`, `kern-battery.yml`, `kern-release.yml`,
+  `release.yml` and `ref-maintenance.yml`, the action `kern-at-pin`, and `RUNME.sh` and `RUNME.ps1`
+  (`SHIPPED` in `scripts/se_workflows.py`). None calls SE at run time, and SE ships no CI
+  machinery: a project's CI runs its own tests its own way.
+  - The files a project holds as SE has them keep their triggers (`WHOLE`): `RUNME.sh` and
+    `RUNME.ps1`, the installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`,
+    which its owner triggers by hand. Every other workflow keeps only its `workflow_call`.
   - RUNME's logic stays shell: it runs before Python and uv are on the machine, uv among what it
     installs, and the same file serves projects that hold no Python. So each file of the pair keeps
     one entry-point test, which runs its table of cases (`tests/test_runme.py`).
-- `write` writes the files it names, or regenerates those the project holds. Each is a generated
-  file whose marker (the guidance note
-  [generated-files-are-marked](../guidance/generated-files-are-marked.md)) names `se_workflows.py
-  write` and, as its source, SE's file, the pin and SE's place: its first line, or the line after
-  `RUNME.sh`'s `#!`.
+- `write` copies each file it names, from the SE that runs, where the project holds no such file
+  yet; a file the project holds stays as it is, the project's own. The copy is a plain file with
+  no generated header: from then on the project edits it like any other file, and no SE command
+  regenerates or checks it. A later change to SE's file reaches the project only as a change it
+  takes.
 - `kern-at-pin` checks kern out at the commit a folder's `se.lock` locks into its
   `.se/modules/kern`, refusing a lock whose version is not the `require kern` of the `go.mod` that
   the folder's `se.toml` `[components.kern]` `go` names, naming both lines. A folder whose `se.lock`
   locks no kern and that carries `kern/go.mod` is left as it is; one with neither is refused,
   naming `se_modules.py sync kern`.
   - `kern-battery.yml` calls it before its vet and `kern-release.yml` before its build, so kern is
-    placed one way. `write` adds its copy wherever it writes either workflow, and `check` names it
-    where a project holds either without it.
-- SE's own workflows beside them are not shipped: `check.yml`, `docs.yml` and the templates backstop,
-  `templates.yml`, run on SE's own events ([Templates](templating.md#templates)).
-- The pin is `[components.se]`'s ([Modules](modules.md#modules)), else the one the copies carry, as in an
-  application `se new app` made, or `--ref`.
-- SE's place, how CI reaches it: where `sync` found SE, its clone's origin. One under the
-  project's own owner on its host is `${{ github.repository_owner }}/<name>`, so the copies name no
-  owner; any other names its own `<owner>/<name>`. SE is public, so the run's token reads it.
-- Where SE's file reaches SE's own checkout, the copy checks out SE at the pin instead (in
-  `.se/ci/se`, which the project ignores with `.se/`); a workflow keeps only its `workflow_call`,
-  unless it is held whole.
-- `update se` regenerates them, and `check` fails, naming the file and `write`, where a copy differs
-  from what the pin generates: a project adds it to its integration checks, as SE runs
-  `se_plugin.py check`.
-  - `check` also fails where a workflow calls `suite-time` with a `shards:` number other than
-    `se.toml` `[tests] shards` (default 1), naming both; an expression there is the run's, not
-    compared.
+    placed one way. `write` copies it wherever it copies either workflow.
+- SE's own workflows beside them are not shipped: `check.yml`, `docs.yml`, `release-tag.yml`, the
+  `release-kind` gate and the templates backstop, `templates.yml`, run on SE's own events
+  ([Templates](templating.md#templates)).
 - `branch-cleanup.yml` deletes the branches finished work leaves behind where nothing can be lost:
   a closed pull request's head branch, merged or not, and, in its sweep after every close, daily
   and by hand, every branch whose commits are all on the default branch or whose tip a closed pull
@@ -242,18 +223,7 @@ jobs:
       head_repository: ${{ github.event.pull_request.head.repo.full_name }}
 ```
 
-- A project's own commit gate gates a pull request with the first call below, in the
-  checked-out merge of its head into its base, the tree its landing lands, judged by that tree's
-  allow list; its range is the commits its head holds and its base does not.
-- It gates a push with the second call, by branch ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).
-  To the integration branch: the commits after its old tip, or where that tip is unknown those no
-  other branch holds, gated whole.
-- To a work branch, where the integration branch is the default branch and origin's ref for it
-  exists: the commits after its old tip, or all its commits where that tip is unknown, without
-  those the integration branch holds, which are not gated again; otherwise as to the integration
-  branch.
-
-```sh
-python3 <se>/scripts/public_check.py --rev HEAD --range "refs/remotes/origin/$BASE_REF..$AFTER"
-python3 <se>/scripts/public_check.py --rev "$AFTER" --push "$BEFORE" --branch "$BRANCH" --default-branch "$DEFAULT"
-```
+- A project's CI runs no SE gate (docs/method.md "What CI still checks"): SE's hooks gate every
+  commit and push SE makes in its checkout of the project, and `work_tickets.py sync` checks the
+  tree it starts from. SE's own `check` gates its pull requests and pushes
+  ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).

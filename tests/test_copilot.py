@@ -49,7 +49,7 @@ def test_without_a_home_the_install_writes_nothing(fake_git_door, tmp_path: Path
         raise copilot.InstallError("no origin remote")
 
     monkeypatch.setattr(copilot, "home", no_home)
-    assert copilot.install(tmp_path, None) == 2
+    assert copilot.install(tmp_path) == 2
     assert not (tmp_path / ".github").exists() and not (tmp_path / "se.toml").exists()
     assert "no origin remote" in capsys.readouterr().err
 
@@ -66,16 +66,14 @@ def test_settings_merge_keeps_every_other_key() -> None:
 
 
 def test_install_writes_the_settings_file_then_leaves_it_alone(fake_git_door, tmp_path: Path) -> None:
-    synced = []
-    assert copilot.install(tmp_path, synced.append) == 0
+    assert copilot.install(tmp_path) == 0
     path = tmp_path / ".github" / "copilot" / "settings.json"
     first = path.read_text(encoding="utf-8")
     assert json.loads(first) == {"extraKnownMarketplaces": {"se": {"source": {"source": "github",
                                                                               "repo": "alice/SE"}}},
                                  "enabledPlugins": {"se@se": True}}
-    assert copilot.install(tmp_path, synced.append) == 0
+    assert copilot.install(tmp_path) == 0
     assert path.read_text(encoding="utf-8") == first
-    assert synced == [tmp_path.resolve()] * 2
 
 
 def test_install_refuses_a_settings_file_it_cannot_read_and_writes_nothing(fake_git_door, tmp_path: Path,
@@ -83,62 +81,36 @@ def test_install_refuses_a_settings_file_it_cannot_read_and_writes_nothing(fake_
     path = tmp_path / ".github" / "copilot" / "settings.json"
     path.parent.mkdir(parents=True)
     path.write_text("{not json", encoding="utf-8")
-    assert copilot.install(tmp_path, None) == 2
+    assert copilot.install(tmp_path) == 2
     assert path.read_text(encoding="utf-8") == "{not json"
     assert not (tmp_path / "se.toml").exists()
     assert "fix or remove it" in capsys.readouterr().err
 
 
-def test_install_pins_se_as_a_range_and_keeps_an_existing_pin(fake_git_door, tmp_path: Path) -> None:
-    (tmp_path / "se.toml").write_text('[project]\nversion = "1.0.0"', encoding="utf-8")
-    assert copilot.install(tmp_path, None) == 0
-    data = tomllib.loads((tmp_path / "se.toml").read_text(encoding="utf-8"))
-    assert data["project"] == {"version": "1.0.0"}
-    assert data["components"]["se"] == {"version": copilot.version_range()}
-    pinned = 'ref = "' + "a" * 40 + '"\n'
-    (tmp_path / "se.toml").write_text("[components.se]\n" + pinned, encoding="utf-8")
-    assert copilot.install(tmp_path, None) == 0
-    assert (tmp_path / "se.toml").read_text(encoding="utf-8") == "[components.se]\n" + pinned
-
-
-def test_install_adds_a_remote_of_ses_owner_where_none_reaches_it(fake_git_door, tmp_path: Path, capsys) -> None:
+def test_install_pins_no_se_and_adds_no_remote(fake_git_door, tmp_path: Path, capsys) -> None:
+    # A project holds no SE pin (docs/method.md "The pin"), so the install writes none, adds no
+    # remote to find SE by and syncs no SE clone.
     repo = fake_git.init(tmp_path / "repo")
     fake_git.git("-C", str(repo), "remote", "add", "origin", "https://github.com/bob/project.git")
-    assert copilot.install(repo, None) == 0
-    assert "copilot install: remotes: adds se (https://github.com/alice/SE.git)" in capsys.readouterr().out
-    assert copilot.se_home.remotes(repo)[1] == ("se", "https://github.com/alice/SE.git")
-    assert copilot.install(repo, None) == 0
-    assert "remotes: one already reaches SE's owner alice" in capsys.readouterr().out
-
-    other = fake_git.init(tmp_path / "other")
-    fake_git.git("-C", str(other), "remote", "add", "origin", "git@github.com:Alice/other.git")
-    assert copilot.install(other, None) == 0
-    assert "remotes: one already reaches SE's owner alice" in capsys.readouterr().out
-    assert [name for name, _ in copilot.se_home.remotes(other)] == ["origin"]
-
-
-def test_the_range_admits_this_se() -> None:
-    version = tomllib.loads((ROOT / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
-    assert copilot.version_range() == "^" + ".".join(version.split(".")[:2])
+    (repo / "se.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8")
+    assert copilot.install(repo) == 0
+    assert (repo / "se.toml").read_text(encoding="utf-8") == '[project]\nversion = "1.0.0"\n'
+    assert [name for name, _ in copilot.se_home.remotes(repo)] == ["origin"]
+    assert "se.toml" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("existing", ["", "build/", "build/\n.se\n"])
 def test_install_ignores_se_once(fake_git_door, tmp_path: Path, existing: str) -> None:
     (tmp_path / ".gitignore").write_text(existing, encoding="utf-8")
     for _ in range(2):
-        assert copilot.install(tmp_path, None) == 0
+        assert copilot.install(tmp_path) == 0
     lines = (tmp_path / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert sum(line in {".se", ".se/"} for line in lines) == 1
     assert lines[:len(existing.splitlines())] == existing.splitlines()
 
 
-def test_a_failed_sync_names_the_command_to_run_again(fake_git_door, tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
-    assert copilot.install(tmp_path, lambda repo: 3) == 1
-    assert "se_modules.py --root" in capsys.readouterr().err
-
-
 def test_ses_own_checkout_installs_nothing(fake_git_door, capsys: pytest.CaptureFixture) -> None:
-    assert copilot.install(ROOT, None) == 0
+    assert copilot.install(ROOT) == 0
     assert "needs nothing installed" in capsys.readouterr().out
 
 

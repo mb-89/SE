@@ -3145,7 +3145,7 @@ GUIDANCE = ("The problem the product solves, and for whom.", "Every later sectio
             "The risks that could stop the product, each with its owner.",
             "A risk without an owner is not handled.")
 MANIFEST_FILLED = {"purpose": "The pump controller keeps the tank level between its limits for the plant operators.",
-          "scope": "In scope: the level loop and its alarms. Out of scope: the pump drives.",
+          "scope": "- In scope: the level loop and its alarms.\n- Out of scope: the pump drives.",
           "risks": "The level sensor may drift; the instrument team owns its calibration."}
 BRIEF = "The product brief: the pump controller keeps the tank level for the plant operators."
 

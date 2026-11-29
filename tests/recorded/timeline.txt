@@ -303,7 +303,6 @@ status: "in progress"
 mark: "planned 2026-11-12"
 state: "open"
 labels: ["in-progress", "work"]
-url: "https://github.com/o/a/issues/14"
 rank: 0
 ---
 
@@ -320,7 +319,6 @@ status: "needs you"
 mark: "planned 2026-11-14"
 state: "open"
 labels: ["se-person"]
-url: "https://github.com/o/b/issues/12"
 rank: 1
 ---
 
@@ -337,7 +335,6 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/b/issues/30"
 rank: 2
 ---
 
@@ -354,7 +351,6 @@ status: "ready"
 mark: "planned 2027-01-05"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/21"
 rank: 3
 ---
 
@@ -370,7 +366,6 @@ subject: "issue 20"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/20"
 rank: 4
 ---
 
@@ -386,7 +381,6 @@ subject: "issue 19"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/19"
 rank: 5
 ---
 
@@ -402,7 +396,6 @@ subject: "issue 16"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/16"
 rank: 6
 ---
 
@@ -418,7 +411,6 @@ subject: "issue 15"
 status: "ready"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/15"
 rank: 7
 ---
 
@@ -435,7 +427,6 @@ status: "ready"
 mark: "late, planned 2026-11-10"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/13"
 rank: 8
 ---
 
@@ -452,7 +443,6 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/11"
 rank: 9
 ---
 
@@ -469,7 +459,6 @@ status: "ready"
 mark: "planned 2026-11-13"
 state: "open"
 labels: ["ready", "work"]
-url: "https://github.com/o/a/issues/10"
 rank: 10
 ---
 
@@ -485,7 +474,6 @@ subject: "issue 17"
 status: "waiting for your input"
 state: "open"
 labels: ["backlogged", "se-person"]
-url: "https://github.com/o/a/issues/17"
 rank: 11
 ---
 
@@ -501,7 +489,6 @@ number: "v1.0.0"
 subject: "Release v1.0.0"
 status: "done"
 state: "closed"
-url: "https://github.com/o/a/releases/tag/v1.0.0"
 rank: 12
 ---
 
@@ -517,7 +504,6 @@ status: "done"
 state: "closed"
 state_reason: "completed"
 labels: ["work"]
-url: "https://github.com/o/a/issues/18"
 rank: 13
 ---
 

@@ -4,8 +4,8 @@
 The design is docs/go-core.md "A bare application, and `se new app`"; docs/applications.md "New application" owns
 what the command does. The template comes from the clone of kern se.toml [components.kern] pins
 (scripts/se_modules.py `kern_dir`), at its tag `v<version>`. The application pins the kern SE pins:
-its go.mod requires kern at that version as Go spells it in the form kern's template has
-(`se_modules.go_spelling`: `kern/v<major>`, or `+incompatible` above major 1) and replaces the module by `./.se/modules/kern`, its se.lock locks the commit SE's
+its go.mod requires kern at that version as Go spells it (`se_modules.go_version`, `+incompatible`
+above major 1) and replaces the module by `./.se/modules/kern`, its se.lock locks the commit SE's
 se.lock locks, and SE's clone at that commit is copied there, ignored, so the application builds
 before it has an origin; `se_modules.py sync kern` keeps it there afterwards.
 """
@@ -38,7 +38,7 @@ TEMPLATE_KERN_TABLE = re.compile(r"(?m)^\[modules\.kern\][ \t]*\n(?:url[ \t]*=.*
 # replace of the template, by kern's source one folder up.
 KERN_REPLACE = re.compile(r"(?m)(?:^//.*\n)*^replace (?P<module>\S+) => \.\./?[ \t]*\n?")
 # go.mod's require of kern, whose version the application gets as the pin.
-KERN_REQUIRE = re.compile(r"(?m)^(?P<lead>require[ \t]+|[ \t]+)(?P<path>kern(?:/v\d+)?)[ \t]+v\S+")
+KERN_REQUIRE = re.compile(r"(?m)^(?P<lead>(?:require[ \t]+|[ \t]+)(?P<path>kern(?:/v\d+)?)[ \t]+)v\S+")
 # The folder of kern's repository that is the application.
 TEMPLATE = "template"
 # Where the application's kern is: its clone at the pin (se_modules.py `kern_dir`), which git ignores.
@@ -148,25 +148,18 @@ def _fill(path: Path, old: re.Pattern | str, new, tag: str) -> None:
     path.write_text(filled, encoding="utf-8", newline="\n")
 
 
-# The workflows the template's CI calls, and the action the battery calls, written beside it as
-# generated copies (scripts/se_workflows.py).
+# The workflow the template's CI calls, and the action the battery calls, copied beside it once as
+# the application's own plain files (scripts/se_workflows.py).
 APP_WORKFLOWS = (".github/workflows/kern-battery.yml", ".github/actions/kern-at-pin/action.yml")
 
 
-def se_repository(se_root: Path) -> str:
-    """How the application's CI reaches SE: the repository beside it, under the same owner, by the
-    name of SE's home (scripts/se_home.py), else of SE's folder."""
-    found = _sibling("se_home").find(se_root)
-    return f"{_sibling('se_workflows').OWNER}/{found.repository if found else se_root.name}"
-
-
-def write_workflows(se_root: Path, ref: str, path: Path) -> None:
-    """The copies of SE's workflows at `ref` that the template's CI calls, into `path`."""
+def write_workflows(se_root: Path, path: Path) -> None:
+    """The plain copies of SE's workflows that the template's CI calls, from SE at `se_root` into
+    `path`."""
     workflows = _sibling("se_workflows")
     try:
-        plan = workflows.Plan(APP_WORKFLOWS, workflows.commit(se_root, ref), se_repository(se_root), se_root)
-        workflows.write(path, plan)
-    except workflows.WorkflowError as error:
+        workflows.copy(path, APP_WORKFLOWS, se_root)
+    except (workflows.WorkflowError, OSError) as error:
         raise NewError(str(error)) from error
 
 
@@ -200,14 +193,15 @@ def create(name: str, path: Path, se_root: Path = SE_ROOT) -> list[str]:
     commit = kern_lock(se_root, version, kern, ref)
     path.mkdir(parents=True, exist_ok=True)
     unpack(kern, ref, path, name)
-    _fill(path / "go.mod", KERN_REQUIRE, lambda match: f"{match['lead']}{modules.go_spelling(match['path'], modules.KERN, version)}", tag)
+    _fill(path / "go.mod", KERN_REQUIRE,
+          lambda match: f"{match['lead']}{modules.go_version(version, match['path'])}", tag)
     _fill(path / "go.mod", KERN_REPLACE, app_replace, tag)
     _fill(path / "se.toml", TEMPLATE_IDENTITY, f'identity = "{identity[0]} <{identity[1]}>"', tag)
     if KERN_TABLE not in (path / "se.toml").read_text(encoding="utf-8"):
         _fill(path / "se.toml", TEMPLATE_KERN_TABLE, KERN_TABLE + "\n", tag)
     (path / modules.LOCK).write_text(modules.lock_text({modules.KERN: (version, commit)}),
                                      encoding="utf-8", newline="\n")
-    write_workflows(se_root, "HEAD", path)
+    write_workflows(se_root, path)
     place_kern(kern, commit, path)
     _git(path, "init", "-q", "-b", "main")
     failed = git_door.set_identity(path, identity[:2])

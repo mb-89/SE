@@ -290,7 +290,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		if _, ok := in.Branches[branch]; ok && !inUse[branch] && here(i) {
 			add(Finding{Kind: "stray branch", Issue: n, Branch: &branch,
 				What:   fmt.Sprintf("#%d is closed, but origin still has %s", n, branch),
-				Remedy: fmt.Sprintf("git push origin --delete %s, once nothing on it is wanted", branch)})
+				Remedy: fmt.Sprintf("the branch-cleanup workflow's sweep deletes %s where nothing on it can be lost; a branch it keeps waits for the person, and a project without the workflow copies it (se_workflows.py write .github/workflows/branch-cleanup.yml), never a raw delete", branch)})
 		}
 	}
 

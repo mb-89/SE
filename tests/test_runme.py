@@ -399,13 +399,17 @@ def test_every_runme_conf_names_gits_winget_id():
         assert re.search(r"(?m)^get git winget \S+$", path.read_text(encoding="utf-8")), path
 
 
+# The marker kern's copies of the pair still carry from when SE regenerated them; a project's copy
+# is plain since SE#1768, and kern drops the line in its own package (docs/method.md "The packages").
+OLD_MARKER = "se_workflows.py write"
+
+
 def unmarked(text: str) -> str:
-    """kern's copy of a file of the pair without the marker se_workflows.py write gives it (kern
-    2.1.0 marks every generated file); a copy without that marker fails."""
+    """kern's copy of a file of the pair without the old generated marker, where it has one."""
     text = text.replace("\r\n", "\n")
     marker = generated.marker_at(text, "hash")
-    assert marker is not None and marker.generator == se_workflows.GENERATOR, (
-        "kern's copy names no se_workflows.py write as its generator")
+    if marker is None or marker.generator != OLD_MARKER:
+        return text
     lines = text.split("\n")
     del lines[generated.place(text, "hash")]
     return "\n".join(lines)
@@ -422,7 +426,7 @@ def test_the_templates_pair_is_ses_byte_for_byte_and_names_no_project():
     for name in PAIR:
         data = (ROOT / name).read_bytes()
         # Line endings are the checkout's (git's autocrlf on Windows), not the file's; kern's copy is
-        # SE's file with the marker of its generator.
+        # SE's file, with the old marker where kern still carries it.
         assert unmarked((TEMPLATE / name).read_text(encoding="utf-8")) == data.decode("ascii").replace("\r\n", "\n"), (
             f"kern's template/{name}, without its marker, differs from {name}")
         text = data.decode("ascii")  # ASCII, for Windows PowerShell 5.1
