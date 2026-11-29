@@ -20,6 +20,16 @@ port = "open-lists"
 value = {}
 
 [[expect]]
+name = "github.issue-lists"
+port = "issue-lists"
+value = {}
+
+[[expect]]
+name = "github.pull-lists"
+port = "pull-lists"
+value = {}
+
+[[expect]]
 name = "github.pulls"
 port = "pulls"
 value = {}

@@ -75,7 +75,7 @@ component = "retro-due"
 config = { base = "main" }
 
 # SE's work queue (components/README.md "The work queue"): work-root reads the work root and this
-# machine's local work, and asks the GitHub component to read each of its repositories whole;
+# machine's local work;
 # work-queue builds every role's queue from the names, served as `se work-queue` and the door's tool
 # work_queue.
 [instances.work-root]
@@ -118,8 +118,9 @@ config = { level = "error" }
 "retro-due.pulls" = "github/pulls/<key>"
 "retro-due.tracker" = "origin/tracker"
 "github.open-lists" = "github/open-lists/<key>"
-"work-root.open-list" = "github.open-list"
 "work-queue.open-lists" = "github/open-lists/<key>"
+"work-queue.issue-lists" = "github/issue-lists/<key>"
+"work-queue.pull-lists" = "github/pull-lists/<key>"
 "work-queue.issues" = "github/issues/<key>"
 "work-queue.pulls" = "github/pulls/<key>"
 "work-queue.comments" = "github/comments/<key>"

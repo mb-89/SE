@@ -2,7 +2,6 @@ package workqueue
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -38,7 +37,6 @@ type Read struct {
 var (
 	rootOut  = index.Output("roots", Read{Roots: []Root{}, Limit: -1}, "The work root: each repository the host opened, or se.toml [work] repositories where it opened none, with its source; the checkout's repository and the worker limit here.")
 	localOut = index.Output("local", []Worktree{}, "This machine's worktrees of the checkout, each with its held and todo tickets and its notes, read from .se/work.")
-	openPort = index.Request[github.OpenRef, github.Open]("open-list", "Reads one repository's open issues and open pull requests whole: the GitHub component's verb open-list.")
 )
 
 // The host's events after which the local work may have changed and is read again.
@@ -85,12 +83,12 @@ func refreshRoot() error {
 
 // RootComponent reads the work root and the local work: an I/O component whose outside things
 // are the host's folders, the checkout's se.toml and this machine's worktrees, read at start and
-// after the host's events. Its command `work-root read` asks the GitHub component to read every
-// repository of the work root whole, which the queue needs to be complete; it writes nothing.
+// after the host's events; it writes nothing. It asks no read of GitHub: the queue is complete
+// from the whole open lists the core holds (Derive).
 var RootComponent = index.Declare(RootName, "The work root and this machine's local work, which the work queue reads.",
 	index.IO(),
 	index.Config("dir", ".", "The checkout whose work root and worktrees it reads; a detached core runs in its root."),
-	rootOut, localOut, openPort,
+	rootOut, localOut,
 	index.Inlet(func(_ string, read index.Reader, commit index.Commit) error {
 		dir, _ := read(index.ConfigPrefix + "dir").(string)
 		rs.mu.Lock()
@@ -104,47 +102,22 @@ var RootComponent = index.Declare(RootName, "The work root and this machine's lo
 		}
 		return refreshRoot()
 	}),
-	index.Command(index.CommandDecl{
-		Name: "work-root read", Usage: "work-root read",
-		Summary: "Read every repository of the work root whole, for the work queue.", Group: "Work queue",
-		Class: index.Interactive,
-		Help:  "Asks the GitHub component to read the open issues and open pull requests of each repository of the work root, every page (its verb open-list); the work queue is complete once each is read. It writes nothing on GitHub, in git or in a file. The MCP door offers it as no tool: an agent reads the queue, and se work-queue asks this read where the queue is not complete.",
-	}, func(_ struct{}, _ []string) (index.Result, error) {
-		rs.mu.Lock()
-		dir := rs.dir
-		rs.mu.Unlock()
-		r := ReadRoot(dir)
-		if r.Error != "" {
-			return index.Result{}, fmt.Errorf("work-root read: %s", r.Error)
-		}
-		asks := make([]index.Ask, 0, len(r.Roots))
-		for _, root := range r.Roots {
-			owner, repo, _ := strings.Cut(root.Repo, "/")
-			asks = append(asks, openPort.Ask(github.OpenRef{Owner: owner, Repo: repo}))
-		}
-		return index.Result{Requests: asks, Then: func(ans []any) (index.Result, error) {
-			lines := make([]string, 0, len(ans))
-			for i, a := range ans {
-				o := openPort.Answer(a)
-				lines = append(lines, fmt.Sprintf("%s: %d issues, %d pull requests open", r.Roots[i].Repo, len(o.Issues), len(o.Pulls)))
-			}
-			return index.Result{Text: strings.Join(lines, "\n")}, nil
-		}}, nil
-	}),
 )
 
 // In is what the queue's derivation reads.
 type In struct {
-	Open     map[string]github.Open     `index:"open-lists"`
-	Issues   map[string]github.Snapshot `index:"issues"`
-	Pulls    map[string]github.Snapshot `index:"pulls"`
-	Comments map[string]github.Snapshot `index:"comments"`
-	Findings fleet.Findings             `index:"findings"`
-	Branches map[string]time.Time       `index:"branches"`
-	Due      retrodue.Due               `index:"due"`
-	Root     Read                       `index:"roots"`
-	Local    []Worktree                 `index:"local"`
-	Base     string                     `index:"config/base"`
+	Open       map[string]github.Open     `index:"open-lists"`
+	IssueLists map[string]github.List     `index:"issue-lists"`
+	PullLists  map[string]github.List     `index:"pull-lists"`
+	Issues     map[string]github.Snapshot `index:"issues"`
+	Pulls      map[string]github.Snapshot `index:"pulls"`
+	Comments   map[string]github.Snapshot `index:"comments"`
+	Findings   fleet.Findings             `index:"findings"`
+	Branches   map[string]time.Time       `index:"branches"`
+	Due        retrodue.Due               `index:"due"`
+	Root       Read                       `index:"roots"`
+	Local      []Worktree                 `index:"local"`
+	Base       string                     `index:"config/base"`
 }
 
 // Now is the clock the queue is built at; a test replaces it.
@@ -206,6 +179,9 @@ func Derive(in In, now time.Time) Queue {
 		owner, repo, _ := strings.Cut(r.Repo, "/")
 		o, ok := in.Open[github.OpenKey(github.OpenRef{Owner: owner, Repo: repo})]
 		if !ok {
+			o, ok = wholeLists(in, r.Repo)
+		}
+		if !ok {
 			s.Complete = false
 			continue
 		}
@@ -254,6 +230,39 @@ func Derive(in In, now time.Time) Queue {
 	}
 	s.Capacity = capacityOf(in.Root.Limit, s.Issues)
 	return Build(s)
+}
+
+// wholeLists is a repository's open issues and open pull requests from the core's list reads, where
+// it holds both whole, as the fleet counts a complete read: an open issue list asking no label and
+// an open pull list, the issue list's pull requests left out; checked at the older read.
+func wholeLists(in In, repo string) (github.Open, bool) {
+	newest := func(lists map[string]github.List) (github.List, bool) {
+		var found github.List
+		ok := false
+		for _, l := range lists {
+			if strings.EqualFold(l.Repo, repo) && strings.EqualFold(l.State, "open") && len(l.Labels) == 0 &&
+				(!ok || l.Read.After(found.Read)) {
+				found, ok = l, true
+			}
+		}
+		return found, ok
+	}
+	issues, haveIssues := newest(in.IssueLists)
+	pulls, havePulls := newest(in.PullLists)
+	if !haveIssues || !havePulls {
+		return github.Open{}, false
+	}
+	checked := issues.Read
+	if pulls.Read.Before(checked) {
+		checked = pulls.Read
+	}
+	var open []any
+	for _, d := range issues.Data {
+		if !snap.IsPull(d) {
+			open = append(open, d)
+		}
+	}
+	return github.Open{Repo: repo, Read: checked, Checked: checked, Via: issues.Via, Issues: open, Pulls: pulls.Data}, true
 }
 
 // capacityOf is how many more workers may start: the limit less the work in progress, below 0

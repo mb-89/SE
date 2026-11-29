@@ -355,9 +355,8 @@ func Text(q Queue, role string, head int) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// FromCore reads the queue from the core in the checkout at root, starting it where none runs;
-// where the queue is not complete it asks work-root read once and reads it again. A test
-// replaces it.
+// FromCore reads the queue from the core in the checkout at root, starting it where none runs; a
+// partial queue says how much the core has read. A test replaces it.
 var FromCore = fromCore
 
 func fromCore(root string, wait time.Duration) (Queue, error) {
@@ -388,15 +387,6 @@ func fromCore(root string, wait time.Duration) (Queue, error) {
 		}
 		var q Queue
 		return q, remarshal(v.Value, &q)
-	}
-	q, err := read()
-	if err != nil || q.Complete || q.Error != "" {
-		return q, err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	if _, err := door.Call(ctx, RootName+" read", nil); err != nil {
-		return q, nil // the partial queue says how much it read
 	}
 	return read()
 }

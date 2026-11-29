@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kern/v4/cli"
+	"kern/v4/components/github"
 	"kern/v4/git"
 	"kern/v4/host"
 	"kern/v4/mcp"
@@ -249,3 +250,22 @@ type (
 	snapIssue = snap.Issue
 	snapPull  = snap.Pull
 )
+
+// The core's whole lists make the queue complete as its open list would: an open issue list asking
+// no label and an open pull list of each repository; a labelled list leaves it partial.
+func TestWholeListsMakeTheQueueComplete(t *testing.T) {
+	read := time.Date(2026, 11, 29, 11, 0, 0, 0, time.UTC)
+	in := In{Root: Read{Roots: []Root{{Repo: "alice/app", Source: FromOverride}}, Home: "alice/app", Limit: -1},
+		IssueLists: map[string]github.List{"alice.app.open.ready": {Repo: "alice/app", State: "open", Labels: []string{"ready"}, Read: read}}}
+	if q := Derive(in, now); q.Complete {
+		t.Fatalf("a labelled list made the queue complete: %+v", q)
+	}
+	in.IssueLists["alice.app.open"] = github.List{Repo: "alice/app", State: "open", Read: read, Data: []any{
+		map[string]any{"number": float64(1), "title": "one", "state": "open", "labels": []any{map[string]any{"name": "work"}, map[string]any{"name": "ready"}}},
+		map[string]any{"number": float64(2), "title": "a pull", "state": "open", "pull_request": map[string]any{}}}}
+	in.PullLists = map[string]github.List{"alice.app.open": {Repo: "alice/app", State: "open", Read: read, Data: []any{}}}
+	q := Derive(in, now)
+	if !q.Complete || q.Issues != 1 || !q.Since.Equal(read) || Of(q, Worker)[0].Number != 1 {
+		t.Fatalf("whole lists: %+v", q)
+	}
+}
