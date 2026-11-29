@@ -141,7 +141,7 @@ in SE's `se.lock`, apart from any project's tree.
 
 ## The boot
 
-`se_start.py boot` gets a checkout up to speed, like `npm outdated` in one command, and lists what
+`se boot --se <se>` gets a checkout up to speed, like `npm outdated` in one command, and lists what
 is behind. It runs its steps in order, each decided from versions alone, and reports once:
 
 1. **The checkout current.** It fetches origin and brings the checkout to the newest tip of its
@@ -170,7 +170,7 @@ each named in its line.
 ## The update
 
 `/se:update`, the skill `update`, is the one command that takes everything: it runs
-`se_start.py update` and then follows what that prints. Each step is decided from versions alone:
+`se update --se <se>` and then follows what that prints. Each step is decided from versions alone:
 
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;

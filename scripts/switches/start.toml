@@ -1,11 +1,11 @@
-# SE's switches, start group: what SE's session start hands the session (scripts/se_start.py),
+# SE's switches, start group: what SE's session start hands the session (components/start),
 # one [[switch]] each; core.toml's header owns the keys of a row, scripts/se_switches.py's
 # docstring the format.
 
 [[switch]]
 name = "SE_DEFAULT_AGENT"
 kind = "environment"
-reader = "scripts/se_start.py"
+reader = "components/start/report.go"
 default = "off"
 layers = ["environment"]
 off = [""]

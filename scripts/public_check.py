@@ -197,7 +197,7 @@ CO_AUTHOR_SOURCE = (
     "an editor's AI co-author setting writes this line: turn it off (VS Code: "
     "git.addAICoAuthor off, docs/install.md 'Install')"
 )
-# The rules the check enforces, one label each: SE's start counts them (scripts/se_start.py).
+# The rules the check enforces, one label each (tests/test_public_check.py holds them to the labels).
 MESSAGE_RULES = ("tracker-reference", "attribution-trailer", "message-address")
 RULES = tuple(dict.fromkeys(pattern.label for pattern in GENERIC_PATTERNS)) + MESSAGE_RULES
 REWORD_BEFORE_COMMIT = "reword the message before committing"

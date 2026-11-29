@@ -69,11 +69,15 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 
 ## The start in Go
 
-`start/` is SE's session start in Go, the port of [scripts/se_start.py](../scripts/se_start.py)
-step by step (docs/start.md "Start and refresh"): a package the binary's verbs call, not a
-component on the bus. It holds the hooks step, the verbs `se start-hooks` (bootstrap.sh at a
-session's start) and `se stopped-hooks` (setup.sh and setup.ps1), in `cmd/se/start.go`; the rest
-of the start is still `se_start.py`'s, each step moving here whole, with its tests, as it is ported.
+`start/` is SE's session start in Go, which retired `scripts/se_start.py` whole (docs/start.md
+"Start and refresh"): a package the binary's verbs call, not a component on the bus. Its verbs, in
+`cmd/se/start.go`, are the start's steps, `se start-refresh`, `start-hooks`, `start-components` and
+`start-status` (bootstrap.sh at a session's start), `se stopped-hooks` (setup.sh and setup.ps1),
+and the checks and moves, `se start-check` (which `start-status` starts in the background),
+`refresh`, `boot` and `update`. `start.Update` is the update as a function, for a caller in the
+same process. Where Go lacks an implementation of its own, the package asks SE's Python through
+the process door: the finder (`se_modules.py`), the work check (`work_tickets.py work-check`) and
+the upgrade guide (`upgrade_guide.py show --json`).
 
 ## The template engine in Go
 

@@ -9,7 +9,8 @@ The one update the start report names ([docs/boot.md](../../../docs/boot.md#the-
 is mechanical: the command decides from versions alone, and you follow what it prints.
 
 1. **Run the update** in the project's checkout, the session's main checkout:
-   `uv run python <se>/scripts/se_start.py --root <main checkout> update`. It
+   `se update --se <se> --root <main checkout>` (`se` is the binary the start places, on the
+   session's PATH as `~/.se/bin/se`). It
    - brings the checkout to the newest tip of its branch, and stops where that needs a merge over
      local changes or one that conflicts, discarding nothing;
    - moves SE to its newest release, across a major too, and the project's `[components.se]` pin

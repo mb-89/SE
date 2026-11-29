@@ -596,7 +596,7 @@ def test_a_start_after_a_compaction_skips_the_refresh_modules_identity_and_hooks
     assert greeting_call(home)
 
 
-# The components at start (se_start.py start-components, docs/components.md "Required and optional
+# The components at start (se start-components, docs/components.md "Required and optional
 # at start"): a required one missing stops the start, its message shown as it is.
 STOP = ("SE cannot start: the required component obs is missing (project -> obs).\n"
         "No remote's owner offers a repository obs marked as a component (read: origin).\n"

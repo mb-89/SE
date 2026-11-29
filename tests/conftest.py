@@ -34,7 +34,7 @@ import waiting  # noqa: E402
 # The test process reaches nothing beyond this machine, its collection included (tests/network_guard.py).
 network_guard.install()
 
-# The suite's runs of work_tickets.py and se_start.py measure themselves (scripts/metrics.py); their
+# The suite's runs of work_tickets.py measure themselves (scripts/metrics.py); their
 # lines go nowhere, never into the machine's ~/.se/metrics.jsonl. A test of the lines sets its own.
 os.environ["SE_METRICS"] = os.devnull
 

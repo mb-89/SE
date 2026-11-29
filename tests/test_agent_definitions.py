@@ -51,6 +51,30 @@ def test_agent_definition_names_its_role_and_points_to_the_work_model(role):
     assert "(../skills/work-model/SKILL.md)" in text
 
 
+def test_without_gh_the_se_agent_runs_the_fleet_checks_plan_at_its_first_turn():
+    text = (ROOT / "src" / "agents" / "se.md").read_text(encoding="utf-8")
+    greeting = text[text.index("- **Start report**"):text.index("- **Turn-start check**")]
+    assert ("Without gh (neither signed in nor answered over REST) it names no retro or fleet: the "
+            "turn-start check below prints the fleet check's plan") in " ".join(greeting.split())
+    assert "pass the lists back to `work_tickets.py fleet-check` as it says" in " ".join(greeting.split())
+
+
+def test_the_se_agent_updates_after_its_report_at_once_in_the_cloud_and_on_a_yes_locally():
+    text = (ROOT / "src" / "agents" / "se.md").read_text(encoding="utf-8")
+    report, update = text.index("- **Start report**"), text.index("- **Update**")
+    step = " ".join(text[update:text.index("- **Under Copilot**")].split())
+    assert report < update, "the update comes after the report, never before it"
+    assert "opens with SE's start report, as it is, and adds nothing to it" in " ".join(text[report:update].split())
+    assert "the skill [update](../skills/update/SKILL.md)" in step
+    assert ("In a cloud session (`CLAUDE_CODE_REMOTE` is `true`) follow the update skill as your first action, "
+            "before any other work, right after the report") in step
+    assert "On a local machine the report's line offers it: follow the update skill on the person's yes" in step
+    assert "report once" in step
+    skill = (ROOT / "src" / "skills" / "update" / "SKILL.md").read_text(encoding="utf-8")
+    assert "`se update --se <se> --root <main checkout>`" in skill
+    assert "**Follow the sections** it printed, in order: every step, then its check" in skill
+
+
 def test_worker_agent_tools_exclude_input_and_workspace_prompts():
     front_matter = (AGENTS / "worker.md").read_text(encoding="utf-8").split("---")[1]  # both hosts read it
     assert "\ntools:" not in front_matter, "a tools list would take Agent from Claude Code's worker"

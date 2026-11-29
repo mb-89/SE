@@ -244,11 +244,13 @@
 "se_modules.py" = [
     "--all",
     "--frozen",
+    "--json",
     "--local",
     "--project",
     "--quiet",
     "--root",
     "--to",
+    "--unlock",
     "app-binary",
     "breaking",
     "candidate",

@@ -807,7 +807,7 @@ class Code:
     happens in the process. Where it cannot reload, it refuses the call (`STALE`) and the command
     runs directly with the code on disk: another call of the component still runs on the old code,
     whose modules a reload would swap under it, or the run loop itself changed (se_components.py,
-    which holds the running calls). `se_start.py update` restarts the core once it moves SE."""
+    which holds the running calls). `se update` restarts the core once it moves SE."""
 
     def __init__(self, name: str, modules: Iterable):
         self.name = name
@@ -857,7 +857,7 @@ class Code:
                 if any(Path(name).name == Path(__file__).name for name in changed):
                     raise kern.KernError(f"{STALE} under component {self.name} ({what}), and its "
                                          "run loop cannot reload itself: the command runs "
-                                         "directly; se_start.py update restarts the core")
+                                         "directly; se update restarts the core")
                 if self.calls:
                     raise kern.KernError(f"{STALE} under component {self.name} ({what}) while "
                                          f"{self.calls} of its calls still run on the old code: "
