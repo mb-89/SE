@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+import child_environment
 import fake_git
 import git_door
 
@@ -40,7 +41,7 @@ GO = sorted(name for name, instance in INSTANCES.items() if "command" not in ins
 
 def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, timeout=120,
-                          env={**os.environ, "UV_SYSTEM_CERTS": "1", **(env or {})})
+                          env=child_environment.environment({"UV_SYSTEM_CERTS": "1", **(env or {})}))
 
 
 @pytest.fixture
@@ -95,12 +96,17 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
                               env={"SE_KERN": "on"})
         assert (through_refused.returncode, through_refused.stdout, through_refused.stderr) == (
             1, refused.stdout, refused.stderr)
-        status = run(str(kern), "status", "--root", str(checkout), "--json", cwd=checkout)
-        health = json.loads(status.stdout)["health"]
+        # The Go components run in process, so attached with the core; the calls above reached
+        # the tickets component, whose attach kern's health names a moment later, as kern tells
+        # no attach as an event: its status is asked again, each answer the next ask's start.
+        deadline = time.monotonic() + 30  # a failure bound
+        while True:
+            status = run(str(kern), "status", "--root", str(checkout), "--json", cwd=checkout)
+            health = json.loads(status.stdout)["health"]
+            if {"tickets", *GO} <= set(health["attached"] or []) or time.monotonic() > deadline:
+                break
         # The Python groups placed beside the Go components in the se binary.
         assert sorted(health["instances"]) == sorted(GROUPS + GO)
-        # The Go components run in process, so attached with the core; the calls above waited
-        # for their command's component to attach, and the other placed ones attached alone.
         assert {"tickets", *GO} <= set(health["attached"]) <= set(GROUPS + GO)
         # The github instance names the backend it chose at start.
         assert health["backends"].get("github") in ("relay", "token")
@@ -124,7 +130,6 @@ def worker_checkout(root: Path) -> Path:
     return root
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="se_hook.sh runs in bash")
 def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_directly(
         checkout: Path, tmp_path: Path, se_binary: Path) -> None:
     kern = se_binary
@@ -136,7 +141,8 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
     env = {"PATH": f"{no_gh}{os.pathsep}{os.environ['PATH']}"}
     bare = tmp_path / "bare"  # a project whose session start named no kern
     (bare / ".git").mkdir(parents=True)
-    hook = ["bash", str(checkout / "scripts" / "se_hook.sh"), "Stop"]
+    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook.
+    hook = [str(kern), "session-hook", "Stop", "--scripts", str(checkout / "scripts")]
     event = json.dumps({"session_id": "s1", "hook_event_name": "Stop", "cwd": str(worker),
                         "stop_hook_active": False})
 
@@ -144,7 +150,7 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
         (worker / ".se" / "work" / "stop-refusals.json").unlink(missing_ok=True)
         began = time.perf_counter()
         said = subprocess.run(hook, input=event, capture_output=True, text=True, timeout=60,
-                              env={**os.environ, **env, "CLAUDE_PROJECT_DIR": str(project)})
+                              env=child_environment.environment({**env, "CLAUDE_PROJECT_DIR": str(project)}))
         took = time.perf_counter() - began
         assert said.returncode == 0, said.stderr
         return said.stdout, took

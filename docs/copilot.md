@@ -147,8 +147,8 @@ $json = '{"mcpServers":{"se":{"type":"local","command":"powershell","args":["-No
 ### SE's own checkout
 
 An installed plugin's `se` hides the checkout's `.github/mcp.json` server, trusted or not (seen on
-14 Nov in 1.0.112). The plugin's launcher then finds the checkout, an SE checkout, and hands over
-to the checkout's own `scripts/se_mcp.sh`, so the door still serves it. Where it does not:
+14 Nov in 1.0.112). The plugin's launch, `se mcp-launch`, then finds the checkout, an SE checkout,
+and hands over to the checkout's own `scripts/se_mcp.sh`, so the door still serves it. Where it does not:
 
 - `copilot plugin disable se` brings the workspace server back (seen the same day);
 - or the `--additional-mcp-config` line above, run in the checkout, so with the checkout as root.
