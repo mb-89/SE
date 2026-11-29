@@ -1,0 +1,755 @@
+{
+ "generated": "recorded once from scripts/work_tickets.py's ticket commands (init, create, move, review-note, probe, close) on one fixture checkout before the Python original was deleted (work issue tickets-commands-to-go); answers_python_test.go holds the Go commands to every answer; do not edit",
+ "steps": [
+  {
+   "argv": [
+    "init",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "code": 0,
+   "stdout": "Initialized ticket queue in <base>/worktree/.se/work\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   }
+  },
+  {
+   "argv": [
+    "init",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "code": 0,
+   "stdout": "Initialized ticket queue in <base>/worktree/.se/work\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--title",
+    "Example ticket"
+   ],
+   "code": 0,
+   "stdout": "Created ticket T-1 in todo\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--title",
+    "Again"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Ticket ID already exists: T-1\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "../x",
+    "--title",
+    "Unsafe"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Unsafe ticket ID: '../x'\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-3",
+    "--title",
+    "two\nlines"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Ticket title must be nonempty and on one line\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-3",
+    "--title",
+    "Blank item",
+    "--acceptance",
+    " "
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: create: each --acceptance must be one nonempty line; pass one --acceptance per acceptance item\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "create",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--title",
+    "Evidence",
+    "--acceptance",
+    "first",
+    "--acceptance",
+    "second"
+   ],
+   "code": 0,
+   "stdout": "Created ticket T-2 in todo\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "done"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Cannot move T-1 (.se/work/todo/T-1.md) to done: unchecked acceptance items: Add a checkable acceptance criterion.; empty Evidence section; .se/work/todo/T-1.md:17 still holds the placeholder acceptance item; remedy: create tickets with `work_tickets.py create --acceptance <text>` (repeatable), or edit line 17 into a real, checked criterion\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "done",
+    "--checked",
+    "3"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: --checked 3: the ticket has 2 acceptance item(s), numbered from 1\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "done",
+    "--checked",
+    "1",
+    "--evidence",
+    "ran it"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Cannot move T-2 (.se/work/todo/T-2.md) to done: unchecked acceptance items: second\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "held"
+   ],
+   "code": 0,
+   "stdout": "Moved ticket T-2 to held\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/held/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "todo"
+   ],
+   "code": 0,
+   "stdout": "Moved ticket T-2 to todo\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "done",
+    "--evidence",
+    " "
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: --evidence takes one nonempty line; pass one --evidence per line\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/todo/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] first\n- [ ] second\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "done",
+    "--checked",
+    "1",
+    "--checked",
+    "2",
+    "--evidence",
+    "ran it",
+    "--evidence",
+    "and again"
+   ],
+   "code": 0,
+   "stdout": "Moved ticket T-2 to done\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-2",
+    "--to",
+    "todo"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Invalid transition: done -> todo\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-9",
+    "--to",
+    "held"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Ticket not found: T-9\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "bad/id",
+    "--to",
+    "held"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Unsafe ticket ID: 'bad/id'\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "review-note",
+    "--worktree",
+    "<base>/worktree",
+    "--note",
+    "missing.md",
+    "--disposition",
+    "done"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Note file not found or not a regular file\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "review-note",
+    "--worktree",
+    "<base>/worktree",
+    "--note",
+    "../n.md",
+    "--disposition",
+    "done"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Unsafe note filename\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "review-note",
+    "--worktree",
+    "<base>/worktree",
+    "--note",
+    "n.md",
+    "--disposition",
+    "two\nlines"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Disposition must be nonempty and on one line\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "review-note",
+    "--worktree",
+    "<base>/worktree",
+    "--note",
+    "n.md",
+    "--disposition",
+    "fixed",
+    "--backlog-ref",
+    "#12"
+   ],
+   "code": 0,
+   "stdout": "Reviewed note n.md\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "review-note",
+    "--worktree",
+    "<base>/worktree",
+    "--note",
+    "n.md",
+    "--disposition",
+    "again"
+   ],
+   "code": 0,
+   "stdout": "Reviewed note n.md\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "probe",
+    "--worktree",
+    "<base>/worktree",
+    "--command",
+    "uv run python inspect.py",
+    "--output",
+    ".se/work/probe/out.txt"
+   ],
+   "code": 0,
+   "stdout": "Appended discovery evidence to <base>/worktree/.se/work/probe/evidence.md\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "probe",
+    "--worktree",
+    "<base>/worktree",
+    "--command",
+    "a | b",
+    "--output",
+    "out.txt"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Discovery evidence command and output cannot contain newlines or pipes\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "probe",
+    "--worktree",
+    "<base>/worktree",
+    "--command",
+    " ",
+    "--output",
+    "out.txt"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Discovery evidence requires a command and output path\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "probe",
+    "--worktree",
+    "<base>/worktree",
+    "--command",
+    "gh api rate_limit",
+    "--output",
+    ".se/work/probe/limit.json"
+   ],
+   "code": 0,
+   "stdout": "Appended discovery evidence to <base>/worktree/.se/work/probe/evidence.md\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "held"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Before the first ticket leaves todo, read the work issue again with your GitHub tools (issue_read, method get), save the answer to a file and pass it: move --issue-body <file>; a body edited after intake read #5 is caught there (work-model skill, \"Without gh\")\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/issue.json": "{\"number\": 5, \"title\": \"x\", \"body\": \"Body\\n\"}\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n",
+    ".se/work/reread-before-hold.json": "{\"updatedAt\": \"2026-01-01T00:00:00Z\"}\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "held",
+    "--issue-body",
+    "<base>/none.json"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: The work issue file <base>/none.json holds no issue: save the answer of your GitHub tools' issue read (number, title, body, html_url) to it\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/issue.json": "{\"number\": 5, \"title\": \"x\", \"body\": \"Body\\n\"}\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n",
+    ".se/work/reread-before-hold.json": "{\"updatedAt\": \"2026-01-01T00:00:00Z\"}\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "held",
+    "--issue-body",
+    "<base>/other.json"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: <base>/other.json holds issue #6, not the work issue #5\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/issue.json": "{\"number\": 5, \"title\": \"x\", \"body\": \"Body\\n\"}\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n",
+    ".se/work/reread-before-hold.json": "{\"updatedAt\": \"2026-01-01T00:00:00Z\"}\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "held",
+    "--issue-body",
+    "<base>/edited.json"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: The work issue #5 was updated at 2026-01-02T00:00:00Z, after intake read it (2026-01-01T00:00:00Z), and its body changed: apply the change to the tickets, then run intake again with this answer and its comments (intake --issue-body <file> --comments-file <file>) and move the ticket again\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/issue.json": "{\"number\": 5, \"title\": \"x\", \"body\": \"Body\\n\"}\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n",
+    ".se/work/reread-before-hold.json": "{\"updatedAt\": \"2026-01-01T00:00:00Z\"}\n",
+    ".se/work/todo/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n"
+   }
+  },
+  {
+   "argv": [
+    "move",
+    "--worktree",
+    "<base>/worktree",
+    "--id",
+    "T-1",
+    "--to",
+    "held",
+    "--issue-body",
+    "<base>/same.json"
+   ],
+   "code": 0,
+   "stdout": "The work issue #5 was updated at 2026-01-02T00:00:00Z, after intake read it; its body is unchanged: read its comments and labels for what changed\nMoved ticket T-1 to held\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/held/T-1.md": "# T-1: Example ticket\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [ ] Add a checkable acceptance criterion.\n\n## Evidence\n",
+    ".se/work/issue.json": "{\"number\": 5, \"title\": \"x\", \"body\": \"Body\\n\"}\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
+   }
+  },
+  {
+   "argv": [
+    "close",
+    "--worktree",
+    "<base>/worktree",
+    "--json"
+   ],
+   "code": 1,
+   "stdout": "{\n  \"cleanup_eligible\": false,\n  \"cleanup_reasons\": [\n    \"An integration target is required\"\n  ],\n  \"complete\": true,\n  \"counts\": {\n    \"done\": 1,\n    \"held\": 0,\n    \"todo\": 0\n  },\n  \"errors\": [],\n  \"initialized\": true,\n  \"note_counts\": {\n    \"resolved\": 1,\n    \"unresolved\": 0\n  },\n  \"notes\": [\n    \"n.md\"\n  ],\n  \"removed\": false,\n  \"tickets\": {\n    \"done\": [\n      \"T-2\"\n    ],\n    \"held\": [],\n    \"todo\": []\n  }\n}\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
+   }
+  },
+  {
+   "argv": [
+    "close",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "code": 1,
+   "stdout": "Cleanup eligible: no\nreason: An integration target is required\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
+   }
+  },
+  {
+   "argv": [
+    "close",
+    "--worktree",
+    "<base>/worktree",
+    "--remove"
+   ],
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: --remove requires --integration-target\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
+   }
+  },
+  {
+   "argv": [
+    "close",
+    "--worktree",
+    "<base>/worktree",
+    "--integration-target",
+    "work",
+    "--json"
+   ],
+   "code": 0,
+   "stdout": "{\n  \"cleanup_eligible\": true,\n  \"cleanup_reasons\": [],\n  \"complete\": true,\n  \"counts\": {\n    \"done\": 1,\n    \"held\": 0,\n    \"todo\": 0\n  },\n  \"errors\": [],\n  \"initialized\": true,\n  \"note_counts\": {\n    \"resolved\": 1,\n    \"unresolved\": 0\n  },\n  \"notes\": [\n    \"n.md\"\n  ],\n  \"removed\": false,\n  \"tickets\": {\n    \"done\": [\n      \"T-2\"\n    ],\n    \"held\": [],\n    \"todo\": []\n  }\n}\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/discovery.json": "{\n  \"root\": \".se/work/probe\"\n}\n",
+    ".se/work/done/T-2.md": "# T-2: Evidence\n\n## Design\n\nLink to the approved design owner.\n\n## Scope\n\nDescribe the bounded objective and behavior to preserve.\n\n## Dependencies\n\nList dependencies, or write `None`.\n\n## Acceptance\n\n- [x] first\n- [x] second\n\n## Evidence\n\n- ran it\n- and again\n",
+    ".se/work/notes/n.md": "A finding.\n\nDisposition: fixed (backlog-ref: #12)\n\nDisposition: again\n",
+    ".se/work/probe/evidence.md": "# Discovery evidence\n\n| Command | Output |\n|---|---|\n| `uv run python inspect.py` | `.se/work/probe/out.txt` |\n| `gh api rate_limit` | `.se/work/probe/limit.json` |\n"
+   }
+  },
+  {
+   "argv": [
+    "close",
+    "--worktree",
+    "<base>/worktree",
+    "--integration-target",
+    "work",
+    "--remove",
+    "--json"
+   ],
+   "code": 0,
+   "stdout": "{\n  \"cleanup_eligible\": true,\n  \"cleanup_reasons\": [],\n  \"complete\": true,\n  \"counts\": {\n    \"done\": 1,\n    \"held\": 0,\n    \"todo\": 0\n  },\n  \"errors\": [],\n  \"initialized\": true,\n  \"note_counts\": {\n    \"resolved\": 1,\n    \"unresolved\": 0\n  },\n  \"notes\": [\n    \"n.md\"\n  ],\n  \"removed\": true,\n  \"tickets\": {\n    \"done\": [\n      \"T-2\"\n    ],\n    \"held\": [],\n    \"todo\": []\n  }\n}\n",
+   "stderr": "",
+   "files": {}
+  }
+ ]
+}

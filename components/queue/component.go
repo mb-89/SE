@@ -111,6 +111,12 @@ var Component = index.Declare(Name, "The worker's local ticket queue: its status
 		_, tell := Judge(level, event, payload, root)
 		return tell
 	}),
+	ticketCommand("init", "Initialize the ticket queue.", "Makes the queue's folders under WORKTREE/.se/work, keeping those that stand; --discovery also makes the discovery evidence's folder (--probe-root, relative to WORKTREE; default .se/work/probe) and its index."),
+	ticketCommand("create", "Create a ticket in todo.", "Writes the ticket ID with TITLE into todo, one acceptance item per --acceptance (none: a placeholder that keeps it from done)."),
+	ticketCommand("move", "Move a ticket between states; todo goes to held or straight to done.", "Moves the ticket ID to the state --to, first checking each acceptance item --checked names (the first is 1) and adding each --evidence line to its Evidence section: the one way a ticket's evidence is written. Without gh, the first move out of todo after an intake from files takes --issue-body FILE, the work issue as the GitHub tools read it now; a body changed since intake refuses the move."),
+	ticketCommand("review-note", "Append a local note disposition.", "Appends `Disposition: DISPOSITION` (with its --backlog-ref) to the note NOTE in WORKTREE/.se/work/notes, which resolves it."),
+	ticketCommand("probe", "Append a command and output path to the discovery evidence index.", "Appends the command and the path of its output to the discovery evidence index; where intake made none, the first probe makes the default one."),
+	ticketCommand("close", "Check or close an integrated worktree.", "Judges the worktree against --integration-target as queue status does and, with --remove, removes it once it may be; --json prints the report with `removed`. Exit code 0 where it may be removed, else 1."),
 	index.Command(statusDecl, func(_ struct{}, args []string) (index.Result, error) {
 		worktree, target, asJSON, err := statusFlags(args)
 		if err != nil {
@@ -126,38 +132,65 @@ var Component = index.Declare(Name, "The worker's local ticket queue: its status
 
 func init() { index.Register(Component) }
 
-// Verb is the command line's door to the queue, `se queue status`: the same command the core serves
-// over its bus and kern's MCP door serves as the tool `queue`. work_tickets.py status, close and
-// integrate's worktree removal ask it through scripts/go_door.py.
+// Verb is the command line's door to the queue, `se queue <command>`: status, which the core serves
+// over its bus and kern's MCP door as the tool `queue`, and the ticket commands (commands.go), the
+// same functions the core's commands run. work_tickets.py's ticket commands, intake and integrate's
+// worktree removal ask it through scripts/go_door.py.
 var Verb = cli.Verb{
 	Name: "queue",
-	Args: "status --worktree WORKTREE [--json] [--integration-target REF]",
-	Doc:  "report a worker's local ticket queue: its tickets, notes, completeness and whether its worktree may be removed",
+	Args: "{status,init,create,move,review-note,probe,close} --worktree WORKTREE [flags]",
+	Doc:  "a worker's local ticket queue: status reports its tickets, notes, completeness and whether its worktree may be removed; init, create, move, review-note, probe and close write it",
 	Lead: true,
 	Flags: func(fs *flag.FlagSet) {
-		fs.String("worktree", "", "the selected worktree")
-		fs.String("integration-target", "", "the Git ref that holds the worker's commits")
-		fs.Bool("json", false, "print the report as JSON")
+		declareFlags(fs)
 	},
-	Exit: "0 the queue is initialized and has no error, 1 it is not or has one, 2 a usage error",
+	Exit: "0 done (status: the queue is initialized and has no error; close: the worktree may be removed), 1 refused or not, 2 a usage error",
 	Run: func(c *cli.Call) int {
-		if c.Lead != "status" {
-			fmt.Fprintf(c.Stderr, "%s queue: the verb is status, not %q\n", c.Name, c.Lead)
-			return 2
+		if c.Lead == "status" {
+			return runStatus(c)
 		}
-		if c.String("worktree") == "" || len(c.Args()) > 0 {
-			fmt.Fprintf(c.Stderr, "%s queue status: --worktree names the selected worktree, and nothing follows the flags\n", c.Name)
-			return 2
-		}
-		text, ok, err := Answer(context.Background(), c.String("worktree"), c.String("integration-target"), c.Bool("json"))
+		parsed, err := checkCall(c.Lead, c.Flags)
 		if err != nil {
-			fmt.Fprintf(c.Stderr, "error: %v\n", err)
+			fmt.Fprintf(c.Stderr, "%s %v\n", c.Name, err)
 			return 2
 		}
+		text, ok, err := parsed.Run(context.Background())
 		fmt.Fprint(c.Stdout, text)
+		if err != nil {
+			fmt.Fprint(c.Stderr, Refused(err))
+			return 1
+		}
 		if ok {
 			return 0
 		}
 		return 1
 	},
+}
+
+// runStatus is `se queue status`.
+func runStatus(c *cli.Call) int {
+	worktree := ""
+	if f := c.Flags.Lookup("worktree"); f != nil {
+		worktree = f.Value.String()
+	}
+	var problem string
+	c.Flags.Visit(func(f *flag.Flag) {
+		if f.Name != "worktree" && f.Name != "integration-target" && f.Name != "json" && problem == "" {
+			problem = f.Name
+		}
+	})
+	if worktree == "" || len(c.Args()) > 0 || problem != "" {
+		fmt.Fprintf(c.Stderr, "%s queue status: --worktree names the selected worktree, it takes only --integration-target and --json, and nothing follows the flags\n", c.Name)
+		return 2
+	}
+	text, ok, err := Answer(context.Background(), worktree, c.Flags.Lookup("integration-target").Value.String(), c.Bool("json"))
+	if err != nil {
+		fmt.Fprintf(c.Stderr, "error: %v\n", err)
+		return 2
+	}
+	fmt.Fprint(c.Stdout, text)
+	if ok {
+		return 0
+	}
+	return 1
 }
