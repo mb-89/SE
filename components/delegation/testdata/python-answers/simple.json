@@ -1,0 +1,2357 @@
+{
+ "generated": "recorded once from scripts/work_tickets.py's issues commands paused, comments-read, body-read, mark, escalate, block and backlog list on one fixture checkout over a fake GitHub REST API, before the Python original was deleted (work issue issues-group-to-go); answers_python_test.go holds the Go commands to every answer; do not edit",
+ "steps": [
+  {
+   "argv": [
+    "paused",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Not paused: no open issue labelled pause in github.com/alice/se\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues?state=open&labels=pause&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": []
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "paused",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "Paused by #3 Pause everything https://github.com/alice/se/issues/3: nothing starts, lands or is routed until the owner closes it\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues?state=open&labels=pause&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "id": 100003,
+       "node_id": "I_3",
+       "number": 3,
+       "title": "Pause everything",
+       "body": "",
+       "labels": [
+        {
+         "name": "pause",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_pause"
+        }
+       ],
+       "state": "open",
+       "user": {
+        "login": "alice",
+        "type": "User"
+       },
+       "author_association": "OWNER",
+       "html_url": "https://github.com/alice/se/issues/3",
+       "updated_at": "2026-11-20T10:00:00Z",
+       "created_at": "2026-11-01T00:00:00Z",
+       "comments": 0
+      }
+     ]
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "paused",
+    "--worktree",
+    "<base>/worktree",
+    "--repo",
+    "github.com/alice/se"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "Paused by #3 Pause everything https://github.com/alice/se/issues/3: nothing starts, lands or is routed until the owner closes it\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues?state=open&labels=pause&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "id": 100003,
+       "node_id": "I_3",
+       "number": 3,
+       "title": "Pause everything",
+       "body": "",
+       "labels": [
+        {
+         "name": "pause",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_pause"
+        }
+       ],
+       "state": "open",
+       "user": {
+        "login": "alice",
+        "type": "User"
+       },
+       "author_association": "OWNER",
+       "html_url": "https://github.com/alice/se/issues/3",
+       "updated_at": "2026-11-20T10:00:00Z",
+       "created_at": "2026-11-01T00:00:00Z",
+       "comments": 0
+      }
+     ]
+    }
+   ],
+   "git": []
+  },
+  {
+   "argv": [
+    "paused",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": false,
+   "inputs": {},
+   "code": 2,
+   "stdout": "GitHub plan: paused? pause issues of github.com/alice/se\n1. list_issues {\"labels\": [\"pause\"], \"owner\": \"alice\", \"perPage\": 20, \"repo\": \"se\", \"state\": \"OPEN\"}\n   An issue listed means the fleet is paused: stop here, run no later step and start, land or route nothing; the owner resumes it by closing that issue\nThen: no issue listed: not paused\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n"
+   },
+   "calls": [],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "comments-read",
+    "--worktree",
+    "<base>/worktree",
+    "--count",
+    "0",
+    "--newest",
+    ""
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Recorded 0 comment(s) as read, newest none\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/comments-read.json": "{\"count\": 0, \"newest\": \"\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "comments-read",
+    "--worktree",
+    "<base>/worktree",
+    "--count",
+    "2",
+    "--newest",
+    "9002"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Recorded 2 comment(s) as read, newest 9002\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "comments-read",
+    "--worktree",
+    "<base>/worktree",
+    "--count",
+    "1",
+    "--newest",
+    ""
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: comments-read: --count must be 0 with an empty --newest, or positive with the newest comment's id; got --count 1 --newest ''\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "comments-read",
+    "--worktree",
+    "<base>/worktree",
+    "--count",
+    "-1",
+    "--newest",
+    ""
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: comments-read: --count must be 0 with an empty --newest, or positive with the newest comment's id; got --count -1 --newest ''\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "body-read",
+    "--worktree",
+    "<base>/worktree",
+    "--body-file",
+    "<base>/inputs/body.md"
+   ],
+   "usable": true,
+   "inputs": {
+    "inputs/body.md": "## Goal\r\n\r\nBody text\r\n<!-- se:beat 2026-11-29T10:00Z -->\n"
+   },
+   "code": 0,
+   "stdout": "Recorded the work issue's body as read\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"c5fb6f005c05601b0835442867722755570c3b9b95a48e5bc8a7293a7b06f9fa\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "body-read",
+    "--worktree",
+    "<base>/worktree",
+    "--body-file",
+    "<base>/inputs/issue.json"
+   ],
+   "usable": true,
+   "inputs": {
+    "inputs/issue.json": "{\"number\": 1, \"body\": \"## Goal\\r\\n\\r\\nBody text\"}"
+   },
+   "code": 0,
+   "stdout": "Recorded the work issue's body as read\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"c5fb6f005c05601b0835442867722755570c3b9b95a48e5bc8a7293a7b06f9fa\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "body-read",
+    "--worktree",
+    "<base>/worktree",
+    "--body-file",
+    "<base>/inputs/missing.md"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: Cannot read work issue body <base>/inputs/missing.md: [Errno 2] No such file or directory: '<base>/inputs/missing.md'\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"c5fb6f005c05601b0835442867722755570c3b9b95a48e5bc8a7293a7b06f9fa\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "body-read",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: No work issue recorded; run intake --issue N or refresh --issue N first\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"c5fb6f005c05601b0835442867722755570c3b9b95a48e5bc8a7293a7b06f9fa\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "body-read",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {
+    "worktree/.se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "code": 0,
+   "stdout": "Recorded the work issue's body as read\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 2
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1/comments?per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "id": 9001,
+       "user": {
+        "login": "alice",
+        "type": "User"
+       },
+       "author_association": "OWNER",
+       "body": "A first comment",
+       "created_at": "2026-11-21T10:00:00Z",
+       "html_url": "https://github.com/alice/se/issues/1#issuecomment-9001"
+      },
+      {
+       "id": 9002,
+       "user": {
+        "login": "bob",
+        "type": "User"
+       },
+       "author_association": "NONE",
+       "body": "Second by bob",
+       "created_at": "2026-11-21T10:00:00Z",
+       "html_url": "https://github.com/alice/se/issues/1#issuecomment-9002"
+      }
+     ]
+    }
+   ],
+   "git": []
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--failure",
+    "red-main",
+    "--why",
+    " https://ci/run/7 "
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Marked #1 red-main: the retro counts it as a failure\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/labels?per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "name": "work",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_work"
+      },
+      {
+       "name": "ready",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_ready"
+      },
+      {
+       "name": "repo:se",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_repo:se"
+      },
+      {
+       "name": "pause",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_pause"
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/labels",
+     "host": "",
+     "body": {
+      "name": "red-main",
+      "color": "c5def5",
+      "description": ""
+     },
+     "code": 0,
+     "answer": {
+      "name": "red-main",
+      "color": "c5def5",
+      "description": ""
+     }
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/1/comments",
+     "host": "",
+     "body": {
+      "body": "Marked red-main: https://ci/run/7\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 9003,
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "body": "Marked red-main: https://ci/run/7\n",
+      "created_at": "2026-11-21T10:00:00Z",
+      "html_url": "https://github.com/alice/se/issues/1#issuecomment-9003"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 3
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": {
+      "labels": [
+       "work",
+       "ready",
+       "repo:se",
+       "red-main"
+      ]
+     },
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 3
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--failure",
+    "Red-Main",
+    "--why",
+    "again"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: 'Red-Main' is no failure mark; the review trigger counts red-main, limit-stop\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--failure",
+    "limit-stop",
+    "--why",
+    "session x at 10:00"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Marked #1 Limit-Stop: the retro counts it as a failure\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/labels?per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "name": "work",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_work"
+      },
+      {
+       "name": "ready",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_ready"
+      },
+      {
+       "name": "repo:se",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_repo:se"
+      },
+      {
+       "name": "pause",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_pause"
+      },
+      {
+       "name": "red-main",
+       "color": "c5def5",
+       "description": "",
+       "node_id": "L_red-main"
+      },
+      {
+       "name": "Limit-Stop",
+       "color": "ededed",
+       "description": ""
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/1/comments",
+     "host": "",
+     "body": {
+      "body": "Marked Limit-Stop: session x at 10:00\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 9004,
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "body": "Marked Limit-Stop: session x at 10:00\n",
+      "created_at": "2026-11-21T10:00:00Z",
+      "html_url": "https://github.com/alice/se/issues/1#issuecomment-9004"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 4
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": {
+      "labels": [
+       "work",
+       "ready",
+       "repo:se",
+       "red-main",
+       "Limit-Stop"
+      ]
+     },
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       },
+       {
+        "name": "Limit-Stop",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_Limit-Stop"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 4
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--failure",
+    "flaky",
+    "--why",
+    "x"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: 'flaky' is no failure mark; the review trigger counts red-main, limit-stop\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--failure",
+    "red-main",
+    "--why",
+    "  "
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: The mark needs its reason: the failing run or the stopped session\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [],
+   "git": []
+  },
+  {
+   "argv": [
+    "mark",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "77",
+    "--failure",
+    "red-main",
+    "--why",
+    "gone"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: gh api POST repos/alice/se/issues/77/comments failed: gh: Not Found (HTTP 404)\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/labels?per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "name": "work",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_work"
+      },
+      {
+       "name": "ready",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_ready"
+      },
+      {
+       "name": "repo:se",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_repo:se"
+      },
+      {
+       "name": "pause",
+       "color": "ededed",
+       "description": "",
+       "node_id": "L_pause"
+      },
+      {
+       "name": "red-main",
+       "color": "c5def5",
+       "description": "",
+       "node_id": "L_red-main"
+      },
+      {
+       "name": "Limit-Stop",
+       "color": "ededed",
+       "description": ""
+      }
+     ]
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/77/comments",
+     "host": "",
+     "body": {
+      "body": "Marked red-main: gone\n"
+     },
+     "code": 1,
+     "answer": "gh: Not Found (HTTP 404)"
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "escalate",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--file",
+    "<base>/inputs/q.md",
+    "--option",
+    "keep it",
+    "--option",
+    "drop it",
+    "--recommend",
+    "keep it: cheaper"
+   ],
+   "usable": true,
+   "inputs": {
+    "inputs/q.md": "\n\n## Should we keep the old path?\n\nDetails here.\n"
+   },
+   "code": 0,
+   "stdout": "Escalated #1\nSend SE: escalated #1: Should we keep the old path?\n- keep it\n- drop it\nRecommended: keep it: cheaper\nThe person decides; SE brings it to them.\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/1/comments",
+     "host": "",
+     "body": {
+      "body": "## Should we keep the old path?\n\nDetails here.\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 9005,
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "body": "## Should we keep the old path?\n\nDetails here.\n",
+      "created_at": "2026-11-21T10:00:00Z",
+      "html_url": "https://github.com/alice/se/issues/1#issuecomment-9005"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       },
+       {
+        "name": "Limit-Stop",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_Limit-Stop"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 5
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": {
+      "labels": [
+       "work",
+       "ready",
+       "repo:se",
+       "red-main",
+       "Limit-Stop",
+       "escalated"
+      ]
+     },
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       },
+       {
+        "name": "Limit-Stop",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_Limit-Stop"
+       },
+       {
+        "name": "escalated",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_escalated"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 5
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "escalate",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--file",
+    "<base>/inputs/q2.md",
+    "--option",
+    "a",
+    "--recommend",
+    "a",
+    "--decides",
+    "se"
+   ],
+   "usable": true,
+   "inputs": {
+    "inputs/q2.md": "Pick one\n"
+   },
+   "code": 0,
+   "stdout": "Escalated #1\nSend SE: escalated #1: Pick one\n- a\nRecommended: a\nSE decides: the choice is SE's own.\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/1/comments",
+     "host": "",
+     "body": {
+      "body": "Pick one\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 9006,
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "body": "Pick one\n",
+      "created_at": "2026-11-21T10:00:00Z",
+      "html_url": "https://github.com/alice/se/issues/1#issuecomment-9006"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       },
+       {
+        "name": "Limit-Stop",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_Limit-Stop"
+       },
+       {
+        "name": "escalated",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_escalated"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 6
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/1",
+     "host": "",
+     "body": {
+      "labels": [
+       "work",
+       "ready",
+       "repo:se",
+       "red-main",
+       "Limit-Stop",
+       "escalated"
+      ]
+     },
+     "code": 0,
+     "answer": {
+      "id": 100001,
+      "node_id": "I_1",
+      "number": 1,
+      "title": "first-work",
+      "body": "<!-- se:fleet -->\n## Goal\n\nX\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       },
+       {
+        "name": "ready",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_ready"
+       },
+       {
+        "name": "repo:se",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_repo:se"
+       },
+       {
+        "name": "red-main",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_red-main"
+       },
+       {
+        "name": "Limit-Stop",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_Limit-Stop"
+       },
+       {
+        "name": "escalated",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_escalated"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/1",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 6
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "escalate",
+    "--worktree",
+    "<base>/worktree",
+    "--issue",
+    "1",
+    "--file",
+    "<base>/inputs/empty.md",
+    "--option",
+    "a",
+    "--recommend",
+    "a"
+   ],
+   "usable": true,
+   "inputs": {
+    "inputs/empty.md": "  \n"
+   },
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: The escalation needs a question\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "10",
+    "--worktree",
+    "<base>/worktree",
+    "--by",
+    "5"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Blocked #10 by #5\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/10",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100010,
+      "node_id": "I_10",
+      "number": 10,
+      "title": "no-section",
+      "body": "## Goal\n\nG\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/10",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/5",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100005,
+      "node_id": "I_5",
+      "number": 5,
+      "title": "blocker-one",
+      "body": "x",
+      "labels": [],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/5",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/10/dependencies/blocked_by",
+     "host": "",
+     "body": {
+      "issue_id": 100005
+     },
+     "code": 0,
+     "answer": {
+      "ok": true
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/10",
+     "host": "",
+     "body": {
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 100010,
+      "node_id": "I_10",
+      "number": 10,
+      "title": "no-section",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/10",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "--worktree",
+    "<base>/worktree",
+    "--by",
+    "6",
+    "11"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Blocked #11 by #6\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/11",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100011,
+      "node_id": "I_11",
+      "number": 11,
+      "title": "with-section",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n\n## Requirements\n\n1. R\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/11",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/6",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100006,
+      "node_id": "I_6",
+      "number": 6,
+      "title": "blocker-two",
+      "body": "x",
+      "labels": [],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/6",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/11/dependencies/blocked_by",
+     "host": "",
+     "body": {
+      "issue_id": 100006
+     },
+     "code": 0,
+     "answer": {
+      "ok": true
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/11",
+     "host": "",
+     "body": {
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n#6\n\n## Requirements\n\n1. R\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 100011,
+      "node_id": "I_11",
+      "number": 11,
+      "title": "with-section",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n#6\n\n## Requirements\n\n1. R\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/11",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "--worktree",
+    "<base>/worktree",
+    "--by",
+    "6",
+    "11"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Blocked #11 by #6\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/11",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100011,
+      "node_id": "I_11",
+      "number": 11,
+      "title": "with-section",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n#6\n\n## Requirements\n\n1. R\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/11",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/6",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100006,
+      "node_id": "I_6",
+      "number": 6,
+      "title": "blocker-two",
+      "body": "x",
+      "labels": [],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/6",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/11/dependencies/blocked_by",
+     "host": "",
+     "body": {
+      "issue_id": 100006
+     },
+     "code": 0,
+     "answer": {
+      "ok": true
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/11",
+     "host": "",
+     "body": {
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n#6\n\n## Requirements\n\n1. R\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 100011,
+      "node_id": "I_11",
+      "number": 11,
+      "title": "with-section",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\nNone\n#6\n\n## Requirements\n\n1. R\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/11",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "--worktree",
+    "<base>/worktree",
+    "12",
+    "--by",
+    "6"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Blocked #12 by #6\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/12",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100012,
+      "node_id": "I_12",
+      "number": 12,
+      "title": "section-last",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/12",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/6",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100006,
+      "node_id": "I_6",
+      "number": 6,
+      "title": "blocker-two",
+      "body": "x",
+      "labels": [],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/6",
+      "updated_at": "2026-11-20T10:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "POST",
+     "path": "repos/alice/se/issues/12/dependencies/blocked_by",
+     "host": "",
+     "body": {
+      "issue_id": 100006
+     },
+     "code": 0,
+     "answer": {
+      "ok": true
+     }
+    },
+    {
+     "method": "PATCH",
+     "path": "repos/alice/se/issues/12",
+     "host": "",
+     "body": {
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n#6\n\n"
+     },
+     "code": 0,
+     "answer": {
+      "id": 100012,
+      "node_id": "I_12",
+      "number": 12,
+      "title": "section-last",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n#6\n\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/12",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "--worktree",
+    "<base>/worktree",
+    "99",
+    "--by",
+    "6"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: gh api GET repos/alice/se/issues/99 failed: gh: Not Found (HTTP 404)\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/99",
+     "host": "",
+     "body": null,
+     "code": 1,
+     "answer": "gh: Not Found (HTTP 404)"
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "block",
+    "--worktree",
+    "<base>/worktree",
+    "12",
+    "--by",
+    "98"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 1,
+   "stdout": "",
+   "stderr": "error: gh api GET repos/alice/se/issues/98 failed: gh: Not Found (HTTP 404)\n",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/12",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "id": 100012,
+      "node_id": "I_12",
+      "number": 12,
+      "title": "section-last",
+      "body": "## Goal\n\nG\n\n## Blocked by\n\n#5\n#6\n\n",
+      "labels": [
+       {
+        "name": "work",
+        "color": "ededed",
+        "description": "",
+        "node_id": "L_work"
+       }
+      ],
+      "state": "open",
+      "user": {
+       "login": "alice",
+       "type": "User"
+      },
+      "author_association": "OWNER",
+      "html_url": "https://github.com/alice/se/issues/12",
+      "updated_at": "2026-11-29T12:00:00Z",
+      "created_at": "2026-11-01T00:00:00Z",
+      "comments": 0
+     }
+    },
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues/98",
+     "host": "",
+     "body": null,
+     "code": 1,
+     "answer": "gh: Not Found (HTTP 404)"
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "backlog",
+    "list",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "No backlog issues.\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues?state=open&labels=backlogged&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": []
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "backlog",
+    "list",
+    "--worktree",
+    "<base>/worktree"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Backlog issues (2):\n  #21 other-idea https://github.com/alice/se/issues/21\n  #20 far-idea https://github.com/alice/se/issues/20\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "repos/alice/se/issues?state=open&labels=backlogged&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": [
+      {
+       "id": 100021,
+       "node_id": "I_21",
+       "number": 21,
+       "title": "other-idea",
+       "body": "about boats",
+       "labels": [
+        {
+         "name": "backlogged",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_backlogged"
+        },
+        {
+         "name": "se-person",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_se-person"
+        }
+       ],
+       "state": "open",
+       "user": {
+        "login": "alice",
+        "type": "User"
+       },
+       "author_association": "OWNER",
+       "html_url": "https://github.com/alice/se/issues/21",
+       "updated_at": "2026-11-20T10:00:00Z",
+       "created_at": "2026-11-01T00:00:00Z",
+       "comments": 0
+      },
+      {
+       "id": 100020,
+       "node_id": "I_20",
+       "number": 20,
+       "title": "far-idea",
+       "body": "an idea about trains",
+       "labels": [
+        {
+         "name": "backlogged",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_backlogged"
+        },
+        {
+         "name": "se-person",
+         "color": "ededed",
+         "description": "",
+         "node_id": "L_se-person"
+        }
+       ],
+       "state": "open",
+       "user": {
+        "login": "alice",
+        "type": "User"
+       },
+       "author_association": "OWNER",
+       "html_url": "https://github.com/alice/se/issues/20",
+       "updated_at": "2026-11-20T10:00:00Z",
+       "created_at": "2026-11-01T00:00:00Z",
+       "comments": 0
+      }
+     ]
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  },
+  {
+   "argv": [
+    "backlog",
+    "list",
+    "--worktree",
+    "<base>/worktree",
+    "--search",
+    "trains"
+   ],
+   "usable": true,
+   "inputs": {},
+   "code": 0,
+   "stdout": "Backlog issues (1):\n  #20 far-idea https://github.com/alice/se/issues/20\n",
+   "stderr": "",
+   "files": {
+    ".gitignore": ".se/\n",
+    ".se/work/body-read.json": "{\"sha256\": \"832302a4b4bb2737b9be6601256c5866d0df93d7dcb6a095a337be303a1dc7ad\"}\n",
+    ".se/work/comments-read.json": "{\"count\": 2, \"newest\": \"9002\"}\n",
+    ".se/work/issue.json": "{\"repo\": \"github.com/alice/se\", \"number\": 1, \"title\": \"first-work\", \"body\": \"x\"}\n"
+   },
+   "calls": [
+    {
+     "method": "GET",
+     "path": "search/issues?q=repo%3Aalice%2Fse+is%3Aissue+state%3Aopen+label%3A%22backlogged%22+trains+in%3Atitle%2Cbody&per_page=100&page=1",
+     "host": "",
+     "body": null,
+     "code": 0,
+     "answer": {
+      "total_count": 1,
+      "items": [
+       {
+        "id": 100020,
+        "node_id": "I_20",
+        "number": 20,
+        "title": "far-idea",
+        "body": "an idea about trains",
+        "labels": [
+         {
+          "name": "backlogged",
+          "color": "ededed",
+          "description": "",
+          "node_id": "L_backlogged"
+         },
+         {
+          "name": "se-person",
+          "color": "ededed",
+          "description": "",
+          "node_id": "L_se-person"
+         }
+        ],
+        "state": "open",
+        "user": {
+         "login": "alice",
+         "type": "User"
+        },
+        "author_association": "OWNER",
+        "html_url": "https://github.com/alice/se/issues/20",
+        "updated_at": "2026-11-20T10:00:00Z",
+        "created_at": "2026-11-01T00:00:00Z",
+        "comments": 0
+       }
+      ]
+     }
+    }
+   ],
+   "git": [
+    {
+     "args": [
+      "remote",
+      "get-url",
+      "origin"
+     ],
+     "code": 0,
+     "stdout": "https://github.com/alice/se.git\n"
+    }
+   ]
+  }
+ ]
+}
