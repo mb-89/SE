@@ -213,7 +213,8 @@ def test_a_folder_without_declarations_and_a_file_that_is_not_toml_exit_2(tmp_pa
 
 def test_ses_declarations_load_and_name_existing_paths():
     doors = {door.door: door for door in load_all(DOORS)}
-    assert sorted(doors) == ["clock", "environment", GIT, "github", "mcp", "network", "process", "shell"]
+    assert sorted(doors) == ["clock", "environment", GIT, "github", "mcp", "network", "process", "review",
+                             "shell"]
     for door in doors.values():
         named = [*door.files, *door.contract_tests]
         assert [path for path in named if not (ROOT / Path(path)).is_file()] == [], door.door
@@ -230,6 +231,21 @@ def test_the_git_declaration_is_hygienes_git_door():
     assert git.commands == (GIT,)
     assert git.level == "error" and hygiene.GIT_ALLOWED == {}
     assert sorted(git.contract_tests) == ["tests/test_git_door.py"]
+
+
+def test_a_second_review_trigger_is_refused(tmp_path):
+    """The review door (work issue "one-retro-trigger-logic"): a script that counts by the removed
+    Python countdown, or Go that imports the trigger outside the retro-due component and its
+    commands, is a reach outside it, refused from day one."""
+    review = load(DOORS / "review.toml")
+    assert review.level == "error" and review.contract_tests == ("tests/test_review_door.py",)
+    texts = {"scripts/x.py": "def f(retro):\n    return retro.retro_countdown([], [], [])\n",
+             "components/x/x.go": 'package x\n\nimport reviewdue "se/components/review-due"\n'}
+    (result,), unparsed = scan(texts, [review])
+    assert unparsed == {}
+    assert sorted(f"{reach.path}:{reach.line}" for reach in result.reaches) == [
+        "components/x/x.go:3", "scripts/x.py:2"]
+    assert all(line.endswith("outside the review door") for line in result.refused)
 
 
 def test_the_declaration_refuses_a_list_that_is_not_strings():

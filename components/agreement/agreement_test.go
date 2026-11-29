@@ -1,8 +1,10 @@
-// Package agreement holds SE's two fleet paths to one answer: the Go
-// components (fleet, retro-due) and the Python fallback (scripts/work_tickets.py
-// fleet_findings, scripts/retro.py retro_countdown, scripts/overhaul.py
-// overhaul_countdown) read the same GitHub snapshot names,
-// testdata/snapshot.json, and must find the same.
+// Package agreement holds SE's fleet paths to one answer on the same GitHub
+// snapshot names, testdata/snapshot.json: the Go fleet component and the
+// Python fallback (scripts/work_tickets.py fleet_findings) must find the same;
+// and the greeting (the retro-due component), `retro.py due` and `retro.py
+// collect` must give the same count from the same start, as all three ask SE's
+// one review trigger (components/review-due), Python through its real door
+// (scripts/review_door.py).
 package agreement
 
 import (
@@ -72,8 +74,9 @@ func python(t *testing.T) string {
 	return ""
 }
 
-// countdown is a countdown as retro.py and overhaul.py answer it (Countdown).
+// countdown is a countdown as retro.py answers it (Countdown).
 type countdown struct {
+	Since    string `json:"since"`
 	SinceRun int    `json:"since_run"`
 	Landed   int    `json:"landed"`
 	Failed   int    `json:"failed"`
@@ -91,6 +94,11 @@ type pythonPaths struct {
 	} `json:"fleet"`
 	Retro    countdown `json:"retro"`
 	Overhaul countdown `json:"overhaul"`
+	Collect  struct {
+		countdown
+		WindowSince      string `json:"window_since"`
+		WindowSinceRetro int    `json:"window_since_retro"`
+	} `json:"collect"`
 }
 
 // countdownFixture is testdata/snapshot.json with the countdowns' settings
@@ -200,20 +208,28 @@ func TestTheFleetPathsAgree(t *testing.T) {
 	}
 }
 
-// The retro-due component and retro.py count the same that came back since the
-// newest retro started on one snapshot: with its open retro, which resets the
-// count, and without it, where landings and a failure count and make a retro
-// due.
+// The greeting (the retro-due component), `retro.py due` and `retro.py collect`
+// give the same count from the same start on one snapshot (work issue
+// "one-retro-trigger-logic"): with its open retro, which resets the count, and
+// without it, where landings and a failure count and make a retro due; collect's
+// window starts where that count starts.
 func TestTheRetroPathsAgree(t *testing.T) {
 	for _, openRetro := range []bool{true, false} {
 		path, f := countdownFixture(t, openRetro)
 		got := retrodue.Count(retrodue.In{Issues: f.Issues, Pulls: f.Pulls, DueAfter: f.DueAfter, FailureWeight: f.FailureWeight,
-			Days: f.Days, Tracker: f.Tracker, Base: f.Base}, f.Now)
-		want := runPythonOn(t, path).Retro
-		mine := countdown{SinceRun: got.Retro, Landed: got.Landed, Failed: got.Failed, Count: got.Count, Due: got.Due,
+			Days: f.Days, Budget: 7, OverhaulAfter: f.Overhaul, OverhaulDays: f.OverhaulDays, OverhaulBudget: 3,
+			Tracker: f.Tracker, Base: f.Base}, f.Now)
+		python := runPythonOn(t, path)
+		greeting := countdown{Since: got.Since, SinceRun: got.Retro, Landed: got.Landed, Failed: got.Failed, Count: got.Count, Due: got.Due,
 			Reason: got.Reason, Open: got.Open}
-		if !reflect.DeepEqual(mine, want) {
-			t.Fatalf("with the open retro %v the paths disagree:\nGo %+v\nPython %+v", openRetro, mine, want)
+		for name, other := range map[string]countdown{"retro.py due": python.Retro, "retro.py collect": python.Collect.countdown} {
+			if !reflect.DeepEqual(greeting, other) {
+				t.Fatalf("with the open retro %v the greeting and %s disagree:\nGo %+v\nPython %+v", openRetro, name, greeting, other)
+			}
+		}
+		if python.Collect.WindowSince != got.Since || python.Collect.WindowSinceRetro != got.Retro {
+			t.Fatalf("collect's window starts at %q (#%d), and the count at %q (#%d)", python.Collect.WindowSince,
+				python.Collect.WindowSinceRetro, got.Since, got.Retro)
 		}
 		if openRetro && (got.Retro != 30 || got.Count != 0 || got.Due || len(got.Open) != 1) {
 			t.Fatalf("with the open retro the count is %+v, want reset at retro #30, open, not due", got)
@@ -225,15 +241,16 @@ func TestTheRetroPathsAgree(t *testing.T) {
 	}
 }
 
-// The retro-due component and overhaul.py count the same retros closed since
-// the newest overhaul started on one snapshot; the fixture holds a retro
-// closed as a duplicate, which neither counts.
+// The greeting and `retro.py due` count the same retros closed since the
+// newest overhaul started on one snapshot; the fixture holds a retro closed as
+// a duplicate, which neither counts.
 func TestTheOverhaulPathsAgree(t *testing.T) {
 	path, f := countdownFixture(t, true)
-	got := retrodue.Count(retrodue.In{Issues: f.Issues, Pulls: f.Pulls, DueAfter: f.DueAfter, OverhaulAfter: f.Overhaul,
-		OverhaulDays: f.OverhaulDays, Tracker: f.Tracker, Base: f.Base}, f.Now)
+	got := retrodue.Count(retrodue.In{Issues: f.Issues, Pulls: f.Pulls, DueAfter: f.DueAfter, FailureWeight: f.FailureWeight,
+		Days: f.Days, Budget: 7, OverhaulAfter: f.Overhaul, OverhaulDays: f.OverhaulDays, OverhaulBudget: 3,
+		Tracker: f.Tracker, Base: f.Base}, f.Now)
 	want := runPythonOn(t, path).Overhaul
-	mine := countdown{SinceRun: got.Overhaul, Count: got.Retros, Due: got.OverhaulDue, Reason: got.OverhaulReason,
+	mine := countdown{Since: got.OverhaulSince, SinceRun: got.Overhaul, Count: got.Retros, Due: got.OverhaulDue, Reason: got.OverhaulReason,
 		Open: got.OverhaulOpen}
 	if !reflect.DeepEqual(mine, want) {
 		t.Fatalf("the paths disagree:\nGo %+v\nPython %+v", mine, want)
