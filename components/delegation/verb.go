@@ -154,6 +154,25 @@ func parseIn(group string, specs map[string]spec, names []string, command string
 			a.text[name] = value
 		}
 	}
+	if n := len(sp.positional); n > 0 && strings.HasSuffix(sp.positional[n-1], "...") {
+		// a positional of one or more values, argparse's nargs="+": every value from its place on
+		name := strings.TrimSuffix(sp.positional[n-1], "...")
+		if len(positional) >= n {
+			a.many[name] = append([]string{}, positional[n-1:]...)
+			a.given[name] = true
+			positional = positional[:n-1]
+		}
+		for _, v := range a.many[name] {
+			if !isNumber(v) {
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument %s: invalid int value: %s", usage, group, command, name, pyRepr(v))}
+			}
+		}
+		fixed := append([]string{}, sp.positional[:n-1]...)
+		if !a.given[name] {
+			fixed = append(fixed, name) // missing: named as argparse names it
+		}
+		sp.positional = fixed
+	}
 	if len(positional) > len(sp.positional) {
 		return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: unrecognized arguments: %s", usage, group, command, strings.Join(positional[len(sp.positional):], " "))}
 	}

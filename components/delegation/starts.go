@@ -26,7 +26,7 @@ var startSpecs = map[string]spec{
 	"start": {[]string{"worktree:s!", "repo:s", "worktree-root:s", "no-create:b", "cloud-agent:s", "separate:s", "issue-body:s", "blockers:s", "running:s", "delivered:s"},
 		[]string{"issue"}, "--worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue"},
 	"claim":         {[]string{"worktree:s!", "repo:s", "issue-body:s", "delivered:s"}, []string{"issue"}, "--worktree WORKTREE [--repo REPO] [--issue-body FILE] [--delivered FILE] issue"},
-	"unclaim":       {[]string{"worktree:s!", "repo:s", "issue:n"}, nil, "--worktree WORKTREE [--repo REPO] --issue ISSUE [--issue ISSUE ...]"},
+	"unclaim":       {[]string{"worktree:s!", "repo:s"}, []string{"issue..."}, "--worktree WORKTREE [--repo REPO] issue [issue ...]"},
 	"ready":         {[]string{"worktree:s", "repo:s", "all-repos:b", "claimed:s"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos] [--claimed FILE]"},
 	"capacity":      {[]string{"worktree:s", "repo:s", "all-repos:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos]"},
 	"dispatch":      {[]string{"worktree:s", "repo:s", "fire:b", "dry-run:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--fire | --dry-run]"},
