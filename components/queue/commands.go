@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"kern/index"
+	"kern/v4/index"
 )
 
 // The ticket commands' arguments, one parse for the core's commands and the command line's verb:

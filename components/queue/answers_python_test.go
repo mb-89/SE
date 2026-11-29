@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // The ticket commands answer as their Python original did: testdata/python-answers.json holds

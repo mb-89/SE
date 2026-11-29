@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"kern/git"
+	"kern/v4/git"
 )
 
 // The ticket commands, ported from scripts/work_tickets.py (components/ports.toml `[ports.queue]`):
