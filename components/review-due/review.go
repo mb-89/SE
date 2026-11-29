@@ -15,7 +15,7 @@
 // after that start with anything counted. The inhibitor: no run of a kind is
 // due before `min_gap` since that kind's newest run started. `min_gap` starts
 // at StartGap and is derived from the recorded runs, never stored: after each
-// closed run from `gap_from` on, its share of the time is its blocking time
+// closed run, its share of the time is its blocking time
 // (filed to closed) over its window (the previous run's start to its start),
 // and `min_gap` grows by the share's error against the kind's budget,
 // proportionally (gap × share ÷ budget), never under MinGap. The budgets
@@ -94,14 +94,13 @@ type Pull struct {
 
 // Settings is one kind's se.toml table ([retro], [overhaul]), each built in (Defaults): how much
 // makes a run due (0: that rule off, a retro's at least 1), what a failure weighs (a retro's),
-// after how many days one with anything counted is due (0: off), its budget in percent of the time
-// (0: the inhibitor off) and the run from which its runs feed the control loop (0: every run).
+// after how many days one with anything counted is due (0: off) and its budget in percent of the
+// time (0: the inhibitor off).
 type Settings struct {
 	DueAfter      int `json:"due_after"`
 	FailureWeight int `json:"failure_weight"`
 	Days          int `json:"days"`
 	Budget        int `json:"budget"`
-	GapFrom       int `json:"gap_from"`
 }
 
 // Defaults is each kind's built-in settings: retro 7% and overhaul 3%, together Total.
@@ -239,7 +238,7 @@ func Check(settings map[string]Settings) error {
 			key        string
 			value, def int
 		}{{"due_after", s.DueAfter, d.DueAfter}, {"failure_weight", s.FailureWeight, d.FailureWeight},
-			{"days", s.Days, d.Days}, {"budget", s.Budget, d.Budget}, {"gap_from", s.GapFrom, d.GapFrom}} {
+			{"days", s.Days, d.Days}, {"budget", s.Budget, d.Budget}} {
 			least := 0
 			if kind == Retro && field.key == "due_after" {
 				least = 1
@@ -257,9 +256,9 @@ func Check(settings map[string]Settings) error {
 }
 
 // Gap is a kind's min_gap and the loop's points, derived from its counted runs (oldest first):
-// each closed run from gapFrom on with a run before it moves the gap by its share against the
+// each closed run with a run before it moves the gap by its share against the
 // budget; a budget of 0 is no inhibitor.
-func gap(rs []run, budget, gapFrom int) (time.Duration, []Share) {
+func gap(rs []run, budget int) (time.Duration, []Share) {
 	if budget <= 0 {
 		return 0, []Share{}
 	}
@@ -269,7 +268,7 @@ func gap(rs []run, budget, gapFrom int) (time.Duration, []Share) {
 		r := rs[n]
 		closed, ok := When(r.issue.ClosedAt)
 		window := r.start.Sub(rs[n-1].start)
-		if r.issue.Number < gapFrom || r.issue.State != "closed" || !ok || window <= 0 {
+		if r.issue.State != "closed" || !ok || window <= 0 {
 			continue
 		}
 		share := closed.Sub(r.start).Hours() / window.Hours()
@@ -300,7 +299,7 @@ func reason(kind string, count int, what string, dueAfter, days, elapsed int) st
 func given(kind string, table map[string]any) (Settings, error) {
 	s := Defaults[kind]
 	for key, field := range map[string]*int{"due_after": &s.DueAfter, "failure_weight": &s.FailureWeight,
-		"days": &s.Days, "budget": &s.Budget, "gap_from": &s.GapFrom} {
+		"days": &s.Days, "budget": &s.Budget} {
 		value, ok := table[key]
 		if !ok || (kind == Overhaul && key == "failure_weight") {
 			continue
@@ -387,7 +386,7 @@ func countdown(kind string, all []Issue, s Settings, count int, what string, mom
 		c.ElapsedDays = int(math.Floor(now.Sub(begin).Hours() / 24))
 	}
 	c.Reason = reason(kind, count, what, s.DueAfter, s.Days, c.ElapsedDays)
-	g, shares := gap(rs, s.Budget, s.GapFrom)
+	g, shares := gap(rs, s.Budget)
 	c.MinGapDays, c.Shares = round(g.Hours()/24), shares
 	if c.Reason != "" && c.SinceRun != 0 && now.Sub(last.start) < g {
 		c.Held = true

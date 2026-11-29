@@ -10,10 +10,10 @@ import math
 import re
 from datetime import datetime, timedelta
 
-DEFAULTS = {"retro": {"due_after": 20, "failure_weight": 5, "days": 7, "budget": 7, "gap_from": 0},
-            "overhaul": {"due_after": 3, "failure_weight": 0, "days": 30, "budget": 3, "gap_from": 0}}
-KEYS = {"retro": ("due_after", "failure_weight", "days", "budget", "gap_from"),
-        "overhaul": ("due_after", "days", "budget", "gap_from")}
+DEFAULTS = {"retro": {"due_after": 20, "failure_weight": 5, "days": 7, "budget": 7},
+            "overhaul": {"due_after": 3, "failure_weight": 0, "days": 30, "budget": 3}}
+KEYS = {"retro": ("due_after", "failure_weight", "days", "budget"),
+        "overhaul": ("due_after", "days", "budget")}
 TOTAL = 10
 START_GAP, MIN_GAP = timedelta(hours=48), timedelta(hours=24)
 OVERHAUL = re.compile(r"^(?:docs/)?overhaul-\d{8}$")
@@ -81,7 +81,7 @@ def settings_of(given: dict) -> dict[str, dict]:
         found[kind] = values
     total = 0
     for kind in ("retro", "overhaul"):
-        for key in ("due_after", "failure_weight", "days", "budget", "gap_from"):
+        for key in ("due_after", "failure_weight", "days", "budget"):
             least = 1 if (kind, key) == ("retro", "due_after") else 0
             value = found[kind].get(key, 0)
             if value < least:
@@ -98,7 +98,7 @@ def rounded(value: float) -> float:
     return math.floor(value * 10000 + 0.5) / 10000
 
 
-def gap(found: list, budget: int, gap_from: int) -> tuple[timedelta, list[dict]]:
+def gap(found: list, budget: int) -> tuple[timedelta, list[dict]]:
     if budget <= 0:
         return timedelta(0), []
     current, shares = START_GAP, []
@@ -106,7 +106,7 @@ def gap(found: list, budget: int, gap_from: int) -> tuple[timedelta, list[dict]]
         issue, moment, _ = found[index]
         closed = when(issue.get("closed_at"))
         window = moment - found[index - 1][1]
-        if issue["number"] < gap_from or issue.get("state") != "closed" or not closed or window <= timedelta(0):
+        if issue.get("state") != "closed" or not closed or window <= timedelta(0):
             continue
         share = (closed - moment) / window
         current = max(MIN_GAP, current * share * 100 / budget)
@@ -138,7 +138,7 @@ def countdown(kind: str, issues: list[dict], values: dict, count: int, what: str
     if begin is not None:
         answer["elapsed_days"] = math.floor((now - begin) / timedelta(days=1))
     answer["reason"] = reason(kind, count, what, values["due_after"], values["days"], answer["elapsed_days"])
-    current, answer["shares"] = gap(found, values["budget"], values["gap_from"])
+    current, answer["shares"] = gap(found, values["budget"])
     answer["min_gap_days"] = rounded(current / timedelta(days=1))
     if answer["reason"] and answer["since_run"] and now - found[-1][1] < current:
         answer["held"] = True

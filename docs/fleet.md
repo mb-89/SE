@@ -156,7 +156,6 @@ due_after = 20      # what came back, weighed: a landing 1, a failure failure_we
 failure_weight = 5  # an escalated work issue: an escalation or a refused landing
 days = 7            # or this many days after the last retro started, with anything come back; 0: off
 budget = 7          # its share of the time in percent, which its min gap holds; 0: no inhibitor
-gap_from = 0        # the run from which runs feed the min gap; 0: every run
 ```
 
 A retro falls due by what comes back to the project, never by what is opened: filing 20 issues in
@@ -169,7 +168,7 @@ is due, unless its min gap holds it.
 
 - **The min gap.** No run of a kind is due before its `min_gap` since that kind's newest run
   started. It starts at 2 days and is derived from the recorded runs, never stored.
-  - After each closed run from `gap_from` on, its share is its blocking time (filed to closed)
+  - After each closed run, its share is its blocking time (filed to closed)
     over its window (the previous run's start to its start).
   - The gap becomes `gap × share ÷ budget`, never under 1 day: above its budget it grows, below it
     shrinks, proportionally to the error.
@@ -222,7 +221,6 @@ is due, unless its min gap holds it.
 due_after = 3  # retros closed since the last overhaul started; 0: off
 days = 30      # or this many days after it started, with a retro closed; 0: off
 budget = 3     # its share of the time in percent, which its min gap holds; 0: no inhibitor
-gap_from = 0   # the run from which runs feed the min gap; 0: every run
 ```
 
 An overhaul falls due after `due_after` retros closed since the newest overhaul started, or `days`

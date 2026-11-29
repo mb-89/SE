@@ -57,19 +57,17 @@ type Due struct {
 
 // In is what the derivation reads.
 type In struct {
-	Issues          map[string]github.Snapshot `index:"issues"`
-	Pulls           map[string]github.Snapshot `index:"pulls"`
-	DueAfter        int                        `index:"config/due-after"`
-	FailureWeight   int                        `index:"config/failure-weight"`
-	Days            int                        `index:"config/days"`
-	Budget          int                        `index:"config/budget"`
-	GapFrom         int                        `index:"config/gap-from"`
-	OverhaulAfter   int                        `index:"config/overhaul-after"`
-	OverhaulDays    int                        `index:"config/overhaul-days"`
-	OverhaulBudget  int                        `index:"config/overhaul-budget"`
-	OverhaulGapFrom int                        `index:"config/overhaul-gap-from"`
-	Tracker         string                     `index:"tracker"`
-	Base            string                     `index:"config/base"`
+	Issues         map[string]github.Snapshot `index:"issues"`
+	Pulls          map[string]github.Snapshot `index:"pulls"`
+	DueAfter       int                        `index:"config/due-after"`
+	FailureWeight  int                        `index:"config/failure-weight"`
+	Days           int                        `index:"config/days"`
+	Budget         int                        `index:"config/budget"`
+	OverhaulAfter  int                        `index:"config/overhaul-after"`
+	OverhaulDays   int                        `index:"config/overhaul-days"`
+	OverhaulBudget int                        `index:"config/overhaul-budget"`
+	Tracker        string                     `index:"tracker"`
+	Base           string                     `index:"config/base"`
 }
 
 var retro, overhaul = reviewdue.Defaults[reviewdue.Retro], reviewdue.Defaults[reviewdue.Overhaul]
@@ -80,11 +78,9 @@ var Component = index.Declare(Name, "Whether a retro or an overhaul is due or op
 	index.Config("failure-weight", retro.FailureWeight, "What an escalated work issue adds: se.toml [retro] failure_weight."),
 	index.Config("days", retro.Days, "After how many days since the newest retro started, with anything come back, a retro is due; 0 is off: se.toml [retro] days."),
 	index.Config("budget", retro.Budget, "The retro's share of the time in percent, which its min gap holds; 0 is off: se.toml [retro] budget."),
-	index.Config("gap-from", retro.GapFrom, "The retro from which retros feed the min gap's control loop; 0 is every one: se.toml [retro] gap_from."),
 	index.Config("overhaul-after", overhaul.DueAfter, "How many closed retros make an overhaul due; 0 is off: se.toml [overhaul] due_after."),
 	index.Config("overhaul-days", overhaul.Days, "After how many days since the newest overhaul started, with a retro closed, an overhaul is due; 0 is off: se.toml [overhaul] days."),
 	index.Config("overhaul-budget", overhaul.Budget, "The overhaul's share of the time in percent, which its min gap holds; 0 is off: se.toml [overhaul] budget."),
-	index.Config("overhaul-gap-from", overhaul.GapFrom, "The run from which overhauls feed the min gap's control loop; 0 is every one: se.toml [overhaul] gap_from."),
 	index.Config("base", "main", "The integration branch: a work issue landed where a pull request naming it merged into it."),
 	index.Derived("due", Due{DueAfter: retro.DueAfter, FailureWeight: retro.FailureWeight, Days: retro.Days, OverhaulAfter: overhaul.DueAfter, OverhaulDays: overhaul.Days}, "What came back since the newest retro started and whether a retro is due or open; the retros closed since the newest overhaul started and whether an overhaul is due or open.",
 		func(in In) (Due, error) { return Count(in, Now().UTC()), nil }),
@@ -95,8 +91,8 @@ func init() { index.Register(Component) }
 // Request is the review trigger's request over what the names hold, at now.
 func Request(in In, now time.Time) reviewdue.Request {
 	req := reviewdue.Request{Now: now, Tracker: in.Tracker, Base: in.Base, Settings: map[string]reviewdue.Settings{
-		reviewdue.Retro:    {DueAfter: in.DueAfter, FailureWeight: in.FailureWeight, Days: in.Days, Budget: in.Budget, GapFrom: in.GapFrom},
-		reviewdue.Overhaul: {DueAfter: in.OverhaulAfter, Days: in.OverhaulDays, Budget: in.OverhaulBudget, GapFrom: in.OverhaulGapFrom},
+		reviewdue.Retro:    {DueAfter: in.DueAfter, FailureWeight: in.FailureWeight, Days: in.Days, Budget: in.Budget},
+		reviewdue.Overhaul: {DueAfter: in.OverhaulAfter, Days: in.OverhaulDays, Budget: in.OverhaulBudget},
 	}}
 	for _, i := range snap.Issues(in.Issues) {
 		req.Issues = append(req.Issues, reviewdue.Issue{Number: i.Number, Title: i.Title, State: i.State, Reason: i.Reason,

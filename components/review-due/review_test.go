@@ -193,7 +193,7 @@ func TestARunIsNotDueWithinItsMinGap(t *testing.T) {
 
 // The control loop: after each closed run, share = blocking time (filed to closed) over its window
 // (the previous start to its start), and min_gap moves proportionally to the error against the
-// budget (gap × share ÷ budget), never under 1 day; only runs from gap_from on feed it.
+// budget (gap × share ÷ budget), never under 1 day.
 func TestTheMinGapFollowsTheShareOfTheTime(t *testing.T) {
 	// #2: 14 h of a 10-day window, 5.83%, under the retro's 7%: the gap shrinks from 2 days.
 	// #3: 24 h of a 2-day window, 50%: it grows sevenfold and more.
@@ -212,10 +212,14 @@ func TestTheMinGapFollowsTheShareOfTheTime(t *testing.T) {
 	if r := due(t, reviewdue.Request{Now: day(1), Issues: quick}).Retro; r.MinGapDays != 1 {
 		t.Fatalf("the floor: %+v", r)
 	}
-	// From run 3 on: run 2 feeds nothing, and the gap starts at 2 days for run 3.
-	from := map[string]map[string]any{"retro": {"gap_from": float64(3)}}
-	if r := due(t, reviewdue.Request{Now: day(1), Issues: runs, Given: from}).Retro; len(r.Shares) != 1 || r.MinGapDays != 14.2857 {
-		t.Fatalf("gap_from 3: %+v", r)
+	// Once a run takes the gap to its floor, the runs before it leave no trace: after the costly
+	// #3, a quick #4 gives the gap a history without #2 and #3 would (SE's retro #2067 so drops
+	// the costly runs before it, the first data point the work issue names).
+	quick4 := retroRun(4, "2026-10-20T00:00:00Z", "2026-10-20T00:10:00Z")
+	long := due(t, reviewdue.Request{Now: day(1), Issues: append(append([]reviewdue.Issue{}, runs...), quick4)}).Retro
+	short := due(t, reviewdue.Request{Now: day(1), Issues: []reviewdue.Issue{runs[0], quick4}}).Retro
+	if long.MinGapDays != 1 || short.MinGapDays != long.MinGapDays {
+		t.Fatalf("after the floor: %+v, and wants %+v", long, short)
 	}
 	// An open run, and one closed as not planned, feed nothing.
 	open := append([]reviewdue.Issue{}, runs[:2]...)

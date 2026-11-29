@@ -2457,9 +2457,9 @@ def test_collect_on_an_overhaul_issue_is_refused_naming_overhaul_read(checkout, 
 
 # se.toml's review keys and the retro-due instance's config keys that carry them (wiring.toml).
 WIRED = {("retro", "due_after"): "due-after", ("retro", "failure_weight"): "failure-weight",
-         ("retro", "days"): "days", ("retro", "budget"): "budget", ("retro", "gap_from"): "gap-from",
+         ("retro", "days"): "days", ("retro", "budget"): "budget",
          ("overhaul", "due_after"): "overhaul-after", ("overhaul", "days"): "overhaul-days",
-         ("overhaul", "budget"): "overhaul-budget", ("overhaul", "gap_from"): "overhaul-gap-from"}
+         ("overhaul", "budget"): "overhaul-budget"}
 
 
 def test_the_greetings_wiring_names_se_tomls_review_settings():
@@ -2474,4 +2474,4 @@ def test_the_greetings_wiring_names_se_tomls_review_settings():
     wired = {key: config[key] for key in config if key in WIRED.values()}
     given = {WIRED[(table, key)]: value for table in ("retro", "overhaul")
              for key, value in work_tickets.se_table(root, table).items() if (table, key) in WIRED}
-    assert wired == given and given["gap-from"] == 2067
+    assert wired == given

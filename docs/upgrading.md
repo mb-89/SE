@@ -516,7 +516,7 @@ On main, released as 17.0.0 at the next release.
   - Each kind counts from its own newest run's start, so an overhaul no longer resets the retro's
     count, and `retro.py collect --retro <n>` starts where retro `<n>` started.
   - A min gap holds a run back: `[retro]` and `[overhaul]` `budget`, 7 and 3 percent, together at
-    most 10, and `gap_from`.
+    most 10.
   - The hand-back message `run-closed` 1.1.0 adds the required `waiting`.
 - **Steps:** where the machine has neither an `se` binary with the verb `review-due` nor Go, install
   Go or update the binary; a project whose `se.toml` sets `[retro]` or `[overhaul]` budgets keeps
