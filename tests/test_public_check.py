@@ -775,9 +775,3 @@ def built(tmp_path: Path, files: dict[str, str]) -> Path:
     return folder
 
 
-def test_the_scripts_copy_of_the_public_list_is_the_components_term_for_term() -> None:
-    """scripts/public-check-terms.toml stands one release beside the moved list, for a landing whose
-    running Python check reads it at its start: the two lists are one."""
-    copy = tomllib.loads((SE_ROOT / "scripts" / "public-check-terms.toml").read_text(encoding="utf-8"))
-    moved = tomllib.loads((SE_ROOT / "components" / "public-check" / "terms.toml").read_text(encoding="utf-8"))
-    assert copy == moved

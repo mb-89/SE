@@ -100,7 +100,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
-| `scripts/public-check-terms.toml` | | | data: a copy of the public list, `components/public-check/terms.toml`, for one release, as a running landing's Python check reads it at its start; a later landing deletes it |
 | `scripts/public_check.py` | the se binary | the deprecated forward to `se public-check` | Go `public-check`: the check is ported (`components/public-check`); the forward goes in the next major release |
 | `scripts/public_check_door.py` | the `se` binary's `public-check` | the public check's verdict and its text verbs' answers | door: the public check's, `components/public-check` |
 | `scripts/python_syntax.py` | Python files | their syntax facts as JSON | door: Python's own parser, which the Go checks ask (components/checks), as Go holds none |
