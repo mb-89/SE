@@ -123,3 +123,13 @@ func TestTheWorktreeMustBeAnExistingFolder(t *testing.T) {
 		t.Fatalf("no --worktree exits %d, want the usage error's 2", code)
 	}
 }
+
+// A machine-local public_identity of the wrong form is refused, naming the machine-local config.
+func TestAMalformedPublicIdentityIsRefusedNamingTheMachineLocalConfig(t *testing.T) {
+	root, _ := project(t, "[project]\nidentity = \"alice <alice@example.com>\"\n")
+	write(t, delivery.LocalConfigPath(), "public_identity = \"mb\"\n")
+	code, _, errs := run(t, "identity", "--worktree", root)
+	if code != 1 || !strings.Contains(errs, "public_identity in "+delivery.LocalConfigPath()+` must have the form "Name <email>"`) {
+		t.Fatalf("a malformed public identity exits %d: %s", code, errs)
+	}
+}
