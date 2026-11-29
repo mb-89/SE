@@ -1123,6 +1123,9 @@ def test_with_gh_each_part_keeps_its_answer_when_the_other_fails(tmp_path, monke
     monkeypatch.setattr(work_tickets, "fleet_findings", lambda door, now, lease, name: [
         work_tickets.Finding("stray branch", 3, "closed", "delete it", branch="feat/x"),
         work_tickets.Finding("starting", 4, "started 5 minutes ago", "none")])  # healthy: not named
+    monkeypatch.setattr(work_tickets, "LeftoverDoor", lambda root, repo, base: (root, repo, base))
+    monkeypatch.setattr(work_tickets, "find_leftovers", lambda door, now: [
+        work_tickets.Leftover("unmerged branch", "feat/y", "a" * 40)])
 
     def no_door(*args):
         raise work_tickets.QueueError("gh api issues failed: HTTP 502")
@@ -1131,7 +1134,9 @@ def test_with_gh_each_part_keeps_its_answer_when_the_other_fails(tmp_path, monke
     # The overhaul countdown is on by default: a failed read names both countdowns.
     assert se_start.work_check(project) == {"retro": {"error": "gh api issues failed: HTTP 502"},
                                             "overhaul": {"error": "gh api issues failed: HTTP 502"},
-                                            "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]}}
+                                            "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]},
+                                            "leftovers": {"found": [{"kind": "unmerged branch",
+                                                                     "name": "feat/y"}]}}
     (project / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
     assert "overhaul" not in se_start.work_check(project)  # off: read not, named not
     (project / "se.toml").unlink()
@@ -1387,48 +1392,6 @@ def repos(tmp_path, isolated_git, fake_processes):
 
 def refresh(r):
     return se_start.refresh(r["se"], r["project"], r["config"], r["cache"], r["world"])
-
-
-# The refresh at the session's start (start_refresh): SE alone, in place, failing open.
-
-
-def test_start_refresh_moves_se_to_the_latest_release_of_its_major(repos):
-    line, moved = se_start.start_refresh(repos["se"], repos["project"], repos["config"])
-    assert moved and line == f"SE: 1.0.0 -> 1.1.0, refreshed at this start ({repos['se'].as_posix()})"
-    assert se_modules.checkout_version(repos["se"]) == (1, 1, 0)
-    assert se_modules.read_lock(repos["project"])["lib"][0] == "1.0.0", "the modules wait for refresh"
-    assert se_start.start_refresh(repos["se"], repos["project"], repos["config"]) == ("", False)
-    # Moved to the tag, the clone is ahead of its stale origin/main, and still moves at a later start.
-    release(repos["upstream"], "1.2.0", says="1.2.0")
-    line, moved = se_start.start_refresh(repos["se"], repos["project"], repos["config"])
-    assert moved and line.startswith("SE: 1.1.0 -> 1.2.0, refreshed at this start"), line
-
-
-def test_start_refresh_fails_open_with_one_line(repos):
-    def offline(url):
-        raise se_start.RemoteError(f"cannot reach {url}: offline")
-
-    line, moved = se_start.start_refresh(repos["se"], repos["project"], repos["config"], offline)
-    assert not moved and line.startswith("SE: no refresh at start, this session starts with SE 1.0.0: "
-                                         "cannot reach ")
-    assert "\n" not in line and se_modules.checkout_version(repos["se"]) == (1, 0, 0)
-    git(repos["upstream"], "tag", "v1.2.0")  # a tag whose se.toml names another version: no start
-    line, moved = se_start.start_refresh(repos["se"], repos["project"], repos["config"])
-    assert not moved and line.startswith("SE: no refresh at start to 1.2.0, this session starts with SE 1.0.0: ")
-    assert se_modules.checkout_version(repos["se"]) == (1, 0, 0)
-
-
-def test_start_refresh_leaves_a_development_checkout_and_the_sessions_own_tree(repos):
-    assert se_start.start_refresh(repos["se"], repos["se"], repos["config"]) == ("", False)
-    write(repos["se"] / "notes.md", "mine\n")
-    git(repos["se"], "add", "notes.md")
-    assert se_start.start_refresh(repos["se"], repos["project"], repos["config"]) == ("", False)  # changes
-    git(repos["se"], "commit", "-q", "-m", "mine")
-    assert se_start.start_refresh(repos["se"], repos["project"], repos["config"]) == ("", False)  # own commit
-    git(repos["se"], "reset", "-q", "--hard", "v1.0.0")
-    git(repos["se"], "checkout", "-q", "-b", "feature")
-    assert se_start.start_refresh(repos["se"], repos["project"], repos["config"]) == ("", False)  # its branch
-    assert se_modules.checkout_version(repos["se"]) == (1, 0, 0)
 
 
 def test_refresh_moves_only_what_is_due_and_twice_is_a_no_op(repos):

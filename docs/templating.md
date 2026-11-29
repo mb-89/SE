@@ -59,7 +59,7 @@ both.
 | `templates/run-closed.md` | A retro's or an overhaul's hand-back, a report: the run's kind and issue number, its report's link on the issue, and what it waits for. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
-| `templates/started-comment.md` | A work issue's Started comment: the branch its worker works on. |
+| `templates/started-comment.md` | A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from. |
 | `templates/sub-agents-page.md` | The page `docs/sub-agents.md`. |
 | `templates/terms.toml`, the term list and no template | Inside terms and the plain words to use instead. They only warn. |
 | `templates/ticket.md` | An issue the owner reads: what is, what is wrong, what should be, how, and how we know. |

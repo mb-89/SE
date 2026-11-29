@@ -1,8 +1,8 @@
 {
   "template": "se/started-comment",
-  "version": "1.0.0",
-  "says": "A work issue's Started comment: the branch its worker works on.",
-  "message": "Started: worker session on branch `{branch}`",
+  "version": "2.0.0",
+  "says": "A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from.",
+  "message": "Started: worker session on branch `{branch}` at `{commit}`",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -10,10 +10,15 @@
       "branch": {
         "type": "string",
         "description": "The work branch, named like the work issue's title."
+      },
+      "commit": {
+        "type": "string",
+        "description": "The commit of the integration branch the worker starts from, which tells a claim in flight (at the newest main) from an unused one (behind it)."
       }
     },
     "required": [
-      "branch"
+      "branch",
+      "commit"
     ],
     "additionalProperties": false
   }
