@@ -1,6 +1,9 @@
 package delivery
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 var contextBackground = context.Background
 
@@ -27,3 +30,10 @@ var ModuleURL = moduleURL
 
 // AuthoredText is authoredText, for its test.
 var AuthoredText = authoredText
+
+// NoWait makes a poll's wait return at once, noting each, until the returned restore.
+func NoWait(waited *[]int) (restore func()) {
+	before := wait
+	wait = func(d time.Duration) { *waited = append(*waited, int(d.Seconds())) }
+	return func() { wait = before }
+}

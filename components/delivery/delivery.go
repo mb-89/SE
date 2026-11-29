@@ -147,6 +147,10 @@ func Run(lead string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 		return 1
 	case errors.Is(err, errUsage):
 		return 2
+	case errors.As(err, new(errExit)):
+		var code errExit
+		errors.As(err, &code)
+		return int(code)
 	default:
 		fmt.Fprintf(stderr, "error: %s\n", strings.TrimSpace(err.Error()))
 		return 1

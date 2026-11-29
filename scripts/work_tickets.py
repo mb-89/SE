@@ -9373,35 +9373,6 @@ def wait_for_check(door: GitHub, sha: str, pull_url: str, name: str = CHECK_NAME
 PASSING_CONCLUSIONS = frozenset({"success", "skipped", "neutral"})
 
 
-def wait_for_checks(door: GitHub, sha: str, prefixes: list[str], polls: int = CHECK_POLLS,
-                    seconds: float = CHECK_POLL_SECONDS) -> int:
-    """Wait for the check runs on `sha` whose names start with one of `prefixes` (all where none
-    is given), printing one progress line per poll; exit code 0 once every one passed, 1 at the
-    first that concludes otherwise or where they do not finish within `polls` polls, each verdict
-    line naming the run's URL."""
-    for poll in range(1, polls + 1):
-        runs = [run for run in door.check_runs(sha)
-                if not prefixes or any(str(run.get("name") or "").startswith(p) for p in prefixes)]
-        done = [run for run in runs if run.get("status") == "completed"]
-        failed = [run for run in done if run.get("conclusion") not in PASSING_CONCLUSIONS]
-        if failed:
-            for run in failed:
-                print(f"checks: {run.get('name')} concluded {run.get('conclusion')} ({run.get('html_url')})")
-            print(f"checks: failed on {sha[:12]}")
-            return 1
-        if runs and len(done) == len(runs):
-            for run in runs:
-                print(f"checks: {run.get('name')} {run.get('conclusion')} ({run.get('html_url')})")
-            print(f"checks: passed on {sha[:12]}, {len(runs)} check run(s)")
-            return 0
-        waiting = ", ".join(str(run.get("name")) for run in runs if run not in done) or "none started"
-        print(f"checks: {len(done)} of {len(runs)} done on {sha[:12]} (poll {poll}/{polls}); "
-              f"waiting {seconds:g} s for {waiting}", flush=True)
-        github_wait(seconds)
-    print(f"checks: not finished on {sha[:12]} within {polls} polls")
-    return 1
-
-
 def remote_head(root: Path, branch: str) -> str:
     listed = checked_git(root, "ls-remote", "origin", f"refs/heads/{branch}").split()
     return listed[0] if listed else ""
@@ -12136,12 +12107,7 @@ def run_file(root: Path, args: argparse.Namespace) -> int:
              help=f"the polls to wait, {CHECK_POLL_SECONDS} s apart (default {CHECK_POLLS})"),
          REPO)
 def run_checks(root: Path, args: argparse.Namespace) -> int:
-    repo = resolve_repo(root, args.repo)
-    door = GitHub(root, repo)
-    head = str((door.pull(args.pull_request).get("head") or {}).get("sha") or "")
-    if not head:
-        raise QueueError(f"checks: pull request #{args.pull_request} names no head commit")
-    return wait_for_checks(door, head, args.name, args.polls)
+    return routed_to_go(args)
 
 
 @command("file-drafts", "for SE: file a list of work issues as one operation: each as file files it, "
@@ -14408,7 +14374,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity", "verified", "accept", "guard"})
+IN_GO = frozenset({"identity", "verified", "accept", "guard", "checks"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

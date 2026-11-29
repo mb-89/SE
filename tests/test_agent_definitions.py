@@ -580,9 +580,22 @@ def commands_that_need_no_gh() -> set[str]:
     needs_gh: set[str] = set()
     for words, command in module.leaf_commands():
         commands.add(words[0])
-        if command.handler.__name__ in reaches_gh:
+        if command.handler.__name__ in reaches_gh or go_reaches_gh(" ".join(words), module.IN_GO):
             needs_gh.add(words[0])
     return commands - needs_gh
+
+
+def go_reaches_gh(command: str, in_go: frozenset[str]) -> bool:
+    """Whether `command`, where its implementation is the Go delivery component's
+    (work_tickets.py IN_GO), reaches GitHub: the one file of components/delivery that registers it
+    uses the component's gh door (`GitHub{`)."""
+    if command not in in_go:
+        return False
+    for path in (ROOT / "components" / "delivery").glob("*.go"):
+        text = path.read_text(encoding="utf-8")
+        if not path.name.endswith("_test.go") and f'add("{command}", command{{' in text:
+            return "GitHub{" in text
+    raise AssertionError(f"no file of components/delivery registers {command}")
 
 
 def test_the_work_model_owns_without_gh_and_lists_the_commands_that_still_run():

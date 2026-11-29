@@ -151,17 +151,6 @@ func init() {
 		flags: func(fs *flag.FlagSet) { worktreeFlag(fs, false) },
 		run:   runVerified,
 	})
-	add("accept", command{
-		usage: "--worktree WORKTREE [--rev REV] [--run]",
-		doc: "say whether a commit's tree is acceptable on the integration branch, the one decision deliver, push, the pre-push hook, integrate and " +
-			`CI's check job read (work model "One acceptance"): exit code 0 with one line, 1 naming each verdict it misses and its remedy`,
-		flags: func(fs *flag.FlagSet) {
-			worktreeFlag(fs, true)
-			fs.String("rev", "HEAD", "the commit judged (default HEAD)")
-			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD, as deliver does")
-		},
-		run: runAccept,
-	})
 }
 
 func runVerified(ctx context.Context, c *call) error {
@@ -216,39 +205,5 @@ func runVerified(ctx context.Context, c *call) error {
 		}
 		fmt.Fprintf(c.stdout, "Verified: %s carries the verdicts the integration branch needs\n", short(commit))
 	}
-	return nil
-}
-
-func runAccept(ctx context.Context, c *call) error {
-	root, err := c.root("accept")
-	if err != nil {
-		return err
-	}
-	rev := c.str("rev")
-	branch, err := IntegrationBranch(root)
-	if err != nil {
-		return err
-	}
-	if c.boolean("run") {
-		if rev != "HEAD" {
-			return refuse("accept: --run runs the checks on the checkout, so it judges HEAD; drop --rev or check that commit out")
-		}
-		if err := RunAcceptance(ctx, root, NewFeedback(c.stderr), c.stdout, c.stderr); err != nil {
-			return err
-		}
-	} else {
-		refusals, err := Acceptance(ctx, root, rev)
-		if err != nil {
-			return err
-		}
-		if len(refusals) > 0 {
-			lines := make([]string, len(refusals))
-			for i, r := range refusals {
-				lines[i] = "  " + r
-			}
-			return refuse("Not accepted: %s's tree is not acceptable on the integration branch %s:\n%s", rev, branch, strings.Join(lines, "\n"))
-		}
-	}
-	fmt.Fprintf(c.stdout, "Accepted: %s carries the verdicts the integration branch %s needs\n", rev, branch)
 	return nil
 }

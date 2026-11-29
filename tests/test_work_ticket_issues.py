@@ -10113,58 +10113,6 @@ def test_file_drafts_refuses_a_wrong_list_before_filing_anything(worktree, monke
 # Waiting on a pull request's checks (work_tickets.py checks): one line per poll, then a verdict.
 
 
-class ChecksDoor:
-    """A GitHub door whose check runs on the head move through `polls`, one list per read."""
-
-    def __init__(self, *polls: list[dict]) -> None:
-        self.polls, self.reads = list(polls), 0
-
-    def pull(self, number: int, purpose: str = "") -> dict:
-        return {"head": {"sha": "f" * 40}}
-
-    def check_runs(self, sha: str) -> list[dict]:
-        self.reads += 1
-        return self.polls[min(self.reads, len(self.polls)) - 1]
-
-
-def check(name: str, status: str = "completed", conclusion: str | None = "success") -> dict:
-    return {"name": name, "status": status, "conclusion": conclusion, "html_url": f"https://ci.example/{name}"}
-
-
-@pytest.fixture
-def no_wait(monkeypatch) -> list[float]:
-    waited: list[float] = []
-    monkeypatch.setattr(work_tickets, "github_wait", waited.append)
-    return waited
-
-
-def test_checks_reports_each_poll_and_passes_once_every_named_run_passed(worktree, monkeypatch, capsys, no_wait):
-    door = ChecksDoor([check("kern-platforms (windows)", "queued", None), check("docs")],
-                      [check("kern-platforms (windows)"), check("docs", conclusion="failure")])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--name", "kern-platforms", "--repo", "git.example/owner/repo") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        f"checks: 0 of 1 done on {'f' * 12} (poll 1/{work_tickets.CHECK_POLLS}); waiting "
-        f"{work_tickets.CHECK_POLL_SECONDS} s for kern-platforms (windows)",
-        "checks: kern-platforms (windows) success (https://ci.example/kern-platforms (windows))",
-        f"checks: passed on {'f' * 12}, 1 check run(s)"]
-    assert no_wait == [work_tickets.CHECK_POLL_SECONDS]
-
-
-def test_checks_fails_at_the_first_run_that_concludes_otherwise_and_when_time_runs_out(
-        worktree, monkeypatch, capsys, no_wait):
-    door = ChecksDoor([check("check", "in_progress", None), check("lint", conclusion="failure")])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--repo", "git.example/owner/repo") == 1
-    assert capsys.readouterr().out.splitlines() == [
-        "checks: lint concluded failure (https://ci.example/lint)", f"checks: failed on {'f' * 12}"]
-    door = ChecksDoor([])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--polls", "2", "--repo", "git.example/owner/repo") == 1
-    out = capsys.readouterr().out.splitlines()
-    assert out[0].endswith(f"waiting {work_tickets.CHECK_POLL_SECONDS} s for none started") and out[-1] == f"checks: not finished on {'f' * 12} within 2 polls"
-
-
 def owned(*paths: str) -> str:
     """A body whose Design owner names `paths`."""
     return "## Goal\n\nA purpose.\n\n## Design owner\n\nSE " + ", ".join(f"`{path}`" for path in paths) + ".\n"

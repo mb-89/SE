@@ -70,4 +70,5 @@ why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it
 original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets.py:integrated_at",
             "scripts/work_tickets.py:late_push_mode", "scripts/work_tickets.py:deleted_test_places",
             "scripts/work_tickets.py:deleted_authored_places", "scripts/work_tickets.py:authored_sentences",
-            "scripts/work_tickets.py:held_at_destination", "scripts/work_tickets.py:tracked_contents"]
+            "scripts/work_tickets.py:held_at_destination", "scripts/work_tickets.py:tracked_contents",
+            "scripts/work_tickets.py:wait_for_checks"]

@@ -119,6 +119,15 @@ func URLRepo(url string) string {
 	return m[1] + "/" + parts[0] + "/" + parts[1]
 }
 
+// originURL is origin's URL as the checkout names it, "" without origin.
+func originURL(ctx context.Context, root string) string {
+	url, err := git.Run(ctx, root, "remote", "get-url", "origin")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(url)
+}
+
 // RemoteRepo is `<host>/<owner>/<repo>` of the checkout's remote name, "" where it has none.
 func RemoteRepo(ctx context.Context, root, name string) string {
 	url, err := git.Run(ctx, root, "remote", "get-url", name)
