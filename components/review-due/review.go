@@ -46,7 +46,16 @@ const (
 	RetroStem  = "docs/retro-"
 	Work       = "work"
 	Escalated  = "escalated"
+	// RedMain marks a work issue whose landing's post-merge check on the integration branch
+	// failed; LimitStop one whose worker stopped on a usage limit before delivering (SE#1747).
+	// Each is a failure, counted beside the issue's landing.
+	RedMain   = "red-main"
+	LimitStop = "limit-stop"
 )
+
+// FailureMarks are the labels that each count as one failure of a work issue, whether it landed
+// or not: work_tickets.py mark writes them.
+var FailureMarks = []string{RedMain, LimitStop}
 
 // The control loop's constants: where min_gap starts, its floor, and the share all kinds' budgets
 // may take together, in percent.
@@ -156,10 +165,12 @@ type Countdown struct {
 	Counted     []int    `json:"counted"`
 }
 
-// Answer is both kinds' countdowns.
+// Answer is both kinds' countdowns and the labels the retro counts as failures (FailureMarks),
+// which work_tickets.py mark writes.
 type Answer struct {
-	Retro    Countdown `json:"retro"`
-	Overhaul Countdown `json:"overhaul"`
+	Retro        Countdown `json:"retro"`
+	Overhaul     Countdown `json:"overhaul"`
+	FailureMarks []string  `json:"failure_marks"`
 }
 
 // IsRetro is retro.py is_retro.
@@ -356,7 +367,7 @@ func Due(req Request) (Answer, error) {
 	}
 	retro := retroCount(all, req.Pulls, req.Tracker, req.Base, settings[Retro], now)
 	overhaul := overhaulCount(all, settings[Overhaul], now)
-	return Answer{Retro: retro, Overhaul: overhaul}, nil
+	return Answer{Retro: retro, Overhaul: overhaul, FailureMarks: FailureMarks}, nil
 }
 
 // newest is where a kind's countdown starts: its newest counted run's start, if any.
@@ -406,7 +417,8 @@ func countdown(kind string, all []Issue, s Settings, count int, what string, mom
 // retroCount is the retro's trigger: what came back since the newest retro started. A work issue
 // that landed adds 1, a partial landing among them (one labelled Escalated whose pull request
 // merged into the base); any other work issue labelled Escalated updated since then adds
-// failure_weight. Opening an issue counts nothing; nothing after now counts.
+// failure_weight, and each of its FailureMarks adds failure_weight more, landed or not. Opening an
+// issue counts nothing; nothing after now counts.
 func retroCount(all []Issue, pulls []Pull, tracker, base string, s Settings, now time.Time) Countdown {
 	last, has := newest(runs(all, Retro))
 	after := func(value string) (time.Time, bool) {
@@ -446,7 +458,21 @@ func retroCount(all []Issue, pulls []Pull, tracker, base string, s Settings, now
 		}
 	}
 	for _, i := range all {
-		if !i.Has(Work) || !i.Has(Escalated) || IsRetro(i) {
+		if !i.Has(Work) || IsRetro(i) {
+			continue
+		}
+		marks := 0
+		for _, mark := range FailureMarks {
+			if i.Has(mark) {
+				marks++
+			}
+		}
+		if updated, ok := after(i.UpdatedAt); ok && marks > 0 {
+			failed += marks
+			numbers = append(numbers, i.Number)
+			moments = append(moments, updated)
+		}
+		if !i.Has(Escalated) {
 			continue
 		}
 		// A partial landing is a landing, never a failure.
@@ -468,7 +494,12 @@ func retroCount(all []Issue, pulls []Pull, tracker, base string, s Settings, now
 	c := countdown(Retro, all, s, landed+failed*s.FailureWeight, "came back", moments, now)
 	c.Landed, c.Failed = landed, failed
 	sort.Ints(numbers)
-	c.Counted = append([]int{}, numbers...)
+	c.Counted = []int{}
+	for k, n := range numbers {
+		if k == 0 || numbers[k-1] != n {
+			c.Counted = append(c.Counted, n)
+		}
+	}
 	return c
 }
 

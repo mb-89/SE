@@ -166,6 +166,14 @@ each other work issue labelled `escalated` (an escalation, a refused landing) up
 adds `failure_weight`. At `due_after`, or `days` days after that start with anything counted, one
 is due, unless its min gap holds it.
 
+- **Failure marks.** A work issue labelled `red-main` or `limit-stop` updated since that start adds
+  `failure_weight` for each, beside its landing's 1 where it landed.
+  - `red-main`: its landing's post-merge `check` on the integration branch failed.
+  - `limit-stop`: its worker stopped on a usage limit before delivering.
+  - The integrator writes them with `work_tickets.py mark` (the label and a comment naming the
+    failing run or the stopped session); the fleet check's remedy for a stop names it. The trigger
+    owns the list (`components/review-due` `FailureMarks`).
+
 - **The min gap.** No run of a kind is due before its `min_gap` since that kind's newest run
   started. It starts at 2 days and is derived from the recorded runs, never stored.
   - After each closed run, its share is its blocking time (filed to closed)
@@ -211,8 +219,6 @@ is due, unless its min gap holds it.
   scripts ask it through `scripts/review_door.py` (`se review-due`), the greeting through the
   retro-due component ([components/README.md](../components/README.md)). `retro.py due` prints
   both countdowns; it reads back to the older kind's start, all with no retro yet (`recent_reads`).
-- **Not counted yet.** A red `main` and a worker stopped by the usage limit leave no mark on an
-  issue, so they add nothing until one does.
 
 ## Overhaul due
 

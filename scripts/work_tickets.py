@@ -7395,6 +7395,34 @@ def escalate(root: Path, number: int, file: Path, repo: str | None) -> str:
     return message
 
 
+def failure_marks() -> list[str]:
+    """The labels SE's review trigger counts as one failure each (components/review-due
+    FailureMarks), as it answers them: it owns the list."""
+    review_door = sibling("review_door")
+    try:
+        return list(review_door.ask({"now": "1970-01-01T00:00:00Z"})["failure_marks"])
+    except review_door.ReviewDoorError as error:
+        raise QueueError(f"the review trigger refused: {error}") from error
+
+
+def mark_failure(root: Path, number: int, failure: str, why: str, repo: str | None) -> str:
+    """Label work issue `number` with the failure mark `failure`, one of failure_marks(), and
+    comment `why` (the failing run, the stopped session) on it: what the retro's countdown counts
+    with its failure weight (docs/fleet.md "Retro due")."""
+    marks = failure_marks()
+    if failure not in marks:
+        raise QueueError(f"{failure!r} is no failure mark; the review trigger counts "
+                         f"{', '.join(marks)}")
+    if not why.strip():
+        raise QueueError("The mark needs its reason: the failing run or the stopped session")
+    repo = resolve_repo(root, repo)
+    label = ensure_labels(root, repo, [failure])[0]
+    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
+                     f"Marked {label}: {why.strip()}\n")
+    run_gh(root, ["issue", "edit", str(number), "--add-label", label, *repo_arguments(repo)])
+    return label
+
+
 def pull_request_report(
     root: Path, pull_number: int, tracker: str
 ) -> tuple[dict[str, object], str, dict[str, object] | None, int | None]:
@@ -12271,6 +12299,23 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("mark", "for the integrator: mark a work issue with a failure the retro counts, "
+                 "red-main where its landing's post-merge check on the integration branch failed, "
+                 "limit-stop where its worker stopped on a usage limit before delivering; labels it "
+                 "and comments the reason (docs/fleet.md \"Retro due\")",
+         WORKTREE,
+         arg("--issue", required=True, type=int, help="the work issue the failure belongs to"),
+         arg("--failure", required=True,
+             help="the failure mark, as SE's review trigger names it: red-main or limit-stop"),
+         arg("--why", required=True,
+             help="the failing check run's URL, or the stopped session and when it stopped"),
+         REPO)
+def run_mark(root: Path, args: argparse.Namespace) -> int:
+    label = mark_failure(root, args.issue, args.failure, args.why, args.repo)
+    print(f"Marked #{args.issue} {label}: the retro counts it as a failure")
+    return 0
+
+
 @command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
                  "--blocked-by, ready only once its blockers are linked",
          WORKTREE,
@@ -14293,7 +14338,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
      "filing, routing, the backlog, blockers and the fleet's pause.",
-     ("intake", "refresh", "comments-read", "body-read", "escalate", "file", "file-drafts", "route",
+     ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
       "backlog file", "backlog list", "block", "stamp", "unhold", "paused")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "

@@ -78,9 +78,13 @@ def cases() -> dict[str, dict]:
     work = [issue(10 + n, f"feat/n{n}", closed=f"2026-10-2{n}T00:00:00Z") for n in range(1, 6)]
     work += [issue(20, "feat/x", state="open", updated="2026-10-24T00:00:00Z", labels=("work", "escalated")),
              issue(21, "feat/y", closed="2026-10-25T00:00:00Z", labels=("work", "escalated")),
-             issue(22, "feat/z", closed="2026-10-26T00:00:00Z", reason="duplicate")]
+             issue(22, "feat/z", closed="2026-10-26T00:00:00Z", reason="duplicate"),
+             issue(23, "feat/red", closed="2026-10-27T00:00:00Z", labels=("work", "red-main")),
+             issue(24, "feat/stop", state="open", updated="2026-10-27T00:00:00Z",
+                   labels=("work", "limit-stop", "escalated"))]
     pulls = [landing(10 + n, f"2026-10-2{n}T00:00:00Z") for n in range(1, 6)] + [
         landing(21, "2026-10-24T00:00:00Z"), landing(22, "2026-10-26T00:00:00Z"),
+        landing(23, "2026-10-27T00:00:00Z"),
         {"number": 2000, "base": "main", "body": "Closes https://example.com/owner/repo/issues/20",
          "merged_at": ""}]
     history = {"tracker": "owner/repo", "base": "main", "issues": runs + work, "pulls": pulls}
