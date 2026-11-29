@@ -22,7 +22,6 @@ import threading
 import time
 import urllib.request
 import tomllib
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from collections.abc import Callable, Mapping
@@ -64,6 +63,7 @@ SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
 sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
+import checkout_lock
 import go_door
 import process_door
 import shell_door
@@ -76,7 +76,6 @@ ID_PATTERN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\Z")
 HEADING_PATTERN = re.compile(r"^#\s+([^:\s]+):\s+(.+?)\s*$")
 CHECKBOX_PATTERN = re.compile(r"^\s*-\s+\[([ xX])\]\s+(.+?)\s*$")
 SECTION_PATTERN = re.compile(r"^##\s+(.+?)\s*$")
-DISPOSITION_PATTERN = re.compile(r"^\s*Disposition:\s*(.*?)\s*$", re.IGNORECASE)
 REQUIREMENT_PATTERN = re.compile(r"^(\d+)\.\s+(.*\S)\s*$")
 REQUIREMENT_SECTIONS = ("Requirements", "Changes after filing")
 # A review's open points (`review.py file`, verdict "pass with open points"): numbered requirements
@@ -409,20 +408,6 @@ def checklist_and_evidence_errors(content: str) -> list[str]:
     return problems
 
 
-def note_is_resolved(path: Path) -> bool:
-    if path.is_symlink() or not path.is_file():
-        return False
-    try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
-        return False
-    return any(
-        match.group(1).strip()
-        for line in content.splitlines()
-        if (match := DISPOSITION_PATTERN.fullmatch(line)) is not None
-    )
-
-
 def review_note(root: Path, note_name: str, disposition: str, backlog_ref: str | None) -> None:
     if (
         not note_name
@@ -497,8 +482,46 @@ def create_ticket(
         raise QueueError(f"Refusing to overwrite existing ticket: {path.name}") from error
 
 
+def with_evidence(content: str, evidence: list[str], checked: list[int]) -> str:
+    """`content` with each acceptance item numbered in `checked` (1 for the first item of the
+    Acceptance sections) checked, and each line of `evidence` added to the end of its Evidence
+    section as a list item; a ticket without one gets the section."""
+    lines = content.splitlines()
+    section, items = "", []
+    for number, line in enumerate(lines):
+        heading = SECTION_PATTERN.fullmatch(line)
+        if heading:
+            section = heading.group(1).strip().casefold()
+        elif section.startswith("acceptance") and CHECKBOX_PATTERN.fullmatch(line):
+            items.append(number)
+    for item in checked:
+        if not 1 <= item <= len(items):
+            raise QueueError(f"--checked {item}: the ticket has {len(items)} acceptance item(s), numbered from 1")
+        lines[items[item - 1]] = re.sub(r"\[[ xX]\]", "[x]", lines[items[item - 1]], count=1)
+    for line in evidence:
+        if not line.strip() or any(character in line for character in "\r\n"):
+            raise QueueError("--evidence takes one nonempty line; pass one --evidence per line")
+    if evidence:
+        start = next((number for number, line in enumerate(lines)
+                      if (heading := SECTION_PATTERN.fullmatch(line))
+                      and heading.group(1).strip().casefold().startswith("evidence")), None)
+        if start is None:
+            lines += ["", "## Evidence"]
+            start = len(lines) - 1
+        end = next((number for number in range(start + 1, len(lines))
+                    if SECTION_PATTERN.fullmatch(lines[number])), len(lines))
+        while end > start + 1 and not lines[end - 1].strip():
+            end -= 1
+        lines[end:end] = ["", *(f"- {line.strip()}" for line in evidence)]
+    return "\n".join(lines) + "\n"
+
+
 def move_ticket(root: Path, ticket_id: str, destination: str,
-                issue_file: Path | None = None) -> None:
+                issue_file: Path | None = None, evidence: list[str] | None = None,
+                checked: list[int] | None = None) -> None:
+    """Move the ticket `ticket_id` to `destination`, first checking the acceptance items `checked`
+    names and adding each line of `evidence` to it: the one way a ticket's evidence is written
+    (components/queue guard.go refuses a direct write)."""
     if not valid_id(ticket_id):
         raise QueueError(f"Unsafe ticket ID: {ticket_id!r}")
     if destination not in STATES:
@@ -523,10 +546,13 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
         raise QueueError("; ".join(errors))
     if ticket.state == "todo":  # todo -> done is one move: the hold's re-read, then done's checks
         reread_before_hold(root, issue_file)
+    content = ticket.content
+    if evidence or checked:
+        content = with_evidence(content, evidence or [], checked or [])
     if destination == "done":
-        problems = checklist_and_evidence_errors(ticket.content)
+        problems = checklist_and_evidence_errors(content)
         location = ticket.path.relative_to(root).as_posix()
-        lines = ticket.content.splitlines()
+        lines = content.splitlines()
         placeholder = f"- [ ] {PLACEHOLDER_ACCEPTANCE}"
         if placeholder in lines:
             line = lines.index(placeholder) + 1
@@ -543,54 +569,17 @@ def move_ticket(root: Path, ticket_id: str, destination: str,
     target = paths[destination] / ticket.path.name
     inside_root(root, target)
     try:
-        with ticket.path.open("rb") as source, target.open("xb") as destination_file:
-            shutil.copyfileobj(source, destination_file)
+        if content == ticket.content:
+            with ticket.path.open("rb") as source, target.open("xb") as destination_file:
+                shutil.copyfileobj(source, destination_file)
+        else:
+            with target.open("x", encoding="utf-8", newline="\n") as destination_file:
+                destination_file.write(content)
         ticket.path.unlink()
     except FileExistsError as error:
         raise QueueError(f"Refusing to overwrite existing ticket: {target.name}") from error
     except OSError as error:
         raise QueueError(f"Could not move ticket {ticket_id}: {error}") from error
-
-
-def git_cleanup_reasons(root: Path, integration_target: str | None) -> list[str]:
-    reasons: list[str] = []
-
-    top = run_git(root, "rev-parse", "--show-toplevel")
-    if top.returncode != 0:
-        return ["Worktree is not inside a Git repository"]
-    git_root = Path(top.stdout.strip()).resolve()
-    if git_root != root:
-        reasons.append("Selected path is not the Git worktree root")
-    if (git_root / ".git").is_dir():
-        reasons.append("Cannot close the primary checkout")
-    listed = run_git(root, "worktree", "list", "--porcelain")
-    if listed.returncode != 0 or not primary_checkout_path(listed.stdout):
-        reasons.append("Could not identify the primary checkout")
-
-    dirty = run_git(root, "-C", str(git_root), "status", "--porcelain=v1", "--untracked-files=all")
-    if dirty.returncode != 0:
-        reasons.append("Could not inspect Git worktree status")
-    elif dirty.stdout.strip():
-        reasons.append("Git worktree has dirty or untracked files")
-
-    if not integration_target:
-        reasons.append("An integration target is required")
-    else:
-        head = run_git(root, "-C", str(git_root), "rev-parse", "--verify", "HEAD^{commit}")
-        target = run_git(root, 
-            "-C", str(git_root), "rev-parse", "--verify",
-            f"{integration_target}^{{commit}}",
-        )
-        if head.returncode != 0 or target.returncode != 0:
-            reasons.append("Could not resolve the worktree or integration target commit")
-        else:
-            integrated = run_git(root, 
-                "-C", str(git_root), "merge-base", "--is-ancestor",
-                head.stdout.strip(), target.stdout.strip(),
-            )
-            if integrated.returncode != 0:
-                reasons.append("Worker commits are not integrated into the target")
-    return reasons
 
 
 def primary_checkout_path(worktree_listing: str) -> Path | None:
@@ -667,88 +656,25 @@ def remove_worktree(root: Path, report: dict[str, object]) -> None:
         report["removed"] = True
 
 
-def status_report(
-    root: Path, integration_target: str | None = None
-) -> dict[str, object]:
+def queue_status(root: Path, integration_target: str | None = None, *, text: bool = False
+                 ) -> tuple[int, str]:
+    """The exit code and stdout of the ticket queue's status, `se queue status` (components/queue,
+    scripts/go_door.py): its report as JSON, or with `text` as a person reads it."""
+    words = ["queue", "status", "--worktree", str(root)]
+    if integration_target:
+        words += ["--integration-target", integration_target]
+    if not text:
+        words.append("--json")
     try:
-        paths, tickets, errors = scan_queue(root)
-    except QueueError as error:
-        return {
-            "initialized": False,
-            "counts": {state: 0 for state in STATES},
-            "tickets": {state: [] for state in STATES},
-            "notes": [],
-            "note_counts": {"resolved": 0, "unresolved": 0},
-            "complete": False,
-            "cleanup_eligible": False,
-            "cleanup_reasons": [str(error)],
-            "errors": [str(error)],
-        }
-    initialized = not any(
-        not paths[name].is_dir() for name in DIRECTORIES
-    )
-    if not initialized and not errors:
-        errors.append("Queue is not initialized")
+        return go_door.call(words, answered=(0, 1))
+    except go_door.GoDoorError as error:
+        raise QueueError(str(error)) from error
 
-    state_tickets = {
-        state: sorted(
-            (ticket for ticket in tickets if ticket.state == state),
-            key=lambda ticket: ticket.ticket_id,
-        )
-        for state in STATES
-    }
-    for ticket in state_tickets["done"]:
-        problems = checklist_and_evidence_errors(ticket.content)
-        if problems:
-            errors.append(
-                f"Invalid completed ticket {ticket.ticket_id}: {', '.join(problems)}"
-            )
 
-    note_names: list[str] = []
-    unresolved_notes = 0
-    notes = paths["notes"]
-    if notes.is_dir():
-        for path in sorted(
-            notes.iterdir(), key=lambda item: (item.name.casefold(), item.name)
-        ):
-            note_names.append(path.name)
-            if path.is_symlink():
-                errors.append(f"Symbolic link in notes directory: {path.name}")
-                unresolved_notes += 1
-            elif path.is_file():
-                if not note_is_resolved(path):
-                    unresolved_notes += 1
-            else:
-                errors.append(f"Invalid note entry: {path.name}")
-                unresolved_notes += 1
-
-    counts = Counter(ticket.state for ticket in tickets)
-    cleanup_reasons = list(errors)
-    if state_tickets["todo"]:
-        cleanup_reasons.append("Tickets remain in todo")
-    if state_tickets["held"]:
-        cleanup_reasons.append("Tickets remain in held")
-    if unresolved_notes:
-        cleanup_reasons.append(f"{unresolved_notes} unresolved note(s) remain")
-    complete = initialized and not cleanup_reasons
-    cleanup_reasons.extend(git_cleanup_reasons(root, integration_target))
-    return {
-        "initialized": initialized,
-        "counts": {state: counts[state] for state in STATES},
-        "tickets": {
-            state: [ticket.ticket_id for ticket in state_tickets[state]]
-            for state in STATES
-        },
-        "notes": note_names,
-        "note_counts": {
-            "resolved": len(note_names) - unresolved_notes,
-            "unresolved": unresolved_notes,
-        },
-        "complete": complete,
-        "cleanup_eligible": not cleanup_reasons,
-        "cleanup_reasons": sorted(set(cleanup_reasons)),
-        "errors": sorted(errors),
-    }
+def status_of(root: Path, integration_target: str | None = None) -> dict[str, object]:
+    """The ticket queue's report for the worktree `root` (queue_status), judged against
+    `integration_target`."""
+    return json.loads(queue_status(root, integration_target)[1])
 
 
 GH_ENVIRONMENT = {"GH_PROMPT_DISABLED": "1"}
@@ -2434,7 +2360,54 @@ def refresh(root: Path, number: int | None, repo: str | None) -> dict[str, objec
     if inside is not None:
         for key in ("new_comments", "edited_comments"):
             changes[key] = [outside_comment(comment, inside) for comment in changes[key]]
+    changes["change_comments"] = change_comments(
+        [comment for key in ("new_comments", "edited_comments") for comment in changes[key]
+         if not comment.get("outside")])
     return changes
+
+
+#: The comment templates SE changes a filed work issue through (the catch-up skill's hard rules),
+#: which refresh reads as fields.
+CHANGE_TEMPLATES = ("scope-change", "planned-split", "re-scope", "reopen")
+
+
+def change_comments(comments: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Each of `comments` that holds one of CHANGE_TEMPLATES, in their order: its URL, the template
+    and its fields as scripts/interfaces.py reads them."""
+    interfaces = sibling("interfaces")
+    found = []
+    for comment in comments:
+        for template in CHANGE_TEMPLATES:
+            fields = interfaces.find(template, str(comment.get("body") or ""))
+            if fields is not None:
+                found.append({"url": comment.get("url"), "template": template, "fields": fields})
+                break
+    return found
+
+
+def change_lines(change: dict[str, object]) -> list[str]:
+    """What a change comment (change_comments) asks of the worker, a line each: the requirements and
+    acceptance a scope change adds or replaces, a split's pieces, a re-scope's moved and dropped
+    parts, a reopen's follow-up."""
+    fields, template = change["fields"], change["template"]
+    lines = [f"{template} ({change['url']}): {fields.get('summary') or fields.get('follow_up')}"]
+    if template == "scope-change":
+        lines.append(f"  the person, {fields['said']}: \"{fields['quote']}\"")
+        lines += [f"  requirement {row['number']} added: {row['text']}" for row in fields.get("added") or []]
+        lines += [f"  requirement {row['number']} replaced: {row['text']}" for row in fields.get("replaced") or []]
+        lines += [f"  acceptance added: {row['text']}" for row in fields.get("acceptance") or []]
+        if fields.get("added") or fields.get("replaced") or fields.get("acceptance"):
+            lines.append("  add or edit a ticket for each (work_tickets.py create --acceptance <text>)")
+    elif template == "planned-split":
+        lines += [f"  piece {row['order']}: #{row['issue']} on {row['branch']}: {row['what']}"
+                  for row in fields.get("pieces") or []]
+    elif template == "re-scope":
+        lines.append(f"  landed: {fields['landed']}")
+        lines += [f"  moved to #{row['issue']}: {row['what']}" for row in fields.get("moved") or []]
+        lines += [f"  dropped: {row['what']}: {row['why']}" for row in fields.get("dropped") or []]
+    else:
+        lines.append(f"  closes when: {fields['closes']}")
+    return lines
 
 
 def outside_comment(comment: dict[str, object], inside: tuple[str, ...]) -> dict[str, object]:
@@ -2466,6 +2439,9 @@ def print_changes(changes: dict[str, object]) -> None:
             print(f"requirement {number} {verb}")
     if changes["requirements_added"]:
         print("run intake again to add tickets for added requirements")
+    for change in changes.get("change_comments") or []:
+        for line in change_lines(change):
+            print(line)
     for key, label in (("new_comments", "comment"), ("edited_comments", "edited comment")):
         for comment in changes[key]:
             print(f"{label} by {comment['author']} at {comment['createdAt']} ({comment['url']}):"
@@ -3624,7 +3600,11 @@ def release_build(root: Path) -> list[str] | None:
 
 def changed_paths(root: Path) -> set[str]:
     """The paths `git status` names as changed or untracked in the checkout."""
-    status = checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    return status_paths(checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+
+
+def status_paths(status: str) -> set[str]:
+    """The paths of `git status --porcelain=v1 -z` output."""
     entries = status.split("\0")
     paths, index = set(), 0
     while index < len(entries):
@@ -7584,14 +7564,30 @@ def escalation_question(text: str) -> str:
     return first.strip().lstrip("#").strip()
 
 
-def escalate(root: Path, number: int, file: Path, repo: str | None) -> str:
+def escalation_message(number: int, question: str, options: list[str], recommendation: str,
+                       decides: str = "person") -> str:
+    """The escalation message (templates/escalation.md): the question, one row per option, the
+    recommendation and who decides; a value its schema refuses stops the command."""
+    interfaces = sibling("interfaces")
+    try:
+        return interfaces.write("escalation", {
+            "issue": str(number), "question": question, "options": [{"option": item} for item in options],
+            "recommendation": recommendation, "decides": decides})
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+
+
+def escalate(root: Path, number: int, file: Path, repo: str | None, options: list[str] | None = None,
+             recommendation: str = "", decides: str = "person") -> str:
     """Comment the escalation on issue `number`, label it escalated, and give the escalation
-    message to send SE (templates/escalation.md)."""
+    message to send SE (templates/escalation.md): its question, options, recommendation and who
+    decides."""
     repo = resolve_repo(root, repo)
     question = read_file(file, "escalation").strip()
     if not question:
         raise QueueError("The escalation needs a question")
-    message = interface_message("escalation", issue=str(number), question=escalation_question(question))
+    message = escalation_message(number, escalation_question(question), list(options or []),
+                                 recommendation, decides)
     run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)], question + "\n")
     run_gh(root, ["issue", "edit", str(number), "--add-label", "escalated", *repo_arguments(repo)])
     return message
@@ -8517,9 +8513,68 @@ CI_SKIPPED_ON_RELAY = ("skipped on the relay path, as it reads GitHub outside ke
                        "landing pull request's check judges the budget")
 
 
+@contextmanager
+def checkout_held(root: Path):
+    """The checkout's lock (scripts/checkout_lock.py) for the body, refused as a QueueError where
+    another suite or landing still holds it past the wait."""
+    try:
+        with checkout_lock.held(root):
+            yield
+    except checkout_lock.Locked as error:
+        raise QueueError(f"{error}: another suite or landing runs in this checkout (rule book "
+                         "tst-006); run again once it ends") from None
+
+
+def checkout_state(root: Path) -> dict[str, str]:
+    """What a suite run must leave as it found it (rule book tst-006): HEAD, and each path `git
+    status` names as changed or untracked with a digest of its content ("absent" where deleted)."""
+    status = run_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    if status.returncode != 0:  # no checkout git can read: nothing to compare
+        return {}
+    state = {"HEAD": run_git(root, "rev-parse", "--verify", "--quiet", "HEAD").stdout.strip()}
+    for name in status_paths(status.stdout):
+        path = root / name
+        state[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else "absent"
+    return state
+
+
+def changed_by_run(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """The paths, HEAD among them, whose state differs between two `checkout_state`s."""
+    return sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+
+
+def changed_checkout_refusal(changed: list[str]) -> str:
+    """The refusal of a suite run that changed its checkout, naming each file."""
+    return ("The suite changed the checkout it tested (rule book tst-006, a suite never mutates its "
+            "checkout); a test writes into its own temporary folder, and nothing changes the "
+            "checkout during a run. Changed: " + ", ".join(changed))
+
+
 def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = False,
               full: bool = False, ci_skipped: str = "", record_file_seconds: Path | None = None,
               keep_reports: Path | None = None) -> str:
+    """`measured_suite` under the checkout's lock (scripts/checkout_lock.py), refused where the run
+    changed the checkout (rule book tst-006): its state before the setup and after the suites beside
+    differ (`checkout_state`), naming each file; a run that failed and changed it names both. Its
+    verdict is recorded only on a checkout that still holds the commit it started on, which a
+    changed one does not (record_suite_verdict)."""
+    with checkout_held(root):
+        before = checkout_state(root)
+        try:
+            summary = measured_suite(root, slowest_count, read_ci, full, ci_skipped,
+                                     record_file_seconds, keep_reports)
+        except QueueError as error:
+            if changed := changed_by_run(before, checkout_state(root)):
+                raise QueueError(f"{error}\n{changed_checkout_refusal(changed)}") from None
+            raise
+        feedback.phase("compare the checkout with the one the run started on")
+        if changed := changed_by_run(before, checkout_state(root)):
+            raise QueueError(changed_checkout_refusal(changed))
+        return summary
+
+
+def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci_skipped: str,
+                   record_file_seconds: Path | None, keep_reports: Path | None) -> str:
     """Run se.toml's complete suite, measure it and hold it to its budget (docs/tests.md "Test budget").
 
     The suite command may write JUnit XML reports into the directory named by $SE_TEST_REPORTS.
@@ -8820,7 +8875,7 @@ def remove_worker_worktree(root: Path, branch: str, landed: str | None = None) -
     """Remove `branch`'s worker worktree once its commits are in `landed` (default: the
     integration branch), the tip a squash landing merged."""
     worker = worker_worktree(root, branch)
-    report = status_report(worker, landed or integration_branch(root))
+    report = status_of(worker, landed or integration_branch(root))
     if not report["cleanup_eligible"]:
         reasons = "; ".join(report["cleanup_reasons"])
         raise QueueError(f"Worker worktree is not ready for removal: {reasons}")
@@ -11383,10 +11438,12 @@ def refs_request_read_back(root: Path, number: int, triples: list[tuple[str, str
             "(git ls-remote); nothing was escalated. Write the triples from origin's refs, then "
             "run refs request again")
     after = "after these steps, " if door is None else ""
-    return after + interface_message(
-        "escalation", issue=str(number),
-        question=f"apply the ref change ({len(triples)} ref(s), dry run passed)? On yes: "
-                 f"work_tickets.py refs apply {number}")
+    return after + escalation_message(
+        number, f"apply the ref change ({len(triples)} ref(s), dry run passed)? On yes: "
+                f"work_tickets.py refs apply {number}",
+        ["(a) yes: SE runs the refs apply line in its own session",
+         "(b) no: the refs stay as they are"],
+        "(a): the dry run passed")
 
 
 def posted_request(comments: list[dict[str, object]], number: int
@@ -12136,33 +12193,23 @@ def run_create(root: Path, args: argparse.Namespace) -> int:
              help="without gh, for the first move out of todo after an intake from files: the work "
                   "issue as "
                   "your GitHub tools read it now (issue_read, method get), its JSON saved to "
-                  "FILE; a body changed since intake refuses the move"))
+                  "FILE; a body changed since intake refuses the move"),
+         arg("--evidence", action="append", metavar="LINE",
+             help="one line of evidence, repeatable: added to the ticket's Evidence section before "
+                  "the move's checks; the one way a ticket's evidence is written"),
+         arg("--checked", action="append", type=int, metavar="N",
+             help="check acceptance item N (the first is 1), repeatable, before the move's checks"))
 def run_move(root: Path, args: argparse.Namespace) -> int:
-    move_ticket(root, args.id, args.to, args.issue_body)
+    move_ticket(root, args.id, args.to, args.issue_body, args.evidence, args.checked)
     print(f"Moved ticket {args.id} to {args.to}")
     return 0
 
 
-@command("status", "report queue status", WORKTREE, JSON_OUTPUT, INTEGRATION_TARGET)
+@command("status", "report queue status, as se queue status answers it (components/queue)", WORKTREE, JSON_OUTPUT, INTEGRATION_TARGET)
 def run_status(root: Path, args: argparse.Namespace) -> int:
-    report = status_report(root, args.integration_target)
-    if args.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
-    else:
-        print(f"Initialized: {'yes' if report['initialized'] else 'no'}")
-        print("Counts: " + ", ".join(f"{state}={report['counts'][state]}" for state in STATES))
-        for state in STATES:
-            print(f"{state}: {', '.join(report['tickets'][state]) or '(none)'}")
-        print(f"notes: {', '.join(report['notes']) or '(none)'}")
-        print("notes resolved/unresolved: "
-              f"{report['note_counts']['resolved']}/{report['note_counts']['unresolved']}")
-        print(f"complete: {'yes' if report['complete'] else 'no'}")
-        print(f"cleanup eligible: {'yes' if report['cleanup_eligible'] else 'no'}")
-        for reason in report["cleanup_reasons"]:
-            print(f"cleanup reason: {reason}")
-        for error in report["errors"]:
-            print(f"error: {error}")
-    return 0 if report["initialized"] and not report["errors"] else 1
+    code, said = queue_status(root, args.integration_target, text=not args.json)
+    print(said, end="")
+    return code
 
 
 @command("review-note", "append a local note disposition",
@@ -12183,7 +12230,7 @@ def run_review_note(root: Path, args: argparse.Namespace) -> int:
 def run_close(root: Path, args: argparse.Namespace) -> int:
     if args.remove and not args.integration_target:
         raise QueueError("--remove requires --integration-target")
-    report = status_report(root, args.integration_target)
+    report = status_of(root, args.integration_target)
     report["removed"] = False
     if report["cleanup_eligible"] and args.remove:
         remove_worktree(root, report)
@@ -12393,14 +12440,20 @@ def run_field_report(root: Path | None, args: argparse.Namespace) -> int:
 
 
 @command("escalate", "comment a question on an issue, label it escalated and print the "
-                     "escalation message to send SE, its first line the question "
-                     "(templates/escalation.md)",
+                     "escalation message to send SE: its question, options, recommendation and "
+                     "who decides (templates/escalation.md)",
          WORKTREE,
          arg("--issue", required=True, type=int, help="issue to escalate"),
          arg("--file", required=True, type=Path, help="Markdown question"),
+         arg("--option", action="append", required=True, dest="options",
+             help="one option to pick from, in one line; repeat for each"),
+         arg("--recommend", required=True, help="the option recommended and why, in one line"),
+         arg("--decides", choices=("person", "se"), default="person",
+             help="who decides: the person, whom SE brings it to (default), or SE itself"),
          REPO)
 def run_escalate(root: Path, args: argparse.Namespace) -> int:
-    message = escalate(root, args.issue, args.file, args.repo)
+    message = escalate(root, args.issue, args.file, args.repo, args.options, args.recommend,
+                       args.decides)
     print(f"Escalated #{args.issue}")
     print(f"Send SE: {message}")
     return 0
@@ -13354,6 +13407,12 @@ def run_integrate(root: Path, args: argparse.Namespace) -> int:
     if args.landing is not None and args.pull_request is None:
         raise QueueError("integrate --landing goes with a pull request number; --read-back and "
                          "--record-fix follow the mode the hand-off's state keeps")
+    with checkout_held(root):  # no suite reads the tree a landing changes (rule book tst-006)
+        return integrate_held(root, args)
+
+
+def integrate_held(root: Path, args: argparse.Namespace) -> int:
+    """`integrate`'s run, under the checkout's lock."""
     if args.record_fix is not None:
         new = record_fix(root, args.record_fix)
         print(f"Run the plan's remaining steps at {new[:12]}, then its last line")
@@ -13691,7 +13750,8 @@ def run_release(root: Path, args: argparse.Namespace) -> int:
 def run_rehearse(root: Path, args: argparse.Namespace) -> int:
     if args.gap < 0:
         raise QueueError("--gap takes seconds, 0 or more")
-    print(rehearse(root, args.base, args.gap, args.repo))
+    with checkout_held(root):  # it switches branches there, as a landing does
+        print(rehearse(root, args.base, args.gap, args.repo))
     return 0
 
 
@@ -13842,6 +13902,81 @@ def run_unclaim(root: Path, args: argparse.Namespace) -> int:
          arg("--number", help="required issue or PR number for worker, reviewer and retro"))
 def run_session_title(root: None, args: argparse.Namespace) -> int:
     print(session_title(args.role, args.project, args.topic, args.number))
+    return 0
+
+
+MESSAGE = command_group(
+    "message", "write or read a text one session passes another through its interface template: a "
+               "session prompt, a fleet message or a change comment (docs/templates.md, Map)",
+    dest="message_action")
+#: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
+SE_ROOT_FIELD = "se"
+
+
+def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
+    """`given` with the SE root this script runs from as SE_ROOT_FIELD, where interface `template`
+    has that field and `given` leaves it out."""
+    interfaces = sibling("interfaces")
+    try:
+        properties = interfaces.generated(template)["schema"].get("properties", {})
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+    if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
+        return {**given, SE_ROOT_FIELD: SE_ROOT.as_posix()}
+    return given
+
+
+def message_text(template: str, given: dict[str, object]) -> str:
+    """The text of interface `template` with the fields `given`, checked against its generated
+    schema; a refusal names each field it refuses and the template."""
+    interfaces = sibling("interfaces")
+    try:
+        return interfaces.write(template, message_fields(template, given))
+    except interfaces.InterfaceError as error:
+        raise QueueError(f"{error}: fill every field it names and write it again") from error
+
+
+def message_values(args: argparse.Namespace) -> dict[str, object]:
+    """The fields `message write` was given, as JSON: --fields-json, else --fields' file."""
+    text = args.fields_json if args.fields_json is not None else read_file(args.fields, "fields")
+    try:
+        values = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise QueueError(f"message write: the fields are no JSON ({error})") from error
+    if not isinstance(values, dict):
+        raise QueueError("message write: the fields are one JSON object, a field's name to its value")
+    return values
+
+
+@command("write", "print the text of an interface template from its fields, refused where a field "
+                  "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
+                  "SE's root",
+         arg("template", help="the interface template, such as worker-prompt or landing-report"),
+         Exclusive((arg("--fields-json", help="the fields as one JSON object"),
+                    arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
+         parent=MESSAGE)
+def run_message_write(root: None, args: argparse.Namespace) -> int:
+    print(message_text(args.template, message_values(args)))
+    return 0
+
+
+@command("read", "print the fields of the first text in a file or text that is the interface "
+                 "template's message, as JSON; exit 1 where none is",
+         arg("template", help="the interface template, such as landing-report or scope-change"),
+         Exclusive((arg("--text", help="the text, such as a message received"),
+                    arg("--file", type=Path, help="the text as a file")), required=True),
+         parent=MESSAGE)
+def run_message_read(root: None, args: argparse.Namespace) -> int:
+    interfaces = sibling("interfaces")
+    text = args.text if args.text is not None else read_file(args.file, "message")
+    try:
+        found = interfaces.find(args.template, text)
+    except interfaces.InterfaceError as error:
+        raise QueueError(str(error)) from error
+    if found is None:
+        print(f"message read: no {args.template} message in the text", file=sys.stderr)
+        return 1
+    print(json.dumps(found, indent=2, ensure_ascii=False))
     return 0
 
 
@@ -14461,19 +14596,17 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
-      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs
 #: (se_components.routed); every other command writes, or a hook, CI or a command runs it.
 INTERACTIVE_COMMANDS = frozenset(
-    {"status", "config", "ready", "capacity", "queue", "fleet-check", "settings-check", "metrics"})
+    {"config", "ready", "capacity", "queue", "fleet-check", "settings-check", "metrics"})
 #: The commands that change nothing (no file, no git state, nothing on GitHub), each with when an
 #: agent uses it: kern's MCP door offers these, and only these (kern's README "The MCP door").
 #: `queue` syncs the checkout (git fetch and merge), so it is not among them.
 READ_ONLY_COMMANDS = {
-    "status": "Reports the local ticket queue of a worker's worktree (--worktree): the tickets "
-              "todo, held and done. Use it before and after each ticket to see what remains.",
     "config": "Shows the repository's and the machine-local settings in effect for a worktree. Use "
               "it when a command does not behave as expected, to see which settings it read.",
     "session-title": "Prints the title of a session a role starts, by the scheme SE/<project>/"

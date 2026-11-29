@@ -65,7 +65,8 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
   `review-note`, `probe`, `sync`, `identity`, `suite`, `guard`, `config`,
   `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
-  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title` and `field-report --check`.
+  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `message` and `field-report
+  --check`.
   - `field-report --draft` needs no GitHub either: it drafts from intake's snapshot.
   - `push` makes the clone whole and current first, naming each step: a shallow clone fetches its
     whole history, and a work branch behind origin's integration branch merges it (never a
@@ -165,17 +166,13 @@ for example:
   description after those retries, open it with the closing line alone, then write the full
   description (`pr-body`'s output) by editing the pull request; the delivery notice names the pull
   request.
-- **The session prompt carries only** the agent, the work issue, the branch (the session's outcome
-  branch, which replaces the worktree) and the integrator session to notify, an explicit
-  authorized-fix request standing in for the work issue; everything else is in
-  the role files, this skill and the project's `AGENTS.md`:
-
-  ```text
-  Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the project's AGENTS.md).
-  Work issue: <issue URL>
-  Branch: <branch>
-  Integrator session to notify at delivery: <integrator session>
-  ```
+- **The session prompt carries only** the agent, the work issue, the repository, the branch (the
+  session's outcome branch, which replaces the worktree) and the integrator session to notify, an
+  explicit authorized-fix request standing in for the work issue; everything else is in the role
+  files, this skill and the project's `AGENTS.md`.
+  - It is the template `templates/worker-prompt.md` filled with `place` `branch`, as
+    `work_tickets.py message write worker-prompt --fields-json '<fields>'` prints it, and the
+    session starts with that repository as its `source_url`.
 
 ### Land
 

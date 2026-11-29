@@ -210,6 +210,23 @@ bash pattern, a superset of the engine's match (a `*` there also crosses folders
 - For tests only, `--templates` and `--root` set the templates' folder and the project root for the
   run; the hook never passes them.
 
+**The session gate.** A call of the host's tool that starts a session (SESSION_TOOLS,
+`create_session` of any server) is judged by its `prompt` (`judge_session`), as the catch-up
+skill's sessions start from one template per role (docs/templates.md, Map): the templates whose
+action is `session.create`, such as `worker-prompt`.
+
+- A call without a prompt passes. A prompt whose first line no such template's `marker_pattern`
+  matches is denied, naming those templates and the fill, `work_tickets.py message write
+  <template> --fields-json '<fields>'` (PROMPT_FILL), which refuses a missing field by its name.
+- A prompt that starts as one but is not it as a whole (scripts/interfaces.py `read`: a line
+  missing, out of order or extra) is denied the same way; a line the starter adds goes in the
+  template's `notes` rows.
+- Its repository field and the call's `source_url` name one repository (`repository_named`):
+  a call without `source_url`, or with another repository, is denied, so no role's session starts
+  without its checkout.
+- `[templates] gate` does not change it; `SE_TEMPLATES_GATE=off` turns it off as it turns the gate
+  off, and the failure rule and the bound are the gate's.
+
 **Claimed files.** `se_templates.py check-files [PATH ...] [--changed REF] [--root DIR] [--templates DIR]`
 checks the files a `file.write` template claims by its `[applies] paths`, each as `templates.py check
 --path` checks one. It is neither the door's nor the gate's: `work_tickets.py stop-check`, `push`
@@ -289,6 +306,8 @@ TEMPLATE_HEADING = "## The template {name}"
 GATE_SECONDS = 10.0
 #: The gate's log of the writes it let pass without judging, under the project.
 GATE_LOG = Path(".se") / ".runtime" / "templates-gate.log"
+#: Where GATE_LOG lies for a call that names no project: SE's own checkout.
+LOG_HOME = HERE.parent
 #: The machine's switch of the gate (docs/running.md "Machine-local `~/.se/local.toml`").
 GATE_SWITCH = "SE_TEMPLATES_GATE"
 #: The server part of a guarded tool's name holds this.
@@ -317,6 +336,11 @@ GATE_FAILED = "SE's template gate failed on this write ({kind}), so it was not s
 #: path: Claude Code's own, by their whole name, and the GitHub tools that write files.
 FILE_TOOLS = ("Write", "Edit", "MultiEdit")
 GITHUB_FILE_TOOLS = ("push_files", "create_or_update_file")
+#: The host's tool that starts a session (The session gate), of any server.
+SESSION_TOOLS = ("create_session",)
+#: How `message write` fills a session prompt, as the session gate's refusal names it.
+PROMPT_FILL = ("uv run python {se}/scripts/work_tickets.py message write {template} --fields-json "
+               "'<fields>'")
 #: The file SE's start writes for se_hook.sh (`gate --runtime`): there only where a template
 #: claims a path, its first line FILES_CLAIMED, then each glob a template owns (`templates.owned`).
 FILES_RUNTIME = Path(".se") / ".runtime" / "templates-files"
@@ -1244,6 +1268,7 @@ class Write:
         github = GATE_SERVER in part.casefold()
         self.guarded = self.tool in GATE_TOOLS and github
         self.files = name in FILE_TOOLS or (self.tool in GITHUB_FILE_TOOLS and github)
+        self.spawns = self.tool in SESSION_TOOLS
         given = payload.get("tool_input")
         if given is None and "toolArgs" in payload:
             given = payload["toolArgs"]
@@ -1310,8 +1335,8 @@ class Judged(Exception):
 
 
 def log_line(where: Path | None, error: BaseException | str) -> None:
-    """One line in GATE_LOG of `where` (else of SE's own checkout): the error, never the body."""
-    folder = where or HERE.parent
+    """One line in GATE_LOG of `where` (else of LOG_HOME): the error, never the body."""
+    folder = where or LOG_HOME
     if isinstance(error, BaseException):
         first = (str(error).splitlines() or [""])[0][:200]
         error = f"{type(error).__name__}: {first}"
@@ -1540,6 +1565,8 @@ def judge(text: str, switch: str | None, seen: dict,
         project = seen["project"] = checkout(write.cwd)
         if refused := sibling("version_control").refusal(write):  # the command layer comes first
             return deny(refused)
+        if write.spawns:
+            return judge_session(write)
         calls = [] if write.files else [write] if write.guarded else shell_writes(write, project)
     except Exception as error:  # it cannot judge: the write passes, and the log says why
         log_line(project, error)
@@ -1548,6 +1575,47 @@ def judge(text: str, switch: str | None, seen: dict,
         return judge_files(write, project, given)
     answers = [answer for answer in (judge_one(call, project, switch) for call in calls) if answer]
     return next((answer for answer in answers if '"deny"' in answer), answers[0] if answers else "")
+
+
+def repository_named(value: str) -> str:
+    """`<owner>/<repository>` of a repository's URL or name, lowercased, its `.git` dropped."""
+    parts = [part for part in value.strip().rstrip("/").removesuffix(".git").replace(":", "/").split("/")
+             if part]
+    return "/".join(parts[-2:]).casefold()
+
+
+def judge_session(write: Write) -> str:
+    """The session gate's answer for a create_session call (the module docstring: The session
+    gate): a deny, or "" where it passes."""
+    prompt = write.input.get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        return ""
+    engine, interfaces = sibling("templates"), sibling("interfaces")
+    prompts = [template for template in engine.load(HERE.parent, tree=True).values()
+               if engine.SESSION_ACTION in template.actions]
+    first = prompt.strip().split("\n", 1)[0].strip()
+    template = next((item for item in prompts
+                     if item.marker_pattern and re.fullmatch(item.marker_pattern, first)), None)
+    fill = PROMPT_FILL.format(se=HERE.parent.as_posix(), template=template.name if template else "<role>-prompt")
+    if template is None:
+        return deny("SE's sessions start with a filled session-prompt template, and this prompt is none of "
+                    f"{', '.join(sorted(item.name for item in prompts))}: write it with {fill} and start "
+                    f"the session with the text it prints; or set {GATE_SWITCH}=off to start it ungated "
+                    "on this machine")
+    fields = interfaces.read(template.name, prompt.strip())
+    if fields is None:
+        return deny(f"this prompt starts as the {template.name} template but is not it as a whole (a line "
+                    f"is missing, out of order or extra): write it with {fill}, its lines as it prints "
+                    "them, notes as its `notes` rows")
+    source = write.input.get("source_url")
+    if not isinstance(source, str) or not source.strip():
+        return deny(f"the session would start without its repository: the prompt names "
+                    f"{fields['repository']}, and the call carries no source_url; give source_url "
+                    "that repository's URL")
+    if repository_named(source) != repository_named(str(fields["repository"])):
+        return deny(f"the prompt names the repository {fields['repository']}, and source_url "
+                    f"{source} another: start the session with the repository its prompt names")
+    return ""
 
 
 def judge_one(write, project: Path | None, switch: str | None) -> str:

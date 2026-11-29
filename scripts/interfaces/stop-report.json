@@ -1,0 +1,45 @@
+{
+  "template": "se/stop-report",
+  "version": "1.0.0",
+  "says": "A stop's report to SE: the issue, the step that stopped, the cause, what was undone, the next step and what is needed.",
+  "message": "stopped #{issue} at {step}: {cause}\nUndone: {undone}\nNext: {next}\nNeeds: {needs}",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "issue": {
+        "type": "string",
+        "description": "The number of the work issue whose step stopped, digits alone."
+      },
+      "step": {
+        "type": "string",
+        "description": "The step that stopped, as its command names it, such as `integrate` or the suite."
+      },
+      "cause": {
+        "type": "string",
+        "description": "Why it stopped, in one line: the refusal or the failure as the step stated it."
+      },
+      "undone": {
+        "type": "string",
+        "description": "What the integrator undid so nothing is left half done, or None."
+      },
+      "next": {
+        "type": "string",
+        "description": "The next step and who takes it: the integrator itself, the worker on its pull request, or SE."
+      },
+      "needs": {
+        "type": "string",
+        "description": "What the integrator needs from SE, with the issue or pull request it is on, or None; a decision that belongs to the person is named as the person's, for SE to bring to them."
+      }
+    },
+    "required": [
+      "issue",
+      "step",
+      "cause",
+      "undone",
+      "next",
+      "needs"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -671,10 +671,10 @@ def outcome_line(number: int, url: str, found: Report, landed: bool, issue_numbe
         return (f"#{issue_number} has {len(found.findings)} open point(s) under \"Changes after "
                 "filing\" and stays open after the landing")
     if found.verdict == DECLINE:
-        return work_tickets.interface_message(
-            "escalation", issue=str(issue_number),
-            question=f"the review declined pull request #{number} ({url}); re-scope the issue or take "
-                     "it to the owner")
+        return work_tickets.escalation_message(
+            issue_number, f"the review declined pull request #{number} ({url})",
+            ["(a) SE re-scopes the issue for its worker", "(b) SE takes it to the person as a decision"],
+            "(a) where the findings fit the issue's goal, else (b)", "se")
     return f"#{number} passes: it lands as is"
 
 

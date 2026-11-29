@@ -72,6 +72,19 @@ REMEDY = (f"call the code in-process (a script through its `main(argv)`, git thr
           f"for a door's contract or a script's one entry-point test, mark it "
           f"@pytest.mark.{MARK}(\"contract: <door>\" or \"entry: <script>\"); {NOTE} says how")
 
+
+def keeping(start, variable: str):
+    """`Popen.__init__` that hands a child the test's own `variable` where the test built the child's
+    environment from scratch (tests/conftest.py passes the git door's, SE_GIT_DOOR): without it a
+    child ran real git past the suite's guard and read whatever the checkout's origin held. It lives
+    here, so the place a start names stays the test's line, as this file's frames are skipped."""
+    def init(self, *arguments, **options):
+        env = options.get("env")
+        if env is not None and variable not in env and variable in os.environ:
+            options["env"] = {**env, variable: os.environ[variable]}
+        start(self, *arguments, **options)
+    return init
+
 # The os functions that start a process, beside subprocess.Popen, where this platform has them.
 OS_STARTS = ("system", "spawnl", "spawnle", "spawnlp", "spawnlpe", "spawnv", "spawnve", "spawnvp",
              "spawnvpe", "posix_spawn", "posix_spawnp", "execl", "execle", "execlp", "execlpe", "execv",

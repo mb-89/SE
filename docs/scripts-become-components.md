@@ -1,0 +1,278 @@
+# Scripts become components: design and plan
+
+Reader: the dispatcher filing the ports, and each worker on one of them. This note owns the
+inventory of SE's tracked scripts, the fate of each, the split of `work_tickets.py` by job, the
+shared names the new components read and write, the rule that keeps a tracked behaviour script
+from growing back, and the order of the ports. [go-core.md](go-core.md) owns the core and the
+component contract; [components/README.md](../components/README.md) owns each Go component as
+it lands; [components/ports.toml](../components/ports.toml) owns which Python originals a landed
+port retires.
+
+The person, on the work issue scripts-become-components:
+
+> Okay, I guess first of all, if we still have ad hoc scripts that are part of our behavior, then
+> yeah, they need to become modules. I guess we have to find a better system for that, but yeah,
+> they have to.
+
+And on system-commands-move-to-go: "everything that we can move to go we move to go python is for
+scripts but when we put stuff in our system it should be it should become go". On
+work-tickets-split-to-go (Option C, 27 Nov): everything routes through Go, Go calls Python only
+where its own implementation is still missing, and one agent removes the old Python and puts the
+Go in place, with no parallel fallback.
+
+## The fates
+
+Each tracked entry directly under `scripts/` has one fate, the first words of its row's last
+column in [The inventory](#the-inventory). hygiene's check `scripts` reads the column
+([The rule](#the-rule)).
+
+| fate | what happens to it | standing until |
+|---|---|---|
+| `Go <component>` | its behaviour moves into that Go component of the `se` binary, behind kern's index: its commands are declared once (`index.CommandDecl`) and served by kern's MCP door and the `se` command line; the script is deleted, its callers ask the component (`scripts/go_door.py` while they are Python) | its port lands |
+| `Python <component>` | it stays Python, as go-core.md's keep table says (it wraps Python itself, or renders a page or a deck), and moves under `components/<component>/` as a Python component on kern | its move lands |
+| `ad hoc` | a report run by hand that nothing calls: it leaves the tracked tree, kept by whoever runs it as an ad hoc script or component (`se component add`) | it is untracked |
+| `door` | the Python side of a door (git, processes, the shell, the Go components): it stays while a Python caller needs it and goes with its last one | its last Python caller goes |
+| `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
+| `data` | a table a component reads; it moves with its reader's port into that component's folder | its reader's port lands |
+
+A fate of `Go`, `Python` or `ad hoc` is work still standing: hygiene's check `scripts-standing`
+names each such script while it stands.
+
+## The inventory
+
+Each row: the entry, what it reads, what it writes, and its fate. "GitHub" is GitHub's API through
+`gh` or the REST door (`gh_rest.py`); "git" is git through `git_door.py`; "processes" are other
+programs through `process_door.py`; "disk" is files of the checkout or the machine.
+
+| script | reads | writes | becomes |
+|---|---|---|---|
+| `scripts/adapter_sync.py` | an adapter's sync contract, the network | one logged write path | Go `integration`: the adapter sync verbs, behind kern's network door |
+| `scripts/agent_lint.py` | agent and skill files | findings | Go `checks`: the layout checks, beside `se_plugin.py check` |
+| `scripts/api_surface.py` | `scripts/*.py`, git tags | `docs/api-surface.toml` | Go `checks`: the release proof |
+| `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
+| `scripts/bootstrap.sh` | the release pin, the machine's tools | `~/.se/bin`, `.se/.runtime` | launcher: the session's start, which places the `se` binary |
+| `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Python `render`: it renders a page |
+| `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
+| `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
+| `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
+| `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
+| `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
+| `scripts/code_templates.py` | a code template's files | the scaffold | Go `template`: code templates |
+| `scripts/cold_run.py` | a filled `docs/copilot-cold-run.toml` | a few lines | ad hoc: the cold run's reader, run by hand |
+| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
+| `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
+| `scripts/component_versions.py` | git, each component's version | the versions assigned at the landing | Go `integration`: component versions |
+| `scripts/copilot.py` | git, Copilot's JSON lines | the opt-in install, the smoke verdict | Go `start`: SE under Copilot |
+| `scripts/copilot_guards.py` | `se.toml` | the guards that are on | Go `start`: Copilot's request guards |
+| `scripts/copilot_smoke.sh` | the pinned Copilot CLI | the smoke run's JSON lines | launcher: CI's smoke test of a real Copilot |
+| `scripts/decision_rows.py` | the field reports of a window's landings | their Decisions rows | Go `retro`: the retro's facts |
+| `scripts/deck.py` | a decision note, obs | a deck, its answers | Python `render`: it renders a deck |
+| `scripts/deck_answers.js` | the deck's host | the answers it sends | data: the deck's answers bundle, with `deck.py` |
+| `scripts/deck_look.js` | a built page in Chromium | what it measured | data: the browser half of `deck_look.py` |
+| `scripts/deck_look.py` | a built page, Playwright as a process | its findings at each width and theme | Python `render`: it judges a page |
+| `scripts/dispatch.py` | GitHub's issues and the scheduled tasks | the fired integrator task | Go `delegation`: the dispatcher |
+| `scripts/door_report.py` | the scripts' source, `scripts/doors/*.toml` | each reach outside a door | Go `checks`: the doors check |
+| `scripts/doors/` | | | data: the doors' declarations, with `door_report.py` |
+| `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
+| `scripts/feedback.py` | the commands' time budgets | progress words | Go `delivery`: the feedback budgets, beside the commands they time |
+| `scripts/fleet_settings.py` | `fleet/settings.toml`, the live settings | the differences | Go `fleet`: settings-check |
+| `scripts/generated.py` | `generated.yaml`, git, each generator's fresh run | the markers' verdict | Go `checks`: generated files |
+| `scripts/gh_rest.py` | GitHub's REST API | gh's porcelain answers | Go `delegation`: through kern's GitHub component, its REST backend ([The order](#the-order), kern's ticket) |
+| `scripts/git_door.py` | git | git's answers | door: git's, kern's `kern/git` in Go |
+| `scripts/go_door.py` | the `se` binary | the Go components' answers | door: the Go components' |
+| `scripts/host-limits.toml` | | | data: the hosts' documented limits, with `host_size.py` |
+| `scripts/host_registrations.py` | each host's configuration | rows for the doctor | Go `start`: the doctor's probe |
+| `scripts/host_size.py` | the generated layout, `host-limits.toml` | a report | Go `checks`: the layout's size |
+| `scripts/host_validate.py` | the hosts' validators as processes | a report | ad hoc: run by hand, called by nothing |
+| `scripts/hosts.py` | the environment, a hook payload | the host and the project | Go `start`: the host table, which `hosts.sh` keeps for the shell |
+| `scripts/hosts.sh` | the environment, a hook payload | the host and the project | launcher: the host table the hooks source |
+| `scripts/hygiene.py` | the tree through git | each check's findings | Go `checks`: the hygiene of the tree |
+| `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
+| `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
+| `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
+| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds |
+| `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
+| `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
+| `scripts/limit_restart.py` | the sessions stopped on a usage limit | their findings | Go `fleet`: the fleet check's limits |
+| `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
+| `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data |
+| `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
+| `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
+| `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
+| `scripts/process_door.py` | | other programs' answers | door: the processes' |
+| `scripts/public-check-terms.toml` | | | data: the public list, with `public_check.py` |
+| `scripts/public_check.py` | the tree, the commits and identities through git | the public check's verdict | Go `public-check`: on every commit and push hook, where an interpreter costs most |
+| `scripts/readme.py` | README.md | its verdict, its one command | Go `checks`: the one-page README |
+| `scripts/references.py` | the tree's text, the scripts' parsers | dangling references | Go `checks`: dangling references, which `template`'s rule `dangling` already ports |
+| `scripts/research_report.py` | a researcher's report fields, the template engine | its deck and HTML file | Python `render`: it renders a deck |
+| `scripts/retro.py` | git, GitHub, the transcripts, the review trigger | the retro's facts and its deck's input | Go `retro`: collect, bless, file, outcome and due |
+| `scripts/retro_deck.py` | a retro's report, the template engine | its deck | Python `render`: it renders a deck |
+| `scripts/review.py` | a pull request, GitHub | the reviewer's brief, the review comment | Go `review`: brief and file |
+| `scripts/review_door.py` | the review trigger's binary | when a retro or an overhaul is due | door: the review trigger's |
+| `scripts/review_gate.py` | git, the review comments | whether a risky change lands | Go `review`: the review gate |
+| `scripts/rewrite_history.py` | a fresh clone's history through git | the rewritten history | Go `public-check`: the one rewrite |
+| `scripts/rule_book.py` | the rule book | its findings | Go `checks`: the rule book |
+| `scripts/rule_of_five.py` | the surfaces a person sees | crowded surfaces | Go `checks`: the rule of five |
+| `scripts/se.py` | the command modules | | Go `start`: the `se` command, which the binary's verbs replace |
+| `scripts/se_component.py` | | an ad hoc component's scaffold | Go `start`: `se component add` |
+| `scripts/se_components.py` | `components/*/component.toml`, the scripts' parsers | the Python components' runner | Python `components`: the runner of every Python component, kern's Python SDK beside it |
+| `scripts/se_doctor.py` | the box: git, GitHub, the network, processes | one read-only report | Go `start`: the doctor |
+| `scripts/se_guidance.py` | the guidance trees | the resolved guidance, the tool files | Go `guidance` |
+| `scripts/se_home.py` | origin through git | the home | Go `start`: kern's `kern/home` answers the same |
+| `scripts/se_hook.sh` | the host's hook JSON | kern's answer | launcher: every session hook |
+| `scripts/se_mcp.ps1` | the release pin | starts `se mcp` | launcher: the MCP door on Windows |
+| `scripts/se_mcp.sh` | the release pin | starts `se mcp` | launcher: the MCP door |
+| `scripts/se_modules.py` | `se.toml`, `se.lock`, git, the network | the placed modules, the lock | Go `start`: finding and placing components, on the start's path |
+| `scripts/se_new.py` | kern's template | a new application | Go `start`: `se new app` |
+| `scripts/se_plugin.py` | `src/`, `guidance/` | the plugin's layout | Go `checks`: the plugin build and its check |
+| `scripts/se_relay.py` | kern's GitHub relay | the relayed steps | Go `delegation`: kern's GitHub component serves the steps itself |
+| `scripts/se_runtimes.py` | a component tree's runtimes, processes | the runtimes' verdict | Go `start`: the runtimes check |
+| `scripts/se_script.py` | | the scripts' help and logging | door: the shared part of every Python script, which goes with the last one |
+| `scripts/se_start.py` | git, the Go start, kern's names | the greeting, the refresh | Go `start`: the session start, its steps moving one by one (`components/start`) |
+| `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
+| `scripts/se_templates.py` | GitHub, git, kern's names | the templates' checks, the gate | Go `template`: SE's side of templates |
+| `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |
+| `scripts/se_workflows.py` | git, the project's workflows | their generated local copies | Go `start`: the workflows |
+| `scripts/session_cost.py` | session transcripts | what sessions spend | ad hoc: written nowhere, called by nothing |
+| `scripts/setup.ps1` | git | the hooks, the identity, the local list | launcher: a clone's setup on Windows |
+| `scripts/setup.sh` | git | the hooks, the identity, the local list | launcher: a clone's setup |
+| `scripts/shell_door.py` | | the shell's answers | door: the shell's |
+| `scripts/spawn_guard.py` | the tests' process starts | refused starts | Python `components`: a pytest plugin, which wraps Python itself; it moves beside the tests' fakes |
+| `scripts/story_check.py` | a story deck | its findings | Python `render`: with the decks it checks |
+| `scripts/suite_runs.py` | a suite's output | whether it ran a test | Go `integration`: the test budget |
+| `scripts/switches/` | | | data: the switch table, with `se_switches.py` |
+| `scripts/template_door.py` | the Go template engine | its answers | door: the template engine's |
+| `scripts/template_import.py` | a template's source tool | its Markdown | Go `template`: import adapters |
+| `scripts/templates.py` | `templates/`, git | the templates' checks | Go `template`: already ported, its callers moving (`components/ports.toml`) |
+| `scripts/timeline.py` | GitHub, kern's names, obs | the Timeline | Python `render`: it renders a page |
+| `scripts/transcript_signals.py` | session transcripts | counts for a retro | ad hoc: called by nothing |
+| `scripts/upgrade_guide.py` | the upgrade guides | their shape's findings | Go `checks`: the upgrade guides |
+| `scripts/verdicts.py` | git's directory | the checks' verdicts on a tree | Go `integration`: the verdicts a push needs |
+| `scripts/version_control.py` | a tool call | the raw writes refused | Go `delegation`: the version-control door's block list, a guard like `queue`'s |
+| `scripts/work_tickets.py` | GitHub, git, processes, the shell, the network, the Go components | the ticket queue, issues, pull requests, landings | Go `queue`, `delegation`, `delivery`, `integration`, `fleet`: [The split of work_tickets.py](#the-split-of-work_ticketspy) |
+
+## The split of work_tickets.py
+
+`work_tickets.py` already declares its commands by job: each command group is a component
+declaration, `components/<group>/component.toml`, which its parser writes and kern serves. The
+split follows those groups, each group one Go component; the callers are the roles and hooks that
+run them today.
+
+| group | its commands | callers | Go component |
+|---|---|---|---|
+| `tickets` | `components/tickets/component.toml` | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close` |
+| `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation of #1838: it reaches GitHub only through kern's GitHub component |
+| `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
+| `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check` and `parity` to `fleet` |
+
+The other scripts' groups (`review`, `retro`, `overhaul`, `render`, `scaffold`, `templates`,
+`guidance`) go as their rows in [The inventory](#the-inventory) say.
+
+### One API, two adapters
+
+A Go component declares each command once, an `index.CommandDecl` with its usage, help, class,
+whether it is read-only or writes through its requests, and its `mcp` line. From that one
+declaration:
+
+- **MCP:** kern's door serves every read-only command as the tool of its instance and every
+  writing one as `<instance>_write`; the core runs it, so a call through the door is the command's
+  call (kern's README "The MCP door").
+- **CLI:** the `se` binary's verb of the group (`cli.Verb`, `se <group> <command>`) runs the same
+  function the declaration names, its flags those of the usage, its exit code the command's.
+- **Python callers** ask the verb through `scripts/go_door.py` while they stand, and keep no
+  implementation of their own; the script's subcommand stays a thin route until its callers name
+  the verb, so no prose names a command that does not answer.
+
+The first port is `work_tickets.py status`, as `queue status` (`components/queue`): its report,
+the JSON keys and the text it printed, and the git it judges, through kern's git door. The
+command line `se queue status`, the tool `queue` of kern's MCP door and `work_tickets.py status`
+(through `go_door.py`) answer one report, which `components/cmd/se/queue_test.go` holds against
+the built binary and the real core. `work_tickets.py close` and a landing's close-out ask the
+same; the Python original went (`components/ports.toml` `[ports.queue]`).
+
+## The shared names
+
+kern's pooled expectations (kern#8) test a reader's expectation of a name by the name's writer, so
+each new component reads and writes names and types with one writer each. The names that stand:
+
+| name | type | writer | readers |
+|---|---|---|---|
+| `github/issues/<key>`, `github/pulls/<key>`, `github/comments/<key>`, `github/checks/<key>` | `github.issues`, `github.pulls`, `github.comments`, `github.checks` | kern's GitHub component | `fleet`, `retro-due`; then `delegation`, `delivery`, `integration`, `review`, `retro` |
+| `github/issue-lists/<key>`, `github/pull-lists/<key>` | the lists' snapshots | kern's GitHub component | `fleet`; then `delegation`, `integration` |
+| `origin/branches`, `origin/tracker` | `map[string]time.Time`, `string` | `origin` | `fleet`, `retro-due`; then `delegation`, `delivery` |
+| `fleet/findings` | `fleet.findings` | `fleet` | the greeting; then `delegation` (what is stuck before a start) |
+| `retro-due/due` | the review trigger's answer | `retro-due` | the greeting; then `retro` |
+| `clock/second` | `int` | kern's clock | kern's GitHub component |
+
+The names and types the ports add, each with its one writer:
+
+| name | type | writer | readers |
+|---|---|---|---|
+| `delegation/ready` | `se.work-issues`: the startable work issues, each parsed once (its requirements, acceptance, blockers, labels) | `delegation` | `integration` (the close-out's starts), the greeting |
+| `delegation/claims` | `se.claims`: each claimed issue with its beat | `delegation` | `fleet`, `integration` |
+| `delivery/reports/<pull>` | `se.field-report`: a delivered pull request's field report, parsed once | `delivery` | `integration`, `review`, `retro` |
+| `integration/queue` | `se.deliveries`: the delivered pull requests in landing order | `integration` | the greeting, `fleet` |
+| `integration/verdicts/<tree>` | `se.verdict`: the checks' verdict on a tree (today `verdicts.py`) | `integration` | `delivery` (push), `public-check` |
+| `public-check/verdict/<tree>` | `se.verdict` | `public-check` | `delivery`, `integration` |
+
+The requests the ports bind, each to a verb of an I/O component: GitHub's writes to kern's
+GitHub component (`github.issue-create`, `github.issue-comment` and `github.step`, the last for a
+read or write its typed verbs lack yet); a filled template to `template.fill` and `template.accept`.
+A component that reads git asks kern's git door, as `queue` and `origin` do; none reaches GitHub,
+git or the disk past its door.
+
+## The rule
+
+What keeps a tracked behaviour script from growing back:
+
+- **The inventory is a check.** hygiene's check `scripts` refuses a tracked entry directly under
+  `scripts/` that [The inventory](#the-inventory) does not list, a row of no tracked entry, and a
+  row whose fate is none of [The fates](#the-fates). It refuses from the first: every script is
+  listed, so a new one fails the commit hook and CI until its row says what it becomes, and a
+  script meant to stay ad hoc stays untracked, as AGENTS.md says.
+- **What stands is named.** hygiene's check `scripts-standing` names each script whose fate is
+  `Go`, `Python` or `ad hoc` while it stands, at the level `SCRIPTS_STANDING_LEVEL`: `warn` while
+  the ports land, and the landing that moves the last sets `error`, with no baseline (overhaul
+  #1993 finding 23). A port's originals then go by `components/ports.toml` and hygiene's check
+  `originals`, as before.
+- **A managed file is written by its command.** The `queue` component's guard watches each tool
+  call that writes a ticket, a queue record or a generated file and names the command that writes
+  it (components/README.md, `queue`): at `level = "warn"` in `wiring.toml` it tells the agent
+  after the write, and the landing that raises it to `error` refuses the write before it runs. A
+  filled template is the template gate's (docs/templating.md "Templates").
+- **Not picked:** making kern's script count read tracked scripts too. The count finds ad hoc
+  scripts worth promoting; a tracked script is already in the inventory, whose check is cheaper
+  and fails at the commit instead of at the next retro.
+
+## The order
+
+The GitHub-facing ports first, so the private GitHub fakes of SE's tests go with kern#8; then the
+hook paths, where an interpreter costs most; then the rest. Each package is one work issue, its
+port whole with its tests and its callers moved, its original deleted:
+
+1. **kern: typed GitHub reads and lists** (kern's repository): the GitHub component lists a
+   repository's issues and pull requests and reads an issue's comments (kern-lists-on-proxy), so
+   no port needs `gh_rest.py`'s porcelain.
+2. **kern: expectations of shared names** (kern#8): the pooled expectations for the names of
+   [The shared names](#the-shared-names), so each port's readers are tested by the writers.
+3. **`queue`, the rest of `tickets`:** `init`, `create`, `move` (with `--evidence` and
+   `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` goes.
+4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group and the starts of
+   `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
+   `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
+   `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
+5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
+   `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.
+6. **`public-check`:** `public_check.py` and `rewrite_history.py`, on every commit and push hook.
+7. **`integration`:** the rest of the `integration` group, `ci_*.py`, `component_versions.py`,
+   `metrics.py`, `suite_runs.py`, `verdicts.py`, `adapter_sync.py`; `work_tickets.py` is gone.
+8. **`fleet`:** `fleet-check`, `leftovers`, `settings-check`, `parity`, `fleet_settings.py`,
+   `limit_restart.py` move whole into the component that already computes the findings.
+9. **`review` and `retro`:** `review.py`, `review_gate.py`, then `retro.py`, `decision_rows.py`,
+   `input_log.py`, `se_usage.py`.
+10. **`checks`:** hygiene and every check it runs, the plugin build, `commit_checks.py`.
+11. **`start`, `template`, `guidance`:** the rest of `se_start.py`, `se_modules.py`, the doctor and
+    the setup scripts' Python, the template engine's last callers, `se_guidance.py`.
+12. **The Python components and the ad hoc reports:** `render`, `overhaul` and the runner move
+    under `components/`; the ad hoc reports leave the tree; the doors go with their last callers,
+    and `SCRIPTS_STANDING_LEVEL` becomes `error`.

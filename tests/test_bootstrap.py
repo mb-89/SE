@@ -1092,9 +1092,9 @@ def binary_root(base: Path) -> Path:
     return root
 
 
-def run_binary(home: Path, path: Path, root: Path) -> subprocess.CompletedProcess:
+def run_binary(home: Path, path: Path, root: Path, mode: str = "--binary") -> subprocess.CompletedProcess:
     env = {"HOME": sh(home), "PATH": tool_path(path)}
-    return subprocess.run([BASH, sh(root / "scripts" / "bootstrap.sh"), "--binary"], env=env,
+    return subprocess.run([BASH, sh(root / "scripts" / "bootstrap.sh"), mode], env=env,
                           capture_output=True, text=True, timeout=60, cwd=root)
 
 
@@ -1120,6 +1120,24 @@ def test_binary_fetches_the_release_in_the_foreground_links_it_and_starts_nothin
     assert result.returncode == 0, result.stdout + result.stderr
     placed(home, root)
     assert any(ASSET in line for line in calls(home))
+
+
+@needs_platform
+@BINARY
+def test_release_binary_places_the_release_and_links_nothing_so_a_trial_start_switches_nothing(machine):
+    """`--release-binary` (go_door.py `release_binary`): the pinned release fetched to
+    ~/.se/bin/<name>-<version>, its path the one line on stdout; the machine's ~/.se/bin/<name>, RUNME's
+    record and every start are left alone."""
+    home, _, base = machine
+    kern_bin(home).unlink()
+    root = binary_root(base)
+    release(home)
+    result = run_binary(home, fake_bin(base), root, "--release-binary")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip().splitlines()[-1] == sh(kern_bin(home)) and os.access(kern_bin(home), os.X_OK)
+    assert not (home / ".se" / "bin" / (NAME + (".exe" if WINDOWS else ""))).exists()
+    assert not (root / ".se" / ".runtime" / "runme-se").exists()
+    assert not any(line.startswith("kern ") for line in calls(home))
 
 
 @BINARY

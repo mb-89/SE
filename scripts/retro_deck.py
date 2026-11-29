@@ -265,13 +265,20 @@ def build(kind: issue_kinds.Kind, written: str, destination: Path, host: str | N
     """Build the deck `written` of a run of `kind` into `destination`, its one HTML file, with the
     answers bundle for `host` (scripts/deck.py HOSTS; None, the host this runs under); with
     `answers`, the record. Exit code as deck.py build's."""
+    return built_vault(lambda notes: bool(vault(kind, written, notes)), destination, host, answers)
+
+
+def built_vault(write, destination: Path, host: str | None = None, answers: Path | None = None) -> int:
+    """Build the vault `write(folder)` writes into a scratch folder, answering whether a chapter asks,
+    into `destination`, its one HTML file, quoted, with the answers bundle for `host`; with
+    `answers`, the record. A refused build leaves no destination. Exit code as deck.py build's."""
     with tempfile.TemporaryDirectory() as scratch:
         notes = Path(scratch) / "deck"
-        asked = vault(kind, written, notes)
+        asks = write(notes)
         built = Path(scratch) / "built" / destination.name
         built.parent.mkdir()
         with contextlib.redirect_stdout(io.StringIO()):  # its line names the scratch copy
-            code = deck.build(notes, built, answers, host, asks=bool(asked), quoted=True)
+            code = deck.build(notes, built, answers, host, asks=asks, quoted=True)
         if code:
             destination.unlink(missing_ok=True)
             return code

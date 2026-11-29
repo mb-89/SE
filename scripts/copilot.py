@@ -147,7 +147,8 @@ def install(repo: Path) -> int:
 # without what git ignores or no install carries.
 NOT_COPIED = shutil.ignore_patterns(".git", ".venv", ".se", "__pycache__", "*.pyc", ".pytest_cache",
                                     "node_modules", ".public-check.local")
-AGENTS = ("se", "integrator", "retro", "reviewer", "worker")
+#: The agents a plugin install carries, one file each in its `agents/` (AGENTS.md "Agents and skills").
+AGENTS = tuple(sorted(path.stem for path in (ROOT / "agents").glob("*.md")))
 SKILLS = ("catch-up", "decision", "work-model")
 HOOK_EVENTS = {"SessionStart": "scripts/bootstrap.sh", "Stop": "scripts/se_hook.sh"}
 CALL_SECONDS = 30.0  # how long the door may answer `starting` before the self-test gives up

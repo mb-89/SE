@@ -114,6 +114,20 @@ class = "batch"
 read-only = true
 mcp = "Prints the title of a session a role starts, by the scheme SE/<project>/<role>/[<number>/]<topic>. Use it before starting a session, to give the host's session tool its title."
 
+[commands."work_tickets.py message write"]
+usage = "work_tickets.py message write (--fields-json FIELDS_JSON | --fields FIELDS) template"
+summary = "print the text of an interface template from its fields, refused ..."
+group = "Integration"
+help = "print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root"
+class = "batch"
+
+[commands."work_tickets.py message read"]
+usage = "work_tickets.py message read (--text TEXT | --file FILE) template"
+summary = "print the fields of the first text in a file or text that is the ..."
+group = "Integration"
+help = "print the fields of the first text in a file or text that is the interface template's message, as JSON; exit 1 where none is"
+class = "batch"
+
 [commands."work_tickets.py ready"]
 usage = "work_tickets.py ready [--worktree WORKTREE] [--repo REPO] [--all-repos] [--claimed FILE]"
 summary = "list startable ready work issues, then each claimed one (labelled ..."

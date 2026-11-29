@@ -11,6 +11,9 @@
   stays untracked, a script in the scratch directory or an ad hoc Python component `se component add`
   scaffolds under `.se/components/`; what the whole system keeps is a tracked component under
   `components/`, with its declaration and tests ([docs/go-core.md](docs/go-core.md)).
+  - Each tracked script under `scripts/` has its row and its fate in
+    [docs/scripts-become-components.md](docs/scripts-become-components.md), which orders the
+    ports; hygiene refuses one without a row.
 
 ## Agents and skills
 
@@ -74,6 +77,12 @@
     <script>`), naming each call. There is no baseline: `pyproject.toml` sets it to `warn` while
     the tests that still start processes are converted, and the landing that converts the last
     sets `error`.
+- Checkout: a suite never mutates its checkout
+  ([tst-006](src/skills/work-model/references/rules.md#tst-006-a-suite-never-mutates-its-checkout));
+  a test writes into its own temporary folder, and `work_tickets.py suite` refuses a run that
+  changed the checkout, naming each file. The setup's writes (`tests/conftest.py`: the layout,
+  kern, obs, the `se` binary) hold the checkout's lock, `scripts/checkout_lock.py`, which `suite`
+  and `integrate` hold for their whole run.
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
@@ -133,10 +142,18 @@
       `error` built in, with no baseline.
     - A repeated block becomes one helper, such as `scripts/se_script.py`'s, which every
       script's loader and `main` call.
+  - It also fails on a tracked entry directly under `scripts/` that the inventory of
+    [docs/scripts-become-components.md](docs/scripts-become-components.md) does not list, or whose
+    row names no fate (its check `scripts`), from the first; its check `scripts-standing` warns at
+    each script whose fate is still work (`SCRIPTS_STANDING_LEVEL`), until the landing that moves
+    the last sets `error`.
   - It also fails where a skill, an agent or a guidance note holds more than 500 lines of body
     (its check `skill-lines`, rule book
     [doc-007](src/skills/work-model/references/rules.md#doc-007-a-skill-fits-one-read)): the core
     stays one read and each part read at one moment is a reference file one level below it.
+  - It also fails where an enum under `templates/enums/` is off its templates' shape, or a front
+    matter field named like an enum holds none of its entries (`scripts/enums.py`, its check
+    `enums`).
   - It also fails where a surface a person sees holds more than five visible files or five visible
     folders, at the level `se.toml` `[rule_of_five]` sets (`scripts/rule_of_five.py`, rule book
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it

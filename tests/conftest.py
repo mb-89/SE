@@ -18,6 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_docs  # noqa: E402
+import checkout_lock  # noqa: E402
 import se_plugin  # noqa: E402
 import fake_git  # noqa: E402
 import git_door  # noqa: E402
@@ -29,7 +30,6 @@ import se_binary as se_binary_build  # noqa: E402
 import shell_door  # noqa: E402
 import spawn_guard  # noqa: E402
 import time_bound  # noqa: E402
-import waiting  # noqa: E402
 
 # The test process reaches nothing beyond this machine, its collection included (tests/network_guard.py).
 network_guard.install()
@@ -259,7 +259,9 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem):
             shell_door.use(shell_backend(item)), \
             network_guard.running(item.nodeid), pytest.MonkeyPatch.context() as patch:
         patch.setenv(git_door.VARIABLE, door_variable(item))
+        patch.setattr(subprocess.Popen, "__init__", spawn_guard.keeping(subprocess.Popen.__init__, git_door.VARIABLE))
         yield
+
 
 
 # The fake behind a state file (`shared_fake_git`) is for a test whose child processes run git, or
@@ -321,7 +323,7 @@ def pytest_handlecrashitem(crashitem: str, report: pytest.TestReport, sched) -> 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     """Every collected test gets its time bound (tests/time_bound.py), one outside tests/ too."""
-    time_bound.mark(items, OBS_LOCK_WAIT_SECONDS, build_wait=SE_BUILD_WAIT_SECONDS)
+    time_bound.mark(items, SETUP_WAIT_SECONDS, build_wait=SETUP_WAIT_SECONDS)
 
 
 @pytest.fixture
@@ -382,9 +384,12 @@ def door_fake(request: pytest.FixtureRequest) -> fake_git.FakeGit | fake_git.Sta
     return request.getfixturevalue("shared_fake_git" if shared else "fake_git_door")
 
 
-# How long the obs fixture waits for another worker's clone and build of obs (its lock); a test that
-# takes it gets this on top of its time bound (tests/time_bound.py).
-OBS_LOCK_WAIT_SECONDS = 600
+# The suite's setup writes into its checkout (the plugin layout, kern's clone, obs, the se binary)
+# only through one door, the checkout's lock (scripts/checkout_lock.py, rule book tst-006), which
+# `work_tickets.py suite` and `integrate` hold for their whole run: a run they started passes it on,
+# any other waits for theirs, up to this long. A test that takes a fixture behind it gets this on
+# top of its time bound (tests/time_bound.py).
+SETUP_WAIT_SECONDS = 600
 
 
 @pytest.fixture(scope="session")
@@ -394,12 +399,12 @@ def obs() -> Path:
 
     The suite's workers run test files in parallel (pyproject.toml), and every obs build syncs the module
     and runs it through uv: a fresh checkout must clone and build it once, never twice at once. The
-    lock is the operating system's on a file (`waiting.exclusive`), which wakes the next worker as
-    the build ends and lets go where its holder dies.
+    lock is the checkout's (`checkout_lock.held`), which wakes the next worker as the build ends and
+    lets go where its holder dies.
     """
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(waiting.exclusive(ROOT / ".se" / "obs-setup.flock", OBS_LOCK_WAIT_SECONDS))
+            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             pytest.fail(str(error))
         # Bringing SE's own checkout's obs module to its pin and building it is the suite's setup,
@@ -421,16 +426,11 @@ def obs() -> Path:
         return directory
 
 
-# How long the se_binary fixture waits for its build, another worker's included (its lock); a test
-# that takes it gets this on top of its time bound (tests/time_bound.py).
-SE_BUILD_WAIT_SECONDS = 600
-
-
 @pytest.fixture(scope="session")
 def se_binary() -> Path:
     """The se binary of this tree (tests/se_binary.py), which the complete suite's setup builds
     (se.toml [tests] setup); a run without that setup builds it here, once per checkout at a time,
-    with the real go in the machine's home, under a lock as the obs fixture's build."""
+    with the real go in the machine's home, under the checkout's lock as the obs fixture's build."""
     binary = se_binary_build.path()
     if binary.is_file():
         return binary
@@ -438,7 +438,7 @@ def se_binary() -> Path:
         pytest.fail("no go to build the se binary from components/ (scripts/setup.sh runs it)")
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(waiting.exclusive(ROOT / ".se" / "se-build.flock", SE_BUILD_WAIT_SECONDS))
+            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             pytest.fail(str(error))
         if binary.is_file():
@@ -469,13 +469,13 @@ def kern_at_pin() -> bool:
 
 
 def place_kern() -> None:
-    """Bring kern to its pin once per checkout at a time, under a lock as the obs fixture does:
+    """Bring kern to its pin once per checkout at a time, under the checkout's lock as the obs fixture does:
     the suite's setup, through real git (`se_modules.py sync kern`)."""
     if kern_at_pin():
         return
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(waiting.exclusive(ROOT / ".se" / "kern-setup.flock", OBS_LOCK_WAIT_SECONDS))
+            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             raise pytest.UsageError(str(error)) from None
         if kern_at_pin():
@@ -524,7 +524,10 @@ built_layouts = pytest.StashKey[list[str]]()
 
 def build_plugin_layouts(config: pytest.Config) -> None:
     try:
-        config.stash[built_layouts] = [str(path) for path in se_plugin.build(ROOT)]
+        with checkout_lock.held(ROOT, SETUP_WAIT_SECONDS):
+            config.stash[built_layouts] = [str(path) for path in se_plugin.build(ROOT)]
+    except TimeoutError as error:
+        raise pytest.UsageError(str(error)) from None
     except se_plugin.SourceError as error:
         raise pytest.UsageError(f"se_plugin.py build: {error}; fix the source in src/") from error
 

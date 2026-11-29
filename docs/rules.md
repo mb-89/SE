@@ -2,7 +2,7 @@
 
 # Rules
 
-The 82 rules in force: the rule book's 70 and 12 guidance notes, the notes after the book.
+The 84 rules in force: the rule book's 71 and 13 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -37,6 +37,7 @@ The 82 rules in force: the rule book's 70 and 12 guidance notes, the notes after
 | `tst-003` | Measured performance, no blind waits |
 | `tst-004` | Every mechanical rule is a check |
 | `tst-005` | Counts are queries |
+| `tst-006` | A suite never mutates its checkout |
 | `doc-001` | Talk only about what you own |
 | `doc-002` | Write for your reader |
 | `doc-003` | No inside baseball for readers |
@@ -77,6 +78,7 @@ The 82 rules in force: the rule book's 70 and 12 guidance notes, the notes after
 | `pub-008` | Roles, not personal names |
 | `p-go-001` | The rule of five |
 | `discover-cheap-load-late` | Progressive disclosure and lazy loading: what a command or module is comes from its declaration alone, and its code loads on first use. Read it before you add, list or rewrite a command, a component or a module. |
+| `enums-before-fields` | Reuse an enum before adding a front matter field, and make one where a field will be reused: its values are notes, never a list kept by hand. Read it before you add a front matter field, a value of one, or a template field with fixed values. |
 | `flake-at-base` | How to diagnose a failing test without excusing it: repeat the test at the integration branch, then fix the red check before delivery. |
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |

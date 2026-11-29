@@ -12,7 +12,7 @@ harnesses.
 
 - **SE's commands through the `se` tools, where present**: the MCP door
   ([docs/start.md "The MCP door"](../../../docs/start.md#the-mcp-door)) offers SE's read-only commands as the
-  tools `se/status`, `se/greeting`, `se/tickets`, `se/integration` and `se/overhaul`, each taking
+  tools `se/status`, `se/greeting`, `se/queue`, `se/integration` and `se/overhaul`, each taking
   `command`, `args` and `page`.
   - Where a tool answers `starting`, prefer its readiness event; with none, retry that command
     with a deadline and bounded attempts, reporting this fallback as tooling friction.

@@ -1,0 +1,74 @@
+{
+  "template": "se/re-scope",
+  "version": "1.0.0",
+  "says": "A re-scope of a work issue: what landed, what moved to which issue, and what is dropped and why.",
+  "message": "Re-scope (SE, {date}): {summary}\nLanded: {landed}\n{moved}\n{dropped}",
+  "rows": {
+    "moved": "Moved: {what} to #{issue}",
+    "dropped": "Dropped: {what}: {why}"
+  },
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "date": {
+        "type": "string",
+        "description": "The day SE made the change, such as `29 Nov`."
+      },
+      "summary": {
+        "type": "string",
+        "description": "What changes, in one line."
+      },
+      "landed": {
+        "type": "string",
+        "description": "What landed of the issue, its pull requests `#<n>` with the requirements they met, or None."
+      },
+      "moved": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string"
+            },
+            "issue": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "what",
+            "issue"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per part moved to another issue: the part and that issue's number."
+      },
+      "dropped": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "what": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "what",
+            "why"
+          ],
+          "additionalProperties": false
+        },
+        "description": "One row per part dropped: the part and why."
+      }
+    },
+    "required": [
+      "date",
+      "summary",
+      "landed"
+    ],
+    "additionalProperties": false
+  }
+}

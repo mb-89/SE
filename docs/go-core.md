@@ -619,7 +619,8 @@ system, it becomes a component and attaches through the core, in Go or in anothe
   like any other.
 - **The system tends to Go.** What the system keeps is ported to Go, and Python stays where the
   table below keeps it ([python-ad-hoc-go-system](../guidance/python-ad-hoc-go-system.md), the
-  person's principle of 22 Nov).
+  person's principle of 22 Nov). SE's own tracked scripts are listed, each with what it becomes,
+  in [scripts-become-components.md](scripts-become-components.md), which orders their ports.
 
 | porting a Python component to Go pays most when | keep it Python when |
 |---|---|

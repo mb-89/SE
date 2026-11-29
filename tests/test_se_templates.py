@@ -13,6 +13,7 @@ import pytest
 
 import templates
 import se_templates
+import git_door
 import version_control
 import work_tickets
 from test_work_ticket_issues import IDENTITY, FakeGh, templates_home, worktree  # noqa: F401 (fixtures)
@@ -276,6 +277,7 @@ def test_file_reads_the_version_the_body_as_given_records(recorded, filed_code, 
 # The gate (se_templates.py gate): SE's PreToolUse hook's judge of a write through the GitHub tools.
 
 import datetime  # noqa: E402
+import os  # noqa: E402
 import io  # noqa: E402
 import shlex  # noqa: E402
 import subprocess  # noqa: E402
@@ -563,7 +565,11 @@ def test_a_fresh_snapshot_of_kerns_answers_the_document_and_a_stale_one_reads_it
 
 
 def test_a_crash_after_selection_denies_and_one_before_passes_and_logs(
-        capsys, monkeypatch, project, gh):
+        capsys, monkeypatch, project, gh, tmp_path):
+    """A call that names no project logs in LOG_HOME, SE's own checkout outside a test; here a
+    folder of the test's own, as a suite never writes its checkout (rule book tst-006)."""
+    nowhere = tmp_path / "no-project"
+    monkeypatch.setattr(se_templates, "LOG_HOME", nowhere)
     text = payload("mcp__github__issue_write", project, method="create", title=TITLE,
                    labels=["work"], body=THIN)
 
@@ -583,6 +589,9 @@ def test_a_crash_after_selection_denies_and_one_before_passes_and_logs(
     lines = log.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1 and "RuntimeError: the disk is gone" in lines[0]
     assert "It is so" not in log.read_text(encoding="utf-8")
+    unnamed, = (nowhere / se_templates.GATE_LOG).read_text(encoding="utf-8").splitlines()
+    assert unnamed.endswith("passed unjudged: JSONDecodeError: Expecting property name enclosed in "
+                            "double quotes: line 1 column 2 (char 1)")
 
 
 def test_a_gate_past_its_bound_passes_and_logs(capsys, monkeypatch, project, gh):
@@ -630,7 +639,11 @@ FAKE_KERN = '#!/bin/sh\necho "$* <<$(cat)" >> "$HOME/calls"\necho \'{"kern": "an
 
 
 def hooked(tmp_path: Path, text: str, **variables: str) -> subprocess.CompletedProcess:
-    """The plugin's own hook line, with python3 the one Python (no uv) and kern a fake."""
+    """The plugin's own hook line, with python3 the one Python (no uv), kern a fake and git the test's
+    shared fake (`shared_fake_git`'s SE_GIT_DOOR): the gate reads its templates at origin's integration
+    branch where git shows one, so a child on real git judged this tree by whatever the checkout's
+    origin held at the time, and passed a call unjudged where that held a template this tree's code
+    cannot read."""
     home = tmp_path / "hook-home"
     tools = home / "bin"
     tools.mkdir(parents=True, exist_ok=True)
@@ -639,6 +652,9 @@ def hooked(tmp_path: Path, text: str, **variables: str) -> subprocess.CompletedP
                       encoding="utf-8", newline="\n")
     python.chmod(0o755)
     env = {"HOME": sh(home), "PATH": f"{sh(tools)}:/usr/bin:/bin", **variables}
+    door = os.environ.get(git_door.VARIABLE, "")
+    assert door.startswith("fake:"), "the hook tests take shared_fake_git, so the hook's children share its fake"
+    env[git_door.VARIABLE] = door
     return subprocess.run([BASH, "-c", f'bash "{sh(HOOK)}" PreToolUse || true'], env=env,
                           input=text, capture_output=True, text=True, timeout=60)
 
@@ -675,6 +691,14 @@ def test_the_plugins_hook_line_prints_exactly_the_deny(tmp_path, shared_fake_git
     assert "the work template refuses" in denial(result.stdout)
     calls = (tmp_path / "hook-home" / "calls").read_text(encoding="utf-8")
     assert calls.startswith(f"hook PreToolUse --root {sh(root)} <<") and SESSION in calls
+    # the host's create_session goes to the session gate as well, whatever its server
+    started = json.dumps({"hook_event_name": "PreToolUse", "session_id": SESSION, "cwd": str(root),
+                          "tool_name": "mcp__claude-code-remote__create_session",
+                          "tool_input": {"prompt": "Work on the issue.", "source_url": "https://example.com/a/b"}})
+    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root))
+    assert result.returncode == 0 and "session-prompt template" in denial(result.stdout)
+    result = hooked(tmp_path, started, CLAUDE_PROJECT_DIR=sh(root), SE_TEMPLATES_GATE="off")
+    assert result.returncode == 0 and result.stdout == '{"kern": "answer"}\n'
 
 
 @pytest_hook
@@ -986,12 +1010,13 @@ def test_check_files_usage_errors(capsys):
 
 def test_check_files_changed_reads_no_git_where_no_template_claims_a_path(capsys, tmp_path):
     """No git checkout at all: where no template claims a path outside .se/ (SE's templates without
-    work-file and the code templates that claim scripts and modules; python-component claims under
-    .se/ alone), it answers before it reads one."""
+    work-file and the code templates that claim scripts, modules and enum notes; python-component
+    claims under .se/ alone), it answers before it reads one."""
     folder = tmp_path / "templates"
     folder.mkdir()
     for note in (ROOT / "templates").iterdir():
-        if note.name not in ("work-file.md", "python-script.md", "python-module.md", "go-module.md"):
+        if note.is_file() and note.name not in ("work-file.md", "python-script.md", "python-module.md",
+                                                "go-module.md", "enum.md", "enum-entry.md"):
             (folder / note.name).write_bytes(note.read_bytes())
     assert run(capsys, "check-files", "--changed", "origin/main", "--root", str(tmp_path),
                "--templates", str(folder))[:2] == (
@@ -1002,7 +1027,8 @@ WORK_FILE_GLOB = ".se/issues/*.md"
 #: Every glob SE's own templates own: the work issue body file's and the code templates' (sorted).
 SE_OWNED = [("**/go.mod", "go-module"), (".se/components/*/__init__.py", "python-component"),
             (".se/handover.md", "handover"), (WORK_FILE_GLOB, "work-file"), ("go.mod", "go-module"), ("scripts/*.py", "python-module"),
-            ("scripts/*.py", "python-script")]
+            ("scripts/*.py", "python-script"), ("templates/enums/*/*.md", "enum"),
+            ("templates/enums/*/*.md", "enum-entry")]
 
 
 def test_ses_owned_paths_are_the_work_issue_body_file_and_the_code_templates_and_no_switch_turns_the_file_gate():
@@ -1719,3 +1745,52 @@ def test_the_template_switch_leaves_the_command_layer_on(capsys, monkeypatch, tm
     text = json.dumps({"hook_event_name": "PreToolUse", "cwd": str(tmp_path), "tool_name": "Bash",
                        "tool_input": {"command": "gi" + "t push"}})
     assert "raw version-control write" in denial(gate(capsys, monkeypatch, text))
+
+
+# The session gate: a role's session starts with its prompt template filled, and its repository.
+
+def session_payload(cwd: Path, **given) -> str:
+    return json.dumps({"hook_event_name": "PreToolUse", "session_id": SESSION, "cwd": str(cwd),
+                       "tool_name": "mcp__claude-code-remote__create_session", "tool_input": given})
+
+
+def worker_prompt(**changes) -> str:
+    return work_tickets.message_text("worker-prompt", {
+        "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
+        "place": "branch", "checkout": "templates-interfaces", "report_to": "session_0123", **changes})
+
+
+def test_the_session_gate_passes_a_filled_prompt_whose_repository_the_call_starts_with(
+        capsys, monkeypatch, tmp_path):
+    for source in ("https://example.com/alice/project", "https://example.com/Alice/project.git/"):
+        assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=worker_prompt(), source_url=source)) == ""
+    assert gate(capsys, monkeypatch, session_payload(tmp_path, title="no prompt")) == ""
+
+
+def test_the_session_gate_denies_a_prompt_that_is_no_filled_session_prompt_template(
+        capsys, monkeypatch, tmp_path):
+    source = "https://example.com/alice/project"
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt="Work on #12.", source_url=source)))
+    assert "is none of integrator-prompt, researcher-prompt, retro-prompt, reviewer-prompt, worker-prompt" in reason
+    assert "work_tickets.py message write <role>-prompt --fields-json" in reason
+    extra = worker_prompt() + "\nAlso clean up the docs."
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt=extra, source_url=source)))
+    assert "starts as the worker-prompt template but is not it as a whole" in reason
+    assert "notes" in reason
+    noted = worker_prompt(notes=[{"note": "Also clean up the docs."}])
+    assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=noted, source_url=source)) == ""
+
+
+def test_the_session_gate_denies_a_session_without_the_repository_its_prompt_names(
+        capsys, monkeypatch, tmp_path):
+    reason = denial(gate(capsys, monkeypatch, session_payload(tmp_path, prompt=worker_prompt())))
+    assert "the session would start without its repository" in reason and "alice/project" in reason
+    reason = denial(gate(capsys, monkeypatch, session_payload(
+        tmp_path, prompt=worker_prompt(), source_url="https://example.com/alice/other")))
+    assert "names the repository alice/project, and source_url https://example.com/alice/other another" in reason
+
+
+def test_the_hook_sends_create_session_to_the_gate_by_the_tool_the_gate_judges():
+    text = HOOK.read_text(encoding="utf-8")
+    assert se_templates.SESSION_TOOLS == ("create_session",)
+    assert '== *__create_session ||' in text and 'filed "$payload" || spawned "$payload"' in text
