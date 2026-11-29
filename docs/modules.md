@@ -97,7 +97,7 @@ in that consumer's checkout, `se_modules.py candidate <name> <tag|branch|commit>
 Other projects call SE's scripts at their se pin, so each script's commands and options are SE's
 public surface; `scripts/api_surface.py` owns how it is read and checked.
 
-- `scripts/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
+- `docs/api-surface.toml` lists them, generated from the scripts' code (`api_surface.py
   write`); an entry whose help starts with "Deprecated" is marked deprecated there.
 - Deprecate before removing: CI's field-report step diffs it against the pull request's base and
   refuses a removed entry the base did not mark deprecated.

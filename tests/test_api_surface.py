@@ -76,7 +76,7 @@ def test_write_then_check_against_a_base_refuses_an_undeprecated_removal(tmp_pat
     commit_all(root)
     assert api_surface.main(["--root", str(root), "write"]) == 0
     assert api_surface.main(["--root", str(root), "check", "--base", "HEAD"]) == 0
-    assert "HEAD holds no scripts/api-surface.toml; nothing to diff" in capsys.readouterr().out
+    assert "HEAD holds no docs/api-surface.toml; nothing to diff" in capsys.readouterr().out
     commit_all(root)
     (root / "scripts" / "tool.py").write_text(SCRIPT.replace('old.add_argument("--quiet", help="say " "less")\n', ""),
                                               encoding="utf-8")

@@ -9,7 +9,7 @@ Other projects run SE's scripts as `uv run python <se>/scripts/<name>.py <comman
   with a literal name in `scripts/*.py`, read from the code without running it, as
   `<script> <command>` and `<script> --<option>`. An entry whose literal `help` starts with
   "Deprecated" is marked so.
-- **The file** (`SURFACE`, `scripts/api-surface.toml`): the surface, written by `write` and
+- **The file** (`SURFACE`, `docs/api-surface.toml`): the surface, written by `write` and
   declared in `generated.yaml`; `check` without `--base` refuses a file that differs from the code.
 - **The proof** (`refusals`): `check --base <rev> [--report <file>]` diffs the surface against
   the file at `<rev>`, the integration branch a pull request lands on. A removed entry is refused
@@ -33,7 +33,7 @@ import git_door
 import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
-SURFACE = "scripts/api-surface.toml"
+SURFACE = "docs/api-surface.toml"
 GENERATOR, SOURCE = "api_surface.py write", "scripts/*.py"
 DEPRECATED = " (deprecated)"
 
@@ -132,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     path = root / SURFACE
     fresh = text(surface(root))
     if args.command == "write":
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(fresh, encoding="utf-8")
         print(f"api_surface: wrote {SURFACE}")
         return 0

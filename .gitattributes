@@ -18,7 +18,7 @@ RUNME.conf text eol=lf
 # regenerate them (scripts/generated.py "The merge"), so a merge never stops on them.
 /agents/*.md merge=se-generated
 /skills/** merge=se-generated
-/scripts/api-surface.toml merge=se-generated
+/docs/api-surface.toml merge=se-generated
 /.claude-plugin/*.json merge=se-generated
 /.github/hooks/se.json merge=se-generated
 /.github/plugin/*.json merge=se-generated

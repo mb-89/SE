@@ -36,7 +36,7 @@ generators:
   - generator: api_surface.py write
     source: scripts/*.py
     outputs:
-      - scripts/api-surface.toml
+      - docs/api-surface.toml
     check: ["uv", "run", "python", "scripts/api_surface.py", "check"]
     regenerate: ["uv", "run", "python", "scripts/api_surface.py", "write"]
   - generator: se_modules.py sync
