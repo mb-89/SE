@@ -2480,6 +2480,7 @@ class FakeGitHub:
         self.checks: list[dict | None] = [{"id": 1, "status": "completed", "conclusion": "success",
                                            "html_url": "https://git.example/owner/repo/runs/1"}]
         self.runs: list[list[dict]] = []
+        self.actions = None  # the probe's REST answers (`api`): a function of the path, None for none
         self.origin: Path | None = None
         self.login = "owner"  # the account gh is signed in as: the creator of each status written
         self.status_list: dict[str, list[dict]] = {}  # commit statuses by commit, as written
@@ -2540,6 +2541,13 @@ class FakeGitHub:
     def check_run(self, sha: str, name: str) -> dict | None:
         self.calls.append(("check_run", sha, name))
         return self.checks.pop(0) if len(self.checks) > 1 else self.checks[0]
+
+    def api(self, path: str, method: str = "GET", data: dict | None = None) -> object:
+        """The CI probe's reads (ci_trust.probe) by `actions`; a host without them is unread."""
+        if self.actions is None:  # unread, and no call of the landing's to count
+            raise work_tickets.QueueError(f"the fake host answers no {path}")
+        self.calls.append(("api", method, path))
+        return self.actions(path)
 
     def check_runs_named(self, sha: str, name: str) -> list[dict]:
         """Every run of `name` on `sha`: `runs`, one list per poll, the last repeated; none set,
@@ -4964,6 +4972,72 @@ def test_without_ci_a_landing_lands_on_a_green_local_run(main_checkout, monkeypa
     assert github.calls[-2] == (
         "comment", 7, f"Landed on main in {origin_main(main_checkout)[:12]} "
                       "through https://git.example/owner/repo/pull/20.")
+
+
+def probed_host(github, ran: bool) -> None:
+    """The host's newest run: its one job ran steps (`ran`), or never got a runner, as GitHub
+    annotates a job where hosted runners are disabled."""
+    job = ({"id": 11, "name": "check", "status": "completed", "steps": [{"name": "Set up job"}],
+            "runner_name": "GitHub Actions 2"} if ran else
+           {"id": 11, "name": "check", "status": "completed", "steps": [], "runner_name": None})
+
+    def answer(path):
+        if path.startswith("actions/runs?"):
+            return {"workflow_runs": [{"id": 1, "status": "completed", "html_url": "run/1"}]}
+        if path == "actions/runs/1/jobs":
+            return {"jobs": [job]}
+        if path == "check-runs/11/annotations":
+            return [{"message": "hosted runners are disabled for this repository"}]
+        raise AssertionError(path)
+    github.actions = answer
+
+
+def test_a_host_whose_runs_get_no_runner_lands_on_the_local_verdict_without_the_setting(
+        main_checkout, monkeypatch, github, capsys):
+    """No `ci = false` in se.toml: the session's probe finds no runner, so the landing writes the
+    integrator's status and names the probe's evidence (SE#1867)."""
+    monkeypatch.setenv("SE_SESSION", "session-a")
+    delivered_worker(main_checkout, monkeypatch)
+    probed_host(github, ran=False)
+    github.check_run = lambda sha, name: pytest.fail(f"a host without runners has no {name}")
+    bodies: list[str] = []
+    monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, args, body: bodies.append(body) or "")
+
+    commit = work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert squashed_onto_origin(main_checkout, commit)
+    assert "create_status" in [call[0] for call in github.calls]
+    evidence = "CI: none on git.example, landing on the local suite verdict (run run/1: no job got a runner)"
+    assert evidence in capsys.readouterr().out
+    assert any(f"Verdict: the integrator's local suite, as {evidence}." in body for body in bodies)
+
+
+def test_a_host_whose_last_run_ran_steps_lands_on_check_as_before(main_checkout, monkeypatch, github, capsys):
+    monkeypatch.setenv("SE_SESSION", "session-b")
+    delivered_worker(main_checkout, monkeypatch)
+    probed_host(github, ran=True)
+
+    commit = work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert squashed_onto_origin(main_checkout, commit)
+    calls = [call[0] for call in github.calls]
+    assert "check_run" in calls and "create_status" not in calls
+    assert "CI: cloud (run run/1: job check ran on GitHub Actions 2)" in capsys.readouterr().out
+
+
+def test_a_second_command_of_the_session_reads_the_record_and_probes_nothing(
+        main_checkout, monkeypatch, github, capsys):
+    monkeypatch.setenv("SE_SESSION", "session-c")
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    probed_host(github, ran=False)
+    assert work_tickets.landing_without_ci(main_checkout, "HEAD") is True
+    probes = len([call for call in github.calls if call[0] == "api"])
+    assert probes == 3  # the runs, the run's jobs, the job's annotations
+    assert work_tickets.landing_without_ci(main_checkout, "HEAD") is True
+    assert len([call for call in github.calls if call[0] == "api"]) == probes
+    monkeypatch.setenv("SE_SESSION", "session-d")  # a new session probes again
+    assert work_tickets.landing_without_ci(main_checkout, "HEAD") is True
+    assert len([call for call in github.calls if call[0] == "api"]) == 2 * probes
 
 
 def test_without_ci_a_landing_records_its_verdict_beside_an_untracked_se_lock(

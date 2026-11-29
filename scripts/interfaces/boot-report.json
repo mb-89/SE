@@ -162,7 +162,7 @@
           ],
           "additionalProperties": false
         },
-        "description": "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy."
+        "description": "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy; then whether cloud CI runs, the session's CI probe: `cloud`, `none on <host>` with the local suite verdict, or `not run`."
       }
     },
     "required": [

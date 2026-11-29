@@ -187,7 +187,7 @@ class = "batch"
 usage = "work_tickets.py work-check [--worktree WORKTREE]"
 summary = "print what is due in the work as JSON, for the se binary's start- ..."
 group = "Integration"
-help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings and the leftovers, each part with its error where its read failed; null without gh. It only reads"
+help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings, the leftovers and the session's CI probe, each part with its error where its read failed; null without gh. It only reads, but for the probe's one job where the repository has no run to read"
 class = "batch"
 
 [commands."work_tickets.py settings-check"]

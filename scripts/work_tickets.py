@@ -1162,7 +1162,7 @@ def guard_integration_push(root: Path, commit: str) -> str | None:
     if not refusals:
         return None
     try:
-        without_ci = landing_without_ci(root, f"{commit}^")
+        without_ci = landing_without_ci(root, f"{commit}^", probe=False)
     except QueueError:
         without_ci = False  # a malformed setting accepts nothing: the local verdicts decide
     if not without_ci:
@@ -10099,13 +10099,64 @@ def restore_pins(root: Path, target: str, moved: list[str]) -> None:
     print(f"Components back at {target}'s pins ({', '.join(moved)} moved on the abandoned landing)")
 
 
-def landing_without_ci(root: Path, rev: str) -> bool:
-    """Whether se.toml at `rev` (the integration branch a landing starts from) sets `[tests] ci =
-    false`: the integrator's status is the verdict, not CI's check (docs/tests.md "Landing without CI")."""
+def landing_without_ci(root: Path, rev: str, probe: bool = True) -> bool:
+    return verdict_source(root, rev, probe)[0]
+
+
+def verdict_source(root: Path, rev: str, probe: bool = True) -> tuple[bool, str]:
+    """Whether a landing from `rev` (the integration branch it starts from) lands on the
+    integrator's status, not CI's check (docs/tests.md "Landing without CI"): se.toml at `rev` sets
+    `[tests] ci = false`, which forces it without probing, or the session's CI probe found that no
+    runner takes the repository's jobs (ci_probe; with `probe` false only its record is read, as
+    the pre-push gate reads it). A probe that decided nothing keeps CI's check."""
     try:
-        return not trust.trust_settings(root, rev).ci
+        if not trust.trust_settings(root, rev).ci:
+            return True, "se.toml [tests] ci = false forces the local suite verdict, unprobed"
     except trust.TrustError as error:
         raise QueueError(f"Landing without CI: {error}") from error
+    found = ci_probe(root) if probe else trust.read_record(root, trust.session())
+    if found is None:
+        return False, "CI's check, as no probe of this session says otherwise"
+    return found.ci is False, found.line()
+
+
+def ci_probe(root: Path, say: bool = True) -> "trust.Probe":
+    """This session's CI probe (ci_trust.py "The CI probe"): its record where the session probed
+    already, else the probe now through gh, recorded; nothing decided where gh is not signed in
+    or the host cannot be read. Says its line, the probe's evidence with it, unless `say` is off."""
+    session_id = trust.session()
+    found = trust.read_record(root, session_id)
+    if found is None:
+        remote = remote_repo(root)
+        if remote is None or hand_off():
+            found = trust.Probe(None, "gh is not signed in, so nothing was probed")
+        else:
+            door = GitHub(root, remote)
+            try:
+                found = trust.probe(
+                    lambda path: door.api(path), lambda path, data: door.api(path, "POST", data),
+                    integration_branch(root), time.time(), github_wait, repo_host(remote) or "github.com",
+                    session_id)
+            except Exception as error:  # a host that cannot be read decides nothing
+                found = trust.Probe(None, f"the host could not be read: {error}")
+            if session_id != "unknown" and found.ci is not None:
+                trust.write_record(root, found)
+    if say:
+        print(found.line())
+    return found
+
+
+def ci_part(found: "trust.Probe") -> dict[str, object]:
+    """The work check's CI part, the greeting's self-test row `- CI: <result>, <detail>`: its
+    line (trust.Probe.line) split after its result."""
+    line = found.line().removeprefix("CI: ")
+    if found.ci is True:
+        result, detail = "cloud", found.evidence
+    elif found.ci is False:
+        result, _, detail = line.partition(", ")
+    else:
+        result, detail = "not known", f"{found.evidence}; landing on CI's check"
+    return {"ci": found.ci, "result": result, "detail": detail}
 
 
 def status_verdict(root: Path, remote: str, base: str, landed: str) -> dict[str, str]:
@@ -10609,7 +10660,7 @@ def integrate(
             f"starts from origin's newest {target}, so reset the checkout to it "
             f"(git -C {root} reset --keep origin/{target}) and integrate again"
         )
-    without_ci = landing_without_ci(root, base)
+    without_ci, source = verdict_source(root, base)
     if without_ci and handing_off:
         raise QueueError(
             f"work_tickets.py integrate: se.toml [tests] ci = false on {target} lands on the "
@@ -10724,6 +10775,7 @@ def integrate(
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
             "scope": scope, "result": report_result(report),
+            **({"verdict_source": source} if without_ci else {}),
             **({"landing_once": True} if once else {}),
         }
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
@@ -11142,6 +11194,8 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if left:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
+    if state.get("verdict_source"):
+        waits = f"Verdict: the integrator's local suite, as {state['verdict_source']}.\n" + waits
     comment = (
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
         f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
@@ -14770,13 +14824,18 @@ def work_check(root: Path | None) -> dict | None:
         work["leftovers"] = {"found": [{"kind": item.kind, "name": item.name} for item in found]}
     except failures as error:
         work["leftovers"] = {"error": str(error)}
+    # The CI probe, once per session in the start's background (SE#1867): its record is what every
+    # later landing of the session reads, and the greeting shows its line.
+    work["ci"] = ci_part(ci_probe(root, say=False))
     return work
 
 
 @command("work-check", "print what is due in the work as JSON, for the se binary's start-check, "
                        "which caches it for the start report: the retro and overhaul countdowns, "
-                       "the fleet check's stuck findings and the leftovers, each part with its "
-                       "error where its read failed; null without gh. It only reads",
+                       "the fleet check's stuck findings, the leftovers and the session's CI "
+                       "probe, each part with its error where its read failed; null without gh. "
+                       "It only reads, but for the probe's one job where the repository has no "
+                       "run to read",
          OPTIONAL_WORKTREE)
 def run_work_check(root: Path, args: argparse.Namespace) -> int:
     print(json.dumps(work_check(root)))

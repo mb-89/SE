@@ -235,6 +235,19 @@ func KernTest(required []Loaded) SelfTest {
 	return test
 }
 
+// CITest is the session's CI probe (SE#1867, work_tickets.py `ci_part`), which the background work
+// check runs once per session and the cache keeps: `cloud`, or `none on <host>` and that landings
+// take the local suite verdict, each with its evidence; `not run` until a work check probed.
+func CITest(work Object) SelfTest {
+	part, _ := work["ci"].(map[string]any)
+	result, _ := part["result"].(string)
+	detail, _ := part["detail"].(string)
+	if result == "" {
+		return SelfTest{"CI", "not run", "the work check probes it in the background; the next start shows it"}
+	}
+	return SelfTest{"CI", result, detail}
+}
+
 // versionPairs are the report's fields of its versions and self-tests; a report rendered without
 // the start's facts (Full) reads SE's version alone and runs no self-test, as the check's report
 // fills them.
@@ -256,7 +269,7 @@ func versionPairs(r Report) []template.Pair {
 		parts = append(parts, template.Object{{Key: "name", Value: p.Name}, {Key: "version", Value: p.Version}, {Key: "source", Value: p.Source}})
 	}
 	var tests []any
-	for _, s := range []SelfTest{hooks, KernTest(r.Required)} {
+	for _, s := range []SelfTest{hooks, KernTest(r.Required), CITest(r.Work)} {
 		tests = append(tests, template.Object{{Key: "name", Value: s.Name}, {Key: "result", Value: s.Result}, {Key: "detail", Value: s.Detail}})
 	}
 	return []template.Pair{{Key: "versions", Value: parts}, {Key: "agreement", Value: agreement.Case},

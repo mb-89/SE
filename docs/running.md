@@ -164,12 +164,15 @@ uv run python <se>/scripts/se_workflows.py write <path>...
 ```
 
 - What SE ships: `.github/workflows/` `branch-cleanup.yml`, `kern-battery.yml`, `kern-release.yml`,
-  `release.yml` and `ref-maintenance.yml`, the action `kern-at-pin`, and `RUNME.sh` and `RUNME.ps1`
+  `release.yml`, `ref-maintenance.yml` and `ci-probe.yml`, the action `kern-at-pin`, and `RUNME.sh`
+  and `RUNME.ps1`
   (`SHIPPED` in `scripts/se_workflows.py`). None calls SE at run time, and SE ships no CI
   machinery: a project's CI runs its own tests its own way.
   - The files a project holds as SE has them keep their triggers (`WHOLE`): `RUNME.sh` and
-    `RUNME.ps1`, the installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`,
-    which its owner triggers by hand. Every other workflow keeps only its `workflow_call`.
+    `RUNME.ps1`, the installer beside the project's own `RUNME.conf`, `ref-maintenance.yml`,
+    which its owner triggers by hand, and `ci-probe.yml`, the job the session's CI probe dispatches
+    ([Landing without CI](tests.md#landing-without-ci)). Every other workflow keeps only its
+    `workflow_call`.
 - `write` copies each file it names, from the SE that runs, where the project holds no such file
   yet; a file the project holds stays as it is, the project's own. The copy is a plain file with
   no generated header: from then on the project edits it like any other file, and no SE command

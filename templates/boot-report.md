@@ -90,7 +90,7 @@ fields:
     kind: rows
     required: true
     row: "- {name}: {result}, {detail}"
-    says: "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy."
+    says: "Whether the hooks hold and whether kern runs, each `pass`, `fail` or `not run` with what it found or the remedy; then whether cloud CI runs, the session's CI probe: `cloud`, `none on <host>` with the local suite verdict, or `not run`."
 example:
   fields:
     version: "12.0.1"

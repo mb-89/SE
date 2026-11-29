@@ -75,9 +75,10 @@ line but a self-test's remedy and no per-component line appears in the report.
 ### Versions and self-tests
 
 Below the update line the report names each part SE runs on with its version and where it was
-read, then two self-tests (the person, 24 Nov: "we have the versions and then maybe below that two
-self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` and `KernTest` in
-[components/start](../components/start/versions.go) fill them, where the start's greeting runs.
+read, then its self-tests (the person, 24 Nov: "we have the versions and then maybe below that two
+self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest`, `KernTest` and
+`CITest` in [components/start](../components/start/versions.go) fill them, where the start's
+greeting runs.
 
 - **The versions**: SE from its `se.toml`; the binary the start ran, from its file name
   (`se-2.11.0`); the binary SE pins, from the `release.toml` its `se.toml` `[binary]` names, or
@@ -93,6 +94,10 @@ self tests like do the hooks hold and does kern run"); `Versions`, `HooksTest` a
   setup command; `not run` outside a git checkout.
 - **Does kern run**: `pass` where its core answered running at this start, `fail` with the cause
   the start's stop names, `not run` where the machine switched it off or the start asked none.
+- **Does cloud CI run**: the session's CI probe, which the start's background work check runs once
+  per session ([Landing without CI](tests.md#landing-without-ci)): `- CI: cloud, <evidence>`, or
+  `- CI: none on <host>, landing on the local suite verdict (<evidence>)`; `not run` until a work
+  check probed, so the next start shows it.
 
 ### What the session gets
 
