@@ -174,8 +174,7 @@ each named in its line.
 
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
-   where the project pins se (`[components.se]`), that pin moves with it. A development checkout
-   stays.
+   a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
    - Once SE moved, each core that stands for the project or SE's root restarts with the binary the
      start named and is handed the session's start, so no component answers with the code it
      loaded before. One line each; a core that does not come back fails the update.

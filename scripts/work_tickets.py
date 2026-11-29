@@ -12349,9 +12349,9 @@ def run_refs_apply(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("sync", "merge the newest integration branch (se.toml project.integration_branch, "
-                 "default main) from origin, or locally without origin, then move the se clone "
-                 "(.se/modules/se) of a repository that pins se to the pin the merged se.lock "
-                 "names", WORKTREE)
+                 "default main) from origin, or locally without origin; in a project other than "
+                 "SE it first runs the public check on that branch's tree and merges nothing on "
+                 "a hit, naming each finding", WORKTREE)
 def run_sync(root: Path, args: argparse.Namespace) -> int:
     print(f"Merged {integration_branch(root)} {sync(root)}")
     return 0

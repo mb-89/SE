@@ -6,8 +6,8 @@ method when it works on a project, and an agent that is not SE works on the proj
 SE's rules (the person's direction of 22 Nov 2026).
 
 This note owns that boundary: what a project keeps, what SE does in its place, and the packages
-that move each project there, in order. It is a design: until each package lands, the README
-describes what runs.
+that move each project there, in order. SE's packages 1 to 4 land together in SE 22; until each
+project's own package lands, that project still carries what its row under "Today" names.
 
 ## Why
 
@@ -142,7 +142,7 @@ and every push, as the project chooses. It runs no SE step, clones no SE and rea
 
 ### What goes with the second run
 
-- **Trusted landings** for a project ([docs/tests.md "Trusted landings"](tests.md#trusted-landings)):
+- **Trusted landings** for a project ([docs/tests.md "CI minutes"](tests.md#ci-minutes)):
   the shortcut let a project's CI skip SE's suite on a record of the integrator's pass. With no SE
   step in that CI there is nothing to skip; a project that wants fewer minutes trims its own CI.
 - **Landing without CI** stays: where a host has no runners, the integrator's verdict is the only
@@ -167,7 +167,7 @@ a project's CI stops running it; each project's package follows SE's release of 
    copies a plain file without the generated header, `check` and the regeneration at `update se`
    go, `SHIPPED` loses `integrator-pass`, `suite-shard` and `suite-time`; trusted landings for
    projects go (`scripts/ci_trust.py`, `se-pass-record.yml`); [Workflows](running.md#workflows), [Release tags](settings.md#release-tags) and
-   [Trusted landings](tests.md#trusted-landings).
+   [CI minutes](tests.md#ci-minutes).
 4. **se: the start check of a managed project** (`managed-project-start-check`). `work_tickets.py
    sync` runs the public check on the tree it starts from and stops on a hit; `scripts/setup.sh`
    and `setup.ps1` keep a project's hooks as local configuration only; their tests.

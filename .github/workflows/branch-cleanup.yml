@@ -27,7 +27,7 @@
 # with main once its landing commit is there. The run checks out nothing and reads the pull request
 # only as data, so the base's context runs no code of the head.
 #
-# Reusable: a project calls the copy SE writes into it at its pin (scripts/se_workflows.py) with the
+# Reusable: a project calls its own plain copy, made once (scripts/se_workflows.py), with the
 # short trigger file docs/running.md "Workflows" shows; SE's own triggers are the ones below, which
 # the copy drops. A call without `number` sweeps only.
 name: branch-cleanup

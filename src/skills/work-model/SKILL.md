@@ -422,9 +422,9 @@ kind, which the worker keeps or replaces by what changed.
     (`integrate`) and a release pull request (`release`) in a `Release-kind: <patch|minor|major>`
     line of their descriptions; the merge itself in its message's one `Release-kind:` trailer.
   - CI's required `check` refuses a pull request into the integration branch whose description
-    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, the action
-    `release-kind` every project's check calls, docs/running.md "Workflows"), so GitHub's merge
-    button cannot land it either.
+    states none, naming the line to add (`<se>/scripts/pr_issues.py --release-kind`, through SE's
+    own action `release-kind`), so GitHub's merge button cannot land it either; a project's own CI
+    runs no SE check, so there `integrate` is the one that writes and states the kind.
   - SE's hook judges every merge call against the template `merge-message`, a call without a
     message as the description GitHub takes (`<se>/scripts/se_templates.py`, Merges).
   - A landing whose kind is major is refused unless its tree holds the upgrade guide's section for
@@ -576,9 +576,11 @@ Not picked: separate repositories merged by hand, the fallback if a guard ever m
 
 ### Neutral workflows
 
-A project calls SE's reusable workflows and actions as generated local copies, `uses:
-./.github/...`, which SE writes into it at its SE pin and keeps current ([Workflows](../../../docs/running.md#workflows)). The copies reach SE as the repository beside the
-project, `${{ github.repository_owner }}/<name>`, so no tracked line names an owner.
+A project calls the workflows SE ships as its own plain local copies, `uses: ./.github/...`,
+which SE copies into it once ([Workflows](../../../docs/running.md#workflows)); from then on the
+project owns each copy and edits it like any other file, and no SE command regenerates or checks
+it. No copy calls SE at run time, so no tracked line names SE's owner or ties the project to SE's
+version.
 
 The alternatives weighed:
 
@@ -588,9 +590,10 @@ The alternatives weighed:
   name the repository, and a reusable workflow cannot be called from a checked-out path.
 - **SE as a submodule**: a reusable workflow must live in the calling repository's own
   `.github/workflows`, so the submodule's cannot be called; its URL would name the owner too.
-- **Generated copies**, chosen: like the generated layouts, one source in SE, the copies regenerated
-  when the pin moves (`se_modules.py update se`) and held to it by a check; the cost is a copy per
-  project, which the check keeps from drifting.
+- **Generated copies regenerated at the project's SE pin**, the form until SE#1768: they tied the
+  project to SE's version, and a project holds no SE pin (docs/method.md "The workflows").
+- **Plain copies made once**, chosen: the project owns them; a later change to SE's file reaches it
+  only as a change the project takes, like any outside fix.
 
 ### Visible sessions
 
@@ -897,12 +900,16 @@ of the whole suite is judged against the shards times it; otherwise it is the wh
 
 ## What the project provides
 
-se is project-neutral. A project that uses it states in its `AGENTS.md`:
+se is project-neutral, and a project holds no se pin: se works on every project at the se version
+that runs, the session's se root, `<se>` in every skill and agent (`.` in se itself;
+[pub-007](references/rules.md#pub-007-one-se-version-per-check), docs/method.md "The pin").
 
-- where se lives in the project, `<se>` in every skill and agent (`.` in se itself), and that `.se/`
-  is git-ignored;
-  - in Claude Code, the start hook names it in the session context as `SE root: <path>` (a plugin
-    install, a `~/.claude/skills/se` clone and se's own checkout alike), and that path wins;
+`se_modules.py` refuses `[components.se]` or `[modules.se]` in a project's `se.toml`, naming its
+removal, and the start goes on, saying so. A project SE works on states in its `AGENTS.md`:
+
+- that `.se/` is git-ignored;
+  - in Claude Code, the start hook names se's root in the session context as `SE root: <path>` (a
+    plugin install, a `~/.claude/skills/se` clone and se's own checkout alike), and that path wins;
   - scripts are always `<se>/scripts/<name>.py`, never relative to the working directory;
     `<se>/scripts/se_plugin.py` refuses a skill or agent that names one otherwise;
 - the setup command that installs the tools the roles need (`git`, `gh`, Python 3.11 or newer and
@@ -954,7 +961,11 @@ repeats any of this section's rules:
   turns signing off there (`commit.gpgsign false`,
   [Project settings](../../../docs/settings.md#project-settings)).
 - A fresh clone, such as a cloud session's, runs the project's setup command before its first
-  commit, so the project's hooks run its public check on every commit and push.
+  commit, so the project's hooks run its public check on every commit and push; the hooks are the
+  checkout's local configuration, never a file the project commits.
+- In a project other than se, whose own CI runs no se check, `work_tickets.py sync` runs the public
+  check on the integration branch it starts from and merges nothing on a hit, naming each finding
+  (docs/method.md "What CI still checks").
 - Commit messages carry no tracker numbers
   ([pub-004](references/rules.md#pub-004-no-tracker-references-in-commit-messages)). se's public check refuses them in its commit gates
   ([Public safety](../../../AGENTS.md#public-safety)), and `integrate` writes its merge messages
@@ -1088,7 +1099,7 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
     waited for (a worker in its field report, an integrator in its report to SE), and set no
     `SE_KERN=off`.
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
-  `review-note`, `probe`, `sync`, `identity`, `suite`, `suite-shard`, `suite-time`, `guard`, `config`,
+  `review-note`, `probe`, `sync`, `identity`, `suite`, `guard`, `config`,
   `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
   `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title` and `field-report --check`.
   - Where `[tests] ci = false` ([Land without CI](#land-without-ci)), `push` and `verified`

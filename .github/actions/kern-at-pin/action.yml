@@ -3,8 +3,8 @@
 # tests and for the release's build (kern-battery.yml, kern-release.yml). It refuses a lock whose
 # version is not the one the go.mod requires that the folder's se.toml [components.kern] go names,
 # naming both lines. An application whose se.lock locks no kern and that carries kern's source in
-# its kern/ builds from there, and nothing is placed. A project calls the copy SE writes beside the
-# workflows (SE's se_workflows.py and its README "Workflows").
+# its kern/ builds from there, and nothing is placed. A project calls its own copy beside the
+# workflows, made once (SE's se_workflows.py and its docs/running.md "Workflows").
 name: kern at the pin
 description: Check out kern at the commit the folder's se.lock locks into its .se/modules/kern.
 inputs:

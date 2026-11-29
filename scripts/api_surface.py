@@ -1,9 +1,10 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""SE's own surface and its release proof: what other projects call at their se pin, diffed.
+"""SE's own surface and its release proof: what sessions and tools call at the se that runs, diffed.
 
-Other projects run SE's scripts as `uv run python <se>/scripts/<name>.py <command> [--option]`
-(docs/modules.md "Modules"), so each script's subcommands and options are SE's public surface.
+Sessions and tools run SE's scripts as `uv run python <se>/scripts/<name>.py <command> [--option]`
+on every project at the se that runs (docs/modules.md "Modules"), so each script's subcommands and
+options are SE's public surface.
 
 - **The surface** (`surface`): each `add_parser("<command>")` and `add_argument("--<option>")`
   with a literal name in `scripts/*.py`, read from the code without running it, as
@@ -78,7 +79,7 @@ def surface(root: Path = ROOT) -> dict[str, dict[str, bool]]:
 
 def text(scripts: dict[str, dict[str, bool]]) -> str:
     """The surface file's text, marked as generated."""
-    lines = ["# The commands and options other projects call at their se pin (scripts/api_surface.py);",
+    lines = ["# The commands and options sessions and tools call at the se that runs (scripts/api_surface.py);",
              "# an entry marked deprecated may go in a later major release.", ""]
     for script, entries in scripts.items():
         lines.append(f'"{script}" = [')
