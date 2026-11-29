@@ -2046,10 +2046,7 @@ def test_block_creates_native_dependency_and_updates_issue_body(worktree, gh):
     assert any(
         call[:3] == ["issue", "edit", "5"] and "--body-file" in call for call in gh.calls
     )
-    waiting, needing = gh.bodies[-2:]
-    assert "Blocked by" in waiting and "#4" in waiting
-    assert any(call[:3] == ["issue", "edit", "4"] and "--body-file" in call for call in gh.calls)
-    assert "## Needed by\n\n#5 " in needing and needing.rstrip().endswith(": the whole issue")
+    assert "Blocked by" in gh.bodies[-1] and "#4" in gh.bodies[-1]
 
 
 def test_ready_filters_blocked_existing_and_clashing_work(worktree, monkeypatch, scripted_git):
@@ -10310,8 +10307,8 @@ def test_start_refuses_an_issue_on_the_part_of_one_in_progress_and_separate_reco
 def test_integrate_closes_every_issue_the_report_closes_with_its_comment():
     description = ("Fixes https://git.example/owner/repo/issues/7\n\n**Work issue:** #7\n\nCloses #8\n"
                    "  closes #9 too\nRefs #10\nFixes https://git.example/other/repo/issues/11\n")
-    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([8, 9], True, False)
-    assert work_tickets.closed_by("**Work issue:** #7\n", "git.example/owner/repo", 7) == ([], True, False)
+    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([8, 9], True)
+    assert work_tickets.closed_by("**Work issue:** #7\n", "git.example/owner/repo", 7) == ([], True)
     plan = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
                                       "Landed.", "Integrated.", [], also=[8, 9])
     steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
@@ -10324,74 +10321,9 @@ def test_integrate_closes_every_issue_the_report_closes_with_its_comment():
 
 def test_integrate_never_closes_an_issue_the_description_names_only_with_refs():
     description = "Refs https://git.example/owner/repo/issues/7\n\n**Work issue:** #7  **Result:** partial\n"
-    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([], False, False)
-    assert work_tickets.closed_by(description + "Closes #7\n", "git.example/owner/repo", 7) == ([], True, False)
+    assert work_tickets.closed_by(description, "git.example/owner/repo", 7) == ([], False)
+    assert work_tickets.closed_by(description + "Closes #7\n", "git.example/owner/repo", 7) == ([], True)
     plan = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
                                       "Landed.", "Integrated.", [], close_work=False)
     steps = [(step.action, step.arguments.get("issue_number")) for step in plan.steps]
     assert ("comment_issue", 7) in steps and ("close_issue", 7) not in steps
-
-
-def test_file_blocked_by_writes_the_waiting_issue_and_its_piece_under_the_blocker_s_needed_by(
-        worktree, monkeypatch, capsys):
-    """#1656's rider: SE records every dependency in both issues as it files; the blocker's worker
-    reads its own issue's Needed by and delivers those pieces first."""
-    github = dedupe_gh(monkeypatch)
-    github.labels.add("ready")
-    body = worktree / "body.md"
-    body.write_text(owned("docs/other.md"), encoding="utf-8")
-
-    assert run(worktree, "file", "--title", "later-work", "--body-file", str(body),
-               "--blocked-by", "2", "--piece", "the kern pin") == 0
-    assert github.blocked_by[4] == [2] and "## Blocked by\n\n#2\n" in github.issues[4]["body"]
-    assert github.issues[2]["body"] == "The first one.\n\n## Needed by\n\n#4 later-work: the kern pin\n"
-
-    work_tickets.block(worktree, 4, 2, None)
-    assert github.issues[2]["body"].count("#4 later-work") == 1
-
-
-def test_file_files_a_piece_another_open_issue_s_blocked_by_names_alone_never_attached(
-        worktree, monkeypatch, capsys):
-    """#1656's rider: a piece another open issue depends on is never grouped, whatever its size."""
-    github = dedupe_gh(monkeypatch)
-    github.issues[2]["body"] = (owned("scripts/work_tickets.py")
-                                + "\n## Blocked by\n\nkern-pin-move, not filed yet\n")
-    body = worktree / "body.md"
-    body.write_text(owned("scripts/work_tickets.py"), encoding="utf-8")
-
-    assert run(worktree, "file", "--title", "kern-pin-move", "--body-file", str(body), "--attach", "2") == 1
-    assert ("file --attach 2: #2's Blocked by names it, so it is never grouped with #2"
-            in capsys.readouterr().err)
-    assert 2 not in github.comments and sorted(github.issues) == [1, 2, 3]
-
-    assert run(worktree, "file", "--title", "kern-pin-move", "--body-file", str(body)) == 0
-    assert capsys.readouterr().out == "Filed work issue https://git.example/owner/repo/issues/4\n"
-    assert github.comments[4] == [
-        "Stands alone although it touches the same part as #2 feature/twin-20261101 "
-        "(scripts/work_tickets.py): #2: #2's Blocked by names it, and a piece another issue waits "
-        "on is filed alone\n"]
-    assert 2 not in github.comments
-
-
-def test_integrate_lands_a_part_of_delivery_and_keeps_its_issue_open_and_claimed(
-        main_checkout, monkeypatch, github, capsys):
-    """#1656's rider: the pieces others need first land as `Part of #<n>`; the issue stays open,
-    its in-progress label and beat stay, and its branch and worktree stay for the rest."""
-    head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
-    saved = main_checkout.parent / "saved" / "pr.md"
-    saved.write_text("Part of #5\n\n" + partial_without_pieces(
-        reported_at(head), "- Requirement 2: the rest of #5, next on this branch."), encoding="utf-8")
-    assert run(main_checkout, *arguments) == 0
-    commit = session_squash(main_checkout, "refs/heads/land/feature/worker")
-    capsys.readouterr()
-
-    assert read_back(main_checkout, landing_as_read(main_checkout)) == 0
-
-    out = capsys.readouterr().out
-    assert f"Landed: {commit[:12]} on main" in out
-    assert "Part of the work issue, the pieces others need first: it stays open and claimed" in out
-    assert '"state": "closed", "state_reason": "completed"' not in out
-    assert '"in-progress"' not in out and "beat" not in out.split("GitHub plan: close out #5", 1)[1].split("Cleanup")[0]
-    assert "#5 stays open and claimed: a Part of delivery" in out
-    assert "Cleanup: none, the branch and its worktree stay for the rest of the work" in out
-    assert work_tickets.closed_by("Part of #5\n", "git.example/owner/repo", 5) == ([], False, True)

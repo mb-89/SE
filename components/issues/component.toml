@@ -46,7 +46,7 @@ help = "for the integrator: mark a work issue with a failure the retro counts, r
 class = "batch"
 
 [commands."work_tickets.py file"]
-usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--piece TEXT]\n                     [--finding RUN:FINDING] [--label LABEL] [--attach N | --separate REASON]\n                     [--repo REPO]"
+usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING]\n                     [--label LABEL] [--attach N | --separate REASON] [--repo REPO]"
 summary = "for SE: file a work issue labelled work, ready and repo:<name>"
 group = "Issues"
 help = "for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked"
@@ -81,10 +81,10 @@ help = "list the open backlog issues, or those whose title or body matches --sea
 class = "batch"
 
 [commands."work_tickets.py block"]
-usage = "work_tickets.py block --worktree WORKTREE --by BLOCKER [--piece TEXT] [--repo REPO] issue"
-summary = "link an issue to a native blocker, named under its Blocked by, and ..."
+usage = "work_tickets.py block --worktree WORKTREE --by BLOCKER [--repo REPO] issue"
+summary = "link an issue to a native blocker"
 group = "Issues"
-help = "link an issue to a native blocker, named under its Blocked by, and name it and the piece it waits for under the blocker's Needed by"
+help = "link an issue to a native blocker"
 class = "batch"
 
 [commands."work_tickets.py stamp"]
