@@ -294,19 +294,22 @@ The hook scripts read both hosts' payloads alike: [scripts/hosts.sh](../scripts/
 table, names the project variable, the host and cloud marks, the hook file's host selector and
 Copilot's camelCase fields.
 
+- The check is Go's: `se delivery stop-check`
+  ([components/delivery](../components/delivery/stopcheck.go)), to which
+  `work_tickets.py stop-check` routes.
 - kern answers it within the hook: `wiring.toml` binds both events to the delivery component's
-  `stop-check`, which judges in its own warm process ([Kern](start.md#kern)).
+  `stop-check`, its warm process handing each to `se delivery stop-check` ([Kern](start.md#kern)).
 - Where no command of kern's answers (no binary, no core, the component's process not attached
-  yet, or it failed), the session hook ([components/hook](../components/hook/hook.go)) runs
-  `stop-check` as a process of its own, with the same verdict; without a binary,
-  [scripts/se_hook.sh](../scripts/se_hook.sh) runs it.
-- The warm process asks `gh auth status` once: a gh found unusable is held 60 s, a usable one for
-  the process.
+  yet, or it failed), the session hook ([components/hook](../components/hook/hook.go)) runs the
+  same check in its own process, with the same verdict; without a binary,
+  [scripts/se_hook.sh](../scripts/se_hook.sh) runs `work_tickets.py stop-check`.
+- A check asks `gh auth status` once: a gh found unusable is held 60 s, a usable one for the
+  process.
 
 | measured on 13 Nov in a Claude Code cloud container, Linux amd64, gh not signed in, 6 runs | wall time |
 |---|---|
 | a Stop through `se_hook.sh`, answered by kern's delivery component: the first; the later ones | 319 ms; 24 to 57 ms |
-| a Stop through `se_hook.sh`, answered by `stop-check` directly through `uv` | 434 to 586 ms |
+| a Stop through `se_hook.sh`, answered by `stop-check` directly through `uv` (its Python original) | 434 to 586 ms |
 
 What it judges:
 
