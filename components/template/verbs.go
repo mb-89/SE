@@ -2,7 +2,10 @@ package template
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
+	"unicode/utf8"
 )
 
 // The verbs the command line adds to the bus's fill and check, so a caller in another language
@@ -51,7 +54,7 @@ type Span struct {
 	Lines int    `json:"lines"`
 }
 
-// Spans are the sections of a parsed body by line, as templates.py `_field_at` counts them.
+// Spans are the sections of a parsed body by line, as fieldAt counts them.
 func Spans(doc *Document) []Span {
 	spans := []Span{}
 	count := 1
@@ -78,10 +81,13 @@ func Spans(doc *Document) []Span {
 	return spans
 }
 
-// RenderRequest is what the verb render asks: the document the fields fill, unchecked.
+// RenderRequest is what the verb render asks: the document the fields fill, unchecked; or, with
+// Body, that body read with the template and written again, its unknown sections kept (an
+// adapter's body as it stands), as a filing renders the text it was given.
 type RenderRequest struct {
 	Address
-	Fields Object `json:"fields"`
+	Fields Object  `json:"fields"`
+	Body   *string `json:"body,omitempty"`
 }
 
 // Rendered is what the verb render answers.
@@ -109,7 +115,8 @@ type ShownField struct {
 	Nested   bool   `json:"nested"`
 }
 
-// Shown is what the verb show answers: the template's name, version, marker line, actions, fields,
+// Shown is what the verb show answers: the template's name, version, marker line, actions, whether
+// it is an adapter (its own check judges a text, no skeleton shapes it), fields,
 // and its sections as a document nests them at the level asked, each field's heading and its
 // instruction comment (`<!-- <field>: <says> -->`).
 type Shown struct {
@@ -118,6 +125,7 @@ type Shown struct {
 	Marker   string       `json:"marker"`
 	Says     string       `json:"says"`
 	Actions  []string     `json:"actions"`
+	Adapter  bool         `json:"adapter"`
 	Fields   []ShownField `json:"fields"`
 	Sections string       `json:"sections"`
 	Example  Object       `json:"example"`
@@ -175,6 +183,20 @@ func renderVerb(_ context.Context, req RenderRequest) (Rendered, error) {
 	if err != nil {
 		return Rendered{}, err
 	}
+	if req.Body != nil {
+		if t.IsAdapter() {
+			return Rendered{Template: t.Name, Document: *req.Body}, nil
+		}
+		doc := Parse(t, *req.Body, nil)
+		if doc.err != nil {
+			return Rendered{}, doc.err
+		}
+		document, err := Render(t, doc)
+		if err != nil {
+			return Rendered{}, err
+		}
+		return Rendered{Template: t.Name, Document: document}, nil
+	}
 	fields := req.Fields
 	if fields == nil {
 		fields = Object{}
@@ -201,7 +223,7 @@ func showVerb(_ context.Context, req ShowRequest) (Shown, error) {
 // Show describes a template as the verb show answers it, its sections at level.
 func Show(t *Template, level int) Shown {
 	shown := Shown{Template: t.Name, Version: t.Version, Marker: t.MarkerLine(), Says: t.Says,
-		Actions: append([]string{}, t.Actions...), Fields: []ShownField{}, Example: t.Example}
+		Actions: append([]string{}, t.Actions...), Adapter: t.IsAdapter(), Fields: []ShownField{}, Example: t.Example}
 	if shown.Example == nil {
 		shown.Example = Object{}
 	}
@@ -218,7 +240,7 @@ func Show(t *Template, level int) Shown {
 	return shown
 }
 
-// Stamp is templates.py `stamped`: body recording that it derives from the template, its marker
+// Stamp is body recording that it derives from the template, its marker
 // line where Render writes it and its inputs under it, every other byte kept. That is after the
 // fleet marker, which goes first where the body has none, or for a scoped template after its
 // scope's `after` line, refused where the body lacks that line. A body whose marker names the
@@ -266,7 +288,7 @@ func Stamp(t *Template, body string) (string, error) {
 	return recordInputs(t, FleetMarker+"\n"+t.MarkerLine()+"\n"+gap+body), nil
 }
 
-// Answers is templates.py `answers`: the fields of text, a document of a fielded template such as
+// Answers is the fields of text, a document of a fielded template such as
 // the standing questions, each answered one as its text without comments; a field left out, empty
 // or `None` is not in it.
 func Answers(t *Template, text string) (Object, error) {
@@ -352,4 +374,155 @@ func frontVerb(_ context.Context, req FrontRequest) (Fronted, error) {
 		data = Object{}
 	}
 	return Fronted{Data: data}, nil
+}
+
+// NotesRequest is what the verb notes asks: the template notes of one folder, each named in a
+// refusal as Where followed by its file's name (such as `se:templates/`).
+type NotesRequest struct {
+	Folder string `json:"folder"`
+	Where  string `json:"where"`
+}
+
+// NoteRead is one template note of a folder as the verb notes reads it: its file, the name and the
+// tags its front matter gives as written (an overlay's beside it added to a list), or why it does
+// not read.
+type NoteRead struct {
+	File  string `json:"file"`
+	Name  string `json:"name"`
+	Tags  any    `json:"tags"`
+	Error string `json:"error,omitempty"`
+}
+
+// NotesRead is what the verb notes answers: each note of the folder, by file name.
+type NotesRead struct {
+	Notes []NoteRead `json:"notes"`
+}
+
+// notesVerb reads each `<name>.md` directly in the folder, an overlay read with the template it
+// extends, as SE's guidance index reads a source's templates (scripts/se_guidance.py
+// `read_templates`); a folder that does not exist holds none.
+func notesVerb(_ context.Context, req NotesRequest) (NotesRead, error) {
+	answer := NotesRead{Notes: []NoteRead{}}
+	entries, err := os.ReadDir(req.Folder)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return answer, nil
+		}
+		return answer, fail("templates notes: %v", err)
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, templateSuffix) || strings.HasSuffix(name, overlaySuffix) {
+			continue
+		}
+		answer.Notes = append(answer.Notes, readNote(req.Folder, name, req.Where))
+	}
+	return answer, nil
+}
+
+func readNote(folder, file, where string) NoteRead {
+	read := NoteRead{File: file, Name: strings.TrimSuffix(file, templateSuffix), Tags: []any{}}
+	data, err := noteFront(filepath.Join(folder, file), where+file, noteData)
+	if err != nil {
+		read.Error = err.Error()
+		return read
+	}
+	if name, ok := data.Value("name").(string); ok {
+		read.Name = name
+	}
+	if tags, listed := data.Get("tags"); listed {
+		read.Tags = tags
+	}
+	overlay := strings.TrimSuffix(file, templateSuffix) + overlaySuffix
+	if _, err := os.Stat(filepath.Join(folder, overlay)); err != nil {
+		return read
+	}
+	over, err := noteFront(filepath.Join(folder, overlay), where+overlay, func(text, at string) (Object, error) {
+		data, _, _, err := noteParts(text, at)
+		return data, err
+	})
+	if err != nil {
+		read.Error = err.Error()
+		return read
+	}
+	added, has := over.Get("tags")
+	list, ok := added.([]any)
+	for _, tag := range list {
+		if _, word := tag.(string); !word {
+			ok = false
+		}
+	}
+	if has && !ok {
+		read.Error = where + overlay + `: tags is a list of words the overlay adds, such as ["meeting"]`
+		return read
+	}
+	if mine, ok := read.Tags.([]any); ok {
+		read.Tags = append(append([]any{}, mine...), list...)
+	}
+	return read
+}
+
+// noteFront is the data read reads of the note at path, named where: refused where it is not UTF-8.
+func noteFront(path, where string, read func(text, where string) (Object, error)) (Object, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fail("%s: %v", where, err)
+	}
+	if !utf8.Valid(data) {
+		return nil, fail("%s: not UTF-8; fix the template", where)
+	}
+	return read(string(data), where)
+}
+
+// InterfaceFile is one interface template's generated file, scripts/interfaces/<Name>.json, as its
+// data (scripts/interfaces.py "The generated files"): `template` (`<repository>/<name>`), `version`,
+// `says`, `message` where it has one, a snippet's `rows` and `cases`, and `schema`.
+type InterfaceFile struct {
+	Name string `json:"name"`
+	Data Object `json:"data"`
+}
+
+// InterfacesRead is what the verb interfaces answers: the generated file of each interface template
+// with fields of the catalog, by name.
+type InterfacesRead struct {
+	Interfaces []InterfaceFile `json:"interfaces"`
+}
+
+func interfacesVerb(_ context.Context) (InterfacesRead, error) {
+	templates, err := catalog()
+	if err != nil {
+		return InterfacesRead{}, err
+	}
+	answer := InterfacesRead{Interfaces: []InterfaceFile{}}
+	for _, name := range sortedKeys(templates) {
+		t := templates[name]
+		if t.Kind != interfaceKind || t.IsAdapter() {
+			continue
+		}
+		data := Object{}
+		data.Set("template", t.Repository+"/"+t.Name)
+		data.Set("version", t.Version)
+		data.Set("says", t.Says)
+		if t.Message != "" {
+			data.Set("message", t.Message)
+		}
+		rows, cases := Object{}, Object{}
+		for _, f := range t.Fields {
+			switch f.Kind {
+			case "rows":
+				rows.Set(f.Name, f.Row)
+			case "case":
+				cases.Set(f.Name, f.Cases)
+			}
+		}
+		if len(rows) > 0 {
+			data.Set("rows", rows)
+		}
+		if len(cases) > 0 {
+			data.Set("cases", cases)
+		}
+		data.Set("schema", Schema(t))
+		answer.Interfaces = append(answer.Interfaces, InterfaceFile{Name: t.Name, Data: data})
+	}
+	return answer, nil
 }

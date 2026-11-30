@@ -2,7 +2,7 @@
 # The details of SE's start, below the report's header where they are asked for
 # (`se start-status --greeting --full`, docs/boot.md "The details"): a snippet, which the se
 # binary's start-status fills (components/start report.go) and its Go template engine renders.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: boot-details
 version: 1.0.0
 kind: interface

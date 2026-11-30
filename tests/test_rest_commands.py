@@ -115,6 +115,10 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
         for number in ready:
             rest_gh.issue(SLUG, number, f"ready-{number}", "## Goal\n\nWait.\n",
                           labels=["work", "ready", "repo:repo"])
+        # the close-out reads them as the Go starts do (`se starts ready --json`, `capacity --json`)
+        monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [
+            {"number": number, "title": f"ready-{number}"} for number in ready])
+        monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: None)
     else:
         monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
         monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 0)

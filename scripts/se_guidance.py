@@ -25,7 +25,7 @@ words of letters and digits joined by single dashes (TAG).
 
 **Templates.** Each template note `templates/<name>.md` of a source is the template `<name>`
 with the tags of its front matter's `tags` list (none where it sets none), read as
-`scripts/templates.py` reads the note (`templates.note_data`); a project's template replaces a
+the Go template engine reads the note (`se template notes`); a project's template replaces a
 module's of the same name.
 
 **Resolution.** A template gets every note whose tags it carries all of. A tag query
@@ -61,7 +61,7 @@ the generated ones (`pyproject.toml` beside `[tool.ruff]`).
   `se_guidance.py project`; for a `.toml` file, a projection that is no TOML.
 
 **Delivery** (`delivered`, which `collect` and the templates tool's `draft` and `fill` print
-through, scripts/se_templates.py):
+through, `se templates draft --guidance` and `fill --filing`):
 
 - *Once per session.* `--session ID` names the session (letters, digits, `.`, `_`, `-`); its
   record is the file `.se/.runtime/sessions/<ID>/guidance.yaml` under the project, one
@@ -356,33 +356,29 @@ def read_note(source: Source, path: Path, findings: list[str]) -> Note | None:
 
 
 def read_templates(source: Source, templates: dict[str, Template], findings: list[str]) -> None:
+    """The templates of `source`'s templates/ folder, each by name with its tags (an overlay's
+    added), as the Go engine reads their notes (`se template notes`); a note that does not read is
+    a finding."""
     folder = source.root / TEMPLATES
     if not folder.is_dir():
         return
-    engine = sibling("templates")
-    for path in sorted(folder.glob(f"*{engine.TEMPLATE_SUFFIX}")):
-        if path.name.endswith(engine.OVERLAY_SUFFIX):
-            continue  # read with its template, whose tags it adds to
-        where = source.where(path.relative_to(source.root).as_posix())
-        try:
-            data = engine.note_data(path.read_text(encoding="utf-8"), where)
-            overlay = path.with_name(path.name.removesuffix(engine.TEMPLATE_SUFFIX) + engine.OVERLAY_SUFFIX)
-            if overlay.is_file() and isinstance(data.setdefault("tags", []), list):
-                data["tags"] += engine.overlay_tags(overlay.read_text(encoding="utf-8"),
-                                                    source.where(overlay.relative_to(source.root).as_posix()))
-        except UnicodeDecodeError as error:
-            findings.append(f"{where}: not UTF-8 ({error}); fix the template")
+    door = sibling("template_door")
+    try:
+        notes = door.ask("notes", {"folder": str(folder.resolve()), "where": source.where(f"{TEMPLATES}/")})["notes"]
+    except door.TemplateDoorError as error:
+        findings.append(f"{error}")
+        return
+    for note in notes:
+        if note.get("error"):
+            findings.append(note["error"])
             continue
-        except engine.TemplateError as error:
-            findings.append(f"{error}")
-            continue
-        tags = data.get("tags", [])
+        where = source.where(f"{TEMPLATES}/{note['file']}")
+        tags = note["tags"]
         if not isinstance(tags, list) or not all(isinstance(t, str) and TAG.match(t) for t in tags):
             findings.append(f"{where}: tags is no list of tags, lowercase words joined by "
                             "dashes; fix the template's tags")
             tags = []
-        name = data.get("name") if isinstance(data.get("name"), str) else path.stem
-        templates[name] = Template(name, frozenset(tags), where)
+        templates[note["name"]] = Template(note["name"], frozenset(tags), where)
 
 
 def load(root: Path) -> Loaded:
@@ -500,11 +496,17 @@ def pins(loaded: Loaded) -> dict[str, list[str]]:
             for name, template in sorted(loaded.templates.items())}
 
 
+#: A plain word YAML reads as an integer, and those another YAML reader takes for something else
+#: than a string: `yaml_word` quotes them.
+YAML_INT = re.compile(r"^-?(?:0|[1-9][0-9]*)$")
+YAML_AMBIGUOUS = re.compile(r"^(?:null|~|y|n|yes|no|on|off|true|false|-?[0-9][0-9_]*\.[0-9_]*"
+                            r"|[-+]?\.(?:inf|nan)|0[xo][0-9a-f]+)$", re.IGNORECASE)
+
+
 def yaml_word(word: str) -> str:
     """A template's or a note's name as a YAML scalar: plain, quoted where a reader may take it
     for something else than a string."""
-    engine = sibling("templates")
-    if engine.YAML_INT.match(word) or engine.YAML_AMBIGUOUS.match(word):
+    if YAML_INT.match(word) or YAML_AMBIGUOUS.match(word):
         return json.dumps(word)
     return word
 
@@ -522,12 +524,12 @@ def pin_differences(loaded: Loaded) -> list[str]:
     """Each template whose resolution differs from the committed table, naming both and the
     command that rewrites it; the table missing or not reading is one finding."""
     path = loaded.root / PINS
-    engine = sibling("templates")
+    door = sibling("template_door")
     try:
-        pinned = engine.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
+        pinned = door.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
     except OSError:
         return [f"{PINS.as_posix()}: missing; run `{PIN}`"]
-    except engine.TemplateError as error:
+    except door.TemplateDoorError as error:
         return [f"{error}; run `{PIN}`"]
     found = []
     resolved_now = pins(loaded)
@@ -639,10 +641,10 @@ class Record:
         path = root / RECORD_FOLDER / session / RECORD_FILE
         if not path.is_file():
             return cls(path, {})
-        engine = sibling("templates")
+        door = sibling("template_door")
         try:
-            data = engine.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
-        except (OSError, UnicodeDecodeError, engine.TemplateError) as error:
+            data = door.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
+        except (OSError, UnicodeDecodeError, door.TemplateDoorError) as error:
             raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
                         f"({error}); delete it, and the next call prints every note again") from error
         return cls(path, {str(name): str(value) for name, value in data.items()})
@@ -797,10 +799,14 @@ def run_collect(options: argparse.Namespace) -> int:
             raise Usage("se_guidance.py collect: --json lists every note and keeps no record; "
                         "drop --session and --page")
         print(json.dumps([{"name": note.name, "path": note.where, "depth": note.depth,
-                           "tags": sorted(note.tags)} for note in notes], indent=2))
+                           "tags": sorted(note.tags), "text": note.body.strip()} for note in notes], indent=2))
         return 0
+    try:
+        tail = options.tail_file.read_text(encoding="utf-8") if options.tail_file is not None else ""
+    except OSError as error:
+        raise Usage(f"se_guidance.py collect: cannot read --tail-file {options.tail_file} ({error})") from error
     print(delivered(root, notes, heading, session=options.session, page=options.page,
-                    before=before), end="")
+                    before=before, tail=tail), end="")
     return 0
 
 
@@ -880,7 +886,7 @@ def make_parser() -> argparse.ArgumentParser:
         description="Print the notes a template gets, or those that carry every asked tag with "
                     "the notes at depth 0, by depth, tag count, modules first, then path.")
     asked = collecting.add_mutually_exclusive_group(required=True)
-    asked.add_argument("--template", help="a template, as se_templates.py list names it")
+    asked.add_argument("--template", help="a template, as se templates list names it")
     asked.add_argument("--tags", help="the tags, comma-separated: notes that carry all of them")
     collecting.add_argument("--json", action="store_true",
                             help="print the notes as JSON: name, path, depth and tags")
@@ -890,6 +896,9 @@ def make_parser() -> argparse.ArgumentParser:
     collecting.add_argument("--page", type=int, default=1,
                             help="without --session: the page of a longer answer (default: 1)")
     collecting.add_argument("--root", **root)
+    collecting.add_argument("--tail-file", type=Path,
+                            help="a text printed after the notes on the last page, such as the template "
+                            "a draft hands over (`se templates draft`)")
     checking = commands.add_parser(
         "check", help="find what docs/guidance.md refuses in the guidance trees",
         description="Check every note of the trees: front matter, keys, names, tags, orphans, "

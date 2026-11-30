@@ -1,7 +1,7 @@
 ---
 # SE's start report, the first text a session shows the person (docs/boot.md "The start report"):
 # a snippet, which the se binary's start-status fills (components/start report.go) and its Go
-# template engine renders. scripts/templates.py's docstring owns this note's format.
+# template engine renders. components/template's package doc owns this note's format.
 name: boot-report
 version: 2.0.0
 kind: interface

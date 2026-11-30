@@ -10,11 +10,18 @@ from pathlib import Path
 
 import pytest
 
-import templates
+import template_door
 import se_guidance
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULE_REF = "0" * 40
+
+
+def template_names(folder: Path) -> list[str]:
+    """The templates of `folder`, by name, as the engine reads its notes."""
+    notes = template_door.ask("notes", {"folder": str(folder), "where": "templates/"})["notes"]
+    assert not [entry for entry in notes if entry.get("error")], notes
+    return sorted(entry["name"] for entry in notes)
 
 
 @pytest.fixture(autouse=True)
@@ -249,11 +256,11 @@ def test_collect_leaves_out_a_note_that_does_not_load_and_names_it(capsys, proje
 
 
 def test_a_template_with_tags_loads_and_gets_the_notes_of_those_tags(capsys, tmp_path):
-    """SE's template notes are the templates: se_guidance.py reads their `tags` as templates.py
-    reads the note."""
+    """SE's template notes are the templates: se_guidance.py reads their `tags` as the engine reads
+    the note (`se template notes`)."""
     folder = tmp_path / "project" / "templates"
     shutil.copytree(ROOT / "templates", folder)
-    assert set(templates.load(ROOT, folder=folder)) == set(templates.load(ROOT, tree=True))
+    assert template_names(folder) == template_names(ROOT / "templates")
     root = folder.parent
     note(root, "guidance/work/w.md", "w")
     assert names(capsys, root, "--template", "work") == ["w"]
@@ -261,7 +268,7 @@ def test_a_template_with_tags_loads_and_gets_the_notes_of_those_tags(capsys, tmp
 
 
 def test_a_template_s_overlay_adds_its_tags_and_is_no_template_of_its_own(capsys, project):
-    """An overlay beside its template (scripts/templates.py: Overlays) adds the tags it names, so
+    """An overlay beside its template (components/template's package doc: Overlays) adds the tags it names, so
     the template gets their notes; the overlay itself is read with its template, never as one."""
     (project / ".se" / "modules" / "lib" / "templates" / "plain.overlay.md").write_text(
         '---\nextends: plain\ntags: ["other"]\n---\n', encoding="utf-8")
@@ -280,7 +287,7 @@ def test_a_template_note_that_does_not_load_is_a_finding(capsys, project):
 def test_ses_own_tree_passes_and_its_seed_note_reaches_every_template(capsys):
     code, out, _ = run(capsys, "check", "--root", str(ROOT))
     assert code == 0 and out.startswith("passes: ")
-    for template_name in sorted(templates.load(ROOT, tree=True)):
+    for template_name in template_names(ROOT / "templates"):
         assert "guidance-comes-first" in names(capsys, ROOT, "--template", template_name), (
             template_name)
 

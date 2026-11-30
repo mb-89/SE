@@ -44,9 +44,3 @@ def test_each_deprecated_script_hands_its_arguments_to_the_se_binarys_render_ver
     assert out == "answered\n"
     assert err.startswith(f"{name}.py is deprecated and goes in the next major release; run: se render {verb[0]} ")
     assert err.endswith("said\n")
-
-
-def test_the_python_template_engine_still_resolves_the_pugh_checker_the_deck_script_names():
-    """templates/pugh.md names `deck:pugh_problems`, which the Python engine resolves in scripts/deck.py while
-    both stand; the check is the engine's own, as the Go engine's is (components/template)."""
-    assert script("deck").pugh_problems("No fence.\n") == ["no `pugh` fence: write the options as obs's ```pugh fence"]
