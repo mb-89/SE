@@ -3,7 +3,7 @@
 refused with HTTP 403.
 
 Reader: whoever writes a test of a command where gh reaches GitHub over REST alone
-(scripts/gh_rest.py, `work_tickets.gh_backend`), or changes the routes the REST door calls.
+(scripts/gh_rest.py, `work_tickets._gh_backend`), or changes the routes the REST door calls.
 
 A test hands a `RestGitHub` to the process door's fake (`fake_processes.on("gh", github)`) and
 fills it with issues, comments, labels and pull requests (`issue`, `pull`); each REST call is

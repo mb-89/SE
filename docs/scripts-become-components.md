@@ -68,7 +68,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/decision_rows.py` | the field reports of a window's landings | their Decisions rows | Go `retro`: the retro's facts |
 | `scripts/deck.py` | a decision note, obs | a deck, its answers | Go `render`: ported (components/render/deck); the deprecated forward to `se render deck` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/deck_look.py` | a built page, Chromium through chromedp | its findings at each width and theme | Go `render`: ported (components/render/look); the deprecated forward to `se render look` goes in the next major (docs/upgrading.md "SE 25") |
-| `scripts/dispatch.py` | GitHub's issues and the scheduled tasks | the fired integrator task | Go `delegation`: the dispatcher |
 | `scripts/door_report.py` | the se binary | the deprecated forward to `se doors` | Go `checks`: ported (`components/checks/doors.go`); the forward goes with the next major |
 | `scripts/doors/` | | | data: the doors' declarations, which `se doors` reads (components/checks) |
 | `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
@@ -91,7 +90,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py and overhaul.py until their ports |
 | `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
 | `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
-| `scripts/limit_restart.py` | the sessions stopped on a usage limit | their findings | Go `fleet`: the fleet check's limits |
+| `scripts/limit_restart.py` | the sessions stopped on a usage limit or waiting for input | their findings | Go `fleet`: the fleet check's session findings |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
 | `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
@@ -267,8 +266,10 @@ port whole with its tests and its callers moved, its original deleted:
    <command>`, `components/delegation`, held word for word to the Python original's answers,
    `testdata/python-answers/`; it asks `work_tickets.py filing-gate` for the template gate and the
    filing check until their owners' ports) and the starts of
-   `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
-   `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
+   `integration` (landed: `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`
+   and `message write`, `se starts <command>`, with `dispatch.py`, held to the original's answers
+   the same way; they ask `filing-gate` for the checkout's sync, the field report check and the
+   fleet check until their owners' ports), with `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
 5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
    `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.

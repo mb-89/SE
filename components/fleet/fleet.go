@@ -145,21 +145,23 @@ type Started struct {
 
 // Beside is what a caller read beside the names, which the core does not
 // hold: each in-progress issue's Started comment, the issues a Blocked by
-// names outside the lists (read one by one), and the findings of the worker
-// sessions stopped on a usage limit (scripts/limit_restart.py), listed in
-// their place.
+// names outside the lists (read one by one), and the findings of the session
+// tools' answers (scripts/limit_restart.py): the worker sessions stopped on a
+// usage limit and the SE sessions waiting for input, listed in their place.
 type Beside struct {
 	Started  map[int]Started
 	Blockers map[string]github.Snapshot
 	Limits   []Finding
 }
 
-// The kinds listed after Kinds: the sessions stopped on a limit, and the
-// in-progress work within its lease, which is listed but neither stuck nor
-// stray (work_tickets.py LIMIT_KIND, STARTING).
+// The kinds listed after Kinds: the sessions stopped on a limit, the SE
+// sessions waiting for input, and the in-progress work within its lease,
+// which is listed but neither stuck nor stray (work_tickets.py LIMIT_KIND,
+// WAITING_KIND, STARTING).
 const (
-	LimitKind = "stopped on a limit"
-	Starting  = "starting"
+	LimitKind   = "stopped on a limit"
+	WaitingKind = "waiting for input"
+	Starting    = "starting"
 )
 
 // CheckWith is the fleet check over in and what was read beside it, at now
@@ -397,7 +399,7 @@ func CheckWith(in In, now time.Time, beside Beside) Findings {
 		add(f)
 	}
 	rank := map[string]int{}
-	for i, k := range append(append([]string{}, Kinds...), LimitKind, Starting) {
+	for i, k := range append(append([]string{}, Kinds...), LimitKind, WaitingKind, Starting) {
 		rank[k] = i
 	}
 	sort.SliceStable(found, func(a, b int) bool {

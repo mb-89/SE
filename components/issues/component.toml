@@ -109,10 +109,10 @@ help = "whether the fleet is paused: exit code 1 and the issue while an issue la
 class = "batch"
 
 [commands."work_tickets.py filing-gate"]
-usage = "work_tickets.py filing-gate --worktree WORKTREE {body,check,due,outcome,stamp,unhold,routed}"
-summary = "for the Go issues commands: one step of a filing whose owner's Go ..."
+usage = "work_tickets.py filing-gate --worktree WORKTREE\n                            {body,check,due,outcome,stamp,unhold,routed,sync,delivered,fleet,fleet-plan}"
+summary = "for the Go commands of components/delegation: one step whose owner's ..."
 group = "Issues"
-help = "for the Go issues commands: one step of a filing whose owner's Go port is still missing, the template gate or the filing check, its request's JSON on stdin and its answer's JSON on stdout (components/delegation gate.go)"
+help = "for the Go commands of components/delegation: one step whose owner's Go port is still missing, the template gate, the filing check, the checkout's sync, the field report check of the delivered pull requests or the fleet check, its request's JSON on stdin and its answer's JSON on stdout (components/delegation gate.go)"
 class = "batch"
 
 [requests.step]
