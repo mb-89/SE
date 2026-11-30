@@ -422,55 +422,69 @@ def try_commit(repo: Path, message: str = "Add file") -> subprocess.CompletedPro
     return git_door.run("commit", "-q", "-m", message, root=repo)
 
 
-def answered(home: Path) -> tuple[Path, Path]:
-    """Where the test's `se public-check` notes each run's arguments, one line each, and the file
-    whose text, where it exists, is the check's refusal (its hit line, exit code 1)."""
+def answered(home: Path, verb: str = "public-check") -> tuple[Path, Path]:
+    """Where the test's `se public-check` and `se windows-parity` note each run's arguments, one line
+    each (a windows-parity run after its verb), and the file whose text, where it exists, is that
+    verb's refusal (its finding line, exit code 1)."""
     home.mkdir(parents=True, exist_ok=True)
-    return home / "public-check-runs.txt", home / "public-check-refuses.txt"
+    return home / "public-check-runs.txt", home / f"{verb}-refuses.txt"
 
 
 def stub_check(invocation: fake_processes_module.Invocation) -> fake_processes_module.Answer:
-    """`se public-check` as the stub `se` of the real hooks answers it (`stub_se`): it notes its
-    arguments after the verb and refuses where the refusal file exists, recording no verdict."""
-    noted, refuses = answered(Path(os.environ["HOME"]))
+    """`se public-check` and `se windows-parity` as the stub `se` of the real hooks answers them
+    (`stub_se`): each notes its arguments after the verb (windows-parity's after its name) and
+    refuses where its refusal file exists, recording no verdict."""
+    verb = invocation.words[1]
+    noted, refuses = answered(Path(os.environ["HOME"]), verb)
+    line = " ".join(invocation.words[2:] if verb == "public-check" else invocation.words[1:])
     with noted.open("a", encoding="utf-8") as record:
-        record.write(" ".join(invocation.words[2:]) + "\n")
+        record.write(line + "\n")
     if refuses.is_file():
         return fake_processes_module.Answer(1, refuses.read_text(encoding="utf-8"))
-    return fake_processes_module.Answer(0, "public-check: passed\n")
+    return fake_processes_module.Answer(0, f"{verb}: passed\n")
 
 
 def stub_se(home: Path) -> None:
-    """A stub `se` in `home`'s .se/bin, where .githooks/se-check finds it: it carries the verb (`se
-    help public-check`) and answers it as `stub_check` does."""
+    """A stub `se` in `home`'s .se/bin, where .githooks/se-check finds it: it carries every verb (`se
+    help <verb>`) and answers public-check and windows-parity as `stub_check` does."""
     noted, refuses = answered(home)
+    parity = answered(home, "windows-parity")[1]
     stub = home / ".se" / "bin" / "se"
     stub.parent.mkdir(parents=True, exist_ok=True)
     stub.write_text(
         "#!/bin/sh\n"
         '[ "$1" = help ] && exit 0\n'
+        'verb="$1"\n'
         "shift\n"
-        f"echo \"$*\" >> '{noted.as_posix()}'\n"
-        f"if [ -f '{refuses.as_posix()}' ]; then cat '{refuses.as_posix()}'; exit 1; fi\n"
-        "echo 'public-check: passed'\n", encoding="utf-8")
+        f'case "$verb" in public-check) line="$*"; refuses=\'{refuses.as_posix()}\' ;;\n'
+        f'  *) line="$verb $*"; refuses=\'{parity.as_posix()}\' ;; esac\n'
+        f"echo \"$line\" >> '{noted.as_posix()}'\n"
+        'if [ -f "$refuses" ]; then cat "$refuses"; exit 1; fi\n'
+        'echo "$verb: passed"\n', encoding="utf-8")
     stub.chmod(0o755)
 
 
 @pytest.fixture
 def checked(request: pytest.FixtureRequest) -> Path:
-    """The test's `se public-check`, answered by `stub_check`; the home folder its files are in."""
+    """The test's `se public-check` and `se windows-parity`, answered by `stub_check`; the home
+    folder its files are in."""
     fake = request.getfixturevalue("fake_processes")
     fake.on(fake_processes_module.is_public_check, stub_check)
+    fake.on(fake_processes_module.is_se_verb("windows-parity"), stub_check)
     return Path(os.environ["HOME"])
 
 
-def runs(home: Path) -> list[str]:
+def runs(home: Path, verb: str = "public-check") -> list[str]:
+    """The runs of one verb the test's `se` noted, in order."""
     noted = answered(home)[0]
-    return noted.read_text(encoding="utf-8").splitlines() if noted.is_file() else []
+    lines = noted.read_text(encoding="utf-8").splitlines() if noted.is_file() else []
+    if verb == "public-check":
+        return [line for line in lines if not line.startswith("windows-parity")]
+    return [line for line in lines if line.startswith(verb)]
 
 
-def refuse(home: Path, hit: str) -> None:
-    answered(home)[1].write_text(hit + "\n", encoding="utf-8")
+def refuse(home: Path, hit: str, verb: str = "public-check") -> None:
+    answered(home, verb)[1].write_text(hit + "\n", encoding="utf-8")
 
 
 def head(repo: Path) -> str:
@@ -487,6 +501,35 @@ def test_the_pre_commit_hook_checks_the_index_and_its_refusal_stops_the_commit(h
     assert "leak.txt:1:1: user-profile-path" in result.stdout + result.stderr
     assert git(hooked, "rev-list", "--count", "HEAD").stdout.strip() == "1"
     assert runs(checked)[0] == f"--se {SE_ROOT} --staged"
+
+
+def test_the_hooks_run_windows_parity_and_its_refusal_stops_the_commit_and_the_push(
+        hooked: Path, tmp_path: Path, checked: Path) -> None:
+    """The commit hook runs `se windows-parity --staged` after the public check, the push hook
+    `--rev` and `--range` for each pushed ref: a finding refuses either until it is resolved (the
+    check's own refusal, its note and its resolution are its Go tests', components/checks)."""
+    (hooked / "clean.txt").write_text("clean\n", encoding="utf-8")
+    assert try_commit(hooked).returncode == 0
+    assert runs(checked, "windows-parity") == ["windows-parity --staged"]
+    finding = "tests/test_x.py:1: test-cr-strip: a split on \\r\\n"
+    refuse(checked, finding, "windows-parity")
+    (hooked / "more.txt").write_text("more\n", encoding="utf-8")
+    refused = try_commit(hooked)
+    assert refused.returncode != 0 and finding in refused.stdout + refused.stderr
+    assert git(hooked, "rev-list", "--count", "HEAD").stdout.strip() == "1"
+    assert not [run for run in runs(checked) if "--message-file" in run][1:], "no message check after the refusal"
+    remote = tmp_path / "remote.git"
+    fake_git.init(remote, "--bare")
+    git(hooked, "remote", "add", "origin", str(remote))
+    for check in ("suite", "public-check"):  # every push needs both (work_tickets.acceptance)
+        verdicts.record(hooked, check, "HEAD", True)
+    pushed = git_door.run("push", "-q", "origin", "main:topic", root=hooked)
+    assert pushed.returncode != 0 and finding in pushed.stdout + pushed.stderr
+    answered(checked, "windows-parity")[1].unlink()
+    assert try_commit(hooked).returncode == 0
+    for check in ("suite", "public-check"):
+        verdicts.record(hooked, check, "HEAD", True)
+    assert git_door.run("push", "-q", "origin", "main:topic", root=hooked).returncode == 0
 
 
 def test_the_commit_msg_hook_checks_the_message_file(hooked: Path, checked: Path) -> None:
@@ -508,6 +551,7 @@ def test_the_pre_push_hook_gates_what_the_remote_does_not_hold(hooked: Path, tmp
     push = ["push", "-q", "origin", "main:topic"]  # not the integration branch
     assert git_door.run(*push, root=hooked).returncode == 0
     assert runs(checked)[-1] == f"--se {SE_ROOT} --rev {first} --remote origin --range {first} --not --remotes=origin"
+    assert runs(checked, "windows-parity")[-1] == f"windows-parity --rev {first} --range {first} --not --remotes=origin"
     git(hooked, "commit", "-q", "--allow-empty", "--no-verify", "-m", "More")
     refuse(checked, "commit 0123456789ab message:1: enterprise-github-host")
     result = git_door.run(*push, root=hooked)
@@ -547,10 +591,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     for check in ("suite", "public-check"):  # every push needs both (work_tickets.acceptance)
         verdicts.record(hooked, check, "HEAD", True)
     answers.append(git_door.run("push", "-q", "origin", "main:topic", root=hooked).returncode)
-    flags = [" ".join(word for word in run.split() if word.startswith("--")) for run in runs(home)]
+    noted = answered(home)[0].read_text(encoding="utf-8").splitlines()
+    flags = [" ".join(word for word in run.split() if word.startswith("--") or word == "windows-parity")
+             for run in noted]
     assert answers == [0, (True, True), 0]
-    assert flags == ["--se --staged", "--se --message-file", "--se --staged",
-                     "--se --rev --remote --range --not --remotes=origin"], runs(home)
+    assert flags == ["--se --staged", "windows-parity --staged", "--se --message-file", "--se --staged",
+                     "--se --rev --remote --range --not --remotes=origin",
+                     "windows-parity --rev --range --not --remotes=origin"], noted
 
 
 CO_AUTHOR = "Co-Authored-By: Bot <bot" + AT + "example.com>"
