@@ -70,6 +70,7 @@ SUBSTITUTIONS: dict[str, Callable[[str], str]] = {
 
 def normalise(text: str) -> str:
     """`text` with every substitution applied and its line ends as `\\n`."""
+    # windows-parity: a recorded command's output on Windows ends its lines with CRLF
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     for substitute in SUBSTITUTIONS.values():
         text = substitute(text)

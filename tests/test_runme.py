@@ -406,7 +406,7 @@ OLD_MARKER = "se_workflows.py write"
 
 def unmarked(text: str) -> str:
     """kern's copy of a file of the pair without the old generated marker, where it has one."""
-    text = text.replace("\r\n", "\n")
+    text = text.replace("\r\n", "\n")  # windows-parity: kern's clone checks out by kern's own attributes
     marker = generated.marker_at(text, "hash")
     if marker is None or marker.generator != OLD_MARKER:
         return text
@@ -425,9 +425,8 @@ def test_the_templates_pair_is_ses_byte_for_byte_and_names_no_project():
             named.update(re.findall(r"https?://\S+", line))
     for name in PAIR:
         data = (ROOT / name).read_bytes()
-        # Line endings are the checkout's (git's autocrlf on Windows), not the file's; kern's copy is
-        # SE's file, with the old marker where kern still carries it.
-        assert unmarked((TEMPLATE / name).read_text(encoding="utf-8")) == data.decode("ascii").replace("\r\n", "\n"), (
+        # kern's copy is SE's file, with the old marker where kern still carries it.
+        assert unmarked((TEMPLATE / name).read_text(encoding="utf-8")) == data.decode("ascii"), (
             f"kern's template/{name}, without its marker, differs from {name}")
         text = data.decode("ascii")  # ASCII, for Windows PowerShell 5.1
         assert len(text.splitlines()) <= CEILINGS[name]
