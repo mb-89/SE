@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"se/components/template"
 )
 
 // unclaim: undo the claims no worker took, such as the claims a landing in the cloud made before it
@@ -13,6 +15,40 @@ func init() { startHandlers["unclaim"] = runUnclaim }
 
 // unclaimedMark opens unclaim's answer to a Started comment (templates/claim-undone.md).
 const unclaimedMark = "Claim undone:"
+
+// ClaimedBranch is the branch the claim of an issue with comments names: its Started comment that
+// holds the claim, the oldest after the last `Claim undone:` answer, read as SE's checkout se's
+// interface started-comment writes it (templates/started-comment.md); "" where it has none
+// (work_tickets.py `claimed_branch`).
+func ClaimedBranch(se string, comments []Comment) (string, error) {
+	bodies := make([]string, len(comments))
+	undone := -1
+	for i, c := range comments {
+		bodies[i] = strings.TrimLeftFunc(c.Body, isSpace)
+		if strings.HasPrefix(bodies[i], unclaimedMark) {
+			undone = i
+		}
+	}
+	message := ""
+	for _, body := range bodies[undone+1:] {
+		if !strings.HasPrefix(body, "Started:") {
+			continue
+		}
+		if message == "" {
+			data, err := generatedInterface(se, "started-comment")
+			if err != nil {
+				return "", err
+			}
+			message = Str(data.Get("message"))
+		}
+		for _, line := range splitLines(body) {
+			if found := template.FieldsOf(message, line); len(found) > 0 {
+				return Str(found.Value("branch")), nil
+			}
+		}
+	}
+	return "", nil
+}
 
 // unclaim undoes work issue number's claim: its beat line removed, ready set where in-progress is,
 // and its last Started comment answered once, each only where it is still to do; refused, changing

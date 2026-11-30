@@ -138,6 +138,12 @@ type requirement struct {
 // requirementItems is the one parser of an issue's requirements: number -> requirement, the
 // numbered items of Requirements, Changes after filing and the routing section's requirements.
 func requirementItems(body string) map[int]requirement {
+	_, items := orderedRequirements(body)
+	return items
+}
+
+// orderedRequirements is requirementItems with the numbers in the order the body first lists them.
+func orderedRequirements(body string) ([]int, map[int]requirement) {
 	s := markdownSections(body)
 	type source struct{ name, text string }
 	var sources []source
@@ -150,6 +156,7 @@ func requirementItems(body string) map[int]requirement {
 		lines   []string
 	}
 	items := map[int]*collecting{}
+	var order []int
 	for _, src := range sources {
 		var current *collecting
 		for _, line := range splitLines(src.text) {
@@ -159,6 +166,7 @@ func requirementItems(body string) map[int]requirement {
 				if !ok {
 					item = &collecting{section: src.name}
 					items[n] = item
+					order = append(order, n)
 				}
 				current = item
 				current.lines = append(current.lines, m[2])
@@ -171,7 +179,7 @@ func requirementItems(body string) map[int]requirement {
 	for n, item := range items {
 		out[n] = requirement{item.section, strings.TrimSpace(strings.Join(item.lines, "\n"))}
 	}
-	return out
+	return order, out
 }
 
 // ownerSteps are the steps of a body's "## Owner step" section, one per list item (or per line,
@@ -238,6 +246,32 @@ func oneLine(text string, limit int) string {
 // IssueSection is the section of an issue's body whose heading starts with name, the routed
 // sections' text joined in (work_tickets.py `section(issue_sections(body), name)`), "" where none.
 func IssueSection(body, name string) string { return section(issueSections(body), name) }
+
+// BodySection is the section of a body's own `##` sections whose heading starts with name, its
+// comments removed, "" where none (work_tickets.py `section(markdown_sections(body), name)`).
+func BodySection(body, name string) string { return section(markdownSections(body), name) }
+
+// Requirement is one of an issue's numbered requirements: its number and the section that first
+// lists it.
+type Requirement struct {
+	Number  int
+	Section string
+}
+
+// Requirements are an issue's numbered requirements in the order its body first lists them
+// (work_tickets.py `requirement_items`, without their texts).
+func Requirements(body string) []Requirement {
+	order, items := orderedRequirements(body)
+	out := make([]Requirement, len(order))
+	for i, n := range order {
+		out[i] = Requirement{n, items[n].section}
+	}
+	return out
+}
+
+// OwnerSteps are the steps of a work issue's or field report's "## Owner step" section
+// (work_tickets.py `owner_steps`).
+func OwnerSteps(body string) []string { return ownerSteps(body) }
 
 // IssueBodyText is the work issue's body in the file path: the body itself, or the issue as a
 // GitHub tool, the REST API or gh answers it, saved as JSON (work_tickets.py `issue_body_text`).
