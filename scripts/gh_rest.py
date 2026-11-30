@@ -6,7 +6,7 @@ answers (Claude Code's cloud: its proxy signs each REST call and refuses GraphQL
 porcelain call to SE's scripts.
 
 `work_tickets.run_gh` hands each porcelain call here (`translates`) once its door has found `gh` in
-REST mode (`work_tickets.gh_backend`); `run` answers it with REST calls through `api`, the door's
+REST mode (`work_tickets._gh_backend`); `run` answers it with REST calls through `api`, the door's
 `gh api`, and returns what gh's porcelain prints: the JSON of `--json <fields>` under gh's field
 names (`--jq .<field>` taking one), the URL a create, comment or edit prints. GraphQL is never
 called: `gh issue`, `gh pr` and `gh label` reach it, `gh api <path>` and `gh run` do not.

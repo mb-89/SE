@@ -40,13 +40,21 @@ lists as JSON (each in-progress issue with its comments) and passes them as `--o
 turn's start ([se agent "Turn-start check"](../src/agents/se.md)).
 
 With `--sessions <file>` it also reports each worker session stopped on a usage limit before it
-delivered: the session tools' answers, the sessions `list_sessions` lists, each with the
-`list_events` answer of its `result` and `rate_limit_event` events as `"events"`. The core holds no
-sessions, so the check then reads the fleet itself.
+delivered, and each SE session waiting for input. The file holds the session tools' answers: the
+sessions `list_sessions` lists, each with the `list_events` answer of its `result`,
+`rate_limit_event`, `control_request` and `control_response` events as `"events"`.
+
+The core holds no sessions, so the check then reads the fleet itself.
+
+A session titled `SE/...` whose status bucket is `blocked` is `waiting for input`, named with its
+title and the newest request it waits on: an unanswered permission prompt, else its summary's
+`needs_action`, else the refused tool calls and last paragraph of its newest result. The remedy
+is to answer it, or redirect it to SE, in the same turn
+([integrator](../src/agents/integrator.md)).
 
 `restart_after_limit` is off, built in: the report is all that happens. On, the remedy is to
 resume the session once the limit lifts and comment on its issue the line it quotes, which
-`templates/limit-restart.md` writes, at most once per issue. [scripts/limit_restart.py](../scripts/limit_restart.py) owns what counts.
+`templates/limit-restart.md` writes, at most once per issue. [scripts/limit_restart.py](../scripts/limit_restart.py) owns what counts, for both kinds.
 
 ## Leftovers
 

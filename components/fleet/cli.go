@@ -17,8 +17,8 @@ import (
 // integration branch, each with the conclusion of its check run as `check`; Branches origin's
 // branches with the time of each tip; Started each in-progress issue's newest Started comment, by
 // its number, for those without a branch; Blockers the issues a Blocked by names outside the
-// lists, read one by one; Limits the findings of the sessions stopped on a usage limit
-// (scripts/limit_restart.py). The settings: the lease, the checkout's repository name, the
+// lists, read one by one; Limits the findings of the session tools' answers, the sessions stopped
+// on a usage limit and those waiting for input (scripts/limit_restart.py). The settings: the lease, the checkout's repository name, the
 // integration branch, whether a person ask says its age, and the moment (RFC 3339; empty: now).
 type Request struct {
 	Now        string               `json:"now"`
