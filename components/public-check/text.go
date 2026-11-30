@@ -29,8 +29,9 @@ type TextRequest struct {
 // Span is one section of a templated body, the template engine's (template.Span).
 type Span = template.Span
 
-// Finding is a refused finding, the template engine's (template.Finding).
-type Finding = template.Finding
+// Finding is a refused finding in the template engine's shape (template.Finding), answered without
+// the engine's reason (its MarshalJSON's `why`), as the public check's callers read it.
+type Finding template.Finding
 
 // Email is one e-mail address of a text, by the public list's email-address term: its line and
 // its kind, `personal` where the term's filter flags it, `github-noreply` for a GitHub account's
