@@ -130,6 +130,22 @@
     "check",
     "write",
 ]
+"overhaul.py" = [
+    "--answers (deprecated)",
+    "--draft (deprecated)",
+    "--json (deprecated)",
+    "--out (deprecated)",
+    "--repo (deprecated)",
+    "--source (deprecated)",
+    "--worktree (deprecated)",
+    "check (deprecated)",
+    "coverage (deprecated)",
+    "deck (deprecated)",
+    "facts (deprecated)",
+    "file (deprecated)",
+    "new (deprecated)",
+    "read (deprecated)",
+]
 "pr_issues.py" = [
     "--release-kind",
     "--repo",

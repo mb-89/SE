@@ -87,13 +87,14 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
-| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py until its port |
+| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py and overhaul.py until their ports |
 | `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
 | `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
 | `scripts/limit_restart.py` | the sessions stopped on a usage limit or waiting for input | their findings | Go `fleet`: the fleet check's session findings |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
 | `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul_run.py` | git, GitHub, the rule book, the overhaul's facts (`se overhaul facts`) | the overhaul's draft, report and deck's input | Go `retro`: the overhaul's run, the review's stages it shares with the retro (work issue review-stages-in-go) |
+| `scripts/overhaul.py` | the se binary, `retro.py` | the deprecated forward to `se overhaul` and to `retro.py`'s overhaul commands | Go `overhaul`: the facts, their scrutiny and the code check are ported (`components/overhaul`, Python read with tree-sitter's grammar, Go with go/ast), the run is `retro.py`'s commands and `overhaul_run.py`'s code; the forward goes in the next major release |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
 | `scripts/public_check.py` | the se binary | the deprecated forward to `se public-check` | Go `public-check`: the check is ported (`components/public-check`); the forward goes in the next major release |
