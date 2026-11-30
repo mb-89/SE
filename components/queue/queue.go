@@ -408,16 +408,24 @@ func GitReasons(ctx context.Context, root, target string) []string {
 // local work where they are untracked: the components' lock (se_modules.py LOCK).
 var OwnFiles = []string{"se.lock"}
 
+// OwnFolder is the folder se itself writes into a checkout, its private queue, field report and
+// caches, which close removes before git's own removal: nothing untracked in it is a worker's
+// local work, also in a project whose .gitignore does not name it (SE#2196).
+const OwnFolder = ".se/"
+
 // LocalWork is whether `git status --porcelain=v1` output names a change of the worker's: any
-// changed path, and any untracked one but OwnFiles.
+// changed path, and any untracked one but OwnFiles and what OwnFolder holds.
 func LocalWork(status string) bool {
 	for _, line := range strings.Split(status, "\n") {
 		line = strings.TrimRight(line, "\r")
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		if path, untracked := strings.CutPrefix(line, "?? "); untracked && in(OwnFiles, strings.Trim(path, `"`)) {
-			continue
+		if path, untracked := strings.CutPrefix(line, "?? "); untracked {
+			path = strings.Trim(path, `"`)
+			if in(OwnFiles, path) || strings.HasPrefix(path, OwnFolder) {
+				continue
+			}
 		}
 		return true
 	}
