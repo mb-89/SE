@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"kern/v4/git"
+	"se/components/template"
 	"se/components/wrapup"
 )
 
@@ -283,3 +284,30 @@ func TestThePushHookChecksWhatThePushedCommitsChange(t *testing.T) {
 type backend func(git.Command) (string, error)
 
 func (b backend) Run(_ context.Context, c git.Command) (string, error) { return b(c) }
+
+// A repository `se new repo` starts holds the line-endings rule from its first commit: SE's
+// template software, which every kind of software adds to, scaffolds a `.gitattributes` that
+// passes it.
+func TestTheSoftwareTemplateScaffoldsTheLineEndingsRule(t *testing.T) {
+	catalog, err := template.LoadFolder(filepath.Join("..", "..", "templates"), template.SERepository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	software, ok := catalog["software"]
+	if !ok {
+		t.Fatal("no template software")
+	}
+	files, err := template.Scaffold(software, "app", "An app.", "", "app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	attributes, ok := files["app/"+Attributes]
+	if !ok {
+		var names []string
+		for name := range files {
+			names = append(names, name)
+		}
+		t.Fatalf("software scaffolds no %s: %q", Attributes, names)
+	}
+	want(t, "the scaffolded attributes", lineRules(ParityFindings(Attributes, attributes)), nil)
+}
