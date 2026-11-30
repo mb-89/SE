@@ -9,7 +9,7 @@
 //     read; never a request per issue, tag or pull request. The first request also reads the
 //     repository's se.toml at its default branch, for its integration branch (`[project]
 //     integration_branch`, main where it names none). Of a pull request the snapshot keeps its
-//     number, link and base, the issue its description's first line names (delivery.WorkIssue,
+//     number, link and base, the issue its description's first line names (delivery.WorkIssueNumber,
 //     the one parser of how a pull request names its issue) and whether it carries a
 //     field report (its se:field-report markers). The result is a snapshot (--save-snapshot
 //     writes it, --snapshot builds from one without the network), the same JSON timeline.py

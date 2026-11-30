@@ -300,7 +300,7 @@ func readRepository(ctx context.Context, name string, post Poster, ages bool) (R
 	for _, node := range pulls {
 		number, _ := integer(field(node, "number"))
 		body := str(field(node, "body"))
-		work, _ := delivery.WorkIssue(body, name)
+		work, _ := delivery.WorkIssueNumber(body, name)
 		r.PullRequests = append(r.PullRequests, PullRequest{Number: number, URL: str(field(node, "url")),
 			Base: str(field(node, "baseRefName")), WorkIssue: work, FieldReport: CarriesFieldReport(body)})
 	}

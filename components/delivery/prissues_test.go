@@ -420,7 +420,7 @@ func TestOneParserNamesTheWorkIssueForBothChecks(t *testing.T) {
 		"Refs https://github.com/other/repo/issues/627": 0,
 		"Work on it\nRefs #627":                         0, // only the first line names the work issue
 	} {
-		got, ok := delivery.WorkIssue(firstLine, prRepo)
+		got, ok := delivery.WorkIssueNumber(firstLine, prRepo)
 		if got != number || ok != (number != 0) {
 			t.Errorf("%q names %d, %v; want %d", firstLine, got, ok, number)
 		}
@@ -601,7 +601,7 @@ func TestTheWorkIssueIsTheFirstReferenceOfTheFirstLine(t *testing.T) {
 		"Refs #٣":   3,
 		"Refs #8":   8,
 	} {
-		got, ok := delivery.WorkIssue(body, "o/a")
+		got, ok := delivery.WorkIssueNumber(body, "o/a")
 		if got != want || ok != (want != 0) {
 			t.Errorf("%q answers %d, %v; want %d", body, got, ok, want)
 		}

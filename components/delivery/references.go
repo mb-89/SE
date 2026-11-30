@@ -113,9 +113,9 @@ func referenceAt(runes []rune, i int, repository, host string) (Reference, int, 
 	return Reference{}, 0, false
 }
 
-// WorkIssue is the number of the issue the first line of body names in repository on github.com;
-// ok is false without one.
-func WorkIssue(body, repository string) (int, bool) {
+// WorkIssueNumber is the number of the issue the first line of body names in repository on
+// github.com; ok is false without one.
+func WorkIssueNumber(body, repository string) (int, bool) {
 	line, _, _ := strings.Cut(body, "\n")
 	found := References(line, repository, "")
 	if len(found) == 0 {

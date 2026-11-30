@@ -779,7 +779,7 @@ def test_the_field_report_step_is_one_line_of_its_script() -> None:
 @pytest.mark.parametrize("first_line, checked", [
     ("Refs https://github.com/alice/example/issues/7", True),
     ("Fixes https://github.com/alice/example/issues/7\r", True),
-    ("Refs #7", True),  # the short form pr_issues.py accepts too
+    ("Refs #7", True),  # the short form se delivery pr-issues accepts too
     ("Closes https://github.com/Alice/Example/issues/7", True),
     ("", False),  # a landing pull request: no field report
 ])

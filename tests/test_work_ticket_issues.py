@@ -270,7 +270,7 @@ NOW = datetime(2026, 11, 23, 8, 30, tzinfo=timezone.utc)
 
 def with_refs(report: str, number: int = 5) -> str:
     """A work pull request's description as `work_tickets.py pr-body` writes it: the reference to
-    its work issue first, then the field report, which integrate's issue rule reads (pr_issues.py)."""
+    its work issue first, then the field report, which integrate's issue rule reads (se delivery issue-rule)."""
     return f"Fixes #{number}\n\n{report}"
 
 

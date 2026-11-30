@@ -58,7 +58,7 @@ import (
 // issue rule does; a refusal names the line to add.
 //
 // `--work-issue <file>` is the field-report step's question: it prints the number of the issue the
-// first line of the description in <file> names (WorkIssue), `none` where it declares an authorized
+// first line of the description in <file> names (WorkIssueNumber), `none` where it declares an authorized
 // fix, and exits 1 where it names neither.
 //
 // `se delivery issue-rule` is the same rule on a description whose work issue was read already, as
@@ -460,7 +460,7 @@ func workIssueOf(c *call) error {
 		return errExit(2)
 	}
 	body := string(data)
-	if number, ok := WorkIssue(body, repository); ok {
+	if number, ok := WorkIssueNumber(body, repository); ok {
 		fmt.Fprintln(c.stdout, number)
 		return nil
 	}
