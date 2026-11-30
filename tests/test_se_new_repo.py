@@ -137,6 +137,11 @@ def test_it_refuses_a_repository_that_is_no_owner_and_name():
         se_new.repo(FULL, "rust-library", se_root=ROOT, api=door(fake_github()))
 
 
+def test_the_command_line_says_a_refusal_and_exits_1(capsys):
+    assert se.main(["new", "repo", "se-pylib", "--kind", "python-library"]) == 1
+    assert capsys.readouterr().err.startswith("se new repo: 'se-pylib' is no repository")
+
+
 def test_the_command_line_names_its_kinds(capsys):
     with pytest.raises(SystemExit):
         se.main(["new", "repo", "alice/se-pylib", "--kind", "nothing"])
