@@ -246,6 +246,54 @@ func PinnedBinary(ctx context.Context, w World, se, root string) (string, error)
 	return placed, nil
 }
 
+// PlaceSessionBinary puts the binary the moved SE pins for the session's checkout in place
+// (PinnedBinary) and points `~/.se/bin/<name>`, the `se` the session's shells run, at it, as the
+// start's core step does (se_bootstrap.py `link`), before any core restarts on it: an update that
+// left the old binary there sent `se boot` to it (SE#2229). Its line, and whether it is in place.
+func PlaceSessionBinary(ctx context.Context, w World, se, root string) (string, bool) {
+	binary, err := PinnedBinary(ctx, w, se, kernRoot(se, root))
+	if err != nil {
+		return "se: the session's se and its core stay on the binary they run, as the moved SE's pinned binary is not in place: " + err.Error(), false
+	}
+	stable, err := LinkBinary(binary)
+	if err != nil {
+		return "se: " + filepath.Base(binary) + " is in place, but " + filepath.ToSlash(stable) + " could not name it: " + err.Error(), false
+	}
+	return "se: ~/.se/bin/" + filepath.Base(stable) + " runs " + filepath.Base(binary) + ", the binary the moved SE pins", true
+}
+
+// versionSuffix is where `<name>-<version>[.exe]` begins its version.
+var versionSuffix = regexp.MustCompile(`-[0-9]`)
+
+// LinkBinary points `<dir>/<name>[.exe]` at binary `<dir>/<name>-<version>[.exe]`: a relative link
+// where the file system makes one, else a copy (se_bootstrap.py `link`). The stable path.
+func LinkBinary(binary string) (string, error) {
+	base := filepath.Base(binary)
+	ext := ""
+	if strings.HasSuffix(base, ".exe") {
+		ext = ".exe"
+	}
+	name := base
+	if at := versionSuffix.FindStringIndex(base); at != nil {
+		name = base[:at[0]]
+	}
+	stable := filepath.Join(filepath.Dir(binary), name+ext)
+	if stable == binary {
+		return stable, fmt.Errorf("%s names no version", base)
+	}
+	if err := os.Remove(stable); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return stable, err
+	}
+	if os.Symlink(base, stable) == nil {
+		return stable, nil
+	}
+	data, err := os.ReadFile(binary)
+	if err != nil {
+		return stable, err
+	}
+	return stable, os.WriteFile(stable, data, 0o755)
+}
+
 // PlaceWait bounds the placement of a pinned binary: a fetch, else a build with go.
 var PlaceWait = 5 * time.Minute
 
@@ -343,9 +391,14 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 		out = append(out, moved)
 		if !broke {
 			newSE = s.Newest
-			restarted, broke := RestartCores(ctx, w, se, root)
-			out = append(out, restarted...)
-			failed = failed || broke
+			line, placed := PlaceSessionBinary(ctx, w, se, root)
+			out = append(out, line)
+			failed = failed || !placed
+			if placed {
+				restarted, broke := RestartCores(ctx, w, se, root)
+				out = append(out, restarted...)
+				failed = failed || broke
+			}
 		}
 	default:
 		verdict := "current"
