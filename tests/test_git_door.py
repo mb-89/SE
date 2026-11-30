@@ -894,7 +894,7 @@ def rewritten(se_binary: Path, home: Path, clone: Path, *options: str) -> subpro
     """`se public-check rewrite --repo <clone>` (components/public-check rewrite.go) on real git
     with nothing of the machine's configuration, as `isolated_git` runs it."""
     config = home / "gitconfig"
-    passed = [name for name in os.environ if name.startswith(PASSED_CONFIG)]
+    passed = passed_git_config(os.environ)
     env = child_environment.environment(home=home, unset=[*RUNNER_VARIABLES, *passed], XDG_CONFIG_HOME=home,
                                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=config, SE_GIT_DOOR="real")
     return subprocess.run([str(se_binary), "public-check", "rewrite", "--repo", str(clone), *options], env=env,
