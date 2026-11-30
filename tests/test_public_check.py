@@ -518,6 +518,17 @@ def test_the_pre_push_hook_gates_what_the_remote_does_not_hold(hooked: Path, tmp
                                  f"{first}..{second} --not --remotes=origin")
 
 
+def own_hooks(tmp_path: Path) -> str:
+    """se's hooks, copied verbatim beside no checkout state: `se-check` takes the binary of se's
+    checkout first (its `.se/.runtime/kern.path`), so the stub in the test's home answers only where
+    no core of se's own runs; `se-script` forwards to se's, which finds its scripts by its folder."""
+    hooks = tmp_path / "se" / ".githooks"
+    shutil.copytree(SE_ROOT / ".githooks", hooks)
+    (hooks / "se-script").write_text(f'#!/bin/sh\nexec "{SE_ROOT.as_posix()}/.githooks/se-script" "$@"\n',
+                                     encoding="utf-8", newline="\n")
+    return hooks.as_posix()
+
+
 @pytest.mark.parametrize("door", [
     pytest.param("real", marks=pytest.mark.spawns(
         "contract: shell, se's hooks run through sh, se-script and se-check, held to their in-process logic "
@@ -532,6 +543,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
+        git(hooked, "config", "core.hooksPath", own_hooks(tmp_path))
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"
