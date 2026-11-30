@@ -148,8 +148,9 @@ The person, 27 Nov: "In the future, I don't want you to file any more issues for
 fixes as a comment to one of the next issues. And really only if no issue is running, then you file
 an issue for a bug fix."
 
-The same holds for the fix a partial landing leaves: it rides as a comment on a named next issue
-([integrator](../src/agents/integrator.md)).
+A piece a partial landing leaves is no such fix: its home is an issue that holds its work,
+natively blocked outside the worker's batch
+([Every piece is the worker's](../src/skills/work-model/references/worktrees.md#every-piece-is-the-workers)).
 
 ## Retro due
 

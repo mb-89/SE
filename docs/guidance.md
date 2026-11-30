@@ -113,12 +113,15 @@ work without making it safer ([Harvest](harvest-2026-11.md), "Superseded by SE's
   `already printed this session: <name>, <name>` where the note would stand. A note whose text
   changed since it was printed has another digest and prints again.
 - **The record lives in kern**, one name family `session/<id>/guidance` beside the session's
-  other names (kern's README "The host", its leases); it ends with the session's lease. Without a
-  core, the record falls back to one file under the session's runtime folder, as the door's other
-  fallbacks do.
+  other names (kern's README "The host", its leases), which `call.core.guidance` reads and writes
+  through SE's door to the core (`scripts/kern_names.py`); it ends with the session's lease.
+- **Without a core**, or where the core holds no lease of the session and refuses the write, the
+  record falls back to one file under the session's runtime folder, as the door's other fallbacks
+  do; the notes that file holds count beside the core's.
 - **A compaction clears it.** After the host compacts a session, the notes are gone from the
   agent's context, so the hook that sees the compaction (a session start from a compaction)
-  clears the record, and the next call prints everything again.
+  clears the record, and the next call prints everything again. A clear empties the context too,
+  and its start clears the record the same way (`se_guidance.py forget --session <id>`).
 - **The session is the caller's.** The door knows its session's id from the lease its start hook
   took; a command run from a shell names it with `--session <id>`, and without one keeps no record
   and prints everything.

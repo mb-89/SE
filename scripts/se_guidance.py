@@ -64,11 +64,12 @@ the generated ones (`pyproject.toml` beside `[tool.ruff]`).
 through, `se templates draft --guidance` and `fill --filing`):
 
 - *Once per session.* `--session ID` names the session (letters, digits, `.`, `_`, `-`); its
-  record is the file `.se/.runtime/sessions/<ID>/guidance.yaml` under the project, one
-  `<name>: "<sha256 of the note's text>"` a line (RECORD_FILE). A note the record holds with that
-  digest is not printed again: a run of them is the line `already printed this session: <name>,
-  <name>` where they would stand, and the first line counts them. Without `--session` nothing is
-  kept and every note prints.
+  record, each printed note's name with the sha256 of its text, is the core's name family
+  `session/<ID>/guidance` (GUIDANCE_CALL, through scripts/kern_names.py), ending with the lease;
+  without a core, or one that holds no lease of the session, the file RECORD_FILE under the
+  project, whose notes count beside the core's. A note the record holds with that digest is not
+  printed again: a run of them is the line `already printed this session: <name>, <name>`, and the
+  first line counts them. Without `--session` nothing is kept; `forget` clears the record.
 - *Pages.* An answer stays within kern's page limit (above): pages break between notes, never
   inside one, each full to the limit less PAGE_RESERVE, and the template comes on the last page
   (on a page of its own where it does not fit beside the last notes). A page that is not the last
@@ -78,7 +79,8 @@ through, `se templates draft --guidance` and `fill --filing`):
   record as it is printed. `--page` with `--session` is refused.
 
 **Commands.** `collect` and `check` only read, but for a session's record; `project` writes only
-the generated files, `pin` only its table. None calls GitHub or starts a model.
+the generated files, `pin` only its table, `forget` only clears a session's record. None calls
+GitHub or starts a model.
 
 - `se_guidance.py collect (--template NAME | --tags A,B) [--session ID] [--page N] [--json]
   [--root ROOT]` prints the resolution as Delivery (below) pages it: a line naming what was
@@ -97,6 +99,8 @@ the generated files, `pin` only its table. None calls GitHub or starts a model.
   templates` or `<path>: up to date`, exit code 0. `pin_differences` names each template whose
   resolution differs from it; SE's test compares every resolution with it
   (docs/guidance.md "Resolution").
+- `se_guidance.py forget --session ID [--root ROOT]` clears the session's record in the core and
+  removes its file, printing where it cleared it or that the session keeps none, exit code 0.
 
 `--root` is the project (default: the folder holding se.toml at or above the working directory,
 else the working directory). Exit code 2 is a usage or setup error, named.
@@ -611,7 +615,10 @@ def check(loaded: Loaded, limit: int) -> list[str]:
 PAGE_RESERVE = 400
 #: A session's id, as a file name may hold it.
 SESSION = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
-#: Without a core, a session's record is this file under the project's runtime folder.
+#: The core's call that reads a session's record and writes it, clearing it first where asked
+#: (kern's docs/host.md "The guidance record"); the record ends with the session's lease.
+GUIDANCE_CALL = "call.core.guidance"
+#: Without a core, or one that holds no lease of the session, its record is this file.
 RECORD_FOLDER = Path(".se") / ".runtime" / "sessions"
 RECORD_FILE = "guidance.yaml"
 RECORD_HEAD = ("# The guidance notes printed to this session by se_guidance.py, each name with the "
@@ -623,44 +630,87 @@ def digest(note: Note) -> str:
     return hashlib.sha256(note.body.encode("utf-8")).hexdigest()
 
 
+def session_id(session: str) -> str:
+    if not SESSION.match(session):
+        raise Usage(f"se_guidance.py: --session {session!r} is no session id; give letters, "
+                    "digits, dots, dashes and underscores")
+    return session
+
+
+def core_record(root: Path, body: dict) -> dict[str, str] | None:
+    """The session's record as the core answers `body` on GUIDANCE_CALL, by name; None where no
+    core runs in the checkout, it does not answer, or it refuses (kern_names.py, SE's door to it)."""
+    answer = sibling("kern_names").call(root, GUIDANCE_CALL, body)
+    if not isinstance(answer, dict) or answer.get("error") or not isinstance(answer.get("notes"), list):
+        return None
+    return {str(note.get("name")): str(note.get("digest")) for note in answer["notes"]
+            if isinstance(note, dict)}
+
+
 @dataclass
 class Record:
-    """The notes already printed to one session, by name and digest; without a session none, and
-    nothing is kept (docs/guidance.md "Once per session")."""
+    """The notes already printed to one session, by name and digest (docs/guidance.md "Once per
+    session"): in the core where it holds the session's lease, else in the file at `path`."""
 
+    root: Path
+    session: str | None
     path: Path | None
     seen: dict[str, str]
+    core: bool = False
 
     @classmethod
     def of(cls, root: Path, session: str | None) -> "Record":
         if session is None:
-            return cls(None, {})
-        if not SESSION.match(session):
-            raise Usage(f"se_guidance.py: --session {session!r} is no session id; give letters, "
-                        "digits, dots, dashes and underscores")
-        path = root / RECORD_FOLDER / session / RECORD_FILE
-        if not path.is_file():
-            return cls(path, {})
-        door = sibling("template_door")
-        try:
-            data = door.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
-        except (OSError, UnicodeDecodeError, door.TemplateDoorError) as error:
-            raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
-                        f"({error}); delete it, and the next call prints every note again") from error
-        return cls(path, {str(name): str(value) for name, value in data.items()})
+            return cls(root, None, None, {})
+        path = root / RECORD_FOLDER / session_id(session) / RECORD_FILE
+        seen = read_record_file(path)
+        kept = core_record(root, {"session_id": session})
+        if kept is not None:
+            seen.update(kept)
+        return cls(root, session, path, seen, kept is not None)
 
     def holds(self, note: Note) -> bool:
         return self.seen.get(note.name) == digest(note)
 
     def add(self, notes: list[Note]) -> None:
-        """Record `notes` as printed, where a session keeps a record."""
+        """Record `notes` as printed: in the core, else (none, or it refuses) in the file."""
         if self.path is None or not notes:
             return
-        self.seen.update((note.name, digest(note)) for note in notes)
+        added = {note.name: digest(note) for note in notes}
+        self.seen.update(added)
+        if self.core and core_record(self.root, {
+                "session_id": self.session,
+                "notes": [{"name": name, "digest": value} for name, value in sorted(added.items())]}) is not None:
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(RECORD_HEAD + "".join(f"{name}: {json.dumps(value)}\n"
                                                    for name, value in sorted(self.seen.items())),
                              encoding="utf-8", newline="\n")
+
+
+def read_record_file(path: Path) -> dict[str, str]:
+    """The fallback file's record, by name; empty where there is none."""
+    if not path.is_file():
+        return {}
+    door = sibling("template_door")
+    try:
+        data = door.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
+    except (OSError, UnicodeDecodeError, door.TemplateDoorError) as error:
+        raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
+                    f"({error}); delete it, and the next call prints every note again") from error
+    return {str(name): str(value) for name, value in data.items()}
+
+
+def forget(root: Path, session: str) -> str:
+    """Clear the session's record, in the core and in the file, as a compaction asks
+    (docs/guidance.md "Once per session"): the next call prints every note again."""
+    path = root / RECORD_FOLDER / session_id(session) / RECORD_FILE
+    core = core_record(root, {"session_id": session, "clear": True}) is not None
+    had = path.is_file()
+    path.unlink(missing_ok=True)
+    where = [place for place, held in (("the core", core), (path.as_posix(), had)) if held]
+    return (f"cleared the guidance record of session {session} in {' and '.join(where)}" if where
+            else f"session {session} keeps no guidance record")
 
 
 def note_text(note: Note) -> str:
@@ -852,15 +902,20 @@ def run_project(options: argparse.Namespace) -> int:
     return 0
 
 
+def run_forget(options: argparse.Namespace) -> int:
+    print(forget(project_root(options.root), options.session))
+    return 0
+
+
 #: se_guidance.py's commands as one kern component (docs/start.md "Commands as components"); each
 #: command's usage and help come from make_parser.
 COMPONENTS = (sibling("se_components").Group(
     "guidance", "Guidance",
     "SE's guidance: collect resolves the guidance trees of the project and its modules for a "
     "template or a set of tags, general before specific; project writes the tool files the notes "
-    "implement; pin writes every template's resolution to tests/guidance-pins.yaml; and check "
-    "finds what docs/guidance.md refuses in them.",
-    ("collect", "check", "project", "pin")),)
+    "implement; pin writes every template's resolution to tests/guidance-pins.yaml; check finds "
+    "what docs/guidance.md refuses in them; forget clears a session's record.",
+    ("collect", "check", "project", "pin", "forget")),)
 #: The commands that go through kern where it runs (se_components.routed): both only read.
 INTERACTIVE_COMMANDS = frozenset({"collect", "check"})
 #: The same two, each with when an agent uses it: kern's MCP door offers them as tools of
@@ -914,6 +969,14 @@ def make_parser() -> argparse.ArgumentParser:
         description="Write the committed table of the notes each template gets, in order, which "
                     "tests/test_guidance.py compares every resolution with.")
     pinning.add_argument("--root", **root)
+    forgetting = commands.add_parser(
+        "forget", help="clear a session's guidance record, so the next call prints every note",
+        description="Clear the record of the notes printed to a session, in the core and in its "
+                    "file, as a compaction's start does: the notes are gone from the agent's "
+                    "context, so the next collect prints them again.")
+    forgetting.add_argument("--session", required=True, help="the session whose record to clear")
+    forgetting.add_argument("--root", **root)
+    forgetting.set_defaults(run=run_forget)
     pinning.set_defaults(run=run_pin)
     collecting.set_defaults(run=run_collect)
     checking.set_defaults(run=run_check)
