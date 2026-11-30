@@ -200,7 +200,7 @@ func emptyValue(v any) bool {
 	return false
 }
 
-// Render writes the document as canonical Markdown (scripts/templates.py's docstring, "Writing").
+// Render writes the document as canonical Markdown (the package doc, "Writing").
 func Render(t *Template, doc *Document) (string, error) {
 	if doc != nil && doc.err != nil {
 		return "", doc.err

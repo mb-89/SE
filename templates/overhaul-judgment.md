@@ -1,8 +1,8 @@
 ---
 # An overhaul draft's judged block, the JSON under `<!-- se:overhaul-yaml -->`: overhaul.py's
 # judgment_problems checks it, and `overhaul.py file` reads it through this note (`judged`), which
-# keeps its overhaul-number check and question_problems. scripts/templates.py's docstring owns this
-# note's format.
+# keeps its overhaul-number check and question_problems. components/template's package doc owns
+# this note's format.
 name: overhaul-judgment
 version: 1.0.0
 kind: block

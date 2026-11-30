@@ -3,7 +3,7 @@
 # requirements added or replaced by number, and the acceptance added.
 # `work_tickets.py refresh` reads it as fields, so a worker and an integrator rereading the issue
 # before their next step see what changed (the catch-up skill's hard rules). Its schema is
-# generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
+# generated into scripts/interfaces/. components/template's package doc owns this note's format.
 name: scope-change
 version: 1.0.0
 kind: interface

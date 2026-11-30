@@ -1,21 +1,24 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """Interfaces: the texts SE's sessions pass to each other, written and read through the schema
 generated from their interface templates (docs/templates.md "Nesting" and "The schema").
 
 **The generated files.** Every interface template with fields (`kind: interface` in
-`templates/<name>.md`, scripts/templates.py's docstring) has one generated file beside the code that
-uses it, `scripts/interfaces/<name>.json` (GENERATED), which `templates.py interfaces` writes and
-nothing writes by hand. It holds `template` (`se/<name>`), `version`, `says`, `message` where the
-template has one, and `schema`, the JSON Schema `templates.py schema <name>` prints. A test
-(`tests/test_interfaces.py`) and `templates.py interfaces --check` fail where a file differs from
-its template; `templates.py interfaces` writes it again.
+`templates/<name>.md`, components/template's package doc) has one generated file beside the code that
+uses it, `scripts/interfaces/<name>.json` (GENERATED), which `interfaces.py write` writes and
+nothing writes by hand: the data the Go template engine answers for it (`se template interfaces`,
+components/template), from the working tree's `templates/`. It holds `template` (`se/<name>`),
+`version`, `says`, `message` where the template has one, a snippet's `rows` and `cases`, and
+`schema`, the template's JSON Schema. A test (`tests/test_interfaces.py`) and `interfaces.py
+check` fail where a file differs from its template, is missing or no template makes it;
+`interfaces.py write` writes it again and removes the stray ones.
 
 **A message.** A message interface declares `message`, the one line it is, its fields as
 `{<field>}`, each field once and every field of the template in it (`placeholders`). `line` writes
 the line from the fields, `fields_of` reads the fields back from a line that is one; a field's
-value is one line, and the text between two fields stands as it is written. scripts/templates.py
-reads and writes a message template's document through these two, so the engine and the code
-follow one format.
+value is one line, and the text between two fields stands as it is written. The Go
+engine reads and writes a message template's document in the same format (components/template
+snippet.go), so the engine and the code follow one format.
 
 **A snippet.** A message of several lines is a snippet, a short fixed text such as SE's start
 report (`templates/boot-report.md`). Beside `line` fields it may hold two kinds, which the generated
@@ -42,15 +45,20 @@ template: the code that sends and reads a message needs no engine.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 from pathlib import Path
+
+import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
 #: The folder of the generated files, beside the scripts that use them.
 GENERATED = ROOT / "scripts" / "interfaces"
 SUFFIX = ".json"
 PLACEHOLDER = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+#: The command that writes the generated files again.
+WRITE = "uv run python scripts/interfaces.py write"
 
 
 class InterfaceError(Exception):
@@ -99,26 +107,6 @@ def text(message: str, values: dict[str, object], rows: dict[str, str] | None = 
         out.append(line(template_line, values))
     return "\n".join(out)
 
-
-def snippet_problem(message: str, fields: list[tuple[str, str, dict[str, str]]]) -> str:
-    """What is wrong with a snippet of `fields`, each (name, kind, cases), or "": each field named
-    once, in its lines or a case's; a rows field alone on its line; a field a case names a line;
-    every field a line, a choice, rows or a case."""
-    in_cases = {name for _, _, cases in fields for text in cases.values() for name in placeholders(text)}
-    named = placeholders(message) + sorted(in_cases)
-    names = [name for name, _, _ in fields]
-    if sorted(named) != sorted(names):
-        return (f"message names {', '.join(named) or 'no field'}; it names each field once, in its "
-                f"lines or a case's: {', '.join(names)}")
-    lines = [line.strip() for line in message.split("\n")]
-    for name, kind, _ in fields:
-        if kind not in ("line", "choice", "rows", "case"):
-            return f"field {name} of a snippet is a line, a choice, rows or a case"
-        if kind == "rows" and "{" + name + "}" not in lines:
-            return f"rows field {name} stands alone on its line, {{{name}}}"
-        if name in in_cases and kind != "line":
-            return f"field {name} named in a case is a line"
-    return ""
 
 
 def snippet_fields(message: str, written: str, rows: dict[str, str] | None = None,
@@ -174,10 +162,9 @@ def generated(name: str, folder: Path = GENERATED) -> dict[str, object]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
         raise InterfaceError(f"interfaces: no generated schema for {name} at {path} ({error}); run "
-                             "`uv run python scripts/templates.py interfaces`") from error
+                             f"`{WRITE}`") from error
     if not isinstance(data, dict) or not isinstance(data.get("schema"), dict):
-        raise InterfaceError(f"interfaces: {path} holds no schema; run "
-                             "`uv run python scripts/templates.py interfaces`")
+        raise InterfaceError(f"interfaces: {path} holds no schema; run `{WRITE}`")
     return data
 
 
@@ -265,3 +252,75 @@ def read(name: str, text: str, folder: Path = GENERATED) -> dict[str, object] | 
         return snippet_fields(message, text, data.get("rows"), data.get("cases"))
     return next((found for candidate in text.splitlines()
                  if (found := fields_of(message, candidate)) is not None), None)
+
+
+def wanted(root: Path = ROOT) -> dict[str, str]:
+    """The generated file of each interface template with fields of `root`'s working tree, by its
+    file name, as its text: the data the Go engine answers (`se template interfaces`) as JSON."""
+    import template_door
+
+    answer = template_door.ask("interfaces", {}, root=root, tree=True)
+    return {f"{item['name']}{SUFFIX}": json.dumps(item["data"], indent=2, ensure_ascii=False) + "\n"
+            for item in answer["interfaces"]}
+
+
+def drift(files: dict[str, str], folder: Path = GENERATED) -> list[str]:
+    """One line per generated file of `files` that `folder` lacks or holds otherwise, then one per
+    file there that no template makes."""
+    present = {path.name: path.read_text(encoding="utf-8") for path in sorted(folder.glob(f"*{SUFFIX}"))} \
+        if folder.is_dir() else {}
+    return ([f"{folder.name}/{name}: missing" for name in files if name not in present]
+            + [f"{folder.name}/{name}: differs from templates/{name.removesuffix(SUFFIX)}.md"
+               for name, text in files.items() if name in present and present[name] != text]
+            + [f"{folder.name}/{name}: no interface template makes it" for name in present if name not in files])
+
+
+def write_files(files: dict[str, str], folder: Path = GENERATED) -> list[str]:
+    """Write `files` into `folder` and remove the files there no template makes; the names of the
+    files it changed, the removed first."""
+    folder.mkdir(parents=True, exist_ok=True)
+    changed = []
+    for path in sorted(folder.glob(f"*{SUFFIX}")):
+        if path.name not in files:
+            path.unlink()
+            changed.append(path.name)
+    for name, text in files.items():
+        path = folder / name
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8", newline="\n")
+            changed.append(name)
+    return changed
+
+
+def make_parser() -> argparse.ArgumentParser:
+    parser = se_script.parser(prog="interfaces.py", description="write or check the interface templates' "
+                              "generated schemas, scripts/interfaces/<name>.json")
+    commands = parser.add_subparsers(dest="command", required=True)
+    writing = commands.add_parser("write", help="write each generated schema from the working tree's "
+                                  "templates/, removing those no template makes")
+    checking = commands.add_parser("check", help="name each generated schema that differs from its "
+                                   "template, is missing or is stray; exit code 1 where one does")
+    for command in (writing, checking):
+        command.add_argument("--root", type=Path, default=ROOT, help="the checkout whose templates/ and "
+                             "scripts/interfaces/ are read (default: SE's)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    options = make_parser().parse_args(argv)
+    root = options.root.resolve()
+    folder = root / GENERATED.relative_to(ROOT)
+    files = wanted(root)
+    if options.command == "check":
+        found = drift(files, folder)
+        print("\n".join([*found, f"run `{WRITE}`"]) if found
+              else f"{folder.name}: every generated schema matches its template")
+        return 1 if found else 0
+    changed = write_files(files, folder)
+    print("\n".join(f"wrote {folder.name}/{name}" for name in changed) or
+          f"{folder.name}: every generated schema matches its template")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

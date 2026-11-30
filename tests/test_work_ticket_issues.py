@@ -203,9 +203,11 @@ EVIDENCE_ROWS = """| Requirement 1 | complete | `abc1234` | `test`: passed |
 BEGIN, END = work_tickets.REPORT_BEGIN, work_tickets.REPORT_END
 # The standing questions as a field report answers them: the first and each that "None" cannot
 # answer, then "None" for the rest.
-ANSWERED_QUESTIONS = "\n".join(
-    f"### {item.heading}\n\n{'The tests.' if index == 0 or not item.none_ok else 'None.'}\n"
-    for index, item in enumerate(work_tickets.sibling("templates").own(work_tickets.STANDING_QUESTIONS).fields))
+DOOR = work_tickets.sibling("template_door")
+with fake_programs.at_collection():
+    ANSWERED_QUESTIONS = "\n".join(
+        f"### {item['heading']}\n\n{'The tests.' if index == 0 or not item['none_ok'] else 'None.'}\n"
+        for index, item in enumerate(DOOR.show(work_tickets.STANDING_QUESTIONS, **DOOR.OWN)["fields"]))
 COMPLETE_REPORT = BEGIN + """
 **Work issue:** #5  **Branch:** `feature/example-20261104`  **Result:** complete
 **Tested against `main`:** `abc1234`
@@ -356,17 +358,17 @@ class FakeGh:
 
 
 IDENTITY = '[project]\nidentity = "mb <mb>"\n'
-# The marker lines a filing stamps onto a body filed as given (templates.stamped).
-_SE_TEMPLATES = work_tickets.sibling("templates").load(work_tickets.SE_ROOT, tree=True)
-WORK_MARKER, TICKET_MARKER, ROUTED_MARKER = (_SE_TEMPLATES[name].marker_line
-                                             for name in ("work", "ticket", "routed"))
-#: The inputs line a body filed as given records under its marker (templates.py "Version").
-WORK_INPUTS, TICKET_INPUTS = (work_tickets.sibling("templates").input_line(_SE_TEMPLATES[name])
-                              for name in ("work", "ticket"))
+# The marker lines a filing stamps onto a body filed as given (the engine's verb stamp).
+with fake_programs.at_collection():
+    WORK_MARKER, TICKET_MARKER, ROUTED_MARKER = (DOOR.show(name, **DOOR.OWN)["marker"]
+                                                 for name in ("work", "ticket", "routed"))
+    #: The inputs line a body filed as given records under its marker (the package doc, "Version").
+    WORK_INPUTS, TICKET_INPUTS = (next(line for line in DOOR.stamp(name, "", **DOOR.OWN).splitlines()
+                                       if line.startswith("<!-- se:inputs ")) for name in ("work", "ticket"))
 
 
 def stamped(template: str, body: str) -> str:
-    return work_tickets.sibling("templates").stamped(_SE_TEMPLATES[template], body)
+    return DOOR.stamp(template, body, **DOOR.OWN)
 
 
 @pytest.fixture(autouse=True)
@@ -7027,8 +7029,11 @@ def test_push_runs_the_public_check_gate_first(main_checkout, fake_push, monkeyp
         gate.append(arguments)
         return subprocess.CompletedProcess(arguments, 1, "hit: file.txt (e-mail address)", "")
 
+    door = work_tickets.process_door.run  # the Go engine's claimed-files check answers as the fake does
+
     monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
         public_check(arguments) if is_public_check(arguments)
+        else door(arguments, **kwargs) if arguments[1:3] == ["template", "files"]
         else subprocess.CompletedProcess(arguments, 1, "", "")
     ))
     assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
@@ -8194,11 +8199,15 @@ def test_the_switch_reads_one_table_and_refuses_what_it_does_not_know(worktree):
 
 # The template check of the filing commands (docs/templating.md "Templates"): se.toml [templates] at the integration branch.
 
-TEMPLATES = work_tickets.sibling("templates")
-WORK_TEMPLATE = TEMPLATES.load(PROJECT, tree=True)["work"]
-WORK_TITLE = WORK_TEMPLATE.example["title"]
-WORK_FIELDS = dict(WORK_TEMPLATE.example["fields"])
-TICKET = TEMPLATES.load(PROJECT, tree=True)["ticket"]
+with fake_programs.at_collection():
+    WORK_EXAMPLE, TICKET_EXAMPLE = (DOOR.show(name, **DOOR.OWN)["example"] for name in ("work", "ticket"))
+WORK_TITLE = WORK_EXAMPLE["title"]
+WORK_FIELDS = dict(WORK_EXAMPLE["fields"])
+
+
+def render(template: str, fields: dict) -> str:
+    """The document `fields` fill SE's template `template` with, as the engine renders it."""
+    return DOOR.render(template, fields, **DOOR.OWN)
 
 
 @pytest.fixture
@@ -8222,7 +8231,7 @@ def enforce(worktree: Path, mode: str, refusals: int | None = None) -> None:
 def without_problem(worktree: Path) -> Path:
     path = worktree / "no-problem.md"
     fields = {key: value for key, value in WORK_FIELDS.items() if key != "problem"}
-    path.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    path.write_text(render("work", fields), encoding="utf-8")
     return path
 
 
@@ -8270,8 +8279,8 @@ def test_the_working_trees_templates_table_changes_nothing_while_the_integration
     body = without_problem(worktree)
     code, filed = gate_files(worktree, WORK_TITLE, body)
     assert code == 0 and " template " not in capsys.readouterr().err
-    assert filed == work_tickets.FLEET_MARKER + "\n" + TEMPLATES.stamped(
-        TEMPLATES.load(work_tickets.SE_ROOT)["work"], body.read_text(encoding="utf-8").strip() + "\n")
+    assert filed == DOOR.stamp("work", work_tickets.FLEET_MARKER + "\n" + body.read_text(encoding="utf-8").strip()
+                               + "\n", **DOOR.OWN)
 
     fake_git.git("-C", str(worktree), "add", "-A")
     fake_git.git("-C", str(worktree), "-c", "user.name=t", "-c", "user.email=t@example.com",
@@ -8286,7 +8295,7 @@ def test_without_a_local_list_only_the_public_list_runs(worktree, gh, capsys, te
     enforce(worktree, "refuse")
     fields = dict(WORK_FIELDS, goal="Ship it for Quuxcorp; mail " + "alice" + "@corp.test.")
     body = worktree / "body.md"
-    body.write_text(TEMPLATES.render(WORK_TEMPLATE, fields), encoding="utf-8")
+    body.write_text(render("work", fields), encoding="utf-8")
     code, error = gate_files(worktree, WORK_TITLE, body)
     assert code == 1
     assert "Goal: holds a term of the public list" in error and "local list" not in error
@@ -8652,6 +8661,22 @@ def without_new_questions(text: str) -> str:
     return text
 
 
+def at_commit(words: list[str], commit: str, changed: dict[str, str]) -> tuple[int, str] | None:
+    """SE's own templates as they stood at `commit`, for the engine's read of them (`--at`): the
+    working tree's, but for the files `changed` names with their text then; any other commit, no
+    such object."""
+    if words[:3] == ["ls-tree", "-r", "--name-only"]:
+        if words[3] != commit:
+            return 128, ""
+        return 0, "".join(f"templates/{path.name}\n" for path in sorted((PROJECT / "templates").glob("*.md")))
+    if words[:1] == ["show"] and ":" in words[1]:
+        ref, path = words[1].split(":", 1)
+        if ref != commit or not (PROJECT / path).is_file():
+            return 128, ""
+        return 0, changed.get(path, (PROJECT / path).read_text(encoding="utf-8"))
+    return None
+
+
 def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_path, monkeypatch):
     """SE#2006: a landing that changes the field-report template fails no report already queued.
     A report answering the standing questions as they stood at its Tested against commit passes
@@ -8661,9 +8686,8 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
     folder = tmp_path / "templates"
     folder.mkdir()
     (folder / "standing-questions.md").write_text(old_note, encoding="utf-8")
-    templates = work_tickets.sibling("templates")
-    old = templates.load(folder=folder)["standing-questions"]
-    assert [field.name for field in old.fields][-1] == "bad_output_cause"
+    old = [field["name"] for field in DOOR.show("standing-questions", root=tmp_path, tree=True)["fields"]]
+    assert old[-1] == "bad_output_cause"
     template = (PROJECT / work_tickets.FIELD_REPORT_TEMPLATE).read_text(encoding="utf-8")
 
     def git(root, *arguments, env=None):
@@ -8673,7 +8697,8 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
 
     monkeypatch.setattr(work_tickets, "run_git", git)
     monkeypatch.setattr(work_tickets, "_TEMPLATE_AT", {})
-    monkeypatch.setattr(templates, "own_at", lambda name, commit: old if commit == "abc1234" else None)
+    monkeypatch.setattr(fake_programs, "OWN_GIT", lambda words: at_commit(words, "abc1234", {
+        "templates/standing-questions.md": old_note}))
     report = COMPLETE_REPORT
     for item in work_tickets.standing_fields():
         if item["name"] in NEW_QUESTIONS:

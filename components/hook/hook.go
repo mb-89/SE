@@ -19,7 +19,7 @@
 //     once, detached, its output appended to .se/work/beat.log, claimed by .se/work/beat.claim
 //     for ten minutes; before it is due the hook reads that one file and starts nothing.
 //   - The template gate (docs/templating.md "Templates"): a PreToolUse the triggers hand on
-//     (gate.go) runs `se_templates.py gate`, whose answer wins; where it answers nothing, kern's
+//     (gate.go) runs the template gate in this process (components/template, gate.go), whose answer wins; where it answers nothing, kern's
 //     answer to the same call stands. SE_TEMPLATES_GATE=off skips the template layer only.
 //   - The session's own end (components/wrapup): every event but a Stop, a SubagentStop and a
 //     PreToolUse the gate answered goes to World.Wrapup in-process, whatever SE_HOOK_CORE says, as
@@ -90,6 +90,9 @@ type World struct {
 	Start func(p Program) error
 	// Look finds the program name on the search path given, "" where none.
 	Look func(name, path string) string
+	// Gate is the template gate's answer for the payload, judged by the templates of the SE
+	// checkout se (components/template, gate.go): a JSON object, or "" where it passes.
+	Gate func(se string, payload []byte) string
 	// Wrapup hands the event to the session's own end (components/wrapup HookEvent): the
 	// project, SE's checkout and the payload; nil hands it nothing.
 	Wrapup func(event, root, se string, payload []byte)
@@ -320,38 +323,13 @@ func (h *hook) beatIn(worked string) {
 		Append: filepath.Join(work, "beat.log")})
 }
 
-// gate is the gate's answer for the payload: through uv where bootstrap.sh installs it, without a
-// Python download, else python3 at 3.11 or later; without either it passes and says so in the
-// project's log, as the gate itself does.
+// gate is the template gate's answer for the payload, in this process, judged by the templates
+// of the SE checkout whose scripts the launcher named.
 func (h *hook) gate() string {
-	script := h.script("se_templates.py")
-	path := h.path()
-	var argv []string
-	if uv := h.w.Look("uv", path); uv != "" {
-		argv = []string{uv, "run", "--no-project", "--no-python-downloads", "--python", ">=3.11", "python", script, "gate"}
-	} else if python := h.w.Look("python3", path); python != "" && h.recent(python) {
-		argv = []string{python, script, "gate"}
-	} else {
-		folder := filepath.Join(h.project, ".se", ".runtime")
-		if os.MkdirAll(folder, 0o755) == nil {
-			if f, err := os.OpenFile(filepath.Join(folder, "templates-gate.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-				fmt.Fprintf(f, "%s passed unjudged: no Python 3.11 or later (uv or python3)\n", h.w.Now().UTC().Format("2006-01-02T15:04:05Z"))
-				f.Close()
-			}
-		}
+	if h.w.Gate == nil {
 		return ""
 	}
-	out, _, err := h.w.Run(Program{Argv: argv, Env: []string{"PATH=" + path}, Stdin: []byte(h.text)})
-	if err != nil {
-		return ""
-	}
-	return strings.TrimRight(out, "\n")
-}
-
-// recent says whether python is 3.11 or later.
-func (h *hook) recent(python string) bool {
-	_, code, err := h.w.Run(Program{Argv: []string{python, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"}})
-	return err == nil && code == 0
+	return strings.TrimRight(h.w.Gate(filepath.Dir(h.r.Scripts), []byte(h.text)), "\n")
 }
 
 // stop answers a Stop or SubagentStop: kern's answer, else stop-check's, as the host reads it.
