@@ -43,6 +43,7 @@ type fake struct {
 	kerned  []kernCall
 	ran     []hook.Program
 	started []hook.Program
+	beats   []string
 	stdin   []string // the stdin file of each start, read as it starts
 	// programs on the path, by name, and what each run answers (by its last word)
 	tools   map[string]bool
@@ -87,6 +88,10 @@ func (f *fake) world() hook.World {
 		Gate: func(se string, payload []byte) string { // recorded as a run of "<se> gate"
 			f.ran = append(f.ran, hook.Program{Argv: []string{se, "gate"}, Stdin: payload})
 			return f.answers["gate"]
+		},
+		Beat: func(root string) string {
+			f.beats = append(f.beats, root)
+			return "Beat #5: <!-- se:beat 2026-11-23T08:30Z -->"
 		},
 		Wrapup: func(event, root, se string, payload []byte) {
 			f.wrapped = append(f.wrapped, strings.Join([]string{event, root, se, string(payload)}, " | "))
@@ -659,32 +664,36 @@ func beatDue(t *testing.T, root string, due time.Time) {
 
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 
-func TestAToolCallStartsTheClaimsBeatOnceItIsDueAndBeforeReadsTheRecordAlone(t *testing.T) {
+func TestAToolCallRunsTheClaimsBeatOnceItIsDueAndBeforeReadsTheRecordAlone(t *testing.T) {
 	f, p := newFake(t), project(t)
 	install(t, p)
 	f.env["CLAUDE_PROJECT_DIR"] = p
+	f.tools = map[string]bool{} // the beat runs in this process: no uv, no Python
 	claim := filepath.Join(p, ".se", "work", "beat.claim")
-	beatDue(t, p, f.now.Add(3*time.Hour)) // younger than half the timeout: nothing started
+	beatDue(t, p, f.now.Add(3*time.Hour)) // younger than half the timeout: nothing run
 	for _, name := range []string{"PreToolUse", "PostToolUse"} {
 		equal(t, f.hook(name, event), result{0, "", ""})
 	}
-	equal(t, len(f.started), 0)
+	equal(t, len(f.beats), 0)
 	equal(t, len(f.kerned), 2)             // kern still told
-	beatDue(t, p, f.now.Add(-time.Minute)) // due: one beat, detached, its output in beat.log
+	beatDue(t, p, f.now.Add(-time.Minute)) // due: one beat in this process, its line in beat.log
 	f.hook("PreToolUse", event)
-	equal(t, len(f.started), 1)
-	equal(t, f.started[0].Argv, []string{"/tools/uv", "run", "--no-project", "--python", ">=3.11", "python",
-		scripts + "/work_tickets.py", "beat", "--worktree", p})
-	equal(t, f.started[0].Append, filepath.Join(p, ".se", "work", "beat.log"))
+	equal(t, f.beats, []string{p})
+	equal(t, len(f.started), 0)
+	logged, err := os.ReadFile(filepath.Join(p, ".se", "work", "beat.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, string(logged), "Beat #5: <!-- se:beat 2026-11-23T08:30Z -->\n")
 	if _, err := os.Stat(claim); err != nil {
 		t.Fatal(err)
 	}
-	// While its claim stands, the next tool calls start no second beat; `beat` removes the claim.
+	// While its claim stands, the next tool calls run no second beat; the beat removes the claim.
 	f.hook("PreToolUse", event)
-	equal(t, len(f.started), 1)
+	equal(t, len(f.beats), 1)
 	os.Remove(claim)
 	f.hook("PreToolUse", event)
-	equal(t, len(f.started), 2)
+	equal(t, len(f.beats), 2)
 	due, ok := hook.Due("due: 5\nbeat: x\ndue: 7\n")
 	equal(t, []any{due, ok}, []any{int64(7), true})
 }

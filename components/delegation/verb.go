@@ -44,11 +44,12 @@ var specs = map[string]spec{
 	"stamp":         {[]string{"worktree:s!", "template:s", "issue-body:s", "repo:s"}, []string{"issue"}, "--worktree WORKTREE [--template NAME] [--issue-body FILE] [--repo REPO] issue"},
 	"unhold":        {[]string{"worktree:s!", "issue-body:s", "repo:s"}, []string{"issue"}, "--worktree WORKTREE [--issue-body FILE] [--repo REPO] issue"},
 	"paused":        {[]string{"worktree:s", "repo:s"}, nil, "[--worktree WORKTREE] [--repo REPO]"},
+	"beat":          {[]string{"worktree:s!"}, nil, "--worktree WORKTREE"},
 }
 
 // Commands are the commands in the order the help lists them.
 var Commands = []string{"intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts",
-	"route", "backlog file", "backlog list", "block", "stamp", "unhold", "paused"}
+	"route", "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "beat"}
 
 // Args is one command's arguments as parsed.
 type Args struct {

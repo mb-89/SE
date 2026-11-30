@@ -15,9 +15,10 @@
 //     first hook there starts `bootstrap.sh --hook` for it, detached, claimed once per ten
 //     minutes; once it has named its binary, the hooks post to that checkout's core.
 //   - The claim's heartbeat (docs/settings.md "Workers"): on a PreToolUse in the project or that
-//     checkout whose .se/work/beat.yaml is due by its `due` line, `work_tickets.py beat` starts
-//     once, detached, its output appended to .se/work/beat.log, claimed by .se/work/beat.claim
-//     for ten minutes; before it is due the hook reads that one file and starts nothing.
+//     checkout whose .se/work/beat.yaml is due by its `due` line, the beat runs once in this
+//     process (World.Beat, components/delegation's Beat, which `se issues beat` runs too), its
+//     line appended to .se/work/beat.log, claimed by .se/work/beat.claim for ten minutes; before
+//     it is due the hook reads that one file and runs nothing.
 //   - The template gate (docs/templating.md "Templates"): a PreToolUse the triggers hand on
 //     (gate.go) runs the template gate in this process (components/template, gate.go), whose answer wins; where it answers nothing, kern's
 //     answer to the same call stands. SE_TEMPLATES_GATE=off skips the template layer only.
@@ -93,6 +94,9 @@ type World struct {
 	// Gate is the template gate's answer for the payload, judged by the templates of the SE
 	// checkout se (components/template, gate.go): a JSON object, or "" where it passes.
 	Gate func(se string, payload []byte) string
+	// Beat is one beat of the claim in the checkout root (components/delegation Beat): the line
+	// it says, `error: <why>` where it failed; nil beats nothing.
+	Beat func(root string) string
 	// Wrapup hands the event to the session's own end (components/wrapup HookEvent): the
 	// project, SE's checkout and the payload; nil hands it nothing.
 	Wrapup func(event, root, se string, payload []byte)
@@ -310,17 +314,14 @@ func (h *hook) beatIn(worked string) {
 		return
 	}
 	due, ok := Due(string(record))
-	if !ok || h.w.Now().Unix() < due || !Claim(filepath.Join(work, "beat.claim"), h.w.Now()) {
+	if !ok || h.w.Beat == nil || h.w.Now().Unix() < due || !Claim(filepath.Join(work, "beat.claim"), h.w.Now()) {
 		return
 	}
-	path := h.path()
-	uv := h.w.Look("uv", path)
-	if uv == "" {
-		return
+	line := h.w.Beat(worked)
+	if log, err := os.OpenFile(filepath.Join(work, "beat.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		fmt.Fprintln(log, line)
+		log.Close()
 	}
-	_ = h.w.Start(Program{Argv: []string{uv, "run", "--no-project", "--python", ">=3.11", "python",
-		h.script("work_tickets.py"), "beat", "--worktree", worked}, Env: []string{"PATH=" + path},
-		Append: filepath.Join(work, "beat.log")})
 }
 
 // gate is the template gate's answer for the payload, in this process, judged by the templates

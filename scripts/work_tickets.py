@@ -135,8 +135,6 @@ CLAIM_TIMEOUT_HOURS = 12  # [workers] claim_timeout_hours, unset; a beat is due 
 # The worker's local record of its claim's beat, in .se/work beside the snapshot: intake writes it
 # for an issue in progress, `beat` keeps it, and the hook (scripts/se_hook.sh) reads its `due` line.
 BEAT_RECORD = "beat.yaml"
-BEAT_CLAIM = "beat.claim"  # the hook's claim on a beat it started, which `beat` removes
-BEAT_RETRY = timedelta(minutes=15)  # after a beat that failed, the next is due this much later
 # An issue filed with --hold past its template's refusals (docs/templating.md "Templates"): never started until fixed.
 OFF_TEMPLATE_LABEL = "off-template"
 LABEL_DESCRIPTIONS = {
@@ -3985,12 +3983,6 @@ def claim_timeout(root: Path) -> timedelta:
     return timedelta(hours=hours)
 
 
-def hours_text(delta: timedelta) -> str:
-    """A duration as `<h> h <mm> min`, to the minute."""
-    minutes = int(delta.total_seconds() // 60)
-    return f"{minutes // 60} h {minutes % 60:02d} min"
-
-
 def beat_step(repo: str, number: int, write: bool, at: datetime | None = None) -> Step:
     """The plan step that sets the issue's beat line to `at` (`write`) or removes it."""
     change = (f"its beat line set to {beat_line(at or utc_now())}" if write
@@ -4068,77 +4060,6 @@ def write_beat_record(root: Path, number: int, repo: str, beat: datetime | None,
         *([f"error: {json.dumps(error, ensure_ascii=False)}"] if error else []),
     ]
     beat_record_path(root).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-
-
-def load_beat_record(root: Path) -> dict[str, object] | None:
-    """The beat record `write_beat_record` wrote, None where there is none."""
-    path = beat_record_path(root)
-    if not path.is_file():
-        return None
-    fields = dict(re.findall(r"^(\w+): (.*)$", path.read_text(encoding="utf-8"), re.M))
-    try:
-        beat = fields["beat"]
-        return {"issue": int(fields["issue"]), "repo": str(json.loads(fields["repo"])),
-                "beat": None if beat == "none" else datetime.strptime(beat, BEAT_FORMAT).replace(
-                    tzinfo=timezone.utc),
-                "due": datetime.fromtimestamp(int(fields["due"]), timezone.utc)}
-    except (KeyError, ValueError, TypeError) as error:
-        raise QueueError(f"Cannot read the beat record {path}: {error}; run intake again") from error
-
-
-def claimed_issue_now(root: Path, number: int, repo: str, door: "RelayDoor | None") -> dict[str, object]:
-    """The issue's body, labels and state as GitHub has them now: through kern's relay where this
-    runs as one call through kern (`door`), else through gh."""
-    if door is not None:
-        read = door.ask("issue_read", {"method": "get", "issue_number": number}, "read its beat")
-        read = read if isinstance(read, dict) else {}
-    else:
-        read = json.loads(run_gh(root, ["issue", "view", str(number), "--json", "body,labels,state",
-                                        *repo_arguments(repo)]))
-    if not isinstance(read, dict) or not isinstance(read.get("body"), str):
-        raise QueueError(f"the read of #{number} holds no body, so no beat is written over it")
-    return {"body": read["body"].replace("\r\n", "\n"),
-            "labels": issue_labels(read), "state": str(read.get("state") or "").lower()}
-
-
-def beat(root: Path) -> str:
-    """One beat of the worker's claim, as the hook starts it: nothing read or written before the
-    record's `due`; then the issue is read and, while it is open and in progress, its beat line set
-    to now and the next due half the claim timeout later. A failed read or write is due again
-    after BEAT_RETRY; an issue no longer claimed removes the record. The hook's claim on the beat
-    is removed in every case."""
-    claimed = beat_record_path(root).parent / BEAT_CLAIM
-    try:
-        record = load_beat_record(root)
-        if record is None:
-            return "No claim to beat: intake recorded no work issue in progress in this worktree"
-        number, repo, now = int(record["issue"]), str(record["repo"]), utc_now()
-        if now < record["due"]:
-            return (f"The beat of #{number} is due at {record['due'].strftime(BEAT_FORMAT)}: "
-                    "nothing read or written")
-        door = relay_door(root, repo)
-        try:
-            issue = claimed_issue_now(root, number, repo, door)
-            if issue["state"] != "open" or IN_PROGRESS_LABEL not in issue["labels"]:
-                beat_record_path(root).unlink(missing_ok=True)
-                return (f"#{number} is no longer claimed (it is {issue['state'] or 'unread'}, "
-                        f"labelled {', '.join(sorted(issue['labels'])) or 'nothing'}): no beat "
-                        "written, its record removed")
-            body = with_beat(issue["body"], now)
-            if door is not None:  # with its labels, as beat_action_door writes them
-                door.ask("issue_write", {"method": "update", "issue_number": number, "body": body,
-                                         "labels": sorted(issue["labels"])})
-            else:
-                run_gh_with_body(root, ["issue", "edit", str(number), *repo_arguments(repo)], body)
-        except (QueueError, MissingGhError, sibling("se_relay").RelayError) as error:
-            write_beat_record(root, number, repo, record["beat"], now + BEAT_RETRY, said(error))
-            raise QueueError(f"The beat of #{number} failed: {said(error)}; the next is due "
-                             f"{hours_text(BEAT_RETRY)} later") from error
-        due = now + claim_timeout(root) / 2
-        write_beat_record(root, number, repo, now, due)
-        return f"Beat #{number}: {beat_line(now)}; the next is due at {due.strftime(BEAT_FORMAT)}"
-    finally:
-        claimed.unlink(missing_ok=True)
 
 
 def issue_labels(issue: dict[str, object]) -> set[str]:
@@ -9338,7 +9259,6 @@ def refs_apply_read_back(root: Path, number: int, triples: list[tuple[str, str, 
     return f"{after}refs applied on #{number} ({url}): verify and close out"
 
 
-
 # Leftovers (docs/fleet.md "Leftovers"): what finished work left behind past a day, by kind, for
 # the person to delete in one go. It only reads; branch-cleanup.yml deletes on its own only what
 # nothing can lose.
@@ -10210,7 +10130,6 @@ def run_body_read(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "body-read", (("body_file", "--body-file", "p"),))
 
 
-
 PR_DESCRIPTION_HELP = ("file holding the pull request description, or the worker's draft: the "
                        "field report between its se:field-report markers")
 
@@ -10408,7 +10327,6 @@ def run_route(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "route", (("issue", "", "pos"), ("title", "--title", "v"), ("type", "--type", "v"), ("routing_file", "--routing-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("issue_title", "--issue-title", "v"), ("issue_body", "--issue-body", "p"), ("issue_association", "--issue-association", "v"), ("repo", "--repo", "v"),))
 
 
-
 BACKLOG = command_group(
     "backlog", f"for SE: file or list backlog issues, far-out ideas labelled {BACKLOG_LABEL} and "
                f"{PERSON_LABEL} that no role takes as work", dest="backlog_action")
@@ -10434,7 +10352,6 @@ def run_backlog_file(root: Path, args: argparse.Namespace) -> int:
          WORKTREE, arg("--search", help="text to find in title or body"), REPO, parent=BACKLOG)
 def run_backlog_list(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "backlog list", (("search", "--search", "v"), ("repo", "--repo", "v"),))
-
 
 
 REFS = command_group(
@@ -11731,7 +11648,6 @@ def run_unhold(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "unhold", (("issue", "", "pos"), ("issue_body", "--issue-body", "p"), ("repo", "--repo", "v"),))
 
 
-
 TRACKER_QUERY = (OPTIONAL_WORKTREE, REPO,
                  arg("--all-repos", action="store_true",
                      help="include tracker issues for every repository"))
@@ -11800,7 +11716,6 @@ def run_queue(root: Path, args: argparse.Namespace) -> int:
                    "session's GitHub tools, exit code 2", OPTIONAL_WORKTREE, REPO)
 def run_paused(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "paused", (("repo", "--repo", "v"),))
-
 
 
 @command("turn-start", "what SE reads at each turn's start, in one call: the pause state, the "
@@ -12051,15 +11966,15 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
     return 1 if args.strict and any(line.kind == "difference" for line in lines) else 0
 
 
-@command("beat", "the worker's claim heartbeat, which the plugin's hook (scripts/se_hook.sh) starts "
-                 "on a tool call once the beat record intake wrote is due: it sets the work "
+@command("beat", "the worker's claim heartbeat, `se issues beat` (components/delegation), which the "
+                 "Go session hook (components/hook) runs in its process on a tool call once the "
+                 "beat record intake wrote is due: it sets the work "
                  "issue's beat line to now while the issue is open and in progress, and the next "
                  "is due half the claim timeout later ([workers] claim_timeout_hours); before that "
                  "it reads and writes nothing",
          WORKTREE)
 def run_beat(root: Path, args: argparse.Namespace) -> int:
-    print(beat(root))
-    return 0
+    return issues_command(root, args, "beat", ())
 
 
 @command("stop-check", "the plugin's Stop and SubagentStop hook: in a checkout whose ticket queue "
