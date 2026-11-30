@@ -6103,7 +6103,7 @@ def test_a_landing_closes_the_first_issue_of_a_batch_and_keeps_the_boxs_branch_f
     git_ok("-C", str(worker), "commit", "-q", "-m", "Install every tool")
     assert run(worker, "intake", "--issue", "5") == 0
     report = worker / ".se" / "work" / "field-report.md"
-    assert run(worker, "field-report", "--draft", str(report)) == 0
+    work_tickets.draft_field_report(worker, report)  # field-report --draft is Go's, as deliver drafts
     report.write_text(fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
         "**Result:** complete | partial", "**Result:** complete"), encoding="utf-8")
     monkeypatch.setattr(work_tickets, "push",
