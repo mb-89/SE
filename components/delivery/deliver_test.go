@@ -160,6 +160,9 @@ func (f *fixture) delivering(report string) (*fakePulls, *[]string) {
 	f.pulling(pulls, "owner/repo")
 	f.syncing()
 	f.accepting()
+	f.runs.on(seScript("work_tickets.py", "major-guide-gate"), func(delivery.Program) delivery.Done {
+		return delivery.Done{Stdout: "major-guide gate: passed\n"}
+	})
 	if report != "" {
 		write(f.t, f.reportFile(), report)
 	}
@@ -767,5 +770,33 @@ func TestABeatIsNoChangeToTheIssueForTheFieldReportCheck(t *testing.T) {
 	issue.body += "Edited.\n"
 	if code, _, errs := f.check(report); code != 1 || !strings.Contains(errs, "changed after it was last recorded as read") {
 		t.Fatalf("check exits %d: %s", code, errs)
+	}
+}
+
+// tests/test_work_ticket_issues.py's test_deliver_runs_the_major_guide_gate_on_the_merged_tree_before_it_pushes,
+// its deliver half (the gate's four cases stay Python's, the one owner of the rule,
+// tests/test_work_ticket_issues.py test_the_major_guide_gate_refuses_what_the_landing_would):
+// deliver asks work_tickets.py major-guide-gate with the report's Release kind on the merged tree,
+// and its refusal stops the delivery before any push or pull request.
+func TestDeliverRunsTheMajorGuideGateOnTheMergedTreeBeforeItPushes(t *testing.T) {
+	report := strings.Replace(completeReport(t), "**Release kind:** minor", "**Release kind:** major", 1)
+	f, pulls, pushed := intaken(t, &fakeIssue{body: frBody}, report)
+	refusal := "error: Cannot deliver a major release kind: docs/upgrading.md has no section `## repo 15` for this " +
+		"breaking release: add it, then deliver again; nothing was pushed\n"
+	var asked []string
+	f.runs.on(seScript("work_tickets.py", "major-guide-gate"), func(p delivery.Program) delivery.Done {
+		asked = p.Argv
+		return delivery.Done{Code: 1, Stderr: refusal}
+	})
+	code, _, errs := f.deliver()
+	if code != 1 || !strings.Contains(errs, strings.TrimPrefix(strings.TrimSpace(refusal), "error: ")) {
+		t.Fatalf("deliver exits %d: %s", code, errs)
+	}
+	if argAfter(asked, "--release-kind") != "major" || argAfter(asked, "--worktree") != f.root ||
+		argAfter(asked, "--step") != "deliver" || argAfter(asked, "--left") != "nothing was pushed" {
+		t.Fatalf("the gate was asked %q", asked)
+	}
+	if len(*pushed) != 0 || len(pulls.calls) != 0 {
+		t.Fatalf("a refused gate pushed %v and asked for pull requests %v", *pushed, pulls.calls)
 	}
 }

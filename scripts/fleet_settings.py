@@ -1,20 +1,36 @@
 # se:template se/python-module 1.0.0
-"""The fleet's settings as the repository records them, compared with the live settings: an
-advisory check, standalone, that nothing runs on its own and that never blocks a landing, a push
-or a session start. This docstring owns the file's format and the check.
+"""The fleet's settings as SE records them, compared with the live ones and, for the GitHub settings
+every repository that works with SE needs, applied to them. This docstring owns the file's format,
+the check and the apply.
 
-`fleet/settings.toml` records main's ruleset, the scheduled tasks and the cloud environment, whose
-setup script names SE's home `<se-home>`, filled in from the checkout's origin. Each
-part is read live through its own door, and only `work_tickets.py settings-check` opens the doors:
-gh (or a file holding the REST answer) for the ruleset, the answers of the session's
-claude-code-remote tools `list_triggers` and `get_environment` as files for the rest. This module
-holds no door: it reads the recorded file and compares it with the answers it is handed, so its
-tests need none.
+`fleet/settings.toml` records two kinds of settings:
 
-A recorded value `"unchecked: <reason>"` is never compared: it is a setting no door reads, or one
-that may not be written down here (pub-001): names of environment variables only, never values.
-A part whose door is missing is reported unchecked, never as a difference. The check exits 0
-whatever it finds; only `--strict` makes a difference exit 1.
+- The GitHub settings of every repository that holds an `se.toml`, since working with SE means
+  needing them: `[repository]`, the merge options as GitHub's REST API names them (`PATCH
+  /repos/<owner>/<name>`); `[actions]`, what a workflow's token may do; `[ruleset]`, the branch
+  ruleset of main; and `[labels.<name>]`, the labels SE's commands use. A value that differs by
+  repository is derived from its name, never written per repository: `<name>` in a key or a value
+  is the repository's name, such as the label `repo:<name>` (`for_repository`).
+- The fleet's own: the scheduled tasks and the cloud environment, whose setup script names SE's
+  home `<se-home>`, filled in from the checkout's origin.
+
+Each part is read live through a door the caller hands in. `work_tickets.py settings-check`,
+`work_tickets.py settings-apply` (which the workflow `repo-settings` runs) and `se new repo` hand
+the GitHub door, `api(method, path, data)`, which raises `Refused`; the check also hands the
+answers of the session's claude-code-remote tools `list_triggers` and `get_environment` as files.
+This module holds no door, so its tests need none.
+
+- **Which repositories:** a query, never a list (`repositories`): each one the door lists
+  (`GET user/repos`) whose owner is SE's, that is not archived and that holds an `se.toml` on its
+  default branch.
+- **Each repository:** compared part by part (`repository_lines`); applying, each part that
+  differs is written in one call. A refused read or write names each setting it held back and
+  where on GitHub the owner sets it (`PLACES`), and fails the apply.
+- **Unchecked:** a recorded value `"unchecked: <reason>"` is never compared: it is a setting no
+  door reads, or one that may not be written down here (pub-001): names of environment variables
+  only, never values. A part whose door is missing is reported unchecked, never as a difference.
+- **Exit codes:** the check exits 0 whatever it finds, 1 for a difference only with `--strict`;
+  the apply exits 1 where a setting could not be applied.
 
 The comparison is pure: the recorded settings and the doors' answers in, the report's lines out.
 """
@@ -40,10 +56,30 @@ ENVIRONMENT_KEYS = ("name", "network", "setup_script")
 HOME = "<se-home>"
 #: The targets a scheduled task fires into, as the file names them.
 TARGETS = ("persistent session", "new session")
+#: The GitHub settings every repository that works with SE needs, by part, each with where on
+#: GitHub the owner sets it by hand where the door is refused.
+PLACES = {"repository": "Settings, General",
+          "actions": "Settings, Actions, General, Workflow permissions",
+          "ruleset": "Settings, Rules, Rulesets", "labels": "Issues, Labels"}
+#: The placeholder a per-repository key or value names the repository by.
+NAME = "<name>"
+#: The file a repository holds where it works with SE, which makes the settings apply to it.
+SE_FILE = "se.toml"
+#: The items GitHub lists on one page; a list is read page by page.
+PAGE = 100
+#: The ruleset rule each recorded switch stands for.
+SWITCHES = (("block_deletion", "deletion"), ("block_force_push", "non_fast_forward"),
+            ("linear_history", "required_linear_history"))
+#: How GitHub's door says a path holds nothing (gh: `Not Found (HTTP 404)`).
+NOT_FOUND = "HTTP 404"
 
 
 class SettingsError(ValueError):
     """The settings file or a door's answer cannot be read; the message names which and why."""
+
+
+class Refused(Exception):
+    """The GitHub door refused one call: the message is its reason, as the door said it."""
 
 
 @dataclass(frozen=True)
@@ -69,7 +105,7 @@ def load(root: Path, home: str = "") -> dict[str, object]:
         raise SettingsError(f"No fleet settings: {path} is missing")
     except tomllib.TOMLDecodeError as error:
         raise SettingsError(f"{path} is not valid TOML: {error}") from error
-    for part in ("ruleset", "environment"):
+    for part in (*PLACES, "environment"):
         if not isinstance(data.get(part), dict):
             raise SettingsError(f"{path} has no [{part}] table")
     tasks = data.get("scheduled_tasks", [])
@@ -185,12 +221,204 @@ def live_environment(answer: object) -> dict[str, object]:
             "setup_script": script}
 
 
-def ruleset_lines(recorded: dict[str, object], rules: object | None, missing: str) -> list[Line]:
-    if rules is None:
-        return [Line("unchecked", "ruleset", missing)]
-    live = live_ruleset(rules)
-    return [compare(f"ruleset.{key}", recorded[key], live[key]) for key in RULESET_KEYS
-            if key in recorded]
+def for_repository(settings: dict[str, object], name: str) -> dict[str, dict]:
+    """The GitHub settings of the repository `name`, by part, each `<name>` filled in."""
+    def fill(value: object) -> object:
+        if isinstance(value, str):
+            return value.replace(NAME, name)
+        if isinstance(value, list):
+            return [fill(item) for item in value]
+        if isinstance(value, dict):
+            return {fill(key): fill(item) for key, item in value.items()}
+        return value
+    return {part: fill(settings[part]) for part in PLACES}
+
+
+def repositories(api, owner: str) -> list[str]:
+    """The full names of `owner`'s repositories that work with SE, in order: each one the door
+    lists that is not archived and holds an `se.toml` on its default branch (an empty repository
+    holds none)."""
+    listed: list[str] = []
+    page = 1
+    while True:
+        chunk = api("GET", f"user/repos?per_page={PAGE}&page={page}", None) or []
+        listed += [item["full_name"] for item in chunk if isinstance(item, dict)
+                   and str((item.get("owner") or {}).get("login", "")).lower() == owner.lower()
+                   and not item.get("archived")]
+        if len(chunk) < PAGE:
+            break
+        page += 1
+    found = []
+    for full in sorted(set(listed), key=str.lower):
+        try:
+            api("GET", f"repos/{full}/contents/{SE_FILE}", None)
+        except Refused as error:
+            if NOT_FOUND in str(error):
+                continue
+            raise
+        found.append(full)
+    return found
+
+
+def ruleset_body(recorded: dict[str, object]) -> dict[str, object]:
+    """The ruleset GitHub's REST API writes (`POST`/`PUT .../rulesets`) for the recorded one."""
+    rules: list[dict[str, object]] = [{"type": kind} for key, kind in SWITCHES if recorded.get(key)]
+    if recorded.get("merge_methods"):
+        rules.append({"type": "pull_request", "parameters": {
+            "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": False,
+            "require_code_owner_review": False, "require_last_push_approval": False,
+            "required_review_thread_resolution": False,
+            "allowed_merge_methods": list(recorded["merge_methods"])}})
+    rules.append({"type": "required_status_checks", "parameters": {
+        "strict_required_status_checks_policy": bool(recorded.get("strict")),
+        "required_status_checks": [{"context": check}
+                                   for check in recorded.get("required_checks", [])]}})
+    branch = str(recorded["branch"])
+    return {"name": str(recorded.get("name") or branch), "target": "branch",
+            "enforcement": "active",
+            "conditions": {"ref_name": {"include": [f"refs/heads/{branch}"], "exclude": []}},
+            "rules": rules}
+
+
+def _settle(apply: bool, part: str, found: list[tuple[str, object, object]], write
+            ) -> list[Line]:
+    """The lines of one part: each recorded value `(where, recorded, live)` compared and, where
+    `apply` and one differs, the part written by `write()` once; a refused write names each value
+    it held back."""
+    lines = [compare(where, recorded, live) for where, recorded, live in found]
+    differing = [(line, recorded, live) for line, (_, recorded, live) in zip(lines, found)
+                 if line.kind == "difference"]
+    if not apply or not differing:
+        return lines
+    try:
+        write()
+    except Refused as error:
+        held = {line.where: Line("refused", line.where, f"{line.text}; could not apply it "
+                                                         f"({error}); set it in {PLACES[part]}")
+                for line, _, _ in differing}
+    else:
+        held = {line.where: Line("changed", line.where,
+                                 f"set {shown(recorded)}" + ("" if live is None
+                                                             else f", was {shown(live)}"))
+                for line, recorded, live in differing}
+    return [held.get(line.where, line) for line in lines]
+
+
+def _create(apply: bool, part: str, where: str, what: str, write) -> Line:
+    """The line of a recorded setting GitHub lacks (`what`, such as a label's name): where `apply`,
+    created by `write()`."""
+    missing = f"recorded {what!r}, not live"
+    if not apply:
+        return Line("difference", where, missing)
+    try:
+        write()
+    except Refused as error:
+        return Line("refused", where, f"{missing}; could not apply it ({error}); set it in "
+                                      f"{PLACES[part]}")
+    return Line("changed", where, f"created {what!r}")
+
+
+def _repository_part(api, full: str, recorded: dict, apply: bool) -> list[Line]:
+    live = api("GET", f"repos/{full}", None) or {}
+    found = [(f"repository.{key}", value, live.get(key)) for key, value in recorded.items()]
+    changes = {key: value for key, value in recorded.items()
+               if unchecked(value) is None and live.get(key) != value}
+    return _settle(apply, "repository", found,
+                   lambda: api("PATCH", f"repos/{full}", changes))
+
+
+def _actions_part(api, full: str, recorded: dict, apply: bool) -> list[Line]:
+    path = f"repos/{full}/actions/permissions/workflow"
+    live = api("GET", path, None) or {}
+    found = [(f"actions.{key}", value, live.get(key)) for key, value in recorded.items()]
+    wanted = {key: value for key, value in recorded.items() if unchecked(value) is None}
+    return _settle(apply, "actions", found, lambda: api("PUT", path, wanted))
+
+
+def _ruleset_part(api, full: str, recorded: dict, apply: bool) -> list[Line]:
+    """main's ruleset: the one of the recorded name, else the first that targets the branch."""
+    body = ruleset_body(recorded)
+    listed = [item for item in api("GET", f"repos/{full}/rulesets", None) or []
+              if isinstance(item, dict)]
+    named = [item for item in listed if item.get("name") == body["name"]]
+    have = None
+    for item in named or listed:
+        detail = api("GET", f"repos/{full}/rulesets/{item['id']}", None) or {}
+        include = (detail.get("conditions") or {}).get("ref_name", {}).get("include", [])
+        if named or detail.get("target") == "branch" and (
+                f"refs/heads/{recorded['branch']}" in include or "~DEFAULT_BRANCH" in include):
+            have = detail
+            break
+    if have is None:
+        return [_create(apply, "ruleset", "ruleset", str(body["name"]),
+                        lambda: api("POST", f"repos/{full}/rulesets", body))]
+    live = live_ruleset(have.get("rules") or [])
+    include = (have.get("conditions") or {}).get("ref_name", {}).get("include", [])
+    live["branch"] = (recorded["branch"] if f"refs/heads/{recorded['branch']}" in include
+                      or "~DEFAULT_BRANCH" in include else ", ".join(include))
+    live["enforcement"] = have.get("enforcement")
+    found = [(f"ruleset.{key}", recorded[key], live[key]) for key in ("branch", *RULESET_KEYS)
+             if key in recorded]
+    found.append(("ruleset.enforcement", "active", live["enforcement"]))
+    return _settle(apply, "ruleset", found,
+                   lambda: api("PUT", f"repos/{full}/rulesets/{have['id']}", body))
+
+
+def _labels_part(api, full: str, recorded: dict, apply: bool) -> list[Line]:
+    from urllib.parse import quote
+
+    live: dict[str, dict] = {}
+    page = 1
+    while True:
+        chunk = api("GET", f"repos/{full}/labels?per_page={PAGE}&page={page}", None) or []
+        live.update((str(label["name"]).lower(), label) for label in chunk
+                    if isinstance(label, dict))
+        if len(chunk) < PAGE:
+            break
+        page += 1
+    lines: list[Line] = []
+    for name, label in recorded.items():
+        want = {key: label[key] for key in ("color", "description")}
+        where = f'labels."{name}"'
+        have = live.get(name.lower())  # GitHub matches label names whatever their case
+        if have is None:
+            lines.append(_create(apply, "labels", where, name, lambda: api(
+                "POST", f"repos/{full}/labels", {"name": name, **want})))
+            continue
+        lines += _settle(apply, "labels",
+                         [(f"{where}.{key}", want[key], have.get(key) or "") for key in want],
+                         lambda: api("PATCH", f"repos/{full}/labels/"
+                                              f"{quote(str(have['name']), safe='')}", want))
+    return lines
+
+
+#: Each GitHub part's reader, in the order a repository's settings are compared and applied.
+PARTS = {"repository": _repository_part, "actions": _actions_part, "ruleset": _ruleset_part,
+         "labels": _labels_part}
+
+
+def repository_lines(api, full: str, settings: dict[str, object], apply: bool) -> list[Line]:
+    """The repository `full`'s GitHub settings against the recorded ones, through the door `api`;
+    where `apply`, each part that differs is written. A part whose read is refused is unchecked
+    when comparing, and applying, refused for each of its recorded settings."""
+    wanted = for_repository(settings, full.rsplit("/", 1)[-1])
+    lines: list[Line] = []
+    for part, read in PARTS.items():
+        try:
+            lines += read(api, full, wanted[part], apply)
+        except Refused as error:
+            if not apply:
+                lines.append(Line("unchecked", part, f"could not read it: {error}"))
+                continue
+            lines += [Line("refused", f'labels."{key}"' if part == "labels" else f"{part}.{key}",
+                           f"could not read or apply it ({error}); set it in {PLACES[part]}")
+                      for key in wanted[part]]
+    return lines
+
+
+def named(full: str, lines: list[Line]) -> list[Line]:
+    """`lines` of one repository, each `where` led by its full name."""
+    return [Line(line.kind, f"{full}: {line.where}", line.text) for line in lines]
 
 
 def task_lines(recorded: list[dict[str, object]], answer: object | None, missing: str
@@ -232,12 +460,27 @@ def environment_lines(recorded: dict[str, object], answer: object | None, missin
     return lines
 
 
-def check(settings: dict[str, object], ruleset: tuple[object | None, str],
+def github_lines(api, owner: str, settings: dict[str, object], apply: bool) -> list[Line]:
+    """Every repository of `owner` that works with SE against the recorded GitHub settings, each
+    line led by the repository's full name; where `apply`, each difference applied. A refused
+    query is one line: unchecked when comparing, refused when applying."""
+    try:
+        found = repositories(api, owner)
+    except Refused as error:
+        return [Line("refused" if apply else "unchecked", "repositories",
+                     f"could not list {owner}'s repositories that hold {SE_FILE}: {error}")]
+    if not found:
+        return [Line("unchecked", "repositories", f"none of {owner}'s holds {SE_FILE}")]
+    return [line for full in found for line in named(full, repository_lines(api, full, settings,
+                                                                             apply))]
+
+
+def check(settings: dict[str, object], github: list[Line],
           tasks: tuple[object | None, str], environment: tuple[object | None, str]
           ) -> list[Line]:
-    """Every line of the report: each door's answer (None where the door is missing) with the
-    reason shown for a missing one."""
-    return [*ruleset_lines(settings["ruleset"], *ruleset),
+    """Every line of the report: the GitHub lines (`github_lines`), then each session tool's
+    answer (None where the door is missing) with the reason shown for a missing one."""
+    return [*github,
             *task_lines(settings.get("scheduled_tasks", []), *tasks),
             *environment_lines(settings["environment"], *environment)]
 
@@ -251,3 +494,19 @@ def report(lines: list[Line]) -> str:
     verdict = (f"{counts['difference']} difference(s)" if counts["difference"] else
                "no difference") + f" in {checked} checked settings, {counts['unchecked']} unchecked"
     return "\n".join([*shown_lines, verdict])
+
+
+def applied(lines: list[Line]) -> tuple[str, str]:
+    """The apply's report: (each change, refusal and unchecked part in one line, then the verdict;
+    the same as the run's Markdown summary)."""
+    counts = {kind: sum(line.kind == kind for line in lines)
+              for kind in ("same", "changed", "refused", "unchecked")}
+    repositories = sorted({line.where.split(": ", 1)[0] for line in lines if ": " in line.where})
+    verdict = (f"{counts['changed']} setting(s) changed, {counts['refused']} could not be applied, "
+               f"{counts['same']} already set, in {len(repositories)} repositories")
+    kept = [line for line in lines if line.kind != "same"]
+    summary = ["## SE's GitHub settings", "", verdict, ""]
+    summary += [f"- **{line.kind}** `{line.where}`" + (f": {line.text}" if line.text else "")
+                for line in kept] or ["Every setting was already SE's."]
+    summary += ["", "Repositories: " + (", ".join(f"`{name}`" for name in repositories) or "none")]
+    return "\n".join([*(line.render() for line in kept), verdict]), "\n".join(summary) + "\n"

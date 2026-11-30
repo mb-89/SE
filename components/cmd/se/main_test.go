@@ -1,8 +1,11 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,9 +15,11 @@ import (
 	"kern/v4/bus"
 	"kern/v4/components/clock"
 	"kern/v4/components/github"
+	"kern/v4/components/github/githubtest"
 	"kern/v4/components/session"
 	"kern/v4/host"
 	"kern/v4/index"
+	"kern/v4/mcp"
 	"se/components/fleet"
 	"se/components/origin"
 	"se/components/queue"
@@ -45,14 +50,13 @@ func fakeOrigin(t *testing.T) {
 	origin.Tracker = func(string) string { return "alice/SE" }
 }
 
-// SE's wiring starts with kern's GitHub component and SE's own, and through
-// the real core a session's GitHub tool answers land as snapshots, from
-// which fleet/findings and retro-due/due derive at once, read by a client.
-func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
-	// SE's one wiring is the checkout's root wiring.toml, which the `se` binary serves (../../..
-	// from this package). It places SE's four Python command groups beside these Go components;
-	// this test exercises the Go derivations alone, so it keeps the Go instances (no placement
-	// command) and drops the placed Python ones and the hooks that need them.
+// goWiring is SE's one wiring, the checkout's root wiring.toml, which the `se` binary serves
+// (../../.. from this package), with its Go instances alone: it places SE's Python command groups
+// beside the Go components, and a test of the Go derivations keeps the instances with no placement
+// command and drops the placed Python ones, their wires (a streamed group's step port,
+// integration.step) and the hooks that need them.
+func goWiring(t *testing.T) index.Wiring {
+	t.Helper()
 	data, err := os.ReadFile(filepath.Join("..", "..", "..", "wiring.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -69,7 +73,6 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 			kept[in.Name] = true
 		}
 	}
-	// The placed groups' wires go with them: a streamed group's step port (integration.step).
 	var wires []index.Wire
 	for _, wire := range w.Wires {
 		if inst, _, _ := strings.Cut(wire.Port, "."); kept[inst] {
@@ -77,6 +80,14 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 		}
 	}
 	w.Instances, w.Wires, w.Hooks = goInstances, wires, nil
+	return w
+}
+
+// SE's wiring starts with kern's GitHub component and SE's own, and through
+// the real core a session's GitHub tool answers land as snapshots, from
+// which fleet/findings and retro-due/due derive at once, read by a client.
+func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
+	w := goWiring(t)
 	fakeOrigin(t)
 	workqueue.Origin = func(string) string { return "alice/SE" }
 	workqueue.Worktrees = func(dir string) ([]string, error) { return []string{dir}, nil }
@@ -168,32 +179,12 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 // binary carries it switched off: through the real core, with the component
 // carried and its folder under a temporary root, posted events leave no folder.
 func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "..", "wiring.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	w, err := index.ParseWiring(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var goInstances []index.Instance
-	kept := map[string]bool{}
+	w := goWiring(t)
 	for _, in := range w.Instances {
 		if in.Component == session.Name {
 			t.Fatalf("SE's wiring.toml places instance %s of the session record, and wants none", in.Name)
 		}
-		if len(in.Command) == 0 {
-			goInstances = append(goInstances, in)
-			kept[in.Name] = true
-		}
 	}
-	var wires []index.Wire
-	for _, wire := range w.Wires {
-		if inst, _, _ := strings.Cut(wire.Port, "."); kept[inst] {
-			wires = append(wires, wire)
-		}
-	}
-	w.Instances, w.Wires, w.Hooks = goInstances, wires, nil
 	fakeOrigin(t)
 	root := t.TempDir()
 	dir := filepath.Join(root, session.Dir)
@@ -214,4 +205,77 @@ func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("SE's tracked wiring made the session folder (%v), and wants none", err)
 	}
+}
+
+// Through the real core on SE's wiring, with kern's GitHub component reaching githubtest's REST
+// server and no session's prior read, the work queue of owner/repo starts partial; `se work-queue`
+// (ReadQueue) asks work-root's read, which asks the open lists, and answers the queue complete:
+// issue 1 open, pull request 2 open, read at githubtest's time.
+func TestTheWorkQueueReadsTheOpenListsItself(t *testing.T) {
+	w := goWiring(t)
+	srv := githubtest.NewServer(t)
+	for i, in := range w.Instances {
+		if in.Name == github.Name {
+			w.Instances[i].Config = map[string]index.ConfigValue{"backend": {Value: github.Token}, "api": {Value: srv.URL}, "refresh": {Value: "0s"}}
+		}
+	}
+	fakeOrigin(t)
+	oldOrigin, worktrees, env := workqueue.Origin, workqueue.Worktrees, workqueue.Env
+	t.Cleanup(func() { workqueue.Origin, workqueue.Worktrees, workqueue.Env = oldOrigin, worktrees, env })
+	workqueue.Origin = func(string) string { return githubtest.Owner + "/" + githubtest.Repo }
+	workqueue.Worktrees = func(dir string) ([]string, error) { return []string{dir}, nil }
+	workqueue.Env = func(k string) string { return map[string]string{"CLAUDECODE": "1"}[k] }
+	g := github.New(github.Options{Token: func() (string, error) { return "test-token", nil },
+		Proxy: func(*http.Request) (*url.URL, error) { return nil, nil }, Clock: stillAt(githubtest.Read)})
+	c, err := host.Serve(host.Options{Root: t.TempDir(), Wiring: w,
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, template.TemplatesComponent, workqueue.RootComponent, workqueue.QueueComponent, queue.Component, render.Component}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Stop("the case ends"); <-c.Ended() })
+	s, _ := c.Standing()
+	core := mcp.Host{Root: s.Root}
+
+	v, err := core.Get(context.Background(), workqueue.Wired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before workqueue.Queue
+	if err := json.Unmarshal(mustJSON(t, v.Value), &before); err != nil || before.Complete || before.Issues != 0 {
+		t.Fatalf("before the read the queue is %+v (%v), and wants it partial with nothing read", before, err)
+	}
+	q, warning, err := workqueue.ReadQueue(core, 10*time.Second)
+	if err != nil || warning != "" {
+		t.Fatalf("ReadQueue: %v, warning %q", err, warning)
+	}
+	if !q.Complete || q.Issues != 1 || q.Pulls != 1 || strings.Join(q.Repositories, ",") != "owner/repo" || !q.Since.Equal(githubtest.Read) {
+		t.Fatalf("the queue is %+v, and wants owner/repo complete: one open issue and one open pull request, since %s", q, githubtest.Read)
+	}
+	// A complete queue asks no read again: the core's call is not made a second time.
+	again, warning, err := workqueue.ReadQueue(refusingCalls{core}, time.Second)
+	if err != nil || warning != "" || !again.Complete {
+		t.Fatalf("a complete queue read again: %+v, %v, warning %q", again, err, warning)
+	}
+}
+
+// refusingCalls is the core, whose every command call fails the test's ask.
+type refusingCalls struct{ mcp.Host }
+
+func (refusingCalls) Call(context.Context, string, []string) (host.CallAnswer, error) {
+	return host.CallAnswer{}, fmt.Errorf("a complete queue runs no command")
+}
+
+// stillAt is a clock that stands at when: the GitHub component stamps its reads with it.
+type stillAt time.Time
+
+func (s stillAt) Now() time.Time                       { return time.Time(s) }
+func (stillAt) After(d time.Duration) <-chan time.Time { return host.Wall{}.After(d) }
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	data, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }

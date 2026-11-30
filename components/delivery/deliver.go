@@ -162,6 +162,10 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		}
 		return 0, fieldReportError(filepath.Base(file), []string{fmt.Sprintf("names branch %s, not %s", pyRepr(said), pyRepr(branch))})
 	}
+	out.Phase("the major-guide gate on the merged tree")
+	if err := majorGuideGate(ctx, root, template.StatedReleaseKind(report)); err != nil {
+		return 0, err
+	}
 	if warning := platformWarning(ctx, out, root, report, ""); warning != "" {
 		fmt.Fprintln(c.stdout, warning)
 	}
@@ -361,6 +365,22 @@ func (h *heldErrors) flush() {
 
 // surfaceSpec is SE's surface file (scripts/api_surface.py SURFACE), which a project has not.
 const surfaceSpec = "docs/api-surface.toml"
+
+// majorGuideGate refuses the merged tree at root where its upgrade guide holds a section heading
+// twice, or where kind, the report's release kind, is major and the guide holds no section for the
+// next release, as the landing refuses it: the gate is work_tickets.py `major_guide_gate`, which
+// integrate runs too, asked as a process (`major-guide-gate`), so the rule has one owner.
+func majorGuideGate(ctx context.Context, root, kind string) error {
+	ran := runProgram(ctx, Program{Argv: script("work_tickets.py", "major-guide-gate", "--worktree", root,
+		"--release-kind", kind, "--step", "deliver", "--then", "deliver again", "--left", "nothing was pushed"), Dir: root})
+	if ran.Err == nil && ran.Code == 0 {
+		return nil
+	}
+	if said := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(ran.Stderr), "error: ")); said != "" && ran.Err == nil {
+		return refuse("%s", said)
+	}
+	return refuse("the major-guide gate: %s; nothing was pushed", ran.detail())
+}
 
 // surfaceProof is CI's API-surface proof (scripts/api_surface.py `check --base`, docs/modules.md
 // "SE's own surface") on the tree at root against base, the integration branch, with the field

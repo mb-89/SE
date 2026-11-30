@@ -82,6 +82,7 @@ both.
 | `templates/run-closed.md` | A retro's or an overhaul's hand-back, a report: the run's kind and issue number, its report's link on the issue, and what it waits for. |
 | `templates/scope-change.md` | A scope change of a filed work issue: the person's words with their date, the requirements added or replaced by number, and the acceptance added. |
 | `templates/scope-order.md` | SE's scope order to an integrator: the order, the issues added and removed, the file ownership, the person's words with their date, and how the person still reviews the change. |
+| `templates/section-moved.md` | A release's notice on an open major pull request: the release moved the next major's upgrade section, which the pull request's head lacks. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/software.md` | What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings. |
 | `templates/software-python-library.md` | A Python library: its README, se.toml, package with its command line, tests, check and hot workflows, and its templates folder. |

@@ -72,7 +72,7 @@ component = "retro-due"
 config = { base = "main" }
 
 # SE's work queue (components/README.md "The work queue"): work-root reads the work root and this
-# machine's local work;
+# machine's local work, and its command `work-root read` the open lists of the root's repositories;
 # work-queue builds every role's queue from the names, served as `se work-queue` and the door's tool
 # work_queue.
 [instances.work-root]
@@ -131,6 +131,8 @@ component = "render"
 "work-queue.due" = "retro-due/due"
 "work-queue.roots" = "work-root/roots"
 "work-queue.local" = "work-root/local"
+# work-root's command `work-root read` asks each repository's open lists of the GitHub component.
+"work-root.open" = "github.open-list"
 # The streamed commands' GitHub steps (docs/settings.md "Hand-offs through the relay").
 "integration.step" = "github.step"
 "issues.step" = "github.step"

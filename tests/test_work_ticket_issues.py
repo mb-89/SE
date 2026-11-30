@@ -2137,10 +2137,15 @@ def test_a_major_landing_without_the_next_majors_upgrade_section_is_refused(main
 
 
 @pytest.mark.parametrize("trailer, guide, refused", [
-    ("Release-kind: major", "## repo 15\n\nThe steps.\n", False),
-    ("Release-kind: major", "## repo 14\n\nThe old steps.\n", True),
-    ("Release-kind: minor", "", False),
-], ids=["its-section", "an-older-section", "not-major"])
+    ("Release-kind: major", "## repo 15\n\nThe steps.\n", None),
+    ("Release-kind: major", "## repo 14\n\nThe old steps.\n", "no section `## repo 15`"),
+    ("Release-kind: minor", "", None),
+    ("Release-kind: major", "## repo 15\n\nOne.\n\n## repo 15\n\nTwo.\n",
+     "Cannot land this tree: docs/upgrading.md holds a section heading twice: `## repo 15` at "
+     "lines 3 and 7"),
+    ("Release-kind: patch", "## repo 9\n\nOne.\n\n## repo 9.0\n\nTwo.\n\n## repo 9\n\nThree.\n",
+     "`## repo 9` at lines 3, 7 and 11"),
+], ids=["its-section", "an-older-section", "not-major", "a-heading-twice", "any-kind-thrice"])
 def test_the_major_landing_gate_reads_the_landing_trees_guide(tmp_path, monkeypatch, trailer, guide,
                                                               refused):
     monkeypatch.setattr(work_tickets, "project_version", lambda root: (14, 2, 0))
@@ -2148,10 +2153,41 @@ def test_the_major_landing_gate_reads_the_landing_trees_guide(tmp_path, monkeypa
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "upgrading.md").write_text(f"# Upgrading\n\n{guide}", encoding="utf-8")
     if refused:
-        with pytest.raises(work_tickets.QueueError, match="no section `## repo 15`"):
+        with pytest.raises(work_tickets.QueueError, match=re.escape(refused)) as error:
             work_tickets.major_guide_gate(tmp_path, trailer)
+        assert str(error.value).endswith("deliver it and integrate again; nothing was merged")
     else:
         assert work_tickets.major_guide_gate(tmp_path, trailer) is None
+
+
+@pytest.mark.parametrize(("guide", "kind", "refusal"), [
+    ("## repo 14\n\nThe steps.\n", "major",
+     "Cannot deliver a major release kind: docs/upgrading.md has no section `## repo 15` for this "
+     "breaking release: add it"),
+    ("## repo 15\n\nThe steps.\n\n## repo 14\n\nOld.\n\n## repo 15\n\nMore.\n", "minor",
+     "Cannot deliver this tree: docs/upgrading.md holds a section heading twice: `## repo 15` at "
+     "lines 3 and 11; join each into one section"),
+    ("## repo 15\n\nThe steps.\n", "major", None),
+    ("## repo 14\n\nOld.\n", "minor", None),
+], ids=["major-under-the-released-section", "a-heading-twice", "major-with-its-section", "minor"])
+def test_the_major_guide_gate_refuses_what_the_landing_would(tmp_path, monkeypatch, capsys, guide, kind,
+                                                            refusal):
+    """SE#2235: #2156, #2185 and #2135 learned at landing that their steps stood under `## SE 24`
+    after v24.0.0 shipped, and #2178 opened a second `## SE 25`: the gate `se delivery deliver` asks
+    on the merged tree (`major-guide-gate`, components/delivery
+    TestDeliverRunsTheMajorGuideGateOnTheMergedTreeBeforeItPushes) refuses both before it pushes,
+    as the landing would."""
+    monkeypatch.setattr(work_tickets, "project_version", lambda root: (14, 2, 0))
+    monkeypatch.setattr(work_tickets, "origin_repository_name", lambda root: "repo")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "upgrading.md").write_text(f"# Upgrading\n\n{guide}", encoding="utf-8")
+    code = work_tickets.main(["major-guide-gate", "--worktree", str(tmp_path), "--release-kind", kind,
+                              "--step", "deliver", "--then", "deliver again", "--left", "nothing was pushed"])
+    said = capsys.readouterr()
+    if refusal is None:
+        assert (code, said.out) == (0, "major-guide gate: passed\n")
+        return
+    assert code == 1 and refusal in said.err and "then deliver again; nothing was pushed" in said.err
 
 
 def test_integrate_reuses_the_open_landing_pull_request(main_checkout, monkeypatch, github, capsys):

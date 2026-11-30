@@ -2678,20 +2678,25 @@ def release(root: Path, branch: str,
     return tag, packages
 
 
-def major_guide_gate(root: Path, trailer: str) -> None:
-    """Refuse a landing whose kind (`trailer`, `Release-kind: <kind>`) is major unless the landing's
-    tree in `root` holds the upgrade guide's section for the version the next release takes
-    (released_version from project.version), naming the section to write: the release would
-    refuse it there (release), so the landing that makes the breaking change writes it."""
+def major_guide_gate(root: Path, trailer: str, step: str = "land",
+                     then: str = "deliver it and integrate again", left: str = "nothing was merged") -> None:
+    """Refuse a tree in `root` whose upgrade guide holds a section heading twice (upgrade_guide
+    `repeated`), whatever its kind, and one whose kind (`trailer`, `Release-kind: <kind>`) is major
+    unless it holds the guide's section for the version the next release takes (released_version
+    from project.version), naming the section to write: the release would refuse it there
+    (release), so the change that makes the breaking change writes it. `step` is the refused step,
+    the landing's or `deliver`'s, `then` the step that follows the fix and `left` what stayed."""
+    guide = sibling("upgrade_guide")
+    if (refusal := guide.repeated(root, then)) is not None:
+        raise QueueError(f"Cannot {step} this tree: {refusal}; {left}")
     kind = trailer.partition(":")[2].strip()
     version = project_version(root)
     if kind != "major" or version is None:
         return
     name = origin_repository_name(root) or root.name
-    refusal = sibling("upgrade_guide").missing(root, name, released_version(version, kind),
-                                               then="deliver it and integrate again")
+    refusal = guide.missing(root, name, released_version(version, kind), then=then)
     if refusal is not None:
-        raise QueueError(f"Cannot land a major release kind: {refusal}; nothing was merged")
+        raise QueueError(f"Cannot {step} a major release kind: {refusal}; {left}")
 
 
 def origin_repository_name(root: Path) -> str | None:
@@ -6216,6 +6221,17 @@ class GitHub:
         found = self.api(f"pulls?state=open&head={owner}:{head}&base={base}")
         return found[0] if found else None
 
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, each with its body and its head's ref and sha."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = self.api(f"pulls?state=open&base={base}&per_page=100&page={page}")
+            found.extend(batch)
+            if len(batch) < 100:
+                return found
+            page += 1
+
     def create_pull(self, head: str, base: str, title: str, body: str) -> dict[str, object]:
         return self.api("pulls", "POST", {"head": head, "base": base, "title": title, "body": body})
 
@@ -7869,6 +7885,21 @@ class RelayDoor(Workflows):
             self.pull_number = int(found[0]["number"])
             return {**found[0], "html_url": found[0].get("html_url") or pull_url(self.repo, self.pull_number)}
         return None
+
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, with its body and its head's ref and sha; one the
+        listing gives without them is read whole (pull), one step each."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = tool_items(self.ask("list_pull_requests", {
+                "state": "open", "base": base, "perPage": 100, "page": page}), "pull_requests")
+            found.extend(listed if "body" in listed and isinstance(listed.get("head"), dict)
+                         else self.pull(int(listed["number"]), "its field report and head")
+                         for listed in batch)
+            if len(batch) < 100:
+                return found
+            page += 1
 
     def _written(self, data: object) -> dict[str, object]:
         self.pull_number = tool_number(data)
@@ -9947,6 +9978,22 @@ def run_pr_body(root: Path, args: argparse.Namespace) -> int:
     return routed_to_go(args)
 
 
+@command("major-guide-gate", "refuse a tree whose upgrade guide holds a section heading twice, and "
+                             "one whose release kind is major without the guide's section for the "
+                             "next release (major_guide_gate): `se delivery deliver` asks it on the "
+                             "merged tree before it pushes, as the landing does",
+         WORKTREE,
+         arg("--release-kind", default="", metavar="KIND",
+             help="the field report's Release kind; the section is required for major alone"),
+         arg("--step", default="land", help="the step refused, such as deliver"),
+         arg("--then", default="deliver it and integrate again", help="the step that follows the fix"),
+         arg("--left", default="nothing was merged", help="what the refusal left as it was"))
+def run_major_guide_gate(root: Path, args: argparse.Namespace) -> int:
+    major_guide_gate(root, f"Release-kind: {args.release_kind}", args.step, args.then, args.left)
+    print("major-guide gate: passed")
+    return 0
+
+
 @command("release-trailer", "print the Release-kind trailer an integration merge of <branch> "
                             "carries, from its field report's Release kind, a re-integration's "
                             "too; push requires it",
@@ -10210,6 +10257,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     feedback.phase(f"sync {target}")
     sync(root)
     base = checked_git(root, "rev-parse", "HEAD").strip()
+    before = project_version(root)
     if base != remote_head(root, target):
         raise QueueError(
             f"work_tickets.py release: {target} in {root} is not origin's {target}; a release "
@@ -10267,7 +10315,8 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     message = f"{packages}\n\n{release_kind_line(kind)}"
     verdict = status_verdict(root, remote, base, landed) if without_ci else None
     state = {"tag": tag, "landing": landing, "target": target, "base": base, "landed": landed,
-             "remote": remote, "landing_mode": mode}
+             "remote": remote, "landing_mode": mode,
+             "before": version_text(before) if before is not None else ""}
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
                         release_description(tag, packages, kind), then, tracker, mode,
@@ -10295,7 +10344,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     except Exception:
         abandon_landing(root, target, landing)
         raise
-    return finish_release(root, state, commit)
+    return finish_release(root, state, commit, door)
 
 
 def read_back_release(root: Path, tag: str) -> str:
@@ -10332,9 +10381,11 @@ def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
             "nothing was tagged:\n" + "\n".join(f"  {refusal}" for refusal in refusals))
 
 
-def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
+def finish_release(root: Path, state: dict[str, object], commit: str,
+                   door: GitHub | None = None) -> str:
     """After the read-back: the checkout at the landed release commit, its tag pushed or left to
-    the release workflow, the landing branch gone."""
+    the release workflow, the landing branch gone, and, where the release moves the next major's
+    upgrade section, each open major pull request told through `door` (section_moved_notices)."""
     target, landing, tag = str(state["target"]), str(state["landing"]), str(state["tag"])
     checked_git(root, "switch", "-q", target)
     checked_git(root, "merge", "-q", "--ff-only", commit)
@@ -10348,7 +10399,74 @@ def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     deleted = run_git(root, "push", "origin", f":refs/heads/{landing}")
     if deleted.returncode != 0:
         print(f"{landing} stays on origin: {failure_detail(deleted)}")
+    if state.get("before"):
+        section_moved_notices(root, door, sibling("upgrade_guide").parse(str(state["before"])), tag)
     return f"Released {tag} in {commit[:12]} on {target}"
+
+
+def section_moved_notices(root: Path, door: GitHub | None, before: tuple[int, int, int],
+                          tag: str) -> list[int]:
+    """Where the release `tag` after `before` moves the next major's upgrade section (`## SE 24` to
+    `## SE 25`), comment on each open pull request into the integration branch whose field report
+    states a major release kind and whose head's guide lacks the new section
+    (templates/section-moved.md): the major-guide gate refuses it at landing until its steps move
+    there. Returns the pull requests commented on. Without a door (the release's hand-off), the
+    line printed names the step for the session; a pull request whose head cannot be read is
+    named too. The release has landed: nothing here refuses it."""
+    guide = sibling("upgrade_guide")
+    following = released_version(guide.parse(tag), "major")
+    if guide.label(following) == guide.label(released_version(before, "major")):
+        return []
+    name = origin_repository_name(root) or root.name
+    section = f"## {name} {guide.label(following)}"
+    if door is None:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`: comment on each "
+              "open pull request whose field report states a major release kind and whose head's "
+              f"{guide.GUIDE.as_posix()} lacks it, as templates/section-moved.md words it")
+        return []
+    try:
+        pulls = door.open_pulls(integration_branch(root))
+    except QueueError as error:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`, but the open "
+              f"pull requests could not be read ({error}): comment on each major one whose head "
+              "lacks it by hand, as templates/section-moved.md words it")
+        return []
+    noticed = []
+    for pull in pulls:
+        number = int(pull["number"])
+        try:
+            report = report_in(str(pull.get("body") or ""), f"pull request #{number}")
+        except QueueError:
+            continue
+        kind = RELEASE_KIND_PATTERN.search(report)
+        if kind is None or kind[1] != "major":
+            continue
+        head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+        text = file_at_head(root, str(head.get("sha") or ""), str(head.get("ref") or ""),
+                            guide.GUIDE.as_posix())
+        if text is None:
+            print(f"Pull request #{number} states a major release kind, but its head cannot be "
+                  f"read here: check that it holds `{section}` and comment by hand")
+            continue
+        if guide.holds(text, name, following):
+            continue
+        door.comment(number, interface_message("section-moved", tag=tag, section=section))
+        print(f"Commented on pull request #{number}: its head holds no `{section}`")
+        noticed.append(number)
+    return noticed
+
+
+def file_at_head(root: Path, sha: str, ref: str, path: str) -> str | None:
+    """The text of `path` at the pull request head `sha`, fetched from origin's `ref` where the
+    checkout lacks it; empty where the head holds no such file, None where the head is unknown."""
+    if not sha:
+        return None
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0 and ref:
+        run_git(root, "fetch", "-q", "origin", f"+refs/heads/{ref}:refs/remotes/origin/{ref}")
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+        return None
+    shown = run_git(root, "show", f"{sha}:{path}")
+    return shown.stdout if shown.returncode == 0 else ""
 
 
 @command("release", "release when SE asks: raise project.version by the highest Release-kind "
@@ -10947,18 +11065,45 @@ def fleet_home(root: Path, explicit: str | None) -> str:
     return found.url if found else ""
 
 
-@command("settings-check", "compare the fleet's settings the repository records (fleet/settings.toml) "
-                           "with the live ones, each difference in one line: main's ruleset "
-                           "through gh where it is signed in or from --ruleset, the scheduled "
-                           "tasks and the cloud environment from the answers of the session's "
-                           "list_triggers and get_environment tools; a part whose door is missing "
-                           "and a value recorded as unchecked are reported unchecked, never as a "
-                           "difference. Advisory: exit code 0 whatever it finds, 1 for a "
-                           "difference only with --strict. It only reads",
+def settings_api(root: Path, repo: str):
+    """The GitHub door the settings code calls (scripts/fleet_settings.py): one REST call through
+    gh on `repo`'s host, a refusal raised as `fleet_settings.Refused`."""
+    settings = sibling("fleet_settings")
+    host = repo_host(repo)
+
+    def api(method: str, path: str, data: dict | None = None) -> object:
+        try:
+            return rest_call(root, method, path, data, host)
+        except QueueError as error:
+            raise settings.Refused(str(error)) from None
+    return api
+
+
+def settings_github(root: Path, explicit: str | None, recorded: dict, apply: bool) -> list:
+    """The lines of the `recorded` GitHub settings against every repository of the tracker's owner
+    that works with SE, through gh (fleet_settings.github_lines); one unchecked line where no gh
+    reaches GitHub."""
+    settings = sibling("fleet_settings")
+    try:
+        repo = resolve_repo(root, explicit)
+    except QueueError as error:
+        return [settings.Line("unchecked", "repositories", f"no door: {error}")]
+    if hand_off():
+        return [settings.Line("unchecked", "repositories", "no door: gh reaches no GitHub here; run "
+                                                           "it where gh is signed in")]
+    owner = api_repo(repo).split("/")[0]
+    return settings.github_lines(settings_api(root, repo), owner, recorded, apply)
+
+
+@command("settings-check", "compare the settings SE records (fleet/settings.toml) with the live "
+                           "ones, each difference in one line: the GitHub settings of every "
+                           "repository of the tracker's owner that holds an se.toml through gh, "
+                           "the scheduled tasks and the cloud environment from the answers of the "
+                           "session's list_triggers and get_environment tools; a part whose door "
+                           "is missing and a value recorded as unchecked are reported unchecked, "
+                           "never as a difference. Advisory: exit code 0 whatever it finds, 1 for "
+                           "a difference only with --strict. It only reads",
          OPTIONAL_WORKTREE, REPO,
-         arg("--ruleset", type=Path, metavar="FILE",
-             help="the REST answer of GET repos/<owner>/<repo>/rules/branches/<branch>; default: "
-                  "read through gh where it is signed in"),
          arg("--scheduled-tasks", type=Path, metavar="FILE",
              help="the answer of the session's list_triggers tool (claude-code-remote)"),
          arg("--environment", type=Path, metavar="FILE",
@@ -10979,25 +11124,8 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
 
     try:
         recorded = settings.load(root, fleet_home(root, args.repo))
-        branch = str(recorded["ruleset"].get("branch") or integration_branch(root))
-        rules = answer(args.ruleset, "the ruleset read")
-        missing_rules = ""
-        if rules is None:
-            try:
-                repo = resolve_repo(root, args.repo)
-            except QueueError as error:
-                repo, missing_rules = None, f"no door: {error}"
-            if repo is not None and hand_off():
-                missing_rules = (f"no door: gh is not signed in; save the answer of GET "
-                                 f"repos/{api_repo(repo)}/rules/branches/{branch} and pass "
-                                 "--ruleset <file>")
-            elif repo is not None:
-                try:
-                    rules = GitHub(root, repo).api(f"rules/branches/{branch}")
-                except QueueError as error:
-                    missing_rules = f"gh could not read it: {error}"
         lines = settings.check(
-            recorded, (rules, missing_rules),
+            recorded, settings_github(root, args.repo, recorded, apply=False),
             (answer(args.scheduled_tasks, "list_triggers"),
              "no door: pass the session's list_triggers answer as --scheduled-tasks <file>"),
             (answer(args.environment, "get_environment"),
@@ -11006,6 +11134,35 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
         raise QueueError(str(error)) from error
     print(settings.report(lines))
     return 1 if args.strict and any(line.kind == "difference" for line in lines) else 0
+
+
+@command("settings-apply", "apply SE's GitHub settings (fleet/settings.toml: the merge options, "
+                           "main's ruleset, the Actions permissions and the labels, each <name> "
+                           "the repository's) to every repository of the tracker's owner that "
+                           "holds an se.toml, found by query, through gh; each change and each "
+                           "setting it could not apply in one line, the same in Markdown to "
+                           "--summary. Exit code 1 where a setting could not be applied. The "
+                           "workflow repo-settings runs it with the token of the secret "
+                           "SE_SETTINGS_TOKEN",
+         OPTIONAL_WORKTREE, REPO,
+         arg("--summary", type=Path, metavar="FILE",
+             help="append the run's summary in Markdown, such as the workflow's "
+                  "$GITHUB_STEP_SUMMARY"))
+def run_settings_apply(root: Path, args: argparse.Namespace) -> int:
+    settings = sibling("fleet_settings")
+    try:
+        lines = settings_github(root, args.repo, settings.load(root), apply=True)
+    except settings.SettingsError as error:
+        raise QueueError(str(error)) from error
+    if any(line.where == "repositories" and line.text.startswith("no door") for line in lines):
+        raise QueueError(f"settings-apply: {lines[0].text}; in the workflow repo-settings, gh's "
+                         "GH_TOKEN is the secret SE_SETTINGS_TOKEN: set it")
+    text, summary = settings.applied(lines)
+    print(text)
+    if args.summary is not None:
+        with args.summary.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(summary)
+    return 1 if any(line.kind == "refused" for line in lines) else 0
 
 
 @command("beat", "the worker's claim heartbeat, `se issues beat` (components/delegation), which the "
@@ -11142,9 +11299,9 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
-     ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
+     ("integrate", "rehearse", "release", "release-trailer", "major-guide-gate", "refs request", "refs apply", "suite",
       "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "box start", "box end", "box sweep", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
-      "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
+      "leftovers", "work-check", "settings-check", "settings-apply", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs
 #: (se_components.routed); every other command writes, or a hook, CI or a command runs it.
@@ -11167,9 +11324,10 @@ READ_ONLY_COMMANDS = {
     "fleet-check": "Lists every stuck or stray piece of work, each with its issue, pull request "
                    "and remedy, or says healthy. Use it to see what needs attention across the "
                    "fleet.",
-    "settings-check": "Compares the fleet's settings the repository records (fleet/settings.toml) "
-                      "with the live ones, one line per difference; advisory. Use it to see "
-                      "whether main's ruleset, the scheduled tasks or the cloud environment drifted.",
+    "settings-check": "Compares the settings SE records (fleet/settings.toml) with the live ones, "
+                      "one line per difference; advisory. Use it to see whether the GitHub "
+                      "settings of a repository that works with SE, the scheduled tasks or the "
+                      "cloud environment drifted.",
     "parity": "Compares two commits' trees, such as one branch on two remotes, path by path apart "
               "from dependency lockfiles (se.lock, uv.lock). Use it to check that two remotes "
               "hold the same source.",

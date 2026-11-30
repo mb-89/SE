@@ -31,6 +31,13 @@ group = "Integration"
 help = "print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind, a re-integration's too; push requires it"
 class = "batch"
 
+[commands."work_tickets.py major-guide-gate"]
+usage = "work_tickets.py major-guide-gate --worktree WORKTREE [--release-kind KIND] [--step STEP]\n                                 [--then THEN] [--left LEFT]"
+summary = "refuse a tree whose upgrade guide holds a section heading twice, and ..."
+group = "Integration"
+help = "refuse a tree whose upgrade guide holds a section heading twice, and one whose release kind is major without the guide's section for the next release (major_guide_gate): `se delivery deliver` asks it on the merged tree before it pushes, as the landing does"
+class = "batch"
+
 [commands."work_tickets.py refs request"]
 usage = "work_tickets.py refs request --worktree WORKTREE --triples-file TRIPLES_FILE [--repo REPO]\n                             [--read-back] [--request-id REQUEST_ID] [--run-url RUN_URL]\n                             [--conclusion CONCLUSION] [--log-file LOG_FILE]\n                             issue"
 summary = "for the integrator: post the triples on the issue, run ref- ..."
@@ -212,13 +219,20 @@ help = "print what is due in the work as JSON, for the se binary's start-check, 
 class = "batch"
 
 [commands."work_tickets.py settings-check"]
-usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--ruleset FILE]\n                               [--scheduled-tasks FILE] [--environment FILE] [--strict]"
-summary = "compare the fleet's settings the repository records ..."
+usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--scheduled-tasks FILE]\n                               [--environment FILE] [--strict]"
+summary = "compare the settings SE records (fleet/settings.toml) with the live ..."
 group = "Integration"
-help = "compare the fleet's settings the repository records (fleet/settings.toml) with the live ones, each difference in one line: main's ruleset through gh where it is signed in or from --ruleset, the scheduled tasks and the cloud environment from the answers of the session's list_triggers and get_environment tools; a part whose door is missing and a value recorded as unchecked are reported unchecked, never as a difference. Advisory: exit code 0 whatever it finds, 1 for a difference only with --strict. It only reads"
+help = "compare the settings SE records (fleet/settings.toml) with the live ones, each difference in one line: the GitHub settings of every repository of the tracker's owner that holds an se.toml through gh, the scheduled tasks and the cloud environment from the answers of the session's list_triggers and get_environment tools; a part whose door is missing and a value recorded as unchecked are reported unchecked, never as a difference. Advisory: exit code 0 whatever it finds, 1 for a difference only with --strict. It only reads"
 class = "interactive"
 read-only = true
-mcp = "Compares the fleet's settings the repository records (fleet/settings.toml) with the live ones, one line per difference; advisory. Use it to see whether main's ruleset, the scheduled tasks or the cloud environment drifted."
+mcp = "Compares the settings SE records (fleet/settings.toml) with the live ones, one line per difference; advisory. Use it to see whether the GitHub settings of a repository that works with SE, the scheduled tasks or the cloud environment drifted."
+
+[commands."work_tickets.py settings-apply"]
+usage = "work_tickets.py settings-apply [--worktree WORKTREE] [--repo REPO] [--summary FILE]"
+summary = "apply SE's GitHub settings (fleet/settings.toml: the merge options, ..."
+group = "Integration"
+help = "apply SE's GitHub settings (fleet/settings.toml: the merge options, main's ruleset, the Actions permissions and the labels, each <name> the repository's) to every repository of the tracker's owner that holds an se.toml, found by query, through gh; each change and each setting it could not apply in one line, the same in Markdown to --summary. Exit code 1 where a setting could not be applied. The workflow repo-settings runs it with the token of the secret SE_SETTINGS_TOKEN"
+class = "batch"
 
 [commands."work_tickets.py parity"]
 usage = "work_tickets.py parity [--worktree WORKTREE] left right"
