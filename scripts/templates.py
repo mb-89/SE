@@ -460,6 +460,8 @@ TEMPLATE_SUFFIX = ".md"  # a template is the note templates/<name>.md
 #: A template manifest, `templates/<name>/manifest.md`, its template nodes beside it in that folder
 #: (the module docstring: Template manifests).
 MANIFEST_FILE = "manifest.md"
+#: The README a templates/ folder may hold, which no engine reads as a template.
+README_FILE = "README.md"
 #: A template manifest's version, as obs writes it: one to three whole numbers joined by dots.
 MANIFEST_VERSION = re.compile(r"^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}$")
 #: A template manifest's table of contents: one chapter per line, `- [[<note>]]` or
@@ -1019,8 +1021,9 @@ def _template_files(root: Path, tree: bool, folder: Path | None = None) -> dict[
 
 
 def _template_file(name: str) -> bool:
-    """Whether a file of `templates/` is read: a template note, or the term list."""
-    return name.endswith(TEMPLATE_SUFFIX) or name == TERMS_FILE
+    """Whether a file of `templates/` is read: a template note, or the term list; the folder's
+    README (README_FILE) says what the folder is for and is no template."""
+    return (name.endswith(TEMPLATE_SUFFIX) and name != README_FILE) or name == TERMS_FILE
 
 
 def _folder_files(folder: Path) -> dict[str, str]:
