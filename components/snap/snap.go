@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Package snap reads the GitHub snapshot names kern's GitHub component writes
 // (kern/components/github), whichever backend read them: GitHub's REST JSON
 // through the token or the proxy, the session's tool JSON through the relay. It is SE's
