@@ -581,7 +581,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
      placed first, calls kern's finder in place of `se_modules.py sync --quiet`, as
      [The one owner](#the-one-owner) says.
    - The greeting reads `se components list --json`, and `[project] components` goes.
-   - `se component add` becomes `se components new`; `build_docs.py` adds the html adapter with
+   - `se component add` becomes `se components new`; the render component adds the html adapter with
      `obs components add obs-html` at obs's new major; `RUNME.conf` declares `service github`.
    - docs/modules.md "Modules", "Start and refresh", "Ad hoc components" and "Project settings";
      `tests/test_se_modules.py`, `tests/test_start_components.py`.

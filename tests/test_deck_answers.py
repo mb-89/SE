@@ -1,4 +1,4 @@
-"""The decision deck's answers bundle (scripts/deck_answers.js) on a fake of obs-html and of the hosts' runtimes.
+"""The decision deck's answers bundle (components/render/deck/deck_answers.js) on a fake of obs-html and of the hosts' runtimes.
 
 Every mode of BUNDLE_MODES runs in one node run (`bundled`): the ways the answers leave through the Claude
 app's runtime, what the reader is told, each host's adapter and the deck's open or closed state. The real
@@ -10,15 +10,13 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS))
-import deck  # noqa: E402
+BUNDLE = ROOT / "components" / "render" / "deck" / "deck_answers.js"
+BUNDLE_ID = "se-answers"  # the id deck_answers.js registers with (components/render/deck BundleID)
 from test_deck import PAYLOAD, STATE_ENTRIES  # noqa: E402
 
 
@@ -137,7 +135,7 @@ def bundled() -> dict[str, dict]:
     """What the bundle did in each of BUNDLE_MODES, by the mode's JSON: one node run for them all."""
     if shutil.which("node") is None:
         pytest.skip("node is not installed")
-    result = subprocess.run(["node", "-e", BUNDLE_DOUBLE, str(SCRIPTS / "deck_answers.js"), json.dumps(PAYLOAD),
+    result = subprocess.run(["node", "-e", BUNDLE_DOUBLE, str(BUNDLE), json.dumps(PAYLOAD),
                              json.dumps(BUNDLE_MODES)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     return {_mode_key(mode): calls for mode, calls in zip(BUNDLE_MODES, json.loads(result.stdout), strict=True)}
@@ -162,7 +160,7 @@ def _send_warnings(calls: dict) -> list[str]:
 
 def test_the_bundle_saves_answers_json_and_sends_the_comment_to_claude(bundled):
     calls = _bundle(bundled, files="ok", comment="ok")
-    assert calls["application"] == [deck.BUNDLE_ID, []]
+    assert calls["application"] == [BUNDLE_ID, []]
     assert (calls["namespace"], calls["id"]) == ("obsHtml.answers", "claude-artifact")
     assert calls["result"] == {"ways": ["answers.json", "comment"], "failed": {}, "written": "answers.json",
                                "version": "v2", "comment": {"threadId": "t1"}}
@@ -337,7 +335,7 @@ def test_the_claude_app_adapter_uses_only_its_runtime(bundled):
 
 def test_a_local_deck_registers_no_sink_so_obs_html_takes_the_answers(bundled):
     calls = _host(bundled, "local")
-    assert calls["registered"] is False and calls["application"] == [deck.BUNDLE_ID, []]
+    assert calls["registered"] is False and calls["application"] == [BUNDLE_ID, []]
     assert calls["warnings"] == [] and calls["posted"] == []
 
 

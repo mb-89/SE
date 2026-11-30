@@ -37,8 +37,8 @@ it, how others solve it, and which solutions there are.
 - **People:** name people only by their role, never by name; names are private data
   ([pub-008](../work-model/references/rules.md#pub-008-roles-not-personal-names)).
 - **`## Current situation`:** what exists today and who uses it, in plain technical English,
-  with no stock first sentence: the note opens on the situation itself (`deck.py build` refuses a
-  chapter that opens with one of its `STOCK_OPENINGS`). The person: "Just write the current
+  with no stock first sentence: the note opens on the situation itself (`se render deck build` refuses
+  a chapter that opens with one of its stock openings). The person: "Just write the current
   situation in simple technical English. As goes for everything."
 - **Plain technical English throughout:** every section says what it means in the words an
   engineer outside SE would use; a term of SE's own is explained where it first appears, or
@@ -88,7 +88,7 @@ it, how others solve it, and which solutions there are.
 Nothing else goes before the fence: its options are the list of solutions the reader expands.
 Any longer material goes in `##` sections after it, which obs shows as tabs.
 
-`<se>/scripts/deck.py build` refuses a decision note without the three sections, in order, before
+`se render deck build` refuses a decision note without the three sections, in order, before
 its fence, so the deck shows them above the options. It warns of an option without `success`, a
 mark without `because`, or an option whose text names another's key or short name.
 
@@ -183,13 +183,14 @@ against their own total ("Task 1 of 2"), each with what to do, where, and what i
 
 ## Bringing decisions to the person
 
-The decisions the person must bless go to them as one deck, in one turn. `<se>/scripts/deck.py`
-builds standalone HTML and reads answers; its `--help` owns what each subcommand does.
+The decisions the person must bless go to them as one deck, in one turn. `se render deck`, the `se`
+binary's render component, builds standalone HTML and reads answers, `--se <se>` naming SE's checkout;
+its package, components/render/deck, owns what each command does.
 Never start a server or serve a deck.
 
 A deck may also carry record chapters, notes without a bless request and without a `pugh` fence, such as
 what was decided without the person and their [tasks](#tasks-for-the-person), beside at least one decision.
-Every chapter with a bless request is a decision note: `deck.py build` refuses one without the note's
+Every chapter with a bless request is a decision note: `se render deck build` refuses one without the note's
 sections and its `pugh` fence, so no deck brings the person a decision in prose.
 
 Independent answers are separate notes, one page each. Where a topic holds several answers the
@@ -198,7 +199,7 @@ page with a table of answers, which makes the person answer everything at once. 
 make sense only together, such as an option and the setting it needs, stay one note.
 
 1. Write the decision notes and their manifest into a scratch directory `<notes>`, then run
-   `uv run --no-project python <se>/scripts/deck.py build <notes> --destination <deck>.html --host <host>`.
+   `se render deck build --se <se> <notes> --destination <deck>.html --host <host>`.
    - `<host>` selects the deck adapter: `claude-app`, `claude-code` or `copilot`
      (`local` for any other).
    - Its chapters and their versions are in `<deck>.document.json` beside it, the obs Document it
@@ -206,7 +207,7 @@ make sense only together, such as an option and the setting it needs, stay one n
 2. Hand the deck to the person where they are, and end your turn; their answers arrive later, and
    nothing waits on them:
    - **The Claude app** (cloud and mobile), `--host claude-app`: publish `<deck>.html` with the
-     Artifact tool and the capabilities `deck.py --help` names, `artifact`, full-form `comments`
+     Artifact tool and the capabilities the deck command names, `artifact`, full-form `comments`
      and `downloads`, and send the person its link.
      - The publish's result says whether this session watches the artifact; where it does not,
        watch it with the `ArtifactComments` tool before sending the link, or no session can take
@@ -223,7 +224,7 @@ make sense only together, such as an option and the setting it needs, stay one n
        No server or listening process is needed.
      - If the person provides a saved `answers.json`, read that file on your next turn. Do not
        claim a local Send submits or saves answers unless that mechanism has been verified.
-3. Run `uv run --no-project python <se>/scripts/deck.py answers <answers.json>` and act on what it prints; add
+3. Run `se render deck answers --se <se> <answers.json>` and act on what it prints; add
    `--record <notes> --destination <record>.html` for [the record](#the-record).
    - Any verdict may carry a comment, Bless included: act on the comment too.
    - A decision that reads `comment` has the person's comment and no verdict: it is still open, so
@@ -234,12 +235,12 @@ make sense only together, such as an option and the setting it needs, stay one n
      with the verdict and the person's chat words as its comment, then step 3.
    - A chat message that names no verdict, or no decision it answers, is a comment: answer it.
 5. A deck is open from its first publish and closed when it is done; every page shows which
-   (`deck.py --help`, `--state`). Close it once each of its decisions is recorded, or once a
+   (the deck command's `--state`). Close it once each of its decisions is recorded, or once a
    newer deck supersedes it; a decision that reads `comment` keeps its deck open.
    - Build it closed into the same `<deck>.html`: an answered deck with
-     `deck.py answers <answers.json> --record <notes> --destination <deck>.html`, whose record is
+     `se render deck answers --se <se> <answers.json> --record <notes> --destination <deck>.html`, whose record is
      closed and shows the recorded answers; a superseded one with
-     `deck.py build <notes> --destination <deck>.html --state closed`.
+     `se render deck build --se <se> <notes> --destination <deck>.html --state closed`.
    - In the Claude app, republish it to its URL and stop watching it with the `ArtifactComments`
      tool: its Send then reaches no one and says so, and the watch is free for an open deck.
 

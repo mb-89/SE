@@ -3,8 +3,8 @@
 # question, the sources read, the findings, the recommendation as a decision note with its `pugh`
 # fence (templates/decision.md), and the work issue drafted where one follows. Learning (the
 # research of 27 to 29 Nov): each report was right in substance, and none followed SE's document
-# or decision shapes. scripts/research_report.py fills it through the Go engine, lays it out as an
-# obs vault and builds it with scripts/deck.py. scripts/templates.py owns this note's format.
+# or decision shapes. `se render research-report build` (components/render/report) fills it, lays it
+# out as an obs vault and builds it as a deck. scripts/templates.py owns this note's format.
 name: research-report
 version: 1.0.0
 kind: document

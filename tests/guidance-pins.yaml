@@ -109,6 +109,9 @@ release-trailer:
 reopen:
   - discover-cheap-load-late
   - guidance-comes-first
+report-request:
+  - discover-cheap-load-late
+  - guidance-comes-first
 requirement:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -167,6 +170,9 @@ scope-change:
   - discover-cheap-load-late
   - guidance-comes-first
 scope-order:
+  - discover-cheap-load-late
+  - guidance-comes-first
+session-report:
   - discover-cheap-load-late
   - guidance-comes-first
 skills-page:

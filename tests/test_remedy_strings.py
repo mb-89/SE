@@ -26,8 +26,6 @@ ALLOWED = (
      "prose: \"a script beside scripts/templates.py and what it defines\", no command"),
     ("scripts/se_modules.py", "se_modules.py resolved",
      "prose: the lock file's header line says what wrote it, no command"),
-    ("scripts/timeline.py", "deck.py builds",
-     "prose: the render group's description says what deck.py does, no command"),
 )
 SCRIPT = re.compile(r"(?<![\w}\-.])(?:[^\s`'\"(]*/)?([A-Za-z_][\w-]*)\.py(?![\w/.])")
 OPTION = re.compile(r"--[A-Za-z0-9][\w-]*")

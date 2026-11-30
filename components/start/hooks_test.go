@@ -217,3 +217,46 @@ func TestStoppedHooksNamesItsPathsWithForwardSlashes(t *testing.T) {
 		t.Fatalf("the folder itself: %q", line)
 	}
 }
+
+func mergeDriver(t *testing.T, repo string) string {
+	t.Helper()
+	out, err := git.Run(ctx, repo, "config", "--get", "merge."+start.MergeDriver+".driver")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+func TestSetMergeDriverSetsAMissingDriverOnceAndKeepsASetOne(t *testing.T) {
+	clone, _ := fresh(t)
+	for range 2 { // again: no change
+		if line := start.SetMergeDriver(ctx, clone); line != "" {
+			t.Fatalf("line %q", line)
+		}
+		if got := mergeDriver(t, clone); got != start.MergeDriverCommand {
+			t.Fatalf("merge driver %q", got)
+		}
+	}
+	if _, err := git.Run(ctx, clone, "config", "merge."+start.MergeDriver+".driver", "custom"); err != nil {
+		t.Fatal(err)
+	}
+	if line := start.SetMergeDriver(ctx, clone); line != "" {
+		t.Fatalf("line %q", line)
+	}
+	if got := mergeDriver(t, clone); got != "custom" {
+		t.Fatalf("a set driver changed to %q", got)
+	}
+}
+
+func TestSetMergeDriverLeavesAFolderWithoutSEAlone(t *testing.T) {
+	clone, _ := fresh(t)
+	if err := os.Remove(filepath.Join(clone, "se.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if line := start.SetMergeDriver(ctx, clone); line != "" {
+		t.Fatalf("line %q", line)
+	}
+	if got := mergeDriver(t, clone); got != "" {
+		t.Fatalf("merge driver %q", got)
+	}
+}
