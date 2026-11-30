@@ -12,6 +12,7 @@ import (
 	"se/components/checks"
 	"se/components/delegation"
 	"se/components/fleet"
+	publiccheck "se/components/public-check"
 	"se/components/queue"
 	"se/components/render"
 	"se/components/template"
@@ -61,6 +62,7 @@ func main() {
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}
+	cli.Add(publiccheck.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

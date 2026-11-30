@@ -31,6 +31,13 @@ import work_tickets
 pytestmark = pytest.mark.usefixtures("fake_git_door")
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+TERMS = Path(__file__).resolve().parents[1] / "components" / "public-check" / "terms.toml"
+#: The landing code of main that reads a data file beside it, as the Python public check read its
+#: terms there before its port (components/public-check).
+READER = (
+    "import tomllib\nfrom pathlib import Path\n\n"
+    "TERMS_FILE = Path(__file__).with_name('public-check-terms.toml')\n\n\n"
+    "def load_public_terms():\n    return tomllib.loads(TERMS_FILE.read_text(encoding='utf-8'))['term']\n")
 #: What `bridged`'s other end runs: the starting tree's argv and options as the door was asked, the
 #: child's channel to its parent and its stderr; its exit code.
 Program = Callable[[list[str], dict, work_tickets.ParentChannel, io.TextIOBase], int]
@@ -112,14 +119,15 @@ def se_checkout(tmp_path: Path, monkeypatch) -> Path:
     git("-C", str(root), "config", "user.name", "alice")
     git("-C", str(root), "config", "user.email", "alice@example.com")
     (root / "scripts").mkdir()
-    for name in ("work_tickets.py", "public_check.py", "public-check-terms.toml"):
-        (root / "scripts" / name).write_bytes((SCRIPTS / name).read_bytes())
+    (root / "scripts" / "work_tickets.py").write_bytes((SCRIPTS / "work_tickets.py").read_bytes())
+    (root / "scripts" / "public_check.py").write_text(READER, encoding="utf-8")
+    (root / "scripts" / "public-check-terms.toml").write_bytes(TERMS.read_bytes())
     git("-C", str(root), "add", "scripts")
     git("-C", str(root), "commit", "-q", "-m", "main")
     git("-C", str(root), "switch", "-q", "-c", "move")
     moved = root / "components" / "public-check" / "terms.toml"
     moved.parent.mkdir(parents=True)
-    moved.write_bytes((SCRIPTS / "public-check-terms.toml").read_bytes())
+    moved.write_bytes(TERMS.read_bytes())
     git("-C", str(root), "rm", "-q", "scripts/public-check-terms.toml")
     git("-C", str(root), "add", "components")
     git("-C", str(root), "commit", "-q", "-m", "Move the public check's terms")

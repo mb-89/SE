@@ -375,13 +375,20 @@ def test_a_snippet_s_example_written_through_its_schema_reads_back_alike_in_the_
     assert templates.check(template, templates.parse(template, text)) == []
 
 
+#: The person's request every worker prompt carries, so a worker whose host allows a push and a pull
+#: request only at the person's request delivers without asking anyone (work issue
+#: worker-prompt-authorizes-delivery).
+WORKER_DELIVERY_REQUEST = ("The person asks this session to push its work branch and open its pull request, "
+                           "whose description is its field report, as the work model's delivery says.")
+
 #: The prompt each role's agent file stated before its template (the integrator's worker start, the
 #: work model's Without gh, the catch-up skill's integrator prompt, docs/install.md's reviewer line),
 #: with the repository every template now adds; the retro's and the researcher's stated no lines.
 STATED_PROMPTS = {
     "worker-prompt": ("Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the "
                       "project's AGENTS.md).\nWork issue: <issue URL>\nRepository: <repository>\n"
-                      "Branch: <branch>\nIntegrator session to notify at delivery: <integrator session>"),
+                      "Branch: <branch>\nIntegrator session to notify at delivery: <integrator session>\n"
+                      + WORKER_DELIVERY_REQUEST),
     "integrator-prompt": ("Act as the integrator agent defined in <se>/agents/integrator.md (read it first, "
                           "plus the project's AGENTS.md).\nRepository: <repository>\nMain checkout: <path>\n"
                           "SE session for escalations: <SE session>"),

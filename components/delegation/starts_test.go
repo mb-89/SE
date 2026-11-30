@@ -57,6 +57,25 @@ func runWith(t *testing.T, door Door, command string, words ...string) (int, str
 	return code, stdout.String(), stderr.String()
 }
 
+// workerDeliveryRequest is the person's request every worker prompt carries, so a worker whose host
+// allows a push and a pull request only at the person's request delivers without asking anyone
+// (templates/worker-prompt.md, work issue worker-prompt-authorizes-delivery).
+const workerDeliveryRequest = "The person asks this session to push its work branch and open its pull request, " +
+	"whose description is its field report, as the work model's delivery says."
+
+func TestAFilledWorkerPromptCarriesThePersonsRequestToPushAndOpenThePullRequest(t *testing.T) {
+	for _, place := range []string{"worktree", "branch"} {
+		fields := `{"issue": "https://github.com/alice/se/issues/5", "repository": "alice/se", "place": "` + place +
+			`", "checkout": "feat-x", "report_to": "session_1"}`
+		var stdout, stderr bytes.Buffer
+		env := Env{SE: "../..", Door: listingDoor{}, Stdout: &stdout, Stderr: &stderr, Getenv: func(string) string { return "" }}
+		code := RunStart(context.Background(), env, "message write", []string{"worker-prompt", "--fields-json", fields})
+		if code != 0 || !strings.Contains(stdout.String(), "\n"+workerDeliveryRequest+"\n") {
+			t.Errorf("place %s: code %d, the prompt lacks the person's delivery request:\n%s%s", place, code, &stdout, &stderr)
+		}
+	}
+}
+
 func TestReadyAndCapacityAnswerTheirPythonCallersAsJSON(t *testing.T) {
 	door := listingDoor{[]any{O("number", 7, "title", "one-work", "body", "", "labels", []any{O("name", "work"), O("name", "ready")})}}
 	code, out, errs := runWith(t, door, "ready", "--json")

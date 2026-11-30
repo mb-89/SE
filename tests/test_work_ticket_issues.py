@@ -119,9 +119,9 @@ def scripted_git(fake_git_door):
 
 
 class PublicCheck:
-    """se's public check, a child process that cannot reach the in-process fake: each run's
-    arguments after the script; it passes, or with `hit` set fails naming it, and like
-    public_check.py records its verdict on the tree of `--rev` (scripts/verdicts.py). sync's check
+    """se's public check, `se public-check` (scripts/public_check_door.py `check`): each run's
+    arguments after the verb, without the `--se` that names SE's checkout; it passes, or with `hit`
+    set fails naming it, and like the check records its verdict on the tree of `--rev` (scripts/verdicts.py). sync's check
     of the tree it starts from (`--no-history`, which records no verdict) fails on `start_hit`
     alone, so a hit a branch brings is not one of the integration branch it starts from."""
 
@@ -131,7 +131,9 @@ class PublicCheck:
         self.start_hit: str | None = None
 
     def __call__(self, arguments: list) -> subprocess.CompletedProcess[str]:
-        self.runs.append([str(argument) for argument in arguments[2:]])
+        words = [str(argument) for argument in arguments[2:]]
+        at = words.index("--se")
+        self.runs.append(words[:at] + words[at + 2:])
         hit = self.hit
         if "--no-history" in map(str, arguments):
             hit = self.start_hit
@@ -143,14 +145,19 @@ class PublicCheck:
         return subprocess.CompletedProcess(arguments, 0, "public-check: passed\n", "")
 
 
+def is_public_check(arguments: list) -> bool:
+    """A run of `se public-check` with flags, as scripts/public_check_door.py `check` starts it."""
+    words = [str(argument) for argument in arguments]
+    return len(words) > 2 and Path(words[0]).name.startswith("se") and words[1] == "public-check" and words[2] != "text"
+
+
 @pytest.fixture
 def public_check_child(monkeypatch) -> PublicCheck:
     """The public check runs as PublicCheck; every other process goes through the process door as
     it would, to its fake."""
     check, real_run = PublicCheck(), work_tickets.process_door.run
     monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
-        check(arguments) if str(work_tickets.PUBLIC_CHECK) in map(str, arguments)
-        else real_run(arguments, **kwargs)))
+        check(arguments) if is_public_check(arguments) else real_run(arguments, **kwargs)))
     return check
 
 
@@ -1192,7 +1199,7 @@ def test_sync_stops_on_a_hit_in_the_tree_it_starts_from_naming_it(worktree, monk
 def test_sync_in_ses_own_checkout_leaves_the_check_to_ses_ci(worktree, monkeypatch, scripted_git,
                                                             public_check_child):
     (worktree / "scripts").mkdir()
-    (worktree / "scripts" / "public_check.py").write_text("", encoding="utf-8")
+    (worktree / "components" / "public-check").mkdir(parents=True)
     scripted_git.answer = lambda argv: (0, "abc1234\n" if "rev-parse" in argv else "")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
     assert run(worktree, "sync") == 0
@@ -1902,7 +1909,7 @@ def fast_forwarded_onto_origin(checkout: Path, commit: str) -> bool:
     return (full == git("rev-parse", "origin/main") == git("rev-parse", "main")
             and len(git("rev-list", "--parents", "-1", full).split()) == 2
             and git("log", "-1", "--format=%an <%ae>|%cn <%ce>", full) == "mb <mb>|mb <mb>"
-            and not work_tickets.sibling("public_check").message_addresses(
+            and not work_tickets.sibling("public_check_door").message_addresses(
                 git("log", "-1", "--format=%B", full)))
 
 
@@ -5639,7 +5646,7 @@ def test_push_runs_the_public_check_gate_first(main_checkout, fake_push, monkeyp
         return subprocess.CompletedProcess(arguments, 1, "hit: file.txt (e-mail address)", "")
 
     monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
-        public_check(arguments) if str(work_tickets.PUBLIC_CHECK) in arguments
+        public_check(arguments) if is_public_check(arguments)
         else subprocess.CompletedProcess(arguments, 1, "", "")
     ))
     assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
