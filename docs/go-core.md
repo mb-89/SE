@@ -717,6 +717,11 @@ input of `se`: the release guard refuses it without `**Component kinds:** se <ki
 landing gives `se` its next version, so a new kern reaches sessions only in a new `se`
 ([Component versions](settings.md#component-versions)).
 
+What the newer kern breaks in SE's tests is the move's to fix, a gap `kernGaps` names that kern
+now meets included. A fake that answers a read it refused before lets a check that stopped early
+run whole: right, SE's code reads only what kern's door answers; wrong, a test that dodges the
+check, or a hand-made fake that answers what kern's does not.
+
 ### Switching components on and off
 
 The application's `wiring.toml` names its instances; a shared component runs only where an
