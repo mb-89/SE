@@ -1229,6 +1229,45 @@ def test_a_ref_refused_for_another_reason_names_a_rerun_and_no_ruleset(checkout)
     assert "Settings > Rules > Rulesets" not in error
 
 
+# GitHub's refusal of a tag on a commit that changes a workflow, as obs's v10.6.0 met it (SE#2267).
+WORKFLOWS_REFUSAL = ("refusing to allow a GitHub App to create or update workflow "
+                     "`.github/workflows/release-tag.yml` without `workflows` permission")
+
+
+@pytest.mark.parametrize("why", ["a tag ruleset forbids it", WORKFLOWS_REFUSAL])
+def test_a_refused_tag_of_an_older_version_warns_and_fails_no_later_release(checkout, why):
+    """obs's v10.6.3 run went red on v10.6.0's tag, which it caught up and could never push
+    (SE#2267): only this release's refs fail the run; an older one's is a warning with its remedy."""
+    missed_release(checkout)
+    result = run_workflow(checkout, refused="refs/tags/v1.3.0", why=why)
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert not [line for line in result.stdout.splitlines() if line.startswith("::error::")]
+    warning, = (line for line in result.stdout.splitlines() if line.startswith("::warning::Release: origin"))
+    assert warning.startswith("::warning::Release: origin refused refs/tags/v1.3.0, an older version's tag")
+    assert why in warning
+    assert "v1" in origin_tags(checkout) and "v1.3.0" not in origin_tags(checkout)
+
+
+@pytest.mark.parametrize("ref", ["refs/tags/v4.4.0", "refs/tags/v4"])
+def test_a_refused_ref_of_this_release_still_fails_the_run(checkout, ref):
+    next_major(checkout)
+    result = run_workflow(checkout, refused=ref)
+    assert result.returncode == 1, result.stderr + result.stdout
+    error, = (line for line in result.stdout.splitlines() if line.startswith("::error::"))
+    assert error.startswith(f"::error::Release: origin refused {ref} (")
+
+
+def test_a_workflows_permission_refusal_names_the_token_it_needs(checkout):
+    next_major(checkout)
+    result = run_workflow(checkout, refused="refs/tags/v4.4.0", why=WORKFLOWS_REFUSAL)
+    assert result.returncode == 1, result.stderr + result.stdout
+    error, = (line for line in result.stdout.splitlines() if line.startswith("::error::"))
+    remedy = error.split("); ", 1)[1]
+    assert remedy.startswith("its commit changes a workflow"), error
+    assert "push refs/tags/v4.4.0 once with a token holding the `workflows` scope" in remedy
+    assert "Settings > Rules > Rulesets" not in error
+
+
 @pytest.mark.distinct("asserts the major tag moves to the newest release")
 def test_the_workflow_force_updates_a_major_tag_behind_its_newest_release(checkout):
     missed_release(checkout)

@@ -82,20 +82,33 @@ jobs:
                   git("tag", "--force", tag, commit)
                   created.append(f"+refs/tags/{tag}")
                   print(f"Release {tag}: moved to {commit[:7]} ({name})")
-          # Each ref on its own, so one refused ref is named and the others still land.
+          # Each ref on its own, so one refused ref is named and the others still land. Only this
+          # release's refs, its version's tag and its major tag, fail the run: an older version's tag
+          # caught up here is a warning, so a known refusal never hides a later release's own.
+          own = {f"refs/tags/v{current}", f"refs/tags/v{major}"} if current is not None else set()
           refused = 0
           for ref in created:
               pushed = subprocess.run(["git", "push", "origin", ref], capture_output=True, text=True)
               if pushed.returncode != 0:
-                  refused += 1
                   reason = " ".join(line.strip() for line in pushed.stderr.splitlines()
                                     if line.strip().startswith(("remote:", "!", "error:"))) or pushed.stderr.strip()
-                  # A ruleset's refusal names its rule; another (missing necessary objects) passes on a rerun.
-                  if re.search(r"GH013|rule violation|ruleset|protected ref|being restricted", pushed.stderr, re.I):
+                  # A tag on a commit that changes a workflow needs the workflows scope, which a
+                  # release's token never holds; a ruleset's refusal names its rule; another (missing
+                  # necessary objects) passes on a rerun.
+                  if re.search(r"without `?workflows?`? permission|workflows? scope", pushed.stderr, re.I):
+                      remedy = ("its commit changes a workflow, which this job's token may not push: push "
+                                f"{ref.lstrip('+')} once with a token holding the `workflows` scope "
+                                f"(git push origin {ref})")
+                  elif re.search(r"GH013|rule violation|ruleset|protected ref|being restricted", pushed.stderr, re.I):
                       remedy = ("allow this workflow to push it, as the repository's tag rulesets "
                                 "(Settings > Rules > Rulesets) decide, then rerun this job")
                   else:
                       remedy = ("rerun this job: the refusal names no ruleset, and a transient one passes on a "
                                 "rerun; where it fails again, the reason above names what to fix")
-                  print(f"::error::Release: origin refused {ref.lstrip('+')} ({reason}); {remedy}")
+                  if ref.lstrip("+") in own:
+                      refused += 1
+                      print(f"::error::Release: origin refused {ref.lstrip('+')} ({reason}); {remedy}")
+                  else:
+                      print(f"::warning::Release: origin refused {ref.lstrip('+')}, an older version's tag "
+                            f"this run caught up, which fails no later release ({reason}); {remedy}")
           sys.exit(1 if refused else 0)

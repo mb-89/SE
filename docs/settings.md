@@ -551,10 +551,14 @@ not tags (Claude's cloud sessions).
   or force-updates it to the newest release of that major, so others follow se's reusable workflows
   by major version. An older major's tag is its own releases' to push; a run never creates or moves
   it.
-- Each tag is pushed on its own: a refused one fails the run with one line naming the tag, origin's
-  reason and the remedy, and the others still land. The remedy is the repository's tag rulesets
-  where origin's reason names a rule; otherwise it is a rerun first, as a transient refusal
-  (`missing necessary objects`) passes on one.
+- Each tag is pushed on its own: a refused one is one line naming the tag, origin's reason and the
+  remedy, and the others still land. Only this release's refs, its version's tag and its major
+  tag, fail the run; an older version's tag the run caught up is a warning, so a refusal it can
+  never get past does not hide a later release's own.
+- The remedy is a token holding the `workflows` scope, used once to push that tag, where origin
+  refuses it for want of the `workflows` permission (its commit changes a workflow, which the job's
+  token may not push); the repository's tag rulesets where origin's reason names a rule; otherwise
+  a rerun first, as a transient refusal (`missing necessary objects`) passes on one.
 - Without `release`, `work_tickets.py release` pushes the tag itself once its commit landed;
   another value is refused, naming the file.
 
