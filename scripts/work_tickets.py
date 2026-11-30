@@ -12581,9 +12581,11 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
 @command("settings-apply", "apply SE's GitHub settings (fleet/settings.toml: the merge options, "
                            "main's ruleset, the Actions permissions and the labels, each <name> "
                            "the repository's) to every repository of the tracker's owner that "
-                           "holds an se.toml, found by query, through gh; each change and each "
-                           "setting it could not apply in one line, the same in Markdown to "
-                           "--summary. Exit code 1 where a setting could not be applied. The "
+                           "holds an se.toml the token reads, found by query, through gh; each "
+                           "change, each setting it could not apply and each repository outside "
+                           "the token (its se.toml answers HTTP 403 or 404) in one line, the same "
+                           "in Markdown to --summary. Exit code 1 where a setting of a reachable "
+                           "repository could not be applied. The "
                            "workflow repo-settings runs it with the token of the secret "
                            "SE_SETTINGS_TOKEN",
          OPTIONAL_WORKTREE, REPO,
