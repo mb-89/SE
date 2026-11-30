@@ -12,7 +12,7 @@ import pytest
 def test_the_command_runs_the_verb_with_its_paths_absolute_and_answers_as_it(fake_processes, monkeypatch,
                                                                              capsys, tmp_path):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(go_door, "binary", lambda root=None: "se")
+    monkeypatch.setattr(go_door, "binaries", lambda root=None: ["se"])
     fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 1, "out\n", "err\n"))
     assert go_door.main(["overhaul", "check", "--repo", ".", "--se", "sub", "--json"]) == 1
     [call] = fake_processes.calls
@@ -27,7 +27,7 @@ def test_without_a_verb_the_command_says_so(capsys):
 
 
 def test_a_binary_older_than_the_verb_is_built_from_ses_components(fake_processes, monkeypatch, capsys):
-    monkeypatch.setattr(go_door, "binary", lambda root=None: "se")
+    monkeypatch.setattr(go_door, "binaries", lambda root=None: ["se"])
     fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 2, "", "unknown verb\n"))
     fake_processes.on("go", lambda call: subprocess.CompletedProcess(call.words, 0, "passed\n", ""))
     assert go_door.main(["overhaul", "check", "--repo", "/abs"]) == 0

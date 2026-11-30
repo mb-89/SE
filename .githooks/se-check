@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs se's public check, `se public-check` (components/public-check, AGENTS.md "Public safety"),
+# with the arguments given, on the repository in the working directory; its verdict names the commit
+# of se's checkout, this folder's parent. The binary is the session's (.se/.runtime/kern.path of
+# se's checkout), else ~/.se/bin/se, else se on the PATH, as scripts/go_door.py chooses it; where
+# none carries the verb, it is built from se's own components/ into .se/.runtime/se-check, so no
+# check is skipped.
+se="$(cd "$(dirname "$0")/.." && pwd)"
+for binary in "$(cat "$se/.se/.runtime/kern.path" 2>/dev/null)" "$HOME/.se/bin/se" "$HOME/.se/bin/se.exe" \
+    "$(command -v se 2>/dev/null)"; do
+    if [ -n "$binary" ] && [ -f "$binary" ] && "$binary" help public-check >/dev/null 2>&1; then
+        exec "$binary" public-check --se "$se" "$@"
+    fi
+done
+built="$se/.se/.runtime/se-check"
+if command -v go >/dev/null 2>&1 && [ -f "$se/components/go.mod" ] &&
+    go -C "$se/components" build -o "$built" ./cmd/se >&2; then
+    exec "$built" public-check --se "$se" "$@"
+fi
+echo "se-check: error: no se binary carries public-check and no go builds it from $se/components; install SE's binary (docs/install.md); refusing" >&2
+exit 2

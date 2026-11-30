@@ -148,20 +148,20 @@
     "--work-issue",
 ]
 "public_check.py" = [
-    "--branch",
-    "--built",
-    "--default-branch",
-    "--digests",
-    "--history",
-    "--message-file",
-    "--no-history",
-    "--own-line",
-    "--push",
-    "--range",
-    "--remote",
-    "--repo",
-    "--rev",
-    "--staged",
+    "--branch (deprecated)",
+    "--built (deprecated)",
+    "--default-branch (deprecated)",
+    "--digests (deprecated)",
+    "--history (deprecated)",
+    "--message-file (deprecated)",
+    "--no-history (deprecated)",
+    "--own-line (deprecated)",
+    "--push (deprecated)",
+    "--range (deprecated)",
+    "--remote (deprecated)",
+    "--repo (deprecated)",
+    "--rev (deprecated)",
+    "--staged (deprecated)",
 ]
 "python_syntax.py" = [
     "--root",
@@ -222,8 +222,8 @@
     "file",
 ]
 "rewrite_history.py" = [
-    "--identity",
-    "--repo",
+    "--identity (deprecated)",
+    "--repo (deprecated)",
 ]
 "rule_book.py" = [
     "--book",
