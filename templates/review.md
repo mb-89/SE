@@ -1,6 +1,6 @@
 ---
 # The review comment `review.py file` posts: its JSON block, checked by review.py's own
-# checked_report. scripts/templates.py's docstring owns this note's format.
+# checked_report. components/template's package doc owns this note's format.
 name: review
 version: 1.0.0
 kind: document

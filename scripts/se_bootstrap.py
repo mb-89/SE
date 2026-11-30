@@ -14,7 +14,7 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
   Copilot's PreCompact) runs only the core and the greeting. Every other start runs, in order: the
   update (`se start-update`; where it moved SE, the moved tree's `bootstrap.sh --hook` runs once
   more, carrying what this one said in SE_START_REFRESHED), the components step (`se start-components`), the commit identity
-  (`work_tickets.py identity`), the file gate's line (`se_templates.py gate --runtime`), the core
+  (`work_tickets.py identity`), the file gate's line (`se templates gate --runtime`), the core
   (`se start` and the session's start handed to it, unless SE_HOOK_CORE or `[hooks] core` of
   `~/.se/local.toml` is off), the hooks (`se start-hooks`), and SE's greeting (`se start-status
   --hook`) carrying every line said on the way and the core's state. Every hook start reloads
@@ -733,11 +733,15 @@ class Start:
 
     def file_gate(self) -> None:
         """The file gate's line (docs/templating.md "Templates"): where a template claims a path, the line
-        in <project>/.se/.runtime/templates-files, which se_hook.sh reads; removed otherwise."""
+        in <project>/.se/.runtime/templates-files, which se_hook.sh reads, as the se binary in place
+        writes it (`se templates gate --runtime`); removed otherwise, and where no binary is in place."""
         if not self.hook or self.compact:
             return
         line = self.runtime / "templates-files"
-        if not self.manifest.is_file() or self.script("se_templates.py", "gate", "--runtime", str(self.project)) != 0:
+        binary = self.locate() if self.manifest.is_file() else None  # in place already; this step places none
+        if binary is None or not executable(binary.path) or process_door.run(
+                [str(binary.path), "templates", "gate", "--runtime", str(self.project), "--se", str(self.se_root)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.environment).returncode != 0:
             line.unlink(missing_ok=True)
 
     def core(self) -> None:

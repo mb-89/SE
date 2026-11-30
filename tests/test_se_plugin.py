@@ -69,9 +69,8 @@ def _pages_before_templates(found) -> dict[PurePosixPath, bytes]:
 
 
 def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_byte():
-    import templates
+    import template_door
 
-    catalog = templates.load(ROOT, tree=True)
     found = se_plugin.layout_inventory(ROOT)
     written = se_plugin.pages(found)
     before = _pages_before_templates(found)
@@ -89,7 +88,7 @@ def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_by
                   "rows": [{"name": se_plugin._cell(a), "text": se_plugin._cell(b)} for a, b in rows[name]]}
         committed = expected[path]
         assert se_plugin.same((ROOT / path).read_bytes(), committed), path
-        assert templates.render(catalog[name], values).encode("utf-8") == committed, path
+        assert template_door.render(name, values, **template_door.OWN).encode("utf-8") == committed, path
         assert written[path] == committed == before[path], path
 
 

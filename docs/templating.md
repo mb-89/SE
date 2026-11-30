@@ -7,9 +7,15 @@ document and the packages that build it. This section holds the commands of the 
 today.
 
 One Markdown note per template under `templates/`, its front matter the fields and its body the
-skeleton with an instruction per section, is read by one engine, `scripts/templates.py`, whose
-docstring owns the note's format, the field kinds, the selection order, the two severities and the
-marker a rendered document carries, `<!-- se:template <repository>/<name> <version> <digest> -->`.
+skeleton with an instruction per section, is read by one engine, the Go component `template`.
+Its package doc owns the note's format, the field kinds, the selection order, the two severities
+and the marker a rendered document carries,
+`<!-- se:template <repository>/<name> <version> <digest> -->`.
+
+The engine's commands are the se binary's `se templates <command>`. The Python scripts
+`scripts/templates.py` and `scripts/se_templates.py` are deprecated forwards to `se templates`
+(`scaffold` to `se template scaffold`, `interfaces` to `interfaces.py`) that go in the next major
+([docs/upgrading.md "SE 25"](upgrading.md#se-25)).
 
 The templates own the shape of issues; the GitHub issue templates in `.github/ISSUE_TEMPLATE/`
 are advice beside them.
@@ -34,6 +40,7 @@ both.
 | `templates/field-report.md` | A work pull request's description: the field report between its markers. |
 | `templates/finding-ref.md` | A finding's reference in a work issue: the run's kind and number and the finding's number in its report. |
 | `templates/go-module.md` | A Go module: its go.mod, its package with the entry Run, a test, and slots for its own content. |
+| `templates/go-package.md` | A Go package under components/: its file with the package doc, its test, and slots for its own content. |
 | `templates/handover.md` | Where the work stands for the next session on this machine: state, open work, branches, parked decisions, how to resume. |
 | `templates/housekeeping.md` | The owner's housekeeping pull request: no field report, only its release kind. |
 | `templates/integrator-prompt.md` | An integrator session's prompt: its agent file, the repository, the main checkout it owns, SE's session for escalations, and an optional scope. |
@@ -46,9 +53,10 @@ both.
 | `templates/overhaul-questions.md` | The questions an overhaul asks beside the standing questions, one section each. |
 | `templates/planned-split.md` | A planned split of a filed work issue: the pieces, each with its issue, its branch and what it takes, in the order they land. |
 | `templates/pugh.md` | A Pugh matrix in obs's `pugh` fence: weighted criteria and at least two options. |
-| `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
+| `templates/python-component.md` | A Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
+| `templates/python-test.md` | A Python test file: its template marker, its docstring naming what it holds, and a test that calls its code in-process. |
 | `templates/raid-entry.md` | One RAID entry: a risk, an assumption, an issue or a dependency, with its owner and status. |
 | `templates/raid-register.md` | A RAID register: its risks, assumptions, issues and dependencies, one raid-entry each. |
 | `templates/re-scope.md` | A re-scope of a work issue: what landed, what moved to which issue, and what is dropped and why. |
@@ -102,14 +110,14 @@ without its alternative, the same text in two fields and an SE command that does
 writing rules (word counts, actors, one sentence per step, bare issue numbers, board lines, inside
 terms, unnamed blockers, the title's shape) only warn.
 
-`templates.py check <template> --body-file <file>` (or `--fields <file>`, the JSON `draft --json` prints)
-prints at most ten findings and exits 1 where one refuses; `templates.py draft <template>` prints the empty
-template and `templates.py list` names every template with its actions. They read `templates/` at `origin/main`
+`se templates check <template> --body-file <file>` (or `--fields <file>`, the JSON `draft --json` prints)
+prints at most ten findings and exits 1 where one refuses; `se templates draft <template>` prints the empty
+template and `se templates list` names every template with its actions. They read `templates/` at `origin/main`
 where it holds them, else the working tree (`--tree` always).
 
 `draft --json` also gives each field's shape (its kind, heading, whether it is required, its
 choices) and the template's JSON Schema, which a model's strict tool use takes as it stands;
-`templates.py schema <template>` prints that schema alone, generated from the template.
+`se templates schema <template>` prints that schema alone, generated from the template.
 
 The interface templates (`kind: interface` in their front matter) shape the texts SE shows,
 writes and its sessions pass to each other.
@@ -117,8 +125,9 @@ writes and its sessions pass to each other.
 No code sends `review-done` and `run-closed`, the reviewer's and the retro's end messages: their
 agents name them.
 
-`templates.py interfaces` writes each one's schema beside the code that uses it,
-`scripts/interfaces/<name>.json`, and `--check` names a file that differs from its template.
+`interfaces.py write` writes each one's schema beside the code that uses it,
+`scripts/interfaces/<name>.json`, from the data the Go template engine answers, and `interfaces.py
+check` names a file that differs from its template.
 
 Through `scripts/interfaces.py`:
 
@@ -132,16 +141,16 @@ Through `scripts/interfaces.py`:
   label of each part of a split report, and both reports the finding reference work issues name.
 
 A `file.write` template claims files by its `applies.paths` globs, such as a milestone's steps.
-`templates.py list --owned` names each owned glob.
+`se templates list --owned` names each owned glob.
 
-`templates.py check --path <file>` checks one against the template its front matter's
+`se templates check --path <file>` checks one against the template its front matter's
 `derived_from` names or the conditions pick, refuses one none picks and leaves unclaimed files free.
 
 The front matter and `#` title stay as they are, but for `derived_from`, `overlay` and
 `se_inputs_<template>`, which record the template version and its effective fields and rules.
 
 A document is checked against its recorded inputs, not changing acceptance criteria. Reopening
-adopts the newest inputs; an explicit `templates.py renew <template> --body-file <file>` opts in
+adopts the newest inputs; an explicit `se templates renew <template> --body-file <file>` opts in
 earlier ([docs/templates.md "The document"](templates.md#the-document)).
 
 `--templates <folder>` reads the templates from another folder.
@@ -150,20 +159,20 @@ A claimed file that breaks its template cannot be written by a file tool
 ([docs/templates.md "Fill"](templates.md#fill)), end a turn, be pushed or pass CI; each
 refusal names the file, the template and each finding.
 
-- `scripts/se_templates.py check-files` with `--changed` and a ref checks every claimed file changed
-  since that ref's merge base, committed or not, untracked ones too; its docstring owns the answer.
+- `se templates check-files` with `--changed` and a ref checks every claimed file changed
+  since that ref's merge base, committed or not, untracked ones too; components/template's package doc owns the answer.
 - `work_tickets.py stop-check` and `push` run it against `origin/<integration branch>`, CI's
   `check` job against the pull request's base. Where no template claims a path outside `.se/`, it
   checks nothing.
 - Under Copilot the Stop hook only advises.
 - SE's template gate parses the file each file tool's write leaves, never the edit text, and
-  denies one that breaks its template, naming each finding and `templates.py fill <template> --path`.
+  denies one that breaks its template, naming each finding and `se templates fill <template> --path`.
   - SE's start writes `.se/.runtime/templates-files` where a template claims a path, `claimed`
     and each owned glob, so the session hook (`components/hook`) picks in-process only calls on a path a glob
-    matches; a template added during a session is guarded from the next session's start. `scripts/se_templates.py`'s docstring (The
+    matches; a template added during a session is guarded from the next session's start. components/template's package doc (The
     file tools) owns the rest.
 
-An agent asks for a template through the MCP door's tool `templates`, `scripts/se_templates.py`: `list`
+An agent asks for a template through the MCP door's tool `templates` (`se templates`): `list`
 names the templates, `draft <template>` gives `draft --json`'s answer, and `check` finds all the filing
 commands below would refuse (private terms, the name rule, SE's commands too) or gives the
 Markdown to file.
@@ -181,15 +190,15 @@ it takes the template, the prompt, the raw input and the agent's fields.
 - With them it checks the document against the template and the raw input. Every field takes
   `Not in input` where the input does not say, and a field with `quote: true` refuses a quote the
   raw input does not hold word for word.
-- `templates.py fill` writes a claimed file to its `--path`, or the document to `--out` or stdout;
+- `se templates fill` writes a claimed file to its `--path`, or the document to `--out` or stdout;
   a refusal names every finding and writes nothing. The tool's `fill` answers as `check --render`
   and writes nothing; filing stays the filing commands' and the GitHub tools'.
-- `templates.py` resolves a name for the project `--root` names, else the checkout holding
+- `se templates` resolves a name for the project `--root` names, else the checkout holding
   `--path`: its own `templates/`, the template repositories its se.toml pins, then SE's
   ([docs/templates.md "Template repositories"](templates.md#template-repositories)).
 - A template overlay, `templates/<name>.overlay.md` beside its template, adds instructions,
   fields, tags and rules or makes a rule stricter; one that loosens its template does not load.
-- Before each fill, `templates.py fill` brings every template a `templates/imports.yaml` imports up
+- Before each fill, `se templates fill` brings every template a `templates/imports.yaml` imports up
   to date from its source tool, then the overlay applies (`scripts/template_import.py`; its
   `refresh` does the same alone).
 
@@ -237,17 +246,17 @@ The doors' block list holds them (`[[refused]]` in `scripts/doors/*.toml`), and
 `scripts/version_control.py` owns its keys. `SE_TEMPLATES_GATE=off` leaves this layer on.
 
 SE's template gate holds the writes an agent sends through the GitHub MCP tools (`issue_write`,
-`add_issue_comment`, `create_pull_request` and the other five of `scripts/se_templates.py`'s table)
+`add_issue_comment`, `create_pull_request` and the other five of the gate's table)
 to the same checks, where se.toml `[templates] gate` says so.
 
 The gate is `off` (the default), `warn` (the agent gets the findings) or `refuse` (the call is
 denied, naming the template, every finding and the templates tool).
 
 - The session hook, the `se` binary's `session-hook` (`components/hook`), picks the guarded calls
-  in-process by the lists of `components/hook/triggers.toml` and runs `se_templates.py gate` for
-  them alone, whose docstring owns the table, the answers and the failure rule.
+  in-process by the lists of `components/hook/triggers.toml` and runs the template gate
+  (`template.Gate`) for them alone in its own process, whose package doc owns the table, the answers and the failure rule.
 - A shell call that names `gh` is guarded too: the gate reads each `gh issue`, `gh pr` and `gh api`
-  write in it as the same write through the GitHub tools; its docstring owns the commands it reads.
+  write in it as the same write through the GitHub tools; its package doc owns the commands it reads.
   - A body it cannot read, such as one from `$(...)` or `--fill`, is refused where a template applies,
     naming `--body-file`.
   - It does not see `gh api graphql`, `curl` or another program that calls GitHub's API.
@@ -264,7 +273,7 @@ SE's templates backstop marks what reaches GitHub past every hook, where se.toml
 `on` (default `off`): a person's write on github.com, a session without SE's hooks, a label change.
 
 The workflow `.github/workflows/templates.yml` runs on each issue and comment event and hands the event
-to `scripts/se_templates.py backstop`, whose docstring owns what it checks and its plan.
+to `se templates backstop`, whose package doc owns what it checks and its plan.
 
 - A fleet issue (the fleet marker, or labelled `work`) whose text breaks its template gets the label
   `off-template`, and the run's summary lists the findings and the `unhold` line; a marked comment that

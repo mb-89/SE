@@ -2,7 +2,7 @@
 # The handover, the untracked file .se/handover.md in the main checkout of a local device, that SE
 # writes when it closes a catch-up and its next start on that machine reads
 # (guidance/se/catch-up/, components/start). It is never committed and never filed; a cloud
-# session writes none. scripts/templates.py's docstring owns this note's format.
+# session writes none. components/template's package doc owns this note's format.
 name: handover
 version: 2.0.0
 kind: document

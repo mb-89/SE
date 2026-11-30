@@ -4,8 +4,8 @@
 # session's safety check lets them through (work issue "fleet-messages-as-templates"). The report
 # and the outcomes are on the run's issue, where SE reads them; the message never asks SE for a
 # decision that belongs to the person. Its schema is generated into scripts/interfaces/; no code
-# sends it, as kern's door offers no command that does. scripts/templates.py's docstring owns this
-# note's format.
+# sends it, as kern's door offers no command that does. components/template's package doc owns
+# this note's format.
 name: run-closed
 version: 1.1.0
 kind: interface

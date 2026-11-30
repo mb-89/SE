@@ -79,7 +79,7 @@ description: 'se: Tools.'
   - Work on one part is one issue ([Same part, one issue](../../guidance/work/02-issues.md)):
     before filing, check the open work issues for one on the same part and add to it; where
     `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
-  - Write its body file, `.se/issues/<name>.md`, with `templates.py fill work-file --path <file>`
+  - Write its body file, `.se/issues/<name>.md`, with `se templates fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../../docs/templating.md#templates)).
   - A bug fix rides on the next issue, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)

@@ -2,7 +2,7 @@
 # The trailer every integration merge carries, the one source of its release kind
 # (guidance/work/delivery/02-release-kind.md "Release kind", templates/merge-message.md). Its schema is
 # generated into scripts/interfaces/, which work_tickets.py release_trailer writes it through;
-# RELEASE_TRAILER_PATTERN reads it. scripts/templates.py's docstring owns this note's format.
+# RELEASE_TRAILER_PATTERN reads it. components/template's package doc owns this note's format.
 name: release-trailer
 version: 1.0.0
 kind: interface

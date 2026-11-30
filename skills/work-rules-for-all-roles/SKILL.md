@@ -39,7 +39,7 @@ boundary.
   possible, the remedy.
 - Inputs are frozen at the start of work, including template versions, nested templates and rules
   ([gen-006](../../guidance/rules/gen/gen-006.md)). A reopen starts a new input phase;
-  `templates.py renew <template> --body-file <file>` also explicitly opts into newer inputs.
+  `se templates renew <template> --body-file <file>` also explicitly opts into newer inputs.
 - Work follows the user's priority order; no new investigation starts while a top-priority bug is
   open.
 - Workers run focused tests and what their issue's acceptance names, the complete suite only

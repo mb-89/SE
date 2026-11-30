@@ -1,7 +1,7 @@
 ---
 # The one message a worker sends its integrator once its pull request carries its field report
 # (src/agents/worker.md step 7). Its schema is generated into scripts/interfaces/, which
-# work_tickets.py deliver writes it through. scripts/templates.py's docstring owns this note's format.
+# work_tickets.py deliver writes it through. components/template's package doc owns this note's format.
 name: delivery-notice
 version: 1.0.0
 kind: interface

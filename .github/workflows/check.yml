@@ -103,7 +103,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: uv run python scripts/se_templates.py check-files --changed "origin/$BASE_REF"
+        run: python3 scripts/ci_steps.py claimed-files
       # The budget's reference run (docs/tests.md "Test budget"): over a limit here, check fails. The
       # nightly run is full: it runs every suite beside, also one whose paths the change does not
       # touch.

@@ -30,7 +30,6 @@ import child_environment
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import templates  # noqa: E402
 
 NOTE = ("---\nobs: {bless: pending}\n---\n# %s\n\n## Current situation\n\nToday %s is set in a settings file.\n"
         "\n## The problem\n\nIt is chosen by hand.\n\n## What others do\n\nOthers pick it by a rule.\n")
@@ -562,18 +561,3 @@ def test_an_open_and_a_closed_deck_show_their_state_on_each_page(stated, page):
                 severity, STATE_ENTRIES[state]["title"], True), (state, chapter)
         recorded = {chapter: "recorded" in seen["pill"].lower() for chapter, seen in shown.items()}
         assert recorded == {"cache": state == "closed", "queue": False}, shown
-
-
-@pytest.mark.parametrize("text, problems", [
-    (PUGH, []),
-    *((note.read_text(encoding="utf-8"), []) for note in EXAMPLES),
-    ("No fence here.\n", ["no `pugh` fence: write the options as obs's ```pugh fence"]),
-    (PUGH.replace("criteria:\n  - {key: cost, label: Cost, weight: 1, better: higher, kind: judged}\n", ""),
-     ["the `pugh` fence has no `criteria:`; write its criteria, as the decision skill's fence says"]),
-    (PUGH.split("  - {key: b")[0] + "```\n", ["the `pugh` fence's `candidates` lists 1; write at least 2"]),
-    ("```pugh\ncriteria: [{key: c, weight: 1}]\ncandidates: [{key: a, marks: {c: 1}}, {key: b}]\n```\n", []),
-    ("```pugh\ncriteria:\n- {key: c}\ncandidates: []\n```\n", ["the `pugh` fence's `candidates` lists 0; write at least 2"]),
-], ids=["fence", "worked-example", "worked-example-state", "no-fence", "no-criteria", "one-option", "flow-lists", "empty-flow"])
-def test_pugh_problems_asks_criteria_and_two_options_of_the_fence(text, problems):
-    """The pugh block template's check (templates/pugh.md): obs checks everything else at the build."""
-    assert templates.pugh_problems(text) == problems

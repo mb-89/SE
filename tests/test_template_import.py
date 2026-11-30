@@ -10,9 +10,12 @@ from pathlib import Path
 
 import pytest
 
+import fake_git
+import git_door
+import template_door
 import template_import
-import templates
-from test_templates import commit_all, synced, template_project, template_repository
+
+pytestmark = pytest.mark.usefixtures("fake_git_door")  # the engine reads each fixture checkout's git
 
 #: A Markdown template note as a source tool keeps it: front matter, a page title, sections with
 #: comment instructions in both kinds, placeholders, a fenced heading and a section without one.
@@ -75,6 +78,56 @@ fields:
 """
 
 
+#: The project's origin, on a host SE lists nothing of, so a component is read beside it, at the
+#: address the machine's [urls] rewrites to the fake upstreams (as tests/test_se_modules.py's world).
+TEMPLATE_ORIGIN = "https://git.example.org/team/project"
+
+
+def commit_all(repository: Path) -> None:
+    fake_git.git("-C", str(repository), "add", "-A")
+    fake_git.git("-C", str(repository), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                 "commit", "-q", "-m", "templates")
+
+
+def template_repository(folder: Path) -> None:
+    """A fake template repository at `folder`, its templates/ empty."""
+    fake_git.init(folder, "-b", "main")
+    (folder / "templates").mkdir()
+
+
+def template_project(tmp_path: Path, pins: dict[str, str], listed: list[str]) -> tuple[Path, Path]:
+    """A project whose se.toml pins `pins` as components and lists `listed` as its template
+    repositories, and the machine's local.toml that finds them under `tmp_path / "upstream"`."""
+    project = fake_git.init(tmp_path / "project")
+    fake_git.git("-C", str(project), "remote", "add", "origin", TEMPLATE_ORIGIN)
+    tables = "".join(f'[components.{name}]\nref = "{ref}"\n\n' for name, ref in pins.items())
+    (project / "se.toml").write_text(f"{tables}[templates]\nrepositories = {json.dumps(listed)}\n",
+                                     encoding="utf-8")
+    local = tmp_path / "home" / "local.toml"
+    local.parent.mkdir(parents=True)
+    local.write_text(f'[urls]\n"https://git.example.org/team/" = "{(tmp_path / "upstream").as_posix()}/"\n',
+                     encoding="utf-8")
+    return project, local
+
+
+def synced(project: Path, local: Path, capsys) -> None:
+    import se_modules
+    capsys.readouterr()
+    code = se_modules.main(["--root", str(project), "--local", str(local), "sync"])
+    assert code == 0, capsys.readouterr()
+
+
+def meeting_of(root: Path) -> dict:
+    """The template `meeting` as the engine loads it for the project `root`, its working tree."""
+    return template_door.show("meeting", root=root, tree=True, project=True)
+
+
+def tags_of(folder: Path) -> list[str]:
+    """The tags the engine reads for `meeting` in `folder`, its overlay's added."""
+    notes = template_door.ask("notes", {"folder": str(folder), "where": "templates/"})["notes"]
+    return next(note["tags"] for note in notes if note["name"] == "meeting")
+
+
 def repository(root: Path, source: str = SOURCE, version: str = "1.0.0", overlay: str = OVERLAY) -> Path:
     """`root` as a template repository importing `meeting` from its vault; its templates/."""
     (root / "vault").mkdir(parents=True, exist_ok=True)
@@ -95,13 +148,13 @@ def test_the_markdown_adapter_makes_headings_sections_and_comments_instructions(
     assert note.endswith("## Attendees\n\n<!-- attendees: Who was there, one per line. -->\n\n"
                          "## Decisions\n\n<!-- decisions: What was decided. With who decided it. -->\n\n"
                          "## Next steps\n\n<!-- next_steps: -->\n")
-    meeting = templates.load(tmp_path, folder=folder)["meeting"]
-    assert [(item.name, item.kind, item.heading) for item in meeting.fields] == [
+    meeting = meeting_of(tmp_path)
+    assert [(item["name"], item["kind"], item["heading"]) for item in meeting["fields"]] == [
         ("attendees", "text", "Attendees"), ("decisions", "text", "Decisions"),
         ("next_steps", "text", "Next steps")]
-    assert (meeting.version, meeting.tags, meeting.says, meeting.actions) == (
-        "1.0.0", ("meeting",), "A meeting note.", ("issue.create",))
-    assert meeting.field("next_steps").says == ""  # a heading alone: its overlay supplies it
+    assert (meeting["version"], tags_of(folder), meeting["says"], meeting["actions"]) == (
+        "1.0.0", ["meeting"], "A meeting note.", ["issue.create"])
+    assert template_door.field(meeting, "next_steps")["says"] == ""  # a heading alone: its overlay supplies it
 
 
 def test_the_adapter_says_changed_only_where_the_source_or_its_declaration_changed(tmp_path):
@@ -167,12 +220,17 @@ FIELDS = {"attendees": "Alice", "decisions": "Ship the export.", "next_steps": "
 RAW = "Alice came. We decided: ship the export. Alice ships it."
 
 
-def fill(capsys, *where: str, fields: dict = FIELDS) -> tuple[int, str, str]:
-    capsys.readouterr()
-    code = templates.main(["fill", "meeting", "--input-text", RAW, "--fields-json", json.dumps(fields),
-                           *where])
-    out = capsys.readouterr()
-    return code, out.out, out.err
+def fill(project: Path, fields: dict = FIELDS) -> tuple[str, list[str]]:
+    """The fill of `meeting` as `se templates fill meeting --root <project>` composes it
+    (components/template commandline.go `refreshImports`): every templates/ that imports, the
+    project's own and each template repository its se.toml lists, refreshed through its adapter
+    first, then the engine's fill from the working tree; the document and what the refresh said.
+    A refusal raises TemplateDoorError, a broken import TemplateImportError."""
+    said: list[str] = []
+    for folder in [project / "templates", *sorted((project / ".se" / "modules").glob("*/templates"))]:
+        if (folder / "imports.yaml").is_file():
+            said += template_import.refresh(folder)
+    return template_door.fill("meeting", fields, RAW, root=project, tree=True, project=True), said
 
 
 def test_a_changed_source_reaches_the_fill_with_its_overlay_applied(tmp_path, capsys, fake_git_door):
@@ -180,49 +238,44 @@ def test_a_changed_source_reaches_the_fill_with_its_overlay_applied(tmp_path, ca
     in the source tool reaches the next fill, under the overlay's rules and sections."""
     project = tmp_path / "project"
     repository(project)
-    code, out, err = fill(capsys, "--root", str(project))
-    assert code == 0, out + err
-    assert err == "imported meeting from vault/Meeting.md (markdown)\n"
+    out, said = fill(project)
+    assert said == ["imported meeting from vault/Meeting.md (markdown)"]
     assert "## Owner\n\nAlice" in out and "## Risks" not in out
     (project / "vault" / "Meeting.md").write_text(
         SOURCE + "## Risks\n<!-- What could go wrong. -->\n", encoding="utf-8")
-    code, out, err = fill(capsys, "--root", str(project), fields={**FIELDS, "risks": "None seen."})
-    assert code == 0, out + err
-    assert err == "imported meeting from vault/Meeting.md (markdown)\n"
-    meeting = templates.catalog(project, tree=True)["meeting"]
-    assert meeting.marker_line in out
+    out, said = fill(project, fields={**FIELDS, "risks": "None seen."})
+    assert said == ["imported meeting from vault/Meeting.md (markdown)"]
+    meeting = meeting_of(project)
+    assert meeting["marker"] in out
     assert "## Risks\n\nNone seen." in out and "## Owner\n\nAlice" in out
-    assert meeting.field("risks").says == "What could go wrong."
-    assert meeting.tags == ("meeting", "decisions")
+    assert template_door.field(meeting, "risks")["says"] == "What could go wrong."
+    assert tags_of(project / "templates") == ["meeting", "decisions"]
     # The overlay's tightening holds on the refreshed template: the field it made required refuses.
-    code, out, _ = fill(capsys, "--root", str(project), fields={**FIELDS, "decisions": ""})
-    assert code == 1 and "decisions [required]" in out and "nothing was written" in out
+    with pytest.raises(template_door.TemplateDoorError, match=r"(?s)nothing was made.*decisions \[required\]"):
+        fill(project, fields={**FIELDS, "decisions": ""})
 
 
 def test_a_template_repository_s_import_is_refreshed_before_the_fill(tmp_path, capsys, fake_git_door,
                                                                       monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "nowhere")
     upstream = tmp_path / "upstream" / "shared"
-    template_repository(upstream, {})
+    template_repository(upstream)
     repository(upstream)
     template_import.refresh(upstream / "templates")
     commit_all(upstream)
-    import git_door
     ref = git_door.run("-C", str(upstream), "rev-parse", "HEAD").stdout.strip()
     project, local = template_project(tmp_path, {"shared": ref}, ["shared"])
     synced(project, local, capsys)
     placed = project / ".se" / "modules" / "shared"
     (placed / "vault" / "Meeting.md").write_text(SOURCE + "## Risks\n", encoding="utf-8")
-    code, out, err = fill(capsys, "--root", str(project), fields={**FIELDS, "risks": "None."})
-    assert code == 0, out + err
-    assert err == "imported meeting from vault/Meeting.md (markdown)\n"
+    out, said = fill(project, fields={**FIELDS, "risks": "None."})
+    assert said == ["imported meeting from vault/Meeting.md (markdown)"]
     assert "<!-- se:template shared/meeting 1.0.0 sha256:" in out and "## Risks\n\nNone." in out
 
 
 def test_a_loosening_overlay_refuses_the_fill_and_writes_nothing(tmp_path, capsys):
     project = tmp_path / "project"
     repository(project, overlay="---\nextends: meeting\nfields:\n  - name: decisions\n    kind: line\n---\n")
-    target = tmp_path / "out.md"
-    code, out, err = fill(capsys, "--root", str(project), "--out", str(target))
-    assert code == 2 and out == "" and not target.exists()
-    assert "the overlay loosens meeting: field decisions: kind changes from 'text' to 'line'" in err
+    with pytest.raises(template_door.TemplateDoorError,
+                       match=re.escape("the overlay loosens meeting: field decisions: kind changes from 'text' to 'line'")):
+        fill(project)

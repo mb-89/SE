@@ -532,6 +532,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
+        # se's hooks from a root of their own, which names no session binary: in a checkout whose
+        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        shadow = tmp_path / "se"
+        shadow.mkdir()
+        for entry in (".githooks", "scripts"):
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"
@@ -635,7 +642,7 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # and the one acceptance reads the verdicts after it.
     steps = ["scripts/se_modules.py sync --frozen kern", "build -o \"$HOME/.se/bin/se\" ./cmd/se",
              "scripts/ci_steps.py gate", "scripts/ci_steps.py field-report",
-             "scripts/se_templates.py check-files --changed",
+             "scripts/ci_steps.py claimed-files",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]

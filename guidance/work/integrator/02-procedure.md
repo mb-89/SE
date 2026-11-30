@@ -3,6 +3,35 @@ name: integrator-procedure-2
 description: 'integrator: Procedure.'
 ---
 
+5. **Close** through `integrate`: it closes the work pull request with a line naming the landing
+   one, and the work issue with a comment that links both pull requests and the `check` run and
+   names the release kind the landing recorded; then hand the field report's "Tickets for other repositories" to SE.
+   - A work issue whose review passed it with open points (`review.py file`) stays open:
+     `integrate` leaves it open and names the open points. Start a worker on that same issue for
+     them; its next landing closes it.
+   - A pull request whose review declined it does not land: the review escalated its work issue
+     to SE; send SE the line `review.py file` printed, one rank up, as the work model's
+     [escalation ladder](../03-escalation-ladder.md) says.
+   - A work issue whose acceptance can only be seen after the merge (a CI run on the integration
+     branch, a release, a deployment) stays open: its pull request names it with `Refs`, not a
+     closing keyword (`work_tickets.py pr-body`), and the closing comment names what it waits for.
+     Close it yourself once that is seen.
+   - A work issue landed in a planned split stays open until its last piece: where the field
+     report says `**Result:** partial` and its "Not delivered" names the pieces left, each a bullet
+     led by `**Piece <n>, …**`, `integrate` leaves it open and comments those pieces, and
+     `pr-body` names it with `Refs`. The complete piece closes it.
+   - Any other partial delivery is a failure, and its landing is the handling of that failure: no
+     issue closes half done, and none stays open for a remainder.
+
+     `integrate` lands it only where
+     each piece its "Not delivered" left names its home: a new work issue for a feature, a comment
+     on a named next issue for a fix, or `se-person` with the issue it flags for what needs the
+     person. Its pull request names the work issue with `Refs`, so `integrate` comments the pieces
+     and leaves it open; close it yourself once no piece's home is the issue itself.
+
+     A piece without a home is refused before the merge and escalated to SE, which gives it its
+     home in the description; integrate again then. The next retro counts each partial landing as
+     a failure.
 6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
    retained worktree explicitly. Your own notes, field report and end are `se note`, `se report`
    (on the last issue you closed) and `se cleanup`

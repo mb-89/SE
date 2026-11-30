@@ -32,7 +32,7 @@ kind, which the worker keeps or replaces by what changed.
     own action `release-kind`), so GitHub's merge button cannot land it either; a project's own CI
     runs no SE check, so there `integrate` is the one that writes and states the kind.
   - SE's hook judges every merge call against the template `merge-message`, a call without a
-    message as the description GitHub takes (`<se>/scripts/se_templates.py`, Merges).
+    message as the description GitHub takes (the template gate, components/template's package doc, Merges).
   - A landing whose kind is major is refused unless its tree holds the upgrade guide's section for
     the next major version, naming the section to write; `release` refuses the same.
   - No command defaults a kind: `release` refuses an integration that states none and takes a kind

@@ -2,7 +2,7 @@
 # The comment `work_tickets.py unclaim` answers a work issue's last Started comment with, once it
 # has undone a claim no worker took (guidance/work/worktrees/01-worktrees.md "Worktrees"). Its schema is
 # generated into scripts/interfaces/, which unclaim writes it through; unclaim finds it by its
-# prefix, `Claim undone:`. scripts/templates.py's docstring owns this note's format.
+# prefix, `Claim undone:`. components/template's package doc owns this note's format.
 name: claim-undone
 version: 1.0.0
 kind: interface

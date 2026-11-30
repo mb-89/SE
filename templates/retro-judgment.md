@@ -1,7 +1,7 @@
 ---
 # A retro draft's judged block, the JSON under `<!-- se:retro-yaml -->`: retro.py's
 # judgment_problems checks it, and `retro.py file` reads it through this note (`judged`), which
-# keeps its retro-number check. scripts/templates.py's docstring owns this note's format.
+# keeps its retro-number check. components/template's package doc owns this note's format.
 name: retro-judgment
 version: 1.0.0
 kind: block

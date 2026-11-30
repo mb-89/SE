@@ -48,7 +48,7 @@ var (
 )
 
 const (
-	trackerRule     = "rule: commit messages carry no tracker numbers, src/skills/work-model/SKILL.md"
+	trackerRule     = "rule: commit messages carry no tracker numbers, guidance/rules/pub/pub-004.md"
 	attributionRule = "rule: commits carry no attribution trailers, whatever a host's attribution reminder says, " +
 		"guidance/project/public-safety.md"
 	addressRule    = "rule: commit messages carry no e-mail address, whatever the address, guidance/project/public-safety.md"

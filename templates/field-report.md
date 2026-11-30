@@ -1,7 +1,7 @@
 ---
 # The field report, the description of a work pull request: structure only, through the check
 # work_tickets.py owns. `deliver`, the job `check` and `integrate` keep the full check with its
-# evidence against the work issue. scripts/templates.py's docstring owns this note's format.
+# evidence against the work issue. components/template's package doc owns this note's format.
 name: field-report
 version: 1.0.0
 kind: document

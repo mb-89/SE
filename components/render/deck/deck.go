@@ -1,6 +1,6 @@
 // Package deck brings decisions to the person as one standalone deck: it builds a folder of
 // decision notes with obs and reads the person's answers (`se render deck build` and `se render
-// deck answers`). The decision skill (src/skills/decision/SKILL.md) says when to use it; this
+// deck answers`). The decision skill (guidance/decision/) says when to use it; this
 // package owns what each command does.
 //
 // build FOLDER --destination HTML [--host HOST] [--state STATE] [--answers ANSWERS]: FOLDER holds
@@ -522,7 +522,7 @@ func truthy(v any) bool {
 
 // CrossNames are each option whose text names another option by its key or short name, as `<note>,
 // option <letter>: it names option <letter> (`<name>`)`: deciding for one already decides against the
-// rest, and only the matrix compares them (src/skills/decision/SKILL.md). A text is the option's
+// rest, and only the matrix compares them (guidance/decision/). A text is the option's
 // label, what, wins, losses, success and its marks' reasons; a name is matched as a whole word in any
 // case, and one of a single character, which reads as a word, is not.
 func CrossNames(chapter string, candidates []any) []string {
@@ -728,13 +728,13 @@ func Refusal(chapters []any, sections []string, recorded, wanted bool) string {
 	switch {
 	case len(prose) > 0:
 		return fmt.Sprintf("chapter(s) %s ask for a bless without a decision note; write each as one, %s and then its options as a `pugh` fence "+
-			"(the decision skill's note shape, src/skills/decision/SKILL.md, and templates/decision.md), or drop its bless to make it a record",
+			"(the decision skill's note shape, guidance/decision/, and templates/decision.md), or drop its bless to make it a record",
 			strings.Join(prose, ", "), namedSections(sections))
 	case len(silent) > 0:
 		return fmt.Sprintf("decision(s) %s ask for no bless; %s, or build it as a record with `se render deck answers --record`", strings.Join(silent, ", "), remedy)
 	case len(unexplained) > 0:
 		return fmt.Sprintf("decision(s) %s do not explain the problem before the options; write %s before the `pugh` fence, as the decision skill's note shape "+
-			"(src/skills/decision/SKILL.md) and the decision template (templates/decision.md) say", strings.Join(unexplained, ", "), namedSections(sections))
+			"(guidance/decision/) and the decision template (templates/decision.md) say", strings.Join(unexplained, ", "), namedSections(sections))
 	case len(stock) > 0:
 		return fmt.Sprintf("chapter(s) %s open with a stock phrase such as \"This is one case of\"; open with the current situation in plain technical English, "+
 			"as the decision skill's note shape says", strings.Join(stock, ", "))

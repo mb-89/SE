@@ -1,6 +1,6 @@
 ---
 # A work issue: one package for one worker, its title a name under the name rule and its branch
-# that name. It extends the ticket template; scripts/templates.py's docstring owns this note's format.
+# that name. It extends the ticket template; components/template's package doc owns this note's format.
 name: work
 version: 1.4.0
 kind: document

@@ -20,7 +20,7 @@ template version, effective fields, nested templates and rules when it writes a 
 Checks keep those inputs until closure, rather than imposing new acceptance criteria mid-work.
 
 Reopening starts with the newest inputs. Work may also opt in during processing:
-`templates.py renew <template> --body-file <file>` records the newest inputs without inventing
+`se templates renew <template> --body-file <file>` records the newest inputs without inventing
 answers; raising the document's recorded version to the current template version also opts in.
 The next check applies that version, including any newly required fields.
 
@@ -96,13 +96,13 @@ overlay: sha256:<digest of the template and the overlay the fill applied>
 
 An issue, a comment or a message records the same in its marker line,
 `<!-- se:template <repository>/<name> 1.2.0 sha256:<digest> -->`. The digest covers the template
-and the overlay the fill applied (the docstring of `scripts/templates.py`, Writing, owns it).
+and the overlay the fill applied (components/template's package doc, Writing, owns it).
 
 The check reads a document against the template and version it records. Where the template has
 moved since, a new minor or patch version warns and a new major version refuses, naming both
 versions and the fill that brings the document up.
 
-When a template's version moves, `templates.py stale --path <folder>` lists each document in that
+When a template's version moves, `se templates stale --path <folder>` lists each document in that
 folder whose `derived_from` names an older version, with both versions: the documents to review and
 fill again. It lists nothing while every document is at its template's version.
 
@@ -136,8 +136,7 @@ path for both.
   manifest of the same name in one `templates/` do not load.
 
 Not picked: converting a manifest into a note on import, as it loses each node's guidance fields.
-The docstring of `scripts/templates.py` (Template manifests) owns the details; the shared cases
-hold the Go component `template` to the same result.
+The package doc of `components/template` (Template manifests) owns the details.
 
 ## Nesting
 
@@ -179,27 +178,27 @@ line is the statement, and the issue's Acceptance and User requirement carry the
 
 A field names its node `node: <template>@<version>`, a register its entries `entries:
 <template>@<version>`, and a list its items `items: <template>@<version>`; a block that is a fence, such as the Pugh block, takes the fence's word
-too. The docstring of `scripts/templates.py` (Nesting) owns the rest. SE ships the RAID register
+too. The package doc of `components/template` (Nesting) owns the rest. SE ships the RAID register
 and its entry as `templates/raid-register.md` and `templates/raid-entry.md`.
 
 ## Fill
 
-One command and one tool fill a template: `templates.py fill`, and the action `fill` of the MCP
-door's tool `templates_write`. The docstrings of `scripts/templates.py` (`fill`, "Not in input", the
-rule `quote`) and `scripts/se_templates.py` (its `fill`, `file_document`) own what is built.
+One command and one tool fill a template: `se templates fill`, and the action `fill` of the MCP
+door's tool `templates_write`. The package doc of `components/template` (`fill`, "Not in input", the
+rule `quote`, the filing mode) owns what is built.
 
 - **Filing.** With `--repo`, a fill files an issue, or with `--number` a comment, through kern's
   GitHub component, after the same checks as any fill. It asks the template component's `fill`
   for the filled template and hands that value to the component's write verbs, never a body or
-  fields. `templates.py fill --repo` hands its call to the tool's `fill`, so one place files.
+  fields. `se templates fill --repo` hands its call to the tool's `fill`, so one place files.
 - **What kern files is what was checked.** The write verbs ask the template component's `accept`
   through the port `github.template-accept`, which `wiring.toml` binds to `template.accept`, and
   write the title and document it answers as they stand; free text is refused before GitHub.
 - **Not yet.** A message has no writing tool in kern's door, and the tool's `fill` writes no
-  claimed file: `templates.py fill --path` writes it, until kern's files module takes only filled
+  claimed file: `se templates fill --path` writes it, until kern's files module takes only filled
   templates (The filled template is a type).
 - **The marker.** Every fill and every filing writes the template's marker into the document it
-  makes: `templates.py fill`, the tool's `fill`, and `file`, `backlog file` and `route`, whose
+  makes: `se templates fill`, the tool's `fill`, and `file`, `backlog file` and `route`, whose
   body filed as given (`[templates] enforce = "off"`, or `--hold`) gets the marker line where
   the fill writes it (`templates.stamped`). A document so always says which template it is a
   value of ([Which template a write is judged by](#which-template-a-write-is-judged-by)).
@@ -215,8 +214,8 @@ rule `quote`) and `scripts/se_templates.py` (its `fill`, `file_document`) own wh
   empty draft.
 
 A refusal names, for each finding, the field, what fails, the fix and why the rule holds: each
-rule states its reason once, beside it in the engine (`REASONS` in `scripts/templates.py`,
-`Reasons` in Go), so an agent refused learns the cause and not only the symptom.
+rule states its reason once, beside it in the engine (`Reasons` in
+`components/template`), so an agent refused learns the cause and not only the symptom.
 
 **The correction pass.** Before it checks, a fill corrects what cannot change the document's
 meaning, so a trivial deviation costs the agent no round; everything else is refused, never
@@ -233,8 +232,7 @@ guessed. The fill takes the agent's fields, or the whole document it wrote at on
   what it became; the document records the kinds made, a file in its front matter's `corrected`,
   any other document in a line `<!-- se:corrected <kinds> -->` after its template marker.
 
-The docstring of `scripts/templates.py` (Corrections) owns the details, and the shared cases hold
-the Go engine to the same corrections, findings and reasons.
+The package doc of `components/template` (Corrections) owns the details.
 
 Fields stay honest about their source:
 
@@ -269,10 +267,16 @@ everything, so code has templates of the same engine and no scaffolder of its ow
   generator that emits code renders it through a code template: `se component add` through
   `python-component`.
 - **The claim.** A code template claims what it shapes: `python-script` and `python-module`
-  `scripts/*.py`, `go-module` every `go.mod`, `python-component` the ad hoc components under
-  `.se/components/`. The gate of [Fill](#fill) therefore refuses a script or a `go.mod` written any
-  other way, naming the scaffold call, and lets an edit pass that keeps the shape; the check of
-  claimed files refuses one that lost it. Scratch work outside the repository is not claimed.
+  `scripts/*.py`, `go-module` every `go.mod`. The gate of [Fill](#fill) therefore refuses a script
+  or a `go.mod` written any other way, naming the scaffold call, and lets an edit pass that keeps
+  the shape; the check of claimed files refuses one that lost it. Scratch work outside the
+  repository is not claimed.
+- **New files only.** Where a template's paths already hold files written before it, its
+  `applies.new` claims what a change adds: `file`, a path whose file did not stand before
+  (`python-test` the test files `tests/test_*.py`, `python-component` a component's
+  `__init__.py`), or `folder`, the first file of a folder of its own (`go-package`, a Go package
+  under `components/`). A file that carries the template's marker stays claimed. The gate reads
+  what stood on disk, the check of claimed files what stood at its ref.
 - **The shared part.** A script's shape is thin because `scripts/se_script.py` carries what every
   script shares: `se_script.parser` gives argparse's help with the logging line, and
   `se_script.run(main)`, the entry, sets up logging (`SE_LOG_LEVEL`) and logs the start and exit.
@@ -284,9 +288,11 @@ SE's code templates, each with what it shapes:
 | Template | What it shapes |
 |---|---|
 | `templates/go-module.md` | A Go module: its go.mod, its package with the entry Run, a test, and slots for its own content. |
-| `templates/python-component.md` | An ad hoc Python component: its component.toml with one command, and its __init__.py answering it. |
+| `templates/go-package.md` | A Go package under components/: its file with the package doc, its test, and slots for its own content. |
+| `templates/python-component.md` | A Python component: its component.toml with one command, and its __init__.py answering it. |
 | `templates/python-module.md` | A Python module other scripts import: its template marker, its docstring, and a slot for its code. |
 | `templates/python-script.md` | A Python script: the uv entry, argparse help and logging through se_script, and slots for its own part. |
+| `templates/python-test.md` | A Python test file: its template marker, its docstring naming what it holds, and a test that calls its code in-process. |
 | `templates/enum.md` | An enum note: `type: enum`, its name and description, and the query that lists its entry notes by referring to itself. |
 | `templates/enum-entry.md` | An enum's entry note: the link to its enum, the enum's property set to its own name, and its description. |
 | `templates/software.md` | What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings. |
@@ -294,8 +300,8 @@ SE's code templates, each with what it shapes:
 | `templates/software-go-library.md` | A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder. |
 | `templates/software-templates.md` | A template repository: its README, RUNME.conf, se.toml, templates folder with the test of its shape, and its check and hot workflows. |
 
-The Go engine loads a code template, checks a claimed file by its lines as Python does, held to
-the same cases, and scaffolds: `components/template/scaffold.go` owns the format.
+The Go engine loads a code template, checks a claimed file by its lines and scaffolds:
+`components/template/scaffold.go` owns the format.
 
 ## The filled template is a type
 
@@ -337,7 +343,7 @@ so its gate keeps checking claimed paths after the fact, as [Fill](#fill) says.
 ### Which template a write is judged by
 
 A document's template is a fact the document records, its marker line (a file's `derived_from`),
-never a guess from one call. The gate (the docstring of `scripts/se_templates.py`, Which template)
+never a guess from one call. The gate (components/template's package doc, Which template)
 judges each GitHub write by it:
 
 - **An edit** of an issue or a comment is judged as the document it leaves behind: the issue or
@@ -395,9 +401,7 @@ se.toml.
   template repository in the order se.toml lists them, then SE's own.
 - A repository that does not resolve, or whose pin cannot be fetched, refuses the fill with the
   name and the remedy; it never falls back to another repository's template of the same name.
-- `scripts/templates.py` (`catalog`) owns the resolution, `scripts/se_modules.py`
-  (`template_repositories`) the list and its pins; the Go component `template` resolves the same
-  way, held to it by shared cases
+- The Go component `template` (`CatalogAt`) owns the resolution, the list and its pins
   ([components/README.md](../components/README.md#the-template-engine-in-go)).
 
 Each imported template lives with its overlay in its template repository:
@@ -422,12 +426,12 @@ Each source tool gets one adapter; a source with headings only gives sections wi
 instructions, which the overlay supplies.
 
 A template owns the paths its `applies.paths` globs claim, in whichever repository it resolves
-from; `templates.py list --owned` is the one listing of them, each glob with its template, and
+from; `se templates list --owned` is the one listing of them, each glob with its template, and
 SE's start publishes those globs for its hook, which refuses a write that leaves an owned file off
 its template before it runs ([Fill](#fill)). SE's own templates own a work issue's body file (`work-file`) and, through the code templates,
 its scripts, its ad hoc components and every `go.mod` ([Code templates](#code-templates)).
 
-The docstrings own the rest: `scripts/templates.py` (Overlays) what an overlay may say and what
+The docs own the rest: components/template's package doc (Overlays) what an overlay may say and what
 refuses as a loosening, `scripts/template_import.py` the declaration `templates/imports.yaml`, the
 adapters' interface and the first adapter, which reads a Markdown template note.
 
@@ -436,13 +440,13 @@ adapters' interface and the first adapter, which reads a Markdown template note.
 The skill [fill-templates](../src/skills/fill-templates/SKILL.md) gives anyone using SE one
 capability: hand the agent templates, raw material and maybe a prompt, and get the finished
 documents back in a small repository of their own. The skill owns the steps; this section owns
-the worked example, which `tests/test_templates.py` fills again and checks as it stands.
+the worked example, which `components/template/example_test.go` fills again and checks as it stands.
 
 The engine adds two things to the fill and the check above:
 
-- `templates.py fill --input <folder>` takes a folder of material as its raw input: each text file
+- `se templates fill --input <folder>` takes a folder of material as its raw input: each text file
   under it, outside hidden folders, after a line naming the file.
-- `templates.py documents --path <folder>` checks every document under the folder against the
+- `se templates documents --path <folder>` checks every document under the folder against the
   template its `derived_from` names, then lists each section the material did not fill, by its
   heading. It refuses where a document does not pass, or where the folder holds none.
 
@@ -471,10 +475,10 @@ The agent asks each fill for its instructions first, then fills it with its fiel
 repository's root with `<se>` SE's checkout; `--root .` resolves the names there first:
 
 ```sh
-uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material
-uv run --no-project python <se>/scripts/templates.py fill label-spec --root . --path documents/label-pump.md --input material \
+se templates fill label-spec --root . --path documents/label-pump.md --input material
+se templates fill label-spec --root . --path documents/label-pump.md --input material \
   --fields-json '{"product": "...", "warnings": "...", "languages": "Not in input"}'
-uv run --no-project python <se>/scripts/templates.py fill test-plan --root . --out documents/test-plan-pump.md \
+se templates fill test-plan --root . --out documents/test-plan-pump.md \
   --input material --fields-json '{"scope": "...", "cases": "..."}'
 ```
 
@@ -482,7 +486,7 @@ The material names no language, so that section holds `Not in input`. The check 
 documents and names the gap, which the agent reports to the person:
 
 ```sh
-uv run --no-project python <se>/scripts/templates.py documents --root . --path documents --input material
+se templates documents --root . --path documents --input material
 ```
 
 ```text
@@ -536,8 +540,10 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/review.md` | `review`: prose, then its data node | document | SE |
 | `templates/python-script.md` | `python-script`: a script, `scripts/*.py` with a `__main__` entry | code | SE |
 | `templates/python-module.md` | `python-module`: a module other scripts import, `scripts/*.py` | code | SE |
-| `templates/python-component.md` | `python-component`: an ad hoc component, what `se component add` writes | code | SE |
+| `templates/python-component.md` | `python-component`: a Python component, what `se component add` writes | code | SE |
 | `templates/go-module.md` | `go-module`: a Go module, its `go.mod`, package and test | code | SE |
+| `templates/go-package.md` | `go-package`: a new Go package under `components/`, its file and test | code | SE |
+| `templates/python-test.md` | `python-test`: a new test file, `tests/test_*.py` | code | SE |
 | `templates/enum.md` | `enum`: an enum note, `templates/enums/<enum>/<enum>.md` | code | SE |
 | `templates/enum-entry.md` | `enum-entry`: an enum's entry note, `templates/enums/<enum>/<value>.md` | code | SE |
 | `templates/software.md` | `software`: what every repository holds, its `.github/settings.toml`, what `se new repo` writes | code | SE |
@@ -597,7 +603,7 @@ write <template>` and read with `message read <template>`:
 - **Session prompts**: every session SE's roles start takes its prompt from its role's template,
   `templates/<role>-prompt.md`, filled; a prompt without its repository or its session to report
   to is refused at the fill, and the session gate refuses a `create_session` whose prompt is no
-  such template or whose `source_url` names another repository (scripts/se_templates.py, The
+  such template or whose `source_url` names another repository (components/template's package doc, The
   session gate). Their action is `session.create`.
 - **Fleet messages**: the landing report, the stop report, the escalation, SE's scope order and
   the researcher's relay, each a report that names the person's decisions as the person's (the
@@ -610,7 +616,7 @@ Fixed text SE shows the person comes from a template, short snippets included (t
 decision of 23 Nov 2026). A snippet is a message of several lines: a `rows` field writes one line
 per row, as a table's, and a `case` field one of its lines, such as "everything is current". Each one's schema is generated into
 `scripts/interfaces/`, beside `scripts/work_tickets.py`, which writes the two messages through it;
-the docstrings of `scripts/interfaces.py` and `scripts/templates.py` (Interfaces) own the rest.
+the docstring of `scripts/interfaces.py` and components/template's package doc (Interfaces) own the rest.
 
 ### obs's note kinds
 

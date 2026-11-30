@@ -124,31 +124,27 @@ the upgrade guide (`upgrade_guide.py show --json`).
 execs it, and `hook.Serve` decides in-process, as its docstring says, then posts the event to the
 core with kern's own `hook` verb in the same process. What it runs and starts (the gate,
 `stop-check`, a late checkout's `bootstrap.sh --hook`, the claim's `beat`) goes through its `World`,
-which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which SE's
-Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` reads the host table,
+which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which
+`template`'s tests hold to its command layer and SE's Python tests to the doors' block list. `hosts/` reads the host table,
 `scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
 
 ## The template engine in Go
 
-`template/` is SE's template engine ported to Go (SE#1683): the same template notes and template
-manifests (`manifest.go`), checks and answers as [scripts/templates.py](../scripts/templates.py),
-whose docstring owns the format.
-`Load` reads the notes, `Parse`, `Render`, `Check`, `Select`, `Draft`, `Schema` and `FillDocument`
-answer as the Python functions of their names do; `Reasons` (`reasons.go`) is its `REASONS`, each
-rule's why, and `corrections.go` its correction pass (`Correct`, `CorrectBody`, `RecordCorrections`).
+`template/` is SE's template engine, the only one (SE#1683, work issue go-template-engine-only):
+template notes and template manifests (`manifest.go`), their checks and answers; its package doc
+(`doc.go`) owns the format.
+`Load` reads the notes, and `Parse`, `Render`, `Check`, `Select`, `Draft`, `Schema` and
+`FillDocument` answer for them; `Reasons` (`reasons.go`) holds each rule's why, and
+`corrections.go` the correction pass (`Correct`, `CorrectBody`, `RecordCorrections`).
 `Fill` and `FillBody`, by the fields or by the whole document, are the one constructor of a filled
 template, which carries the fill's corrections; the verb `fill` takes either.
 
-- **One set of cases.** [tests/template_cases.py](../tests/template_cases.py) writes
-  `template/testdata/cases/`: every SE template and its fixture sets, filled, read, checked,
-  selected, corrected and broken, each with the Python engine's answer, and the rules' reasons
-  (`reasons.json`). `cases_test.go` holds Go to every
-  answer, word for word; `tests/test_template_cases.py` fails where the committed cases lag the
-  Python engine, so a change to either engine or to `templates/` refreshes them with
-  `uv run python tests/template_cases.py`.
+- **Its tests.** The package's Go tests hold every rule on fixtures of their own
+  (`fixtures_test.go`, `testdata/`), and SE's Python tests ask the same engine in their own
+  process through the shared library `cmd/libse`, so the engine has one set of answers.
 - **Code a template names.** A template names Python as `<module>:<NAME>`; Go holds its port of
   each name SE's templates use in `References` (`references.go`), `Checkers` and `Extractors`
-  (`checkers.go`), and the cases hold each port to the Python one. A name Go holds no port of does
+  (`checkers.go`, `judgment.go`). A name Go holds no port of does
   not load; an adapter whose checker or reading Go does not hold fails its check, naming it.
 - **Where a name resolves.** `CatalogAt` (`repositories.go`) is `catalog`'s resolution: the
   checkout's own `templates/` at origin's integration branch (se.toml `[project]
@@ -157,15 +153,15 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   (with `se.lock`) or `go` and placed at its pin, or the machine's `~/.se/local.toml` `[paths]`
   checkout; then SE's own. A repository that does not resolve refuses the catalog with
   `se_modules.py`'s words; `overlays.go` applies each `<name>.overlay.md` and refuses one that
-  loosens its template. The cases hold checkouts with every kind of pin and refusal, their git
-  answered by a fake (`repositories.json`), and overlays that load and do not. A TOML file that
-  does not parse names go-toml's error, where Python names tomllib's.
+  loosens its template. The tests hold checkouts with every kind of pin and refusal, their git
+  answered by a fake (`testdata/repositories.json`), and overlays that load and do not. A TOML
+  file that does not parse names go-toml's error.
 - **The rule `dangling`.** An SE command or script a text names that does not exist
   (`dangling.go`, the port of `scripts/references.py` `dangling`): Go reads each script's
   subcommands from its source (`commands.go`: the parser `main` parses, its `add_parser` calls, a
   positional's `choices`, work_tickets.py's registry), where Python runs its argparse parser.
   The config `se` names SE's checkout whose scripts it reads. `agreement/` holds the Go reading
-  to Python's tree for every script of SE's checkout, and the cases hold texts naming what exists,
+  to Python's tree for every script of SE's checkout, and the tests hold texts naming what exists,
   what does not and what a Requirement creates.
 - **The adapters' checkers.** `checkers.go` ports each of SE's: the field report's structure
   (`work_tickets:field_report_problems`, against SE's `.github/pull_request_template.md` with the
@@ -174,8 +170,7 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   the Pugh fence (`deck:pugh_problems`), called as `adapter_findings` calls them: `extract`,
   `json_after` (read as Python's `json.loads` reads it, its error text included, `pyjson.go`),
   `drop`, `missing`, `with`, `none`, `text_as`, `title_as` and `result`. An adapter written wrong
-  for its checker fails the check with the Python engine's error. The cases hold each adapter's
-  texts: what its writer writes and every refusal.
+  for its checker fails the check, naming the error.
 - **The command line's door.** `se template <verb>` (`cli.go`, `verbs.go`, `scaffold.go`) answers
   one verb: the request's JSON on stdin, its answer's JSON on stdout. The verbs are `cli.go`
   `Verbs`: fill and check as on the bus, parse, render, show (a template's fields and sections),
@@ -186,9 +181,11 @@ template, which carries the fill's corrections; the verb `fill` takes either.
     and keeps no engine of its own; where the session's binary is older than the verb, the door
     runs it with `go run` from `components/`. `accept` stays on the bus, as a filled template's
     seal holds only in the process that made it.
-  - Hygiene's check `template-engine` warns at each script that still imports the Python engine
-    (work issue go-template-engine-only); a test answers the scaffold from the engine's recording
-    (`template/testdata/answers.json`, `tests/go_answers.py`).
+  - It is the only template engine (work issue go-template-engine-only): hygiene's checks
+    `template-engine` and `template-engine-tests` refuse an import of a Python engine
+    (`templates`, `se_templates`) in a script, a component or a test. A test asks the engine in its
+    own process: `cmd/libse` builds it as a shared library, which the process door's fake loads
+    (`tests/fake_processes.py` `se_template`, built by `tests/se_binary.py`).
 - **Where Go answers otherwise.** Python keeps a lone surrogate of a JSON string, Go reads it as
   U+FFFD.
 

@@ -2,7 +2,7 @@
 # The line a retro report ends in that links its committed retro doc at a commit (retro.py
 # `report`); the next collect and overhaul read it back by retro.py's DOC_PATTERN, which takes a
 # full commit only. Its schema is generated into scripts/interfaces/, which retro.py writes it
-# through. scripts/templates.py's docstring owns this note's format.
+# through. components/template's package doc owns this note's format.
 name: retro-doc
 version: 1.0.0
 kind: interface
