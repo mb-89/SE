@@ -25,3 +25,8 @@ port = "tracker"
 given = "origin is owner/repo with a branch main"
 value = "owner/repo"
 exact = ["value"]
+
+# What retro-due claims: the countdowns, which the work queue reads.
+[[claim]]
+name = "retro-due.due"
+port = "due"

@@ -331,6 +331,42 @@
       },
       "name": "templates_write",
       "title": "se templates (writes)"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "se work-queue"
+      },
+      "description": "Each role's ordered items, each with its place, step, guidance, templates and why; since, complete and the work root. Use it to know what to do next: `role` is your role (worker, integrator, reviewer, se or person), `head` 1 for the one next step. Reads it as it stands, live from the core, and changes nothing: `role` keeps the entries of one role, `head` the first entries, `json` answers it as JSON.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "head": {
+            "description": "keep the first this many entries, after role; every one by default",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "json": {
+            "description": "answer the value as JSON, its entries kept as role and head keep them",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "the page of an answer longer than 45000 bytes, which says how many it has; 1 by default",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "role": {
+            "description": "keep the entries of this role alone, as the entries name it; every role by default",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "work_queue",
+      "title": "se work-queue"
     }
   ]
 }

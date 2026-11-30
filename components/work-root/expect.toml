@@ -1,0 +1,12 @@
+# What work-root claims (the Expectations section of kern's docs/tests.md): the names it writes that
+# the work queue reads. Its code is the work-queue package's (components/work-queue/component.go
+# RootComponent); this folder holds its expectation file, where SE's wiring check finds a
+# component's (cmd/se/shared_test.go).
+
+[[claim]]
+name = "work-root.roots"
+port = "roots"
+
+[[claim]]
+name = "work-root.local"
+port = "local"

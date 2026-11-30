@@ -90,7 +90,7 @@ var leads = []lead{
 		[]string{"capabilities", "shots"}, []string{"PAGE"}},
 	{[]string{"timeline"}, "--destination HTML [--snapshot SNAPSHOT] [--save-snapshot SAVE_SNAPSHOT] [--config CONFIG]",
 		"Build the Timeline from GitHub.",
-		"Builds the Timeline: one obs table of the repositories in se.toml `[timeline]`, newest first, read from GitHub's GraphQL API with GITHUB_TOKEN, or from --snapshot.",
+		"Builds the Timeline: one obs table of the repositories of the work root (se.toml `[work] repositories`), newest first, read from GitHub's GraphQL API with GITHUB_TOKEN, or from --snapshot.",
 		[]string{"destination!", "snapshot", "save-snapshot", "config"}, nil},
 }
 

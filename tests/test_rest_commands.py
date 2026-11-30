@@ -75,7 +75,7 @@ def test_queue_lists_delivered_escalated_and_ready_work_over_rest(worktree, rest
 
 
 def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     rest_gh.issue(SLUG, 1, "feat/no-branch", labels=["work", "in-progress"],
                   comments=[{"body": "Started: worker session s1 on branch `feat/no-branch`",
                              "created_at": "2026-01-01T00:00:00Z"}])
