@@ -2,7 +2,7 @@
 
 # Rules
 
-The 89 rules in force: the rule book's 74 and 15 guidance notes, the notes after the book.
+The 90 rules in force: the rule book's 74 and 16 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -80,6 +80,7 @@ The 89 rules in force: the rule book's 74 and 15 guidance notes, the notes after
 | `pub-007` | One se version per check |
 | `pub-008` | Roles, not personal names |
 | `p-go-001` | The rule of five |
+| `checks-from-the-trees-binary` | A check the se binary runs is judged from the tree's own binary before its failure is blamed on the integration branch. Read it before you report a red integration branch or a failing check of the tree. |
 | `discover-cheap-load-late` | Progressive disclosure and lazy loading: what a command or module is comes from its declaration alone, and its code loads on first use. Read it before you add, list or rewrite a command, a component or a module. |
 | `enums-before-fields` | Reuse an enum before adding a front matter field, and make one where a field will be reused: its values are notes, never a list kept by hand. Read it before you add a front matter field, a value of one, or a template field with fixed values. |
 | `flake-at-base` | How to diagnose a failing test without excusing it: repeat the test at the integration branch, then fix the red check before delivery. |
