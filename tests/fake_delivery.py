@@ -21,6 +21,10 @@ def is_se_delivery(invocation: Invocation) -> bool:
     return is_se(invocation) and invocation.words[1:2] == ["delivery"]
 
 
+#: `se delivery guard`'s answer where the branch removes no test and no authored sentence.
+GUARD_PASSES = "No removed protected content found.\n"
+
+
 def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None) -> Handler:
     """A handler answering `se delivery <command>` for a test of what a Python caller does with a
     delivery command: the route's probe (`<command> --help`) with 0, each command from `answers` (an
@@ -28,7 +32,9 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
     is its Go tests' (components/delivery), so no Python twin computes it; a command `answers` does
     not name fails the test, naming it, but `identity`, which the Go command answers itself, loaded
     into this process (components/cmd/libse), its git through the test's git door: what sync sets
-    is what the test's repository holds."""
+    is what the test's repository holds; and the landing's guard (`guard`, which push's field
+    report check and integrate ask), answered as a branch that removes nothing (GUARD_PASSES): a
+    test of what a caller does with its refusal hands its own answer, which wins."""
     given = answers or {}
 
     def answer(invocation: Invocation) -> Answer | subprocess.CompletedProcess | int | str | None:
@@ -39,6 +45,8 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
             return delivery_verdict(invocation)  # the verdict store's answer, as without a handler
         if lead not in given and lead == "identity":
             return se_template(invocation)  # the engine's library runs it, as it runs the templates
+        if lead not in given and lead == "guard":
+            return Answer(0, GUARD_PASSES)  # what the guard finds is its Go tests' (guard_test.go)
         if lead not in given:
             pytest.fail(f"{OWNER}: no fake answers `{invocation.text()}`, a Go delivery command; give the test's "
                         "fake_processes fixture a handler: fake_processes.on(is_se_delivery, "

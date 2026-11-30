@@ -209,7 +209,17 @@ original = ["scripts/work_tickets.py:open_pull_request_number", "scripts/work_ti
             "scripts/work_tickets.py:stop_count_path", "scripts/work_tickets.py:stop_count",
             "scripts/work_tickets.py:set_stop_count", "scripts/work_tickets.py:copilot_advises",
             "scripts/work_tickets.py:stop_verdict", "scripts/work_tickets.py:hook_event",
-            "scripts/work_tickets.py:hook_event_of"]
+            "scripts/work_tickets.py:hook_event_of",
+            # The landing's guard (guard.go, `se delivery guard`), which push's field report check
+            # and integrate ask through scripts/work_tickets.py `landing_guard`.
+            "scripts/work_tickets.py:guard", "scripts/work_tickets.py:test_name",
+            "scripts/work_tickets.py:deleted_test_places", "scripts/work_tickets.py:MovedFolder",
+            "scripts/work_tickets.py:moved_folders", "scripts/work_tickets.py:fetched_destination",
+            "scripts/work_tickets.py:held_at_destination", "scripts/work_tickets.py:authored_text",
+            "scripts/work_tickets.py:authored_blocks", "scripts/work_tickets.py:authored_sentences",
+            "scripts/work_tickets.py:prose_key", "scripts/work_tickets.py:deleted_authored_sentences",
+            "scripts/work_tickets.py:deleted_authored_places", "scripts/work_tickets.py:tracked_contents",
+            "scripts/work_tickets.py:authored_content_matches", "scripts/work_tickets.py:authored_content_globs"]
 
 # SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
 # forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,

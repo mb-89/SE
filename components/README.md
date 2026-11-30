@@ -200,7 +200,11 @@ the caller's streams.
 - **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
   push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `checks`
   (`checks.go`), `pr-body` (`prbody.go`), `field-report` (`fieldreport.go`), `stop-check`
-  (`stopcheck.go`) and `deliver` (`deliver.go`).
+  (`stopcheck.go`), `deliver` (`deliver.go`) and `guard` (`guard.go`).
+  - `guard` is the landing's guard: each test and authored sentence the branch removes, named in
+    the field report's Removed behaviour or held at a moved folder's destination. `field-report
+    --check`, `stop-check` and `deliver` run it in their process; push's field report check and
+    `integrate` ask the command (`work_tickets.py` `landing_guard`).
   - `field-report` drafts and checks the field report. The template's structure is the template
     engine's check (`template.FieldReportProblems`); the work issue's evidence rows and owner steps
     are checked here, against the issue read again through gh or kern's relay (`issueread.go`,
