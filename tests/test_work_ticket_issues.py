@@ -738,42 +738,20 @@ def test_sync_sets_the_project_identity_where_the_machine_sets_none(main_checkou
     assert commit_identity_after_sync(main_checkout) == "proj <proj>|proj <proj>"
 
 
-def test_sync_prefers_the_machine_public_identity_over_the_project_identity(main_checkout, local_config):
-    (main_checkout / "se.toml").write_text('[project]\nidentity = "proj <proj>"\n', encoding="utf-8")
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text('public_identity = "mb <mb>"\n', encoding="utf-8")
-
-    assert commit_identity_after_sync(main_checkout) == "mb <mb>|mb <mb>"
-
-
-def test_sync_refuses_a_malformed_project_identity_naming_the_file(worktree, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        lambda arguments, **kwargs: pytest.fail(f"sync ran {arguments}"),
-    )
-    (worktree / "se.toml").write_text('[project]\nidentity = "proj"\n', encoding="utf-8")
+def test_sync_stops_where_the_identity_step_refuses_before_it_fetches(worktree, fake_processes, monkeypatch,
+                                                                     capsys, scripted_git):
+    """Sync sets the identity first through `se delivery identity`, whose Go tests hold which
+    identity wins and what a malformed one says (components/delivery/identity_test.go); its
+    refusal stops sync before any fetch or merge."""
+    refusal = f'error: project.identity in {worktree / "se.toml"} must have the form "Name <email>"\n'
+    fake_processes.on(fake_programs.is_se_delivery,
+                      fake_programs.se_delivery({"identity": fake_programs.Answer(1, "", refusal)}))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
 
     assert run(worktree, "sync") == 1
     error = capsys.readouterr().err
-    assert str(worktree / "se.toml") in error
-    assert "Name <email>" in error
-
-
-def test_sync_refuses_a_malformed_public_identity_naming_the_file(
-        worktree, local_config, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        lambda arguments, **kwargs: pytest.fail(f"sync ran {arguments}"),
-    )
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text('public_identity = "mb"\n', encoding="utf-8")
-
-    assert run(worktree, "sync") == 1
-    error = capsys.readouterr().err
-    assert str(local_config) in error
-    assert "Name <email>" in error
+    assert str(worktree / "se.toml") in error and "Name <email>" in error
+    assert not any(call[2] in ("fetch", "merge") for call in scripted_git.calls)
 
 
 def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config):

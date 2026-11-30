@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from fake_processes import OWNER, Answer, Handler, Invocation, is_se
+from fake_processes import OWNER, Answer, Handler, Invocation, is_se, se_template
 
 
 def is_se_delivery(invocation: Invocation) -> bool:
@@ -26,7 +26,9 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
     delivery command: the route's probe (`<command> --help`) with 0, each command from `answers` (an
     Answer, its stdout, its exit code, or a handler of the invocation). What a delivery command does
     is its Go tests' (components/delivery), so no Python twin computes it; a command `answers` does
-    not name fails the test, naming it."""
+    not name fails the test, naming it, but `identity`, which the Go command answers itself, loaded
+    into this process (components/cmd/libse), its git through the test's git door: what sync sets
+    is what the test's repository holds."""
     given = answers or {}
 
     def answer(invocation: Invocation) -> Answer | subprocess.CompletedProcess | int | str | None:
@@ -35,6 +37,8 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
             return Answer(0, f"usage: se delivery {lead}\n")
         if lead not in given and is_delivery_verdict(invocation):
             return delivery_verdict(invocation)  # the verdict store's answer, as without a handler
+        if lead not in given and lead == "identity":
+            return se_template(invocation)  # the engine's library runs it, as it runs the templates
         if lead not in given:
             pytest.fail(f"{OWNER}: no fake answers `{invocation.text()}`, a Go delivery command; give the test's "
                         "fake_processes fixture a handler: fake_processes.on(is_se_delivery, "

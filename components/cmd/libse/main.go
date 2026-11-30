@@ -4,7 +4,9 @@
 // test may start no process (the guidance note tests-spawn-no-processes), so the process door's
 // fake (tests/fake_processes.py `se_template`) loads this library into the test's own process and
 // runs `se template <verb>` and `se templates <command>` there, the same code the se binary runs
-// (components/template cli.go, commandline.go).
+// (components/template cli.go, commandline.go); and `se delivery identity`
+// (components/delivery/identity.go), whose only door is git, as sync runs it
+// (tests/fake_delivery.py `se_delivery`).
 // tests/se_binary.py builds it beside the binary, in the suite's setup.
 //
 // SERun takes one call as JSON, `{"args": [...], "stdin": "...", "env": {...}, "cwd": "..."}`:
@@ -38,6 +40,7 @@ import (
 
 	"kern/v4/cli"
 	"kern/v4/git"
+	"se/components/delivery"
 	"se/components/template"
 )
 
@@ -128,8 +131,12 @@ func SERun(call *C.char, fn C.git_fn) *C.char {
 //export SEFree
 func SEFree(answer *C.char) { C.free(unsafe.Pointer(answer)) }
 
-// run is `se <args>` for the template verb or the template commands, as kern's cli runs them.
+// run is `se <args>` for the template verb or the template commands, as kern's cli runs them,
+// or for `se delivery identity`, as delivery's own registry runs it.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) > 1 && args[0] == delivery.Verb.Name && args[1] == "identity" {
+		return delivery.Run(args[1], args[2:], stdin, stdout, stderr)
+	}
 	var v cli.Verb
 	for _, each := range []cli.Verb{template.Verb, template.Commands} {
 		if len(args) > 1 && args[0] == each.Name {
@@ -137,8 +144,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 	if v.Run == nil {
-		fmt.Fprintf(stderr, "libse: only `se %s <verb>` and `se %s <command>` run here, not `se %s`\n",
-			template.Verb.Name, template.Commands.Name, strings.Join(args, " "))
+		fmt.Fprintf(stderr, "libse: only `se %s <verb>`, `se %s <command>` and `se %s identity` run here, not `se %s`\n",
+			template.Verb.Name, template.Commands.Name, delivery.Verb.Name, strings.Join(args, " "))
 		return 2
 	}
 	fs := flag.NewFlagSet("se "+v.Name, flag.ContinueOnError)

@@ -992,21 +992,6 @@ def tested_main(root: Path) -> str:
     return run_git(root, "rev-parse", "--short", base.stdout.strip()).stdout.strip()
 
 
-def set_commit_identity(root: Path, command: str) -> tuple[str, str, str] | None:
-    """Set the checkout's user.name and user.email to its commit identity, as `sync` and the
-    setup scripts do; (name, email, source), or None where neither config sets one."""
-    identity = commit_identity(root)
-    if identity is not None:
-        failed = git_door.set_identity(root, identity[:2])
-        if failed is not None:
-            key = failed.args[-2]
-            raise QueueError(
-                f"work_tickets.py {command}: cannot set {key} from {identity[2]}: "
-                f"{failure_detail(failed)}"
-            )
-    return identity
-
-
 SYNC_COMMAND = "work_tickets.py sync"  # its progress budget's key (feedback.PROGRESS)
 
 
@@ -1018,7 +1003,7 @@ def sync(root: Path) -> str:
 
 
 def synced(root: Path) -> str:
-    set_commit_identity(root, "sync")
+    delivery_answer(root, ["identity"])  # as setup does (components/delivery/identity.go)
     set_merge_driver(root)
     remote = remote_repo(root)
     if remote is not None:

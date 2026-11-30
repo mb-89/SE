@@ -160,8 +160,7 @@ why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it
 
 [ports.delivery]
 # Python's callers ask the Go verbs (`se delivery accept`, `guard-push`, `delivered-tip`, through
-# scripts/work_tickets.py `delivery_answer`); set_commit_identity stands until sync's identity
-# step moves to Go, once kern's state-file git fake takes writes (SE#2283, kern v4.9.0).
+# scripts/work_tickets.py `delivery_answer`), sync's identity step among them (`se delivery identity`).
 original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets.py:acceptance",
             "scripts/work_tickets.py:guard_pushed_tree", "scripts/work_tickets.py:guard_integration_push",
             "scripts/work_tickets.py:status_on_pushed", "scripts/late_push.py",
