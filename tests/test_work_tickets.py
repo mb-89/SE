@@ -30,14 +30,12 @@ sys.modules.setdefault("work_tickets", work_tickets)
 SPEC.loader.exec_module(work_tickets)
 
 
-
 @pytest.fixture
 def accepted(monkeypatch):
     """The tree is acceptable on the integration branch: a test of what deliver and push do besides
     the one acceptance, whose own tests are tests/test_push_guard.py."""
     monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
     monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
-    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
 
 @pytest.fixture
 def worktree(tmp_path: Path) -> Path:
@@ -761,78 +759,6 @@ def test_guard_refuses_a_moved_folder_whose_destination_cannot_be_fetched(
     assert "name each test the branch deletes under adapters/html under Removed behaviour" in message
 
 
-def without_fell_back(error: str, command: str) -> str:
-    """`error` past its first line, which says the streamed `command` runs without kern's relay
-    (se_components `fell_back`), as every streamed command says it under SE_KERN=off."""
-    said = f"se: work_tickets.py {command} fell back to the file-based hand-off: SE_KERN=off\n"
-    assert error.startswith(said), error
-    return error.removeprefix(said)
-
-
-@pytest.mark.parametrize("stop, said", [
-    (SystemExit(3), "error: work_tickets.py deliver stopped with exit code 3 and no message"),
-    (work_tickets.QueueError(""), "error: QueueError without a message"),
-])
-def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, capsys, stop, said):
-    def stopped(root):
-        raise stop
-
-    monkeypatch.setattr(work_tickets, "load_snapshot", stopped)
-
-    assert work_tickets.main(["deliver", "--worktree", str(worktree)]) == (3 if isinstance(stop, SystemExit) else 1)
-    assert without_fell_back(capsys.readouterr().err, "deliver").startswith(said)
-
-
-@pytest.mark.usefixtures("accepted", "issue_rule_passes")
-def test_deliver_and_its_check_run_the_landing_guard_before_any_push_or_pull_request(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-) -> None:
-    repository, guide = authored_repository(
-        worktree.parent / "deliver-guard-case", "rewrite-prose",
-        "This sentence is rewritten.\nThis sentence stays.\n",
-    )
-    guide.write_text("This sentence is reworded.\nThis sentence stays.\n", encoding="utf-8", newline="\n")
-    assert git(repository, "commit", "-am", "rewrite prose").returncode == 0
-    report = repository / ".se" / "work" / "field-report.md"
-    report.parent.mkdir(parents=True)
-    section = "## Removed behaviour, deleted or weakened tests, and authored prose\n\n"
-    report.write_text(
-        f"<!-- se:field-report -->\n**Work issue:** #1  **Branch:** `rewrite-prose`\n{section}None\n"
-        "<!-- se:field-report:end -->\n",
-        encoding="utf-8",
-    )
-    issue_body = repository / "issue.md"
-    issue_body.write_text("## Acceptance\n\n- [ ] A test.\n", encoding="utf-8", newline="\n")
-    issue = {"number": 1, "title": "rewrite-prose", "url": "https://git.example/o/r/issues/1",
-             "body": issue_body.read_text(encoding="utf-8")}
-    pushed: list[str] = []
-    posted: list[str] = []
-    monkeypatch.setattr(work_tickets, "load_snapshot", lambda root: issue)
-    monkeypatch.setattr(work_tickets, "check_issue_read", lambda *args: issue["body"])
-    monkeypatch.setattr(work_tickets, "sync", lambda root: None)
-    monkeypatch.setattr(work_tickets, "field_report_problems", lambda report, body, version: [])
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/o/r")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pushed.append(branch))
-    monkeypatch.setattr(work_tickets, "open_pull_request_number", lambda *args: None)
-    monkeypatch.setattr(work_tickets, "run_gh_with_body", lambda root, arguments, body: (
-        posted.append(body) or "https://git.example/o/r/pull/9"))
-    monkeypatch.setattr(work_tickets, "delivery_door", lambda root, remote: None)  # through gh
-    unlisted = "docs/guide.md: This sentence is rewritten."
-
-    with pytest.raises(work_tickets.QueueError) as refused:
-        work_tickets.deliver(repository)
-    message = str(refused.value)
-    assert message.startswith("Field report must name each deleted or renamed test")
-    assert unlisted in message and "This sentence stays." not in message
-    assert "compared with where the branch forked from main" in message
-    assert pushed == [] and posted == []
-
-    report.write_text(
-        report.read_text(encoding="utf-8").replace(f"{section}None", f"{section}- `{unlisted}`"),
-        encoding="utf-8",
-    )
-    assert work_tickets.deliver(repository) == 9
-    assert pushed == ["rewrite-prose"] and unlisted in posted[0]
     # field-report --check runs the same guard in Go: components/delivery's
     # TestDeliverAndItsCheckRunTheLandingGuardBeforeAnyPushOrPullRequest.
 
@@ -861,7 +787,7 @@ def behind_main_repository(case: Path, main_text: str, branch_text: str) -> tupl
     """A clone on the branch `behind-main` that wrote docs/guide.md (first `GUIDE`) as
     `branch_text`, while main on origin has since landed it as `main_text`; its field report names
     the first line as removed. Its origin is a local path, so `sync` fetches it only where the test
-    stubs `remote_repo`, as stub_delivery_outside_git does; otherwise it merges the local main."""
+    stubs `remote_repo`; otherwise it merges the local main."""
     case.mkdir()
     origin = case / "origin.git"
     fake_git.init(origin, "--bare", "-b", "main")
@@ -887,41 +813,6 @@ def behind_main_repository(case: Path, main_text: str, branch_text: str) -> tupl
         encoding="utf-8",
     )
     return repository, landed
-
-
-def stub_delivery_outside_git(monkeypatch: pytest.MonkeyPatch, pushed: list[str]) -> None:
-    """deliver's GitHub side and its template gate stubbed out; its git side stays real."""
-    issue = {"number": 1, "title": "behind-main", "url": "https://git.example/o/r/issues/1",
-             "body": "## Acceptance\n\n- [ ] A test.\n"}
-    monkeypatch.setattr(work_tickets, "load_snapshot", lambda root: issue)
-    monkeypatch.setattr(work_tickets, "check_issue_read", lambda *args: issue["body"])
-    monkeypatch.setattr(work_tickets, "field_report_problems", lambda report, body, version: [])
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/o/r")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pushed.append(
-        git(root, "rev-parse", "HEAD").stdout.strip()))
-    monkeypatch.setattr(work_tickets, "open_pull_request_number", lambda *args: None)
-    monkeypatch.setattr(work_tickets, "run_gh_with_body",
-                        lambda root, arguments, body: "https://git.example/o/r/pull/9")
-    monkeypatch.setattr(work_tickets, "delivery_door", lambda root, remote: None)  # through gh
-
-
-@pytest.mark.usefixtures("accepted", "issue_rule_passes")
-def test_deliver_merges_current_main_first_so_a_stale_branch_passes_the_guard(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-) -> None:
-    repository, landed = behind_main_repository(
-        worktree.parent / "behind-main-case",
-        GUIDE.replace("Last line.", "Last line, as main landed it."),
-        GUIDE.replace("First line.", "First, reworded."),
-    )
-    pushed: list[str] = []
-    stub_delivery_outside_git(monkeypatch, pushed)
-    main_head = git(landed, "rev-parse", "HEAD").stdout.strip()
-
-    assert work_tickets.deliver(repository) == 9
-    assert len(pushed) == 1
-    assert git(repository, "merge-base", "--is-ancestor", main_head, pushed[0]).returncode == 0
-    assert "Merged origin/main" in capsys.readouterr().out
 
 
 def test_sync_sets_a_missing_merge_driver_so_a_case_both_sides_regenerated_merges(
@@ -954,66 +845,6 @@ def test_sync_sets_a_missing_merge_driver_so_a_case_both_sides_regenerated_merge
     assert len(git(repository, "log", "-1", "--format=%P").stdout.split()) == 2, "sync merged origin's main"
 
 
-def test_deliver_stops_on_a_conflicting_merge_naming_its_files(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    repository, _ = behind_main_repository(
-        worktree.parent / "conflict-case",
-        GUIDE.replace("First line.", "First, as main landed it."),
-        GUIDE.replace("First line.", "First, as the branch wrote it."),
-    )
-    pushed: list[str] = []
-    stub_delivery_outside_git(monkeypatch, pushed)
-    tip = git(repository, "rev-parse", "HEAD").stdout.strip()
-
-    with pytest.raises(work_tickets.QueueError) as refused:
-        work_tickets.deliver(repository)
-    message = str(refused.value)
-    assert "docs/guide.md" in message and "work_tickets.py sync" in message
-    assert pushed == []
-    assert git(repository, "rev-parse", "HEAD").stdout.strip() == tip
-    assert git(repository, "status", "--porcelain", "--untracked-files=no").stdout == ""
-
-
-SURFACE_TOOL = (
-    "import argparse\nparser = argparse.ArgumentParser()\n"
-    'parser.add_argument("--quiet", help="say less")\nparser.add_argument("--root", help="the checkout")\n')
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_refuses_a_removal_from_ses_surface_not_deprecated_first_before_any_push(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # The API-surface proof runs in deliver, as in CI's check job (CI_CHECKS): main ships
-    # scripts/tool.py --quiet, and the branch drops it without deprecating it for one release.
-    api_surface = work_tickets.sibling("api_surface")
-    repository, landed = behind_main_repository(
-        worktree.parent / "surface-case", GUIDE.replace("Last line.", "Last line, as main landed it."),
-        GUIDE.replace("First line.", "First, reworded."))
-    (landed / "scripts").mkdir()
-    (landed / "scripts" / "tool.py").write_text(SURFACE_TOOL, encoding="utf-8", newline="\n")
-    assert api_surface.main(["--root", str(landed), "write"]) == 0
-    assert git(landed, "add", "-A").returncode == 0
-    assert git(landed, "commit", "-qm", "ship tool.py").returncode == 0
-    assert git(landed, "push", "-q", "origin", "main").returncode == 0
-    assert git(repository, "fetch", "-q", "origin", "main").returncode == 0
-    assert git(repository, "merge", "-q", "--no-edit", "origin/main").returncode == 0
-    (repository / "scripts" / "tool.py").write_text(
-        SURFACE_TOOL.replace('parser.add_argument("--quiet", help="say less")\n', ""),
-        encoding="utf-8", newline="\n")
-    assert api_surface.main(["--root", str(repository), "write"]) == 0
-    assert git(repository, "commit", "-qam", "drop --quiet").returncode == 0
-    pushed: list[str] = []
-    stub_delivery_outside_git(monkeypatch, pushed)
-
-    with pytest.raises(work_tickets.QueueError) as refused:
-        work_tickets.deliver(repository)
-    message = str(refused.value)
-    assert "the API-surface proof" in message and "nothing was pushed" in message
-    assert "tool.py --quiet: removed without being marked deprecated first" in message
-    assert pushed == []
-
-
 def check_job_steps() -> list[dict]:
     """The steps of CI's `check` job, as .github/workflows/check.yml holds them."""
     workflow = yaml.safe_load((PROJECT / ".github" / "workflows" / "check.yml").read_text(encoding="utf-8"))
@@ -1037,6 +868,36 @@ def reached(names: set[str]) -> set[str]:
     return seen
 
 
+GO_FUNCTION = re.compile(r"^func (?:\([^)]*\) )?(\w+)\(", re.MULTILINE)
+
+
+def go_functions() -> dict[str, str]:
+    """Each function of the Go delivery component (components/delivery, its tests aside) by name,
+    with its text up to the next top-level declaration."""
+    found: dict[str, str] = {}
+    for path in sorted((PROJECT / "components" / "delivery").glob("*.go")):
+        if path.name.endswith("_test.go"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        heads = list(GO_FUNCTION.finditer(text))
+        for head, after in zip(heads, [*heads[1:], None]):
+            found[head[1]] = text[head.start():after.start() if after else len(text)]
+    return found
+
+
+def go_reached(name: str) -> set[str]:
+    """Every function of the Go delivery component that `name` reaches by name, itself included."""
+    functions = go_functions()
+    seen, todo = set(), [name]
+    while todo:
+        current = todo.pop()
+        if current in seen or current not in functions:
+            continue
+        seen.add(current)
+        todo.extend(re.findall(r"\b\w+\b", functions[current]))
+    return seen
+
+
 def test_deliver_and_integrate_run_every_check_of_cis_check_job() -> None:
     # The one acceptance (work model "One acceptance"): no check CI's check job runs that deliver
     # and integrate do not run too. A new step there fails here until CI_CHECKS names how both run
@@ -1047,87 +908,24 @@ def test_deliver_and_integrate_run_every_check_of_cis_check_job() -> None:
     assert all("run" not in step and not str(step.get("uses", "")).startswith("./") for step in unnamed), (
         "every step of the check job that runs a command or a local action is named, so CI_CHECKS can hold it")
     assert sorted(named) == sorted(work_tickets.CI_CHECKS), "CI_CHECKS holds each named step of the check job"
-    by_deliver, by_integrate = reached({"run_deliver", "deliver"}), reached({"run_integrate", "integrate"})
+    by_deliver, by_integrate = go_reached("runDeliver"), reached({"run_integrate", "integrate"})
+    by_push = reached({"run_push"})
+    assert "deliveredPullRequest" in by_deliver and '"work_tickets.py", "push"' in go_functions()[
+        "deliveredPullRequest"], "se delivery deliver pushes through work_tickets.py push"
     for name, how in work_tickets.CI_CHECKS.items():
         if isinstance(how, str):
             assert how, name
             continue
         for in_deliver, in_integrate in how:
-            assert in_deliver in by_deliver, f"{name}: deliver never reaches {in_deliver}"
+            through_push = in_deliver.removeprefix("push:")
+            if through_push != in_deliver:
+                assert through_push in by_push, f"{name}: deliver's push never reaches {through_push}"
+            else:
+                assert in_deliver in by_deliver, f"{name}: se delivery deliver never reaches {in_deliver}"
             assert in_integrate in by_integrate, f"{name}: integrate never reaches {in_integrate}"
     # kern's lock-only sync is the suite's: its tree check go-vet syncs kern --frozen first.
     tests = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["tests"]
     assert "--frozen" in tests["checks"]["go-vet"]["setup"]
-
-
-def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -> tuple[Path, list[str]]:
-    """A branch ready to deliver where gh is not usable (Claude's cloud): its git side real, its
-    GitHub side only kern's relay; a gh call fails the test."""
-    repository, _ = behind_main_repository(
-        worktree.parent / case, GUIDE.replace("Last line.", "Last line, as main landed it."),
-        GUIDE.replace("First line.", "First, reworded."))
-    pushed: list[str] = []
-    stub_delivery_outside_git(monkeypatch, pushed)
-    monkeypatch.setattr(work_tickets, "delivery_door", DELIVERY_DOOR)
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-    for name in ("run_gh", "run_gh_with_body", "open_pull_request_number"):
-        monkeypatch.setattr(work_tickets, name, lambda *args, name=name: pytest.fail(f"{name} {args}"))
-    return repository, pushed
-
-
-DELIVERY_DOOR = work_tickets.delivery_door
-
-
-@pytest.mark.usefixtures("accepted", "issue_rule_passes")
-def test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_relay(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-) -> None:
-    """The cloud worker's delivery as one call through kern: each GitHub write is a relay step,
-    no hand-written GitHub call, and the pull request is kept for the Stop hook."""
-    repository, pushed = relay_delivery(monkeypatch, worktree, "relay-delivery-case")
-    asked: list[tuple[str, dict]] = []
-    open_pulls: list[dict] = []
-
-    def session(tool: str, input_: dict, note: str, wait: str) -> object:
-        asked.append((tool, input_))
-        if tool == "list_pull_requests":
-            return list(open_pulls)
-        if tool == "create_pull_request":
-            open_pulls.append({"number": 12})
-            return {"id": "1", "url": "https://git.example/o/r/pull/12"}
-        if tool == "update_pull_request":
-            return {"number": input_["pullNumber"]}
-        raise AssertionError(f"deliver asked an unexpected step: {tool} {input_}")
-
-    with work_tickets.sibling("se_relay").stepping(session):
-        assert work_tickets.deliver(repository) == 12
-        assert work_tickets.deliver(repository) == 12
-
-    assert [tool for tool, _ in asked] == ["list_pull_requests", "create_pull_request",
-                                           "list_pull_requests", "update_pull_request"]
-    assert asked[0][1] == {"owner": "o", "repo": "r", "state": "open", "head": "o:behind-main",
-                           "base": "main"}
-    created, updated = asked[1][1], asked[3][1]
-    assert (created["head"], created["base"], created["title"]) == ("behind-main", "main", "behind-main")
-    assert "<!-- se:field-report -->" in created["body"] and updated["pullNumber"] == 12
-    assert len(pushed) == 2
-    kept = json.loads(work_tickets.delivered_pull_path(repository).read_text(encoding="utf-8"))
-    assert (kept["number"], kept["branch"]) == (12, "behind-main")
-    assert kept["body"] == updated["body"]
-    assert "GitHub step through kern's relay: create_pull_request" in capsys.readouterr().err
-
-
-@pytest.mark.usefixtures("accepted", "issue_rule_passes")
-def test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes(
-    worktree: Path, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    repository, pushed = relay_delivery(monkeypatch, worktree, "no-relay-delivery-case")
-
-    with pytest.raises(work_tickets.QueueError) as refused:
-        work_tickets.deliver(repository)
-    assert "nothing was pushed" in str(refused.value) and "kern's GitHub relay" in str(refused.value)
-    assert pushed == []
-    assert not work_tickets.delivered_pull_path(repository).exists()
 
 
 def test_status_and_close_ask_the_go_queue(worktree: Path, fake_processes) -> None:

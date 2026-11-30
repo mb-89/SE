@@ -37,7 +37,7 @@ why = "the review filing stage's own command, for an se binary older than its ve
 # words for every prose caller, and the steps it asks (filing-gate): the template gate, the filing
 # check, the checkout's sync, the field report check and the fleet check, whose owners' Go ports
 # take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
-# other Python callers (deliver's check of the field report, retro.py, overhaul.py); delegation holds their Go ports.
+# other Python callers (work_tickets.py's comment records, retro.py, overhaul.py); delegation holds their Go ports.
 original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:beat", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
             "scripts/work_tickets.py:escalate", "scripts/work_tickets.py:mark_failure", "scripts/work_tickets.py:file_work_issue",
             "scripts/work_tickets.py:file_drafts", "scripts/work_tickets.py:route_outside_issue",
@@ -167,6 +167,27 @@ original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets
             "scripts/work_tickets.py:status_on_pushed", "scripts/late_push.py",
             "scripts/work_tickets.py:integrated_at", "scripts/work_tickets.py:late_push_mode",
             "scripts/work_tickets.py:wait_for_checks", "scripts/work_tickets.py:check_field_report",
+            # deliver (`se delivery deliver`), and what only it reached: the field report's draft and
+            # its read of the work issue at delivery, the platform warning, the description.
+            "scripts/work_tickets.py:deliver", "scripts/work_tickets.py:delivery_door",
+            "scripts/work_tickets.py:delivered_pull_request", "scripts/work_tickets.py:merge_current_main",
+            "scripts/work_tickets.py:homeless_warning", "scripts/work_tickets.py:run_acceptance",
+            "scripts/work_tickets.py:delivery_branch", "scripts/work_tickets.py:pull_request_body",
+            "scripts/work_tickets.py:marked_report", "scripts/work_tickets.py:draft_field_report",
+            "scripts/work_tickets.py:default_release_kind", "scripts/work_tickets.py:tested_main",
+            "scripts/work_tickets.py:discovery_index", "scripts/work_tickets.py:discovery_directory",
+            "scripts/work_tickets.py:required_snapshot", "scripts/work_tickets.py:body_at_delivery",
+            "scripts/work_tickets.py:check_issue_read", "scripts/work_tickets.py:read_issue",
+            "scripts/work_tickets.py:issue_answer", "scripts/work_tickets.py:issue_relay",
+            "scripts/work_tickets.py:relay_issue", "scripts/work_tickets.py:json_answer",
+            "scripts/work_tickets.py:comment_state", "scripts/work_tickets.py:comment_mark",
+            "scripts/work_tickets.py:outside_mark", "scripts/work_tickets.py:comments_read_path",
+            "scripts/work_tickets.py:load_comments_read", "scripts/work_tickets.py:unread_comments_error",
+            "scripts/work_tickets.py:body_read_path", "scripts/work_tickets.py:load_body_read",
+            "scripts/work_tickets.py:body_hash", "scripts/work_tickets.py:changed_body_error",
+            "scripts/work_tickets.py:platform_warning", "scripts/work_tickets.py:platform_legs",
+            "scripts/work_tickets.py:platform_changes", "scripts/work_tickets.py:read_platform_runs",
+            "scripts/work_tickets.py:recorded_pull_number", "scripts/work_tickets.py:job_id",
             # scripts/pr_issues.py stands for one release as a deprecated forward to `se delivery
             # pr-issues`; the originals are its rule, each named here so none comes back.
             "scripts/pr_issues.py:references", "scripts/pr_issues.py:work_issue",

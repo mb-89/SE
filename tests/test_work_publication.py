@@ -30,24 +30,6 @@ def test_a_work_branch_is_never_published_to_an_origin_its_work_issue_is_not_for
     assert not origin_has(checkout, WORK_BRANCH)
 
 
-def test_deliver_opens_no_pull_request_where_the_push_is_refused(checkout, monkeypatch):
-    """deliver's pull request goes to origin too, so the refused push stops it before gh runs."""
-    git(checkout, "switch", "-q", "-c", WORK_BRANCH)
-    commit(checkout, name="fix.txt")
-    work_issue(checkout, WORK_BRANCH, "repo:elsewhere")
-    monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
-    asked: list[list[str]] = []
-    monkeypatch.setattr(work_tickets, "open_pull_request_number",
-                        lambda *arguments: asked.append(["list"]))
-    monkeypatch.setattr(work_tickets, "run_gh_with_body",
-                        lambda root, arguments, body: asked.append(arguments))
-
-    with pytest.raises(work_tickets.QueueError, match="is for elsewhere; nothing was pushed"):
-        work_tickets.delivered_pull_request(checkout, "git.example/o/origin", WORK_BRANCH, "report")
-
-    assert asked == [] and not origin_has(checkout, WORK_BRANCH)
-
-
 def started_comment(branch: str, commit: str) -> str:
     """The Started comment of a worker on `branch` from integration commit `commit`, its claim
     (templates/started-comment.md), as `se starts claim` posts it."""

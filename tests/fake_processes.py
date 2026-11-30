@@ -30,6 +30,7 @@ text and bytes, input, exit codes and `check`.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib
 import io
 import json
@@ -746,9 +747,18 @@ def issues_read(invocation: Invocation) -> Answer:
     else:
         snapshot = json.loads((work / "issue.json").read_text(encoding="utf-8"))
         body = str(work_tickets.fetch_issue(root, int(snapshot["number"]), str(snapshot["repo"]))["body"])
-    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(body)}) + "\n",
+    (work / "body-read.json").write_text(json.dumps({"sha256": read_hash(work_tickets, body)}) + "\n",
                                          encoding="utf-8", newline="\n")
     return Answer(0, "Recorded the work issue's body as read\n")
+
+
+def read_hash(work_tickets, body: str) -> str:
+    """What a read of the work issue's body records, as the Go commands record it
+    (components/delegation `BodyHash`): the hash of its text, line endings, surrounding whitespace
+    and the beat line aside."""
+    # windows-parity: a body GitHub answers or a person saved may hold CRLF, which the hash leaves aside.
+    text = work_tickets.without_beat(body.replace("\r\n", "\n")).strip()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def is_issues_intake(invocation: Invocation) -> bool:
@@ -789,7 +799,7 @@ def issues_intake(invocation: Invocation) -> Answer:
     comments = issue["comments"]
     (work / "comments-read.json").write_text(json.dumps({
         "count": len(comments), "newest": str(comments[-1]["id"]) if comments else ""}) + "\n", encoding="utf-8", newline="\n")
-    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(str(issue["body"]))}) + "\n",
+    (work / "body-read.json").write_text(json.dumps({"sha256": read_hash(work_tickets, str(issue["body"]))}) + "\n",
                                          encoding="utf-8", newline="\n")
     if work_tickets.IN_PROGRESS_LABEL in work_tickets.issue_labels(issue):  # the claim's beat
         last = work_tickets.beat_of(str(issue["body"]))
