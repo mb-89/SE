@@ -15,6 +15,7 @@ import pytest
 import yaml
 import git_door
 import fake_git
+import generated
 import fake_processes as fake_processes_module
 
 
@@ -877,7 +878,8 @@ GUIDE = "First line.\nMiddle line one.\nMiddle line two.\nLast line.\n"
 def behind_main_repository(case: Path, main_text: str, branch_text: str) -> tuple[Path, Path]:
     """A clone on the branch `behind-main` that wrote docs/guide.md (first `GUIDE`) as
     `branch_text`, while main on origin has since landed it as `main_text`; its field report names
-    the first line as removed."""
+    the first line as removed. Its origin is a local path, so `sync` fetches it only where the test
+    stubs `remote_repo`, as stub_delivery_outside_git does; otherwise it merges the local main."""
     case.mkdir()
     origin = case / "origin.git"
     fake_git.init(origin, "--bare", "-b", "main")
@@ -938,6 +940,36 @@ def test_deliver_merges_current_main_first_so_a_stale_branch_passes_the_guard(
     assert len(pushed) == 1
     assert git(repository, "merge-base", "--is-ancestor", main_head, pushed[0]).returncode == 0
     assert "Merged origin/main" in capsys.readouterr().out
+
+
+def test_sync_sets_a_missing_merge_driver_so_a_case_both_sides_regenerated_merges(
+    worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A checkout without the merge driver's config, as one restored from a cloud snapshot: main
+    and the branch both regenerated a template case, and sync, which integrate runs first, sets
+    the driver before its merge, so the case keeps the branch's side for the merge's commit hooks
+    to regenerate and the merge stops on nothing (scripts/generated.py "The merge")."""
+    case = "components/template/testdata/cases/work.json"
+    marked = f"/components/template/testdata/cases/*.json merge={generated.DRIVER}\n"
+    repository, landed = behind_main_repository(
+        worktree.parent / "regenerated-case", GUIDE.replace("Last line.", "Last line, as main landed it."),
+        GUIDE.replace("First line.", "First, reworded."))
+    for root, version in ((landed, "1.4.0"), (repository, "1.3.1")):
+        (root / ".gitattributes").write_text(marked, encoding="utf-8", newline="\n")
+        (root / case).parent.mkdir(parents=True, exist_ok=True)
+        (root / case).write_text(f'{{"version": "{version}"}}\n', encoding="utf-8", newline="\n")
+        assert git(root, "add", "-A").returncode == 0
+        assert git(root, "commit", "-qm", "regenerate the cases").returncode == 0
+    assert git(landed, "push", "-q", "origin", "main").returncode == 0
+    assert git(repository, "config", "--get", f"merge.{generated.DRIVER}.driver").returncode != 0
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/o/r")
+
+    work_tickets.sync(repository)
+
+    assert f"Merge driver {generated.DRIVER} of {repository.as_posix()} set" in capsys.readouterr().err
+    assert git(repository, "config", "--get", f"merge.{generated.DRIVER}.driver").stdout.strip() == "true"
+    assert (repository / case).read_text(encoding="utf-8") == '{"version": "1.3.1"}\n'
+    assert len(git(repository, "log", "-1", "--format=%P").stdout.split()) == 2, "sync merged origin's main"
 
 
 def test_deliver_stops_on_a_conflicting_merge_naming_its_files(
