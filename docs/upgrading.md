@@ -807,6 +807,20 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
   and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
+### RUNME reads its entries from se.toml: RUNME.conf is gone
+
+- **Change:** `RUNME.sh` and `RUNME.ps1` read the project's entries from `se.toml` `[runme]
+  lines`, one TOML string each, and read no `RUNME.conf` (`RUNME.sh`'s header owns the format).
+  - Each entry keeps the meaning its `RUNME.conf` line had: `path`, `need`, `get` and `run`.
+  - RUNME reads a 'literal' string, or a "basic" one with no escape but `\"` and `\\`, each on
+    one line; another refuses, naming its line.
+- **Steps:** copy SE's `RUNME.sh` and `RUNME.ps1` into the project, then move each line of its
+  `RUNME.conf` but the comments, in order and unchanged, into `se.toml` as a literal string of
+  `[runme] lines`, such as `lines = ['need git command git', 'run <tool>']`.
+  - Delete `RUNME.conf`, and its line in `.gitattributes`.
+- **Check:** `git ls-files RUNME.conf` prints nothing, and `./RUNME.sh --help` prints the tool's
+  help.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

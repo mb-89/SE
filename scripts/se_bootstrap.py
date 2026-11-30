@@ -22,7 +22,7 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
   what changed under its session (docs/start.md "Clear and compact"): a core of another binary than
   this start's is stopped, and a session that ran on another SE is asked to reread what it loaded.
 - no mode (SE's first start elsewhere): the components step alone; its lines as plain lines.
-- `--binary` (RUNME.conf's `get se` line): the binary SE's own checkout pins, placed in the
+- `--binary` (the `get se` entry of se.toml `[runme]`): the binary SE's own checkout pins, placed in the
   foreground, linked as `~/.se/bin/<name>`, its version written to `<se>/.se/.runtime/runme-se`.
 - `--release-binary` (scripts/go_door.py `release_binary`): the same binary placed and linked
   nowhere; its path is the one line on stdout.
