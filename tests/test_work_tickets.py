@@ -433,8 +433,8 @@ def test_authored_sentences_end_at_fences_headings_and_block_ids() -> None:
             ["Each role follows its agent file (.github/agents/worker.agent.md) and the work model."],
         ),
         (
-            "See [the work model](../guidance/work/05-tests.md) for the rules.",
-            ["See [the work model](../guidance/work/05-tests.md) for the rules."],
+            "See [the work model](../guidance/work/06-tests.md) for the rules.",
+            ["See [the work model](../guidance/work/06-tests.md) for the rules."],
         ),
         (
             "SE v5.3.0 reads se.toml at start.",

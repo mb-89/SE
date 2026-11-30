@@ -36,7 +36,7 @@ check and write is owned by the README's
 - You run a model no weaker than the worker's: SE starts you on it, in a visible session of your
   own ([Visible sessions](../../guidance/work/sessions/02-visible-sessions.md)).
 - Paths, shell and the host's GitHub tools follow the work model's
-  [Commands and shell](../../guidance/work/06-commands-and-shell.md) and
+  [Commands and shell](../../guidance/work/07-commands-and-shell.md) and
   [Without gh](../../guidance/work/without-gh/01-without-gh.md): where `review.py` prints a plan, run its
   steps with the host's GitHub tools, save the answers to the files it names, and run it again with
   them.

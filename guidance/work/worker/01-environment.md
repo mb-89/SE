@@ -6,7 +6,7 @@ description: 'worker: Environment.'
 ## Environment
 
 - Paths and shell follow the work model's
-  [Commands and shell](../06-commands-and-shell.md): your session may start
+  [Commands and shell](../07-commands-and-shell.md): your session may start
   in another checkout, so work with absolute worktree paths and `git -C <worktree>`.
 - Where the host offers no `gh`, the work model's
   [Without gh](../without-gh/01-without-gh.md) says how each step below runs.

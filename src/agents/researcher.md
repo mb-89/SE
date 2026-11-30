@@ -32,7 +32,7 @@ by its docstring; this file is how you use it.
   your final report ends with what the person is needed for, or `Nothing from you right now.`,
   for SE to pass on.
 - Paths and shell follow the work model's
-  [Commands and shell](../../guidance/work/06-commands-and-shell.md).
+  [Commands and shell](../../guidance/work/07-commands-and-shell.md).
 
 ## Your procedure
 

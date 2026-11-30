@@ -38,7 +38,7 @@ description: 'worker: Procedure.'
        "Removed behaviour, deleted or weakened tests, and authored prose"; do not split its words
        across lines or replace them with a paraphrase.
      - A folder the branch moves with its tests to another repository is named there once, as
-       the work model's [Tests](../05-tests.md) says (`Moved: <folder> to
+       the work model's [Tests](../06-tests.md) says (`Moved: <folder> to
        <repository> at <commit>`), never test by test.
    - **Platform code**: a branch that changes code Windows or macOS runs differently is
      delivered as the guidance note

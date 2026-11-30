@@ -91,7 +91,7 @@ None
 ## Acceptance
 
 <!-- Checkable items with the evidence expected (test name, command, measurement). How tests are
-     written and how fast the suite must be are the work model's [test rules](../../guidance/work/05-tests.md);
+     written and how fast the suite must be are the work model's [test rules](../../guidance/work/06-tests.md);
      point there, never restate them. An item that
      measures something that exists already (the project's own content, a figure, a count) is
      checked against that content and the pinned versions before it is written, so it can be

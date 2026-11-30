@@ -34,4 +34,4 @@ description: 'se: Tools.'
     - when the work the person gave you includes a release, before the person shares the
       project, or when the person wants one.
 - Paths and shell follow the work model's
-  [Commands and shell](../work/06-commands-and-shell.md).
+  [Commands and shell](../work/07-commands-and-shell.md).

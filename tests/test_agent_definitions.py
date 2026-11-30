@@ -924,12 +924,12 @@ def test_the_work_model_states_the_test_rules_once_and_issues_point_to_it():
         if path not in WORK_MODEL_PARTS:
             assert "Browser checks are batched" not in normalized(path), path
     template = normalized(GITHUB / "ISSUE_TEMPLATE" / "work.md")
-    assert "(guidance/work/05-tests.md)" in template
+    assert "(guidance/work/06-tests.md)" in template
 
 
 def test_the_worker_names_slow_new_tests_without_timing_the_suite():
     worker = normalized(AGENTS / "worker.md")
-    assert "(guidance/work/05-tests.md)" in worker
+    assert "(guidance/work/06-tests.md)" in worker
     assert "never runs the suite to time it" in worker
     assert "A new test over 2 s in the focused run gets its own row" in normalized(REPORT_TEMPLATE)
 

@@ -45,7 +45,7 @@ requirements they share, and why (one function changed together, or a test-only 
      ([work model](../guidance/work/delivery/02-release-kind.md)). "None" otherwise.
      Name each deleted or renamed test; a folder moved with its tests to another repository is one
      line "Moved: <folder> to <repository> at <commit>" (with "as <path>" below its root there),
-     checked at that commit ([work model](../guidance/work/05-tests.md)). -->
+     checked at that commit ([work model](../guidance/work/06-tests.md)). -->
 
 ## Review responses
 
