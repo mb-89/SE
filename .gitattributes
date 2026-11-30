@@ -1,3 +1,8 @@
+# Every text file checks out with LF on every platform, as git stores it, and cmd.exe's scripts
+# with CRLF, which it reads (the check windows-parity, components/checks/windows.go).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
 # Shell scripts run under sh on every platform, so they keep LF line endings.
 .githooks/* text eol=lf
 *.sh text eol=lf
@@ -17,6 +22,7 @@ RUNME.conf text eol=lf
 /components/queue/testdata/python-answers.json linguist-generated generated-by=tickets-commands-to-go:recording
 /components/render/timeline/testdata/python/*.json linguist-generated generated-by=timeline-to-go:recording
 /components/delegation/testdata/python-answers/*.json linguist-generated generated-by=issues-group-to-go:recording
+/components/delegation/testdata/python-answers/starts-*.json linguist-generated generated-by=starts-to-go:recording
 /components/delegation/testdata/difflib.json linguist-generated generated-by=issues-group-to-go:recording
 /components/cmd/se/testdata/tools.json linguist-generated generated-by=mcp_surface_test.go:-golden
 # The outputs a merge regenerates (generated.yaml `regenerate`): the merge driver se-generated,

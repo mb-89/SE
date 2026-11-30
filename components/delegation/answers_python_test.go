@@ -233,6 +233,9 @@ func TestTheIssuesCommandsAnswerAsPython(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, scenario := range scenarios {
+		if strings.HasPrefix(filepath.Base(scenario), "starts-") {
+			continue // the starts' recordings: starts_python_test.go
+		}
 		t.Run(strings.TrimSuffix(filepath.Base(scenario), ".json"), func(t *testing.T) {
 			replay(t, scenario, se)
 		})

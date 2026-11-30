@@ -6,7 +6,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -75,7 +74,7 @@ func TestTheCommittedToolListIsTheLiveOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v: write it with %s", err, rewrite)
 	}
-	if string(got) != strings.ReplaceAll(string(want), "\r\n", "\n") {
+	if string(got) != string(want) {
 		t.Fatalf("SE's door serves another tool list than %s holds: where the change is meant, rewrite it in components/ with\n\t%s\nand commit it. The live list:\n%s",
 			filepath.ToSlash(toolsFile), rewrite, got)
 	}

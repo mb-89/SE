@@ -26,7 +26,7 @@ import urllib.request
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import NoReturn, TextIO
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -114,20 +114,14 @@ TEMPLATES = Path(__file__).resolve().parents[1] / TEMPLATE_DIRECTORY
 FIELD_REPORT_TEMPLATE = ".github/pull_request_template.md"
 REPORT_BEGIN = "<!-- se:field-report -->"
 REPORT_END = "<!-- se:field-report:end -->"
-# The fleet's marks on GitHub, owned by the work model's "Outside issues": every issue the fleet
-# files carries FLEET_MARKER (as does every issue labelled FLEET_LABEL, the field-report issues of
-# before field reports moved into pull requests, kept as history), and the comment that records an
-# outside issue as handled carries HANDLED_MARKER.
-FLEET_MARKER = "<!-- se:fleet -->"
 HANDLED_MARKER = "<!-- se:handled -->"
-FLEET_LABEL = "field-report"
 # A backlog issue, owned by the work model's "Issues": a far-out idea for the person, never work.
 BACKLOG_LABEL = "backlogged"
 PERSON_LABEL = "se-person"
 PAUSE_LABEL = "pause"  # an open issue with it pauses the fleet (work model, Pause)
 # Work, owned by the work model's "Issues": SE files a work issue, or routes an outside issue, with
 # WORK_LABELS (its record that the issue was checked and may be worked) and the issue's `repo:`
-# label; `ready` and `start` take only those, and never an issue that carries a NOT_STARTABLE label.
+# label; `ready` and `start` (components/delegation) take only those, and never one a label holds.
 WORK_LABELS = ("work", "ready")
 IN_PROGRESS_LABEL = "in-progress"
 # A claim's heartbeat, owned by the work model's "Issues": the claim is the issue's `in-progress`
@@ -145,7 +139,6 @@ BEAT_CLAIM = "beat.claim"  # the hook's claim on a beat it started, which `beat`
 BEAT_RETRY = timedelta(minutes=15)  # after a beat that failed, the next is due this much later
 # An issue filed with --hold past its template's refusals (docs/templating.md "Templates"): never started until fixed.
 OFF_TEMPLATE_LABEL = "off-template"
-NOT_STARTABLE_LABELS = frozenset({BACKLOG_LABEL, FLEET_LABEL, IN_PROGRESS_LABEL, OFF_TEMPLATE_LABEL})
 LABEL_DESCRIPTIONS = {
     "work": "A work issue: one package for one worker",
     "ready": "Checked by SE and may be worked",
@@ -153,14 +146,9 @@ LABEL_DESCRIPTIONS = {
     OFF_TEMPLATE_LABEL: "Filed with --hold off its template; fix the text on the issue, then "
                     "work_tickets.py unhold <issue>",
 }
-OUTSIDE_PAGE = 100
 DISCOVERY_DIRECTORY = Path(".se") / "work" / "probe"
 DISCOVERY_INDEX = "evidence.md"
 DISCOVERY_CONFIG = "discovery.json"
-LOCAL_CORES_PER_WORKER = 2
-LOCAL_MEMORY_MIB_PER_WORKER = 4096
-
-
 class QueueError(Exception):
     """A queue operation cannot be completed safely."""
 
@@ -285,7 +273,7 @@ def queue_status(root: Path, integration_target: str | None = None, *, text: boo
 GH_ENVIRONMENT = {"GH_PROMPT_DISABLED": "1"}
 # GitHub's refusal of a call for its primary or secondary rate limit, as gh reports it.
 RATE_LIMITED = re.compile(r"rate limit|HTTP 429|abuse detection", re.IGNORECASE)
-#: How each `gh` reaches GitHub, decided once per process (`gh_backend`): SIGNED_IN where `gh auth
+#: How each `gh` reaches GitHub, decided once per process (`signed_in`): SIGNED_IN where `gh auth
 #: status` passes, REST where it fails but the REST API answers (Claude Code's cloud, whose proxy
 #: signs `gh api` and refuses GraphQL: porcelain calls are answered over REST by gh_rest.py).
 SIGNED_IN, REST = "signed-in", "rest"
@@ -296,7 +284,7 @@ _signing_in = threading.Lock()
 
 def gh_executable() -> str:
     """The `gh` on PATH, refused where it is missing or reaches GitHub neither signed in nor over
-    REST (`gh_backend`). A passed check holds for the process."""
+    REST (`signed_in`, its verdict in `_gh_backend`). A passed check holds for the process."""
     executable = shutil.which("gh")
     if executable is None:
         raise MissingGhError(
@@ -342,11 +330,6 @@ def signed_in(executable: str) -> None:
     )
 
 
-def gh_backend() -> str:
-    """How gh reaches GitHub: SIGNED_IN or REST; MissingGhError where it does not."""
-    return _gh_backend[gh_executable()]
-
-
 def gh_usable() -> bool:
     try:
         gh_executable()
@@ -357,7 +340,7 @@ def gh_usable() -> bool:
 
 def run_gh(root: Path, arguments: list[str]) -> str:
     """One call to GitHub through gh, announced before it is made (feedback.reading). Where gh
-    reaches GitHub over REST alone (`gh_backend`), a porcelain call that would reach GraphQL is
+    reaches GitHub over REST alone (`_gh_backend`), a porcelain call that would reach GraphQL is
     answered over REST by gh_rest.py, each REST call through here in turn."""
     executable = gh_executable()
     rest = sibling("gh_rest")
@@ -588,17 +571,53 @@ VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)
 VERSION_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" under [project], for example "1.0.0"'
 
 
+#: The file a repository made from the `software` template keeps its version in (templates/software.md
+#: "release.toml"): each landing raises it and its own release workflow cuts the tag.
+RELEASE_FILE = "release.toml"
+RELEASE_FILE_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" on a line of its own'
+
+
+def version_file(root: Path) -> Path:
+    """The one file that owns the project's version (docs/settings.md "Project settings"):
+    `release.toml` at the root where the repository keeps one, else se.toml [project].version. A
+    release.toml se.toml `[binary] release` names is that binary's, whose version the landing's
+    component versions assign (kern's), so it is no owner here. Refused where release.toml owns it
+    and se.toml sets [project].version too: two owners of one fact."""
+    release = root / RELEASE_FILE
+    binary = se_table(root, "binary").get("release")
+    if not release.is_file() or (isinstance(binary, str) and Path(binary) == Path(RELEASE_FILE)):
+        return root / "se.toml"
+    if project_config(root).get("version") is not None:
+        raise QueueError(
+            f"{release} and project.version in {root / 'se.toml'} both name the project's version; "
+            f"{RELEASE_FILE} owns it, so remove version from [project] in se.toml")
+    return release
+
+
+def releases_by_landing(root: Path) -> bool:
+    """Whether each landing raises the version and the repository's own release workflow cuts its
+    tag: where release.toml owns the version (version_file), the software template's release."""
+    return version_file(root).name == RELEASE_FILE
+
+
 def project_version(root: Path) -> tuple[int, int, int] | None:
-    """`project.version` in se.toml as (major, minor, patch), or None where the project sets none."""
-    configured = project_config(root).get("version")
+    """The project's version as (major, minor, patch), from the file that owns it (version_file),
+    or None where it names none."""
+    path = version_file(root)
+    if path.name == RELEASE_FILE:
+        try:
+            configured = tomllib.loads(path.read_text(encoding="utf-8")).get("version")
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+            raise QueueError(f"Cannot read {path}: {error}") from error
+        where, remedy = f"version in {path}", RELEASE_FILE_REMEDY
+    else:
+        configured = project_config(root).get("version")
+        where, remedy = f"project.version in {path}", VERSION_REMEDY
     if configured is None:
         return None
     match = VERSION_PATTERN.fullmatch(configured) if isinstance(configured, str) else None
     if match is None:
-        raise QueueError(
-            f"project.version in {root / 'se.toml'} is {configured!r}, not MAJOR.MINOR.PATCH; "
-            f"{VERSION_REMEDY}"
-        )
+        raise QueueError(f"{where} is {configured!r}, not MAJOR.MINOR.PATCH; {remedy}")
     return (int(match[1]), int(match[2]), int(match[3]))
 
 
@@ -1500,39 +1519,6 @@ def owner_step_problems(report: str, issue_body: str) -> list[str]:
             f"{step}" for step in owner_steps(issue_body) if plain(step) not in carried]
 
 
-def outside_cutoffs(root: Path) -> dict[str, int]:
-    """se.toml's `[outside]` table: each repository SE watches for outside issues and the last
-    issue number that existed before the fleet marked its own (the work model's "Outside issues")."""
-    table = se_table(root, "outside")
-    remedy = (
-        f'name each repository and its cut-off in {root / "se.toml"}, as '
-        '[outside] "<repo>" (beside the checkout\'s origin) or "<host>/<owner>/<repo>" = <last issue '
-        'number before the fleet marker> '
-        '(the se checkout\'s src/skills/work-model/references/other-repositories.md#outside-issues)'
-    )
-    if not table:
-        raise QueueError(f"intake --outside: no [outside] table; {remedy}")
-    cutoffs: dict[str, int] = {}
-    home = None
-    for repo, cutoff in table.items():
-        if "/" not in repo:
-            # A bare name lies beside the checkout's home, read from its origin (se_home.py).
-            try:
-                home = home or se_home.home(root)
-            except se_home.NoHome as error:
-                raise QueueError(f"intake --outside: [outside] entry {repo!r} is a bare name: {error}") from error
-            repo = home.named(repo)
-        if len(repo.split("/")) != 3 or not all(repo.split("/")) or isinstance(cutoff, bool) \
-                or not isinstance(cutoff, int) or cutoff < 0:
-            raise QueueError(f"intake --outside: [outside] entry {repo!r} = {cutoff!r} is invalid; {remedy}")
-        cutoffs[repo] = cutoff
-    if len({repo.split("/")[0] for repo in cutoffs}) != 1:
-        raise QueueError(
-            "intake --outside: [outside] names repositories on more than one host, which one "
-            f"query cannot read; {remedy}")
-    return cutoffs
-
-
 OUTSIDE_TEXT = "outside-text"
 OUTSIDE_TEXT_INSIDE = ("OWNER", "MEMBER", "COLLABORATOR")
 
@@ -1574,127 +1560,6 @@ def association_of(item: dict[str, object]) -> str:
     """The author association a read carries, in gh's or GraphQL's form or the REST API's and
     the GitHub tools'; empty where it carries none, and then the text counts as outside."""
     return str(first_of(item, "authorAssociation", "author_association"))
-
-
-def outside_query(repos: list[str], associations: bool = False) -> str:
-    """One GraphQL query for the open issues of every repository, newest first; with
-    `associations` (the `[outside-text]` switch on) also each author's association."""
-    issue_fields, comment_fields = ("authorAssociation ", " authorAssociation") if associations else ("", "")
-    parts = []
-    for index, repo in enumerate(repos):
-        _, owner, name = repo.split("/")
-        parts.append(
-            f"r{index}: repository(owner: {json.dumps(owner)}, name: {json.dumps(name)}) {{ "
-            f"issues(states: OPEN, first: {OUTSIDE_PAGE}, "
-            "orderBy: {field: CREATED_AT, direction: DESC}) { pageInfo { hasNextPage } "
-            f"nodes {{ number title url body {issue_fields}labels(first: 50) {{ nodes {{ name }} }} "
-            f"comments(last: 100) {{ nodes {{ body{comment_fields} }} }} }} }} }}"
-        )
-    return "query { " + " ".join(parts) + " }"
-
-
-def outside_issues(cutoffs: dict[str, int], data: dict[str, object],
-                   inside: tuple[str, ...] | None = None) -> list[dict[str, object]]:
-    """The open issues above each cut-off that carry neither the fleet marker nor its label, are
-    not backlogged and have no handled comment; refused where an unread page could hold more.
-
-    With `inside` (the `[outside-text]` switch on) a marker counts only from an inside author: in
-    a comment by one, and in the body of an issue by one or one labelled `ready`, which only SE's
-    routing sets; each issue listed names its author's association and its hidden parts."""
-    found: list[dict[str, object]] = []
-    for index, (repo, cutoff) in enumerate(cutoffs.items()):
-        repository = (data.get("data") or {}).get(f"r{index}")
-        if not repository:
-            raise QueueError(f"intake --outside: GitHub returned no repository {repo}; check [outside] in se.toml")
-        issues = repository["issues"]
-        nodes = issues["nodes"]
-        if issues["pageInfo"]["hasNextPage"] and nodes and min(n["number"] for n in nodes) > cutoff + 1:
-            raise QueueError(
-                f"intake --outside: {repo} has more than {OUTSIDE_PAGE} open issues above its "
-                "cut-off, more than one query reads; handle or close some, or raise its cut-off "
-                "in se.toml [outside]")
-        for issue in nodes:
-            labels = {label["name"] for label in issue["labels"]["nodes"]}
-            body = issue.get("body") or ""
-            comments = issue["comments"]["nodes"]
-            if inside is not None:
-                if not (is_inside(association_of(issue), inside) or WORK_LABELS[1] in labels):
-                    body = ""
-                comments = [comment for comment in comments
-                            if is_inside(association_of(comment), inside)]
-            if (issue["number"] <= cutoff or FLEET_MARKER in body or HANDLED_MARKER in body
-                    or FLEET_LABEL in labels or BACKLOG_LABEL in labels
-                    or any(HANDLED_MARKER in (comment.get("body") or "")
-                           for comment in comments)):
-                continue
-            listed = {"repo": repo, "number": issue["number"], "title": issue["title"],
-                      "url": issue["url"]}
-            if inside is not None:
-                texts = [issue.get("body") or "", *(comment.get("body") or ""
-                         for comment in issue["comments"]["nodes"])]
-                listed["association"] = association_of(issue) or "unknown"
-                listed["hidden"] = sum(enveloped(text, "", "")[1] for text in texts)
-            found.append(listed)
-    return found
-
-
-def intake_outside(root: Path) -> list[dict[str, object]]:
-    """The outside issues SE has not handled yet, read in one batched query; where gh reaches
-    GitHub over REST alone, in REST reads of the same shape (`outside_over_rest`)."""
-    cutoffs = outside_cutoffs(root)
-    inside = outside_switch(root)
-    if gh_backend() == REST:
-        return outside_issues(cutoffs, outside_over_rest(root, cutoffs), inside)
-    host = next(iter(cutoffs)).split("/")[0]
-    query = outside_query(list(cutoffs), inside is not None)
-    return outside_issues(cutoffs, json.loads(
-        run_gh(root, ["api", "graphql", "--hostname", host, "-f", f"query={query}"])), inside)
-
-
-def outside_over_rest(root: Path, cutoffs: dict[str, int]) -> dict[str, object]:
-    """What `outside_query` answers, read over REST: each repository's newest OUTSIDE_PAGE open
-    issues (pull requests left out), and the last 100 comments of each above its cut-off, all at
-    once. An issue at or below its cut-off is listed without comments, which it is not judged by."""
-    def listing(repo: str) -> list[dict[str, object]]:
-        listed = GitHub(root, repo).api(
-            f"issues?state=open&sort=created&direction=desc&per_page={OUTSIDE_PAGE}")
-        if not isinstance(listed, list):
-            raise QueueError(f"intake --outside: GitHub returned no issues of {repo}; check "
-                             "[outside] in se.toml")
-        return listed
-
-    repos = list(cutoffs)
-    listings = concurrently(*(lambda repo=repo: listing(repo) for repo in repos))
-    wanted = [(repo, int(item["number"]), int(item.get("comments") or 0))
-              for repo, listed in zip(repos, listings) for item in listed
-              if "pull_request" not in item and int(item["number"]) > cutoffs[repo]
-              and item.get("comments")]
-
-    def last_comments(repo: str, number: int, count: int) -> list[dict[str, object]]:
-        page = max(1, -(-count // 100))
-        read = GitHub(root, repo).api(f"issues/{number}/comments?per_page=100&page={page}")
-        if page > 1 and len(read) < 100:  # the last page is short: the 100 before it complete them
-            earlier = GitHub(root, repo).api(f"issues/{number}/comments?per_page=100&page={page - 1}")
-            read = [*earlier, *read][-100:]
-        return read
-
-    read = dict(zip(((repo, number) for repo, number, _ in wanted),
-                    concurrently(*(lambda w=w: last_comments(*w) for w in wanted))))
-    data: dict[str, object] = {}
-    for index, (repo, listed) in enumerate(zip(repos, listings)):
-        nodes = [{
-            "number": item["number"], "title": item.get("title") or "",
-            "url": item.get("html_url", ""), "body": item.get("body") or "",
-            "authorAssociation": item.get("author_association", ""),
-            "labels": {"nodes": [{"name": label["name"] if isinstance(label, dict) else str(label)}
-                                 for label in item.get("labels") or []]},
-            "comments": {"nodes": [{"body": comment.get("body") or "",
-                                    "authorAssociation": comment.get("author_association", "")}
-                                   for comment in read.get((repo, int(item["number"])), [])]},
-        } for item in listed if "pull_request" not in item]
-        data[f"r{index}"] = {"issues": {"pageInfo": {"hasNextPage": len(listed) >= OUTSIDE_PAGE},
-                                        "nodes": nodes}}
-    return {"data": data}
 
 
 def template_name(name: str) -> str:
@@ -3207,24 +3072,6 @@ def post_merge_acceptance(body: str) -> list[str]:
     ]
 
 
-# A planned split: a partial delivery whose "Not delivered" names the pieces of its work issue
-# still to land, each a bullet led by its bold name, as `- **Piece 3, <what it moves>:** ...`.
-PLANNED_PIECE_PATTERN = re.compile(
-    r"^\s*[-*]\s+\*\*(Piece\s+\d+[a-z]?\b[^*\n]*?)[:.]?\*\*", re.IGNORECASE | re.MULTILINE)
-
-
-def planned_pieces(report: str) -> list[str]:
-    """The pieces of the work issue a partial field report names as still to land, in its "Not
-    delivered" (`PLANNED_PIECE_PATTERN`); none for a complete report or one naming no piece. Its
-    pieces keep the issue open until its last piece lands; `partial_left` covers every other
-    partial."""
-    result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    if result is None or result.group(1) != "partial":
-        return []
-    left = section(markdown_sections(report), "not delivered")
-    return [match.group(1).strip() for match in PLANNED_PIECE_PATTERN.finditer(left)]
-
-
 # A top-level bullet of "Not delivered" and its bold lead, as `- **R8, the off switch:** ...`.
 TOP_BULLET_PATTERN = re.compile(r"[-*] (.*)")
 BOLD_LEAD_PATTERN = re.compile(r"\*\*(.+?)\*\*")
@@ -3232,13 +3079,13 @@ NOTHING_LEFT_NAMED = "nothing named under Not delivered"
 
 
 def partial_left(report: str) -> list[str]:
-    """What a partial field report naming no planned piece left undone: one item per top-level
-    bullet of its "Not delivered" (its bold lead without a trailing `:` or `.`, else its first
-    line), else that section's first paragraph on one line, else `NOTHING_LEFT_NAMED`; none for
-    a complete report or a planned split (`planned_pieces`). Each must name its home
+    """What a partial field report left undone: one item per top-level bullet of its "Not
+    delivered" (its bold lead without a trailing `:` or `.`, else its first line), else that
+    section's first paragraph on one line, else `NOTHING_LEFT_NAMED`; none for a complete report.
+    A worker's own split of its work is no reason to leave a piece: each must have its home
     (`unhomed_pieces`) before the landing, which then closes the issue."""
     result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    if result is None or result.group(1) != "partial" or planned_pieces(report):
+    if result is None or result.group(1) != "partial":
         return []
     left = section(markdown_sections(report), "not delivered")
     items = []
@@ -3257,20 +3104,25 @@ def partial_left(report: str) -> list[str]:
     return [paragraph]
 
 
-# The homes a partial landing's remainder must name, one per piece left (SE#2006): a comment on a
-# named next issue for a fix, `se-person` with the issue it flags for what needs the person, or a
-# new work issue for a feature. No issue closes half done, and none stays open for a remainder.
-COMMENT_HOME = re.compile(r"/issues/\d+#issuecomment-\d+")
+# The one home a piece a partial landing left may have (SE#2207, the work model's "Every piece is
+# the worker's"): an open issue that holds the piece's work, natively linked as blocked by an open
+# issue outside the worker's batch (the work issue and the issues its pull request closes). The
+# work issue, an issue it blocks (one that waits on the work), its parent and an issue its body
+# names (where it came from) are no home, nor is a closed issue; a comment or a label is none.
 ISSUE_HOME = re.compile(r"(?:^|[\s(])#(\d+)\b|/issues/(\d+)\b")
-PARTIAL_HOMES = ("a new work issue for a feature (`#<n>`)",
-                 "a comment on a named next issue for a fix (its `#issuecomment-` link)",
-                 "`se-person` with the issue it flags, for what needs the person")
+HOME_RULE = ("a piece left is homed only by an open issue that holds its work and is natively "
+             "linked as blocked by an open issue outside the worker's batch; the work issue, an "
+             "issue it blocks, its parent, an issue its body names and a closed issue are no "
+             "home, and splitting the work for size or convenience blocks nothing (the work "
+             "model's \"Every piece is the worker's\")")
+NO_GH_HOMES = ("its homes' native links are read through gh, which this run has not: integrate "
+               "it where gh reaches GitHub")
 
 
 def left_pieces(report: str) -> list[tuple[str, str]]:
-    """The pieces a partial field report naming no planned piece left (`partial_left`), each with
-    its whole text: its top-level bullet of "Not delivered" and the lines under it, else the
-    section's first paragraph."""
+    """The pieces a partial field report left (`partial_left`), each with its whole text: its
+    top-level bullet of "Not delivered" and the lines under it, else the section's first
+    paragraph."""
     names = partial_left(report)
     if not names or names == [NOTHING_LEFT_NAMED]:
         return [(name, "") for name in names]
@@ -3284,38 +3136,109 @@ def left_pieces(report: str) -> list[tuple[str, str]]:
     return list(zip(names, texts or [left]))
 
 
-def piece_home(text: str, work_number: int | None) -> str | None:
-    """The home a piece left names (PARTIAL_HOMES): `comment`, `person` or `issue`; None for
-    none. The work issue `work_number` is no home, as the landing closes it; None where it stays
-    open, which makes it one."""
-    if COMMENT_HOME.search(text):
-        return "comment"
-    issues = [int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)]
-    issues = [number for number in issues if number != work_number]
-    if not issues:
+def named_issues(text: str) -> list[int]:
+    """The issue numbers `text` names, as `#<n>` or an `/issues/<n>` link, each once, in order."""
+    return list(dict.fromkeys(int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)))
+
+
+def issue_number_of(url: object) -> int | None:
+    """The issue number at the end of an issue's API or page address; None for none."""
+    match = re.search(r"/issues/(\d+)$", str(url or ""))
+    return int(match.group(1)) if match else None
+
+
+def no_homes(work_number: int | None, body: str, read: Callable[[str], object]
+             ) -> dict[int, str]:
+    """The issues that are no home for a piece the work issue `work_number` left, each with why:
+    the issues it natively blocks, which wait on the work, and its parent and the issues its body
+    `body` names, where the work came from (HOME_RULE)."""
+    if work_number is None:
+        return {}
+    why = {number: "is where the work came from" for number in named_issues(body)}
+    issue = read(f"issues/{work_number}")
+    parent = issue_number_of(issue.get("parent_issue_url")) if isinstance(issue, dict) else None
+    if parent is not None:
+        why[parent] = "is the work issue's parent"
+    blocking = read(f"issues/{work_number}/dependencies/blocking?per_page=100")
+    for item in blocking if isinstance(blocking, list) else []:
+        if isinstance(item, dict) and item.get("number") is not None:
+            why[int(item["number"])] = "waits on the work (the work issue blocks it)"
+    return why
+
+
+def home_refusal(number: int, batch: set[int], excluded: dict[int, str],
+                 read: Callable[[str], object]) -> str | None:
+    """Why issue `number` is no home for a piece left (HOME_RULE), or None where it is one."""
+    if number in batch:
+        return f"#{number} is in the worker's batch"
+    if number in excluded:
+        return f"#{number} {excluded[number]}"
+    try:
+        issue = read(f"issues/{number}")
+        if not isinstance(issue, dict) or str(issue.get("state", "")).lower() != "open":
+            return f"#{number} is closed"
+        blockers = read(f"issues/{number}/dependencies/blocked_by?per_page=100")
+    except QueueError as error:
+        return f"#{number} could not be read ({error})"
+    outside = [item for item in (blockers if isinstance(blockers, list) else [])
+               if isinstance(item, dict) and str(item.get("state", "")).lower() == "open"
+               and item.get("number") is not None and int(item["number"]) not in batch]
+    if not outside:
+        return f"#{number} is not natively blocked by an open issue outside the worker's batch"
+    return None
+
+
+def unhomed_pieces(report: str, work_number: int | None,
+                   read: Callable[[str], object] | None = None, closes: Iterable[int] = (),
+                   body: str = "") -> list[str]:
+    """The pieces a partial delivery left with no home (HOME_RULE), each `<name> (<why>)`, which
+    `integrate` refuses. `read` answers a REST path of the tracker (`issue_api`): each issue a
+    piece names, its native blockers, and the work issue's parent and the issues it blocks; the
+    batch is the work issue and `closes`, the issues the description closes; `body` is the work
+    issue's body. Without `read` (no gh), every piece left is unhomed (NO_GH_HOMES)."""
+    pieces = left_pieces(report)
+    if not pieces:
+        return []
+    if read is None:
+        return [f"{name} ({NO_GH_HOMES})" for name, _ in pieces]
+    batch = {number for number in (work_number, *closes) if number is not None}
+    excluded = no_homes(work_number, body, read)
+    unhomed = []
+    for name, text in pieces:
+        numbers = named_issues(text)
+        if not numbers:
+            unhomed.append(f"{name} (it names no issue)")
+            continue
+        refusals = [home_refusal(number, batch, excluded, read) for number in numbers]
+        if all(refusals):
+            unhomed.append(f"{name} ({'; '.join(str(why) for why in refusals)})")
+    return unhomed
+
+
+def homeless_warning(report: str) -> str | None:
+    """`deliver`'s warning for a partial report whose pieces left name no issue: its description
+    still says `Fixes` (`pull_request_body`), and the landing refuses it until each piece has its
+    home (HOME_RULE); None where every piece names one or nothing is left."""
+    names = [name for name, text in left_pieces(report) if not named_issues(text)]
+    if not names:
         return None
-    return "person" if PERSON_LABEL in text else "issue"
-
-
-def unhomed_pieces(report: str, work_number: int | None) -> list[str]:
-    """The pieces a partial delivery left with no home (`piece_home`), which `integrate` refuses."""
-    return [name for name, text in left_pieces(report) if piece_home(text, work_number) is None]
+    return (f"warning: deliver: the landing refuses this partial delivery until each piece left "
+            f"has its home, as {HOME_RULE}; these name no issue: {'; '.join(names)}. Deliver the "
+            "piece yourself, or name its outside blocker under Not delivered for SE to file")
 
 
 def pull_request_body(issue: dict[str, object] | None, report: str) -> str:
-    """The pull request description: `Fixes <issue>` only where the report is complete and all
-    its acceptance shows before the merge, else `Refs <issue>`: for every partial report and for
-    acceptance seen only after the merge, so the pull request never says it fixes what it left,
-    and a merge of it on GitHub, outside `integrate`, would not close the issue; then the field
+    """The pull request description: `Fixes <issue>`, also for a partial report, whose every
+    piece left has its home or the landing refuses it (`unhomed_pieces`), so a landing always
+    closes its work issue; `Refs <issue>` only where its acceptance is seen after the merge, so a
+    merge on GitHub, outside `integrate`, does not close what waits for it. Then the field
     report `report` between its markers, without the template's comments. An authorized fix has
     no work issue and states that explicitly as its first line."""
     if issue is None:
         if field_report_issue(report) is not None:
             raise QueueError("An issue-free delivery must say `Work issue: none, authorized fix`")
         return "Work issue: none, authorized fix\n\n" + marked_report(report)
-    result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    partial = result is not None and result.group(1) == "partial"
-    keyword = ("Refs" if partial or post_merge_acceptance(str(issue.get("body", ""))) else "Fixes")
+    keyword = "Refs" if post_merge_acceptance(str(issue.get("body", ""))) else "Fixes"
     return f"{keyword} {issue['url']}\n\n{marked_report(report)}"
 
 
@@ -3523,6 +3446,8 @@ def deliver(root: Path) -> int:
             file.name, [f"names branch {(reported_branch[1] if reported_branch else '(none)')!r}, "
                         f"not {branch!r}"])
     if (warning := platform_warning(root, report)) is not None:
+        print(warning)
+    if (warning := homeless_warning(report)) is not None:
         print(warning)
     remote = remote_repo(root)
     if remote is None:
@@ -4004,253 +3929,7 @@ def issue_api(root: Path, repo: str, path: str) -> dict[str, object]:
         raise QueueError(f"GitHub returned invalid JSON for {path}") from error
 
 
-def mark_in_progress(root: Path, number: int, repo: str, assignee: str | None = None) -> None:
-    """Move issue `number` from ready to in-progress, assigning it to `assignee` where given."""
-    run_gh(root, ["issue", "edit", str(number), *(["--add-assignee", assignee] if assignee else []),
-                  "--remove-label", "ready", "--add-label", "in-progress", *repo_arguments(repo)])
-
-
-def same_repo(found: str, repo: str) -> bool:
-    """Whether `found` (`<host>/<owner>/<repo>`) is the repository `repo` (`[host/]owner/repo`)
-    names: owner and name alike in any case, and the host where `repo` names one."""
-    found_parts, parts = found.lower().split("/"), repo.lower().split("/")
-    return found_parts[-2:] == parts[-2:] and (len(parts) < 3 or found_parts[0] == parts[0])
-
-
-def issue_remote(root: Path, repo: str) -> str:
-    """The remote that hosts the work issue's repository `repo`, found from the issue, not from
-    `origin`: the checkout's remote whose URL names it, `origin` first; where none does, that
-    repository's URL on its host (gh's default host where `repo` names none)."""
-    origin = remote_repo(root)
-    if origin is not None and same_repo(origin, repo):
-        return "origin"
-    listed = run_git(root, "remote")
-    for name in (listed.stdout.split() if listed.returncode == 0 else []):
-        found = None if name == "origin" else named_remote_repo(root, name)
-        if found is not None and same_repo(found, repo):
-            return name
-    home = sibling("se_home")
-    return home.Home(repo_host(repo) or home.GITHUB, *api_repo(repo).split("/")).url + ".git"
-
-
-def newest_integration_commit(root: Path) -> str:
-    """The integration branch's newest commit on origin, fetched."""
-    fetched = run_git(root, "fetch", "origin")
-    if fetched.returncode != 0:
-        raise QueueError(f"git fetch failed: {failure_detail(fetched)}")
-    return checked_git(root, "rev-parse", f"origin/{integration_branch(root)}^{{commit}}").strip()
-
-
-def claim(root: Path, number: int, repo: str, branch: str, commit: str,
-          reuse: bool = False) -> tuple[str, str | None]:
-    """Claim work issue #`number` for a worker on `branch` from integration commit `commit`: the
-    branch is the claim. It is created at `commit` on the remote that hosts the issue's repository
-    (`issue_remote`) with a push that holds only while the branch does not exist there, so of two
-    starts the host lets the first create it and refuses the second. Only a push that reports the
-    branch new claims it: git passes a branch already at `commit` as up to date before it checks
-    the lease. With `reuse`, for an issue its caller read as not in progress, an unused claim there
-    (`unused_claim`) is taken instead: moved to `commit` with a lease on its tip, so of two starts
-    that both find it only the first moves it. Then its Started comment (`started_comment`) is
-    posted through `claim_door`; without a door it is the session's to post, the first step of its
-    plan. The remote, and the comment's id (None where the session posts it)."""
-    remote = issue_remote(root, repo)
-    ref = f"refs/heads/{branch}"
-    pushed = run_git_push(root, ["--porcelain", f"--force-with-lease={ref}:", remote,
-                                 f"{commit}:{ref}"])
-    if not (pushed.returncode == 0 and pushed_as(pushed.stdout, ref, "*")):
-        listed = run_git(root, "ls-remote", remote, ref)
-        if listed.returncode != 0 or not listed.stdout.strip():
-            raise QueueError(f"Issue #{number} is not startable: its branch {branch} could not be "
-                             f"created on {remote}: {failure_detail(pushed)}; nothing was changed")
-        unused = unused_claim(root, repo, branch) if reuse else None
-        moved = (run_git_push(root, ["--porcelain", f"--force-with-lease={ref}:{unused}", remote,
-                                     f"{commit}:{ref}"])
-                 if unused is not None and merged_into(root, remote, unused, commit) else None)
-        if moved is None or not (moved.returncode == 0 and pushed_as(moved.stdout, ref, " ")):
-            raise QueueError(f"Issue #{number} is not startable: its branch {branch} exists on "
-                             f"{remote}, so another start holds its claim; nothing was changed")
-    door = claim_door(root, repo)
-    if door is None:
-        return remote, None
-    posted = door.comment(number, started_comment(branch, commit))
-    return remote, str((posted or {}).get("id") or "") if isinstance(posted, dict) else ""
-
-
-def pushed_as(porcelain: str, ref: str, flag: str) -> bool:
-    """Whether `git push --porcelain` reports `ref` with `flag` (`*` new, ` ` fast-forward)."""
-    return any(line.startswith(f"{flag}\t") and line.split("\t")[1].endswith(f":{ref}")
-               for line in porcelain.splitlines())
-
-
-def claim_door(root: Path, repo: str) -> "Workflows | None":
-    """The door a claim's comments go through: kern's relay where the command runs through it,
-    else gh's REST API where gh is usable; None where neither is, and the session posts the claim
-    as its plan's first step."""
-    door = relay_door(root, repo)
-    if door is not None:
-        return door
-    return None if hand_off() else Workflows(root, repo)
-
-
-def merged_into(root: Path, remote: str, ancestor: str, descendant: str) -> bool:
-    """Whether commit `ancestor` is an ancestor of `descendant` and not that commit itself: asked
-    of this checkout, and where it lacks either, after fetching both from `remote` by their ids,
-    which moves no ref."""
-    if ancestor == descendant:
-        return False
-    held = run_git(root, "merge-base", "--is-ancestor", ancestor, descendant)
-    if held.returncode not in (0, 1):  # an object this checkout lacks
-        if run_git(root, "fetch", "--no-write-fetch-head", remote, ancestor,
-                   descendant).returncode != 0:
-            return False
-        held = run_git(root, "merge-base", "--is-ancestor", ancestor, descendant)
-    return held.returncode == 0
-
-
-def claim_tips(root: Path, repo: str, branch: str) -> tuple[str, str | None, str | None]:
-    """The remote that hosts the issue's repository (`issue_remote`), and there the tips of
-    `branch` and of the integration branch, each None where it is not there; a QueueError where
-    the remote cannot be read."""
-    remote = issue_remote(root, repo)
-    base = f"refs/heads/{integration_branch(root)}"
-    listed = run_git(root, "ls-remote", remote, f"refs/heads/{branch}", base)
-    if listed.returncode != 0:
-        raise QueueError(f"Cannot read branch {branch} on {remote}: {failure_detail(listed)}")
-    tips = {name.strip(): sha.strip() for sha, _, name in
-            (line.partition("\t") for line in listed.stdout.splitlines())}
-    return remote, tips.get(f"refs/heads/{branch}"), tips.get(base)
-
-
-def unused_claim(root: Path, repo: str, branch: str) -> str | None:
-    """The tip of `branch` on the remote that hosts the issue's repository (`issue_remote`) where
-    it is an unused claim, a branch nobody worked on: it holds no commit beyond the integration
-    branch there and is behind it, so the claim was made at an older main and no start is taking
-    it now (a start's claim is made at the newest main). None where the branch is not there, holds
-    a commit of its own, is at the newest main, or either branch cannot be read. Whether its issue
-    is in progress is the caller's: only an issue not labelled in-progress has its claim reused."""
-    try:
-        remote, tip, newest = claim_tips(root, repo, branch)
-    except QueueError:
-        return None
-    if not tip or not newest or not merged_into(root, remote, tip, newest):
-        return None
-    return tip
-
-
-def local_branch(root: Path, branch: str) -> bool:
-    """Whether this checkout has a branch named `branch`."""
-    return run_git(root, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
-
-
-CLAIMS = Path(".se") / "claims"  # .se/claims/<issue>: what this checkout's `claim` claimed
-
-
-def claim_record_path(root: Path, number: int) -> Path:
-    path = root / CLAIMS / str(number)
-    inside_root(root, path)
-    return path
-
-
-def record_claim_here(root: Path, number: int, remote: str, branch: str, commit: str,
-                      comment: str | None) -> None:
-    """Record that this checkout's `claim` claimed work issue #`number`: its remote, its branch,
-    the integration commit it claimed from and its Started comment's id (`-` where the session
-    posts it), which this checkout's `start` takes as its own claim."""
-    path = claim_record_path(root, number)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{remote}\n{branch}\n{commit}\n{comment or '-'}\n", encoding="utf-8",
-                    newline="\n")
-
-
-def claimed_here(root: Path, number: int) -> bool:
-    """Whether this checkout's `claim` recorded a claim of work issue #`number`."""
-    return claim_record_path(root, number).is_file()
-
-
-def claimed_branch_here(root: Path, number: int) -> str | None:
-    """The branch this checkout's `claim` recorded for work issue #`number`, the one place a start
-    here takes its branch from; None where no claim is recorded."""
-    try:
-        return claim_record_path(root, number).read_text(encoding="utf-8").split()[1]
-    except (OSError, UnicodeError, IndexError):
-        return None
-
-
-def own_claim(root: Path, number: int, repo: str, branch: str) -> tuple[str, str] | None:
-    """This checkout's own claim of work issue #`number`, which `start` takes instead of claiming
-    again, whenever it was made and whatever the issue's labels said then: where `claim` recorded
-    it here for `branch` on the issue's remote, and that branch there still holds the claimed
-    commit (its tip, or behind the worker's commits). Its remote and the commit it claimed from;
-    None where no record names it or the branch there is no longer that claim's."""
-    try:
-        remote, claimed, commit, _ = (
-            claim_record_path(root, number).read_text(encoding="utf-8").split())
-    except (OSError, UnicodeError, ValueError):
-        return None
-    if claimed != branch or remote != issue_remote(root, repo):
-        return None
-    fetched = run_git(root, "fetch", remote, f"refs/heads/{branch}")
-    if fetched.returncode != 0:
-        return None
-    held = run_git(root, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
-    return (remote, commit) if held.returncode == 0 else None
-
-
-def take_claim(root: Path, number: int, repo: str, branch: str,
-               commit: str) -> tuple[str, str, bool]:
-    """Claim work issue #`number` for `start` (`claim`, reusing an unused claim: `start` reads the
-    issue as ready and not in progress first), or take this checkout's own claim of it where
-    `claim` made one here (`own_claim`): the remote, the commit the worker starts from, and
-    whether its Started comment is still the session's to post (`claim` without a door)."""
-    own = own_claim(root, number, repo, branch)
-    if own is not None:
-        return (*own, False)
-    remote, comment = claim(root, number, repo, branch, commit, reuse=True)
-    return remote, commit, comment is None
-
-
-def forget_claim(root: Path, number: int) -> None:
-    """Remove the record of this checkout's claim of #`number`, once `start` has taken it."""
-    claim_record_path(root, number).unlink(missing_ok=True)
-
-
 UNCLAIMED_MARK = "Claim undone:"  # opens unclaim's answer to a Started comment (templates/claim-undone.md)
-
-
-def unclaim(root: Path, number: int, repo: str) -> str:
-    """Undo work issue #`number`'s claim that no worker took, such as the claims a landing in the
-    cloud made before it started nothing there: its beat line removed, `ready` set where
-    `in-progress` is, and its last `Started:` comment answered with one line saying so, each only
-    where it is still to do. Refused, changing nothing, where its branch on the issue's remote
-    holds a commit beyond the integration branch: that is a worker's. The claim's branch stays, an
-    unused claim `start` takes (`unused_claim`) and the branch-cleanup sweep deletes once main
-    moves past it. The line naming what it did."""
-    issue = fetch_issue(root, number, repo)
-    branch, where = str(issue["title"]), repo_arguments(repo)
-    remote, tip, newest = claim_tips(root, repo, branch)
-    if tip and tip != newest and not (newest and merged_into(root, remote, tip, newest)):
-        raise QueueError(f"unclaim: #{number}'s branch {branch} on {remote} holds commits beyond "
-                         f"{integration_branch(root)}, a worker's; its claim is not undone and "
-                         "nothing was changed")
-    done = []
-    body = str(issue["body"])
-    if beat_of(body) is not None:
-        run_gh_with_body(root, ["issue", "edit", str(number), *where], without_beat(body))
-        done.append("beat line removed")
-    if IN_PROGRESS_LABEL in issue_labels(issue):
-        run_gh(root, ["issue", "edit", str(number), "--remove-label", IN_PROGRESS_LABEL,
-                      "--add-label", "ready", *where])
-        done.append("ready again")
-    comments = [comment for comment in issue["comments"] if isinstance(comment, dict)]
-    starts = [index for index, comment in enumerate(comments)
-              if str(comment.get("body") or "").startswith("Started:")]
-    if starts and not any(str(comment.get("body") or "").startswith(UNCLAIMED_MARK)
-                          for comment in comments[starts[-1] + 1:]):
-        started = str(comments[starts[-1]].get("url") or "") or "its Started comment"
-        run_gh_with_body(root, ["issue", "comment", str(number), *where],
-                         interface_message("claim-undone", started=started, branch=branch) + "\n")
-        done.append("Started comment answered")
-    return f"Unclaimed #{number}: {', '.join(done) if done else 'nothing left to undo'}"
 
 
 def utc_now() -> datetime:
@@ -4306,48 +3985,10 @@ def claim_timeout(root: Path) -> timedelta:
     return timedelta(hours=hours)
 
 
-@dataclass(frozen=True)
-class Claim:
-    """A claimed issue as `ready` reads it: live while its beat is younger than the claim
-    timeout, stale where it is older or there is none; its beat's age where it has one."""
-
-    number: int
-    title: str
-    live: bool
-    age: timedelta | None
-
-
-def claim_of(issue: dict[str, object], now: datetime, timeout: timedelta) -> Claim:
-    """The claim of an issue labelled in-progress, judged from its body's beat line at `now`."""
-    beat = beat_of(str(issue.get("body") or ""))
-    age = None if beat is None else max(now - beat, timedelta(0))
-    return Claim(int(issue["number"]), str(issue.get("title") or ""),
-                 age is not None and age < timeout, age)
-
-
 def hours_text(delta: timedelta) -> str:
     """A duration as `<h> h <mm> min`, to the minute."""
     minutes = int(delta.total_seconds() // 60)
     return f"{minutes // 60} h {minutes % 60:02d} min"
-
-
-def claim_line(claim: Claim, timeout: timedelta) -> str:
-    """How `ready` names a claim: live or stale, with its beat's age."""
-    if claim.live and claim.age is not None:
-        return f"claimed #{claim.number} {claim.title}: live, beat {hours_text(claim.age)} ago"
-    beat = "no beat" if claim.age is None else f"beat {hours_text(claim.age)} ago"
-    return (f"claimed #{claim.number} {claim.title}: stale, {beat}, past the "
-            f"{hours_text(timeout)} claim timeout")
-
-
-def stale_claims_line(claims: list[Claim]) -> str:
-    """The line that names the stale claims for SE to pass to the person, "" where none is."""
-    stale = [f"#{claim.number}" for claim in claims if not claim.live]
-    if not stale:
-        return ""
-    return (f"Stale claims for the person: {', '.join(stale)}. Nothing frees a claim on its own: "
-            "releasing one (deleting its branch, taking off in-progress and the beat line) is the "
-            "person's step, which SE prepares (work model, Issues)")
 
 
 def beat_step(repo: str, number: int, write: bool, at: datetime | None = None) -> Step:
@@ -4500,420 +4141,6 @@ def beat(root: Path) -> str:
         claimed.unlink(missing_ok=True)
 
 
-def start_branch(root: Path, number: int, issue: dict[str, object]) -> str:
-    """The branch a start of work issue #`number` takes: the one this checkout's `claim` recorded
-    (`claimed_branch_here`), else the issue's title, as `claim` names it by default."""
-    return claimed_branch_here(root, number) or str(issue["title"])
-
-
-def held_claim_issue(root: Path, number: int, repo: str) -> dict[str, object] | None:
-    """Work issue #`number` as `start` takes it on this checkout's own open claim (`own_claim`):
-    the claim counts whenever it was made, so the issue need not be labelled ready, only open,
-    labelled work and none of NOT_STARTABLE_LABELS but in-progress, which an open claim may carry.
-    None where this checkout holds no open claim of it, and `start` reads the ready issues."""
-    branch = claimed_branch_here(root, number)
-    if branch is None or own_claim(root, number, repo, branch) is None:
-        return None
-    issue = fetch_issue(root, number, repo)
-    labels = issue_labels(issue)
-    if str(issue.get("state") or "OPEN").upper() != "OPEN" or "work" not in labels \
-            or labels & (NOT_STARTABLE_LABELS - {IN_PROGRESS_LABEL}):
-        return None
-    return issue
-
-
-def start(
-    root: Path,
-    number: int,
-    repo: str | None,
-    worktree_root: str | None,
-    create: bool,
-    cloud_agent: str | None = None,
-    separate: str | None = None,
-) -> Path | None:
-    """Starts a startable work issue, locally or with a cloud worker. An issue on a part an issue
-    in progress touches (`shared_parts`) is refused, naming each, unless `separate` gives why it
-    stands alone: its work joins the running worker instead of a second one."""
-    repo = resolve_repo(root, repo)
-    refuse_while_paused("start", pause_issues(root, repo))
-    issue = held_claim_issue(root, number, repo)
-    if issue is None:
-        candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
-                                  allow_shared=True)
-        issue = next(
-            (candidate for candidate in candidates if candidate["number"] == number),
-            None,
-        )
-    if issue is None:
-        raise QueueError(f"Issue #{number} is not startable")
-    branch = start_branch(root, number, issue)
-    shared = list(issue.get(SHARED_KEY) or [])
-    if shared and not separate:
-        raise shared_start_refusal(number, shared)
-    refuse_long_queue(root, number, len(delivered_pull_requests(root, repo)))
-    cloud = os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or cloud_agent is not None
-    slots = capacity(root, repo, cloud=in_cloud() or cloud)
-    if slots is not None and slots <= 0:
-        raise QueueError(f"Issue #{number} is not startable: capacity is exhausted, the worker "
-                         "limit or the device's cores and memory are taken")
-
-    agent = cloud_agent or os.environ.get("SE_CLOUD_AGENT", "")
-    if cloud:
-        if not agent:
-            raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-        take_claim(root, number, repo, branch, newest_integration_commit(root))
-        mark_in_progress(root, number, repo, agent)
-        beat_action_gh(root, repo)({"issue_number": number}, "set")
-        forget_claim(root, number)
-        if shared:
-            record_separate(root, repo, number, shared, str(separate))
-        return None
-
-    path = start_worktree(root, number, repo, branch, worktree_root, create)[0]
-    mark_in_progress(root, number, repo)
-    beat_action_gh(root, repo)({"issue_number": number}, "set")
-    forget_claim(root, number)
-    if shared:
-        record_separate(root, repo, number, shared, str(separate))
-    return path
-
-
-def record_separate(root: Path, repo: str, number: int, shared: list[tuple[int, str, list[str]]],
-                    reason: str) -> None:
-    """Comment on #`number` why it stands alone although it shares a part with `shared`."""
-    run_gh_with_body(root, ["issue", "comment", str(number), *repo_arguments(repo)],
-                     separate_comment(shared, reason))
-
-
-def start_worktree(root: Path, number: int, repo: str, branch: str, worktree_root: str | None,
-                   create: bool) -> tuple[Path | None, str | None]:
-    """The worker's worktree of `branch`, once work issue #`number` is claimed (`claim`, reusing an
-    unused claim, as `start` read the issue ready and not in progress): with `create`, the branch
-    and its worktree created here at the newest integration branch, or at the commit this
-    checkout's own claim names; without, the one the project's own script created, claimed at its
-    commit; synced. Nothing is pushed: the worker's first push is its delivery. The worktree, and
-    the commit of the Started comment still the session's to post (None where the claim posted
-    it or an own claim holds the issue).
-
-    This checkout's own claim (`claim`, for a worker the session tool starts in a container of its
-    own) with no worktree of `branch` here needs none in a cloud session (`in_cloud`) or without
-    `create`: the worker's session starts on the branch the claim pushed, so the worktree is None
-    and nothing is left here to remove."""
-    own = own_claim(root, number, repo, branch)
-    existing = branch_worktree(root, branch) if own else None
-    if own is not None and existing is None and (in_cloud() or not create):
-        print(f"#{number} is claimed here from {own[1][:12]}: no worktree is created here, the "
-              f"worker's session starts on branch {branch}, which the claim pushed")
-        return None, None
-    if create:
-        sync(root)
-        directory = configured_worktree_root(root, worktree_root)
-        directory_path = (
-            Path(directory).expanduser().resolve()
-            if directory is not None else default_worktree_root(root)
-        )
-        path = directory_path / branch.replace("/", "-")
-        if existing is not None:
-            sync(existing)
-            return existing, None
-        if path.exists():
-            raise QueueError(f"Worktree path already exists: {path}")
-        # The worktree first, the claim last: a start that cannot make its worker's worktree
-        # leaves nothing on origin, no claim and no label (SE#1864).
-        commit = own[1] if own is not None else newest_integration_commit(root)
-        made_root = not directory_path.exists()
-        try:
-            directory_path.mkdir(parents=True, exist_ok=True)
-        except OSError as error:
-            raise QueueError(f"Cannot create worktree root {directory_path}: {error}; #{number} "
-                             "is not claimed and nothing was changed") from error
-        added = run_git(root, "worktree", "add", "-b", branch, str(path), commit)
-        if added.returncode != 0:
-            if made_root:
-                shutil.rmtree(directory_path, ignore_errors=True)
-            raise QueueError(f"git worktree failed: {failure_detail(added)}; #{number} is not "
-                             "claimed and nothing was changed")
-        if own is not None:
-            return path, None
-        try:
-            posted = claim(root, number, repo, branch, commit, reuse=True)[1]
-        except QueueError:
-            run_git(root, "worktree", "remove", "--force", str(path))
-            run_git(root, "branch", "-D", branch)
-            if made_root:
-                shutil.rmtree(directory_path, ignore_errors=True)
-            raise
-        return path, commit if posted is None else None
-    path = branch_worktree(root, branch)
-    if path is None:
-        raise QueueError(f"No worktree exists for branch {branch}")
-    if current_branch(path) != branch:
-        raise QueueError(f"Worktree {path} is not on branch {branch}")
-    commit = checked_git(path, "rev-parse", "HEAD").strip()
-    to_post = commit if claim(root, number, repo, branch, commit, reuse=True)[1] is None else None
-    sync(path)
-    return path, to_post
-
-
-def branch_worktree(root: Path, branch: str) -> Path | None:
-    """The linked worktree of `root`'s repository that has `branch` checked out, None where none has."""
-    listed = run_git(root, "worktree", "list", "--porcelain")
-    if listed.returncode != 0:
-        raise QueueError(f"Cannot list worktrees: {failure_detail(listed)}")
-    worktree = ""
-    for line in listed.stdout.splitlines():
-        if line.startswith("worktree "):
-            worktree = line.removeprefix("worktree ")
-        elif line == f"branch refs/heads/{branch}" and worktree:
-            return Path(worktree).resolve()
-    return None
-
-
-def started_comment(branch: str, commit: str) -> str:
-    """The Started comment of a worker on `branch` from integration commit `commit`, its claim
-    (templates/started-comment.md)."""
-    return interface_message("started-comment", branch=branch, commit=commit) + "\n"
-
-
-def claim_step(repo: str, number: int, branch: str, commit: str) -> Step:
-    """The claim's Started comment as the session's step where no door can post it
-    (`claim_door`); the branch `claim` pushed is the claim itself."""
-    return Step("comment_issue", "add_issue_comment", {
-        **owner_repo(repo), "issue_number": number, "body": started_comment(branch, commit)},
-        note=f"the claim's comment, followed by the host's footer where it requires one on every "
-             f"comment; the branch {branch}, pushed, holds the claim")
-
-
-def start_plan(repo: str, number: int, branch: str, agent: str | None, paused: bool,
-               claim_at: str | None) -> Plan:
-    """The GitHub steps of a start where gh cannot take them: the pause search where `paused`
-    (the relay asks it before anything else), the claim where it is the session's to post
-    (`claim_at`, the commit it claims from: `claim_step`), then `ready` off and `in-progress` on
-    with the first beat (`beat_step`), and the cloud worker assigned where `agent` names one."""
-    return Plan(f"start #{number}", (
-        *((pause_step(repo),) if paused else ()),
-        *((claim_step(repo, number, branch, claim_at),) if claim_at else ()),
-        label_step(repo, number, "ready", add=False),
-        label_step(repo, number, "in-progress", add=True),
-        beat_step(repo, number, write=True),
-        *((Step("assign", "issue_write", {
-            **owner_repo(repo), "method": "update", "issue_number": number,
-            "assignees": [agent]}),) if agent else ()),
-    ), f"#{number} is started: claimed by its branch, in-progress")
-
-
-def blocker_answers(file: Path) -> dict[int, dict[str, object]]:
-    """The blockers' states from `file`: the GitHub tools' `issue_read` (method `get`) answers of
-    them, or the REST API's, saved unchanged as one JSON list; each as `fleet_issue` reads it."""
-    items = unlisted(json_answer(file, "blockers"), "issues")
-    return {issue["number"]: issue for issue in map(fleet_issue, (
-        item for item in items if "number" in item))}
-
-
-def refuse_held_start(number: int, issue: dict[str, object], door: object | None,
-                      blockers_file: Path | None) -> None:
-    """Refuse `start` without gh while `issue` is held: by a native link its answer counts, or by
-    an issue its Blocked by names that is open, closed as not planned, or whose state is not known.
-    Through kern's relay each blocker is read with `issue_read` (method `get`); otherwise from
-    `blockers_file`. An issue whose Blocked by names nothing reads nothing more."""
-    summary = issue.get("issue_dependencies_summary")
-    linked = int(summary.get("blocked_by") or 0) if isinstance(summary, dict) else 0
-    if linked > 0:
-        raise QueueError(f"Issue #{number} is not startable: {linked} issue(s) linked as blocking "
-                         "it are still open")
-    record = fleet_issue(issue)
-    numbers = blockers_of(record)
-    if not numbers:
-        return
-    if door is not None:
-        states: dict[int, dict[str, object] | None] = {}
-        for blocker in numbers:
-            answer = door.ask("issue_read", {"method": "get", "issue_number": blocker})
-            states[blocker] = (fleet_issue(answer) if isinstance(answer, dict) and "number" in answer
-                               else None)
-    elif blockers_file is not None:
-        states = dict(blocker_answers(blockers_file))
-    else:
-        states = {}
-    held = holding_blockers(record, states)
-    if not held:
-        return
-    unread = [blocker for blocker, why in held if why == "not read"]
-    remedy = (f"; read {', '.join(f'#{blocker}' for blocker in unread)} with your GitHub tools "
-              "(issue_read, method get), save the answers unchanged as one JSON list and pass "
-              f"--blockers <file> ({WITHOUT_GH})" if unread else "")
-    raise QueueError(f"Issue #{number} is not startable: its Blocked by holds it: "
-                     f"{held_by(held)}{remedy}")
-
-
-def running_step(root: Path, repo: str) -> Step:
-    """The read that counts the workers running, for the session's GitHub tools."""
-    return Step("running", "list_issues", {**owner_repo(repo), "state": "OPEN",
-                                           "labels": ["in-progress", repository_label(root)],
-                                           "perPage": 100},
-                note="each open issue listed with the labels work, in-progress and "
-                     f"{repository_label(root)} is a worker running")
-
-
-def running_in(root: Path, answer: object) -> int:
-    """The workers running in a `list_issues` answer (the tools' object with `issues`, or a list):
-    the open issues labelled work, in-progress and the repository's label."""
-    issues = answer.get("issues") if isinstance(answer, dict) else answer
-    if not isinstance(issues, list):
-        raise QueueError("start: the running workers read is no list_issues answer")
-    wanted = {"work", "in-progress", repository_label(root)}
-    return sum(1 for issue in issues if isinstance(issue, dict)
-               and str(issue.get("state") or "open").lower() == "open"
-               and wanted <= issue_labels(issue))
-
-
-def running_answer(root: Path, repo: str, door: object | None, running_file: Path | None) -> object:
-    """The issues in progress as `running_step` reads them: through kern's relay, else from
-    `running_file`; None where neither is there."""
-    step = running_step(root, repo)
-    if door is not None:
-        return door.ask(step.tool, {key: value for key, value in step.arguments.items()  # type: ignore[attr-defined]
-                                    if key not in ("owner", "repo")})
-    if running_file is None:
-        return None
-    try:
-        return json.loads(running_file.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        raise QueueError(f"start: cannot read the running workers {running_file}: {error}") from error
-
-
-def shared_start_refusal(number: int, shared: list[tuple[int, str, list[str]]]) -> QueueError:
-    """The refusal of `start` for an issue on the part of the work in progress `shared`."""
-    return QueueError(
-        f"Issue #{number} is not startable: it touches the same part as the work in progress, "
-        f"{shared_lines(shared)}; send it to that worker, as work on one part goes to one worker "
-        "(work model, Issues, \"Same part, one issue\"), or start it with --separate "
-        "\"<why it stands alone>\"")
-
-
-def separate_comment(shared: list[tuple[int, str, list[str]]], reason: str) -> str:
-    """The comment that records why an issue stands alone although it shares a part."""
-    return f"Stands alone although it touches the same part as {shared_lines(shared)}: {reason}\n"
-
-
-def refuse_shared_start(root: Path, number: int, issue: dict[str, object], repo: str,
-                        door: object | None, running_file: Path | None,
-                        separate: str | None, read: object = None) -> str:
-    """`start` without gh: refuse an issue on a part an issue in progress touches, unless
-    `separate` gives why it stands alone, which is then recorded on the issue; `read` is the issues
-    in progress where the worker limit read them already. Without them (no relay, no
-    `running_file`) it gives the line that names the read for the session, else ""."""
-    answer = read if read is not None else running_answer(root, repo, door, running_file)
-    if answer is None:
-        step = running_step(root, repo)
-        return (f"Before the steps above, list the issues in progress with your GitHub tools "
-                f"({step.tool}, {json.dumps(step.arguments)}); where one touches a path #{number}'s "
-                "Design owner names, send the work to its worker instead (work model, Issues, "
-                f"\"Same part, one issue\"); pass --running <file> to check it here ({WITHOUT_GH})")
-    issues = answer.get("issues") if isinstance(answer, dict) else answer
-    active = [item for item in issues if isinstance(item, dict)] if isinstance(issues, list) else []
-    shared = shared_parts(str(issue.get("body") or ""), active, number)
-    if shared and not separate:
-        raise shared_start_refusal(number, shared)
-    if shared and door is not None:
-        door.comment(number, separate_comment(shared, str(separate)))  # type: ignore[attr-defined]
-    elif shared:
-        print(f"Comment on #{number} (add_issue_comment): {separate_comment(shared, str(separate)).strip()}")
-    return ""
-
-
-def refuse_full_start(root: Path, number: int, repo: str, cloud: bool, door: object | None,
-                      running_file: Path | None) -> object:
-    """Refuse `start` without gh where the worker limit (`worker_limit`) is reached: the workers
-    running read through kern's relay, else from `running_file`, the `list_issues` answer of
-    `running_step`. Where no limit holds (the cloud left open) it reads nothing. Gives what it read,
-    None where it read nothing."""
-    limit = worker_limit(root, cloud)
-    if limit is None:
-        return None
-    step = running_step(root, repo)
-    answer = running_answer(root, repo, door, running_file)
-    if answer is None:
-        raise QueueError(
-            f"start: at most {limit} workers run at once ([workers] in se.toml), so start counts "
-            f"those running: list them with your GitHub tools ({step.tool}, "
-            f"{json.dumps(step.arguments)}), save the answer unchanged and pass --running <file> "
-            f"({WITHOUT_GH})")
-    running = running_in(root, answer)
-    if running >= limit:
-        raise QueueError(f"Issue #{number} is not startable: {running} workers run, the worker "
-                         f"limit is {limit} ([workers] in se.toml); start it when one finishes")
-    return answer
-
-
-def start_handed_off(
-    root: Path, number: int, repo: str, worktree_root: str | None, create: bool,
-    cloud_agent: str | None, issue_file: Path | None, blockers_file: Path | None = None,
-    running_file: Path | None = None, delivered_file: Path | None = None,
-    separate: str | None = None,
-) -> tuple[Path | None, str, str]:
-    """`start` where gh cannot reach GitHub: the issue as the relay reads it, else as the session's
-    GitHub tools answered it (`issue_file`); held while a blocker holds it (`refuse_held_start`,
-    its states from `blockers_file` off the relay); the worktree as with gh; then the label change
-    and the Started comment sent through kern's relay where it serves the checkout, else printed as
-    steps for the session's GitHub tools; refused where the worker limit is reached
-    (`refuse_full_start`, the workers running from `running_file` off the relay), or while more
-    delivered pull requests wait than the queue limit (`refuse_long_queue`, from `delivered_file`
-    off the relay). The worktree (None for a cloud worker), the issue's URL and its branch."""
-    door = relay_door(root, repo)
-    if door is not None:
-        refuse_while_paused("start", door.paused(repo))
-        issue = door.ask("issue_read", {"method": "get", "issue_number": number})
-        issue = issue if isinstance(issue, dict) else {}
-    elif issue_file is not None:
-        issue = issue_answer(issue_file)
-    else:
-        raise QueueError(
-            f"start: gh is not usable, so it cannot read #{number}: save your GitHub tools' "
-            f"issue_read (method get) answer of it to a file and pass --issue-body <file> "
-            f"({WITHOUT_GH})")
-    if int(issue.get("number") or 0) != number or not issue.get("title"):
-        raise QueueError(f"start: the issue read is not #{number}: give issue_read's answer of it")
-    labels = issue_labels(issue)
-    branch = start_branch(root, number, issue)
-    held = own_claim(root, number, repo, branch) is not None  # an own claim counts, ready or not
-    if not ({"work"} if held else {"work", "ready"}) <= labels:
-        raise QueueError(f"Issue #{number} is not startable: it is labelled "
-                         f"{', '.join(sorted(labels)) or 'nothing'}, not work and ready")
-    if labels & (NOT_STARTABLE_LABELS - ({IN_PROGRESS_LABEL} if held else set())):
-        raise QueueError(f"Issue #{number} is not startable: it is labelled "
-                         f"{', '.join(sorted(labels & NOT_STARTABLE_LABELS))}")
-    refuse_held_start(number, issue, door, blockers_file)
-    refuse_long_queue(root, number, delivered_count(root, number, repo, door, delivered_file,
-                                                    "start"))
-    cloud = os.environ.get("GITHUB_ACTIONS", "").lower() == "true" or cloud_agent is not None
-    read = refuse_full_start(root, number, repo, in_cloud() or cloud, door, running_file)
-    unchecked = refuse_shared_start(root, number, issue, repo, door, running_file, separate, read)
-    agent = cloud_agent or os.environ.get("SE_CLOUD_AGENT", "")
-    if cloud and not agent:
-        raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-    if cloud:
-        path = None
-        _, commit, post = take_claim(root, number, repo, branch, newest_integration_commit(root))
-        claim_at = commit if post else None
-    else:
-        path, claim_at = start_worktree(root, number, repo, branch, worktree_root, create)
-    plan = start_plan(repo, number, branch, agent if cloud else None, paused=door is None,
-                      claim_at=claim_at)
-    if door is None:
-        print(plan.text())
-        if unchecked:
-            print(unchecked)
-    else:
-        def assign(arguments: dict[str, object], _: str) -> None:
-            door.ask("issue_write", {key: value for key, value in arguments.items()
-                                     if key not in ("owner", "repo")})
-
-        run_plan(plan, {**workflow_actions(door), "assign": assign, "beat": beat_action_door(door)})
-    forget_claim(root, number)
-    return path, web_url(issue) or issue_url(repo, number), branch
-
-
 def issue_labels(issue: dict[str, object]) -> set[str]:
     """Label names, from gh's and the REST API's objects or the GitHub tools' strings."""
     return {
@@ -4930,69 +4157,6 @@ def repository_label_arguments(root: Path, all_repos: bool) -> list[str]:
     return [] if all_repos else ["--label", repository_label(root)]
 
 
-# A repository path a Design owner names: two or more segments, the last a file (with an
-# extension, or a glob) or a folder (a trailing slash); a URL is read out first.
-PART_PATH_PATTERN = re.compile(r"(?<![\w/.<>-])((?:\.?[\w*-]+/)+(?:[\w*-]*\.[\w*]+|))(?![\w/])")
-URL_PATTERN = re.compile(r"\w+:/{2}\S+")
-
-
-def issue_parts(body: str) -> set[str]:
-    """The part an issue touches, the one owner of "the same part" (work model "Same part, one
-    issue"): the repository paths its Design owner names and the lines of an older body's File
-    ownership."""
-    sections = issue_sections(body)
-    owner = URL_PATTERN.sub("", section(sections, "design owner"))
-    paths = {match.rstrip(".") for match in PART_PATH_PATTERN.findall(owner)}
-    return paths | {
-        line.strip("` -")
-        for line in section(sections, "file ownership").splitlines()
-        if line.strip() and line.strip().lower() not in {"none", "n/a"}
-    }
-
-
-def parts_overlap(one: str, other: str) -> bool:
-    """Whether two parts are one: the same path, one a folder holding the other, or a glob that
-    matches the other."""
-    if one == other or fnmatch.fnmatchcase(one, other) or fnmatch.fnmatchcase(other, one):
-        return True
-    return any(folder.endswith("/") and path.startswith(folder) for folder, path in ((one, other), (other, one)))
-
-
-def shared_parts(body: str, issues: list[dict[str, object]], exclude: int | None = None
-                 ) -> list[tuple[int, str, list[str]]]:
-    """Each of `issues` (number, title, body) on the same part as `body` (`issue_parts`), lowest
-    number first, without `exclude`: its number, its title and the parts both name."""
-    mine = issue_parts(body)
-    found = []
-    for issue in issues:
-        number = int(str(issue["number"]))
-        if number == exclude:
-            continue
-        theirs = issue_parts(str(issue.get("body") or ""))
-        shared = sorted(part for part in mine if any(parts_overlap(part, other) for other in theirs))
-        if shared:
-            found.append((number, str(issue.get("title") or ""), shared))
-    return sorted(found)
-
-
-def shared_lines(found: list[tuple[int, str, list[str]]]) -> str:
-    """`shared_parts` in words: `#<n> <title> (<parts>)`, joined."""
-    return "; ".join(f"#{number} {title} ({', '.join(parts)})" for number, title, parts in found)
-
-
-def branch_exists(root: Path, branch: str, repo: str) -> bool:
-    """Whether `branch` exists here or on the remote that hosts the issue's repository `repo`."""
-    if local_branch(root, branch):
-        return True
-    origin = run_git(root, "remote", "get-url", "origin")
-    if origin.returncode != 0:
-        return False
-    remote = run_git(root, "ls-remote", issue_remote(root, repo), f"refs/heads/{branch}")
-    if remote.returncode != 0:
-        raise QueueError(f"Cannot check whether branch {branch} exists")
-    return bool(remote.stdout.strip())
-
-
 def concurrently(*calls: Callable[[], object]) -> list[object]:
     """The results of `calls`, in their order, made at the same time: reads that wait on GitHub
     wait once, not once each. The first exception raised is raised."""
@@ -5001,144 +4165,6 @@ def concurrently(*calls: Callable[[], object]) -> list[object]:
     with ThreadPoolExecutor(max_workers=len(calls)) as pool:
         futures = [pool.submit(call) for call in calls]
         return [future.result() for future in futures]
-
-
-# The key under which `ready_and_claimed` keeps, on each candidate, the issues in progress on its
-# part (`shared_parts`).
-SHARED_KEY = "se_shared_parts"
-
-
-def ready_issues(
-    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False,
-    allow_shared: bool = False,
-) -> list[dict[str, object]]:
-    """The startable work issues (`ready_and_claimed`)."""
-    return ready_and_claimed(root, repo, all_repos, allow_existing_branch, allow_shared)[0]
-
-
-def ready_and_claimed(
-    root: Path, repo: str, all_repos: bool = False, allow_existing_branch: bool = False,
-    allow_shared: bool = False,
-) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
-    """The startable work issues: open, `work` and `ready`, not held, not waiting on a person
-    (`waiting_on_person`), unblocked, with no branch yet (or only an unused claim of it on the
-    issue's remote, `unused_claim`, which `start` takes) and, unless `allow_shared`, on no part an
-    issue in progress touches (`shared_parts`, kept on each under SHARED_KEY); and the claimed ones, the open issues labelled in-progress, with their bodies
-    (`claim_of`). The two listings are read at once,
-    then each candidate's blockers and branch at once."""
-    labels = repository_label_arguments(root, all_repos)
-    candidates, active = (json.loads(listing) for listing in concurrently(
-        lambda: run_gh(root, [
-            "issue", "list", "--state", "open", "--label", "work", "--label", "ready",
-            "--json", "number,title,body,labels,assignees", "--limit", "200", *labels,
-            *repo_arguments(repo),
-        ]),
-        lambda: run_gh(root, [
-            "issue", "list", "--state", "open", "--label", "in-progress",
-            "--json", "number,title,body,labels", "--limit", "200", *labels, *repo_arguments(repo),
-        ]),
-    ))
-    for candidate in candidates:
-        if shared := shared_parts(str(candidate.get("body") or ""), active, int(str(candidate["number"]))):
-            candidate[SHARED_KEY] = shared
-    startable = [candidate for candidate in candidates
-                 if not issue_labels(candidate) & NOT_STARTABLE_LABELS
-                 and not waiting_on_person(candidate)
-                 and (allow_shared or SHARED_KEY not in candidate)]
-
-    def ready(candidate: dict[str, object]) -> bool:
-        detail = issue_api(root, repo, f"issues/{int(candidate['number'])}")
-        blockers = int((detail.get("issue_dependencies_summary") or {}).get("blocked_by", 0))
-        branch = str(candidate["title"])
-        return blockers == 0 and (allow_existing_branch or not branch_exists(root, branch, repo)
-                                  or (not local_branch(root, branch)
-                                      and unused_claim(root, repo, branch) is not None))
-
-    def state(number: int) -> dict[str, object] | None:
-        try:
-            return fleet_issue({**issue_api(root, repo, f"issues/{number}"), "number": number})
-        except (QueueError, KeyError, TypeError, ValueError):
-            return None  # not read: it holds its candidates (rule gen-003)
-
-    listed = {int(item["number"]): {"state": "open", "reason": ""} for item in [*candidates, *active]}
-    named = sorted({number for candidate in startable for number in blockers_of(fleet_issue(candidate))}
-                   - set(listed))
-    results = concurrently(*(lambda candidate=candidate: ready(candidate) for candidate in startable),
-                           *(lambda number=number: state(number) for number in named))
-    verdicts, states = results[:len(startable)], {**listed, **dict(zip(named, results[len(startable):]))}
-    found = []
-    for candidate, verdict in zip(startable, verdicts):
-        held = holding_blockers(fleet_issue(candidate), states)
-        for number, why in held:
-            if why == "not read":
-                print(f"ready: #{candidate['number']} is held: its blocker #{number} could not be "
-                      "read", file=sys.stderr)
-        if verdict and not held:
-            found.append(candidate)
-    return found, active
-
-
-LOCAL_WORKERS = 4  # [workers] local, unset: at most this many working agents at once on a device
-
-
-def in_cloud() -> bool:
-    """Whether this command runs in the cloud, a cloud the host table marks (`scripts/hosts.py`
-    `clouds`: a Claude Code cloud session, a CI runner); elsewhere it runs on a local device."""
-    return bool(sibling("hosts").clouds(os.environ))
-
-
-def worker_limit(root: Path, cloud: bool) -> int | None:
-    """At most this many working agents run at once (docs/settings.md "Workers"): `se.toml` `[workers]`
-    `local` on a local device, default LOCAL_WORKERS; `cloud` in the cloud, unset no limit (None)."""
-    table = se_table(root, "workers")
-    unknown = sorted(set(table) - {"local", "cloud", "claim_timeout_hours", "queue_limit"})
-    if unknown:
-        raise QueueError(f"[workers] in {root / 'se.toml'} holds unknown keys {', '.join(unknown)}; "
-                         "it holds local, cloud, claim_timeout_hours and queue_limit")
-    key = "cloud" if cloud else "local"
-    value = table.get(key, None if cloud else LOCAL_WORKERS)
-    if value is None:
-        return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
-        raise QueueError(f"[workers] {key} in {root / 'se.toml'} must be a whole number of at least "
-                         f"1, not {value!r}" + ("; remove it to leave the cloud open" if cloud else ""))
-    return value
-
-
-def running_workers(root: Path, repo: str, all_repos: bool = False) -> int:
-    """The workers running: the open work issues labelled in-progress."""
-    return len(json.loads(run_gh(root, [
-        "issue", "list", "--state", "open", "--label", "work", "--label", "in-progress",
-        "--json", "number", "--limit", "200",
-        *repository_label_arguments(root, all_repos), *repo_arguments(repo),
-    ])))
-
-
-def capacity(root: Path, repo: str | None, all_repos: bool = False,
-             cloud: bool | None = None) -> int | None:
-    """How many more workers may start now: the worker limit (`worker_limit`), on a local device
-    also the cores and memory, minus the workers running; None where nothing limits them (the
-    cloud with no `[workers] cloud`)."""
-    cloud = in_cloud() if cloud is None else cloud
-    limit = worker_limit(root, cloud)
-    if cloud and limit is None:
-        return None
-    if repo is None:
-        raise QueueError("No repository for the worker capacity")
-    active = running_workers(root, repo, all_repos)
-    if cloud:
-        return max(0, int(limit) - active)
-    slots = max(1, (os.cpu_count() or 1) // LOCAL_CORES_PER_WORKER)
-    if sys.platform == "win32":
-        import ctypes
-        memory = ctypes.c_ulonglong()
-        if not ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(memory)):
-            raise QueueError("Cannot determine physical memory for local capacity")
-        memory_slots = max(1, (memory.value // 1024) // LOCAL_MEMORY_MIB_PER_WORKER)
-    else:
-        memory_slots = slots
-    slots = min(slots, memory_slots, int(limit))
-    return max(0, slots - active)
 
 
 def delivered_pull_requests(root: Path, repo: str) -> list[dict[str, object]]:
@@ -5185,50 +4211,6 @@ def queue_line(delivered: int, limit: int) -> str:
                           f"{delivered - limit}" if delivered > limit else ""))
 
 
-def refuse_long_queue(root: Path, number: int, delivered: int) -> None:
-    """Refuse to start or claim work issue #`number` while more delivered pull requests wait for
-    the integrator than the queue limit (`queue_limit`), naming the count and the limit."""
-    limit = queue_limit(root)
-    if delivered > limit:
-        raise QueueError(f"Issue #{number} is not startable: {delivered} delivered pull requests "
-                         f"wait for the integrator, more than the queue limit of {limit} "
-                         "([workers] queue_limit in se.toml); start it once the integrator has "
-                         f"landed {delivered - limit}")
-
-
-def delivered_step(root: Path, repo: str) -> Step:
-    """The read of the open pull requests to the integration branch, for the session's GitHub
-    tools; those whose description carries a complete field report are delivered."""
-    return Step("delivered", "list_pull_requests", {**owner_repo(remote_repo(root) or repo),
-                                                    "state": "open", "base": integration_branch(root),
-                                                    "perPage": 100},
-                note="a pull request is delivered where its description carries a complete field "
-                     "report: save the description to a file and run work_tickets.py field-report "
-                     f"--check <file> on it; more than {queue_limit(root)} delivered ([workers] "
-                     "queue_limit in se.toml): start no worker")
-
-
-def delivered_count(root: Path, number: int, repo: str, door: object | None,
-                    delivered_file: Path | None, command: str) -> int:
-    """How many delivered pull requests wait, for `start` or `claim` of #`number`: read with gh,
-    else through kern's relay (`delivered_step`), else from `delivered_file`, the GitHub tools'
-    `list_pull_requests` answer saved unchanged. Not read is no empty queue (rule gen-003)."""
-    if not hand_off():
-        return len(delivered_pull_requests(root, repo))
-    step = delivered_step(root, repo)
-    if door is not None:
-        answer = door.ask(step.tool, step.arguments)
-    elif delivered_file is not None:
-        answer = json_answer(delivered_file, "delivered pull requests")
-    else:
-        raise QueueError(
-            f"{command}: no worker starts while more than {queue_limit(root)} delivered pull "
-            f"requests wait ([workers] queue_limit in se.toml), so {command} counts them: list them "
-            f"with your GitHub tools ({step.tool}, {json.dumps(step.arguments)}), save the answer "
-            f"unchanged and pass --delivered <file> ({WITHOUT_GH})")
-    return len(delivered_in(root, tool_items(answer, "pull_requests")))
-
-
 def escalated_issues(root: Path, repo: str, labels: list[str]) -> list[dict]:
     """The open escalations (number, title, url), within the repository labels `labels` give."""
     return json.loads(run_gh(root, [
@@ -5249,21 +4231,11 @@ def queue(
         lambda: sync(root),
         lambda: escalated_issues(root, repo, labels),
         lambda: delivered_pull_requests(root, repo),
-        lambda: ready_issues(root, repo, all_repos),
-        lambda: capacity(root, repo, all_repos),
+        lambda: go_startable(root, repo, all_repos),
+        lambda: go_capacity(root, repo, all_repos),
     )
     refuse_while_paused("queue", pause)
     return delivered, escalations, ready, slots
-
-
-# An issue labelled so waits on a person (the owner, or SE's decision on an escalation): not
-# startable, whatever its other labels say.
-WAITING_ON_PERSON_LABELS = frozenset({PERSON_LABEL, "escalated"})
-
-
-def waiting_on_person(issue: dict[str, object]) -> bool:
-    """Whether `issue` waits on a person: labelled WAITING_ON_PERSON_LABELS or assigned to someone."""
-    return bool(issue_labels(issue) & WAITING_ON_PERSON_LABELS) or bool(issue.get("assignees"))
 
 
 def quoted(text: str) -> str:
@@ -7548,12 +6520,17 @@ def delete_merged_branch(root: Path, branch: str, head: str, landed: str | None 
         print("Cleanup: origin merged branch deleted")
 
 
-def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None) -> str:
+def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None,
+                 raised: str | None = None) -> str:
     """The closing comment's release: the release kind the landing recorded, which the release SE
-    asks for counts (docs/settings.md "Project settings"), and the release page of each of
-    `component_tags`, the component releases the landing cut (a kern release), beside the pull
-    request at `pull_url`; each tag alone without its URL."""
-    line = f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+    asks for counts (docs/settings.md "Project settings"), or, where the landing raised
+    release.toml to the tag `raised` (raise_release_file), that release; and the release page of
+    each of `component_tags`, the component releases the landing cut (a kern release), beside the
+    pull request at `pull_url`; each tag alone without its URL."""
+    line = (f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+            if raised is None else
+            f"Release kind: {kind}; the landing raised {RELEASE_FILE} to {raised}, which the push "
+            "to the integration branch cuts")
     if not component_tags:
         return line + "."
     project, separator, _ = pull_url.rpartition("/pull/")
@@ -8852,12 +7829,12 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
                   partial: bool = False) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
-    `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
+    `pending`, post-merge acceptance or a review's open points.
     Each issue of `also`, the others the description closes (`closed_by`), gets the same comment
     and closes with it. Without `close_work`, a description that names the work issue only with
     `Refs`, the work issue gets its comment and stays open.
-    `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
-    its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
+    `left`, what a partial delivery left (`partial_left`), each piece with its home
+    (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close. A `partial` delivery whose work issue stays
     open keeps `in-progress` and its beat: its later pieces still run (SE#1864)."""
     pulls = owner_repo(remote)
@@ -9072,17 +8049,16 @@ def integrate(
         raise QueueError(f"Pull request #{pull_number} has no head branch")
     feedback.phase(f"guard {branch} against its field report")
     guard(root, branch, report)
-    # A description that names the work issue only with Refs leaves it open (closed_by), so the
-    # issue itself is the home of what the delivery left; otherwise the landing closes it.
-    stays_open = work_number is not None and not closed_by(
-        str(pull.get("body") or ""), tracker, work_number)[1]
-    unhomed = unhomed_pieces(report, None if stays_open else work_number)
+    read = None if handing_off else (lambda path: issue_api(root, tracker, path))
+    unhomed = unhomed_pieces(
+        report, work_number, read, closed_by(str(pull.get("body") or ""), tracker, work_number)[0],
+        str((work_issue or {}).get("body") or ""))
     if unhomed:
         reason = (f"pull request #{pull_number} is a partial delivery whose Not delivered gives "
-                  f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, so each "
-                  f"piece left names one of: {'; '.join(PARTIAL_HOMES)}; nothing was merged. SE "
-                  "gives each its home, names it in that piece of the description, and the "
-                  "integrator integrates again")
+                  f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, and "
+                  f"{HOME_RULE}; nothing was merged. The worker delivers the piece itself, or SE "
+                  "files its home with its native link and names it in that piece of the "
+                  "description, and the integrator integrates again")
         if work_number is not None:
             integration_escalation(root, work_number, tracker, reason)
         raise QueueError(reason)
@@ -9149,6 +8125,7 @@ def integrate(
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
+        raised = raise_release_file(root, target, branch, base, kind)
     except Exception:
         abandon_landing(root, target, landing)
         raise
@@ -9198,14 +8175,14 @@ def integrate(
               file=sys.stderr, flush=True)
         state = {
             "branch": branch, "landing": landing, "target": target, "base": base,
-            "landed": landed, "head": head, "component_tags": component_tags,
+            "landed": landed, "head": head, "component_tags": component_tags, "raised": raised,
             "release_kind": kind.partition(":")[2].strip(),
             "tracker": tracker, "remote": remote,
             "pull_number": pull_number, "pull_url": str(pull.get("url") or ""),
             "work_number": work_number, "suite": suite_result, "late": late,
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
-            "pieces": planned_pieces(report), "left": partial_left(report),
+            "left": partial_left(report),
             "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
@@ -9347,6 +8324,49 @@ def assign_component_versions(root: Path, target: str, landing: str, base: str, 
         print(assignment.line())
     return [component_versions.tag_of(assignment.component, assignment.new)
             for assignment in assignments]
+
+
+def raise_release_file(root: Path, target: str, branch: str, base: str,
+                       trailer: str) -> str | None:
+    """Where release.toml owns the version (releases_by_landing), write into the merge in `root`
+    the version the landing's kind (`trailer`, `Release-kind: <kind>`) gives after the
+    integration branch's at `base`, run `project.release_build` on it and stage both, and say so:
+    the push to the integration branch cuts that tag through the repository's own release
+    workflow, and nothing calls `release`. A number the branch wrote itself gives way to it. The
+    tag, `v<version>`; None where se.toml owns the version, whose release SE asks for. A failing
+    build is refused with its output, and integrate abandons the landing."""
+    if not releases_by_landing(root):
+        return None
+    shown = run_git(root, "show", f"{base}:{RELEASE_FILE}")
+    main = tomllib.loads(shown.stdout).get("version") if shown.returncode == 0 else None
+    match = VERSION_PATTERN.fullmatch(main) if isinstance(main, str) else None
+    if match is None:  # the branch adds release.toml: its version is the first, released as it is
+        new = project_version(root)
+        if new is None:
+            return None
+        how = f"{version_text(new)}, the first version, released as it is"
+    else:
+        old, kind = (int(match[1]), int(match[2]), int(match[3])), trailer.partition(":")[2].strip()
+        new = released_version(old, kind)
+        how = f"{version_text(old)} -> {version_text(new)} ({kind})"
+    path = root / RELEASE_FILE
+    path.write_bytes(component_versions.with_version(path.read_bytes().decode("utf-8"), new)
+                     .encode("utf-8"))
+    checked_git(root, "add", "--", RELEASE_FILE)
+    tag = f"v{version_text(new)}"
+    command = release_build(root)
+    try:
+        done = generated_files.regenerate(
+            root, [("project.release_build", tuple(command))] if command is not None else [])
+    except generated_files.RegenerateError as error:
+        raise QueueError(f"Cannot raise {RELEASE_FILE} to {tag} on the merge of {branch}: "
+                         f"{error.what} failed; nothing was merged:\n{error.output}") from None
+    copied = sorted({path for _, paths in done for path in paths})
+    if copied:
+        how += f", release_build regenerated {', '.join(copied)}"
+    print(f"Version: {RELEASE_FILE} {how}; the push to {target} cuts {tag} through the "
+          "repository's release workflow")
+    return tag
 
 
 def regenerate_merge(root: Path, target: str, landing: str, branch: str) -> None:
@@ -9617,31 +8637,29 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     pending = list(state.get("pending") or [])
     also, close_work = state.get("closes") or ([], True)
     points = list(state.get("open_points") or [])
-    pieces = list(state.get("pieces") or [])
     left = list(state.get("left") or [])
     waits = ("Stays open until this acceptance is seen after the merge: "
              + "; ".join(pending) + "\n") if pending else ""
     if points:
         waits += ("Stays open for the review's open points, which a worker takes on this issue: "
                   + "; ".join(points) + "\n")
-    if pieces:
-        waits += ("Stays open for the planned pieces left, as the field report names them: "
-                  + "; ".join(pieces) + "\n")
     if left:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
     if state.get("verdict_source"):
         waits = f"Verdict: the integrator's local suite, as {state['verdict_source']}.\n" + waits
+    released = release_line(landing_url, str(state.get("release_kind") or "patch"),
+                            list(state.get("component_tags") or []), state.get("raised"))
     comment = (
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
-        f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
+        f"{landing_url} (check: {run_url}). {released} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     partial = state.get("result") == "partial"
     # It closes exactly the issues the description names with Fixes or Closes, never one it names
     # only with Refs (SE#2116's rider of 29 Nov).
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
-                         comment, [*pending, *points, *pieces], left,
+                         comment, [*pending, *points], left,
                          [int(number) for number in also], bool(close_work), partial)
     if door is None:
         print(plan.text())
@@ -9681,9 +8699,6 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if points:
         print(f"#{work_number} stays open for the review's open points; start a worker on it for "
               f"them: {'; '.join(points)}")
-    if pieces:
-        print(f"#{work_number} stays open for its planned pieces left; its last piece closes it: "
-              f"{'; '.join(pieces)}")
     if left:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
@@ -9725,17 +8740,18 @@ def startable_issues(root: Path, repo: str, scope: list[int] | None = None
                      ) -> tuple[list[int], list[int], list[int]]:
     """What the integrator may start after a landing, claiming nothing: the startable work issues
     in `scope` (every one without a scope) within capacity (`capacity`: the worker limit, on a
-    local device also its cores and memory), none while more delivered pull requests wait than the
+    local device also its cores and memory), as the starts in Go read both (`se starts ready
+    --json`, `capacity --json`), none while more delivered pull requests wait than the
     queue limit (`queue_limit`); those in scope that wait; and the startable ones the scope left
     out."""
-    startable = [int(candidate["number"]) for candidate in ready_issues(root, repo)]
+    startable = [int(candidate["number"]) for candidate in go_startable(root, repo)]
     left = [number for number in startable if scope is not None and number not in scope]
     taken = [number for number in startable if number not in left]
     if not taken:
         return [], [], left
     if len(delivered_pull_requests(root, repo)) > queue_limit(root):
         return [], taken, left
-    slots = capacity(root, repo)
+    slots = go_capacity(root, repo)
     room = len(taken) if slots is None else max(slots, 0)
     return taken[:room], taken[room:], left
 
@@ -9755,6 +8771,29 @@ def startable_lines(start: list[int], waiting: list[int], left: list[int],
     if left:
         lines.append(f"Left out of the scope ({', '.join(map(str, scope or []))}): {issues(left)}")
     return "\n".join(lines)
+
+
+def starts_answer(root: Path, words: list[str]) -> str:
+    """What the start `se starts <words>` (components/delegation) printed for the worktree `root`,
+    its warnings passed on; its refusal raised, word for word."""
+    done = go_door.completed(["starts", *words[:1], "--worktree", str(root), "--se", str(SE_ROOT), *words[1:]])
+    print(done.stderr, end="", file=sys.stderr)
+    if done.returncode != 0:
+        raise QueueError(next((line.removeprefix("error: ") for line in done.stderr.splitlines()
+                               if line.startswith("error: ")), f"se starts {words[0]} failed: exit code {done.returncode}"))
+    return done.stdout
+
+
+def go_startable(root: Path, repo: str, all_repos: bool = False) -> list[dict[str, object]]:
+    """The startable work issues, number and title, as `se starts ready --json` reads them."""
+    return json.loads(starts_answer(root, ["ready", "--repo", repo, *(["--all-repos"] if all_repos else []),
+                                           "--json"]))["startable"]
+
+
+def go_capacity(root: Path, repo: str, all_repos: bool = False) -> int | None:
+    """How many more workers may start, None where nothing limits them (`se starts capacity --json`)."""
+    return json.loads(starts_answer(root, ["capacity", "--repo", repo, *(["--all-repos"] if all_repos else []),
+                                           "--json"]))["capacity"]
 
 
 REF_WORKFLOW = "ref-maintenance.yml"
@@ -10507,7 +9546,6 @@ STARTED_PREFIX = "Started:"
 FLEET_LEASE_HOURS = 3
 FAILED_CONCLUSIONS = frozenset({"failure", "timed_out", "cancelled", "startup_failure",
                                 "action_required"})
-BLOCKER_PATTERN = re.compile(r"(?<![\w/.-])#(\d+)\b")
 FLEET_PAGES = 5
 
 
@@ -10604,37 +9642,6 @@ def started_at(comments: object) -> datetime | None | str:
     if not times:
         return f"it has no {STARTED_PREFIX} comment with a time"
     return max(times)
-
-
-def blockers_of(issue: dict[str, object]) -> list[int]:
-    """The issues of the same repository its body's `## Blocked by` names."""
-    blocked = section(issue_sections(str(issue["body"])), "blocked by")
-    return sorted({int(number) for number in BLOCKER_PATTERN.findall(blocked)})
-
-
-def holding_blockers(
-    issue: dict[str, object], states: Mapping[int, Mapping[str, object] | None],
-) -> list[tuple[int, str]]:
-    """The blockers its Blocked by names (`blockers_of`) that still hold `issue`, each with why:
-    `open`, `closed as not planned` (the fleet check's impossible block, held until SE takes it
-    out), or `not read` where `states` (number to the blocker as `fleet_issue` reads it, its
-    state and state reason) has none. A blocker closed for any other reason does not hold. It
-    reads nothing itself."""
-    held = []
-    for number in blockers_of(issue):
-        state = states.get(number)
-        if state is None:
-            held.append((number, "not read"))
-        elif state.get("state") != "closed":
-            held.append((number, "open"))
-        elif state.get("reason") == "not_planned":
-            held.append((number, "closed as not planned"))
-    return held
-
-
-def held_by(held: list[tuple[int, str]]) -> str:
-    """The blockers `holding_blockers` found, as one line: `#4 (open), #9 (not read)`."""
-    return ", ".join(f"#{number} ({why})" for number, why in held)
 
 
 def fleet_branches(root: Path) -> dict[str, datetime]:
@@ -10998,21 +10005,43 @@ def queue_command(root: Path, lead: str, *words: str) -> int:
 def issues_command(root: Path, args: argparse.Namespace, lead: str,
                    spec: tuple[tuple[str, str, str], ...]) -> int:
     """Run the issues command `se issues <lead>` (components/delegation) for the worktree `root`,
-    printing what it prints; its exit code. `spec` names each argument the command forwards: its
-    `args` name, its option and its kind, a value (`v`), a path (`p`, made absolute, as the door may
-    build the binary in another folder), a switch (`s`), a repeated value (`m`), a positional (`pos`)
-    or a positional path (`pp`)."""
-    words = ["issues", *lead.split(), "--worktree", str(root), "--se", str(SE_ROOT)]
+    printing what it prints; its exit code (`go_command`)."""
+    return go_command(["issues", *lead.split(), "--worktree", str(root)], args, spec)
+
+
+def starts_command(root: Path | None, args: argparse.Namespace, lead: str,
+                   spec: tuple[tuple[str, str, str], ...]) -> int:
+    """Run the start `se starts <lead>` (components/delegation) for the worktree `root` (none for
+    `message write`), printing what it prints; its exit code (`go_command`)."""
+    return go_command(["starts", *lead.split(), *(["--worktree", str(root)] if root else [])], args, spec)
+
+
+def go_command(words: list[str], args: argparse.Namespace, spec: tuple[tuple[str, str, str], ...]) -> int:
+    """Run the Go command `se <words>` with SE's checkout and the arguments `spec` names, printing
+    what it prints; its exit code. `spec` names each argument the command forwards: its `args`
+    name, its option and its kind, a value (`v`), a path (`p`, made absolute, as the door may build
+    the binary in another folder; `pe` with `~` expanded first), a switch (`s`), a switch given
+    where its value is false (`n`), a repeated value (`m`), issue numbers joined by commas (`c`), a
+    positional (`pos`), a positional path (`pp`) or positionals (`posm`)."""
+    words = [*words, "--se", str(SE_ROOT)]
     for name, option, kind in spec:
         value = getattr(args, name, None)
         if kind == "s":
             words += [option] if value else []
+        elif kind == "n":
+            words += [] if value else [option]
         elif kind == "m":
             words += [word for item in value or [] for word in (option, str(item))]
+        elif kind == "posm":
+            words += [str(item) for item in value or []]
+        elif kind == "c":
+            words += [option, ",".join(str(item) for item in value)] if value is not None else []
         elif value is None:
             continue
         elif kind in ("pos", "pp"):
             words.append(str(Path(value).resolve()) if kind == "pp" else str(value))
+        elif kind == "pe":
+            words += [option, str(Path(value).expanduser().resolve())]
         else:
             words += [option, str(Path(value).resolve()) if kind == "p" else str(value)]
     try:
@@ -11967,10 +10996,10 @@ def run_verified(root: Path, args: argparse.Namespace) -> int:
     return routed_to_go(args)
 
 
-@command("pr-body", "print the pull request description deliver writes: Fixes <issue> where the "
-                    "report is complete and all its acceptance shows before the merge, else Refs "
-                    "<issue> (every partial, and acceptance seen only after the merge), then the "
-                    "field report between its markers; without a work issue, the report states "
+@command("pr-body", "print the pull request description deliver writes: Fixes <issue>, a "
+                    "partial report's too, as each piece it left has its home or the landing "
+                    "refuses it; Refs <issue> only where its acceptance is seen after the merge; "
+                    "then the field report between its markers; without a work issue, the report states "
                     "`Work issue: none, authorized fix`",
          OPTIONAL_WORKTREE,
          arg("--issue-body", type=Path, help="the work issue's body; required with --issue-url"),
@@ -12225,7 +11254,17 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     integrate lands (landing_plan), then tag it, or leave the tag to the release workflow. Where gh
     is not signed in and kern's relay serves no door, the plan is printed for the session and None
     returned: `release --read-back <tag>` finishes. A version without its tag is tagged as it is;
-    nothing integrated since the last release releases nothing."""
+    nothing integrated since the last release releases nothing. Where release.toml owns the
+    version (releases_by_landing), each landing was the release: it names the version and writes
+    nothing."""
+    if releases_by_landing(root):
+        version = project_version(root)
+        if version is None:
+            return (f"Release off: no version in {root / RELEASE_FILE}; {RELEASE_FILE_REMEDY}, "
+                    "for example version = \"0.1.0\", to release")
+        return (f"Nothing to release: {RELEASE_FILE} owns the version, v{version_text(version)}, "
+                "which each landing raises by its Release kind; the repository's release workflow "
+                f"cuts its tag on the push to {integration_branch(root)}")
     if project_version(root) is None:
         return (f"Release off: no project.version in {root / 'se.toml'}; {VERSION_REMEDY} to "
                 "release")
@@ -12485,31 +11524,12 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
                   "run as the limit"),
          DELIVERED)
 def run_start(root: Path, args: argparse.Namespace) -> int:
-    if args.scope is not None and args.issue not in args.scope:
-        raise QueueError(f"Issue #{args.issue} is outside the scope "
-                         f"{', '.join(f'#{number}' for number in args.scope)}; start only the "
-                         "issues the integrator was given, or ask SE to widen its scope; nothing "
-                         "was changed")
-    repo = resolve_repo(root, args.repo)
-    if hand_off():
-        path, url, branch = start_handed_off(root, args.issue, repo, args.worktree_root,
-                                             args.create, args.cloud_agent, args.issue_body,
-                                             args.blockers, args.running, args.delivered,
-                                             args.separate)
-        sent = relay_door(root, repo) is not None
-    else:
-        path = start(root, args.issue, args.repo, args.worktree_root, args.create, args.cloud_agent,
-                     args.separate)
-        issue = {} if path is None else fetch_issue(root, args.issue, repo)
-        url, branch = str(issue.get("url")), str(issue.get("title", ""))
-        sent = True
-    if path is not None:
-        title = session_title("worker", repo.rsplit("/", 1)[-1], branch, str(args.issue))
-        print(f"Launch worker: agent=worker issue={url} worktree={path} title={title}")
-    print(f"Started #{args.issue}" if sent else
-          f"Started #{args.issue} here; run the GitHub steps above to label it and post its "
-          "Started comment")
-    return 0
+    return starts_command(root, args, "start", (
+        ("issue", "", "pos"), ("repo", "--repo", "v"), ("worktree_root", "--worktree-root", "pe"),
+        ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v"), ("scope", "--scope", "c"),
+        ("separate", "--separate", "v"),
+        ("issue_body", "--issue-body", "p"), ("blockers", "--blockers", "p"), ("running", "--running", "p"),
+        ("delivered", "--delivered", "p")))
 
 
 @command("claim", "claim a ready issue for a session-tool start: push its branch at the newest "
@@ -12527,43 +11547,9 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
                   "start here, the Started comment and the push gate take it from the claim"),
          DELIVERED)
 def run_claim(root: Path, args: argparse.Namespace) -> int:
-    repo = resolve_repo(root, args.repo)
-    issue = claimed_issue(root, args.issue, repo, args.issue_body)
-    door = relay_door(root, repo) if hand_off() else None
-    refuse_long_queue(root, args.issue, delivered_count(root, args.issue, repo, door,
-                                                        args.delivered, "claim"))
-    branch, commit = args.branch or str(issue["title"]), newest_integration_commit(root)
-    remote, comment = claim(root, args.issue, repo, branch, commit,
-                            reuse=IN_PROGRESS_LABEL not in issue_labels(issue))
-    record_claim_here(root, args.issue, remote, branch, commit, comment)
-    if comment is None:
-        print(Plan(f"claim #{args.issue}", (claim_step(repo, args.issue, branch, commit),),
-                   f"#{args.issue} is claimed by its branch").text())
-    print(f"Claimed #{args.issue}: branch {branch} from {commit[:12]}, pushed to {remote} as its "
-          f"claim; the worker's session starts on it, and start #{args.issue} here takes this "
-          "claim")
-    return 0
-
-
-def claimed_issue(root: Path, number: int, repo: str, issue_file: Path | None) -> dict[str, object]:
-    """Work issue #`number` as `claim` reads it, for its branch (its title) and its labels: read
-    with gh, else through kern's relay, else from `issue_file`, the GitHub tools' issue_read
-    answer."""
-    if not hand_off():
-        issue = fetch_issue(root, number, repo)
-    elif (door := relay_door(root, repo)) is not None:
-        issue = door.ask("issue_read", {"method": "get", "issue_number": number})
-    elif issue_file is not None:
-        issue = issue_answer(issue_file)
-    else:
-        raise QueueError(
-            f"claim: gh is not usable, so it cannot read #{number}: save your GitHub tools' "
-            f"issue_read (method get) answer of it to a file and pass --issue-body <file> "
-            f"({WITHOUT_GH})")
-    if not isinstance(issue, dict) or int(issue.get("number") or number) != number \
-            or not issue.get("title"):
-        raise QueueError(f"claim: the issue read is not #{number}: give issue_read's answer of it")
-    return issue
+    return starts_command(root, args, "claim", (
+        ("issue", "", "pos"), ("repo", "--repo", "v"), ("issue_body", "--issue-body", "p"),
+        ("branch", "--branch", "v"), ("delivered", "--delivered", "p")))
 
 
 @command("unclaim", "undo claims no worker took",
@@ -12571,14 +11557,7 @@ def claimed_issue(root: Path, number: int, repo: str, issue_file: Path | None) -
          arg("issues", type=int, nargs="+", metavar="issue"),
          REPO)
 def run_unclaim(root: Path, args: argparse.Namespace) -> int:
-    repo, refused = resolve_repo(root, args.repo), False
-    for number in args.issues:
-        try:
-            print(unclaim(root, number, repo))
-        except QueueError as error:
-            print(f"error: {error}", file=sys.stderr)
-            refused = True
-    return 1 if refused else 0
+    return starts_command(root, args, "unclaim", (("issues", "", "posm"), ("repo", "--repo", "v")))
 
 
 @command("session-title", "print the title of a session a role starts: `SE`, "
@@ -12598,50 +11577,6 @@ MESSAGE = command_group(
     "message", "write or read a text one session passes another through its interface template: a "
                "session prompt, a fleet message or a change comment (docs/templates.md, Map)",
     dest="message_action")
-#: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
-SE_ROOT_FIELD = "se"
-#: The SE root of a cloud session, where its plugin is installed: a prompt for a session on a
-#: branch (`place` `branch`, the work model's Without gh) names it, not the writer's own root.
-CLOUD_SE_ROOT = "~/.claude/skills/se"
-
-
-def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
-    """`given` with an SE root as SE_ROOT_FIELD, where interface `template` has that field and
-    `given` leaves it out: a cloud session's, CLOUD_SE_ROOT, for a prompt whose `place` is
-    `branch`, else the root this script runs from."""
-    interfaces = sibling("interfaces")
-    try:
-        properties = interfaces.generated(template)["schema"].get("properties", {})
-    except interfaces.InterfaceError as error:
-        raise QueueError(str(error)) from error
-    if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
-        root = CLOUD_SE_ROOT if given.get("place") == "branch" else SE_ROOT.as_posix()
-        return {**given, SE_ROOT_FIELD: root}
-    return given
-
-
-def message_text(template: str, given: dict[str, object]) -> str:
-    """The text of interface `template` with the fields `given`, checked against its generated
-    schema; a refusal names each field it refuses and the template."""
-    interfaces = sibling("interfaces")
-    try:
-        return interfaces.write(template, message_fields(template, given))
-    except interfaces.InterfaceError as error:
-        raise QueueError(f"{error}: fill every field it names and write it again") from error
-
-
-def message_values(args: argparse.Namespace) -> dict[str, object]:
-    """The fields `message write` was given, as JSON: --fields-json, else --fields' file."""
-    text = args.fields_json if args.fields_json is not None else read_file(args.fields, "fields")
-    try:
-        values = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise QueueError(f"message write: the fields are no JSON ({error})") from error
-    if not isinstance(values, dict):
-        raise QueueError("message write: the fields are one JSON object, a field's name to its value")
-    return values
-
-
 @command("write", "print the text of an interface template from its fields, refused where a field "
                   "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
                   "SE's root, a cloud session's (~/.claude/skills/se) on a branch",
@@ -12650,8 +11585,8 @@ def message_values(args: argparse.Namespace) -> dict[str, object]:
                     arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
          parent=MESSAGE)
 def run_message_write(root: None, args: argparse.Namespace) -> int:
-    print(message_text(args.template, message_values(args)))
-    return 0
+    return starts_command(None, args, "message write", (
+        ("template", "", "pos"), ("fields_json", "--fields-json", "v"), ("fields", "--fields", "p")))
 
 
 @command("read", "print the fields of the first text in a file or text that is the interface "
@@ -12674,15 +11609,20 @@ def run_message_read(root: None, args: argparse.Namespace) -> int:
     return 0
 
 
-FILING_GATE_STEPS = ("body", "check", "due", "outcome", "stamp", "unhold", "routed")
+FILING_GATE_STEPS = ("body", "check", "due", "outcome", "stamp", "unhold", "routed", "sync", "delivered",
+                     "fleet", "fleet-plan")
 
 
 def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, object]:
-    """One step of a filing the Go issues commands (components/delegation) ask, where the Go port of
-    its owner is still missing: the template gate (`template_body`, `template_check`, the template
-    parts of `stamp` and `unhold`, `routed_fields`), which the Go template engine's cut-over takes,
-    and the filing check and a finding's outcome (`filing_check`, retro.py `record_outcome`), which
-    the port of retro.py takes. Its answer, with what the step printed on stdout (`printed`)."""
+    """One step the Go commands (components/delegation) ask, where the Go port of its owner is still
+    missing. For the issues commands' filings: the template gate (`template_body`, `template_check`,
+    the template parts of `stamp` and `unhold`, `routed_fields`), which the Go template engine's
+    cut-over takes, and the filing check and a finding's outcome (`filing_check`, retro.py
+    `record_outcome`), which the port of retro.py takes. For the starts: the checkout's sync of the
+    worktree the request names (`sync`), the delivered pull requests among those it names (`delivered`,
+    the field report check), the fleet's findings and its plan (`fleet_answer`, `fleet_plan`), which
+    the ports of the delivery group and the fleet check take. Its answer, with what the step printed
+    on stdout (`printed`)."""
     def text(key: str) -> str | None:
         value = request.get(key)
         return None if value is None else str(value)
@@ -12721,15 +11661,30 @@ def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, 
             unhold_template(root, repo, str(request["template"]), str(request["title"]),
                             str(request["body"]))
             answer = {}
-        else:
+        elif step == "routed":
             answer = {"body": routed_fields(str(request["text"]), str(request["title"]),
                                             Path(str(request["fields"])), str(request["kind"]))}
+        elif step == "sync":
+            answer = {"commit": sync(Path(str(request["worktree"])))}
+        elif step == "delivered":
+            pulls = [pull for pull in request.get("pulls") or [] if isinstance(pull, dict)]
+            answer = {"delivered": [int(pull["number"]) for pull in delivered_in(root, pulls)]}
+        elif step == "fleet":
+            found = fleet_answer(Fleet(root, repo, integration_branch(root)), go_door.clock(), fleet_lease(root),
+                                 repository_name(root), ages=fleet_ages(root))
+            report = fleet_report(found, False)
+            answer = {"stuck": sum(1 for finding in found if finding.stuck),
+                      "lines": [line for line in report.splitlines() if line != "healthy"] if found else []}
+        else:
+            answer = {"plan": fleet_plan(repo, str(request["base"])).text()}
     return {**answer, "printed": printed.getvalue()}
 
 
-@command("filing-gate", "for the Go issues commands: one step of a filing whose owner's Go port is "
-                        "still missing, the template gate or the filing check, its request's JSON on "
-                        "stdin and its answer's JSON on stdout (components/delegation gate.go)",
+@command("filing-gate", "for the Go commands of components/delegation: one step whose owner's Go "
+                        "port is still missing, the template gate, the filing check, the checkout's "
+                        "sync, the field report check of the delivered pull requests or the fleet "
+                        "check, its request's JSON on stdin and its answer's JSON on stdout "
+                        "(components/delegation gate.go)",
          WORKTREE, arg("step", choices=FILING_GATE_STEPS))
 def run_filing_gate(root: Path, args: argparse.Namespace) -> int:
     try:
@@ -12786,24 +11741,11 @@ TRACKER_QUERY = (OPTIONAL_WORKTREE, REPO,
              help="without gh: judge only the claims, from the open issues labelled in-progress "
                   "as your GitHub tools listed them (list_issues), the answer saved to FILE"))
 def run_ready(root: Path, args: argparse.Namespace) -> int:
-    if args.claimed is not None:
-        claimed = tool_items(json_answer(args.claimed, "claimed issues"), "issues")
-        claimed = [issue for issue in claimed if IN_PROGRESS_LABEL in issue_labels(issue)
-                   and str(issue.get("state") or "open").lower() == "open"]
-    else:
-        startable, claimed = ready_and_claimed(root, resolve_repo(root, args.repo), args.all_repos)
-        for issue in startable:
-            print(f"#{issue['number']} {issue['title']}")
-    timeout, now = claim_timeout(root), utc_now()
-    claims = sorted((claim_of(issue, now, timeout) for issue in claimed), key=lambda c: c.number)
-    for claim in claims:
-        print(claim_line(claim, timeout))
-    if stale_claims_line(claims):
-        print(stale_claims_line(claims))
-    return 0
+    return starts_command(root, args, "ready", (
+        ("repo", "--repo", "v"), ("all_repos", "--all-repos", "s"), ("claimed", "--claimed", "p")))
 
 
-@command("dispatch", "the dispatcher (docs/fleet.md \"Dispatcher\", scripts/dispatch.py): list the startable "
+@command("dispatch", "the dispatcher (docs/fleet.md \"Dispatcher\", components/delegation/dispatch.go): list the startable "
                      "work issues (ready, not waiting on a person, no open blocker) and whether an "
                      "integrator runs (an open landing pull request, or in-progress work that moved "
                      "within the fleet lease), all read from GitHub with no model; with --fire it "
@@ -12815,65 +11757,15 @@ def run_ready(root: Path, args: argparse.Namespace) -> int:
                     arg("--dry-run", action="store_true",
                         help="print the fire it would make, fire nothing"))))
 def run_dispatch(root: Path, args: argparse.Namespace) -> int:
-    dispatcher = sibling("dispatch")
-    mode = "fire" if args.fire else "dry-run" if args.dry_run else "report"
-    repo = resolve_repo(root, args.repo)
-    pause, startable, slots = concurrently(lambda: pause_issues(root, repo),
-                                           lambda: ready_issues(root, repo),
-                                           lambda: capacity(root, repo))
-    try:
-        lines = dispatcher.dispatch(sys.modules[__name__], root, repo, mode, pause, startable,
-                                    slots=slots)
-    except dispatcher.FireError as error:
-        raise QueueError(str(error)) from None
-    for line in lines:
-        print(line)
-    return 0
+    return starts_command(root, args, "dispatch", (
+        ("repo", "--repo", "v"), ("fire", "--fire", "s"), ("dry_run", "--dry-run", "s")))
 
 
 @command("capacity", "show how many more workers may start: the worker limit ([workers] in "
                      "se.toml), on a local device also its cores and memory, less those running",
          *TRACKER_QUERY)
 def run_capacity(root: Path, args: argparse.Namespace) -> int:
-    slots = capacity(root, resolve_repo(root, args.repo), args.all_repos)
-    print("Capacity: unlimited (cloud)" if slots is None else f"Capacity: {slots}")
-    return 0
-
-
-def queue_plan(root: Path, repo: str, all_repos: bool = False) -> Plan:
-    """The queue's GitHub reads as a plan for the session's tools, where gh is not signed in: the
-    pause search first, then the escalations, the delivered pull requests and the startable work
-    issues, each with what keeps an item; the cloud's capacity is unlimited unless `[workers]`
-    `cloud` limits it, and then the workers running are read too; last the claims, which
-    `ready --claimed` judges live or stale."""
-    limit = worker_limit(root, cloud=True)
-    where = owner_repo(repo)
-    labels = [] if all_repos else [repository_label(root)]
-    return Plan(f"queue of {repo}", (
-        pause_step(repo),
-        Step("escalations", "list_issues", {**where, "state": "OPEN",
-                                            "labels": ["escalated", *labels], "perPage": 100},
-             note="each issue listed is an escalation"),
-        delivered_step(root, repo),
-        Step("ready", "list_issues", {**where, "state": "OPEN", "labels": ["work", "ready", *labels],
-                                      "perPage": 100},
-             note="startable: none of the labels " + ", ".join(sorted(NOT_STARTABLE_LABELS
-                  | WAITING_ON_PERSON_LABELS)) + ", no assignee, no open blocker (its Blocked by), "
-                  "no branch yet (or only an unused claim: a branch behind main with no commit "
-                  "of its own) and no file ownership an in-progress issue holds"),
-        *([] if limit is None else [running_step(root, repo)]),
-        Step("claimed", "list_issues", {**where, "state": "OPEN",
-                                        "labels": ["work", "in-progress", *labels], "perPage": 100},
-             note="save the answer to a file and run work_tickets.py ready --claimed <file>: it "
-                  "names each claim live or stale by its beat, and the stale ones for the person"),
-    ), then=capacity_line(limit))
-
-
-def capacity_line(limit: int | None) -> str:
-    """The plan's capacity in the cloud: unlimited, or the worker limit less those running."""
-    return ("Capacity: unlimited (cloud)" if limit is None else
-            f"Capacity: {limit} workers at once (cloud, [workers] in se.toml) less the workers "
-            "running that the running read lists; start no more")
+    return starts_command(root, args, "capacity", (("repo", "--repo", "v"), ("all_repos", "--all-repos", "s")))
 
 
 @command("queue", "list delivered pull requests (open, to the integration branch, with a complete "
@@ -12884,8 +11776,7 @@ def run_queue(root: Path, args: argparse.Namespace) -> int:
     repo = resolve_repo(root, args.repo)
     if hand_off():
         sync(root)
-        print(queue_plan(root, repo, args.all_repos).text())
-        return 0
+        return starts_command(root, args, "queue-plan", (("repo", "--repo", "v"), ("all_repos", "--all-repos", "s")))
     delivered, escalations, ready, slots = queue(root, repo, args.all_repos)
     for pull in delivered:
         print(f"delivered PR #{pull['number']} {pull['title']} {pull['url']}")
@@ -12907,98 +11798,6 @@ def run_paused(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "paused", (("repo", "--repo", "v"),))
 
 
-def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str, object]:
-    """What SE reads at each turn's start, all at once while the checkout syncs: the pause search,
-    the escalations, the delivered pull requests, the capacity, the startable and the claimed work
-    (`ready_and_claimed`), the outside issues where se.toml sets `[outside]`, and the fleet's
-    findings. Each part is its answer, or the QueueError its read raised: a part not read is named
-    with its cause, never taken for empty (rule gen-003)."""
-    labels = repository_label_arguments(root, all_repos)
-    base = integration_branch(root)
-
-    def part(read: Callable[[], object]) -> Callable[[], object]:
-        def guarded() -> object:
-            try:
-                return read()
-            except QueueError as error:
-                return error
-        return guarded
-
-    names = ("paused", "sync", "escalations", "delivered", "work", "capacity", "outside", "fleet")
-    answers = concurrently(*(part(read) for read in (
-        lambda: pause_issues(root, repo),
-        lambda: sync(root),
-        lambda: escalated_issues(root, repo, labels),
-        lambda: delivered_pull_requests(root, repo),
-        lambda: ready_and_claimed(root, repo, all_repos),
-        lambda: capacity(root, repo, all_repos),
-        lambda: intake_outside(root) if se_table(root, "outside") else None,
-        lambda: fleet_answer(Fleet(root, repo, base), go_door.clock(), fleet_lease(root),
-                               repository_name(root), ages=fleet_ages(root)),
-    )))
-    return dict(zip(names, answers))
-
-
-def turn_start_lines(parts: dict[str, object], repo: str, timeout: timedelta,
-                     now: datetime) -> list[str]:
-    """The turn start's report: one heading line per part with its count or answer, each item
-    indented below it, in the order SE acts on them (src/agents/se.md "Turn-start check")."""
-    lines: list[str] = []
-
-    def section(title: str, value: object, items: Callable[[object], list[str]]) -> None:
-        if isinstance(value, QueueError):
-            lines.append(f"{title}: not read: {value}")
-            return
-        listed = items(value)
-        lines.append(f"{title}: {len(listed) if listed else 'none'}")
-        lines.extend(f"  {item}" for item in listed)
-
-    paused = parts["paused"]
-    if isinstance(paused, QueueError):
-        lines.append(f"Paused: not read: {paused}")
-    elif paused:
-        lines.append(f"Paused: yes, by {pause_names(paused)}: nothing starts, lands or is routed "
-                     "until the owner closes it")
-    else:
-        lines.append(f"Paused: no (no open issue labelled {PAUSE_LABEL} in {repo})")
-    if isinstance(parts["sync"], QueueError):
-        lines.append(f"Sync: not done: {parts['sync']}")
-    section("Escalations", parts["escalations"], lambda found: [
-        f"escalated #{item['number']} {item['title']} {item['url']}" for item in found])
-    section("Delivered pull requests", parts["delivered"], lambda found: [
-        f"delivered PR #{pull['number']} {pull['title']} {pull['url']}" for pull in found])
-    slots = parts["capacity"]
-    lines.append(f"Capacity: not read: {slots}" if isinstance(slots, QueueError) else
-                 "Capacity: unlimited (cloud)" if slots is None else f"Capacity: {slots}")
-    work = parts["work"]
-    startable, claimed = (work, work) if isinstance(work, QueueError) else work
-    section("Startable work", startable, lambda found: [
-        f"ready #{issue['number']} {issue['title']}" for issue in found])
-
-    def claims(found: object) -> list[str]:
-        listed = sorted((claim_of(issue, now, timeout) for issue in found), key=lambda c: c.number)
-        stale = stale_claims_line(listed)
-        return [*(claim_line(claim, timeout) for claim in listed), *([stale] if stale else [])]
-    section("Claimed work", claimed, claims)
-    outside = parts["outside"]
-    if outside is None:
-        lines.append("Outside issues: none watched (no [outside] in se.toml)")
-    else:
-        section("Outside issues", outside, lambda found: [
-            f"{issue['repo']}#{issue['number']} {issue['title']} {issue['url']}"
-            + (f" (author association: {issue['association']}, hidden parts: {issue['hidden']})"
-               if "association" in issue else "") for issue in found])
-    fleet = parts["fleet"]
-    if isinstance(fleet, QueueError):
-        lines.append(f"Fleet: not read: {fleet}")
-    else:
-        stuck = [finding for finding in fleet if finding.stuck]
-        lines.append(f"Fleet: {len(stuck)} stuck or stray" if stuck else "Fleet: healthy")
-        if fleet:
-            lines.extend(f"  {line}" for line in fleet_report(fleet, False).splitlines()
-                         if line != "healthy")
-    return lines
-
 
 @command("turn-start", "what SE reads at each turn's start, in one call: the pause state, the "
                        "escalations, the delivered pull requests, the capacity, the startable and "
@@ -13008,18 +11807,7 @@ def turn_start_lines(parts: dict[str, object], repo: str, timeout: timedelta,
                        "fleet check's plans, exit code 2",
          *TRACKER_QUERY)
 def run_turn_start(root: Path, args: argparse.Namespace) -> int:
-    repo = resolve_repo(root, args.repo)
-    if hand_off():
-        sync(root)
-        print(queue_plan(root, repo, args.all_repos).text())
-        print(fleet_plan(repo, integration_branch(root)).text())
-        print(f"Outside issues: read by hand, as the se checkout's {WITHOUT_GH} says")
-        return 2
-    parts = turn_start_parts(root, repo, args.all_repos)
-    for line in turn_start_lines(parts, repo, claim_timeout(root), utc_now()):
-        print(line)
-    paused = parts["paused"]
-    return 1 if paused and not isinstance(paused, QueueError) else 0
+    return starts_command(root, args, "turn-start", (("repo", "--repo", "v"), ("all_repos", "--all-repos", "s")))
 
 
 @command("fleet-check", "list every stuck or stray piece of work, each with its issue, pull request "
@@ -13127,7 +11915,7 @@ def countdown_part(found) -> dict:
 
 def work_check(root: Path | None) -> dict | None:
     """What is due in the work of the project at `root`, where gh reaches GitHub (signed in, or
-    over REST as in Claude Code's cloud, gh_backend): the retro and the overhaul countdowns
+    over REST as in Claude Code's cloud, _gh_backend): the retro and the overhaul countdowns
     (retro.py countdowns; the overhaul's only where its countdown is on, overhaul.py
     countdown_on), each with what it counted, whether it is due and why, and the runs of its kind
     still open; the fleet check's stuck findings; and what finished work left behind

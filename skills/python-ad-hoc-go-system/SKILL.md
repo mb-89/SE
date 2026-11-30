@@ -21,6 +21,9 @@ The person's principle of 22 Nov:
   Python code writes and the Go code passes word for word, until the Python path is retired.
   SE's template engine is the first so held: SE's `components/README.md`, its section "The
   template engine in Go".
+- **Recorded from the main it lands on.** A port records the Python answers again after each merge
+  of the integration branch that changed the original, then deletes the original. A recording
+  older than that merge holds Go to behaviour main no longer has, and passes.
 - **Python stays where it wraps Python.** pytest, the overhaul's facts from Python's syntax tree,
   and what renders a page or a deck stay Python; SE's `docs/go-core.md` "Scripts are ad hoc,
   components are long-term" owns that table.

@@ -228,8 +228,9 @@ def test_integrator_restarts_only_workers_whose_events_show_a_prompt():
 def test_partial_deliveries_define_blockers_and_review_responses():
     rules = model()
     report = normalized(REPORT_TEMPLATE)
-    assert "A partial-delivery blocker is only work outside the worker's box" in rules
-    assert "tests of the package's own code are never blockers" in rules.casefold()
+    assert "A piece is left only where something outside the worker's issues blocks it" in rules
+    assert ("size, convenience, a planned order and tests of the package's own code (failure paths "
+            "through the doors' fakes included) never block one") in rules.casefold()
     assert "Deleting or condensing authored content is recorded in the field report" in rules
     assert "## Review responses" in report
     assert "answers every review point" in report
@@ -581,12 +582,12 @@ def commands_that_need_no_gh() -> set[str]:
     for words, command in module.leaf_commands():
         commands.add(words[0])
         handler = functions.get(command.handler.__name__)
-        # A route to `se issues` (components/delegation) reaches GitHub in Go, but comments-read (and
-        # body-read with --body-file, which the work model names as such); the filing gate's step
-        # `due` reads it through retro.py's door.
-        routed = handler is not None and "issues_command" in called(handler)
+        # A route to `se issues` or `se starts` (components/delegation) reaches GitHub in Go, but
+        # comments-read (and body-read with --body-file, which the work model names as such) and
+        # message write; the filing gate's step `due` reads it through retro.py's door.
+        routed = handler is not None and bool({"issues_command", "starts_command"} & called(handler))
         if (command.handler.__name__ in reaches_gh or go_reaches_gh(" ".join(words), module.IN_GO)
-                or words[0] == "filing-gate" or (routed and words[0] != "comments-read")):
+                or words[0] == "filing-gate" or (routed and words[0] not in ("comments-read", "message"))):
             needs_gh.add(words[0])
     return commands - needs_gh
 

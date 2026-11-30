@@ -57,10 +57,12 @@ func main() {
 	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.WindowsParityVerb)
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delivery.Verb)
 	cli.Add(delegation.Verb)
+	cli.Add(delegation.StartsVerb)
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}

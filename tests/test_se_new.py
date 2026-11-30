@@ -148,7 +148,7 @@ def test_the_application_comes_from_kerns_template_at_the_pin_with_its_name_and_
     assert 'identity = "alice <alice>"' in (app / "se.toml").read_text()
     # The generic pair, byte for byte SE's, RUNME.sh executable.
     for name in ("RUNME.sh", "RUNME.ps1"):
-        expected = (PROJECT / name).read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        expected = (PROJECT / name).read_bytes()
         assert (app / name).read_bytes() == expected, name
     assert os.access(app / "RUNME.sh", os.X_OK) or os.name == "nt"
     # Its CI calls the battery's plain copy beside it, the application's own from then on.
