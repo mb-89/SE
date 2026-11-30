@@ -12,9 +12,6 @@ import (
 // unicode.IsSpace and the four separators U+001C to U+001F.
 func isSpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
 
-// isWord is a character re's \w matches: a letter, a number or the underscore.
-func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
-
 // isDigit is a character re's \d matches: a decimal digit of any script.
 func isDigit(r rune) bool { return unicode.Is(unicode.Nd, r) }
 
@@ -68,35 +65,4 @@ func splitLines(s string) []string {
 		lines = append(lines, string(runes[start:]))
 	}
 	return lines
-}
-
-// atWordBoundary is re's \b at position i of runes: a word character on one side only.
-func atWordBoundary(runes []rune, i int) bool {
-	before := i > 0 && isWord(runes[i-1])
-	after := i < len(runes) && isWord(runes[i])
-	return before != after
-}
-
-// foldPrefix is whether runes at i begin with word, case ignored as re.IGNORECASE ignores it; and
-// where word ends in runes.
-func foldPrefix(runes []rune, i int, word string) (int, bool) {
-	for _, w := range word {
-		if i >= len(runes) || !equalFold(runes[i], w) {
-			return 0, false
-		}
-		i++
-	}
-	return i, true
-}
-
-func equalFold(a, b rune) bool {
-	if a == b {
-		return true
-	}
-	for f := unicode.SimpleFold(a); f != a; f = unicode.SimpleFold(f) {
-		if f == b {
-			return true
-		}
-	}
-	return false
 }
