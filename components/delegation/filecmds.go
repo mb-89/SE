@@ -30,9 +30,9 @@ type workFiling struct {
 	extra                   []string
 	hold                    bool
 	finding                 string
-	attach                  int
-	separate                string
-	hasSeparate             bool
+	// part is the one part the issue is on (parts.go), fix whether it is a bug fix.
+	part string
+	fix  bool
 	// noGate and notReady file a run (a retro, an overhaul) as its own agent runs it: the filing
 	// check does not hold it back, as it is what that check files first, and it carries no ready.
 	noGate, notReady bool
@@ -42,12 +42,9 @@ func runFile(ctx context.Context, env Env, a Args) (int, error) {
 	if a.Given("body-file") == a.Given("fields") {
 		return 0, usageError{"issues file: error: one of the arguments --body-file --fields is required"}
 	}
-	if a.Given("attach") && a.Given("separate") {
-		return 0, usageError{"issues file: error: argument --separate: not allowed with argument --attach"}
-	}
 	line, err := fileWorkIssue(ctx, env, workFiling{title: a.Str("title"), bodyFile: a.Str("body-file"), fields: a.Str("fields"),
 		blockers: a.Ints("blocked-by"), explicit: a.Str("repo"), extra: a.All("label"), hold: a.On("hold"),
-		finding: a.Str("finding"), attach: a.Int("attach"), separate: a.Str("separate"), hasSeparate: a.Given("separate"),
+		finding: a.Str("finding"), part: a.Str("part"), fix: a.On("fix"),
 		noGate: a.On("no-gate"), notReady: a.On("not-ready")})
 	if err != nil {
 		return 0, err
@@ -56,12 +53,20 @@ func runFile(ctx context.Context, env Env, a Args) (int, error) {
 	return 0, nil
 }
 
-// fileWorkIssue files a work issue with its labels once; where open work issues touch the same part,
-// files nothing until attach names the one the text joins or separate says why it stands alone; with
-// blockers, links them first and adds ready last.
+// fileWorkIssue files a work issue with its labels once: every work issue on its own, never attached
+// to another, labelled with its one part (fix where it is a bug fix); with blockers, links them
+// natively first and adds ready last (the work model's "Atomic issues, batched boxes").
 func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 	if strings.TrimSpace(w.title) == "" {
 		return "", refuse("file needs a title, the ticket's name and its branch")
+	}
+	if w.part == "" && !w.notReady {
+		return "", refuse("file %s: every work issue is on exactly one part: give --part <name>, one of `work_tickets.py part list`; an issue that needs two parts is two issues, the one natively blocked by the other (work model, \"Atomic issues, batched boxes\")", strings.TrimSpace(w.title))
+	}
+	if w.part != "" {
+		if _, err := checkedPartName("file", w.part); err != nil {
+			return "", err
+		}
 	}
 	title, err := checkedName("file", w.title)
 	if err != nil {
@@ -88,14 +93,23 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 	}
 	for _, l := range w.extra {
 		if strings.TrimSpace(l) != "" {
+			if strings.HasPrefix(l, PartPrefix) {
+				return "", refuse("file: --label %s names a part; give it as --part, the one part the issue is on", l)
+			}
 			labels = append(labels, l)
 		}
+	}
+	if w.part != "" {
+		labels = append(labels, PartLabel(w.part))
+	}
+	if w.fix && !contains(labels, FixLabel) {
+		labels = append(labels, FixLabel)
 	}
 	repo, err := ResolveRepo(ctx, env.Root, w.explicit)
 	if err != nil {
 		return "", err
 	}
-	if err := refuseUncheckedFiling(repo, "file", body); err != nil {
+	if err := refuseUncheckedFiling("file", body); err != nil {
 		return "", err
 	}
 	if w.finding != "" && w.hold {
@@ -120,26 +134,19 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 		}
 	}
 	if handOff(env.Door) && len(w.blockers) > 0 {
-		return "", refuse("file --blocked-by links blockers through gh, which is not signed in here; file without --blocked-by and name the blockers as #<n> in the body's Blocked by, which holds the issue back from ready and start with no link, or run it where gh is signed in")
+		return "", refuse("file --blocked-by links blockers natively through gh, which is not signed in here, and a native link is the one record of a blocker: run it where gh is signed in")
 	}
-	found, listed, err := samePart(ctx, env, repo, title, body, w.attach, w.separate)
-	if err != nil {
-		return "", err
-	}
-	if w.attach != 0 {
-		return attachTo(ctx, env, repo, w.attach, title, body)
+	g := gitHub{env.Door, repo, ctx}
+	if w.part != "" && !handOff(env.Door) {
+		if err := knownPart(g, "file", w.part); err != nil {
+			return "", err
+		}
 	}
 	step := Step{Tool: "issue_write", Arguments: with(ownerRepo(repo), "method", "create", "title", title, "body", body, "labels", toAnyList(first)),
 		Gives: []string{"number"}}
-	outcome, err := filedOnce(ctx, env, repo, "file", title, body, filing{step, first}, 0, "work", w.hold, &given, &held, listed)
+	outcome, err := filedOnce(ctx, env, repo, "file", title, body, filing{step, first}, 0, "work", w.hold, &given, &held, nil)
 	if err != nil {
 		return "", err
-	}
-	g := gitHub{env.Door, repo, ctx}
-	if len(found) > 0 && outcome.number != 0 && outcome.lower == 0 {
-		if err := g.comment(outcome.number, "Stands alone although it touches the same part as "+sharedLines(found)+": "+w.separate+"\n"); err != nil {
-			return "", err
-		}
 	}
 	if w.finding != "" {
 		number := outcome.twin
@@ -170,57 +177,6 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 		}
 	}
 	return outcome.line(repo, "work issue"), nil
-}
-
-// samePart are the open work issues on the part body touches, its title's twins aside, and the open
-// issues read; refused where there are some and neither attach nor separate answers them. Without gh
-// it names the read for the session and gives none.
-func samePart(ctx context.Context, env Env, repo Repo, title, body string, attach int, separate string) ([]shared, []*Obj, error) {
-	if handOff(env.Door) {
-		fmt.Fprintln(env.Stdout, "file: before filing, read the open work issues with your GitHub tools (list_issues); where one's Design owner names a path this body's Design owner names, add the text to it as a comment instead (work model, Issues, \"Same part, one issue\")")
-		return nil, nil, nil
-	}
-	issues, err := openIssues(gitHub{env.Door, repo, ctx})
-	if err != nil {
-		return nil, nil, err
-	}
-	key := purposeKey(title, body)
-	var others []*Obj
-	for _, i := range issues {
-		if purposeKey(Str(i.Get("title")), Str(i.Get("body"))) != key {
-			others = append(others, i)
-		}
-	}
-	found := sharedParts(body, others, 0)
-	if attach != 0 {
-		on := false
-		for _, s := range found {
-			on = on || s.number == attach
-		}
-		if !on {
-			lines := sharedLines(found)
-			if lines == "" {
-				lines = "none"
-			}
-			return nil, nil, refuse("file --attach %d: #%d is no open work issue on the part this body's Design owner names; on it: %s", attach, attach, lines)
-		}
-	}
-	if len(found) > 0 && attach == 0 && separate == "" {
-		return nil, nil, refuse("file %s: open work issues touch the same part, %s; add the text to one with --attach <n>, or file it alone with --separate \"<why it stands alone>\" (work model, Issues, \"Same part, one issue\")", title, sharedLines(found))
-	}
-	if issues == nil {
-		issues = []*Obj{}
-	}
-	return found, issues, nil
-}
-
-// attachTo adds what file would have filed to issue number as a comment.
-func attachTo(ctx context.Context, env Env, repo Repo, number int, title, body string) (string, error) {
-	text := "Added by `work_tickets.py file`: on the same part as this issue, so it joins it instead of being filed apart.\n\n**" + title + "**\n\n" + commentQuote(body) + "\n"
-	if err := (gitHub{env.Door, repo, ctx}).comment(number, text); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Attached to #%d: %s", number, repo.IssueURL(number)), nil
 }
 
 var filedNumber = regexp.MustCompile(`/issues/(\d+)\b`)
@@ -327,7 +283,7 @@ func readDrafts(listing string) ([]workFiling, error) {
 			return nil, refuse("%s needs a title", where)
 		}
 		var unknown []string
-		allowed := map[string]bool{"title": true, "body_file": true, "fields": true, "labels": true, "blocked_by": true, "attach": true, "separate": true}
+		allowed := map[string]bool{"title": true, "body_file": true, "fields": true, "labels": true, "blocked_by": true, "part": true, "fix": true}
 		for _, k := range o.Keys() {
 			if !allowed[k] {
 				unknown = append(unknown, k)
@@ -374,22 +330,17 @@ func readDrafts(listing string) ([]workFiling, error) {
 		} else {
 			d.fields = beside(Str(o.Get("fields")))
 		}
-		attach, separate := o.Get("attach"), o.Get("separate")
-		if attach != nil && !isInt(attach) {
-			return nil, refuse("%s: attach must be an issue number", where)
+		part, isText := o.Get("part").(string)
+		if !isText || strings.TrimSpace(part) == "" {
+			return nil, refuse("%s needs its part, the one part the issue is on (`work_tickets.py part list`)", where)
 		}
-		if separate != nil {
-			s, ok := separate.(string)
-			if !ok || strings.TrimSpace(s) == "" {
-				return nil, refuse("%s: separate must be the reason it stands alone", where)
+		d.part = part
+		if o.Has("fix") {
+			fix, ok := o.Get("fix").(bool)
+			if !ok {
+				return nil, refuse("%s: fix must be true or false", where)
 			}
-		}
-		if attach != nil && separate != nil {
-			return nil, refuse("%s: give attach or separate, not both", where)
-		}
-		d.attach = Int(attach)
-		if separate != nil {
-			d.separate, d.hasSeparate = separate.(string), true
+			d.fix = fix
 		}
 		drafts = append(drafts, d)
 	}

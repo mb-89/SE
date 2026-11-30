@@ -4909,9 +4909,12 @@ def session_title(role: str, project: str | None = None, topic: str | None = Non
                          f"{', '.join(SESSION_ROLES)} (work model, Visible sessions)")
     numbered = role in ("worker", "reviewer", "retro")
     if numbered:
-        if number is None or not re.fullmatch(r"[1-9][0-9]*", number):
+        shape = r"[1-9][0-9]*(\+[1-9][0-9]*)*" if role == "worker" else r"[1-9][0-9]*"
+        if number is None or not re.fullmatch(shape, number):
+            batch = ", or a box's issue numbers joined by +, `<n>+<m>`" if role == "worker" else ""
             raise QueueError(f"session-title: a {role} needs its issue or pull request number: "
-                             "give --number with a positive integer (work model, Visible sessions)")
+                             f"give --number with a positive integer{batch} (work model, Visible "
+                             "sessions)")
     elif number is not None:
         raise QueueError(f"session-title: a {role} takes no issue or pull request number: "
                          "omit --number (work model, Visible sessions)")
@@ -6606,6 +6609,23 @@ def run_project_checks(
     if failures:
         raise QueueError("Project check failed:\n" + "\n".join(failures))
     return "; ".join(outputs) or "passed"
+
+
+def box_batch_left(root: Path, repo: str, branch: str) -> list[int]:
+    """The open issues still claimed on `branch` once its landing closed what it completed: the rest
+    of its box's batch, whose claims name the box's one branch (`claimed_branch`), so the landing
+    keeps the branch and its worktree. Where the read fails it says so and gives none: the box's next
+    pull makes the branch again (`se queue pull`)."""
+    try:
+        listed = json.loads(run_gh(root, [
+            "issue", "list", "--state", "open", "--label", IN_PROGRESS_LABEL, "--json",
+            "number,comments", "--limit", "200", *repo_arguments(repo)]) or "[]")
+    except (QueueError, MissingGhError, ValueError) as error:
+        print(f"warning: the issues still claimed on {branch} were not read ({error}); the branch "
+              "goes as a landed one does", file=sys.stderr)
+        return []
+    return sorted(int(issue["number"]) for issue in listed
+                  if isinstance(issue, dict) and claimed_branch(issue) == branch)
 
 
 def has_worktree(root: Path, branch: str) -> bool:
@@ -8917,17 +8937,24 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if left:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
-    try:
-        if not has_worktree(root, branch):
-            print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
-                  "own container")
-        else:
-            remove_worker_worktree(root, branch, took)
-            print("Cleanup: worker worktree removed")
-    except QueueError as error:
-        print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
-        print("Cleanup: worker worktree retained")
-    delete_merged_branch(root, branch, str(state["head"]), took, refused)
+    batch = [] if door is None or getattr(door, "relayed", False) else box_batch_left(root, tracker, branch)
+    if batch:
+        print(f"Cleanup: branch {branch} and its worktree kept, the one branch of its box: "
+              f"{', '.join(f'#{number}' for number in batch)} of its batch stay claimed on it, and "
+              "the box merges the integration branch back and goes on (work model, \"Atomic "
+              "issues, batched boxes\")")
+    else:
+        try:
+            if not has_worktree(root, branch):
+                print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
+                      "own container")
+            else:
+                remove_worker_worktree(root, branch, took)
+                print("Cleanup: worker worktree removed")
+        except QueueError as error:
+            print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
+            print("Cleanup: worker worktree retained")
+        delete_merged_branch(root, branch, str(state["head"]), took, refused)
     summary = cleanup_refusals(refused)
     if summary:
         print(summary)
@@ -10534,8 +10561,8 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "mark", (("issue", "--issue", "v"), ("failure", "--failure", "v"), ("why", "--why", "v"), ("repo", "--repo", "v"),))
 
 
-@command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
-                 "--blocked-by, ready only once its blockers are linked",
+@command("file", "for SE: file a work issue on its own, labelled work, ready, repo:<name> and its "
+                 "part; with --blocked-by, ready only once its blockers are linked natively",
          WORKTREE,
          arg("--title", required=True,
              help="the ticket's name, its branch too: 1 to 5 lowercase words joined by dashes, "
@@ -10554,16 +10581,14 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
              help="file only this finding of a run, a retro or an overhaul, in report state"),
          arg("--label", action="append", default=[], metavar="LABEL",
              help="a further label, such as discovery, repeatable"),
-         Exclusive((
-             arg("--attach", type=int, metavar="N",
-                 help="where open work issues touch the same part: add the text to #N as a comment "
-                      "and file nothing"),
-             arg("--separate", metavar="REASON",
-                 help="where open work issues touch the same part: file it alone and record why on "
-                      "it"))),
+         arg("--part", metavar="PART",
+             help="the one part the issue is on, a label part:<name> `part list` names; required "
+                  "for every work issue a box may take"),
+         arg("--fix", action="store_true",
+             help="it is a bug fix: labelled fix, it rides on the box that holds its part"),
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
-    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("attach", "--attach", "v"), ("separate", "--separate", "v"), ("repo", "--repo", "v"),))
+    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("part", "--part", "v"), ("fix", "--fix", "s"), ("repo", "--repo", "v"),))
 
 
 @command("checks", "wait for a pull request's check runs as one background operation: one line "
@@ -10590,8 +10615,8 @@ def run_checks(root: Path, args: argparse.Namespace) -> int:
                         "failure with its cause",
          WORKTREE,
          arg("drafts", type=Path,
-             help="a JSON list of drafts, each an object with title, body_file or fields, and "
-                  "optional labels and blocked_by; paths relative to the list's folder"),
+             help="a JSON list of drafts, each an object with title, body_file or fields, its "
+                  "part, and optional labels, blocked_by and fix; paths relative to the list's folder"),
          REPO)
 def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "file-drafts", (("drafts", "", "pp"), ("repo", "--repo", "v"),))
@@ -10654,6 +10679,25 @@ def run_backlog_file(root: Path, args: argparse.Namespace) -> int:
          WORKTREE, arg("--search", help="text to find in title or body"), REPO, parent=BACKLOG)
 def run_backlog_list(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "backlog list", (("search", "--search", "v"), ("repo", "--repo", "v"),))
+
+
+PART = command_group(
+    "part", "for SE: add or list the parts of a repository, each a label part:<name> with its "
+            "description; every work issue carries one, and a box owns the parts it leases",
+    dest="part_action")
+
+
+@command("add", "add a part: the label part:<name> with its one-line description",
+         WORKTREE, arg("name", help="the part's name: lowercase words joined by dashes, such as queue"),
+         arg("--says", required=True, help="the part's one-line description, at most 100 characters"),
+         REPO, parent=PART)
+def run_part_add(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part add", (("name", "", "pos"), ("says", "--says", "v"), ("repo", "--repo", "v"),))
+
+
+@command("list", "list the parts of the repository with their descriptions", WORKTREE, REPO, parent=PART)
+def run_part_list(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part list", (("repo", "--repo", "v"),))
 
 
 
@@ -11775,9 +11819,6 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
              help="only change the labels; the project's own script created the worktree"),
          arg("--cloud-agent", help="GitHub login for a cloud worker"),
          SCOPE,
-         arg("--separate", metavar="REASON",
-             help="start it although it touches the same part as an issue in progress, recording "
-                  "why it stands alone on the issue"),
          arg("--issue-body", type=Path, metavar="FILE",
              help="without gh: the issue as your GitHub tools' issue_read (method get) answered "
                   "it; start then prints the label change and the Started comment as steps for "
@@ -11797,7 +11838,6 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
     return starts_command(root, args, "start", (
         ("issue", "", "pos"), ("repo", "--repo", "v"), ("worktree_root", "--worktree-root", "pe"),
         ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v"), ("scope", "--scope", "c"),
-        ("separate", "--separate", "v"),
         ("issue_body", "--issue-body", "p"), ("blockers", "--blockers", "p"), ("running", "--running", "p"),
         ("delivered", "--delivered", "p")))
 
@@ -11830,6 +11870,48 @@ def run_unclaim(root: Path, args: argparse.Namespace) -> int:
     return starts_command(root, args, "unclaim", (("issues", "", "posm"), ("repo", "--repo", "v")))
 
 
+BOX = command_group(
+    "box", "start, end or sweep a box: one worker session that owns one or more parts through their "
+           "leases and works every ready issue on them on its one branch (work model, \"Atomic "
+           "issues, batched boxes\")", dest="box_action")
+
+
+@command("start", "start a box: take the parts' leases (given, or the oldest ready issue's), claim "
+                  "every ready issue on them for its one branch, blockers first, the first as "
+                  "start starts it, and print its launch line and worker prompt",
+         WORKTREE, REPO,
+         arg("--part", action="append", default=[], metavar="PART",
+             help="a part the box owns, repeatable; default: the part of the oldest ready issue "
+                  "whose native blockers are closed, a fix only where no other qualifies"),
+         arg("--box", metavar="BRANCH",
+             help="the box's one branch, which names it; default: its first issue's title"),
+         arg("--report-to", metavar="SESSION",
+             help="the integrator session the worker notifies; with it the prompt is printed whole"),
+         WORKTREE_ROOT,
+         arg("--no-create", dest="create", action="store_false",
+             help="only change the labels; the project's own script created the worktree"),
+         arg("--cloud-agent", help="GitHub login for a cloud worker"),
+         parent=BOX)
+def run_box_start(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box start", (
+        ("repo", "--repo", "v"), ("part", "--part", "m"), ("box", "--box", "v"),
+        ("report_to", "--report-to", "v"), ("worktree_root", "--worktree-root", "pe"),
+        ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v")))
+
+
+@command("end", "end a box: release the leases of its parts", WORKTREE, REPO,
+         arg("--box", required=True, metavar="BRANCH", help="the box, named by its one branch"),
+         parent=BOX)
+def run_box_end(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box end", (("repo", "--repo", "v"), ("box", "--box", "v")))
+
+
+@command("sweep", "free the leases of boxes that ended or whose last renewal is past the claim "
+                  "timeout, and list the parts' boxes", WORKTREE, REPO, parent=BOX)
+def run_box_sweep(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box sweep", (("repo", "--repo", "v"),))
+
+
 @command("session-title", "print the title of a session a role starts: `SE`, "
                          "`SE/<project>/integrator[/<area>]` or `SE/<project>/<role>/<number>/<topic>` "
                          "(work model, Visible sessions)",
@@ -11837,7 +11919,8 @@ def run_unclaim(root: Path, args: argparse.Namespace) -> int:
          arg("project", nargs="?", help="the repository's name as GitHub spells it, such as SE"),
          arg("topic", nargs="?", help="a worker's ticket name, a reviewer's branch name, "
                                       "a retro's issue name, an integrator's area or a topic"),
-         arg("--number", help="required issue or PR number for worker, reviewer and retro"))
+         arg("--number", help="required issue or PR number for worker, reviewer and retro; a "
+                              "box's issues joined by +, `<n>+<m>`, for a worker"))
 def run_session_title(root: None, args: argparse.Namespace) -> int:
     print(session_title(args.role, args.project, args.topic, args.number))
     return 0
@@ -12462,10 +12545,10 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      ("init", "create", "move", "status", "review-note", "probe", "close")),
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
-     "filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues "
+     "filing, routing, the backlog, blockers, the parts and the fleet's pause, each a route to se issues "
      "(components/delegation), which asks filing-gate for the steps its Go port lacks.",
      ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
-      "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "filing-gate")),
+      "backlog file", "backlog list", "part add", "part list", "block", "stamp", "unhold", "paused", "filing-gate")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",
@@ -12477,7 +12560,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
-      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "box start", "box end", "box sweep", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs
