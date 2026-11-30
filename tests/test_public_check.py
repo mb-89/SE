@@ -474,16 +474,16 @@ def stub_se(home: Path, delivery: Path | None = None) -> None:
 
 
 def hooks_without_session(tmp_path: Path) -> str:
-    """se's own hooks, run from a copy of their folder beside se's scripts and components (linked)
-    in a se folder without a session: .githooks/se-check runs the session's binary first, the one
-    `.se/.runtime/kern.path` of se's checkout names, so in a session whose binary carries the check
-    the test's stub (`stub_se`) would never run; here it is the first binary se-check finds, as on a
-    machine without a session."""
-    se = tmp_path / "se"
-    shutil.copytree(SE_ROOT / ".githooks", se / ".githooks")
-    for name in ("scripts", "components"):
-        (se / name).symlink_to(SE_ROOT / name, target_is_directory=True)
-    return (se / ".githooks").as_posix()
+    """se's hooks from a root of their own, which names no session binary, for the core.hooksPath
+    of a test that runs them for real: .githooks/se-check runs the binary .se/.runtime/kern.path of
+    se's checkout names before ~/.se/bin/se, so in a checkout whose session start wrote it, the
+    test's stub (`stub_se`) would never run. The root links se's .githooks and scripts; the hooks
+    find se by their folder's parent, and se's scripts their own root by their resolved path."""
+    shadow = tmp_path / "se"
+    shadow.mkdir()
+    for entry in (".githooks", "scripts"):
+        (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+    return f"{shadow.as_posix()}/.githooks"
 
 
 @pytest.fixture
