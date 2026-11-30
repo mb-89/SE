@@ -440,18 +440,6 @@ def stub_check(invocation: fake_processes_module.Invocation) -> fake_processes_m
     return fake_processes_module.Answer(0, "public-check: passed\n")
 
 
-def isolated_se(tmp_path: Path) -> Path:
-    """An se root for the real hooks without SE's runtime state: a copy of its .githooks beside
-    links to its scripts and components, so .githooks/se-check finds no session binary of SE's
-    checkout (its .se/.runtime/kern.path, which names whatever binary the session started) and
-    takes the test's stub (`stub_se`)."""
-    root = tmp_path / "se"
-    shutil.copytree(SE_ROOT / ".githooks", root / ".githooks")
-    for folder in ("scripts", "components"):
-        (root / folder).symlink_to(SE_ROOT / folder, target_is_directory=True)
-    return root
-
-
 def stub_se(home: Path) -> None:
     """A stub `se` in `home`'s .se/bin, where .githooks/se-check finds it: it carries the verb (`se
     help public-check`) and answers it as `stub_check` does."""
@@ -544,7 +532,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
-        git(hooked, "config", "core.hooksPath", (isolated_se(tmp_path) / ".githooks").as_posix())
+        # se's hooks from a root of their own, which names no session binary: in a checkout whose
+        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        shadow = tmp_path / "se"
+        shadow.mkdir()
+        for entry in (".githooks", "scripts"):
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"

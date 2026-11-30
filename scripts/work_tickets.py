@@ -10382,10 +10382,11 @@ def finished_sessions(sessions: list[object] | None, now: datetime,
     for session in sessions or []:
         if not isinstance(session, dict):
             continue
-        title = str(session.get("title") or "")
-        if not title.startswith("SE/") or str(session.get("status") or "") == "archived":
+        title, state = str(session.get("title") or ""), sibling("limit_restart").state
+        if not title.startswith("SE/") or "archived" in (state(session, "status"),
+                                                         state(session, "session_status")):
             continue
-        if str(session.get("status_bucket") or "") != "completed":
+        if state(session) != "completed":
             continue
         try:
             when = datetime.fromisoformat(str(session.get("updated_at")).replace("Z", "+00:00"))
@@ -10533,8 +10534,10 @@ class LeftoverDoor:
 
 FLEET_KINDS = ("no branch", "quiet branch", "failed check", "conflict", "stray branch",
                "impossible block", "block cycle", "waiting on the person")
-# Listed only from the session tools' answers (fleet-check --sessions): limit_restart.py's KIND.
+# Listed only from the session tools' answers (fleet-check --sessions): limit_restart.py's KIND
+# and WAITING.
 LIMIT_KIND = "stopped on a limit"
+WAITING_KIND = "waiting for input"
 # Listed, but neither stuck nor stray: in-progress work without a branch yet, within its lease.
 STARTING = "starting"
 STARTED_PREFIX = "Started:"
@@ -10832,7 +10835,8 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
     origin's branches, the Started comment of each in-progress issue without a branch, and the
     blockers outside the lists the component names unread. Given the session tools' answers
     `sessions`, the worker sessions stopped on a usage limit too (limit_restart.py), their remedy by
-    `restart`, se.toml `[fleet] restart_after_limit`. With `ages`, se.toml `[fleet] ages`, the
+    `restart`, se.toml `[fleet] restart_after_limit`, and the SE sessions waiting for input
+    (`waiting_findings`). With `ages`, se.toml `[fleet] ages`, the
     person finding says how long its issue has been open."""
     opened, closed = list(door.issues("open")), list(door.issues("closed"))
     pulls, branches = list(door.pulls()), door.branches()
@@ -10857,6 +10861,7 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
                    "what": item.what, "remedy": item.remedy, "holds": []}
                   for item in sibling("limit_restart").findings(sessions, in_progress, delivered,
                                                                 door.comments, now, restart)]
+        limits += waiting_findings(sessions, repository)
 
     def issue(item: dict, state: str) -> dict:
         read = fleet_issue(item)
@@ -10887,6 +10892,27 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
             for item in answer["findings"]]
 
 
+def waiting_findings(sessions: list[object], repository: str) -> list[dict[str, object]]:
+    """One `waiting for input` finding per SE session the session tools list as blocked
+    (limit_restart.py `waiting`), naming the session, its title and its newest request; its issue
+    is the number its title names where it works on `repository` (work model, Visible sessions),
+    else 0, and a worker's branch is its title's topic."""
+    found = []
+    for item in sibling("limit_restart").waiting(sessions):
+        parts = item.title.split("/")
+        here = len(parts) == 5 and parts[1].lower() == repository.lower() and parts[3].isdigit()
+        since = f" since {item.at.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%MZ')}" if item.at else ""
+        found.append({
+            "kind": WAITING_KIND, "issue": int(parts[3]) if here else 0, "pull": None,
+            "branch": parts[4] if here and parts[2] == "worker" else None,
+            "what": f"session {item.session} ({item.title}) waits for input{since}: {item.request}",
+            "remedy": (f"in this turn, answer it with one message to session {item.session} where the "
+                       "answer is yours to give (a worker's box decides most: record the decision in "
+                       "the field report and deliver), or redirect it to SE with its request"),
+            "holds": []})
+    return found
+
+
 def fleet_report(found: list[Finding], as_json: bool) -> str:
     """The findings, "healthy" where none is stuck; "starting" issues are listed either way."""
     stuck = [finding for finding in found if finding.stuck]
@@ -10897,7 +10923,8 @@ def fleet_report(found: list[Finding], as_json: bool) -> str:
     lines = [] if stuck else ["healthy"]
     for finding in found:
         pull = f" PR #{finding.pull}" if finding.pull else ""
-        lines += [f"{finding.kind} #{finding.issue}{pull}: {finding.what}",
+        issue = f" #{finding.issue}" if finding.issue else ""
+        lines += [f"{finding.kind}{issue}{pull}: {finding.what}",
                   f"  remedy: {finding.remedy}"]
     return "\n".join(lines)
 
@@ -13096,7 +13123,8 @@ def run_turn_start(root: Path, args: argparse.Namespace) -> int:
                         "within the lease, a delivered pull request whose check failed or that conflicts, a branch "
                         "of a closed issue, a block by an issue closed as not planned or by itself, "
                         "an se-person issue and what it holds up, and with --sessions a worker "
-                        "session stopped on a usage limit without delivering; 'healthy' and exit "
+                        "session stopped on a usage limit without delivering and an SE session "
+                        "waiting for input; 'healthy' and exit "
                         "code 0 when "
                         "there is none, exit code 1 otherwise. It only reads. Without gh it prints "
                         "its GitHub plan and takes the answers from files",
@@ -13106,8 +13134,9 @@ def run_turn_start(root: Path, args: argparse.Namespace) -> int:
          arg("--pulls", type=Path, help="without gh: the open pull requests the plan read"),
          arg("--sessions", type=Path, metavar="FILE",
              help="the session tools' answers: the sessions list_sessions lists, each with its "
-                  "list_events result and rate_limit_event events as \"events\"; adds the worker "
-                  "sessions stopped on a usage limit without delivering (docs/fleet.md \"Fleet check\")"))
+                  "list_events result, rate_limit_event, control_request and control_response "
+                  "events as \"events\"; adds the worker sessions stopped on a usage limit without "
+                  "delivering and the SE sessions waiting for input (docs/fleet.md \"Fleet check\")"))
 def run_fleet_check(root: Path, args: argparse.Namespace) -> int:
     sessions = None
     if args.sessions is not None:
