@@ -569,3 +569,24 @@ func TestFieldReportRefusesItsFlagsAsArgparseDid(t *testing.T) {
 		t.Errorf("a count that is no number exits %d", code)
 	}
 }
+
+// tests/test_work_publication.py's test_a_batch_boxs_second_issue_is_delivered_from_the_boxs_one_branch,
+// its draft half (push and the publication guard stay Python's): a box claims each issue of its
+// batch for its one branch, so the second issue, its title another, passes the draft's branch check
+// there; a branch no claim names is refused (deliver checks the branch the same way).
+func TestABatchBoxsSecondIssueIsDraftedOnTheBoxsOneBranch(t *testing.T) {
+	f := worker(t, "")
+	claim := "Started: worker session on branch `" + frBranch + "` at `" + strings.Repeat("0", 40) + "`"
+	issue := &fakeIssue{body: frBody, title: "second-issue-of-the-batch",
+		comments: []map[string]any{{"body": claim, "created_at": "2026-11-04T09:00:00Z"}}}
+	f.answering(issue)
+	f.intake(issue)
+	if code, _, errs := f.draft(filepath.Join(f.root, "report.md")); code != 0 {
+		t.Fatalf("the box's second issue is refused on the box's branch (exit %d): %s", code, errs)
+	}
+	f.git("checkout", "-q", "-b", "unclaimed-branch")
+	if code, _, errs := f.draft(filepath.Join(f.root, "other.md")); code != 1 ||
+		!strings.Contains(errs, "does not match the work issue's claimed branch '"+frBranch+"'") {
+		t.Fatalf("an unclaimed branch exits %d: %s", code, errs)
+	}
+}

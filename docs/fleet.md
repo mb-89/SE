@@ -377,7 +377,8 @@ A push of the work branch after its delivery makes the field report's Branch tip
 integrator refuses it at the landing. The pre-push hook names it at the push instead
 ([components/delivery/latepush.go](../components/delivery/latepush.go)).
 
-- `deliver` records the tip it delivers in the checkout, `.se/work/delivered-tip.json`; without
+- `deliver` (`se delivery deliver`, [components/delivery/deliver.go](../components/delivery/deliver.go))
+  records the tip it delivers in the checkout, `.se/work/delivered-tip.json`; without
   gh, `stop-check --pull` records the Branch tip of the description it is given.
 - The hook's guard, `work_tickets.py verified` (`se delivery verified`), prints one line for a push of that branch at
   another commit: the delivery is now stale, the integrator will refuse it, and `deliver` must run

@@ -117,6 +117,29 @@ func fillEvidenceRows(t *testing.T, report string) string {
 type fakeIssue struct {
 	body     string
 	comments []map[string]any
+	labels   []any // its labels' names; nil: work
+	title    string
+}
+
+// labelList is the issue's labels as GitHub answers them.
+func (i *fakeIssue) labelList() []any {
+	names := i.labels
+	if names == nil {
+		names = []any{"work"}
+	}
+	var list []any
+	for _, name := range names {
+		list = append(list, map[string]any{"name": name})
+	}
+	return list
+}
+
+// name is the issue's title, frBranch where it sets none.
+func (i *fakeIssue) name() string {
+	if i.title == "" {
+		return frBranch
+	}
+	return i.title
 }
 
 func (i *fakeIssue) comment(id, body string) {
@@ -142,8 +165,8 @@ func (f *fixture) answering(issue *fakeIssue) {
 		path := apiPath(p)
 		switch {
 		case path == "repos/owner/repo/issues/5":
-			data, _ := json.Marshal(map[string]any{"number": 5, "title": frBranch, "body": issue.body, "html_url": frURL,
-				"updated_at": "2026-11-04T10:00:00Z", "comments": len(issue.comments), "labels": []any{map[string]any{"name": "work"}}})
+			data, _ := json.Marshal(map[string]any{"number": 5, "title": issue.name(), "body": issue.body, "html_url": frURL,
+				"updated_at": "2026-11-04T10:00:00Z", "comments": len(issue.comments), "labels": issue.labelList()})
 			return answered(string(data))
 		case strings.HasPrefix(path, "repos/owner/repo/issues/5/comments"):
 			data, _ := json.Marshal(issue.comments)
@@ -163,8 +186,12 @@ func (f *fixture) intake(issue *fakeIssue) {
 		comments = append(comments, delegation.O("id", c["id"], "author", "dispatcher", "createdAt", c["created_at"], "url", c["html_url"], "body", c["body"]))
 		newest = fmt.Sprint(c["id"])
 	}
-	record := delegation.O("repo", frRepo, "number", 5, "url", frURL, "title", frBranch, "body", issue.body,
-		"updatedAt", "2026-11-04T10:00:00Z", "labels", []any{delegation.O("name", "work")}, "comments", comments)
+	var labels []any
+	for _, label := range issue.labelList() {
+		labels = append(labels, delegation.O("name", label.(map[string]any)["name"]))
+	}
+	record := delegation.O("repo", frRepo, "number", 5, "url", frURL, "title", issue.name(), "body", issue.body,
+		"updatedAt", "2026-11-04T10:00:00Z", "labels", labels, "comments", comments)
 	work := filepath.Join(f.root, ".se", "work")
 	write(f.t, filepath.Join(work, "issue.json"), delegation.Dumps(record, true)+"\n")
 	f.commentsRead(len(comments), newest)

@@ -93,14 +93,26 @@ def commit_on(root: Path, branch: str, text: str) -> str:
     return commit
 
 
+#: The kind of work each branch prefix of these tests names, and the release kind it takes.
+PREFIX_KINDS = {"feature": "minor", "fix": "patch", "perf": "patch", "chore": "patch", "docs": "patch"}
+
+
+def drafted_kind(branch: str, breaking: bool, version: tuple[int, int, int] | None) -> str:
+    """The release kind a worker's report declares for `branch`, as field-report --draft proposes
+    it (components/delivery `defaultReleaseKind`, its Go tests): a breaking change's minor below
+    1.0.0 and major from it, else its prefix's."""
+    if breaking:
+        return "minor" if version is not None and version[0] == 0 else "major"
+    return PREFIX_KINDS[branch.split("/", 1)[0]]
+
+
 def integrate(root: Path, branch: str, breaking: bool = False, trailer: str | None = None,
               text: str | None = None, report: str | None = None) -> None:
     """Merge `branch` as integrate does: its trailer from work_tickets.release_trailer, unless given."""
     commit_on(root, branch, text or branch)
     if trailer is None:
         if report is None:
-            report = declared(work_tickets.default_release_kind(
-                branch, issue_body(breaking), work_tickets.project_version(root)))
+            report = declared(drafted_kind(branch, breaking, work_tickets.project_version(root)))
         trailer = work_tickets.release_trailer(root, branch, issue_body(breaking), report)
     git(root, "merge", "-q", "--no-ff", "-m", f"Integrate {branch}: work",
         *(("-m", trailer) if trailer else ()), branch)
@@ -437,8 +449,9 @@ BREAKING_REMOVAL = "- **Breaking:** made the `kind` field required"
 def test_a_breaking_report_releases_minor_below_1_0_and_major_from_it(
         checkout, version, kind, expected):
     released_at(checkout, version)
-    assert work_tickets.default_release_kind("topic", issue_body(True),
-                                             work_tickets.project_version(checkout)) == kind
+    # The kind the draft proposes for it is components/delivery's
+    # (TestTheDraftsReleaseKindComesFromPackageKindWhereTheNameHasNoType); the release takes the
+    # kind the report declares.
     integrate(checkout, "topic", breaking=True, report=declared(kind, BREAKING_REMOVAL))
     assert release_kind(checkout) == kind
     assert release(checkout) == 0
