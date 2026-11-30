@@ -444,6 +444,7 @@ def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refu
     filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "worktree"})
     assert filled.startswith(f"Act as the worker agent defined in {work_tickets.SE_ROOT.as_posix()}/agents/worker.md")
     filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "branch"})  # a cloud session's
+    # windows-parity: the cloud's SE root, a Linux path the prompt names as text
     assert filled.startswith(f"Act as the worker agent defined in {work_tickets.CLOUD_SE_ROOT}/agents/worker.md")
 
 

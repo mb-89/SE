@@ -15,8 +15,9 @@ import (
 )
 
 // The fixtures spell what the check finds with placeholders, so this file does not break its own
-// rules: @BS@ is a backslash and @CR@ the two characters of a carriage return's escape.
-var spelled = strings.NewReplacer("@BS@", `\`, "@CR@", `\`+"r")
+// rules: @BS@ is a backslash, @CR@ the two characters of a carriage return's escape and [SL] a
+// slash.
+var spelled = strings.NewReplacer("@BS@", `\`, "@CR@", `\`+"r", "[SL]", "/")
 
 func fixtureText(lines ...string) string { return spelled.Replace(strings.Join(lines, "\n") + "\n") }
 
@@ -129,9 +130,9 @@ func TestATestPathIsJoinedByTheLanguagesJoin(t *testing.T) {
 	want(t, "python", lineRules(ParityFindings("tests/test_x.py", python)),
 		[]string{"1 test-path-join", "2 test-path-join", "3 test-path-join"})
 	golang := fixtureText(
-		`	path := dir + "/se.toml"`,                // 1
-		`	path := t.TempDir() + "/se.toml"`,        // 2
-		`	path := fmt.Sprintf("%s/se.toml", root)`, // 3
+		`	path := dir + "[SL]se.toml"`,                // 1
+		`	path := t.TempDir() + "[SL]se.toml"`,        // 2
+		`	path := fmt.Sprintf("%s[SL]se.toml", root)`, // 3
 		`	path := filepath.Join(dir, "se.toml")`,
 		`	ref := "refs/remotes/" + remote + "/" + branch`,
 	)

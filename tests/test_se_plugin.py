@@ -493,7 +493,7 @@ def test_a_checkout_with_crlf_line_endings_builds_the_same_layout(checkout, tmp_
     shutil.copytree(checkout / "guidance", crlf / "guidance")
     shutil.copy(checkout / "se.toml", crlf)
     for path in [*(crlf / "src").rglob("*.md"), *(crlf / "guidance").rglob("*.md")]:
-        path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
     assert se_plugin.expected(crlf) == se_plugin.expected(checkout)
 
 
@@ -680,7 +680,7 @@ def test_check_passes_in_an_lf_and_in_a_crlf_checkout(tmp_path, capsys, crlf):
     if crlf:
         for path in root.rglob("*"):
             if path.is_file() and path.suffix in (".md", ".json", ".toml", ".py", ".sh"):
-                path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+                path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
     capsys.readouterr()
     assert se_plugin.main(["check", "--root", str(root)]) == 0, capsys.readouterr().err
     before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}

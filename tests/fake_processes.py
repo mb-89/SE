@@ -835,6 +835,7 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
         if isinstance(value, bytes):
             data = value
         else:
+            # windows-parity: a text answer's line ends become os.linesep, as a real process's are
             output = value.replace("\r\n", "\n").replace("\r", "\n")
             if os.linesep != "\n":
                 output = output.replace("\n", os.linesep)
@@ -842,6 +843,7 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
         if not text:
             return data
         decoded = data.decode(encoding, options.get("errors") or "strict")
+        # windows-parity: text mode reads universal newlines, as subprocess does
         return decoded.replace("\r\n", "\n").replace("\r", "\n")
 
     captured = options.get("capture_output")

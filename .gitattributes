@@ -1,3 +1,8 @@
+# Every text file checks out with LF on every platform, as git stores it, and cmd.exe's scripts
+# with CRLF, which it reads (the check windows-parity, components/checks/windows.go).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
 # Shell scripts run under sh on every platform, so they keep LF line endings.
 .githooks/* text eol=lf
 *.sh text eol=lf
