@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Package jsonorder reads JSON as Python's json.loads does, each object's keys in their order: the
 // one decoder of SE's components that keep a JSON object's order (render/pyjson's Object, the
 // public check's islands), each with its own object type.

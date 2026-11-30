@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Package ghread is SE's one reading of GitHub's plain values, with the standard library only: a
 // time as GitHub writes it, a label among an issue's labels, and issue numbers in order. The
 // review trigger (review-due), the snapshot reader (snap) and the fleet ask it, so none keeps a
