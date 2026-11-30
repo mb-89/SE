@@ -1,4 +1,4 @@
-# Exceptions for scripts/public_check.py (rule: AGENTS.md "Public safety").
+# Exceptions for the public check, components/public-check (rule: AGENTS.md "Public safety").
 # The list is read from the source the files are read from: the commit of --rev, whatever is
 # checked out; the index with --staged; else the working tree.
 # One entry per line, each with its reason after '#':

@@ -305,12 +305,12 @@ def read_toml(path: Path, problems: list[str], label: str) -> dict:
 def read_public_local(root: Path, problems: list[str]) -> set[str]:
     """The labels the root's local public-check list switches off, by its owner's reader."""
     try:
-        import public_check  # scripts/ is on the path: this script's own folder
-        local = public_check.load_local(root)
+        import public_check_door  # scripts/ is on the path: this script's own folder
+        off = public_check_door.local_off(root)
     except Exception:  # its owner refused it; its message may quote the list, so none is shown
         problems.append("the local public-check list is not readable; read as empty")
         return set()
-    return set(local.off) if local else set()
+    return off or set()
 
 
 def code_texts(root: Path = SE_ROOT) -> list[str]:

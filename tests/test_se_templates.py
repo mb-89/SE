@@ -469,6 +469,72 @@ def test_a_private_term_is_refused_every_time_and_never_printed(capsys, monkeypa
         assert "--hold" not in reason
 
 
+def comment(project: Path, body: str) -> str:
+    """A comment no template claims, on issue 7 of the home repository."""
+    return payload("mcp__github__add_issue_comment", project, issue_number=7, body=body)
+
+
+def test_a_comment_with_a_private_term_is_refused_in_a_public_repository_naming_the_list(
+        capsys, monkeypatch, project, gh):
+    """Every GitHub write's text is checked against the private list, a comment no template claims
+    too: a hit refuses the write to a public repository, naming the target, that it is public, the
+    field and the list, never the term (work issue public-writes-check-private-terms)."""
+    monkeypatch.setitem(se_templates.VISIBILITY, f"{OWNER}/{REPO_NAME}", "public")
+    reason = denial(gate(capsys, monkeypatch, comment(project, "Done for Quuxcorp."), "--gate", "refuse"))
+    assert f"comment.create in {OWNER}/{REPO_NAME} (public)" in reason
+    assert "body: holds a term of the local list (.public-check.local line 1)" in reason
+    assert "quux" not in reason.lower()
+    assert gate(capsys, monkeypatch, comment(project, "Done for the example."), "--gate", "refuse") == ""
+
+
+def test_a_private_term_in_a_private_repository_is_warned_about_and_sent(capsys, monkeypatch, project, gh):
+    monkeypatch.setitem(se_templates.VISIBILITY, f"{OWNER}/{REPO_NAME}", "private")
+    answer = json.loads(gate(capsys, monkeypatch, comment(project, "Done for Quuxcorp."),
+                             "--gate", "refuse"))["hookSpecificOutput"]
+    assert set(answer) == {"hookEventName", "additionalContext"}
+    said = answer["additionalContext"]
+    assert f"{OWNER}/{REPO_NAME} (private)" in said and "local list" in said and "quux" not in said.lower()
+
+
+def test_without_a_private_list_the_gate_warns_that_it_cannot_check(capsys, monkeypatch, project, gh):
+    (project / ".public-check.local").unlink()
+    monkeypatch.setitem(se_templates.VISIBILITY, f"{OWNER}/{REPO_NAME}", "public")
+    answer = json.loads(gate(capsys, monkeypatch, comment(project, "Done for the example."),
+                             "--gate", "refuse"))["hookSpecificOutput"]
+    assert set(answer) == {"hookEventName", "additionalContext"}
+    assert answer["additionalContext"].startswith(
+        f"SE's gate cannot check this write (comment.create in {OWNER}/{REPO_NAME} (public)) against the "
+        "private list")
+
+
+@pytest.mark.parametrize(("answer", "seen"), [({"private": True}, "private"), ({"private": False}, "public"),
+                                              (None, "public")])
+def test_a_repositorys_visibility_is_githubs_answer_and_public_where_it_has_none(monkeypatch, tmp_path,
+                                                                                 answer, seen):
+    def run_gh(root, arguments):
+        assert arguments == ["api", "repos/acme/app"]
+        if answer is None:
+            raise work_tickets.QueueError("gh: not found")
+        return json.dumps(answer)
+
+    monkeypatch.setattr(work_tickets, "run_gh", run_gh)
+    monkeypatch.setattr(se_templates, "VISIBILITY", {})
+    assert se_templates.visibility("acme/app", tmp_path) == seen
+
+
+def test_every_template_that_writes_to_github_refuses_a_private_term(capsys, monkeypatch, project, gh):
+    """The private-term check is the gate's, not a template rule: it refuses in every template a
+    GitHub write takes, whatever the template's own rules say (its `terms` rule is the inside-word
+    rule, another one)."""
+    monkeypatch.setitem(se_templates.VISIBILITY, f"{OWNER}/{REPO_NAME}", "public")
+    for row in ROWS:
+        tool, given, _, good, template = ROWS[row]
+        text = payload(f"mcp__github__{tool}", project, body=good.replace("\n\n", "\n\nQuuxcorp.\n\n", 1),
+                       **given)
+        reason = denial(gate(capsys, monkeypatch, text, "--gate", "refuse"))
+        assert "local list" in reason and "quux" not in reason.lower(), (row, reason)
+
+
 def test_an_issue_edit_without_labels_is_checked_against_its_bodys_template(
         capsys, monkeypatch, project, gh):
     body = WORK_MARKER + "\n" + THIN
@@ -656,6 +722,7 @@ TRIGGERS = ROOT / "components" / "hook" / "triggers.toml"
 def hook_project(tmp_path: Path, gate_value: str | None) -> Path:
     root = tmp_path / "hooked"
     (root / ".git").mkdir(parents=True)
+    (root / ".public-check.local").write_text("quuxcorp\n", encoding="utf-8")  # the project's private list
     switch = f'[templates]\ngate = "{gate_value}"\n' if gate_value else ""
     (root / "se.toml").write_text(f'{IDENTITY}{switch}\n[outside]\n"{OWNER}/{REPO_NAME}" = 1\n',
                                   encoding="utf-8")
