@@ -182,3 +182,18 @@ func TestTheFleetReadsWhatItsExpectationsState(t *testing.T) {
 		t.Fatalf("the findings are %+v, and want issue 1 and origin's main read", got)
 	}
 }
+
+// The session tools' findings are listed in their place, after the core's
+// own kinds: a session stopped on a limit, then an SE session waiting for
+// input, whatever order the caller gives them in, and either is stuck.
+func TestTheSessionFindingsAreListedInTheirPlace(t *testing.T) {
+	nine := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
+	waiting := fleet.Finding{Kind: fleet.WaitingKind, Issue: 0, What: "session s waits for input"}
+	limited := fleet.Finding{Kind: fleet.LimitKind, Issue: 7, What: "session t stopped on a usage limit"}
+	got := fleet.CheckWith(fleet.In{LeaseHours: 3, Repository: "demo"}, nine,
+		fleet.Beside{Limits: []fleet.Finding{waiting, limited}})
+	if len(got.Findings) != 2 || got.Findings[0].Kind != fleet.LimitKind ||
+		got.Findings[1].Kind != fleet.WaitingKind || got.Healthy {
+		t.Fatalf("the findings are %+v, and want the limit, then the waiting session, unhealthy", got.Findings)
+	}
+}

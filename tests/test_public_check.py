@@ -532,6 +532,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
+        # se's hooks from a root of their own, which names no session binary: in a checkout whose
+        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        shadow = tmp_path / "se"
+        shadow.mkdir()
+        for entry in (".githooks", "scripts"):
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"

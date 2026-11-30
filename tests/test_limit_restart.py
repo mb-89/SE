@@ -107,3 +107,83 @@ def test_the_setting_is_off_unless_set_true():
     assert limits.restart({"restart_after_limit": True}) is True
     with pytest.raises(limits.SettingError, match=r"fleet\.restart_after_limit"):
         limits.restart({"restart_after_limit": "yes"})
+
+
+# Sessions waiting for input: the SE sessions the session tools list as blocked, each with the
+# newest request it waits on.
+
+def blocked(*events: dict, summary: dict | None = None, title: str = "SE/SE/worker/7/thing",
+            bucket: str = "SESSION_STATUS_BUCKET_BLOCKED", ident: str = "session_b") -> dict:
+    found = {"id": ident, "title": title, "status_bucket": bucket,
+             "updated_at": "2026-11-14T10:00:00Z", "events": {"data": list(events)}}
+    return {**found, "post_turn_summary": summary} if summary is not None else found
+
+
+def prompt(ident: str, tool: str = "Bash", command: str = "git push --force") -> dict:
+    return {"control_request": {"internal_anthropic_catchall": {
+        "request": {"subtype": "can_use_tool", "tool_name": tool,
+                    "input": {"command": command, "description": "Push the branch"}},
+        "request_id": ident}}}
+
+
+def answered(ident: str) -> dict:
+    return {"control_response": {"internal_anthropic_catchall": {
+        "response": {"request_id": ident, "subtype": "success"}}}}
+
+
+def ended(text: str, *denied: tuple[str, str]) -> dict:
+    return {"result": {"internal_anthropic_catchall": {
+        "result": text, "permission_denials": [
+            {"tool_name": tool, "tool_input": {"command": "x", "description": what}}
+            for tool, what in denied]}}}
+
+
+@pytest.mark.parametrize("bucket", ["blocked", "SESSION_STATUS_BUCKET_BLOCKED"])
+def test_a_blocked_se_session_waits_for_input_in_either_spelling_of_its_bucket(bucket):
+    waiting, = limits.waiting([blocked(summary={"needs_action": "say \"deliver #7\""},
+                                       bucket=bucket)])
+    assert (waiting.session, waiting.title, waiting.request) == (
+        "session_b", "SE/SE/worker/7/thing", "say \"deliver #7\"")
+
+
+def test_a_working_completed_unnamed_or_limited_session_does_not_wait():
+    assert limits.waiting([
+        blocked(bucket="SESSION_STATUS_BUCKET_WORKING"), blocked(bucket="completed"),
+        blocked(title="someone else's"), blocked(title="SE"),
+        blocked(result("Claude usage limit reached"))]) == []
+
+
+def test_an_unanswered_permission_prompt_is_the_request_before_the_summary():
+    waiting, = limits.waiting([blocked(prompt("r1", command="rm -rf x"), answered("r1"),
+                                       prompt("r2"), summary={"needs_action": "older"})])
+    assert waiting.request == "permission for Bash: Push the branch (git push --force)"
+    waiting, = limits.waiting([blocked(prompt("r1"), answered("r1"),
+                                       summary={"needs_action": "say go"})])
+    assert waiting.request == "say go"
+
+
+def test_without_a_prompt_or_summary_the_last_result_names_its_refusals_and_its_question():
+    waiting, = limits.waiting([blocked(ended("Done so far.\n\nAllow the update?",
+                                             ("Bash", "Run SE's update")))])
+    assert waiting.request == ("the permission check refused Bash (Run SE's update); "
+                               "it ends: Allow the update?")
+    waiting, = limits.waiting([blocked()])
+    assert waiting.request == "its events name no request: read its transcript"
+
+
+def test_a_long_request_is_cut_to_one_line():
+    waiting, = limits.waiting([blocked(summary={"needs_action": "word\n" * 200})])
+    assert "\n" not in waiting.request and len(waiting.request) <= limits.REQUEST_CHARS
+
+
+def test_the_session_state_reads_both_spellings_of_the_session_tools():
+    assert limits.state({"status_bucket": "SESSION_STATUS_BUCKET_COMPLETED"}) == "completed"
+    assert limits.state({"session_status": "SESSION_STATUS_ARCHIVED"}, "session_status") == "archived"
+    assert limits.stopped(session(result("You've hit your usage limit"),
+                                  status="SESSION_STATUS_BUCKET_WORKING")) is None
+
+
+def test_a_limit_in_the_session_tools_wrapper_is_read():
+    wrapped = {"result": {"uuid": "u", "internal_anthropic_catchall": {
+        "result": "You've hit your usage limit", "stop_reason": "end_turn"}}}
+    assert limits.stopped(session(wrapped)) is not None
