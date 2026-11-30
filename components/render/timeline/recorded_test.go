@@ -32,7 +32,7 @@ func TestTheVaultOfThePlannedSnapshotIsItsRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(order) != len(files) || got.String() != strings.ReplaceAll(string(want), "\r\n", "\n") {
+	if len(order) != len(files) || got.String() != string(want) {
 		t.Fatalf("the vault differs from tests/recorded/timeline.txt:\n%s", got.String())
 	}
 }

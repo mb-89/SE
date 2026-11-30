@@ -27,8 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "se_components.py"
 NOTE = ROOT / "guidance" / "discover-cheap-load-late.md"
-BUDGET = tomllib.loads(re.search(r"^```toml\n(.*?)^```$",  # a CRLF checkout reads as LF
-                                 NOTE.read_text(encoding="utf-8").replace("\r\n", "\n"),
+BUDGET = tomllib.loads(re.search(r"^```toml\n(.*?)^```$", NOTE.read_text(encoding="utf-8"),
                                  re.MULTILINE | re.DOTALL).group(1))
 RUNS = 3
 SECONDS = BUDGET["budget_seconds"]
