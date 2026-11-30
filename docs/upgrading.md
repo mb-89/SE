@@ -764,6 +764,20 @@ On main, released as 17.0.0 at the next release.
   state each re-delivered branch's kind in its report's Release kind.
 - **Check:** `git grep -n "Re-integration kind" -- .github` prints nothing.
 
+### The public check is the se binary's
+
+- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
+  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
+  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
+  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
+    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
+  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
+    `components/` where no placed binary carries the verb.
+- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
+  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
+- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
+  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:
@@ -976,19 +990,3 @@ kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --gu
 --name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run --no-project python <se>/scripts/se_modules.py
 path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
 kern names `kern/v4/`.
-
-## SE 25
-
-### The public check is the se binary's
-
-- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
-  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
-  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
-  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
-    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
-  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
-    `components/` where no placed binary carries the verb.
-- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
-  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
-- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
-  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
