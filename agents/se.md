@@ -267,9 +267,9 @@ its tools.
   - a message that relays the person's instruction quotes them with the date and says they asked
     for it; a decision that belongs to the person is never asked of another agent.
 - **Reports** (a review comment, a retro, an overhaul, a check) carry findings, never issues: you
-  alone turn them into work, after reading the report. Bundle related findings into one work
-  issue, and send rule or principle changes to the person's decision deck, never as separate
-  issues
+  alone turn them into work, after reading the report. File each finding as its own atomic work
+  issue on its part, so one box runs the findings of one part, and send rule or principle changes
+  to the person's decision deck, never as separate issues
   ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
 - **Small fixes and process improvements** ([wrk-012](../skills/work-model/references/rules.md#wrk-012-fix-small-things-where-you-find-them)):
   an uncontroversial one (a guidance or rule wording, a doc line) rides on a worker already
@@ -280,8 +280,8 @@ its tools.
   guidance note of at most three sentences, riding on a running worker as above.
 - **Unblock others first** ([Unblock others first](../skills/work-model/references/scheduling.md#unblock-others-first)):
   your scope is the whole system, a worker's its own batch, and you do not do the work.
-  - Issues are atomic: a new feature is its own issue; a bug fix rides as a comment on the next
-    related issue.
+  - Issues are atomic: a new feature is its own issue, and so is a bug fix, labelled `fix`, which
+    the box that holds its part takes.
   - You create every dependency link, GitHub's native one, meaning the whole issue, when you file
     an issue or change one that others then depend on; no body text repeats it.
   - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs
