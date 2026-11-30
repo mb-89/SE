@@ -1,12 +1,13 @@
 """Work publication (docs/fleet.md "Work publication"): a work branch goes only to the repository its
 recorded work issue is for, never to whatever origin happens to be; the integration branch keeps its
-own guard. The push gate's fixtures and helpers are tests/test_push_guard.py's."""
+own guard; the integrator's merge of main onto a delivered branch pushes without an intake. The
+push gate's fixtures and helpers are tests/test_push_guard.py's."""
 from pathlib import Path
 
 import pytest
 
 from test_push_guard import (  # noqa: F401  (the push gate's fixtures: checkout, its git and its suite)
-    WORK_BRANCH, accepted, checkout, commit, git, origin_has, origin_main, run_suite, save_snapshot,
+    WORK_BRANCH, accept_head, accepted, checkout, commit, git, origin_has, origin_main, run_suite, save_snapshot,
     work_issue,
     work_tickets)
 
@@ -141,3 +142,27 @@ def test_the_integration_branch_is_pushed_whatever_work_issue_the_checkout_recor
     assert work_tickets.main(["push", "main", "--worktree", str(checkout)]) == 0
 
     assert origin_main(checkout) == git(checkout, "rev-parse", "HEAD")
+
+
+def test_the_integrators_merge_of_main_onto_a_delivered_branch_pushes_without_an_intake(
+        checkout, monkeypatch, capsys):
+    """The integrator's checkout holds no intake: a push that adds only a merge of main onto a
+    branch origin already holds is accepted; an authored commit there is still refused (SE#1864)."""
+    monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
+    git(checkout, "switch", "-q", "-c", WORK_BRANCH)
+    commit(checkout, name="fix.txt")
+    git(checkout, "push", "-q", "origin", WORK_BRANCH)  # the worker's delivery
+    git(checkout, "switch", "-q", "main")
+    accepted(checkout, name="main.txt")
+    git(checkout, "push", "-q", "origin", "main")
+    git(checkout, "fetch", "-q", "origin")
+    git(checkout, "switch", "-q", WORK_BRANCH)
+    git(checkout, "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+    accept_head(checkout)
+
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
+    assert "gains only merges of main, the integrator's update of a delivered branch" in (
+        capsys.readouterr().out)
+    accepted(checkout, name="more.txt")
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 1
+    assert "records no work issue and has no field report" in capsys.readouterr().err
