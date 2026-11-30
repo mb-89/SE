@@ -27,7 +27,7 @@ func TestPughProblemsAsksCriteriaAndTwoOptionsOfTheFence(t *testing.T) {
 		"flow-lists": {"```pugh\ncriteria: [{key: c, weight: 1}]\ncandidates: [{key: a, marks: {c: 1}}, {key: b}]\n```\n", nil},
 		"empty-flow": {"```pugh\ncriteria:\n- {key: c}\ncandidates: []\n```\n", []string{"the `pugh` fence's `candidates` lists 0; write at least 2"}},
 	}
-	examples := filepath.Join("..", "..", "src", "skills", "decision", "references")
+	examples := filepath.Join("..", "..", "docs")
 	for _, name := range []string{"decision-deck.md", "deck-state.md"} { // the decision skill's worked example
 		text, err := os.ReadFile(filepath.Join(examples, name))
 		if err != nil {

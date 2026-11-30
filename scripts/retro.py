@@ -231,8 +231,9 @@ INSIDE = ("OWNER", "MEMBER", "COLLABORATOR")
 # How many of a refusal's first lines `--refusals` shows.
 FIRST_LINES = 3
 JUDGMENT = ("findings", "classes", "went_well")
-# A finding whose home is the rule book changes a rule: controversial.
-RULE_BOOK = "src/skills/work-model/references/rules.md"
+# A finding whose home is a rule's note (the rule book is the notes under it) changes a rule:
+# controversial.
+RULE_BOOK = "guidance/rules"
 WORK, DECISION = "work", "decision"
 BLOCK_VERSION = 1
 RETRO_LABEL = sibling("issue_kinds").RETRO.labels[0]

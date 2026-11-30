@@ -53,7 +53,7 @@ work_tickets = sibling("work_tickets")
 QueueError = work_tickets.QueueError
 Step, Plan, Later = work_tickets.Step, work_tickets.Plan, work_tickets.Later
 
-RULE_BOOK = "src/skills/work-model/references/rules.md"
+RULE_TREE = "guidance/rules"
 ISSUE_REFERENCE = re.compile(
     r"\b(?:fixes|refs|closes)\s+(?:#(\d+)|https://([^/\s]+)/([^/\s]+)/([^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE)
@@ -224,13 +224,21 @@ def fetched_head(root: Path, number: int, ref: str, sha: str) -> None:
 
 
 def rule_book(root: Path, sha: str) -> tuple[str, str]:
-    """The rule book at `sha`, and where it came from; the running se's copy where the reviewed
+    """The rule book at `sha`, the rules' notes under RULE_TREE made into one text
+    (rule_book.py `assemble`), and where it came from; the running se's notes where the reviewed
     repository has none at that commit."""
-    shown = work_tickets.run_git(root, "show", f"{sha}:{RULE_BOOK}")
-    if shown.returncode == 0:
-        return shown.stdout, sha
-    own = Path(__file__).resolve().parents[1] / RULE_BOOK
-    return work_tickets.read_file(own, "the rule book"), f"the running se ({RULE_BOOK})"
+    rules = sibling("rule_book")
+    listed = work_tickets.run_git(root, "ls-tree", "-r", "--name-only", sha, "--", RULE_TREE)
+    names = [name for name in listed.stdout.splitlines() if name.endswith(".md")] if listed.returncode == 0 else []
+    notes = {}
+    for name in names:
+        shown = work_tickets.run_git(root, "show", f"{sha}:{name}")
+        if shown.returncode == 0:
+            notes[name.removeprefix(RULE_TREE + "/")] = shown.stdout
+    if notes:
+        return rules.assemble(notes)[0].text, sha
+    own = Path(__file__).resolve().parents[1] / RULE_TREE
+    return rules.assemble(rules.read_tree(own))[0].text, f"the running se ({RULE_TREE})"
 
 
 def brief(root: Path, number: int, door, remote: str, claims: bool) -> Brief:

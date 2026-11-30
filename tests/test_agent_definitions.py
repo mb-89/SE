@@ -1,5 +1,6 @@
 """The role agent definitions exist, point to the work-model skill and are linked from the skills."""
 from pathlib import Path
+import posixpath
 import re
 import tomllib
 
@@ -10,32 +11,98 @@ ROOT = Path(__file__).resolve().parents[1]
 GITHUB = ROOT / ".github"
 SOURCE = ROOT / "src"
 AGENTS = SOURCE / "agents"
-SKILL = SOURCE / "skills" / "catch-up" / "SKILL.md"
-WORK_MODEL = SOURCE / "skills" / "work-model" / "SKILL.md"
-DECISION = SOURCE / "skills" / "decision" / "SKILL.md"
-RULE_BOOK = SOURCE / "skills" / "work-model" / "references" / "rules.md"
+GUIDANCE = ROOT / "guidance"
+# The catch-up, the work model and the decision guidance: each a folder of guidance notes.
+SKILL = GUIDANCE / "se" / "catch-up"
+WORK_MODEL = GUIDANCE / "work"
+DECISION = GUIDANCE / "decision"
+# Each role's procedure: the notes beside its agent file, which keeps the box.
+ROLE_NOTES = {"se": GUIDANCE / "se", **{role: GUIDANCE / "work" / role
+                                         for role in ("worker", "integrator", "reviewer", "retro", "researcher")}}
+# The rule book is no file: each rule is a guidance note under guidance/rules.
+RULES = ROOT / "guidance" / "rules"
 ROLES = ("se", "worker", "integrator", "reviewer")
 # The authored prose: the agent and skill sources, the issue templates and the pull request template
 # (the generated layout excluded).
 # The field report's template: the pull request template.
 REPORT_TEMPLATE = GITHUB / "pull_request_template.md"
-PROSE = sorted([*SOURCE.rglob("*.md"), *(GITHUB / "ISSUE_TEMPLATE").glob("*.md"), REPORT_TEMPLATE])
+PROSE = sorted([*SOURCE.rglob("*.md"), *GUIDANCE.rglob("*.md"), *(GITHUB / "ISSUE_TEMPLATE").glob("*.md"),
+                REPORT_TEMPLATE])
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
-# The work model: its core and the reference files one level below it (the rule book aside).
-WORK_MODEL_PARTS = [WORK_MODEL, *sorted(path for path in (WORK_MODEL.parent / "references").glob("*.md")
-                                        if path != RULE_BOOK)]
+# The work model: its core notes and the notes of its topics, the roles' procedures aside.
+WORK_MODEL_PARTS = sorted(path for path in WORK_MODEL.rglob("*.md")
+                          if path.parent == WORK_MODEL or path.parent.name not in ROLE_NOTES)
+
+
+RELATIVE_LINK = re.compile(r"(\]\()(?![a-z][a-z0-9+.-]*:|#|/|<)([^)\s]+)(\))")
+
+
+def _note_sources() -> dict[str, str]:
+    """Each generated skill folder's source: a guidance note's path or a skill's source folder."""
+    found = {}
+    for note in GUIDANCE.rglob("*.md"):
+        head = note.read_text(encoding="utf-8").split("\n---\n", 1)[0]
+        name = re.search(r"^name: (.+)$", head, re.MULTILINE)
+        if name:
+            found[f"skills/{name[1].strip()}/SKILL.md"] = note.relative_to(ROOT).as_posix()
+    return found
+
+
+NOTE_SOURCES = _note_sources()
+
+
+def rooted(text: str, path: Path) -> str:
+    """`text` of the file `path` with each relative link written from the repository's root, a
+    generated file's target as its source (an agent's, a skill's, a guidance note's), so a link
+    reads the same wherever the text that holds it stands."""
+    here = path.parent.relative_to(ROOT).as_posix()
+
+    def replace(match: re.Match) -> str:
+        target, _, anchor = match[2].partition("#")
+        rooted_path = posixpath.normpath(posixpath.join(here, target))
+        rooted_path = NOTE_SOURCES.get(rooted_path, rooted_path)
+        if rooted_path.startswith(("agents/", "skills/")):
+            rooted_path = "src/" + rooted_path
+        return match[1] + rooted_path + ("#" + anchor if anchor else "") + match[3]
+
+    return RELATIVE_LINK.sub(replace, text)
+
+
+def text_of(path: Path) -> str:
+    """A file's text, its links from the root (`rooted`); a folder of notes is its notes' text in
+    path order; an agent is its box followed by its procedure's notes."""
+    if path.is_dir():
+        return "\n".join(text_of(note) for note in sorted(path.glob("*.md")))
+    text = rooted(path.read_text(encoding="utf-8"), path)
+    if path.parent in (AGENTS, ROOT / "agents") and path.stem in ROLE_NOTES:
+        text += "\n" + text_of(ROLE_NOTES[path.stem])
+    return text
 
 
 def normalized(path: Path) -> str:
-    return " ".join(path.read_text(encoding="utf-8").split())
+    return " ".join(text_of(path).split())
+
+
+def raw(path: Path) -> str:
+    """One file's own normalized text, an agent's without its notes (its owner checks count it once)."""
+    return " ".join(rooted(path.read_text(encoding="utf-8"), path).split()) if path.is_file() else normalized(path)
+
+
+def rule(rule_id: str) -> str:
+    """The normalized text of the rule `rule_id`'s note."""
+    return normalized(RULES / rule_id.rsplit("-", 1)[0] / f"{rule_id}.md")
+
+
+def rules_text() -> str:
+    """Every rule note's normalized text, as one."""
+    return " ".join(normalized(path) for path in sorted(RULES.rglob("*.md")))
 
 
 def model_text(skill: Path = WORK_MODEL) -> str:
-    """The work model as written: the core `skill` and its reference files, the rule book aside."""
-    references = sorted(path for path in (skill.parent / "references").glob("*.md") if path.name != RULE_BOOK.name)
-    return "\n".join(path.read_text(encoding="utf-8") for path in (skill, *references))
+    """The work model as written: its notes (WORK_MODEL_PARTS)."""
+    return "\n".join(text_of(path) for path in WORK_MODEL_PARTS)
 
 
 def model(skill: Path = WORK_MODEL) -> str:
@@ -45,14 +112,14 @@ def model(skill: Path = WORK_MODEL) -> str:
 
 @pytest.mark.parametrize("role", ROLES)
 def test_agent_definition_names_its_role_and_points_to_the_work_model(role):
-    text = (AGENTS / f"{role}.md").read_text(encoding="utf-8")
+    text = text_of((AGENTS / f"{role}.md"))
     front_matter = text.split("---")[1]
     assert f"name: {role}" in front_matter and "description:" in front_matter
-    assert "(../skills/work-model/SKILL.md)" in text
+    assert "(guidance/work/00-work-model.md)" in text
 
 
 def test_without_gh_the_se_agent_runs_the_fleet_checks_plan_at_its_first_turn():
-    text = (ROOT / "src" / "agents" / "se.md").read_text(encoding="utf-8")
+    text = text_of((ROOT / "src" / "agents" / "se.md"))
     greeting = text[text.index("- **Start report**"):text.index("- **Turn-start check**")]
     assert ("Without gh (neither signed in nor answered over REST) it names no retro or fleet: the "
             "turn-start check below prints the fleet check's plan") in " ".join(greeting.split())
@@ -62,12 +129,12 @@ def test_without_gh_the_se_agent_runs_the_fleet_checks_plan_at_its_first_turn():
 def test_every_session_starts_updated_and_the_se_agent_follows_what_the_start_hands_over():
     """The start runs the update for every session (docs/start.md "Start and refresh"): no agent
     file asks for it as a step of its own, and the se agent follows the guide the start hands over."""
-    text = (ROOT / "src" / "agents" / "se.md").read_text(encoding="utf-8")
+    text = text_of((ROOT / "src" / "agents" / "se.md"))
     report, update = text.index("- **Start report**"), text.index("- **Update**")
     step = " ".join(text[update:text.index("- **Under Copilot**")].split())
     assert report < update, "the update comes after the report, never before it"
     assert "opens with SE's start report, as it is, and adds nothing to it" in " ".join(text[report:update].split())
-    assert "the skill [update](../skills/update/SKILL.md)" in step
+    assert "the skill [update](src/skills/update/SKILL.md)" in step
     assert "Every session's start runs the update before you get control, whatever the agent and the machine" in step
     assert "Follow the update skill by hand only where the start's lines say the update stopped or failed" in step
     assert "first action" not in step
@@ -79,7 +146,7 @@ def test_every_session_starts_updated_and_the_se_agent_follows_what_the_start_ha
 
 
 def test_worker_agent_tools_exclude_input_and_workspace_prompts():
-    front_matter = (AGENTS / "worker.md").read_text(encoding="utf-8").split("---")[1]  # both hosts read it
+    front_matter = text_of((AGENTS / "worker.md")).split("---")[1]  # both hosts read it
     assert "\ntools:" not in front_matter, "a tools list would take Agent from Claude Code's worker"
     assert "disallowedTools: AskUserQuestion" in front_matter
     assert "ask_user" not in front_matter
@@ -88,23 +155,23 @@ def test_worker_agent_tools_exclude_input_and_workspace_prompts():
 
 @pytest.mark.parametrize("role", ("worker", "integrator", "reviewer"))
 def test_non_se_agents_remove_workspace_switching_advice(role):
-    text = (AGENTS / f"{role}.md").read_text(encoding="utf-8")
+    text = text_of((AGENTS / f"{role}.md"))
     assert "set_workspace if available" not in text
 
 
 @pytest.mark.parametrize("path", [*(AGENTS / f"{role}.md" for role in ROLES), SKILL, WORK_MODEL, DECISION],
                          ids=lambda path: path.name)
 def test_relative_links_resolve(path):
-    text = path.read_text(encoding="utf-8")
-    for target in LINK.findall(text):
-        if "://" not in target:
-            assert (path.parent / target).exists(), f"{path.name}: {target}"
+    for source in sorted(path.glob("*.md")) if path.is_dir() else [path]:
+        for target in LINK.findall(source.read_text(encoding="utf-8")):
+            if "://" not in target:
+                assert (source.parent / target).exists(), f"{source.name}: {target}"
 
 
 def test_skill_links_every_agent_definition():
-    text = SKILL.read_text(encoding="utf-8")
+    text = text_of(SKILL)
     for role in ROLES:
-        assert f"(../../agents/{role}.md)" in text
+        assert f"(src/agents/{role}.md)" in text
 
 
 @pytest.mark.parametrize("role", ("worker", "integrator", "reviewer"))
@@ -128,7 +195,7 @@ def test_only_se_talks_to_the_human():
 
 
 def test_the_se_agent_asks_with_no_question_dialog_and_decisions_go_only_as_a_deck():
-    front = (AGENTS / "se.md").read_text(encoding="utf-8").split("---")[1]
+    front = text_of((AGENTS / "se.md")).split("---")[1]
     assert "claude.disallowedTools: AskUserQuestion" in front
     se, catch_up, work_model = normalized(AGENTS / "se.md"), normalized(SKILL), model()
     assert "A decision reaches the person only as a deck" in se
@@ -191,13 +258,13 @@ def test_reviewer_finds_verifies_and_judges_in_order_and_files_one_comment():
                  "Your one output is the review comment `review.py file` posts",
                  "You run a model no weaker than the worker's"):
         assert rule in reviewer, rule
-    front_matter = (AGENTS / "reviewer.md").read_text(encoding="utf-8").split("---")[1]
+    front_matter = text_of((AGENTS / "reviewer.md")).split("---")[1]
     assert "model: inherit" in front_matter
 
 
 def test_se_starts_a_reviewer_on_request_and_the_integrator_does_not_wait_for_it():
     dispatcher = normalized(AGENTS / "se.md")
-    assert 'on the person\'s request "review PR #n", start one [reviewer](reviewer.md) session' in dispatcher
+    assert 'on the person\'s request "review PR #n", start one [reviewer](src/agents/reviewer.md) session' in dispatcher
     assert "never a weaker" in dispatcher
     assert "the integrator's procedure does not wait for it" in dispatcher
     assert "reviewer" not in normalized(AGENTS / "integrator.md")
@@ -235,7 +302,7 @@ def test_partial_deliveries_define_blockers_and_review_responses():
     assert "## Review responses" in report
     assert "answers every review point" in report
     assert "## Removed behaviour, deleted or weakened tests, and authored prose" in report
-    assert "(../skills/work-model/SKILL.md#rules-for-all-roles)" in report
+    assert "(guidance/work/04-rules-for-all-roles.md)" in report
 
 
 def test_field_report_template_has_requirement_evidence_table():
@@ -243,7 +310,7 @@ def test_field_report_template_has_requirement_evidence_table():
     assert "one row per work-issue requirement and acceptance item" in report
     assert 'numbered items under "Changes after filing" are requirements, by their number' in report
     assert "| Work issue item | Result | Commits | Evidence |" in report
-    assert "(../agents/worker.md#procedure)" in report
+    assert "(guidance/work/worker/02-procedure.md)" in report
 
 
 def test_field_report_template_names_the_integration_branch_it_was_tested_against():
@@ -264,8 +331,8 @@ def test_worker_commit_rule_names_its_groupings_and_has_one_owner():
     assert "its test may be a test-only commit" in worker
     assert "The field report names each such grouping" in worker
     owners = [path.relative_to(ROOT).as_posix() for path in PROSE
-              if "one commit per" in normalized(path).casefold()]
-    assert owners == ["src/agents/worker.md"]
+              if "one commit per" in raw(path).casefold()]
+    assert owners == ["guidance/work/worker/02-procedure.md"]
 
 
 def test_work_issue_template_says_how_to_name_a_design_owner_not_yet_written():
@@ -293,15 +360,15 @@ def test_work_issue_template_assigns_shared_root_file_owners():
 ))
 def test_shared_rules_have_one_owner(rule):
     owners = [path.relative_to(ROOT).as_posix() for path in PROSE
-              if rule.casefold() in normalized(path).casefold()]
+              if rule.casefold() in raw(path).casefold()]
     assert len(owners) == 1, owners
 
 
 def test_se_can_dispatch_anywhere_without_writing_integration_branches():
     rule = "SE never writes an integration branch"
     owners = [path.relative_to(ROOT).as_posix() for path in PROSE
-              if rule.casefold() in normalized(path).casefold()]
-    assert owners == ["src/skills/work-model/SKILL.md"]
+              if rule.casefold() in raw(path).casefold()]
+    assert owners == ["guidance/work/01-roles-and-flow.md"]
     rules = model()
     assert "may file work issues for and dispatch into any repository" in rules
     assert "Each repository has exactly one integrator" in rules
@@ -318,19 +385,19 @@ def test_catch_up_starts_integrators_not_workers():
 
 
 def test_se_and_catch_up_link_to_the_shared_dispatch_rule():
-    dispatcher = (AGENTS / "se.md").read_text(encoding="utf-8")
-    catch_up = SKILL.read_text(encoding="utf-8")
-    assert "(../skills/work-model/SKILL.md#roles-and-flow)" in dispatcher
-    assert "(../work-model/SKILL.md#roles-and-flow)" in catch_up
+    dispatcher = text_of((AGENTS / "se.md"))
+    catch_up = text_of(SKILL)
+    assert "(guidance/work/01-roles-and-flow.md)" in dispatcher
+    assert "(guidance/work/01-roles-and-flow.md)" in catch_up
 
 
 def test_outside_issue_routine_and_consistency_item_link_the_rule_book():
-    assert "SE's [rule book](../skills/work-model/references/rules.md)" in normalized(
+    assert "SE's [rule book](guidance/rules/rule-ids.md)" in normalized(
         AGENTS / "se.md")
-    assert ("**Consistency:** [dec-009](../work-model/references/rules.md#dec-009-consistency)"
+    assert ("**Consistency:** [dec-009](guidance/rules/dec/dec-009.md)"
             in normalized(DECISION))
     assert "A decision names the rule or earlier decision it contradicts and the one it replaces." in (
-        normalized(RULE_BOOK))
+        rules_text())
 
 
 MARKDOWN = PROSE
@@ -357,7 +424,7 @@ def test_every_process_link_and_anchor_resolves(path):
 
 
 # Hosts a project-neutral process may name: public services and reserved example names.
-PUBLIC_HOSTS = ("github.com", "pypi.org", "pythonhosted.org", "example.com", "example.org",
+PUBLIC_HOSTS = ("github.com", "anthropic.com", "pypi.org", "pythonhosted.org", "example.com", "example.org",
                 "example.net")
 RESERVED_SUFFIXES = (".example", ".invalid", ".test", ".localhost")
 URL_HOST = re.compile(r"\b[a-z][a-z0-9+.-]*://(?:[^\s/@]*@)?([^\s/:'\"`)>\]]+)", re.IGNORECASE)
@@ -385,7 +452,12 @@ def neutrality_problems(name: str, text: str) -> list[str]:
     return problems
 
 
-PROCESS_FILES = [*MARKDOWN, ROOT / "scripts" / "work_tickets.py",
+# SE's own repository guidance, what its AGENTS.md held, names SE's own commands and the patterns
+# its public check refuses (a profile path among them), as AGENTS.md did: no process file.
+# The note on neutral example names shows the profile paths it forbids, as the public check's lists do.
+PROCESS_FILES = [*(path for path in MARKDOWN if path.parent != GUIDANCE / "project"
+                   and path != GUIDANCE / "neutral-example-names.md"),
+                 ROOT / "scripts" / "work_tickets.py",
                  *sorted((ROOT / "tests").glob("test_work_ticket*.py")), Path(__file__).resolve()]
 
 
@@ -419,7 +491,7 @@ def test_neutrality_check_accepts_public_and_placeholder_names():
 def test_roles_say_integration_branch_and_link_its_owner(role):
     text = normalized(AGENTS / f"{role}.md")
     assert "integration branch" in text
-    assert "(../skills/work-model/references/delivery.md#integration-branch)" in text
+    assert "(guidance/work/delivery/01-integration-branch.md)" in text
     assert "`main`" not in text.replace("`main` unless the project names another", "")
 
 
@@ -434,7 +506,7 @@ def test_messages_travel_only_up_and_down_the_tree():
     assert "**Messages travel only up and down the tree**" in rule
     assert "news for another repository goes up to SE" in rule
     integrator = normalized(AGENTS / "integrator.md")
-    assert "(../skills/work-model/SKILL.md#roles-and-flow)" in integrator
+    assert "(guidance/work/01-roles-and-flow.md)" in integrator
     assert "never another repository's integrator" in integrator
 
 
@@ -459,9 +531,9 @@ def test_the_commit_trailer_is_one_setting_the_roles_point_to():
 
 
 def test_one_skill_owns_how_a_decision_is_presented():
-    assert "name: decision" in DECISION.read_text(encoding="utf-8").split("---")[1]
-    pointers = {AGENTS / "se.md": "(../skills/decision/SKILL.md)",
-                SKILL: "(../decision/SKILL.md)"}
+    assert "name: decision" in text_of(DECISION).split("---")[1]
+    pointers = {AGENTS / "se.md": "(guidance/decision/00-decision.md)",
+                SKILL: "(guidance/decision/00-decision.md)"}
     for path, link in pointers.items():
         text = normalized(path)
         assert link in text, path.name
@@ -481,11 +553,10 @@ def test_the_decision_skill_owns_the_shape_of_the_decision_note():
 
 
 def test_the_rule_book_puts_the_datum_on_what_exists_today():
-    rules = normalized(RULE_BOOK)
-    rule = rules.split("### dec-003 Keep what we have", 1)[1].split("###", 1)[0]
-    assert "the datum every option is marked against is what exists today" in rule
-    assert "never an option not yet built" in rule
-    assert "only where nothing exists is it the strongest rival" in rule
+    rule_text = rule("dec-003")
+    assert "the datum every option is marked against is what exists today" in rule_text
+    assert "never an option not yet built" in rule_text
+    assert "only where nothing exists is it the strongest rival" in rule_text
 
 
 def test_a_verdict_given_in_the_chat_answers_its_decision_in_an_open_deck():
@@ -496,9 +567,8 @@ def test_a_verdict_given_in_the_chat_answers_its_decision_in_an_open_deck():
 
 def test_effort_is_a_criterion_only_where_it_is_exceptional():
     assert "Effort to build or move is a criterion only where it is exceptional" in normalized(DECISION)
-    rule = normalized(RULE_BOOK).split("### dec-006 Right before cheap", 1)[1].split("###", 1)[0]
-    assert "effort to build or move is a criterion only where it is exceptional" in rule
-    note = (DECISION.parent / "references" / "decision-deck.md").read_text(encoding="utf-8")
+    assert "effort to build or move is a criterion only where it is exceptional" in rule("dec-006")
+    note = (ROOT / "docs" / "decision-deck.md").read_text(encoding="utf-8")
     fence = note.split("```pugh\n", 1)[1].split("```", 1)[0]
     criteria = fence.split("criteria:\n", 1)[1].split("datum:", 1)[0]
     assert "Cost to build" not in criteria and "key: cost" not in criteria
@@ -542,7 +612,7 @@ def test_the_decision_skill_outputs_the_answered_artifact_and_names_no_storage()
 
 
 def without_gh_section() -> str:
-    text = (WORK_MODEL.parent / "references" / "without-gh.md").read_text(encoding="utf-8")
+    text = text_of(WORK_MODEL / "without-gh")
     return text.split("## Without gh", 1)[1]
 
 
@@ -635,7 +705,7 @@ def test_roles_point_to_without_gh_and_do_not_restate_it(role):
     """The role names SE's MCP tools and points on; the work model's Host procedure under Copilot
     owns the rest (the next test)."""
     text = normalized(AGENTS / f"{role}.md")
-    assert "(../skills/work-model/references/without-gh.md#without-gh)" in text
+    assert "(guidance/work/without-gh/01-without-gh.md)" in text
     for owned in ("Commands that still run", "GitHub tools", "outcome branch",
                   "carries only", "`review-note`, `probe`"):
         assert owned not in text, owned
@@ -645,11 +715,11 @@ def test_roles_point_to_without_gh_and_do_not_restate_it(role):
 def test_each_role_names_ses_mcp_tools_and_points_to_the_host_procedure(role):
     text = normalized(ROOT / "agents" / f"{role}.md")
     assert "MCP tools" in text
-    assert "(../skills/work-model/references/copilot.md#host-procedure-under-copilot)" in text
+    assert "(guidance/work/copilot/01-host-procedure-under-copilot.md)" in text
 
 
 def host_procedure() -> str:
-    text = normalized(ROOT / "skills" / "work-model" / "references" / "copilot.md")
+    text = normalized(WORK_MODEL / "copilot")
     return text.split("## Host procedure under Copilot", 1)[1]
 
 
@@ -678,8 +748,7 @@ def test_the_host_procedure_uses_the_se_tools_where_present_and_the_scripts_othe
 
 
 def test_agents_md_names_the_focused_and_complete_test_commands():
-    text = normalized(ROOT / "AGENTS.md")
-    tests = text.split("## Tests", 1)[1].split(" ## ", 1)[0]
+    tests = normalized(ROOT / "guidance" / "project" / "tests.md")
     assert "| Suite | Command | When it runs |" in tests
     assert "| Focused | `uv run pytest -q tests/<file>.py`" in tests
     assert "| Complete | `uv run pytest -q` and the suites beside it |" in tests
@@ -688,16 +757,16 @@ def test_agents_md_names_the_focused_and_complete_test_commands():
 def test_the_work_model_owns_where_the_commit_identity_and_the_public_check_come_from():
     provides = model().split("## What the project provides", 1)[1]
     assert ("**Commit identity and public check** "
-            "([pub-002](rules.md#pub-002-a-generic-commit-identity)): every role commits as "
+            "([pub-002](guidance/rules/pub/pub-002.md)): every role commits as "
             "`public_identity`") in provides
     assert "else as the project's `identity` in its `se.toml`" in provides
     assert "`work_tickets.py sync`, which every role runs at the start, writes whichever applies" in provides
     assert "runs the project's setup command before its first commit" in provides
-    assert "else the project's `identity` (`mb <mb>` for se), and never a real e-mail address" in normalized(
-        RULE_BOOK)
-    assert "[pub-002](src/skills/work-model/references/rules.md#pub-002-a-generic-commit-identity)" in normalized(
-        ROOT / "AGENTS.md")
-    assert "[commit identity](../skills/work-model/references/project.md#what-the-project-provides)" in normalized(
+    assert "else the project's `identity` (`mb <mb>` for se), and never a real e-mail address" in rule(
+        "pub-002")
+    assert "[pub-002](guidance/rules/pub/pub-002.md)" in normalized(
+        ROOT / "guidance" / "project" / "public-safety.md")
+    assert "[commit identity](guidance/work/provides/01-what-the-project-provides.md)" in normalized(
         AGENTS / "worker.md")
 
 
@@ -714,8 +783,8 @@ def test_a_worker_or_integrator_rereads_its_issue_only_when_it_changed():
     for agent in ("worker.md", "integrator.md"):
         text = normalized(AGENTS / agent)
         assert "`updated_at` and comment count against the values you last read" in text, agent
-        assert "[Check before rereading](../skills/work-model/SKILL.md#issues)" in text, agent
-    assert rule in normalized(ROOT / "skills" / "work-model" / "SKILL.md")
+        assert "[Check before rereading](guidance/work/02-issues.md)" in text, agent
+    assert rule in normalized(WORK_MODEL)
     for built in (ROOT / "agents" / "worker.md", ROOT / "agents" / "integrator.md"):
         assert "`updated_at` and comment count against the values you last read" in normalized(
             built), built
@@ -737,7 +806,7 @@ def test_the_work_template_asks_a_requirement_over_a_set_to_list_each_member_by_
 
 CLOUD_RULES = (
     "**Never `add_repo`**: the host's tool that attaches a repository stops the session at an approval prompt",
-    "**Commit trailers**: the project's [`commit_trailer`](project.md#what-the-project-provides) wins over a host's "
+    "**Commit trailers**: the project's [`commit_trailer`](guidance/work/provides/01-what-the-project-provides.md) wins over a host's "
     "attribution reminder; with none set, commits carry no trailer.",
     "**Other process files**: where a host loads other instructions (an old plugin, another branch's "
     "`CLAUDE.md`), the role files and the project's `AGENTS.md` on the integration branch are the rules.",
@@ -762,8 +831,8 @@ def test_the_worker_installs_the_hooks_before_its_first_commit():
     procedure = worker.split("## Procedure", 1)[1]
     setup = procedure.index("in a fresh clone, first run the project's setup command that installs its hooks")
     assert setup < procedure.index("`work_tickets.py sync`") < procedure.index("commit as the work model's")
-    assert "[public check](../skills/work-model/references/project.md#what-the-project-provides) runs on every commit and push" in worker
-    assert "`scripts/setup.sh`" in " ".join(normalized(ROOT / "AGENTS.md").split("## Public safety", 1)[1].split())
+    assert "[public check](guidance/work/provides/01-what-the-project-provides.md) runs on every commit and push" in worker
+    assert "`scripts/setup.sh`" in normalized(ROOT / "AGENTS.md")
 
 
 def test_the_worker_runs_what_the_acceptance_names_including_the_suite():
@@ -829,7 +898,7 @@ def test_the_suite_runs_at_a_moved_pin_before_the_change_for_worker_and_integrat
     for role in ("worker", "integrator"):
         text = normalized(AGENTS / f"{role}.md")
         assert rule not in text
-        assert "[suite at a moved pin](../skills/work-model/references/delivery.md#suite-at-a-moved-pin)" in text
+        assert "[suite at a moved pin](guidance/work/delivery/03-suite-at-a-moved-pin.md)" in text
 
 
 def test_the_work_model_tells_issue_writers_what_renames_and_docs_issues_name():
@@ -871,12 +940,12 @@ def test_the_work_model_states_the_test_rules_once_and_issues_point_to_it():
         if path not in WORK_MODEL_PARTS:
             assert "Browser checks are batched" not in normalized(path), path
     template = normalized(GITHUB / "ISSUE_TEMPLATE" / "work.md")
-    assert "(../../skills/work-model/SKILL.md#tests)" in template
+    assert "(guidance/work/06-tests.md)" in template
 
 
 def test_the_worker_names_slow_new_tests_without_timing_the_suite():
     worker = normalized(AGENTS / "worker.md")
-    assert "(../skills/work-model/SKILL.md#tests)" in worker
+    assert "(guidance/work/06-tests.md)" in worker
     assert "never runs the suite to time it" in worker
     assert "A new test over 2 s in the focused run gets its own row" in normalized(REPORT_TEMPLATE)
 
@@ -891,14 +960,14 @@ CHECKLIST = ("Class or case", "Is the problem real", "Keep what we have", "A nam
              "Right before cheap", "What if", "Undo cost", "Consistency")
 LADDER = ("worker, then integrator", "One rank at a time", "One level per loop",
           "Marked for the person", "as a deck, not as issues")
-POINTERS = {AGENTS / "se.md": "(../skills/work-model/SKILL.md#escalation-ladder)",
-            AGENTS / "worker.md": "(../skills/work-model/SKILL.md#escalation-ladder)",
-            AGENTS / "integrator.md": "(../skills/work-model/SKILL.md#escalation-ladder)",
-            SKILL: "(../work-model/SKILL.md#escalation-ladder)"}
+POINTERS = {AGENTS / "se.md": "(guidance/work/03-escalation-ladder.md)",
+            AGENTS / "worker.md": "(guidance/work/03-escalation-ladder.md)",
+            AGENTS / "integrator.md": "(guidance/work/03-escalation-ladder.md)",
+            SKILL: "(guidance/work/03-escalation-ladder.md)"}
 
 
 def test_the_decision_skill_names_the_nine_checklist_items():
-    text = DECISION.read_text(encoding="utf-8")
+    text = text_of(DECISION)
     checklist = text.split("## The checklist", 1)[1].split(" ## ", 1)[0]
     items = re.findall(r"^\d+\. \*\*(.+?):\*\*", checklist, re.MULTILINE)
     assert items == list(CHECKLIST)
@@ -906,11 +975,11 @@ def test_the_decision_skill_names_the_nine_checklist_items():
 
 def test_the_worked_example_is_a_chapter_of_the_documentation_obs_builds():
     manifest = (ROOT / "docs.md").read_text(encoding="utf-8")
-    assert "[[src/skills/decision/references/decision-deck|" in manifest
+    assert "[[docs/decision-deck|" in manifest
 
 
 def test_the_worked_example_answers_every_checklist_item_in_its_fence():
-    note = (DECISION.parent / "references" / "decision-deck.md").read_text(encoding="utf-8")
+    note = (ROOT / "docs" / "decision-deck.md").read_text(encoding="utf-8")
     assert note.startswith("---\nobs: {bless: pending}\n---\n")
     fence = note.split("```pugh\n", 1)[1].split("```", 1)[0]
     assert re.findall(r"^  - item: (.+)$", fence, re.MULTILINE) == list(CHECKLIST)
@@ -942,29 +1011,31 @@ def test_the_work_model_owns_the_escalation_ladder():
     assert "## Escalation ladder" in text
     for rule in ("Issues carry work between boxes", "worker, then integrator (integrators may nest",
                  "then SE, then person", *LADDER[1:], "allowed, not preferred",
-                 "(../decision/SKILL.md)"):
+                 "(guidance/decision/00-decision.md)"):
         assert rule in text, rule
     assert "one table per message" not in text.casefold()
 
 
 def test_the_outside_issue_routine_is_stated_once_in_the_se_agent():
     se = AGENTS / "se.md"
-    owners = [path for path in PROSE if "<!-- se:handled -->" in normalized(path)]
+    owners = [path for path in PROSE if "<!-- se:handled -->" in path.read_text(encoding="utf-8")]
     # the routine, and the work model's definition of the mark
-    assert owners == [se, WORK_MODEL.parent / "references" / "other-repositories.md"]
+    assert owners == [GUIDANCE / "se" / "05-outside-issues.md",
+                      WORK_MODEL / "other-repositories" / "01-outside-issues.md"]
     routine = normalized(se).split("## Outside issues", 1)[1]
     assert "intake --outside" in routine and "decision note in the deck" in routine
     assert "never as an issue" in routine
-    outside = normalized(WORK_MODEL.parent / "references" / "other-repositories.md")
+    outside = normalized(WORK_MODEL / "other-repositories")
     outside = outside.split("## Outside issues", 1)[1].split("## ", 1)[0]
-    assert "(../../../agents/se.md#outside-issues)" in outside and "Something contradicted" not in outside
-    assert sum("Something contradicted" in normalized(path) for path in PROSE) == 1
+    assert "(guidance/se/05-outside-issues.md)" in outside and "Something contradicted" not in outside
+    assert sum("Something contradicted" in " ".join(path.read_text(encoding="utf-8").split())
+               for path in PROSE) == 1
 
 
 def test_no_prose_files_finds_or_closes_a_field_report_issue():
     """One issue per piece of work: the field report is the pull request's description."""
     for path in PROSE:
-        text = normalized(path)
+        text = raw(path)
         for phrase in ("--label field-report", "label `field-report`", "field report #<n>",
                        "integrate <field-report>", "--field-report <file>", "field-report: <branch>"):
             assert phrase not in text, (path, phrase)
@@ -1037,7 +1108,7 @@ def test_se_runs_the_steps_only_the_person_approves():
                  "`work_tickets.py refs apply <issue>`", "SE runs it on the person's yes"):
         assert step in rules, step
     for role in ("integrator", "worker", "se"):
-        assert "(../skills/work-model/SKILL.md#steps-only-the-person-approves)" in normalized(
+        assert "(guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)" in normalized(
             AGENTS / f"{role}.md"), role
     assert "on the person's yes in this session run it yourself" in normalized(AGENTS / "se.md")
 
@@ -1051,11 +1122,11 @@ def test_se_lists_and_interrupts_the_live_sessions_on_a_pause_and_says_how_to_re
              "Report the list to the owner", "close the pause issue"]
     positions = [pause.find(step) for step in steps]
     assert -1 not in positions and positions == sorted(positions), dict(zip(steps, positions))
-    assert "(../skills/work-model/references/scheduling.md#pause)" in pause
+    assert "(guidance/work/scheduling/01-pause.md)" in pause
     turn_start = se[se.index("**Turn-start check**"):se.index("**Work issues**")]
     # One call reads the pause state with the rest; a pause is acted on before anything it lists.
     assert "run `work_tickets.py turn-start --worktree <main checkout>`, one call" in turn_start
-    assert turn_start.index("While it says `Paused: yes` (exit code 1), do as [Pause](#pause) says") < \
+    assert turn_start.index("While it says `Paused: yes` (exit code 1), do as [Pause](guidance/se/04-pause.md) says") < \
         turn_start.index("Stale claims")
 
 
@@ -1069,7 +1140,7 @@ def test_the_work_model_states_the_pause_switch_once_and_the_roles_link_it():
     for role in ("se", "integrator"):
         text = normalized(AGENTS / f"{role}.md")
         assert "labelled `pause`" not in text  # the switch is stated once, in the work model
-        assert "work-model/references/scheduling.md#pause)" in text
+        assert "guidance/work/scheduling/01-pause.md)" in text
     integrator = normalized(AGENTS / "integrator.md")
     assert integrator.index("`work_tickets.py paused`") < integrator.index("`work_tickets.py queue`")
 
@@ -1113,7 +1184,7 @@ def test_both_copilot_start_lines_name_the_session_by_its_title():
 
 
 def test_visible_sessions_states_the_scheme_and_how_sessions_are_named_found_and_renamed():
-    text = between(WORK_MODEL.parent / "references" / "sessions.md", "## Visible sessions", "\0")
+    text = between(WORK_MODEL / "sessions", "## Visible sessions", "\0")
     for rule in ("`work_tickets.py session-title <role> [<project>] [<topic>] [--number <number>]`",
                  "the SE agent's own session is `SE`", "`SE/<project>/integrator`",
                  "`SE/<project>/worker/<number>/<ticket name>`", "`SE/<project>/integrator/<area>`",
@@ -1129,7 +1200,7 @@ def test_visible_sessions_states_the_scheme_and_how_sessions_are_named_found_and
 
 
 def test_accepted_sessions_have_one_immediate_cleanup_rule_and_role_references():
-    text = between(WORK_MODEL.parent / "references" / "sessions.md", "## Visible sessions", "\0")
+    text = between(WORK_MODEL / "sessions", "## Visible sessions", "\0")
     for rule in ("integrator that lands", "archives its session", "local and remote branch at once",
                  "SE archives a reviewer's session once its review is posted",
                  "retro's session once the person has answered", 'Never keep a session "in case"'):
@@ -1151,7 +1222,7 @@ def test_done_work_leaves_nothing_behind_is_one_rule_the_roles_follow():
     assert ("save `list_sessions`'s answer to a file and run `work_tickets.py leftovers --sessions "
             "<file> --worktree <main checkout>`") in normalized(AGENTS / "se.md")
     for path in (AGENTS / "se.md", AGENTS / "integrator.md"):
-        assert "#done-work-leaves-nothing-behind" in path.read_text(encoding="utf-8"), path
+        assert "#done-work-leaves-nothing-behind" in normalized(path), path
     assert "archiving the accepted worker's session right after the landing" in normalized(
         AGENTS / "integrator.md")
 
@@ -1190,9 +1261,10 @@ def test_integrator_starts_the_next_startable_issue_after_each_landing_and_recor
 BUILT = {
     "integrator": ROOT / "agents" / "integrator.md",
     "worker": ROOT / "agents" / "worker.md",
-    "decision": ROOT / "skills" / "decision" / "SKILL.md",
-    "work-model": ROOT / "skills" / "work-model" / "SKILL.md",
-    "catch-up": ROOT / "skills" / "catch-up" / "SKILL.md",
+    # A skill made of guidance notes is its notes, which the layout builds one skill each.
+    "decision": DECISION,
+    "work-model": WORK_MODEL,
+    "catch-up": SKILL,
     "se": ROOT / "agents" / "se.md",
 }
 LESSONS = [
@@ -1233,7 +1305,7 @@ def test_the_built_layout_carries_what_22_nov_showed(source, lesson):
 
 
 def test_the_worked_example_shows_what_others_do_and_its_options_name_none_of_them():
-    note = (DECISION.parent / "references" / "decision-deck.md").read_text(encoding="utf-8")
+    note = (ROOT / "docs" / "decision-deck.md").read_text(encoding="utf-8")
     before, fence = note.split("```pugh\n", 1)
     others = before.split("## What others do\n", 1)[1]
     assert others.count("\n- **") >= 2 and others.count("For example") >= 2
@@ -1243,7 +1315,7 @@ def test_the_worked_example_shows_what_others_do_and_its_options_name_none_of_th
 
 
 def test_the_worked_example_draws_its_current_situation_as_a_diagram():
-    note = (DECISION.parent / "references" / "decision-deck.md").read_text(encoding="utf-8")
+    note = (ROOT / "docs" / "decision-deck.md").read_text(encoding="utf-8")
     situation = note.split("## Current situation\n", 1)[1].split("## The problem", 1)[0]
     assert "```mermaid\n" in situation
 
@@ -1251,23 +1323,23 @@ def test_the_worked_example_draws_its_current_situation_as_a_diagram():
 # The guidance the person settled on 22 Nov (SE#1672): each pair keeps one text, its winner, in one
 # owner, and none of its losing texts. The search covers the authored prose, the guidance notes,
 # the template notes, the README and the pages its manual moved to.
-SETTLED = sorted([*PROSE, *(ROOT / "guidance").rglob("*.md"), *(ROOT / "templates").glob("*.md"),
-                  ROOT / "README.md", *DOCS_PAGES])
+SETTLED = sorted({*PROSE, *(ROOT / "guidance").rglob("*.md"), *(ROOT / "templates").glob("*.md"),
+                  ROOT / "README.md", *DOCS_PAGES})
 
 
 @pytest.mark.parametrize(("winner", "owner", "losers"), [
     pytest.param("you make a very small change yourself, on its own branch", "src/agents/se.md",
                  ("never implements", "You do not implement", "do not implement it yourself",
                   "SE never writes any repository"), id="se-own-changes"),
-    pytest.param("Workers never open issues.", "src/skills/work-model/references/worktrees.md",
+    pytest.param("Workers never open issues.", "guidance/work/worktrees/02-local-tickets-and-notes.md",
                  ("throw-away tracker issues", "never copied into tracked files or reports",
                   "create a framework work issue"), id="workers-open-no-issues"),
     pytest.param("A release's kind follows what changed, never the branch name",
-                 "src/skills/work-model/references/delivery.md",
+                 "guidance/work/delivery/02-release-kind.md",
                  ("the branch prefix sets the bump", "proposes the branch prefix's",
                   "The branch prefix only proposes"), id="release-kind"),
     pytest.param("runs as a visible session, never inside a chat or a workflow",
-                 "src/skills/work-model/references/sessions.md",
+                 "guidance/work/sessions/02-visible-sessions.md",
                  ("as a sub-agent you inherit", "such as reviews and checks", "its sub-agents are"),
                  id="reviewers-visible"),
     pytest.param("should take two to four sentences and shall stay within 120 words",
@@ -1281,13 +1353,13 @@ SETTLED = sorted([*PROSE, *(ROOT / "guidance").rglob("*.md"), *(ROOT / "template
                  "guidance/pull-request/field-report/platform-code-legs.md",
                  ("worker step \"Platform code\"",), id="kern-platform-legs"),
     pytest.param("the person's decision wins, otherwise the newer, more specific text, otherwise "
-                 "the note that owns the rule", "src/skills/work-model/SKILL.md", (),
+                 "the note that owns the rule", "guidance/work/04-rules-for-all-roles.md", (),
                  id="later-contradictions"),
 ])
 def test_a_settled_contradiction_leaves_one_text(winner, owner, losers):
     def holding(text):
         return [path.relative_to(ROOT).as_posix() for path in SETTLED
-                if text.casefold() in normalized(path).casefold()]
+                if text.casefold() in " ".join(path.read_text(encoding="utf-8").split()).casefold()]
 
     assert holding(winner) == [owner]
     assert {loser: holding(loser) for loser in losers} == {loser: [] for loser in losers}
@@ -1296,7 +1368,7 @@ def test_a_settled_contradiction_leaves_one_text(winner, owner, losers):
 def test_the_worker_definition_names_the_guidance_notes_of_kern_and_go():
     worker = normalized(AGENTS / "worker.md")
     for note in ("flake-at-base", "test-paths-on-windows", "platform-code-legs"):
-        assert f"[`{note}`](../../guidance/pull-request/field-report/{note}.md)" in worker, note
+        assert f"[`{note}`](guidance/pull-request/field-report/{note}.md)" in worker, note
     for rule in ("go test -count", "filepath.ToSlash", "*_windows.go", "green leg"):
         assert rule not in worker, rule
 
@@ -1343,10 +1415,10 @@ def test_the_release_check_passes_a_release_that_follows_the_work(text):
 def test_releases_follow_the_work_in_the_work_model_se_and_the_integrator():
     assert "**Releases follow the work**: a release is SE's call to the integrator" in model()
     steps = model().split("### Steps only the person approves", 1)[1].split("## Pause", 1)[0]
-    assert "never a release, which [follows the work](#roles-and-flow)" in steps
+    assert "never a release, which [follows the work](guidance/work/01-roles-and-flow.md)" in steps
     assert "never ask the person whether to release" in normalized(AGENTS / "se.md")
     assert "never waiting for the person" in normalized(AGENTS / "integrator.md")
-    dec_011 = normalized(RULE_BOOK).split("### dec-011", 1)[1].split("### dec-012", 1)[0]
+    dec_011 = rule("dec-011")
     assert "the person's decision of 24 Nov 2026" in dec_011
 
 
@@ -1357,9 +1429,7 @@ def test_a_red_integration_branch_is_the_integrators_to_fix_or_file():
     integrator = normalized(BUILT["integrator"])
     assert "**A red integration branch is yours**" in integrator
     assert "too big" in integrator and "`work_tickets.py file`" in integrator
-    wrk_007 = normalized(ROOT / "skills" / "work-model" / "references" / "rules.md").split(
-        "### wrk-007", 1)[1].split("### wrk-008", 1)[0]
-    assert "a red integration branch" in wrk_007
+    assert "a red integration branch" in normalized(ROOT / "skills" / "wrk-007" / "SKILL.md")
 
 
 def test_no_worker_step_times_the_suite():
@@ -1386,14 +1456,14 @@ HANDOVER_ISSUE = re.compile(r"handover`?\s+(issue|label)|labell?ed\s+`?handover|
 
 
 def test_no_built_agent_or_skill_names_a_handover_issue():
-    """The handover is the local file .se/handover.md (src/skills/catch-up/SKILL.md "Close"); no
+    """The handover is the local file .se/handover.md (guidance/se/catch-up/02-procedure.md "Close"); no
     agent or skill the build writes files or reads one on GitHub."""
     built = sorted([*(ROOT / "agents").glob("*.md"), *(ROOT / "skills").rglob("*.md")])
     assert built
     named = [f"{path.relative_to(ROOT).as_posix()}: {match.group(0)}" for path in built
              for match in HANDOVER_ISSUE.finditer(" ".join(path.read_text(encoding="utf-8").split()))]
     assert named == []
-    assert ".se/handover.md" in normalized(ROOT / "skills" / "catch-up" / "SKILL.md")
+    assert ".se/handover.md" in normalized(SKILL)
 
 
 def test_the_se_agent_opens_every_first_message_after_a_start_with_the_live_report():
@@ -1416,7 +1486,7 @@ def test_every_agent_ends_its_turn_with_what_the_person_is_needed_for(agent):
     assert "`Nothing from you right now.`" in rules
     text = normalized(AGENTS / f"{agent}.md")
     assert ("[Every turn ends with what the person is needed for]"
-            "(../skills/work-model/SKILL.md#rules-for-all-roles)") in text
+            "(guidance/work/04-rules-for-all-roles.md)") in text
     assert "`Nothing from you right now.`" in text
 
 
@@ -1427,15 +1497,15 @@ BUILT_MODEL = ROOT / "skills" / "work-model"
 def test_the_built_plugin_carries_the_expectation_rules_for_worker_integrator_and_work_model():
     """#1656 requirements 1 to 3, in the plugin the build writes: the work model's four rules, the
     worker stopping at its box, the integrator escalating without deciding."""
-    model = normalized(BUILT_MODEL / "references" / "scheduling.md")
+    model = normalized(WORK_MODEL / "scheduling")
     section = model.split("## Expectations between modules", 1)[1]
     for rule in ("**Planned:**", "**Gated:**", "**Found mid-work:**", "**Counted:**"):
         assert rule in section
-    assert "(references/scheduling.md#expectations-between-modules)" in normalized(BUILT_MODEL / "SKILL.md")
-    worker = normalized(BUILT_AGENTS / "worker.md")
+    assert "(guidance/work/scheduling/03-expectations-between-modules.md)" in model_text()
+    worker = normalized(AGENTS / "worker.md")
     assert "never add an expectation it does not meet yet" in worker
     assert 'under "Not delivered" write one item opening with `Expectation:`' in worker
-    integrator = normalized(BUILT_AGENTS / "integrator.md")
+    integrator = normalized(AGENTS / "integrator.md")
     assert "A need from another module is escalated to SE, never decided by you" in integrator
 
 
@@ -1446,8 +1516,8 @@ def test_the_worker_learns_from_its_run_before_delivering_and_may_fix_small_thin
     assert "Small fixes are inside the box" in worker.split("## Environment", 1)[0]
     for role in ("worker", "integrator", "se"):
         text = normalized(AGENTS / f"{role}.md")
-        assert "#wrk-012-fix-small-things-where-you-find-them" in text
-        assert "#wrk-013-every-mistake-becomes-a-learning" in text
+        assert "(guidance/rules/wrk/wrk-012.md)" in text
+        assert "(guidance/rules/wrk/wrk-013.md)" in text
 
 
 def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words():
@@ -1460,11 +1530,11 @@ def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words(
                  "a second identical failure stops the work", "**What another issue owns**",
                  "**Unblock others first**"):
         assert rule in rules, rule
-    unblock = normalized(WORK_MODEL.parent / "references" / "scheduling.md").split(
+    unblock = normalized(WORK_MODEL / "scheduling").split(
         "## Unblock others first", 1)[1]
     assert "the scope of a worker is its own work, not the whole system" in unblock
     assert "make sure you are not blocking anybody else" in unblock
     for role in ("worker", "se"):
-        assert "#unblock-others-first" in normalized(AGENTS / f"{role}.md")
+        assert "(guidance/work/scheduling/05-unblock-others-first.md)" in normalized(AGENTS / f"{role}.md")
     withdrawn = re.compile(r"Needed by|--part-of|`Part of|First, for #")
     assert [path.relative_to(ROOT).as_posix() for path in PROSE if withdrawn.search(normalized(path))] == []

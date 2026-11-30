@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
 """Deprecated: the public check is the `se` binary's, `se public-check` (components/public-check,
-AGENTS.md "Public safety").
+guidance/project/public-safety.md).
 
 It hands its options to `se public-check`, the same options with `--se` this SE's root, through the
 public check's door (scripts/public_check_door.py), says so in one line on stderr and answers with

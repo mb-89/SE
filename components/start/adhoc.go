@@ -16,8 +16,9 @@ import (
 //
 // An ad hoc component is a Python component over NATS under the ignored `.se/components/`, so it is
 // never tracked. AddComponent writes its `component.toml` and `__init__.py` from SE's code template
-// python-component, places it in the ad hoc wiring overlay `.se/wiring.toml` the core reads after
-// `wiring.toml`, and says the one step left: restart the core, which picks it up. What keeps being
+// python-component, makes its empty `guidance/` folder, the place of its own guidance notes
+// (adhocGuidance, docs/guidance.md "Notes in folders"), places it in the ad hoc wiring overlay
+// `.se/wiring.toml` the core reads after `wiring.toml`, and says the one step left: restart the core, which picks it up. What keeps being
 // used is promoted to a tracked component under `components/` (retro.py collect names the
 // candidates).
 
@@ -37,6 +38,10 @@ var (
 	adhocComponents = filepath.Join(".se", "components")
 	adhocOverlay    = filepath.Join(".se", "wiring.toml")
 )
+
+// adhocGuidance is the component's own guidance tree, empty at first: its notes go there, never in
+// a prose file.
+const adhocGuidance = "guidance"
 
 // instanceBlock is the overlay wiring's instance for the ad hoc component: placed in its own process.
 func instanceBlock(name string) string {
@@ -78,6 +83,9 @@ func AddComponent(ctx context.Context, se, root, name string) ([]string, error) 
 			return nil, err
 		}
 	}
+	if err := os.MkdirAll(filepath.Join(folder, adhocGuidance), 0o755); err != nil {
+		return nil, err
+	}
 	block := instanceBlock(name)
 	if exists {
 		err = os.WriteFile(overlay, []byte(strings.TrimRight(string(text), "\n")+"\n\n"+block), 0o644)
@@ -93,6 +101,7 @@ func AddComponent(ctx context.Context, se, root, name string) ([]string, error) 
 		"Scaffolded the ad hoc component " + name + ":",
 		"  " + relative + "/component.toml",
 		"  " + relative + "/__init__.py",
+		"  " + relative + "/" + adhocGuidance + "/, empty: the component's own guidance notes go there",
 		"  placed in " + filepath.ToSlash(adhocOverlay),
 		"Restart the core to run it (it reads the overlay at start, about 30 ms): the next session hook does, or stop a running one with `se stop`.",
 		"Edit the files, then call it through kern. What keeps being used is promoted to a tracked components/" + name + "/ (retro.py collect names the candidates).",

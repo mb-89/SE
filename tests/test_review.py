@@ -18,7 +18,10 @@ REPO = "github.com/owner/repo"
 ISSUE_URL = "https://github.com/owner/repo/issues/7"
 FIELD_REPORT = "<!-- se:field-report -->\n**Result:** complete, every test passed\n<!-- se:field-report:end -->"
 DESCRIPTION = f"Fixes {ISSUE_URL}\n\n{FIELD_REPORT}"
-RULE_BOOK = "# Rule book\n\n## gen: everything we do\n\n```text\n# not a heading\n```\n"
+# The rule book is the rules' notes under guidance/rules (rule_book.py `assemble`).
+RULE_NOTES = {"guidance/rules/rule-ids.md": "---\nname: rule-ids\ndescription: 'Ids.'\n---\n\n# Rule book\n",
+              "guidance/rules/gen/rules-gen.md": ("---\nname: rules-gen\ndescription: 'Gen.'\n---\n\n"
+                                                  "# gen: everything we do\n\n```text\n# not a heading\n```\n")}
 
 
 def git(root: Path, *arguments: str) -> str:
@@ -43,7 +46,8 @@ def build_checkout(tmp_path: Path) -> None:
     fake_git.clone(origin, work)
     git(work, "config", "user.name", "alice")
     git(work, "config", "user.email", "alice@example.com")
-    commit(work, review.RULE_BOOK, RULE_BOOK)
+    for path, text in RULE_NOTES.items():
+        commit(work, path, text)
     git(work, "push", "-q", "origin", "main")
     git(work, "switch", "-q", "-c", "feat/x")
     commit(work, "feature.py", "def feature():\n    return 42\n")

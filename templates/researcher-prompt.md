@@ -9,7 +9,7 @@ version: 1.0.0
 kind: interface
 reader: fleet
 says: "A researcher session's prompt: its agent file, the one question, the repository, SE's session, and an optional scope."
-tags: ["prompt", "session", "researcher"]
+tags: ["prompt", "session", "researcher", "work"]
 message: "Act as the researcher agent defined in {se}/agents/researcher.md (read it first, plus the project's AGENTS.md).\nQuestion: {question}\nRepository: {repository}\nSE session: {report_to}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

@@ -63,11 +63,16 @@ def test_an_unreadable_setting_keeps_every_guard_on_and_says_so(tmp_path, text):
     assert all("every guard stays on" in line and "(built in)" not in line for line in lines)
 
 
-PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", "skills/catch-up/SKILL.md",
-              "skills/work-model/SKILL.md", *sorted(
-                  f"skills/work-model/references/{path.name}"
-                  for path in (ROOT / "src" / "skills" / "work-model" / "references").glob("*.md")
-                  if path.name != "rules.md"))
+def _note_skill(note: Path) -> str:
+    """The built skill of a guidance note: `skills/<its name>/SKILL.md`."""
+    head = note.read_text(encoding="utf-8").split("\n---\n", 1)[0]
+    name = next(line.split(":", 1)[1].strip() for line in head.splitlines() if line.startswith("name:"))
+    return f"skills/{name}/SKILL.md"
+
+
+# The built procedures: the agents, and each skill built from the work model's and SE's notes.
+PROCEDURES = ("agents/se.md", "agents/integrator.md", "agents/worker.md", *sorted(
+    _note_skill(note) for folder in ("work", "se") for note in (ROOT / "guidance" / folder).rglob("*.md")))
 
 
 @pytest.mark.parametrize("name", PROCEDURES)
@@ -89,8 +94,7 @@ FIXED_MODE = re.compile(r"steer(?:s)? always|always steer|never queue|steer, nev
 def test_the_messaging_rule_picks_the_mode_by_the_receiving_chat_s_status():
     """#1862 requirement 5: idle is queued, running is steered, a refused steer is resent queued;
     no role or skill names a fixed mode, each cites the rule."""
-    text = " ".join((ROOT / "skills/work-model/references/sessions.md").read_text(encoding="utf-8").split())
-    rule = text[text.index("## Session messages"):text.index("## Visible sessions")]
+    rule = " ".join((ROOT / "guidance/work/sessions/01-session-messages.md").read_text(encoding="utf-8").split())
     assert '**Idle:** queue it (`delivery: "queue"` under Copilot)' in rule
     assert '**Running:** steer it (`delivery: "steer"`)' in rule
     assert "a steer answered `cannotSteer` (the turn ended meanwhile) is resent, identical, with `queue`" in rule

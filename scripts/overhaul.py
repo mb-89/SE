@@ -1051,7 +1051,7 @@ sibling = se_script.loader(__file__)
 
 SE_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = SE_ROOT / ".github" / "ISSUE_TEMPLATE" / "overhaul.md"
-BOOK = Path("src") / "skills" / "work-model" / "references" / "rules.md"
+RULE_TREE = Path("guidance") / "rules"
 OVERHAUL_TITLE = "overhaul-"
 # An overhaul's name is `overhaul-<yyyymmdd>` (work model, Issues); one filed before the name rule
 # is `docs/overhaul-<yyyymmdd>`, and both count.
@@ -1139,10 +1139,10 @@ def checked_by(rule) -> list[str]:
 
 
 def book_rules(root: Path) -> list:
-    """The live rules of the checkout's rule book, else se's."""
+    """The live rules of the checkout's rule notes, else se's."""
     rule_book = sibling("rule_book")
-    path = root / BOOK if (root / BOOK).is_file() else rule_book.BOOK
-    rules, _, _ = rule_book.parse(sibling("work_tickets").read_file(path, "the rule book"))
+    tree = root / RULE_TREE if (root / RULE_TREE).is_dir() else rule_book.TREE
+    rules, _, _ = rule_book.parse(rule_book.assemble(rule_book.read_tree(tree))[0].text)
     return [rule for rule in rules if rule.retired is None]
 
 
@@ -1466,7 +1466,7 @@ def question_problems(text: str) -> list[str]:
 
 def changes_rule(finding: dict) -> bool:
     place = str(finding.get("place") or "").strip().lstrip("./")
-    return place == BOOK.as_posix() or str(finding.get("rule") or "").strip() == NEW_RULE
+    return (place + "/").startswith(RULE_TREE.as_posix() + "/") or str(finding.get("rule") or "").strip() == NEW_RULE
 
 
 def judged(text: str, number: int) -> dict:

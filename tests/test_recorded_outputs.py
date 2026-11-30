@@ -21,7 +21,7 @@ import recorded as r
 import se_doctor
 import test_se_doctor
 
-WORKED_EXAMPLE = r.ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
+WORKED_EXAMPLE = r.ROOT / "docs" / "decision-deck.md"
 
 
 def decision_deck(tmp_path: Path, se: Path) -> str:

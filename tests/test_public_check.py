@@ -680,7 +680,7 @@ def test_the_ci_gate_runs_the_check_with_the_events_flags(tmp_path: Path, fake_p
     else:
         assert asked == [["--rev", after, "--push", before, "--branch", "main", "--default-branch", "main"]]
     assert result.returncode == (1 if refused else 0), result.stdout + result.stderr
-    error = "::error::public-check (components/public-check, AGENTS.md 'Public safety') refused the commits"
+    error = "::error::public-check (components/public-check, guidance/project/public-safety.md) refused the commits"
     assert (error in result.stdout) is refused
     if refused:
         assert "attribution-trailer" in result.stdout and "turn off the editor's co-author setting" in result.stdout

@@ -614,3 +614,14 @@ def test_a_resolution_that_differs_from_the_pins_fails_until_pin_rewrites_them(c
     assert code == 0 and se_guidance.pin_differences(se_guidance.load(project)) == []
     code, out, _ = run(capsys, "pin", "--root", str(project))
     assert out == "tests/guidance-pins.yaml: up to date\n"
+
+
+def test_a_modules_project_folder_stays_its_own(project):
+    """A module's guidance/project/ is its own repository's guidance (what its AGENTS.md held): a
+    project that uses the module never reads it, and its own guidance/project/ it reads."""
+    lib = project / ".se" / "modules" / "lib"
+    note(lib, "guidance/project/lib-tests.md", "lib-tests")
+    note(project, "guidance/project/own-tests.md", "own-tests")
+    template(project, "prompt", ["project"])
+    names = [found.name for found in se_guidance.load(project).notes]
+    assert "own-tests" in names and "lib-tests" not in names

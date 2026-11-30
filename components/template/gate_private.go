@@ -10,7 +10,7 @@ import (
 	publiccheck "se/components/public-check"
 )
 
-// The private terms of a GitHub write (AGENTS.md "Public safety", work issue
+// The private terms of a GitHub write (guidance/project/public-safety.md, work issue
 // public-writes-check-private-terms): every write's text is checked against the public check's
 // lists, a free one too; a term refuses the write to a public repository and is warned about in a
 // private one's, each answer naming the target repository, whether it is public, the field and the

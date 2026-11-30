@@ -126,7 +126,7 @@ class QueueError(Exception):
 
 
 # Relative to se's checkout: an absolute path would carry a user profile path into logs.
-WITHOUT_GH = "src/skills/work-model/references/without-gh.md#without-gh"
+WITHOUT_GH = "guidance/work/without-gh/01-without-gh.md"
 
 
 class MissingGhError(QueueError):

@@ -2,7 +2,7 @@
 """The adapter sync contract's helper: a verb guard, one logged write path, secrets and artifacts.
 
 The contract itself is owned by the work model's "Adapter sync contract"
-(src/skills/work-model/SKILL.md); this module is its reusable part, standard library only, so an
+(guidance/work/provides/02-adapter-sync-contract.md); this module is its reusable part, standard library only, so an
 adapter in any project imports it from its se module (`<se>/scripts/adapter_sync.py`).
 """
 

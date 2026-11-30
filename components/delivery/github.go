@@ -24,7 +24,7 @@ type GitHub struct {
 }
 
 // WithoutGH is the work model's section on working where the host has no gh.
-const WithoutGH = "src/skills/work-model/references/without-gh.md#without-gh"
+const WithoutGH = "guidance/work/without-gh/01-without-gh.md"
 
 // ghEnvironment keeps gh from asking anything of a person.
 var ghEnvironment = []string{"GH_PROMPT_DISABLED=1"}

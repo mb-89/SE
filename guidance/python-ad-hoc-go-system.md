@@ -11,7 +11,7 @@ The person's principle of 22 Nov:
 
 - **Ad hoc is Python.** A script an agent writes while working, or an ad hoc component under
   `.se/components/`, is Python and stays untracked
-  ([gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first)).
+  ([gen-001](rules/gen/gen-001.md)).
 - **The system tends to Go.** What the system keeps, a component under `components/` or in kern,
   is written in Go, and a Python part that becomes part of the system is ported, also where a
   larger change touches it anyway. Go starts in milliseconds and its types carry the checks

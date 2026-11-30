@@ -10,7 +10,7 @@ version: 1.2.0
 kind: interface
 reader: fleet
 says: "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, the person's request to push the work branch and open the pull request, a box's branch and poll, and an optional scope."
-tags: ["prompt", "session", "worker"]
+tags: ["prompt", "session", "worker", "project", "work", "delivery", "sessions", "scheduling", "worktrees", "other-repositories", "provides", "without-gh", "copilot"]
 message: "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\nThe person asks this session to push its work branch and open its pull request, whose description is its field report, as the work model's delivery says.\n{box}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

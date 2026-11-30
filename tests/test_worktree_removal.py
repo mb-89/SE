@@ -1,6 +1,6 @@
 """SE's worktree clean-up forces no removal it does not name.
 
-Holds the bullet "Removal happens only after integration" of `src/skills/work-model/SKILL.md`
+Holds the bullet "Removal happens only after integration" of `guidance/work/worktrees/01-worktrees.md`
 "Worktrees", and its words "never `git worktree remove --force` (it follows links into other
 checkouts)", for SE's own forced removals: every forced worktree removal in SE's scripts and Go
 components is one of `FORCED_REMOVALS`, each with its reason. The two steps before `git worktree remove`, which change

@@ -110,7 +110,7 @@ script's commands and options are SE's public surface; `scripts/api_surface.py` 
   removed entry the base did not mark deprecated. `deliver` and `integrate` run it before their
   suites, and CI's field-report step on the pull request, so a delivery learns it first.
 - An honest version: it also refuses a removal the field report names on no `**Breaking:**` line,
-  which makes the release major ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
+  which makes the release major ([Release kind](../guidance/work/delivery/02-release-kind.md)).
 
 #### The tree
 

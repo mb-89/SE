@@ -81,8 +81,8 @@ Self-tests:
 ```
 
 - **The counts** are what the plugin's layout loads, as the documentation's pages list them:
-  [Skills](skills.md), guidance notes aside; [Rules](rules.md), the rule book's and every guidance
-  note; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
+  [Skills](skills.md), guidance notes aside; [Rules](rules.md), every guidance note, the rule book's
+  rules among them; [Sub-agents](sub-agents.md), every agent but SE. `se_plugin.py build` writes the three pages
   from the layout it builds.
 - **The table** holds SE first, then SE's [required components](#required-components) as they
   answered, then every component of the project's tree that its `se.lock` holds, nested ones
@@ -151,7 +151,7 @@ greeting runs.
   The session is told one `SE root:` line, and why the host's plugin can be older.
 - **The handover**, where the project's checkout holds `.se/handover.md`, is one line of it: the
   previous SE session on this machine wrote it
-  ([catch-up's Close](../src/skills/catch-up/SKILL.md#procedure)).
+  ([catch-up's Close](../guidance/se/catch-up/02-procedure.md)).
 - **The person sees the report alone**, a stop of the start (`SE cannot start`) above it.
 - **SE's first message shows it, live, after every start**: a host may show the person no hook
   output (a Claude Code cloud session does not), so the hand-over never says the report was shown

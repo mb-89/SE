@@ -1,7 +1,6 @@
 #!/bin/sh
 # Runs the se verb given first, with the arguments after it, on the repository in the working
-# directory: se's public check, `se public-check` (components/public-check, AGENTS.md "Public
-# safety"), whose verdict names the commit of se's checkout, this folder's parent (`--se`), and the
+# directory: se's public check, `se public-check` (components/public-check, guidance/project/public-safety.md), whose verdict names the commit of se's checkout, this folder's parent (`--se`), and the
 # windows-parity check, `se windows-parity` (components/checks/windows.go). In se's own checkout
 # (the working directory lies in it) scripts/go_door.py runs it, with the binary built from that
 # tree (`own_checkout`), so a commit there is checked by the checks of the tree it commits, as CI

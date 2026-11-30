@@ -5,7 +5,7 @@ tags: [work]
 ---
 
 A public repository is publishable at any time
-([pub-001](../src/skills/work-model/references/rules.md#pub-001-publishable-at-any-time)), and so is
+([pub-001](rules/pub/pub-001.md)), and so is
 everything written to it on GitHub: an issue, a comment, a pull request description. On 25 Nov a
 session that worked on a public and a private repository at once wrote a private repository's name
 into a public pull request, as a command example in SE's documentation. An example was the leak.
@@ -28,7 +28,7 @@ bracketed, `[SL]`, never `@SL@`: an `@` before a dotted word reads as an e-mail 
 
 ## The check
 
-SE's public check refuses what its lists hold in commits (AGENTS.md "Public safety"), and SE's
+SE's public check refuses what its lists hold in commits (guidance/project/public-safety.md), and SE's
 template gate checks every GitHub write's text against the same lists: a term of the checkout's
 private list (`.public-check.local`, never checked in) is refused in a public repository and warned
 about in a private one, the answer naming the target repository and whether it is public; where the

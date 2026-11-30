@@ -36,7 +36,7 @@ adapter:
 {{says}}
 
 - This repository is open source and publishable at any time: SE's public check runs on every
-  commit and push (SE's AGENTS.md "Public safety"); use generic names (`<name>`, `alice`,
+  commit and push (SE's guidance/project/public-safety.md); use generic names (`<name>`, `alice`,
   `example.com`).
 - One owner per fact; everything else links to it.
 - No backwards compatibility unless asked.

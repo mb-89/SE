@@ -15,7 +15,7 @@ import (
 	"kern/v4/git"
 )
 
-// Hooks is the folder of se's git hooks, beside the se-script they run (AGENTS.md "Public safety").
+// Hooks is the folder of se's git hooks, beside the se-script they run (guidance/project/public-safety.md).
 const Hooks = ".githooks"
 
 // Stopped is the hooks a checkout's own hooks folder holds that stop running once core.hooksPath

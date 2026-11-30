@@ -35,8 +35,21 @@ def repository(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def test_the_scanned_texts_include_the_rule_book() -> None:
-    assert ROOT / "src" / "skills" / "work-model" / "references" / "rules.md" in references.scanned_texts(ROOT)
+def test_the_scanned_texts_include_the_rule_notes() -> None:
+    assert ROOT / "guidance" / "rules" / "pub" / "pub-001.md" in references.scanned_texts(ROOT)
+
+
+def test_a_link_to_a_missing_guidance_note_fails(repository: Path) -> None:
+    note = repository / "guidance" / "rules" / "gen" / "gen-001.md"
+    note.parent.mkdir(parents=True)
+    note.write_text("# gen-001 A rule\n", encoding="utf-8")
+    source = repository / "AGENTS.md"
+    text = ("Read [gen-001](guidance/rules/gen/gen-001.md) and [gen-999](guidance/rules/gen/gen-999.md);\n"
+            "the note `guidance/rules/pub/pub-001.md` is gone too.\n")
+    found = references.dangling(text, repository, source)
+    assert [finding.item for finding in found] == ["guidance/rules/gen/gen-999.md",
+                                                    "guidance/rules/pub/pub-001.md"]
+    assert repository / "guidance" / "rules" / "gen" / "gen-001.md" in references.scanned_texts(repository)
 
 
 def test_a_dead_path_and_an_unknown_subcommand_fail(repository: Path) -> None:

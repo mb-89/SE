@@ -13,7 +13,7 @@ import (
 var Verb = cli.Verb{
 	Name: "public-check",
 	Args: "[text | rewrite --repo CLONE [--identity 'NAME <EMAIL>']] [--repo DIR] [--se DIR] [--staged | --rev REV | --message-file FILE | --built PATH] [--range REVS | --history REVS | --no-history] [--push BEFORE --branch B --default-branch D] [--remote NAME] [--digests]",
-	Doc:  "refuse work-specific or personal content (AGENTS.md 'Public safety'); `text` answers a text verb, the request's JSON on stdin; `rewrite` rewrites a fresh clone's history once (rewrite.go)",
+	Doc:  "refuse work-specific or personal content (guidance/project/public-safety.md); `text` answers a text verb, the request's JSON on stdin; `rewrite` rewrites a fresh clone's history once (rewrite.go)",
 	Lead: true,
 	Flags: func(fs *flag.FlagSet) {
 		fs.String("repo", ".", "repository to check; default: the working directory")
