@@ -3,9 +3,11 @@ package checks
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	publiccheck "se/components/public-check"
 	"sort"
 	"strings"
 	"testing"
@@ -111,7 +113,7 @@ func TestWithoutAnOriginTheNeutralHomeCheckIsSkippedWithItsReason(t *testing.T) 
 func TestACheckoutWithoutAReadmeOrDoorsOrInventoryIsToldSo(t *testing.T) {
 	root := t.TempDir()
 	t.Cleanup(git.Use(tree{}))
-	h := &Hygiene{Root: root, SE: root, Run: scripted(t, nil), ctx: context.Background()}
+	h := &Hygiene{Root: root, SE: root, Run: scripted(t, nil), PublicCheck: passed, ctx: context.Background()}
 	if found, _ := h.readme(); !reflect.DeepEqual(found, []string{"README.md: missing; every project opens with its one-page README"}) {
 		t.Errorf("readme: %q", found)
 	}
@@ -277,5 +279,31 @@ func TestACheckLeftAtWarnWithNothingFoundIsRefusedNamingTheStepToError(t *testin
 	out.Reset()
 	if code := Report(context.Background(), h, []string{"enums"}, &out); code != 0 {
 		t.Errorf("a project's checkout: exit %d: %s", code, out.String())
+	}
+}
+
+// passed stands in for the public check, which the component's own tests hold
+// (components/public-check): it passes.
+func passed(*publiccheck.Options, io.Writer) int { return 0 }
+
+// The check public reads the public check's refusal: its hit lines, without the check's warnings
+// and summary of a pass; a check that cannot run is a check that could not run.
+func TestThePublicCheckIsTheComponentsOverSesOwnLine(t *testing.T) {
+	var asked *publiccheck.Options
+	h := &Hygiene{Root: "repo", SE: "se", PublicCheck: func(o *publiccheck.Options, out io.Writer) int {
+		asked = o
+		io.WriteString(out, "public-check: warning: no local list\nx.txt:1:1: user-profile-path\npublic-check: FAILED with 1 hit(s)\n")
+		return 1
+	}}
+	found, err := h.public()
+	if err != nil || len(found) != 2 || found[0] != "x.txt:1:1: user-profile-path" {
+		t.Fatalf("found %q, %v", found, err)
+	}
+	if !asked.OwnLine || asked.Repo != "repo" || asked.SE != "se" {
+		t.Fatalf("asked %+v", asked)
+	}
+	h.PublicCheck = func(*publiccheck.Options, io.Writer) int { return 2 }
+	if _, err := h.public(); err == nil {
+		t.Fatal("a check that cannot run passes")
 	}
 }

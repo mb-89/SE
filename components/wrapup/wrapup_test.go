@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	publiccheck "se/components/public-check"
 	"slices"
 	"strings"
 	"testing"
@@ -31,6 +33,19 @@ type doors struct {
 	posted   []string // the bodies gh posted
 }
 
+// check stands in for the public check, which the component's own tests hold
+// (components/public-check): it refuses a report holding the profile path, naming its place.
+func (d *doors) check(o *publiccheck.Options, out io.Writer) int {
+	d.programs = append(d.programs, []string{"se", "public-check", "--built", o.Built})
+	data, _ := os.ReadFile(o.Built)
+	if strings.Contains(string(data), profile) {
+		io.WriteString(out, "built:report.md:2:5: user-profile-path\npublic-check: FAILED with 1 hit(s)\n")
+		return 1
+	}
+	io.WriteString(out, "public-check: passed\n")
+	return 0
+}
+
 func (d *doors) run(_ context.Context, _ string, argv []string) (string, string, int, error) {
 	d.programs = append(d.programs, argv)
 	script := ""
@@ -38,12 +53,6 @@ func (d *doors) run(_ context.Context, _ string, argv []string) (string, string,
 		script = filepath.Base(argv[6])
 	}
 	switch {
-	case script == "public_check.py":
-		data, _ := os.ReadFile(argv[len(argv)-1])
-		if strings.Contains(string(data), profile) {
-			return "built:report.md:2:5: user-profile-path\n", "public-check: FAILED with 1 hit(s)\n", 1, nil
-		}
-		return "", "public-check: passed\n", 0, nil
 	case argv[0] == "gh" && argv[1] == "auth":
 		if d.gh {
 			return "", "", 0, nil
@@ -89,7 +98,7 @@ func session(t *testing.T, kind string) (Env, *doors) {
 	t.Helper()
 	d := &doors{gh: true, worktree: "/work/project.worktrees/landed"}
 	root := t.TempDir()
-	e := Env{Root: root, SE: seRoot, Session: "session_" + kind, Kind: kind, Run: d.run, Git: d.runGit,
+	e := Env{Root: root, SE: seRoot, Session: "session_" + kind, Kind: kind, Run: d.run, Git: d.runGit, PublicCheck: d.check,
 		Now: func() time.Time { return time.Date(2026, 11, 29, 18, 0, 0, 0, time.UTC) }, Out: &bytes.Buffer{}}
 	return e, d
 }

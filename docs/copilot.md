@@ -325,7 +325,7 @@ the filled file is pasted as the comment on #1172, "Monday: the owner's first Co
 9. **Record the smoke test.** In SE's checkout, `COPILOT_GITHUB_TOKEN=<token> bash
    scripts/copilot_smoke.sh --record`. Expect `copilot smoke: passed: greeting ... and se tool status
    answered`; commit `tests/fixtures/copilot/smoke.jsonl` once `uv run python
-   scripts/public_check.py --repo .` passes over it.
+   se public-check --repo .` passes over it.
 
 Claude Code's spawn of the door through a root `.mcp.json` (#1122) is no Copilot point and not on
 this list: no such file is committed. The cloud agent's point (#1121) is in its own section below,

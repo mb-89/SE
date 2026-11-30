@@ -8,8 +8,8 @@ of change count as risky, RISKS by default:
 - `major`: the landing releases a major version (its release trailer's kind);
 - `rule-book`: the change edits the rule book, AGENTS.md or the work model's rules.md;
 - `role-file`: the change edits an agent's role file, `src/agents/<name>.md`;
-- `history`: the change rewrites history: it edits `scripts/rewrite_history.py`, or its work
-  issue's Package kind says it rewrites history.
+- `history`: the change rewrites history: it edits the history rewrite,
+  `components/public-check/rewrite.go`, or its work issue's Package kind says it rewrites history.
 
 A risky change lands only with a reviewer's verdict `pass` or `pass with open points` on its work
 pull request (`review.py file`'s comment) for the head that lands; otherwise `integrate` refuses it
@@ -36,7 +36,7 @@ RISKS = ("major", "rule-book", "role-file", "history")
 RISK_PATHS = {
     "rule-book": ("AGENTS.md", "src/skills/work-model/references/rules.md"),
     "role-file": ("src/agents/*.md",),
-    "history": ("scripts/rewrite_history.py",),
+    "history": ("components/public-check/rewrite.go",),
 }
 #: What a work issue's Package kind says for a change that rewrites history.
 HISTORY_WORDS = re.compile(r"\brewrit\w*\s+(?:the\s+|its\s+|git\s+)?history\b|\bhistory\s+rewrite",
