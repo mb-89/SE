@@ -723,7 +723,7 @@ On main, released as 17.0.0 at the next release.
   checks, a page's look and the Timeline are the `se` binary's render component
   ([components/render](../components/render/render.go)), each a lead of `se render` taking
   `--se <se>`, SE's checkout. A retro's and an overhaul's deck is `se render run-deck`, which
-  `retro.py deck` and `retro.py overhaul-deck` ask.
+  `retro.py deck` and `overhaul.py deck` ask.
   - `build_docs.py`, `deck.py`, `research_report.py`, `story_check.py`, `deck_look.py` and
     `timeline.py` stood through SE 24's minor releases as deprecated forwards to their verbs and
     are gone in this release; `retro_deck.py`, which had no command line, went with the port.
@@ -764,6 +764,20 @@ On main, released as 17.0.0 at the next release.
   state each re-delivered branch's kind in its report's Release kind.
 - **Check:** `git grep -n "Re-integration kind" -- .github` prints nothing.
 
+### The public check is the se binary's
+
+- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
+  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
+  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
+  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
+    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
+  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
+    `components/` where no placed binary carries the verb.
+- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
+  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
+- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
+  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
+
 ### The overhaul's facts and code check are `se overhaul`; its run is `retro.py`'s
 
 - **Change:** the overhaul's pruning facts, their scrutiny and its code check run in Go, `se
@@ -784,20 +798,6 @@ On main, released as 17.0.0 at the next release.
     "overhaul", "check", "--repo", "."]`, which builds the verb where the session's binary is older.
 - **Check:** `git grep -n "overhaul.py"` prints nothing, and `se overhaul check --repo .; echo $?`
   prints `0` last.
-
-### The public check is the se binary's
-
-- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
-  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
-  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
-  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
-    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
-  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
-    `components/` where no placed binary carries the verb.
-- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
-  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
-- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
-  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
 ## obs 6
 
