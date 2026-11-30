@@ -1,7 +1,7 @@
 # se:template se/python-module 1.0.0
-"""The one door to the public check, SE's Go component `components/public-check` (AGENTS.md "Public
-safety"): a Python script runs the check or asks one of its text verbs here and keeps no detector of
-its own (work issue "go-port-replaces-original"; `components/ports.toml` names the port).
+"""The one door to the public check, SE's Go component `components/public-check`
+(guidance/project/public-safety.md): a Python script runs the check or asks one of its text verbs
+here and keeps no detector of its own (work issue "go-port-replaces-original"; `components/ports.toml` names the port).
 
 `check` runs `se public-check <flags>` on a checkout and answers its exit code and output, as the
 hooks and CI's check job run it. The text verbs ask `se public-check text`, the request's JSON on

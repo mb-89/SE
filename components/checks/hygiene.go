@@ -15,7 +15,7 @@ import (
 )
 
 // SE's own checkout's hygiene, `se hygiene`: the checks of the repository, not of its code
-// (AGENTS.md "Tests"). They read the checkout through kern's git door, so they are a check of the
+// (guidance/project/tests.md). They read the checkout through kern's git door, so they are a check of the
 // tree (se.toml `[tests.checks.hygiene]`, run before the suite wherever it runs), not tests; their
 // logic is tested on fixtures (parity_test.go, hygiene_test.go), and each check lives with its kind
 // (tree.go, code.go, registries.go). `se hygiene [--repo DIR] [--se DIR]` runs them all: exit code
@@ -37,7 +37,7 @@ import (
 //   - public: the checkout passes its public check (pub-001), with its history: SE's own line
 //     (components/public-check, `se public-check --own-line`), run in this process;
 //   - neutral-home: no tracked text file names the owner of the checkout's origin, nor its
-//     `<owner>/<repository>`, which kern's home reads from origin (AGENTS.md "Neutral home"),
+//     `<owner>/<repository>`, which kern's home reads from origin (guidance/project/neutral-home.md),
 //     outside HomeAllowed; a workflow or action (`.github/workflows/`, `.github/actions/`, at any
 //     depth) is checked even inside an allowed folder; a checkout whose home cannot be known skips
 //     it, naming why;

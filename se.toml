@@ -252,8 +252,8 @@ root_mcp = false
 claude_mcp = false
 
 # The outside skills each role relies on, `<plugin>@<marketplace>:<skill>`: se_plugin.py build
-# preloads them into that agent and the start greeting names one the session lacks (AGENTS.md
-# "Agents and skills"). SE's agents rely on none outside SE today.
+# preloads them into that agent and the start greeting names one the session lacks
+# (guidance/project/agents-and-skills.md). SE's agents rely on none outside SE today.
 [roles.se]
 skills = []
 
@@ -287,10 +287,10 @@ subset_tests = "warn"
 "scripts/retro.py" = "the retro's collect, check, deck and file, its due asking the Go trigger (components/review-due); collect and file move out (overhaul #1993 finding 17)"
 "scripts/se_modules.py" = "module sync, pins and locks, one job; it moves to Go with the start (overhaul #1993 finding 16)"
 "scripts/overhaul.py" = "the overhaul's read, facts, deck and file; facts stay Python, as they read the syntax tree, and the test and file scrutiny's facts are scripts/overhaul_scrutiny.py's; the rest moves with the retro's (overhaul #1993 finding 17)"
+"scripts/se_guidance.py" = "the guidance command, one job: read the trees, resolve, project, check and deliver the notes with their session record; it becomes Go `guidance` (docs/scripts-become-components.md)"
 "scripts/se_components.py" = "places SE's commands as kern components, one job; it shrinks as the commands move to Go"
 "components/template/load.go" = "one job, loading a template document, in the Go engine; split if it grows"
 "components/template/check.go" = "one job, checking a template document, in the Go engine; split if it grows"
-"src/skills/work-model/references/rules.md" = "the rule book, one reference read on demand by its anchors, one rule per section"
 "docs/upgrading.md" = "the one upgrade guide, a section per breaking release and its steps, which upgrade_guide.py show prints by version; a past release's sections go once no supported SE upgrades from it"
 "docs/retro-*.md" = "a dated record of one retro's findings, kept whole (the owner's decision, 2026-11-24)"
 "tests/test_work_ticket_issues.py" = "the issue tests of scripts/work_tickets.py; they split with it"

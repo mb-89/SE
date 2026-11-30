@@ -1,6 +1,6 @@
 ---
 # The message an integrator at the top level sends SE once `work_tickets.py escalate` has
-# labelled the work issue and commented its question (src/agents/integrator.md "Escalate and
+# labelled the work issue and commented its question (guidance/work/integrator/04-escalate-and-improve.md "Escalate and
 # improve"): the question, the options and the recommendation, and who decides, so no message
 # asks another agent for a decision that belongs to the person. Its schema is generated into
 # scripts/interfaces/, which work_tickets.py escalate writes it through. components/template's

@@ -1,5 +1,5 @@
-# The public term list of the public check, components/public-check (rule: AGENTS.md "Public
-# safety"): the generic terms every source is checked against, built into the se binary. Terms a
+# The public term list of the public check, components/public-check (rule:
+# guidance/project/public-safety.md): the generic terms every source is checked against, built into the se binary. Terms a
 # source keeps private, and public entries it switches off, go into its local list,
 # .public-check.local, which is never checked in.
 #

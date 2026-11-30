@@ -30,14 +30,14 @@ key, which matches no project identity and so verifies nothing.
 
 `work_tickets.py push` refuses without one, and `work_tickets.py release` commits its release
 with that identity explicitly, whatever the checkout's configuration or environment says. The
-[public check](../AGENTS.md#public-safety) refuses a commit not yet pushed whose author or committer
+[public check](../guidance/project/public-safety.md) refuses a commit not yet pushed whose author or committer
 differs from it.
 
 `integration_branch` is owned by the
-[work model](../src/skills/work-model/references/delivery.md#integration-branch).
+[work model](../guidance/work/delivery/01-integration-branch.md).
 
 `public_check` makes `work_tickets.py integrate` run se's
-[public check](../AGENTS.md#public-safety) on the merged tree and every merged commit before it pushes
+[public check](../guidance/project/public-safety.md) on the merged tree and every merged commit before it pushes
 its landing branch; on a failure it pushes nothing, leaves the integration branch as it was and
 escalates. `work_tickets.py push` runs its push gate first.
 
@@ -53,7 +53,7 @@ remote-tracking branches count as held by origin; a local tag proves nothing abo
 The check before every push knows its destination remote: it gates each commit that remote does
 not hold yet, and a local-list line `remote:<remote name> <regex>` stops only the pushes to that
 remote, so one checkout with two remotes keeps a term from one while the other may receive it.
-The local list's line forms are [Public safety](../AGENTS.md#public-safety)'s.
+The local list's line forms are [Public safety](../guidance/project/public-safety.md)'s.
 
 `components` is the project's component listing command, an argument array run without a shell
 in the checkout, such as obs's `["uv", "run", "obs-components"]`.
@@ -83,7 +83,7 @@ integration branch the one commit it lands as ([Landing on main](#landing-on-mai
 `integrate` writes it, and `work_tickets.py release-trailer` prints it:
 
 - the field report's "Release kind", which the
-  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns, on every
+  [work model](../guidance/work/delivery/02-release-kind.md) owns, on every
   landing, a second round of a branch that landed before too: what the landing changes decides
   it, never whether its branch landed before; a missing or unknown kind is refused before
   anything is merged.
@@ -93,7 +93,7 @@ integration branch the one commit it lands as ([Landing on main](#landing-on-mai
     `<type>/` prefix): `feature` (or `feat`) `minor`; `fix`, `perf`, `chore` or `docs` `patch`.
 
 `work_tickets.py release` is the release, which the integrator runs only when SE asks
-([integrator](../src/agents/integrator.md#release)). One release raises the version once, by the
+([integrator](../guidance/work/integrator/03-release.md)). One release raises the version once, by the
 highest kind recorded since the last release, whose commit the tag of the current version names:
 
 - On `land/release-v<new>` at origin's newest integration branch it rewrites only `version`, runs
@@ -152,7 +152,7 @@ below, a positive number of hours, default 12; other keys are refused.
   `work_tickets.py capacity` prints how many more may start: the limit less those running, on a
   local device also its cores and memory.
 - **Who holds it.** `start` refuses a start beyond it. Without gh it reads the workers running
-  through kern's relay, or from `--running <file>`. An [integrator](../src/agents/integrator.md)
+  through kern's relay, or from `--running <file>`. An [integrator](../guidance/work/integrator/01-procedure.md)
   starts no more, and after each landing starts the next startable issue, so a worker that
   finished frees its place. The [dispatcher](fleet.md#dispatcher) fires nothing while the limit is
   reached.
@@ -193,7 +193,7 @@ forbids = ["go", "run", "./cmd/kern", "forbids"]
 
 `[commit_checks]` names a project's own commit checks, each a name and its command, an argument
 array run without a shell. se's commit hook (`.githooks/pre-commit`, after the
-[public check](../AGENTS.md#public-safety)) runs each in a copy of the staged tree, so code that
+[public check](../guidance/project/public-safety.md)) runs each in a copy of the staged tree, so code that
 breaks one is refused before it is committed, not first at landing.
 
 - **The staged tree.** The copy holds the index, the tree the commit records: an unstaged edit
@@ -206,7 +206,7 @@ breaks one is refused before it is committed, not first at landing.
   se's scripts with no se clone and no pin, such as `readme = ["uv", "run", "--no-project",
   "python", "<se>/scripts/readme.py", "check"]`; se's `scripts/` leads every check's `PYTHONPATH`.
 - **Every project.** A repository whose checkout runs se's hooks runs its own table
-  ([Public safety](../AGENTS.md#public-safety), "Hooks"); unset, the hook runs nothing more.
+  ([Public safety](../guidance/project/public-safety.md), "Hooks"); unset, the hook runs nothing more.
   `scripts/commit_checks.py` owns the table and the run.
 
 ### Rule of five
@@ -218,7 +218,7 @@ surfaces = [".", "spec", "src"]
 ```
 
 `[rule_of_five]` sets the check of the rule of five
-([doc-006](../src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)).
+([doc-006](../guidance/rules/doc/doc-006.md)).
 `scripts/rule_of_five.py` owns what it counts and what each level does.
 
 - `level` is `error` where unset: a new project starts clean and stays so. A project whose
@@ -236,7 +236,7 @@ project's required check, `check` unless `[integrate] check` names another, as o
 tested base.
 
 se's `main` ruleset allows no force push and no deletion, keeps the history linear and requires
-`check` ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)). How that commit reaches `main` is the
+`check` ([guidance/project/public-safety.md](../guidance/project/public-safety.md)). How that commit reaches `main` is the
 setting `landing` below. `work_tickets.py integrate` does all of it:
 
 1. It merges the work branch into origin's newest integration branch on `land/<branch>` (the
@@ -292,7 +292,7 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      CI no longer gives.
    - The check's field-report step reads that marker and checks the description of work pull
      request `<n>`, the field report, against its work issue
-     ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).
+     ([guidance/project/public-safety.md](../guidance/project/public-safety.md)).
 3. It waits for the project's required check on the landing head, by the name `[integrate]
    check` gives it (`check` built in), polling every 30 s for up to an hour; a conclusion other
    than success merges nothing and escalates. A repository whose host has no
@@ -356,7 +356,7 @@ earlier ones give (`<pull number from step 1>`). Both paths run that one plan:
   label.
 
 The same split holds for `refs request` and `refs apply` (the work model's
-[Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)):
+[Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)):
 without a signed-in `gh` each prints its comment, dispatch and run steps, and `--read-back` checks
 the refs through `git ls-remote` and prints the rest.
 
@@ -364,7 +364,7 @@ the refs through `git ls-remote` and prints the rest.
 
 Where `gh` reaches GitHub over REST (Claude Code's cloud: `gh api` answers though `gh auth
 status` fails), no command hands off and the relay is not used: each reads and writes GitHub itself
-in one call (the work model's [Without gh](../src/skills/work-model/references/without-gh.md#without-gh) owns the
+in one call (the work model's [Without gh](../guidance/work/without-gh/01-without-gh.md) owns the
 order of the paths). The relay is the path where REST does not answer either.
 
 Where kern serves the checkout with its GitHub component on the relay backend (a cloud session

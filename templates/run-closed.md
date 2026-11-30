@@ -1,6 +1,6 @@
 ---
 # The one message a retro or an overhaul sends SE's session once its report is posted and its issue
-# closed (src/agents/retro.md "Hand back"): a short report, as fleet messages are worded so a
+# closed (guidance/work/retro/01-procedure.md "Hand back"): a short report, as fleet messages are worded so a
 # session's safety check lets them through (work issue "fleet-messages-as-templates"). The report
 # and the outcomes are on the run's issue, where SE reads them; the message never asks SE for a
 # decision that belongs to the person. Its schema is generated into scripts/interfaces/; no code

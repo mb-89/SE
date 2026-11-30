@@ -23,6 +23,10 @@ gets from the note. A note's depth is the number of folders between it and `guid
 are every folder name on that way and its own `tags`, as one set. A tag and a name are lowercase
 words of letters and digits joined by single dashes (TAG).
 
+**The project's own folder.** `guidance/project/` holds the guidance of the tree's own repository,
+what its `AGENTS.md` held (docs/guidance.md "Moving SE's guidance into notes"): a module's
+`guidance/project/` is not read by a project that uses the module (OWN_FOLDER).
+
 **Templates.** Each template note `templates/<name>.md` of a source is the template `<name>`
 with the tags of its front matter's `tags` list (none where it sets none), read as
 the Go template engine reads the note (`se template notes`); a project's template replaces a
@@ -207,6 +211,12 @@ class Loaded:
     templates: dict[str, Template]
     findings: list[str]
     root: Path
+
+
+#: The folder of a tree that holds the project's own guidance, what its `AGENTS.md` held: its
+#: commands, tests and rules of its own repository. It is the project's alone: a project that uses a
+#: module reads every folder of the module's tree but this one.
+OWN_FOLDER = "project"
 
 
 # Reading.
@@ -394,6 +404,8 @@ def load(root: Path) -> Loaded:
         tree = source.root / TREE
         if tree.is_dir():
             for path in sorted(tree.rglob("*.md")):
+                if source.module and path.relative_to(tree).parts[0] == OWN_FOLDER:
+                    continue
                 if path.is_file():
                     note = read_note(source, path, findings)
                     if note is not None:

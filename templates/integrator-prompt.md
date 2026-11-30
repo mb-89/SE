@@ -10,7 +10,7 @@ version: 1.0.0
 kind: interface
 reader: fleet
 says: "An integrator session's prompt: its agent file, the repository, the main checkout it owns, SE's session for escalations, and an optional scope."
-tags: ["prompt", "session", "integrator"]
+tags: ["prompt", "session", "integrator", "project", "work", "delivery", "sessions", "scheduling", "worktrees", "other-repositories", "provides", "without-gh", "copilot"]
 message: "Act as the integrator agent defined in {se}/agents/integrator.md (read it first, plus the project's AGENTS.md).\nRepository: {repository}\nMain checkout: {checkout}\nSE session for escalations: {report_to}\n{scope}\n{notes}"
 applies:
   actions: ["session.create"]

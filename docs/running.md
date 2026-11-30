@@ -115,8 +115,8 @@ obs = "~/src/obs"                     # use this checkout of component obs if th
   MCP server off. `SE_KERN=off` is another switch, which keeps commands direct.
 
 Work queue tracker, worktree and mirror settings are documented in the
-[work model](../src/skills/work-model/references/project.md#what-the-project-provides), the `[outside]` table in its
-[Outside issues](../src/skills/work-model/references/other-repositories.md#outside-issues).
+[work model](../guidance/work/provides/01-what-the-project-provides.md), the `[outside]` table in its
+[Outside issues](../guidance/work/other-repositories/01-outside-issues.md).
 
 ## Commands
 
@@ -156,7 +156,7 @@ uv run --no-project python <se>/scripts/se_modules.py path <name>
 A project calls the workflows SE ships as its own plain local copies, `uses: ./.github/...`,
 which SE copies into it once (docs/method.md "The workflows"). A call of SE's own files would name
 SE's home, which differs on each remote
-([Neutral workflows](../src/skills/work-model/references/other-repositories.md#neutral-workflows)), and would tie the
+([Neutral workflows](../guidance/work/other-repositories/04-neutral-workflows.md)), and would tie the
 project to SE's version.
 
 ```sh
@@ -228,4 +228,4 @@ jobs:
 - A project's CI runs no SE gate (docs/method.md "What CI still checks"): SE's hooks gate every
   commit and push SE makes in its checkout of the project, and `work_tickets.py sync` checks the
   tree it starts from. SE's own `check` gates its pull requests and pushes
-  ([AGENTS.md "Public safety"](../AGENTS.md#public-safety)).
+  ([guidance/project/public-safety.md](../guidance/project/public-safety.md)).

@@ -30,7 +30,7 @@ is mechanical: the command decides from versions alone, and you follow what it p
    the next section.
 4. **Commit** what `--pins` and the sections changed (`se.toml`, a `go.mod`, the
    sections' edits), committing after each section, where the work model lets this session commit
-   ([work-model](../work-model/SKILL.md)); else name the changed files for the person.
+   ([work-model](../../../guidance/work/00-work-model.md)); else name the changed files for the person.
 5. **What another repository moves**: a line that names a component's own pin is a ticket for that
    component's repository, filed as the work model's tickets for other repositories are.
 6. **Restart** where SE moved as a Claude Code plugin (its line says so), so the new SE loads.

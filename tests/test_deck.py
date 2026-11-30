@@ -52,7 +52,7 @@ PUGH = ("\n```pugh\ncriteria:\n  - {key: cost, label: Cost, weight: 1, better: h
         "  - {key: b, label: B, what: The other., marks: {cost: 0}, wins: Known., losses: Dear.}\n```\n")
 
 
-EXAMPLE = ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
+EXAMPLE = ROOT / "docs" / "decision-deck.md"
 # The decision skill's worked example: a deck of two independent pages, by the manifest the skill shows.
 EXAMPLES = (EXAMPLE, EXAMPLE.with_name("deck-state.md"))
 EXAMPLE_MANIFEST = ("---\ntitle: Decisions\n---\n\n- [[decision-deck|How decisions reach the person]]\n"
@@ -149,7 +149,7 @@ def test_build_refuses_a_decision_that_does_not_explain_the_problem_before_its_o
 
 def test_the_skill_shows_the_worked_examples_manifest_of_two_independent_pages(decks):
     """SE#1675, requirement 4: the worked example is a deck with two independent pages, one note each."""
-    skill = (ROOT / "src" / "skills" / "decision" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (ROOT / "guidance" / "decision" / "02-the-decision-note.md").read_text(encoding="utf-8")
     assert f"```markdown\n{EXAMPLE_MANIFEST}```" in skill
     assert set(_requests(decks["worked-example"][1])) == {note.stem for note in EXAMPLES}
 

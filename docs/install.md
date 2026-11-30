@@ -67,7 +67,7 @@ folder is outside your project. Claude Code asks you to allow this the first tim
 
 Commits carry no co-author lines: in VS Code, set `git.addAICoAuthor` to `off`
 (a setting since VS Code 1.110), as the
-[public check](../AGENTS.md#public-safety) refuses a `Co-authored-by` line in every pushed commit.
+[public check](../guidance/project/public-safety.md) refuses a `Co-authored-by` line in every pushed commit.
 
 **Everything else arrives by itself.** At the first start SE runs
 [scripts/bootstrap.sh](../scripts/bootstrap.sh): it installs `uv` into the user's home and Python 3.11
@@ -108,7 +108,7 @@ workers included. So each session's first prompt names its role's file, `<se>` b
 - Every role SE or an integrator starts: its role's prompt template filled,
   `templates/<role>-prompt.md`, as `work_tickets.py message write <role>-prompt` prints it; a
   worker's is the one the work model's
-  [Without gh](../src/skills/work-model/references/without-gh.md#without-gh) names.
+  [Without gh](../guidance/work/without-gh/01-without-gh.md) names.
 
 An environment made for SE can set `SE_DEFAULT_AGENT=se` beside its setup script, in its
 environment variables; a session started there then needs no first line: SE's start hands it the
@@ -118,7 +118,7 @@ which wins. Any other value hands over nothing and the greeting names it.
 A running fleet shows in the sidebar as one section, the tag `SE`: SE's own session `SE`, each
 project's integrator `SE/<project>/integrator` with its workers `SE/<project>/worker/<number>/<ticket name>`
 under it, and SE's reviewers `SE/<project>/reviewer/<number>/<pr-branch-name>` beside it, each title
-printed by `work_tickets.py session-title` ([Visible sessions](../src/skills/work-model/references/sessions.md#visible-sessions)).
+printed by `work_tickets.py session-title` ([Visible sessions](../guidance/work/sessions/02-visible-sessions.md)).
 
 The greeting needs no permission rule: the plugin's start hook hands it over, and SE opens its
 first message with it. A session whose permission mode asks before commands, and that no one

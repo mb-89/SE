@@ -23,9 +23,19 @@ import se_runtimes
 
 ROOT = Path(__file__).resolve().parents[1]
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
-WORKED_EXAMPLE = ROOT / "src" / "skills" / "decision" / "references" / "decision-deck.md"
-NOTES = "src/skills/work-model/references/"
-BOOK = ROOT / NOTES / "rules.md"
+WORKED_EXAMPLE = ROOT / "docs" / "decision-deck.md"
+sys.path.insert(0, str(ROOT / "scripts"))
+import rule_book  # noqa: E402
+
+
+RULES = "guidance/rules/"
+
+
+def book_text() -> str:
+    """The book se's rule notes make (rule_book.py `assemble`)."""
+    return rule_book.assemble(rule_book.read_tree(ROOT / "guidance" / "rules"))[0].text
+
+
 # Every build syncs the obs module into the checkout; the fixture `obs` (conftest.py) prepares it first,
 # once at a time, and names it to the build (SE_OBS_DIR).
 
@@ -131,7 +141,7 @@ def test_documentation_builds_without_warnings(built):
     # It was the copy that changed: the worked example still asks, for the decks built from it.
     assert WORKED_EXAMPLE.read_text(encoding="utf-8").startswith("---\nobs: {bless: pending}\n---\n")
     # The rule book shows as one table of its rules, each rule its own note that rule links open.
-    text = BOOK.read_text(encoding="utf-8")
+    text = book_text()
     rules = re.findall(r"^### (\S+) (.+?)\s*$", text, re.MULTILINE)
     sections = re.findall(r"^## ([a-z0-9-]+: .+?)\s*$", text, re.MULTILINE)
     document = json.loads((tmp_path / "docs.json").read_text(encoding="utf-8"))
@@ -151,8 +161,9 @@ def test_documentation_builds_without_warnings(built):
     named = [link["href"] for link in document["links"]
              if re.search(r"rules\.md#[a-z0-9-]+-\d{3}|(?:^|/)[a-z0-9-]+-\d{3,}\.md$", link["href"])]
     assert named
-    assert [href for href in named if href.removeprefix(NOTES).removesuffix(".md") not in ids
-            or not href.startswith(NOTES)] == []
+    shape = re.compile(rf"{RULES}(?P<prefix>[a-z0-9-]+)/(?P<id>[a-z0-9-]+-\d{{3,}})\.md")
+    assert [href for href in named if not (found := shape.fullmatch(href)) or found["id"] not in ids
+            or rule_book.prefix_of(found["id"]) != found["prefix"]] == []
 
 
 @pytest.mark.spawns("contract: obs, the se binary's render docs builds a vault whose note links a missing one")
@@ -276,7 +287,7 @@ def test_each_rule_book_row_is_one_line_on_a_phone_in_both_views(built):
         pytest.skip("node with playwright is not installed")
     result, folder, _, _ = built
     assert result.returncode == 0, result.stderr + result.stdout
-    text = BOOK.read_text(encoding="utf-8")
+    text = book_text()
     rules = re.findall(r"^### (\S+) ", text, re.MULTILINE)
     sentence = " ".join(text.split("\n### gen-001 ", 1)[1].split("\n\n", 2)[1].split())
     shown = subprocess.run(["node", "-e", RULE_BOOK_AT_PHONE, str(folder / "index.html"), "Rule book", "gen-001",

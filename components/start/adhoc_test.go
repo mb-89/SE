@@ -58,6 +58,22 @@ func TestAddComponentScaffoldsTheFilesAndPlacesTheInstanceInTheOverlay(t *testin
 	}
 }
 
+// add makes the component's empty guidance tree and names it (SE#1632, requirement 4).
+func TestAddComponentScaffoldsAnEmptyGuidanceTree(t *testing.T) {
+	root := t.TempDir()
+	lines, err := AddComponent(context.Background(), seRoot(t), root, "probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(filepath.Join(root, ".se", "components", "probe", "guidance"))
+	if err != nil || len(entries) != 0 {
+		t.Fatalf("guidance/: %v, %v", entries, err)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), ".se/components/probe/guidance/, empty") {
+		t.Fatalf("lines %q", lines)
+	}
+}
+
 // A name that is not lower-case letters, digits and dashes is refused and writes nothing; so is a
 // component that is already there.
 func TestAddComponentRefusesABadNameAndOneThatExists(t *testing.T) {

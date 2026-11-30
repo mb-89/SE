@@ -22,7 +22,7 @@ import (
 
 // CI's issue rule, `se delivery pr-issues`: a pull request into the integration branch names its
 // open work issue, or explicitly declares an authorized fix without one. The rule is the work
-// model's (src/skills/work-model/references/delivery.md "Integration branch"); the job `check` of
+// model's (guidance/work/delivery/01-integration-branch.md "Integration branch"); the job `check` of
 // .github/workflows/check.yml runs it. It reads the pull request from the Actions event
 // (GITHUB_EVENT_PATH) and the issues it names through the REST API (GITHUB_API_URL, default
 // https://api.github.com) with the Actions token (GITHUB_TOKEN) for GITHUB_REPOSITORY, so it needs

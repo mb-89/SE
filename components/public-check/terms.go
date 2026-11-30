@@ -1,4 +1,4 @@
-// Package publiccheck is SE's public-safety check (AGENTS.md "Public safety", the rule book's pub
+// Package publiccheck is SE's public-safety check (guidance/project/public-safety.md, the rule book's pub
 // section): it refuses content that identifies an employer, a work project, a person, a machine,
 // an account or an internal host, in tracked file names and contents (binary files as bytes),
 // commit messages and author and committer identities, against the public list (terms.toml, here)

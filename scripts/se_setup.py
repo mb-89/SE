@@ -2,8 +2,8 @@
 # se:template se/python-script 1.0.0
 """The hook setup of a repository, all of what scripts/setup.sh and setup.ps1 hand it.
 
-`se_setup.py [<repository>] [--copilot]` installs se's git hooks (the public-safety check, AGENTS.md
-"Public safety") into a repository: se itself by default, or the repository given, such as a project
+`se_setup.py [<repository>] [--copilot]` installs se's git hooks (the public-safety check,
+guidance/project/public-safety.md) into a repository: se itself by default, or the repository given, such as a project
 that uses se as a module. In order:
 
 - it names the checkout's own hooks that stop running once core.hooksPath names se's, by the se

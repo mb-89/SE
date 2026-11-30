@@ -6,7 +6,7 @@ version: 1.0.0
 kind: document
 reader: fleet
 says: "A landing pull request: it names the work issue, the work pull request and its report, and states its release kind."
-tags: ["pull-request", "landing"]
+tags: ["pull-request", "landing", "project"]
 applies:
   actions: ["pr.create", "pr.edit"]
   base: integration

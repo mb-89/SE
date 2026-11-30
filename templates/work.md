@@ -7,7 +7,7 @@ version: 2.0.0
 kind: document
 reader: fleet
 says: "One package for one worker: the ticket's why, then numbered requirements and acceptance."
-tags: ["issue", "work"]
+tags: ["issue", "work", "se"]
 extends: ticket
 remove: ["steps", "check", "depends_on"]
 order:

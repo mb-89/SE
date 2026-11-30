@@ -72,7 +72,7 @@ func checkMachineList() error {
 	}
 	return setup("the machine-level term list (%s) is retired: move its terms into <source>/%s, the local list at "+
 		"the root of each repository or vault that needs them (never checked in), then delete it and unset %s; "+
-		"AGENTS.md 'Public safety'", where, LocalFile, MachineEnv)
+		"guidance/project/public-safety.md", where, LocalFile, MachineEnv)
 }
 
 // PushRange is the revisions a push of after to branch gates, its old tip before (unknown where it

@@ -40,7 +40,7 @@ tags and calls "collect the guidance for this template"
   is the union of both.
 - **Every note is also a skill.** Its front matter carries the two keys a skill needs, `name` and
   `description`, beside `tags` and the optional `overrides`. The build that writes SE's agents and
-  skills into the layout both hosts read ([AGENTS.md "Agents and skills"](../AGENTS.md#agents-and-skills))
+  skills into the layout both hosts read ([guidance/project/agents-and-skills.md](../guidance/project/agents-and-skills.md))
   writes each note as one skill, so a host that offers skills to the agent offers each note too.
 
 ```markdown
@@ -195,7 +195,7 @@ shrinks to a pointer. No backwards compatibility: links move with the text.
 
 - **One owner still.** A rule that several notes need lives in one note, at the depth where all
   of them sit; the others link to it, as SPOT asks
-  ([gen-002](../src/skills/work-model/references/rules.md#gen-002-single-point-of-truth)).
+  ([gen-002](../guidance/rules/gen/gen-002.md)).
 - **Size is the measure.** The work model's skill is 65 KB and the rule book 51 KB, each over the
   cap a single answer may hold; a note over a quarter page is split by topic until it fits.
 - **The skill references move too.** Every link to a rule's anchor becomes a link to its note;

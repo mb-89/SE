@@ -43,7 +43,7 @@ var (
 
 const (
 	findingTitleWords = 5
-	retroRuleBook     = "src/skills/work-model/references/rules.md"
+	retroRuleBook     = "guidance/rules"
 	retroSESource     = "se"
 	noEvidence        = "no evidence:"
 	noneAnswer        = "none"
@@ -280,7 +280,7 @@ func retroJudgment(block Object) []string {
 			problems = append(problems, fmt.Sprintf("%s names the check \"%s\", which is no rule check (%s)", name, check, strings.Join(RetroRuleChecks, ", ")))
 		}
 		switch {
-		case home == retroRuleBook && controversial != true:
+		case (home == retroRuleBook || strings.HasPrefix(home, retroRuleBook+"/")) && controversial != true:
 			problems = append(problems, name+" changes a rule (its home is the rule book), so it is controversial, with its why")
 		case check != "" && recurred[check] && controversial != true:
 			problems = append(problems, fmt.Sprintf("%s names the check \"%s\", which recurred after the previous retro's fix, so it is controversial, with its why", name, check))
