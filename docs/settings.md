@@ -247,6 +247,9 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      commit the checkout stood at, which shares the checkout's `.se`; the merge, checks and
      suites act on the checkout. A branch that moves a file that code reads still lands, and
      keeps no old copy of it (`work_tickets.py` `from_starting_tree`).
+   - Its git runs the starting tree's hooks too: their `core.hooksPath` comes through git's
+     environment configuration, so a branch that changes a hook or what one reads lands like any
+     other, and the checkout's config is never written (`starting_tree_environment`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
      report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
