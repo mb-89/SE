@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """scripts/overhaul.py, deprecated for one release (docs/upgrading.md "SE 25"): `facts`, `check` and
 `coverage` hand their options to the se binary's `se overhaul` (components/overhaul), and `new`,
 `read`, `deck` and `file` to retro.py's overhaul commands, each answering with that command's output

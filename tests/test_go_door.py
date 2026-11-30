@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """scripts/go_door.py as a command: `go_door.py <verb> <arguments>` runs `se <verb>` through the door's
 choice of binary, the paths its flags name made absolute, and answers with its output and exit code."""
 from __future__ import annotations
