@@ -11,8 +11,8 @@ a proxy). Both proxy calls are refused before anything connects; their host is j
 port or IPv6 brackets (urllib passes `set_tunnel` `example.com:443` for `https://example.com:443/`).
 
 What stays open: loopback and unspecified addresses, `localhost`, an empty or absent host, and
-sockets other than IPv4 and IPv6, so the local fake servers of the suite (tests/test_ci_trust.py,
-tests/test_pr_issues.py) keep working. There is no allow list: no test reaches beyond loopback.
+sockets other than IPv4 and IPv6, so the local fake servers of the suite (tests/test_ci_trust.py)
+keep working. There is no allow list: no test reaches beyond loopback.
 
 A refused call raises `NetworkGuardError`, an `OSError`, and is recorded; `fail()` turns the report
 of the test phase that made it into a failure, so a test fails even where the code under test
@@ -33,7 +33,7 @@ import urllib.parse
 
 OWNER = "tests/network_guard.py"
 REMEDY = ("replace the call with a fake for the test, as tests/test_branch_cleanup.py does for "
-          "urllib.request.urlopen, serve it from a local server as tests/test_pr_issues.py does, "
+          "urllib.request.urlopen, serve it from a local server as tests/test_ci_trust.py does, "
           "or read a file under tests/fixtures")
 
 

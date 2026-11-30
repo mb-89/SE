@@ -166,7 +166,14 @@ original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets
             "scripts/work_tickets.py:guard_pushed_tree", "scripts/work_tickets.py:guard_integration_push",
             "scripts/work_tickets.py:status_on_pushed", "scripts/late_push.py",
             "scripts/work_tickets.py:integrated_at", "scripts/work_tickets.py:late_push_mode",
-            "scripts/work_tickets.py:wait_for_checks"]
+            "scripts/work_tickets.py:wait_for_checks",
+            # scripts/pr_issues.py stands for one release as a deprecated forward to `se delivery
+            # pr-issues`; the originals are its rule, each named here so none comes back.
+            "scripts/pr_issues.py:references", "scripts/pr_issues.py:work_issue",
+            "scripts/pr_issues.py:authorized_fix", "scripts/pr_issues.py:Api",
+            "scripts/pr_issues.py:names_work_issue", "scripts/pr_issues.py:check",
+            "scripts/pr_issues.py:kind_check", "scripts/pr_issues.py:issue_verdict",
+            "scripts/pr_issues.py:into_branch", "scripts/pr_issues.py:integration_branch"]
 
 # SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
 # forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,

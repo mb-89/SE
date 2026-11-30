@@ -103,7 +103,7 @@ highest kind recorded since the last release, whose commit the tag of the curren
   and the public check runs on it.
 - It lands as integrate's landings do ([Landing on main](#landing-on-main)): a landing pull request,
   its `check`, then the squash merge or the fast-forward; without gh it prints the plan, and
-  `release --read-back <tag>` finishes. That pull request names no work issue: `pr_issues.py`
+  `release --read-back <tag>` finishes. That pull request names no work issue: the issue rule
   exempts the owner's `land/release-v<version>`.
 - Then it tags the landed commit and pushes the tag, or leaves it to the
   [release workflow](#release-tags).
@@ -252,7 +252,7 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      other, and the checkout's config is never written (`starting_tree_environment`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
-     report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
+     report's check (`field-report --check`) and CI's issue rule (`se delivery pr-issues`): the
      description names its open work issue, labelled `work`, or declares an authorized fix. A
      failure merges nothing and names the finding.
    - In a project that declares its generated files (`generated.yaml`), it runs se's

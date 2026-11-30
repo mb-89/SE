@@ -807,6 +807,18 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
   and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
+### The issue rule is the se binary's
+
+- **Change:** CI's issue rule and its release-kind gate are Go, `se delivery pr-issues` and
+  `se delivery pr-issues --release-kind` (components/delivery), with the same options, lines and
+  exit codes.
+  - `scripts/pr_issues.py` stands as a deprecated forward to it until the next major removes it.
+  - The action `release-kind` runs the se binary its input `se` names, else places the released
+    one of its SE checkout (`scripts/bootstrap.sh --release-binary`).
+- **Steps:** replace each call of `pr_issues.py` in the project's own scripts and workflows by
+  `se delivery pr-issues`, with the same options.
+- **Check:** `git grep -n 'pr_issues\.py' -- . ':!*.md'` prints nothing.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

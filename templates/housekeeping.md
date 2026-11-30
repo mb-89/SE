@@ -1,7 +1,7 @@
 ---
 # The owner's housekeeping pull request: it carries the label `housekeeping` and no field report
-# (scripts/pr_issues.py's issue rule exempts it), and states its release kind as every pull request
-# into the integration branch does. components/template's package doc owns this note's format.
+# (the issue rule, `se delivery pr-issues`, exempts it), and states its release kind as every pull
+# request into the integration branch does. components/template's package doc owns this note's format.
 name: housekeeping
 version: 1.0.0
 kind: document
