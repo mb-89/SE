@@ -64,16 +64,12 @@ the generated ones (`pyproject.toml` beside `[tool.ruff]`).
 through, `se templates draft --guidance` and `fill --filing`):
 
 - *Once per session.* `--session ID` names the session (letters, digits, `.`, `_`, `-`); its
-  record is each printed note's name with the sha256 of its text. The core in the checkout keeps
-  it, the name family `session/<ID>/guidance` that `call.core.guidance` reads and writes
-  (GUIDANCE_CALL, through scripts/kern_names.py) and that ends with the session's lease. Without
-  a core, or where it holds no lease of the session and refuses the write, the record is the file
-  `.se/.runtime/sessions/<ID>/guidance.yaml` under the project, one
-  `<name>: "<sha256 of the note's text>"` a line (RECORD_FILE); the notes the file holds count
-  beside the core's. A note the record holds with that digest is not printed again: a run of them
-  is the line `already printed this session: <name>, <name>` where they would stand, and the
-  first line counts them. Without `--session` nothing is kept and every note prints.
-  `forget --session ID` clears both, as a compaction's start does (scripts/se_bootstrap.py).
+  record, each printed note's name with the sha256 of its text, is the core's name family
+  `session/<ID>/guidance` (GUIDANCE_CALL, through scripts/kern_names.py), ending with the lease;
+  without a core, or one that holds no lease of the session, the file RECORD_FILE under the
+  project, whose notes count beside the core's. A note the record holds with that digest is not
+  printed again: a run of them is the line `already printed this session: <name>, <name>`, and the
+  first line counts them. Without `--session` nothing is kept; `forget` clears the record.
 - *Pages.* An answer stays within kern's page limit (above): pages break between notes, never
   inside one, each full to the limit less PAGE_RESERVE, and the template comes on the last page
   (on a page of its own where it does not fit beside the last notes). A page that is not the last
@@ -622,8 +618,7 @@ SESSION = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
 #: The core's call that reads a session's record and writes it, clearing it first where asked
 #: (kern's docs/host.md "The guidance record"); the record ends with the session's lease.
 GUIDANCE_CALL = "call.core.guidance"
-#: Without a core, or where it keeps no record of the session (it holds no lease of it), a
-#: session's record is this file under the project's runtime folder.
+#: Without a core, or one that holds no lease of the session, its record is this file.
 RECORD_FOLDER = Path(".se") / ".runtime" / "sessions"
 RECORD_FILE = "guidance.yaml"
 RECORD_HEAD = ("# The guidance notes printed to this session by se_guidance.py, each name with the "
@@ -654,10 +649,8 @@ def core_record(root: Path, body: dict) -> dict[str, str] | None:
 
 @dataclass
 class Record:
-    """The notes already printed to one session, by name and digest; without a session none, and
-    nothing is kept (docs/guidance.md "Once per session"). The core in the checkout keeps it where
-    it runs and holds the session's lease; the file at `path` otherwise, and the notes it holds
-    count too."""
+    """The notes already printed to one session, by name and digest (docs/guidance.md "Once per
+    session"): in the core where it holds the session's lease, else in the file at `path`."""
 
     root: Path
     session: str | None
@@ -680,8 +673,7 @@ class Record:
         return self.seen.get(note.name) == digest(note)
 
     def add(self, notes: list[Note]) -> None:
-        """Record `notes` as printed, where a session keeps a record: in the core, else (no core,
-        or one that holds no lease of the session and so refuses) in the file."""
+        """Record `notes` as printed: in the core, else (none, or it refuses) in the file."""
         if self.path is None or not notes:
             return
         added = {note.name: digest(note) for note in notes}
