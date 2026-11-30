@@ -117,11 +117,10 @@ def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
         raise SetupError(str(error)) from error
     print(f"merge driver se-generated of {repo.as_posix()} set")
     ignore_local_list(repo)
-    import work_tickets
-    try:
-        work_tickets.run_identity(repo, argparse.Namespace())
-    except work_tickets.QueueError as error:
-        raise SetupError(str(error)) from error
+    import go_door  # the commit identity is the Go delivery component's (components/delivery)
+    if go_door.route(["delivery", "identity", "--worktree", str(repo)], root=se_root) != 0:
+        raise SetupError(f"se delivery identity did not set the commit identity of {repo.as_posix()}; "
+                         "it said why above")
     if repo == se_root:
         import go_door
         done = go_door.render(["docs", "--install-html"], root=se_root)

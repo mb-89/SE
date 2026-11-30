@@ -9,15 +9,16 @@
 //     holding the payload's cwd, else the working directory.
 //   - SE_HOOK_CORE=off (docs/running.md "Machine-local `~/.se/local.toml`"): no late checkout is
 //     started, kern.path is not read and no core is posted to, so every event but Stop and
-//     SubagentStop ends quietly and those go to stop-check.
+//     SubagentStop ends quietly and those go to the stop check.
 //   - A late checkout (docs/install.md "Cloud sessions"): where the payload's cwd lies inside
 //     another git checkout than the project, with an se.toml and no binary named for it yet, the
 //     first hook there starts `bootstrap.sh --hook` for it, detached, claimed once per ten
 //     minutes; once it has named its binary, the hooks post to that checkout's core.
 //   - The claim's heartbeat (docs/settings.md "Workers"): on a PreToolUse in the project or that
-//     checkout whose .se/work/beat.yaml is due by its `due` line, `work_tickets.py beat` starts
-//     once, detached, its output appended to .se/work/beat.log, claimed by .se/work/beat.claim
-//     for ten minutes; before it is due the hook reads that one file and starts nothing.
+//     checkout whose .se/work/beat.yaml is due by its `due` line, the beat runs once in this
+//     process (World.Beat, components/delegation's Beat, which `se issues beat` runs too), its
+//     line appended to .se/work/beat.log, claimed by .se/work/beat.claim for ten minutes; before
+//     it is due the hook reads that one file and runs nothing.
 //   - The template gate (docs/templating.md "Templates"): a PreToolUse the triggers hand on
 //     (gate.go) runs the template gate in this process (components/template, gate.go), whose answer wins; where it answers nothing, kern's
 //     answer to the same call stands. SE_TEMPLATES_GATE=off skips the template layer only.
@@ -27,7 +28,8 @@
 //     and a SessionEnd runs `se cleanup` as its hook.
 //   - kern's answer: the hook posts the event to the core in the project (kern's `hook`), where
 //     the session's start named a binary there (.se/.runtime/kern.path); a Stop or SubagentStop
-//     no command answers goes to `work_tickets.py stop-check` (docs/fleet.md "Stop hook").
+//     no command answers goes to the stop check in this process (World.Stop, components/delivery's
+//     StopCheck, which `se delivery stop-check` runs too; docs/fleet.md "Stop hook").
 //   - Copilot (docs/copilot.md "What a session costs"): a Stop's payload gets the host field
 //     (hosts.Table.PayloadHost), and a stop's advice, a `systemMessage`, goes to stderr with exit
 //     code 2, which Copilot shows as a warning.
@@ -49,7 +51,7 @@ import (
 )
 
 // Unanswered is the exit code kern's hook answers for a Stop no command answered, which sends it
-// to stop-check; StopWait is how long a Stop waits for kern, as stop-check may read GitHub.
+// to the stop check; StopWait is how long a Stop waits for kern, as the stop check may read GitHub.
 const (
 	Unanswered = 3
 	StopWait   = 10 * time.Second
@@ -58,17 +60,14 @@ const (
 // ClaimFor is how long a claim (a late start's, a beat's) holds before it is taken anew.
 const ClaimFor = 10 * time.Minute
 
-// Program is one program the hook runs or starts: its arguments, the variables it gets beside
-// the hook's own environment, its stdin (Run) or the file it reads as stdin (Start, "" for none),
-// the file its output is appended to (Start, "" discards it), and where its stderr goes (Run, nil
-// discards it).
+// Program is one program the hook starts: its arguments, the variables it gets beside the hook's
+// own environment, the file it reads as stdin ("" for none) and the file its output is appended
+// to ("" discards it).
 type Program struct {
 	Argv      []string
 	Env       []string
-	Stdin     []byte
 	StdinFile string
 	Append    string
-	Stderr    io.Writer
 }
 
 // World is what the hook reaches beyond its payload and its files.
@@ -77,15 +76,11 @@ type World struct {
 	Env hosts.Lookup
 	// Pwd is the working directory.
 	Pwd string
-	// Home is the user's home, whose .local/bin holds the uv bootstrap.sh installs.
-	Home string
 	// Now is the clock.
 	Now func() time.Time
 	// Kern posts the event to the core in root, kern's `hook` verb: with stop, waiting StopWait and
 	// answering Unanswered where no command answers. It answers kern's stdout and exit code.
 	Kern func(root, event string, payload []byte, stop bool) (string, int)
-	// Run runs p and waits: its stdout and exit code; an error where it could not start.
-	Run func(p Program) (string, int, error)
 	// Start starts p detached and leaves it running.
 	Start func(p Program) error
 	// Look finds the program name on the search path given, "" where none.
@@ -93,6 +88,13 @@ type World struct {
 	// Gate is the template gate's answer for the payload, judged by the templates of the SE
 	// checkout se (components/template, gate.go): a JSON object, or "" where it passes.
 	Gate func(se string, payload []byte) string
+	// Beat is one beat of the claim in the checkout root (components/delegation Beat): the line
+	// it says, `error: <why>` where it failed; nil beats nothing.
+	Beat func(root string) string
+	// Stop is the stop check's answer for a Stop or SubagentStop payload, judged in this process
+	// by SE's checkout se (components/delivery StopCheck): what it prints and its exit code, its
+	// progress and refusals written to stderr; nil answers nothing.
+	Stop func(se string, payload []byte, stderr io.Writer) (string, int)
 	// Wrapup hands the event to the session's own end (components/wrapup HookEvent): the
 	// project, SE's checkout and the payload; nil hands it nothing.
 	Wrapup func(event, root, se string, payload []byte)
@@ -248,12 +250,6 @@ func Claim(path string, now time.Time) bool {
 	return f.Close() == nil
 }
 
-// path is the search path a program bootstrap.sh installs is found on: ~/.local/bin first.
-func (h *hook) path() string {
-	given, _ := h.w.Env("PATH")
-	return filepath.Join(h.w.Home, ".local", "bin") + string(os.PathListSeparator) + given
-}
-
 func (h *hook) script(name string) string { return h.r.Scripts + "/" + name }
 
 // lateStart starts the late checkout's start, claimed: `bootstrap.sh --hook` for it, as
@@ -310,17 +306,14 @@ func (h *hook) beatIn(worked string) {
 		return
 	}
 	due, ok := Due(string(record))
-	if !ok || h.w.Now().Unix() < due || !Claim(filepath.Join(work, "beat.claim"), h.w.Now()) {
+	if !ok || h.w.Beat == nil || h.w.Now().Unix() < due || !Claim(filepath.Join(work, "beat.claim"), h.w.Now()) {
 		return
 	}
-	path := h.path()
-	uv := h.w.Look("uv", path)
-	if uv == "" {
-		return
+	line := h.w.Beat(worked)
+	if log, err := os.OpenFile(filepath.Join(work, "beat.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+		fmt.Fprintln(log, line)
+		log.Close()
 	}
-	_ = h.w.Start(Program{Argv: []string{uv, "run", "--no-project", "--python", ">=3.11", "python",
-		h.script("work_tickets.py"), "beat", "--worktree", worked}, Env: []string{"PATH=" + path},
-		Append: filepath.Join(work, "beat.log")})
 }
 
 // gate is the template gate's answer for the payload, in this process, judged by the templates
@@ -332,7 +325,8 @@ func (h *hook) gate() string {
 	return strings.TrimRight(h.w.Gate(filepath.Dir(h.r.Scripts), []byte(h.text)), "\n")
 }
 
-// stop answers a Stop or SubagentStop: kern's answer, else stop-check's, as the host reads it.
+// stop answers a Stop or SubagentStop: kern's answer, else the stop check's in this process, as
+// the host reads it.
 func (h *hook) stop(stdout, stderr io.Writer) int {
 	text := h.text
 	if h.host == "copilot" {
@@ -344,19 +338,10 @@ func (h *hook) stop(stdout, stderr io.Writer) int {
 			return h.answer(strings.TrimRight(said, "\n"), stdout, stderr)
 		}
 	}
-	path := h.path()
-	uv := h.w.Look("uv", path)
-	if uv == "" {
-		fmt.Fprintf(stderr, "se session-hook: no uv on %s for work_tickets.py stop-check\n", path)
-		return 127
+	if h.w.Stop == nil {
+		return 0
 	}
-	check := Program{Argv: []string{uv, "run", "--no-project", "--python", ">=3.11", "python",
-		h.script("work_tickets.py"), "stop-check"}, Env: []string{"PATH=" + path}, Stdin: []byte(text), Stderr: stderr}
-	out, code, err := h.w.Run(check)
-	if err != nil {
-		fmt.Fprintf(stderr, "se session-hook: stop-check: %v\n", err)
-		return 127
-	}
+	out, code := h.w.Stop(filepath.Dir(h.r.Scripts), []byte(text), stderr)
 	if h.host == "copilot" {
 		return h.answer(strings.TrimRight(out, "\n"), stdout, stderr)
 	}

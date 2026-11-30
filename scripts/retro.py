@@ -754,7 +754,7 @@ def closing(pull: Pull, tracker: str) -> list[int]:
 
 def is_release(pull: Pull) -> bool:
     """A release landing (`land/release-v<version>`): it lands no work issue, so the work-issue
-    rule skips it, as pr_issues.py does."""
+    rule skips it, as `se delivery pr-issues` does."""
     return pull.head.startswith(work_tickets.RELEASE_LANDING)
 
 

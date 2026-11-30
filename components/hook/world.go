@@ -1,8 +1,7 @@
 package hook
 
 import (
-	"bytes"
-	"errors"
+	"context"
 	"io"
 	"os"
 	"os/exec"
@@ -11,21 +10,41 @@ import (
 	"strings"
 	"time"
 
+	"se/components/delegation"
+	"se/components/delivery"
 	"se/components/template"
 	"se/components/wrapup"
 )
 
 // Real is the World of a hook the host runs: the process's environment and folders, the wall
-// clock, programs as child processes and detached starts; kern is the caller's, as only the
-// binary holds kern's command line.
+// clock, detached starts, and the gate, the beat, the stop check and the session's own end in this
+// process; kern is the caller's, as only the binary holds kern's command line.
 func Real(kern func(root, event string, payload []byte, stop bool) (string, int)) World {
 	pwd, _ := os.Getwd()
-	home, _ := os.UserHomeDir()
-	return World{Env: os.LookupEnv, Pwd: pwd, Home: home, Now: time.Now, Kern: kern, Run: run, Start: start, Look: Look,
+	return World{Env: os.LookupEnv, Pwd: pwd, Now: time.Now, Kern: kern, Start: start, Look: Look,
 		Gate: func(se string, payload []byte) string {
 			return template.Gate(string(payload), template.GateOptions{SE: se})
 		},
-		Wrapup: wrapup.HookEvent}
+		Wrapup: wrapup.HookEvent, Beat: beat, Stop: stop}
+}
+
+// stop is the stop check of one payload in this process, as `se delivery stop-check` runs it from
+// SE's checkout se: the scripts it names and the host table it reads are se's, as they were the
+// Python original's that ran from se.
+func stop(se string, payload []byte, stderr io.Writer) (string, int) {
+	if se != "" {
+		os.Setenv("SE_ROOT", se)
+	}
+	return delivery.StopCheck(payload, stderr)
+}
+
+// beat is one beat of the claim in root through gh, as `se issues beat` runs it.
+func beat(root string) string {
+	said, err := delegation.Beat(context.Background(), root, delegation.NewGh(root, io.Discard), time.Now())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return said
 }
 
 // environ is the hook's environment with the program's variables over it.
@@ -47,27 +66,6 @@ func slicesDeleteName(env []string, name string) []string {
 		}
 	}
 	return kept
-}
-
-func run(p Program) (string, int, error) {
-	cmd := exec.Command(p.Argv[0], p.Argv[1:]...)
-	cmd.Env = environ(p.Env)
-	cmd.Stdin = bytes.NewReader(p.Stdin)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = p.Stderr
-	if p.Stderr == nil {
-		cmd.Stderr = io.Discard
-	}
-	err := cmd.Run()
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return out.String(), exit.ExitCode(), nil
-	}
-	if err != nil {
-		return out.String(), -1, err
-	}
-	return out.String(), 0, nil
 }
 
 // start starts p in a session (on Windows a process group) of its own, so the end of the hook

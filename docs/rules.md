@@ -2,7 +2,7 @@
 
 # Rules
 
-The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after the book.
+The 90 rules in force: the rule book's 74 and 16 guidance notes, the notes after the book.
 
 | Rule | What it says |
 |---|---|
@@ -80,6 +80,7 @@ The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after
 | `pub-007` | One se version per check |
 | `pub-008` | Roles, not personal names |
 | `p-go-001` | The rule of five |
+| `checks-from-the-trees-binary` | A check the se binary runs is judged from the tree's own binary before its failure is blamed on the integration branch. Read it before you report a red integration branch or a failing check of the tree. |
 | `discover-cheap-load-late` | Progressive disclosure and lazy loading: what a command or module is comes from its declaration alone, and its code loads on first use. Read it before you add, list or rewrite a command, a component or a module. |
 | `enums-before-fields` | Reuse an enum before adding a front matter field, and make one where a field will be reused: its values are notes, never a list kept by hand. Read it before you add a front matter field, a value of one, or a template field with fixed values. |
 | `flake-at-base` | How to diagnose a failing test without excusing it: repeat the test at the integration branch, then fix the red check before delivery. |
@@ -89,6 +90,7 @@ The 88 rules in force: the rule book's 74 and 14 guidance notes, the notes after
 | `neutral-example-names` | An example in public code, documentation or GitHub text names nothing real: placeholder names, made-up repositories and example domains. Read it before you write an example, a command line, a fixture or an issue that a public repository holds. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
+| `ports-run-end-to-end-first` | A port behind a process is committed only after the suites that start it as a real process pass. Read it before you route a Python command to a Go verb. |
 | `python-ad-hoc-go-system` | Python for ad hoc work, Go for what is part of the system: where new code goes, and when to port. Read it before you write a script, a component or a port. |
 | `python-script-shape` | The one shape of a Python script or module in a repository: scaffolded from its code template, run through uv, with full help and logging from the shared script library, se_script. Read it before you write, scaffold or reshape a Python script. |
 | `readme-is-one-page` | A README is one A4 page: the one command that installs the software and runs its showcase first, then the documentation link, the pitch in five sentences and links. Read it before you write or change a README. |

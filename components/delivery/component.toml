@@ -82,9 +82,9 @@ class = "batch"
 
 [commands."work_tickets.py beat"]
 usage = "work_tickets.py beat --worktree WORKTREE"
-summary = "the worker's claim heartbeat, which the plugin's hook ..."
+summary = "the worker's claim heartbeat, `se issues beat` ..."
 group = "Delivery"
-help = "the worker's claim heartbeat, which the plugin's hook (scripts/se_hook.sh) starts on a tool call once the beat record intake wrote is due: it sets the work issue's beat line to now while the issue is open and in progress, and the next is due half the claim timeout later ([workers] claim_timeout_hours); before that it reads and writes nothing"
+help = "the worker's claim heartbeat, `se issues beat` (components/delegation), which the Go session hook (components/hook) runs in its process on a tool call once the beat record intake wrote is due: it sets the work issue's beat line to now while the issue is open and in progress, and the next is due half the claim timeout later ([workers] claim_timeout_hours); before that it reads and writes nothing"
 class = "batch"
 
 [requests.step]

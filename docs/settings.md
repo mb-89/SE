@@ -103,7 +103,7 @@ highest kind recorded since the last release, whose commit the tag of the curren
   and the public check runs on it.
 - It lands as integrate's landings do ([Landing on main](#landing-on-main)): a landing pull request,
   its `check`, then the squash merge or the fast-forward; without gh it prints the plan, and
-  `release --read-back <tag>` finishes. That pull request names no work issue: `pr_issues.py`
+  `release --read-back <tag>` finishes. That pull request names no work issue: the issue rule
   exempts the owner's `land/release-v<version>`.
 - Then it tags the landed commit and pushes the tag, or leaves it to the
   [release workflow](#release-tags).
@@ -170,10 +170,10 @@ below, a positive number of hours, default 12; other keys are refused.
   with the claim, and the close-out removes it.
   - The worker's `intake` records its due time in `.se/work/beat.yaml`. On every tool call the
     session hook (`components/hook`) reads that file alone; once half the claim timeout has
-    passed it starts `work_tickets.py beat` in the background, which sets the line to now.
-  - A failed beat is due again 15 minutes later. Without gh, `beat` runs through kern's relay,
-    so the session runs its read and write when the hook tells it. The write carries the issue's
-    own labels, so the [template gate](templating.md#templates) judges it by the issue's own template.
+    passed it runs the beat in its own process (`se issues beat`, `components/delegation`), which
+    sets the line to now and appends what it says to `.se/work/beat.log`.
+  - The beat reaches GitHub through gh, as the issues group does; a failed beat, gh unusable
+    included, is due again 15 minutes later, its reason kept in the record.
   - The beat line is no change to the issue's text: refresh, the first hold, the body-read check
     and the template check ignore it.
 - **Live or stale.** `work_tickets.py ready` names each claimed issue live (beat younger than the
@@ -252,7 +252,7 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      other, and the checkout's config is never written (`starting_tree_environment`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
-     report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
+     report's check (`field-report --check`) and CI's issue rule (`se delivery pr-issues`): the
      description names its open work issue, labelled `work`, or declares an authorized fix. A
      failure merges nothing and names the finding.
    - In a project that declares its generated files (`generated.yaml`), it runs se's

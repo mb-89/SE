@@ -343,7 +343,7 @@ func saveSnapshot(root string, issue Issue) error {
 	return writeRecord(root, issueSnapshot, Dumps(issue.Record(), true)+"\n")
 }
 
-// The claim's heartbeat record: scripts/se_hook.sh starts a beat on a tool call once `due` passed.
+// The claim's heartbeat record: the Go session hook runs a beat (Beat) on a tool call once `due` passed.
 const (
 	beatRecord        = "beat.yaml"
 	beatFormat        = "2006-01-02T15:04Z"

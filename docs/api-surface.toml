@@ -33,7 +33,9 @@
     "key",
 ]
 "ci_trust.py" = [
-    "--worktree (deprecated)",
+    "--commit",
+    "--owner",
+    "--worktree",
 ]
 "claude_settings.py" = [
     "--repo",
@@ -147,10 +149,10 @@
     "read",
 ]
 "pr_issues.py" = [
-    "--release-kind",
-    "--repo",
-    "--repository",
-    "--work-issue",
+    "--release-kind (deprecated)",
+    "--repo (deprecated)",
+    "--repository (deprecated)",
+    "--work-issue (deprecated)",
 ]
 "public_check.py" = [
     "--branch (deprecated)",

@@ -11,6 +11,7 @@ import (
 	"kern/v4/cli"
 	"se/components/checks"
 	"se/components/delegation"
+	"se/components/delivery"
 	"se/components/fleet"
 	"se/components/origin"
 	publiccheck "se/components/public-check"
@@ -63,6 +64,7 @@ func main() {
 	cli.Add(checks.WindowsParityVerb)
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
+	cli.Add(delivery.Verb)
 	cli.Add(delegation.Verb)
 	cli.Add(delegation.StartsVerb)
 	cli.Add(delegation.BoxVerb)
@@ -71,5 +73,8 @@ func main() {
 	}
 	cli.Add(publiccheck.Verb)
 	cli.Bare = bareVerb
+	if code, ok := delivery.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); ok {
+		os.Exit(code)
+	}
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

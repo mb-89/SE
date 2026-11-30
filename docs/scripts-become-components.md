@@ -59,7 +59,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
 | `scripts/cold_run.py` | nothing | a deprecated stub naming where the reader went | ad hoc: left the tree; the stub goes with the next major |
-| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment, ported (`components/delegation/authors.go`); the original stands for the field-report check's comment reads until `delivery` ports them |
+| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment, ported (`components/delegation/authors.go`); the original stands for the comment records work_tickets.py still writes (`comment_record`); deliver and field-report read comments in Go |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
 | `scripts/component_versions.py` | git, each component's version | the versions assigned at the landing | Go `integration`: component versions |
 | `scripts/copilot.py` | git, Copilot's JSON lines | the opt-in install, the smoke verdict | Go `start`: SE under Copilot |
@@ -89,13 +89,12 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
 | `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py and overhaul.py until their ports |
 | `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
-| `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
 | `scripts/limit_restart.py` | the sessions stopped on a usage limit or waiting for input | their findings | Go `fleet`: the fleet check's session findings |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
 | `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
-| `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
+| `scripts/pr_issues.py` | the se binary | the deprecated forward to `se delivery pr-issues` | Go `delivery`: the issue rule is ported (`components/delivery`); the forward goes in the next major release |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
 | `scripts/public_check.py` | the se binary | the deprecated forward to `se public-check` | Go `public-check`: the check is ported (`components/public-check`); the forward goes in the next major release |
 | `scripts/public_check_door.py` | the `se` binary's `public-check` | the public check's verdict and its text verbs' answers | door: the public check's, `components/public-check` |
@@ -160,7 +159,7 @@ run them today.
 |---|---|---|---|
 | `tickets` | `components/tickets/component.toml` | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close` |
 | `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation of #1838: it reaches GitHub only through kern's GitHub component |
-| `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
+| `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery`: `identity`, `verified`, `accept`, `checks`, `pr-body`, `field-report`, `stop-check`, `deliver` and `guard` ported (components/README.md "Delivery in Go"), the Go hook running `stop-check` in its process; `beat` is `delegation`'s, which the Go hook runs in its process too |
 | `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`, `settings-apply`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check`, `settings-apply` and `parity` to `fleet` |
 
 The other scripts' groups (`review`, `retro`, `overhaul`, `scaffold`, `guidance`) go as their rows in
@@ -271,8 +270,9 @@ port whole with its tests and its callers moved, its original deleted:
    the same way; they ask `filing-gate` for the checkout's sync, the field report check and the
    fleet check until their owners' ports), with `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
-5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
-   `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.
+5. **`delivery`:** the `delivery` group, `pr_issues.py` (ported: `se delivery pr-issues`, its
+   forward stands one release), `late_push.py`, `feedback.py`; the hooks' `verified`, `stop-check`
+   and `beat` run in the binary, with no interpreter on the hook path.
 6. **`public-check`:** landed: `public_check.py` and `rewrite_history.py` are
    `components/public-check` (`se public-check`, `se public-check rewrite`), its public list
    `terms.toml` with it; the hooks run it through `.githooks/se-check`. Both scripts stand one

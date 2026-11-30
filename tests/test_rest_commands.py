@@ -86,6 +86,7 @@ def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, c
     assert "#1" in out and "remedy:" in out and in_one_call(rest_gh, out)
 
 
+@pytest.mark.usefixtures("issue_rule_passes")
 @pytest.mark.parametrize("cloud", [False, True], ids=["local", "cloud"])
 def test_integrate_lands_and_closes_the_work_issue_over_rest(
         main_checkout, rest_gh, monkeypatch, capsys, cloud):
@@ -108,7 +109,6 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, label: "1 passed")
     monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
-    monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     ready = (9, 10, 11)
     if cloud:  # what a close-out that claimed would claim, read over REST like everything else
         monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")

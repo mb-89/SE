@@ -32,7 +32,6 @@
   "tests/test_network_guard.py": 0.0,
   "tests/test_outside_text.py": 0.4,
   "tests/test_overhaul.py": 3.7,
-  "tests/test_pr_issues.py": 0.2,
   "tests/test_public_check.py": 14.2,
   "tests/test_push_guard.py": 15.1,
   "tests/test_python_component_template.py": 0.0,

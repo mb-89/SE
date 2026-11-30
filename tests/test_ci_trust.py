@@ -179,6 +179,61 @@ def test_the_newest_status_of_the_context_is_the_one_judged() -> None:
     assert ci_trust.newest_status([verdict(context="ci/other")]) is None
 
 
+def pushed_status(root: Path, sha: str, **change: object) -> dict:
+    """The integrator's pass for exactly `sha`'s tree and suite, changed as `change` names."""
+    tree = git(root, "rev-parse", f"{sha}^{{tree}}")
+    return verdict(tree=str(change.pop("tree", tree)), suite=str(change.pop("suite", ci_trust.suite_hash(root, sha))),
+                   **change)
+
+
+def test_a_pushed_commit_is_accepted_by_the_integrators_status_on_itself_or_on_the_head_that_landed_it(
+        repo: Path) -> None:
+    """`accepts`, the pre-push guard's question (components/delivery `verified`): the heads in order,
+    the commit first, then each pull request head that landed it; the first whose newest status
+    passes for exactly the commit's tree and suite accepts it, naming that head."""
+    commit(repo, {"se.toml": TESTS + "ci = false\n"}, "turn ci off")
+    head = commit(repo, {"b.txt": "b\n"}, "later")
+    accepted, why = ci_trust.status_accepts(repo, head, OWNER, {head: [pushed_status(repo, head)]})
+    assert accepted and why.endswith(f"(on {head[:12]})"), why
+    landing = "c" * 40
+    accepted, why = ci_trust.status_accepts(
+        repo, head, OWNER, {head: [], landing: [pushed_status(repo, head, status_id=2)]})
+    assert accepted and why.startswith(f"the integrator {OWNER}'s status se integrator verdict") and f"(on {landing[:12]})" in why
+
+
+@pytest.mark.parametrize(("change", "named"), [
+    ({"tree": "d" * 40}, "is of tree dddddddddddd"),
+    ({"suite": "e" * 64}, "names suite eeeeeeeeeeee"),
+    ({"creator": "mallory"}, "written by mallory, not by the integrator alice"),
+    ({"state": "failure"}, "is failure, not success"),
+    ({"context": "ci/other"}, "no status se integrator verdict"),
+])
+def test_any_other_status_on_every_head_refuses_naming_each_head(repo: Path, change: dict, named: str) -> None:
+    head = commit(repo, {"b.txt": "b\n"}, "later")
+    landing = "c" * 40
+    accepted, why = ci_trust.status_accepts(repo, head, OWNER, {head: [], landing: [pushed_status(repo, head, **change)]})
+    assert not accepted
+    assert why.startswith(f"no accepted status se integrator verdict: {head[:12]}: no status se integrator verdict; "
+                          f"{landing[:12]}: "), why
+    assert named in why
+
+
+def test_the_integrator_who_counts_is_named_by_the_pushed_commits_parent(repo: Path) -> None:
+    commit(repo, {"se.toml": TESTS + 'integrator = "integrator-bot"\n'}, "name the integrator")
+    head = commit(repo, {"b.txt": "b\n"}, "later")
+    assert ci_trust.status_accepts(repo, head, OWNER, {head: [pushed_status(repo, head, creator="integrator-bot")]})[0]
+    assert not ci_trust.status_accepts(repo, head, OWNER, {head: [pushed_status(repo, head)]})[0]
+
+
+def test_accepts_reads_the_heads_on_stdin_and_answers_json(repo: Path, monkeypatch, capsys) -> None:
+    head = git(repo, "rev-parse", "HEAD")
+    import io
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({head: [pushed_status(repo, head)]})))
+    assert ci_trust.main(["accepts", "--worktree", str(repo), "--commit", head, "--owner", OWNER]) == 0
+    answer = json.loads(capsys.readouterr().out)
+    assert answer["accepted"] is True and answer["why"].endswith(f"(on {head[:12]})")
+
+
 # The CI probe (SE#1867): the host's own answers, cheapest first, recorded per session.
 
 NOW = 1_800_000_000.0

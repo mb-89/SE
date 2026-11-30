@@ -64,7 +64,7 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
     `SE_KERN=off`.
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
   `review-note`, `probe`, `sync`, `identity`, `suite`, `guard`, `config`,
-  `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`,
+  `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`, `major-guide-gate`,
   `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `message` and `field-report
   --check`.
   - `field-report --draft` needs no GitHub either: it drafts from intake's snapshot.
@@ -123,7 +123,7 @@ for example:
 | `intake` | `intake --issue-body <file> --comments-file <file>`, the issue (`issue_read`, method `get`) and its comments (method `get_comments`) as the tools answered them; it writes the tickets, the snapshot and both read records as `intake --issue` does. Where kern's relay serves the checkout, `intake --issue <n>` reads both from the relay instead (no file). |
 | `refresh` | read the issue and its comments; apply what changed to the tickets; record the comments read with `comments-read --count <n> --newest <id>` and the body read with `body-read --body-file <file>`, from what the GitHub tools read. Where kern's relay serves the checkout, `refresh` reads the issue and its comments from the relay instead. |
 | `intake --outside` | read each `[outside]` repository's open issues and their comments, and keep those [Outside issues](other-repositories.md#outside-issues) leaves. |
-| `deliver` | where kern's relay serves the checkout, `deliver` runs as one call through it: it opens or updates the pull request as relay steps and records it for the Stop hook, with no hand-written GitHub call. Otherwise: `sync`; `push`; open the pull request to the integration branch, titled like the work issue, with the description `pr-body --issue-body <file> --issue-url <url> --field-report .se/work/field-report.md` prints; for an authorized issue-free fix, use the report's explicit `Work issue: none, authorized fix` declaration and omit issue arguments; send the notification. No issue is filed. |
+| `deliver` | `deliver` (`se delivery deliver`) refuses before it pushes, as it opens the pull request through gh alone. By hand: `sync`; `push`; open the pull request to the integration branch, titled like the work issue, with the description `pr-body --issue-body <file> --issue-url <url> --field-report .se/work/field-report.md` prints; for an authorized issue-free fix, use the report's explicit `Work issue: none, authorized fix` declaration and omit issue arguments; record it for the Stop hook with `stop-check --pull <number> --pr-description <file>`; send the notification. No issue is filed. |
 | `start` | start the worker session with the host's session tool, on an outcome branch named like the work issue and based on the integration branch, titled by `session-title` (the `title=` of `start`'s `Launch worker:` line) and tagged `SE` ([Visible sessions](sessions.md#visible-sessions)). |
 | `integrate`, `refs request` and `refs apply` | [Land](#land). |
 

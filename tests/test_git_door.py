@@ -129,6 +129,17 @@ def test_a_commit_carries_the_identity_the_door_sets_or_the_environment_names(do
 # Reading a repository
 
 
+def test_a_tree_has_the_id_git_gives_it_folders_and_their_sort_order_included(door, tmp_path: Path) -> None:
+    """The fake gives a tree git's own id, as kern's git fake does, so a verdict a Python script
+    records on a tree is the one a Go command reads of the same commit; `sub.txt` sorts before the
+    folder `sub`, as git sorts a folder's name with a trailing "/"."""
+    root = project(tmp_path)
+    commit(root, {"a.txt": "a\n"})
+    assert git(root, "rev-parse", "HEAD^{tree}") == "08585692ce06452da6f82ae66b90d98b55536fca"
+    commit(root, {"b.txt": "b\n", "sub/c.txt": "c\n", "sub/deep/d.txt": "d\n", "sub.txt": "e\n"})
+    assert git(root, "rev-parse", "HEAD^{tree}") == "0ab89b1542097a0abbd3664ae2f4629ff1308b65"
+
+
 def test_rev_parse_names_commits_trees_branches_and_the_git_directory(door, tmp_path: Path) -> None:
     root = project(tmp_path)
     first = commit(root, {"a.txt": "a\n"})

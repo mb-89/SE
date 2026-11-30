@@ -21,6 +21,9 @@ def test_the_actions_are_composite_and_use_only_node_24_actions():
 
 
 def test_the_actions_run_python_unbuffered_so_their_output_stays_in_order():
+    """Each action starts Python once, itself (`python3`) or through `bootstrap.sh`, which places
+    the released se binary where the caller gives none, and sets PYTHONUNBUFFERED once for it."""
     for path in ACTIONS:
         text = path.read_text(encoding="utf-8")
-        assert text.count("python3 ") == text.count('PYTHONUNBUFFERED: "1"') == 1, path
+        starts = text.count("python3 ") + text.count("bootstrap.sh\" --release-binary")
+        assert starts == text.count('PYTHONUNBUFFERED: "1"') == 1, path

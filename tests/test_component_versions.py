@@ -21,7 +21,7 @@ from test_work_ticket_issues import (  # noqa: F401  (the landing's fixtures: ch
     squashed_onto_origin, work_tickets,
 )
 
-pytestmark = pytest.mark.usefixtures("fake_git_door")
+pytestmark = pytest.mark.usefixtures("fake_git_door", "issue_rule_passes")  # its landings run the issue rule
 
 versions = work_tickets.component_versions
 
@@ -339,20 +339,6 @@ def test_deliver_s_suite_gives_the_release_guard_the_stated_kinds_too(
     monkeypatch.setattr(work_tickets, "suite_budget", stop)
     with pytest.raises(Stop, match="se=patch"):
         work_tickets.run_suite(main_checkout)
-
-
-def test_field_report_check_appends_the_guard_s_environment_line(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "check_field_report", lambda *arguments: None)  # passes
-    body = tmp_path / "body.md"
-    body.write_text(reported_at("abc1234").replace(
-        "**Release kind:**", "**Component kinds:** se minor\n**Release kind:**", 1), encoding="utf-8", newline="\n")
-    environment = tmp_path / "github-env"
-    environment.write_text("EARLIER=1\n", encoding="utf-8", newline="\n")
-    assert work_tickets.main(["field-report", "--check", str(body),
-                              "--component-kinds-to", str(environment)]) == 0
-    assert environment.read_text(encoding="utf-8") == "EARLIER=1\nSE_COMPONENT_KINDS=se=minor\n"
-    assert "Component kinds for the release guard: SE_COMPONENT_KINDS=se=minor" in capsys.readouterr().out
-
 
 # A build that writes the project version into a generated file, as se_plugin.py build writes the
 # plugin manifests: gen.json carries se.toml's [project] version.

@@ -140,32 +140,6 @@ func TestMorePullRequestsThanAPageContinueTheSamePass(t *testing.T) {
 	same(t, "pulls", len(a.PullRequests), 150)
 }
 
-// The work issue is read as pr_issues.py's references read it: a keyword in any case, then #<n> or
-// the repository's issue or pull request URL, each a word of its own, as Python's Unicode \b reads
-// a word.
-func TestTheWorkIssueIsTheFirstReferenceOfTheFirstLine(t *testing.T) {
-	for body, want := range map[string]int{
-		"Refs #12\n":                            12,
-		"FIXES https://github.com/O/A/pull/7 x": 7,
-		"Lands\t#3 and Refs #4":                 3,
-		"Refs #4x":                              0,
-		"éRefs #4":                              0,
-		"Refs #4é":                              0,
-		"(Closes #5)":                           5,
-		"Refs https://github.com/o/other/issues/9": 0,
-		"\nRefs #6": 0,
-		"Refs #٣":   3,
-		"Refs #8":   8,
-	} {
-		got, ok := timeline.WorkIssue(body, "o/a")
-		if got != want || ok != (want != 0) {
-			t.Errorf("%q answers %d, %v; want %d", body, got, ok, want)
-		}
-	}
-	same(t, "references", timeline.References("Refs #1, refs #1, Closes #2", "o/a", ""),
-		[]timeline.Reference{{"refs", 1}, {"closes", 2}})
-}
-
 func TestAPersonSinceIsTheNewestSePersonLabelEvent(t *testing.T) {
 	events := map[string]any{"timelineItems": map[string]any{"nodes": []any{
 		map[string]any{"createdAt": "2026-10-01T10:00:00Z", "label": map[string]any{"name": "se-person"}},

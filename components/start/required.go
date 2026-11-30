@@ -543,11 +543,11 @@ var guards = []struct {
 		"the Stop hook refuses a stop while the work is undelivered, [stop] refusals times in a row"},
 }
 
-// copilotState is one line per guard, as copilot_guards.py `state` writes it: its setting,
-// whether that is the built-in value, and the behaviour it causes.
-func copilotState(root string) []string {
+// copilotSettings is each guard's setting in the project's se.toml [copilot], its built-in value
+// where unset, as copilot_guards.py `settings` reads it: refused for a copilot that is no table, a
+// setting that is not true or false, or an se.toml that does not parse.
+func copilotSettings(root string) (map[string]bool, error) {
 	values := map[string]bool{}
-	broken := ""
 	err := func() error {
 		table := map[string]any{}
 		path := ""
@@ -584,6 +584,25 @@ func copilotState(root string) []string {
 		}
 		return nil
 	}()
+	if err != nil {
+		return nil, err
+	}
+	return values, nil
+}
+
+// CopilotGuarded says whether the guard name is on under Copilot, its setting false, as
+// copilot_guards.py `guarded` says it: an unreadable setting keeps the guard on, so a typo never
+// spends requests.
+func CopilotGuarded(root, name string) bool {
+	values, err := copilotSettings(root)
+	return err != nil || !values[name]
+}
+
+// copilotState is one line per guard, as copilot_guards.py `state` writes it: its setting,
+// whether that is the built-in value, and the behaviour it causes.
+func copilotState(root string) []string {
+	values, err := copilotSettings(root)
+	broken := ""
 	if err != nil {
 		values = map[string]bool{}
 		broken = " (" + err.Error() + "; every guard stays on)"

@@ -64,7 +64,7 @@
     pins their sentences;
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
-    `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).
+    `tests/test_kern.py` for kern's, `components/delivery`'s Go tests for the issue rule's).
 - Removing a name: search every reference to it, an `except` clause's included, and test each
   refusal a command line catches: Python reads an `except` tuple only when an exception arrives, so
   a stale name there passes every test that never refuses.
@@ -287,10 +287,11 @@ pass it; they refuse:
     description against its work issue where it carries a report (a landing pull request's, from
     the work pull request it links, [Landing on main](docs/settings.md#landing-on-main)), and
     `work_tickets.py suite` in budget.
-  - On a pull request it also runs `pr_issues.py`, the work model's rule that the description
-    names an open work issue ([Integration branch](src/skills/work-model/references/delivery.md#integration-branch)).
-  - On a pull request it also runs the action `release-kind` (`pr_issues.py --release-kind`), the
-    work model's rule that the description states its release kind
+  - On a pull request it also runs `se delivery pr-issues` (components/delivery), the work model's
+    rule that the description names an open work issue
+    ([Integration branch](src/skills/work-model/references/delivery.md#integration-branch)).
+  - On a pull request it also runs the action `release-kind` (`se delivery pr-issues
+    --release-kind`), the work model's rule that the description states its release kind
     ([Release kind](src/skills/work-model/references/delivery.md#release-kind)).
 - A `--range` on a shallow clone that reaches beyond the fetched history is refused with exit code
   2, naming `git fetch --unshallow`, so a gate never passes over commits it cannot see.

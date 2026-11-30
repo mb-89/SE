@@ -2,8 +2,6 @@ package template
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -355,20 +353,6 @@ const (
 	questionsSection      = "Retro"
 )
 
-// standingQuestions is SE's own template, read from the
-// working tree of SE's checkout.
-func standingQuestions() (*Template, error) {
-	own, err := LoadFolder(filepath.Join(seCheckout(), TemplatesFolder), SERepository)
-	if err != nil {
-		return nil, err
-	}
-	block, ok := own[standingQuestionsName]
-	if !ok {
-		return nil, fail("templates: the se checkout %s has no template %s", seCheckout(), standingQuestionsName)
-	}
-	return block, nil
-}
-
 // sectionsOf is a fielded template's sections at a heading level, each
 // field's heading and its instruction comment.
 func sectionsOf(t *Template, level int) string {
@@ -473,226 +457,6 @@ func tableProblems(where, templateHeader, text string) []string {
 	return problems
 }
 
-// fieldReportProblems is work_tickets.py `field_report_problems` without the work issue (the
-// template engine passes issue_body None) and without a version: the report's structure against
-// SE's pull request template, the one owner of its template.
-func fieldReportProblems(body string) ([]string, error) {
-	data, err := os.ReadFile(filepath.Join(seCheckout(), filepath.FromSlash(fieldReportTemplate)))
-	if err != nil {
-		return nil, refuseWith("Field-report template not found: %s: %v", fieldReportTemplateN, err)
-	}
-	block, err := standingQuestions()
-	if err != nil {
-		return nil, err
-	}
-	text := strings.Replace(string(data), questionsPlaceholder, strings.TrimRight(sectionsOf(block, 3), "\n"), 1)
-	template, err := reportIn(text, fieldReportTemplateN)
-	if err != nil {
-		return nil, err
-	}
-	report := map[string][]string{}
-	for _, s := range orderedSections(body) {
-		report[casefold(s.heading)] = s.lines
-	}
-	var problems []string
-	authorizedFix, headerProblem := reportIssue(body)
-	if headerProblem != "" {
-		problems = append(problems, headerProblem)
-	}
-	for _, s := range orderedSections(template) {
-		where := fmt.Sprintf("section \"## %s\"", s.heading)
-		if s.heading == "" {
-			where = "header (above the first section)"
-		}
-		lines, ok := report[casefold(s.heading)]
-		if !ok {
-			problems = append(problems, fmt.Sprintf("missing %s; the template has the heading \"## %s\"", where, s.heading))
-			continue
-		}
-		text := htmlComment.ReplaceAllString(strings.Join(lines, "\n"), "")
-		raw := strings.Join(s.lines, "\n")
-		expected := splitLines(htmlComment.ReplaceAllString(raw, ""), false)
-		if strings.Contains(raw, `"None"`) && casefold(strings.TrimRight(strip(text), ".")) == "none" {
-			continue
-		}
-		for _, line := range expected {
-			for _, m := range boldLabel.FindAllStringSubmatch(line, -1) {
-				if !labelPattern(m[1]).MatchString(text) {
-					problems = append(problems, fmt.Sprintf("%s: missing \"**%s**\"; the template's line: %s", where, m[1], strip(line)))
-				}
-			}
-		}
-		for _, line := range expected {
-			if strings.HasPrefix(strip(line), "|") {
-				problems = append(problems, tableProblems(where, strip(line), text)...)
-				break
-			}
-		}
-	}
-	if lines, ok := report[casefold(questionsSection)]; ok {
-		for _, f := range Check(block, Parse(block, strings.Join(lines, "\n"), nil), nil) {
-			if f.Severity == Refuse {
-				where := block.Path
-				if where == "" {
-					where = standingQuestionsName
-				}
-				problems = append(problems, fmt.Sprintf(`section "## %s": %s (one "### <question>" per standing question, %s; "None" answers one that does not apply)`, questionsSection, strings.ReplaceAll(f.Fix, "`## ", "`### "), where))
-			}
-		}
-	}
-	header := strings.Join(report[""], "\n")
-	templateHeader := firstSection.Split(htmlComment.ReplaceAllString(template, ""), 2)[0]
-	var seen []string
-	for _, placeholder := range headerPlaceholder.FindAllString(templateHeader, -1) {
-		if in(placeholder, seen) {
-			continue
-		}
-		seen = append(seen, placeholder)
-		if strings.Contains(header, placeholder) && placeholder != "<tip>" {
-			problems = append(problems, fmt.Sprintf("header (above the first section): unfilled placeholder %s; replace it with its value", placeholder))
-		}
-	}
-	if !hasBranchTip(header) {
-		problems = append(problems, "header (above the first section): Branch tip must be the branch's commit; field-report --check --worktree <worktree> fills it from the branch")
-	}
-	problems = append(problems, releaseKindProblems(body)...)
-	problems = append(problems, kindsProblems(body)...)
-	if m := resultLine.FindStringSubmatch(header); m == nil {
-		problems = append(problems, `header (above the first section): Result must be exactly complete or partial, as "**Result:** complete" or "**Result:** partial"`)
-	} else if authorizedFix {
-		notDelivered := casefold(strings.TrimRight(strip(htmlComment.ReplaceAllString(strings.Join(report["not delivered"], "\n"), "")), "."))
-		if m[1] != "complete" || notDelivered != "none" {
-			problems = append(problems, "an authorized fix without a work issue must be complete and have `None` under `## Not delivered`; use a work issue for partial work")
-		}
-	}
-	return problems, nil
-}
-
-// reportIssue is work_tickets.py `field_report_issue` as `field_report_problems` reads it: whether
-// the header's first line declares an authorized fix, or the problem where it names no work issue.
-func reportIssue(body string) (authorizedFix bool, problem string) {
-	header := htmlComment.ReplaceAllString(strings.Join(orderedSections(body)[0].lines, "\n"), "")
-	first := ""
-	for _, line := range splitLines(header, false) {
-		if strip(line) != "" {
-			first = line
-			break
-		}
-	}
-	if workIssueLine.MatchString(first) {
-		return false, ""
-	}
-	if authorizedFixLine.MatchString(first) {
-		return true, ""
-	}
-	return false, "Field report header must say `**Work issue:** #<n>` or exactly `**Work issue:** none, authorized fix`"
-}
-
-func fieldReportChecker(v any, kw map[string]any) (any, error) {
-	if kw["issue_body"] != nil {
-		return nil, &fault{"NotImplementedError", "the Go engine checks a field report without its work issue"}
-	}
-	return fieldReportProblems(str(v))
-}
-
-// hasBranchTip is work_tickets.py BRANCH_TIP_PATTERN's search,
-// `\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)` with MULTILINE.
-func hasBranchTip(text string) bool {
-	const label = "**Branch tip:**"
-	for at := 0; ; {
-		i := strings.Index(text[at:], label)
-		if i < 0 {
-			return false
-		}
-		p := at + i + len(label)
-		at = at + i + 1
-		for p < len(text) && (text[p] == ' ' || text[p] == '\t') {
-			p++
-		}
-		if p < len(text) && text[p] == '`' {
-			p++
-		}
-		n := 0
-		for p+n < len(text) && (text[p+n] >= '0' && text[p+n] <= '9' || text[p+n] >= 'a' && text[p+n] <= 'f') {
-			n++
-		}
-		if n < 7 || n > 40 {
-			continue
-		}
-		p += n
-		ends := func(i int) bool { return i == len(text) || text[i] == ' ' || text[i] == '\t' || text[i] == '\n' }
-		if ends(p) || text[p] == '`' && ends(p+1) {
-			return true
-		}
-	}
-}
-
-// releaseKindProblems is work_tickets.py `release_kind_problems` without the work issue and
-// without a version, where a breaking change takes minor.
-func releaseKindProblems(body string) []string {
-	header := htmlComment.ReplaceAllString(strings.Join(orderedSections(body)[0].lines, "\n"), "")
-	where := "header (above the first section): Release kind"
-	m := releaseKind.FindStringSubmatch(header)
-	if m == nil {
-		return []string{where + " is missing; write **Release kind:** patch|minor|major — <reason>, what changed decides it (work model, Release kind)"}
-	}
-	kind, reason := m[1], strip(m[2])
-	var problems []string
-	if !in(kind, releaseOrder) {
-		problems = append(problems, fmt.Sprintf("%s %s must be one of %s", where, repr(kind), joinStrings(releaseOrder)))
-	}
-	if reason == "" {
-		problems = append(problems, where+" needs a one-line reason after the kind")
-	}
-	if kind == "patch" {
-		removed := htmlComment.ReplaceAllString(strings.Join(sectionContent(body, removedSection), "\n"), "")
-		for _, line := range splitLines(removed, false) {
-			if breakingLine.MatchString(line) {
-				problems = append(problems, fmt.Sprintf("%s is %s, but section \"## %s\" lists a breaking change, which is minor below 1.0.0: %s", where, kind, removedSection, strip(line)))
-			}
-		}
-	}
-	return problems
-}
-
-// sectionContent is work_tickets.py `section_content`: the lines under each heading that starts
-// with the name.
-func sectionContent(content, name string) []string {
-	var selected []string
-	active := false
-	for _, line := range splitLines(content, false) {
-		if m := sectionLine.FindStringSubmatch(line); m != nil {
-			active = strings.HasPrefix(casefold(strip(m[1])), casefold(name))
-			continue
-		}
-		if active {
-			selected = append(selected, line)
-		}
-	}
-	return selected
-}
-
-// kindsProblems is component_versions.py `kinds_problems`.
-func kindsProblems(body string) []string {
-	header := firstSection.Split(htmlComment.ReplaceAllString(body, ""), 2)[0]
-	m := componentKinds.FindStringSubmatch(header)
-	if m == nil {
-		return nil
-	}
-	value, _, _ := strings.Cut(m[1], " — ")
-	for _, part := range strings.Split(value, ",") {
-		entry := strip(part)
-		if entry == "" {
-			continue
-		}
-		parts := words(entry)
-		if len(parts) != 2 || !in(parts[1], releaseOrder) {
-			return []string{fmt.Sprintf("header (above the first section): Component kinds entry %s is no <component> patch|minor|major; write **Component kinds:** <component> patch|minor|major, comma-separated, as se patch", repr(entry))}
-		}
-	}
-	return nil
-}
-
 // oneLine is work_tickets.py `one_line`.
 func oneLine(text string) string {
 	line := strings.ReplaceAll(strings.Join(words(text), " "), "**", "")
@@ -707,9 +471,11 @@ func oneLine(text string) string {
 	return cut + "..."
 }
 
-// statedReleaseKinds is work_tickets.py `stated_release_kinds`: each Release-kind trailer line, else
-// the kind of a field report's **Release kind:**; HTML comments are no statement.
-func statedReleaseKinds(text string) []string {
+// StatedReleaseKinds is work_tickets.py `stated_release_kinds`, the one reader of a stated release
+// kind for every way into the integration branch (a merge's message, CI's release-kind gate on a
+// pull request's description, `se delivery pr-issues --release-kind`): each Release-kind trailer
+// line, else the kind of a field report's **Release kind:**; HTML comments are no statement.
+func StatedReleaseKinds(text string) []string {
 	text = htmlComment.ReplaceAllString(text, "")
 	var kinds []string
 	for _, m := range trailerLine.FindAllStringSubmatch(text, -1) {
@@ -724,14 +490,27 @@ func statedReleaseKinds(text string) []string {
 	return nil
 }
 
+// StatedReleaseKind is work_tickets.py `stated_release_kind`: the one known release kind text
+// states (StatedReleaseKinds), "" where it states none, two, or one that is none of patch, minor
+// and major.
+func StatedReleaseKind(text string) string {
+	if kinds := StatedReleaseKinds(text); len(kinds) == 1 && in(kinds[0], releaseOrder) {
+		return kinds[0]
+	}
+	return ""
+}
+
+// ReleaseKindLine is work_tickets.py `RELEASE_KIND_LINE`, the line that states a release kind.
+const ReleaseKindLine = releaseTrailer + ": major|minor|patch"
+
 // mergeReleaseKind is work_tickets.py `merge_release_kind`: the merge states one release kind, its
-// trailer or a field report's Release kind (statedReleaseKinds), or it is refused.
+// trailer or a field report's Release kind (StatedReleaseKind), or it is refused.
 func mergeReleaseKind(_ any, kw map[string]any) (any, error) {
 	commit, subject, message := str(kw["commit"]), str(kw["subject"]), str(kw["message"])
-	kinds := statedReleaseKinds(message)
-	if len(kinds) == 1 && in(kinds[0], releaseOrder) {
-		return kinds[0], nil
+	if kind := StatedReleaseKind(message); kind != "" {
+		return kind, nil
 	}
+	kinds := StatedReleaseKinds(message)
 	stated := "states no kind"
 	if len(kinds) > 0 {
 		shown := make([]string, len(kinds))
@@ -747,8 +526,8 @@ func mergeReleaseKind(_ any, kw map[string]any) (any, error) {
 		}
 		which = "merge " + string(r)
 	}
-	return nil, refuseWith("Cannot release %s (%s): it %s; nothing was written. Before it lands, reword the merge to end with one trailer %s: %s, as %s; one already on the integration branch stays as it is: set project.version by hand in a pull request, which the release then tags as it is",
-		which, oneLine(subject), stated, releaseTrailer, "major|minor|patch", releaseTrailerHelp)
+	return nil, refuseWith("Cannot release %s (%s): it %s; nothing was written. Before it lands, reword the merge to end with one trailer %s, as %s; one already on the integration branch stays as it is: set project.version by hand in a pull request, which the release then tags as it is",
+		which, oneLine(subject), stated, ReleaseKindLine, releaseTrailerHelp)
 }
 
 // review.py: the review report.

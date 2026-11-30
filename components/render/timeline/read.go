@@ -14,17 +14,12 @@ import (
 	"time"
 
 	toml "github.com/pelletier/go-toml/v2"
+
+	"se/components/delivery"
 )
 
 // API is GitHub's API, whose GraphQL endpoint the read posts to.
 const API = "https://api.github.com"
-
-// A field report sits in a pull request's description between these markers (work_tickets.py
-// REPORT_BEGIN and REPORT_END, which write it).
-const (
-	ReportBegin = "<!-- se:field-report -->"
-	ReportEnd   = "<!-- se:field-report:end -->"
-)
 
 // ReadError is GitHub refusing the read, with its answer.
 type ReadError struct{ Reason string }
@@ -228,8 +223,8 @@ func IntegrationBranch(config string) string {
 // CarriesFieldReport is whether a pull request's description holds a field report: its begin
 // marker, then its end.
 func CarriesFieldReport(body string) bool {
-	begin := strings.Index(body, ReportBegin)
-	return begin >= 0 && strings.Contains(body[begin:], ReportEnd)
+	begin := strings.Index(body, delivery.FieldReportBegin)
+	return begin >= 0 && strings.Contains(body[begin:], delivery.FieldReportEnd)
 }
 
 // readRepository is one repository's issues, releases, integration branch and open pull requests,
@@ -305,7 +300,7 @@ func readRepository(ctx context.Context, name string, post Poster, ages bool) (R
 	for _, node := range pulls {
 		number, _ := integer(field(node, "number"))
 		body := str(field(node, "body"))
-		work, _ := WorkIssue(body, name)
+		work, _ := delivery.WorkIssueNumber(body, name)
 		r.PullRequests = append(r.PullRequests, PullRequest{Number: number, URL: str(field(node, "url")),
 			Base: str(field(node, "baseRefName")), WorkIssue: work, FieldReport: CarriesFieldReport(body)})
 	}
@@ -360,100 +355,4 @@ func Read(ctx context.Context, names []string, post Poster, now time.Time, ages 
 		return nil, &ReadError{strings.Join(reasons, "; ")}
 	}
 	return s, nil
-}
-
-// Reference is one reference of a pull request's description: its keyword, lower case, and the
-// number it names.
-type Reference struct {
-	Keyword string
-	Number  int
-}
-
-// keywords are the words a reference starts with (pr_issues.py KEYWORDS).
-var keywords = []string{"refs", "closes", "fixes", "lands"}
-
-// References are the references body names in repository on host (github.com where ""), in order,
-// without repeats, as pr_issues.py's `references` reads them: `Refs`, `Closes`, `Fixes` or `Lands`
-// in any case, whitespace, then `#<n>` or `https://<host>/<repository>/issues/<n>` (or `/pull/<n>`),
-// each a word of its own.
-func References(body, repository, host string) []Reference {
-	if host == "" {
-		host = "github.com"
-	}
-	runes := []rune(body)
-	var found []Reference
-	for i := 0; i < len(runes); {
-		ref, end, ok := referenceAt(runes, i, repository, host)
-		if !ok {
-			i++
-			continue
-		}
-		seen := false
-		for _, f := range found {
-			seen = seen || f == ref
-		}
-		if !seen {
-			found = append(found, ref)
-		}
-		i = end
-	}
-	return found
-}
-
-// referenceAt reads a reference starting at i of runes: it, where it ends, and whether one starts
-// there.
-func referenceAt(runes []rune, i int, repository, host string) (Reference, int, bool) {
-	if !atWordBoundary(runes, i) {
-		return Reference{}, 0, false
-	}
-	for _, keyword := range keywords {
-		j, ok := foldPrefix(runes, i, keyword)
-		if !ok {
-			continue
-		}
-		k := j
-		for k < len(runes) && isSpace(runes[k]) {
-			k++
-		}
-		if k == j {
-			return Reference{}, 0, false
-		}
-		start := -1
-		if k < len(runes) && runes[k] == '#' {
-			start = k + 1
-		} else if at, ok := foldPrefix(runes, k, "https://"+host+"/"+repository+"/"); ok {
-			if end, ok := foldPrefix(runes, at, "issues/"); ok {
-				start = end
-			} else if end, ok := foldPrefix(runes, at, "pull/"); ok {
-				start = end
-			}
-		}
-		if start < 0 {
-			return Reference{}, 0, false
-		}
-		end := start
-		for end < len(runes) && isDigit(runes[end]) {
-			end++
-		}
-		if end == start || !atWordBoundary(runes, end) {
-			return Reference{}, 0, false
-		}
-		number, err := strconv.Atoi(asciiDigits(runes[start:end]))
-		if err != nil {
-			return Reference{}, 0, false
-		}
-		return Reference{keyword, number}, end, true
-	}
-	return Reference{}, 0, false
-}
-
-// WorkIssue is the number of the issue the first line of body names in repository (pr_issues.py's
-// `work_issue`, the one parser of how a pull request names its issue); ok is false without one.
-func WorkIssue(body, repository string) (int, bool) {
-	line, _, _ := strings.Cut(body, "\n")
-	found := References(line, repository, "")
-	if len(found) == 0 {
-		return 0, false
-	}
-	return found[0].Number, true
 }

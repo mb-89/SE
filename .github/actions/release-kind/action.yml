@@ -1,9 +1,11 @@
-# CI's release-kind gate (the work model's "Release kind"): scripts/pr_issues.py --release-kind refuses a
-# pull request into the integration branch whose description states no release kind, naming the line
-# to add, so GitHub's merge button cannot land it either. A project's required check `check` calls it
-# on its pull requests; SE's own check.yml does. SE's scripts run from this action's own checkout; a
-# project's copy (scripts/se_workflows.py, docs/running.md "Workflows") checks out SE at the
-# project's pin and runs them there.
+# CI's release-kind gate (the work model's "Release kind"): `se delivery pr-issues --release-kind`
+# (components/delivery) refuses a pull request into the integration branch whose description states
+# no release kind, naming the line to add, so GitHub's merge button cannot land it either. A
+# project's required check `check` calls it on its pull requests; SE's own check.yml does, with the
+# se binary it built. Without one, the action places the released se binary of this action's own SE
+# checkout (scripts/bootstrap.sh --release-binary, which prints its path); a project's copy
+# (scripts/se_workflows.py, docs/running.md "Workflows") checks out SE at the project's pin and runs
+# it there.
 name: se release kind
 description: Refuse a pull request into the integration branch whose description states no release kind.
 inputs:
@@ -13,12 +15,19 @@ inputs:
   token:
     description: The token that reads the pull request as it is now (issues read).
     default: ${{ github.token }}
+  se:
+    description: An se binary that runs the gate (a leading ~ is the home); none places the released one.
+    default: ""
 runs:
   using: composite
   steps:
     - shell: bash
       env:
-        PYTHONUNBUFFERED: "1"
+        PYTHONUNBUFFERED: "1"  # bootstrap.sh's Python, where it places the released binary
         GITHUB_TOKEN: ${{ inputs.token }}
         WORKTREE: ${{ inputs.worktree }}
-      run: python3 "$GITHUB_ACTION_PATH/../../../scripts/pr_issues.py" --release-kind --repo "$WORKTREE"
+        SE_BINARY: ${{ inputs.se }}
+      run: |
+        se="${SE_BINARY/#\~/$HOME}"
+        if [ -z "$se" ]; then se="$(bash "$GITHUB_ACTION_PATH/../../../scripts/bootstrap.sh" --release-binary | tail -n 1)"; fi
+        "$se" delivery pr-issues --release-kind --repo "$WORKTREE"

@@ -210,10 +210,11 @@ def test_se_script_imports_the_standard_library_only():
     assert modules <= set(sys.stdlib_module_names) | {"__future__"}, modules
 
 
-def test_stop_check_and_push_check_nothing_where_the_integration_branch_shares_no_merge_base(tmp_path):
-    """SE's code templates claim carried paths in every project, so stop-check and push read the
-    changes; a checkout with no origin/<integration branch> to compare with yet passes, and CI's
-    check job holds its pull request to its base."""
+def test_push_checks_nothing_where_the_integration_branch_shares_no_merge_base(tmp_path):
+    """SE's code templates claim carried paths in every project, so push reads the changes; a
+    checkout with no origin/<integration branch> to compare with yet passes, and CI's check job
+    holds its pull request to its base. The Stop hook's half is Go's (components/delivery
+    stopcheck_test.go)."""
     import work_tickets
 
     (tmp_path / "scripts").mkdir()
