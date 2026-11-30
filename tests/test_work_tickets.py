@@ -966,7 +966,7 @@ def test_sync_sets_a_missing_merge_driver_so_a_case_both_sides_regenerated_merge
 
     work_tickets.sync(repository)
 
-    assert f"Merge driver {generated.DRIVER} of {repository.as_posix()} set" in capsys.readouterr().out
+    assert f"Merge driver {generated.DRIVER} of {repository.as_posix()} set" in capsys.readouterr().err
     assert git(repository, "config", "--get", f"merge.{generated.DRIVER}.driver").stdout.strip() == "true"
     assert (repository / case).read_text(encoding="utf-8") == '{"version": "1.3.1"}\n'
     assert len(git(repository, "log", "-1", "--format=%P").stdout.split()) == 2, "sync merged origin's main"

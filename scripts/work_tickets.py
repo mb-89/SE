@@ -971,7 +971,8 @@ def set_merge_driver(root: Path) -> None:
     "The merge"); a driver set on purpose stays."""
     try:
         if generated_files.install_driver(root):
-            print(f"Merge driver {generated_files.DRIVER} of {root.as_posix()} set, as it was missing")
+            print(f"Merge driver {generated_files.DRIVER} of {root.as_posix()} set, as it was missing",
+                  file=sys.stderr)
     except generated_files.RegenerateError as error:
         raise QueueError(f"Cannot set the merge driver {generated_files.DRIVER}: {error}") from None
 

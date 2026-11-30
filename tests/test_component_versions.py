@@ -496,9 +496,15 @@ def fresh_cases(templates: dict[str, str]) -> dict[str, str]:
     return namespace["cases"](templates)
 
 
+@pytest.mark.parametrize("driver", [True, False], ids=["sync sets the driver", "no driver"])
 def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_conflict(
-        main_checkout, monkeypatch, github, capsys, fake_processes):
+        main_checkout, monkeypatch, github, capsys, fake_processes, driver):
+    """Without the merge driver (where sync cannot set it), the landing's merge conflicts in the
+    cases, takes main's and regenerates them; with it, as sync sets it where missing, the merge
+    keeps one side without a conflict and regenerates them the same."""
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    if not driver:
+        monkeypatch.setattr(work_tickets.generated_files, "install_driver", lambda root, replace=False: False)
     command = [work_tickets.sys.executable, "-c", WRITE_CASES]
     code = compile(WRITE_CASES, "<string>", "exec")
     fake_processes.on(lambda invocation: invocation.words == command, lambda invocation: fakes.run_main(
@@ -526,13 +532,15 @@ def test_two_branches_that_each_change_a_template_land_with_fresh_cases_and_no_c
     assert squashed_onto_origin(main_checkout, land(main_checkout, monkeypatch, "feat/alpha", first_head, 7))
     capsys.readouterr()
 
-    # The second's cases conflict with the first's landed ones in se-select-fill.json: the landing
-    # takes main's and regenerates them on the merged templates.
+    # The second's cases differ from the first's landed ones in se-select-fill.json: without the
+    # driver they conflict and the landing takes main's; either way it regenerates them on the
+    # merged templates.
     commit = land(main_checkout, monkeypatch, "feat/beta", second_head, 8)
 
     assert squashed_onto_origin(main_checkout, commit)
     out = capsys.readouterr().out
-    assert f"Merge: {CASES}/se-select-fill.json conflicted; took main's, which the merge regenerates" in out
+    conflicted = f"Merge: {CASES}/se-select-fill.json conflicted; took main's, which the merge regenerates"
+    assert (conflicted in out) is not driver
     assert f"Merge: tests/template_cases.py regenerated {CASES}/se-select-fill.json" in out
     merged = {"a": "Alpha, the second.\n", "b": "Beta, the second.\n"}
     landed = {path: git_run(main_checkout, "show", f"origin/main:{path}", check=True).stdout
