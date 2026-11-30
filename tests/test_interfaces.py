@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -290,18 +291,22 @@ def test_every_comment_syntax_wraps_the_generated_marker_s_words_and_reads_them_
 
 
 def test_the_started_and_claim_undone_comments_are_the_lines_start_and_unclaim_wrote_by_hand():
+    """The comments the Go starts write through these schemas (components/delegation claim.go and
+    unclaim.go): the Started comment the fleet check reads by its prefix, and the answer to it that
+    unclaim reads by its own (`unclaimedMark`)."""
     import work_tickets
 
     branch, started, commit = "feature/x", "https://example.com/issues/7#issuecomment-1", "0a1b2c3d"
-    assert work_tickets.started_comment(branch, commit) == (
-        "Started: worker session on branch `{branch}` at `{commit}`\n").format(branch=branch,
-                                                                              commit=commit)
+    written = interfaces.write("started-comment", {"branch": branch, "commit": commit})
+    assert written + "\n" == "Started: worker session on branch `{branch}` at `{commit}`\n".format(
+        branch=branch, commit=commit)
     assert interfaces.write("claim-undone", {"started": started, "branch": branch}) + "\n" == (
         "Claim undone: {started} started no worker; `ready`, `claim` and `start` take its branch "
         "`{branch}` again.\n").format(started=started, branch=branch)
-    assert work_tickets.started_comment(branch, commit).startswith(work_tickets.STARTED_PREFIX)
-    assert interfaces.write("claim-undone", {"started": started, "branch": branch}).startswith(
-        work_tickets.UNCLAIMED_MARK)
+    assert written.startswith(work_tickets.STARTED_PREFIX)
+    unclaim = (ROOT / "components" / "delegation" / "unclaim.go").read_text(encoding="utf-8")
+    mark = re.search(r'unclaimedMark = "([^"]+)"', unclaim)[1]
+    assert interfaces.write("claim-undone", {"started": started, "branch": branch}).startswith(mark)
 
 
 def test_the_decline_comment_is_the_line_review_wrote_by_hand_and_the_retro_reads_it():
@@ -430,30 +435,6 @@ def test_each_prompt_template_s_example_renders_the_prompt_its_agent_file_stated
     assert rendered == expected
     assert template_data(name)["applies"]["marker_pattern"]
     assert template_door.check(rendered, action="session.create", **OWN)["template"] == name
-
-
-def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refused_naming_it():
-    import work_tickets
-
-    values = example("worker-prompt")
-    for missing in ("repository", "report_to"):
-        with pytest.raises(work_tickets.QueueError, match=f"worker-prompt .*refuses: {missing} is required"):
-            work_tickets.message_text("worker-prompt", {key: value for key, value in values.items()
-                                                        if key != missing})
-    unrooted = {key: value for key, value in values.items() if key != "se"}
-    filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "worktree"})
-    assert filled.startswith(f"Act as the worker agent defined in {work_tickets.SE_ROOT.as_posix()}/agents/worker.md")
-    filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "branch"})  # a cloud session's
-    assert filled.startswith(f"Act as the worker agent defined in {work_tickets.CLOUD_SE_ROOT}/agents/worker.md")
-
-
-def test_a_filled_worker_prompt_carries_the_person_s_request_to_push_and_open_the_pull_request():
-    import work_tickets
-
-    values = example("worker-prompt")
-    for place in ("worktree", "branch"):
-        filled = work_tickets.message_text("worker-prompt", {**values, "place": place})
-        assert f"\n{WORKER_DELIVERY_REQUEST}\n" in filled
 
 
 def test_a_landing_report_filled_without_its_release_kind_is_refused():

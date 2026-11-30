@@ -343,3 +343,12 @@ func truthy(v any) bool {
 	}
 	return true
 }
+
+// Copy is a shallow copy of o, its keys in their order.
+func (o *Obj) Copy() *Obj {
+	c := O()
+	for _, k := range o.Keys() {
+		c.Set(k, o.Get(k))
+	}
+	return c
+}

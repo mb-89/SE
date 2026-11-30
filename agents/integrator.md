@@ -58,6 +58,8 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
   its release kind and moves no version; without SE's request you do not release and do not ask,
   and a release that looks due is a line in your report to SE. SE's `release` is all the release
   needs: no one asks the person ([Roles and flow](../guidance/work/01-roles-and-flow.md)).
+  - Where `release.toml` owns the version, each landing raises it and is the release
+    ([Project settings](../docs/settings.md#project-settings)).
 - A branch whose commits carry attribution trailers is refused at the public check's gate; it
   goes back to its worker to reword.
 - Paths and shell follow the work model's

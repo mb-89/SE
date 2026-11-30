@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 // The commands that read or mark an issue with no template of their own: paused, comments-read,
@@ -224,6 +225,8 @@ func pyOSError(err error, path string) string {
 		return "[Errno 2] No such file or directory: " + pyRepr(path)
 	case errors.Is(err, fs.ErrPermission):
 		return "[Errno 13] Permission denied: " + pyRepr(path)
+	case errors.Is(err, syscall.ENOTDIR):
+		return "[Errno 20] Not a directory: " + pyRepr(path)
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
 		return "[Errno 21] Is a directory: " + pyRepr(path)

@@ -45,6 +45,9 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
   changed the checkout, naming each file. The setup's writes (`tests/conftest.py`: the layout,
   kern, obs, the `se` binary) hold the checkout's lock, `<se>/scripts/checkout_lock.py`, which `suite`
   and `integrate` hold for their whole run.
+  - A test reads nothing a session wrote into the checkout, such as `.se/.runtime/kern.path`,
+    which CI's checkout lacks: a test of se's real hooks runs them from an se root of its own
+    (`tests/test_public_check.py` `session_free_se`).
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with

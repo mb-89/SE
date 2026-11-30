@@ -377,7 +377,7 @@ func claimTimeout(root string) (time.Duration, error) {
 			hours = -1
 		}
 		if hours <= 0 {
-			return 0, refuse("[workers] claim_timeout_hours in %s must be a positive number of hours, not %s; remove it for the built-in 12", filepath.Join(root, "se.toml"), Dumps(v, false))
+			return 0, refuse("[workers] claim_timeout_hours in %s must be a positive number of hours, not %s; remove it for the built-in 12", filepath.Join(root, "se.toml"), pyValue(v))
 		}
 	}
 	return time.Duration(hours * float64(time.Hour)), nil

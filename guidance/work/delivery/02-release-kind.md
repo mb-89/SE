@@ -14,7 +14,8 @@ kind, which the worker keeps or replaces by what changed.
   renaming a public command, option, field or format, or making an optional field required,
   breaks what depends on it.
 - **Below 1.0.0, breaking means minor**, as its item 4 allows: while `se.toml`'s
-  `[project] version` is 0.y.z, a breaking change raises y, and only the person sets 1.0.0, by hand.
+  `[project] version` (or `release.toml`'s, where it owns the version) is 0.y.z, a breaking
+  change raises y, and only the person sets 1.0.0, by hand.
 - **The check**: such a report lists each as a `**Breaking:**` line under "Removed behaviour", and
   `field-report --check` refuses it, or a work issue whose "Package kind" says "breaking", as
   patch or minor. Below 1.0.0 it refuses only patch.
