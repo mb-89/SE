@@ -6,7 +6,7 @@
 # before the deck because, in the owner's words, "the last [retro] took forever to finish, and
 # that's really not acceptable, so it needs to be quicker this time." Learning (a project's retro deck, 26 Nov): the deck's shape comes from the templates (retro-deck.md, decision.md), never from
 # the agent's judgment: retro.py deck renders the cover once and every decision as a decision note.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: retro
 version: 4.0.0
 kind: document

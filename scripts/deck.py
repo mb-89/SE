@@ -16,9 +16,6 @@ from pathlib import Path
 import se_script
 
 _load = se_script.loader(__file__)
-#: The pugh block template's checker, `deck:pugh_problems` (templates/pugh.md), which the Python
-#: template engine resolves here while it stands; the check is the engine's own (templates.py).
-pugh_problems = _load("templates").pugh_problems
 
 
 def make_parser():

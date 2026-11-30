@@ -5,6 +5,10 @@ is the findings of the discovery package `what-should-be-templates` (#1884): eve
 or checks by hand that the template engine ([templates.md](templates.md)) should hold instead, each
 rated and given its migration test. It is not kept up to date by hand; the issues filed from it are.
 
+The scripts and tests it names are as they stood at its commit: since the work issue
+go-template-engine-only the Go engine (`components/template`) is the only one, and
+`scripts/templates.py` and `scripts/se_templates.py` are deprecated forwards to `se templates`.
+
 ## How the survey was made
 
 - **Engine baseline.** The engine at `55bbca5`, as `scripts/templates.py`'s docstring and

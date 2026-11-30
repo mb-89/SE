@@ -1,7 +1,7 @@
 ---
 # A RAID register, an issue of its own that carries <!-- se:raid --> or this template's marker:
 # what it covers, then its entries, each one a raid-entry document. It claims no path, as none of
-# SE's own templates does. scripts/templates.py's docstring owns this note's format.
+# SE's own templates does. components/template's package doc owns this note's format.
 name: raid-register
 version: 1.1.0
 kind: document

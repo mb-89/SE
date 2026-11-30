@@ -2,8 +2,8 @@
 # The prompt SE starts a retro or overhaul session with (src/agents/se.md, Retro issues).
 # `work_tickets.py message write <name>` fills it, and the session gate refuses a create_session
 # call whose prompt is no filled session-prompt template, or names another repository than the
-# call's source_url (scripts/se_templates.py, The session gate). Its schema is generated into
-# scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
+# call's source_url (components/template's package doc, The session gate). Its schema is generated into
+# scripts/interfaces/. components/template's package doc owns this note's format.
 name: retro-prompt
 version: 1.0.0
 kind: interface

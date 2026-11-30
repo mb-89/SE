@@ -3,7 +3,7 @@
 # before any worktree or label, and the oldest one after the last `Claim undone:` answer holds the
 # claim (src/skills/work-model/references/worktrees.md "Worktrees"); fleet-check's lease counts from it. Its
 # schema is generated into scripts/interfaces/, which claim writes it through; the readers find it
-# by its prefix, `Started:`. scripts/templates.py's docstring owns this note's format.
+# by its prefix, `Started:`. components/template's package doc owns this note's format.
 name: started-comment
 version: 2.0.0
 kind: interface

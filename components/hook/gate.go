@@ -11,7 +11,7 @@ import (
 )
 
 // The template gate's triggers (docs/templating.md "Templates"): which PreToolUse calls go to
-// `se_templates.py gate`, whose docstring owns what the gate judges. Every test here reads the
+// the template gate (components/template, gate.go), whose comments own what it judges. Every test here reads the
 // payload in this process, so every other call costs what it did.
 
 //go:embed triggers.toml
@@ -40,7 +40,7 @@ func mustTriggers() Triggers {
 }
 
 // GHWord is `gh` as a word followed by a space in a shell call's string: at its start, or after a
-// space, `;`, `&`, `|`, `(`, `/`, a line break or a tab (se_templates.py GH_WORD).
+// space, `;`, `&`, `|`, `(`, `/`, a line break or a tab (the template gate's ghWord).
 var GHWord = regexp.MustCompile(`(^|[ ;&|(/\n\t])gh `)
 
 // GitWord is `git` as GHWord finds `gh`, `git.exe` too.
@@ -90,7 +90,7 @@ func ReadCall(t Triggers, data map[string]any) Call {
 }
 
 // Claims is what SE's start left in <project>/.se/.runtime/templates-files: Claimed where its first
-// line is `claimed`, then each glob the templates own (`templates.py list --owned`).
+// line is `claimed`, then each glob the templates own (`se templates list --owned`).
 type Claims struct {
 	Claimed bool
 	Globs   []string

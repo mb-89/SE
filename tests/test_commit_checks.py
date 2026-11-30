@@ -84,6 +84,26 @@ def test_a_check_runs_on_the_staged_tree_not_the_working_tree(tmp_path, fake_git
     assert all(call.cwd != root for call in fake_processes.calls)
 
 
+def test_a_check_finds_the_checkouts_fetched_modules_beside_the_staged_tree(tmp_path, fake_git_door, fake_processes,
+                                                                            capsys):
+    """git carries no fetched module (`.se/modules`), so a check whose Go component builds from the
+    staged `components/` (scripts/go_door.py's `go run`) finds the checkout's modules there."""
+    seen = []
+
+    def sees_modules(call: fake_processes_module.Invocation) -> fake_processes_module.Answer:
+        seen.append((call.cwd / ".se" / "modules" / "kern" / "go.mod").read_text(encoding="utf-8"))
+        return fake_processes_module.Answer(0)
+
+    fake_processes.on(INTERPRETER.name, sees_modules)
+    root = repository(tmp_path, f"[commit_checks]\nmodules = {check('x')}\n")
+    (root / ".se" / "modules" / "kern").mkdir(parents=True)
+    (root / ".se" / "modules" / "kern" / "go.mod").write_text("module kern/v4\n", encoding="utf-8")
+    git(root, "add", "se.toml")
+    assert commit_checks.run(root) == 0, capsys.readouterr().err
+    assert seen == ["module kern/v4\n"]
+    assert (root / ".se" / "modules" / "kern" / "go.mod").is_file()  # the copy's removal leaves them
+
+
 def test_a_command_that_cannot_start_refuses_naming_the_check(tmp_path, fake_git_door, fake_processes, capsys):
     def cannot_start(call):
         raise FileNotFoundError(2, "No such file or directory", call.words[0])

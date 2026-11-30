@@ -13,8 +13,8 @@ imports:
     source: vault/Meeting.md # the source tool's template, relative to the folder above templates/
     version: 1.0.0           # the template's version, which the person moves
     kind: document           # and the template's other keys the source tool does not hold:
-    reader: owner            # reader, says, tags and applies, as scripts/templates.py's
-    says: "A meeting note."  # docstring (Template files) defines them
+    reader: owner            # reader, says, tags and applies, as components/template's
+    says: "A meeting note."  # package doc (Template files) defines them
     tags: ["meeting"]
     applies: {"actions": ["file.write"], "paths": ["notes/*.md"]}
 ```
@@ -23,7 +23,7 @@ imports:
 relative and stays inside the repository's folder above `templates/`, so a pin carries it.
 
 **Interface.** An adapter (`Adapter`) is asked in this order, and `refresh` asks it so, before every
-fill (`templates.py fill`, `templates.refresh`):
+fill (`se templates fill`, which asks it through `template_import.py refresh`):
 
 1. `changed(entry, note)`: whether the template changed in its source tool since the note was
    written, `note` the text of `templates/<name>.md` now, None where there is none. The base
@@ -31,8 +31,8 @@ fill (`templates.py fill`, `templates.refresh`):
    the source's text (`digest`), with the digest of both now.
 2. Where it did, `note(entry)`: the template note, Markdown, which `refresh` writes to
    `templates/<name>.md`; the note is never edited by hand, as the next import overwrites it.
-3. Only then the overlay, `templates/<name>.overlay.md`, applies, as scripts/templates.py loads the
-   templates (its docstring: Overlays), and the fill fills from the result.
+3. Only then the overlay, `templates/<name>.overlay.md`, applies, as the Go engine loads the
+   templates (components/template's package doc: Overlays), and the fill fills from the result.
 
 `refresh` reads every entry first and writes nothing where one fails: a declaration, a source or a
 note that is wrong raises `TemplateImportError` naming the file, the entry and the remedy.
