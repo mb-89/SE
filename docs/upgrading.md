@@ -741,25 +741,6 @@ On main, released as 17.0.0 at the next release.
   prints no command line, and `se render story-check --se <se> <se>/components/render/story/copilot-install/deck.md`
   prints `problems: none` last.
 
-### The rules, the work model and SE's AGENTS.md are guidance notes
-
-- **Change:** every rule is the note `guidance/rules/<section>/<id>.md`, and the rule book file
-  `src/skills/work-model/references/rules.md` is gone ([Moving SE's guidance into
-  notes](guidance.md#moving-ses-guidance-into-notes)).
-  - The work model, catch-up and decision skills are notes under `guidance/work/`,
-    `guidance/se/catch-up/` and `guidance/decision/`; each skill keeps its name, as the note
-    that opens its parts. The agents keep their box; their procedures are notes too.
-  - `rule_book.py --book` is a deprecated alias until the next major; `--tree` checks the notes.
-  - The rules page counts one rule per guidance note: the interface template `rules-page` 2.0.0
-    takes `count` and `rows` alone.
-- **Steps:** in the project, rewrite each link into SE's rule book or work model to the note that
-  holds its text now: a rule's anchor `rules.md#<id>-<name>` to `guidance/rules/<section>/<id>.md`
-  of the se root, a work-model section to its note under `guidance/work/`.
-  - Move the guidance of the project's `AGENTS.md` into its own `guidance/project/` notes, and keep
-    in `AGENTS.md` the setup command and the line that the guidance command comes first.
-- **Check:** `git grep -nE 'references/rules\.md|work-model/SKILL\.md|work-model/references/'`
-  prints nothing, and `uv run --no-project python <se>/scripts/se_guidance.py check` exits 0.
-
 ### A landing starts no worker, and keeps the integrator's scope
 
 - **Change:** `integrate`'s close-out claims and starts nothing itself, on a local device as in
@@ -782,6 +763,38 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** remove `**Re-integration kind:** ...` from the project's pull request template, and
   state each re-delivered branch's kind in its report's Release kind.
 - **Check:** `git grep -n "Re-integration kind" -- .github` prints nothing.
+
+### The public check is the se binary's
+
+- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
+  `se public-check rewrite` (components/public-check, [guidance/project/public-safety.md](../guidance/project/public-safety.md)); the public list is the binary's own.
+  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
+    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
+  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
+    `components/` where no placed binary carries the verb.
+- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
+  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
+- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
+  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
+
+### The rules, the work model and SE's AGENTS.md are guidance notes
+
+- **Change:** every rule is the note `guidance/rules/<section>/<id>.md`, and the rule book file
+  `src/skills/work-model/references/rules.md` is gone ([Moving SE's guidance into
+  notes](guidance.md#moving-ses-guidance-into-notes)).
+  - The work model, catch-up and decision skills are notes under `guidance/work/`,
+    `guidance/se/catch-up/` and `guidance/decision/`; each skill keeps its name, as the note
+    that opens its parts. The agents keep their box; their procedures are notes too.
+  - `rule_book.py --book` is a deprecated alias until the next major; `--tree` checks the notes.
+  - The rules page counts one rule per guidance note: the interface template `rules-page` 2.0.0
+    takes `count` and `rows` alone.
+- **Steps:** in the project, rewrite each link into SE's rule book or work model to the note that
+  holds its text now: a rule's anchor `rules.md#<id>-<name>` to `guidance/rules/<section>/<id>.md`
+  of the se root, a work-model section to its note under `guidance/work/`.
+  - Move the guidance of the project's `AGENTS.md` into its own `guidance/project/` notes, and keep
+    in `AGENTS.md` the setup command and the line that the guidance command comes first.
+- **Check:** `git grep -nE 'references/rules\.md|work-model/SKILL\.md|work-model/references/'`
+  prints nothing, and `uv run --no-project python <se>/scripts/se_guidance.py check` exits 0.
 
 ## obs 6
 
@@ -995,18 +1008,3 @@ kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --gu
 --name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run --no-project python <se>/scripts/se_modules.py
 path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
 kern names `kern/v4/`.
-
-## SE 25
-
-### The public check is the se binary's
-
-- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
-  `se public-check rewrite` (components/public-check, [guidance/project/public-safety.md](../guidance/project/public-safety.md)); the public list is the binary's own.
-  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
-    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
-  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
-    `components/` where no placed binary carries the verb.
-- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
-  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
-- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
-  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
