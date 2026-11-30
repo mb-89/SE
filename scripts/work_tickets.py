@@ -8230,7 +8230,8 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     """The suite's verdict on the landing's tree taken from CI instead of running it again
     (docs/tests.md "One suite run per tree"): where a run of `check` on the work pull request's
     head `head` passed exactly this tree, with no Component kinds, as the landing reads none, it is
-    recorded as the suite's verdict and named; else None, saying why, and the suite runs here."""
+    recorded as the suite's verdict, keyed by the versions resolved here first (resolve_dependencies),
+    and named; else None, saying why, and the suite runs here."""
     commit = clean_commit(root)
     if not head or commit is None:
         return None
@@ -8246,7 +8247,11 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     if (decision.suite, decision.result) != ("reused", "success"):
         print(f"Suite: runs here, as no run of {CHECK_NAME} passed this tree: {decision.why}")
         return None
-    tree = sibling("verdicts").record(root, SUITE_VERDICT, commit, True, None)
+    # CI resolved afresh for its run; so does the landing here, and it records the verdict under the
+    # versions it resolved, which the push's acceptance reads (docs/modules.md "The lock").
+    resolve_dependencies(root)
+    verdicts = sibling("verdicts")
+    tree = verdicts.record(root, SUITE_VERDICT, commit, True, None, resolved=verdicts.resolved_versions(root))
     print(f"Suite verdict taken from {decision.source}: passed on tree {tree[:12]} (commit "
           f"{commit[:12]}); the suite does not run again")
     return f"not run here: {decision.why} ({decision.source})"
