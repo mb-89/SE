@@ -46,6 +46,11 @@ go-module:
   - guidance-comes-first
   - go-module-shape
   - ports-run-end-to-end-first
+go-package:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - go-module-shape
+  - ports-run-end-to-end-first
 handover:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -91,6 +96,10 @@ python-module:
   - guidance-comes-first
   - python-script-shape
 python-script:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - python-script-shape
+python-test:
   - discover-cheap-load-late
   - guidance-comes-first
   - python-script-shape
