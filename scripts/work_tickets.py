@@ -1150,6 +1150,19 @@ def issue_body_text(file: Path) -> str:
     return text
 
 
+def issue_file_kind(file: Path) -> dict[str, object]:
+    """What shows the kind of the issue saved as JSON in `file` (issue_kinds.kind_of): its title
+    and labels, where it holds them; nothing for a bare body."""
+    text = read_file(file, "work issue body")
+    try:
+        data = json.loads(text) if text.lstrip().startswith("{") else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return {}
+    return {key: data[key] for key in ("title", "labels") if key in data}
+
+
 def snapshot_path(root: Path) -> Path:
     path = queue_paths(root)["todo"].parent / ISSUE_SNAPSHOT
     inside_root(root, path)
@@ -6364,6 +6377,35 @@ def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[
     return [number for number in closes if number != work_number], work
 
 
+def is_run(issue: Mapping[str, object] | None) -> bool:
+    """Whether `issue` is a run, a retro or an overhaul (issue_kinds.kind_of), whose own steps
+    close it: `retro.py file` puts its report in and its last `outcome` closes it."""
+    kinds = sibling("issue_kinds")
+    return issue is not None and kinds.kind_of(dict(issue)) in (kinds.RETRO, kinds.OVERHAUL)
+
+
+def landing_closes(description: str, tracker: str, work_number: int | None,
+                   work_issue: Mapping[str, object] | None,
+                   read: Callable[[str], object] | None) -> tuple[list[int], bool, list[int]]:
+    """What a landing closes (`closed_by`) without the runs among them, which it never closes
+    (SE#2227): the other issues, whether the work issue closes, and the runs it leaves open. The
+    work issue is judged as read; each other issue through `read` (`issue_api`), where there is one
+    and it answers."""
+    also, close_work = closed_by(description, tracker, work_number)
+    work_run = work_number is not None and close_work and is_run(work_issue)
+    runs = [work_number] if work_run else []
+    for number in also:
+        try:
+            other = read(f"issues/{number}") if read is not None else None
+        except (QueueError, MissingGhError) as error:
+            print(f"warning: #{number}'s kind was not read ({error}); the landing closes it as the "
+                  "description says", file=sys.stderr)
+            other = None
+        if isinstance(other, dict) and is_run(other):
+            runs.append(number)
+    return [number for number in also if number not in runs], close_work and not work_run, runs
+
+
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
                   comment: str, pending: list[str], left: list[str] | None = None,
                   also: list[int] | None = None, close_work: bool = True,
@@ -6439,13 +6481,14 @@ def handed_pull_request(root: Path, pull_number: int, remote: str, description: 
             "body and pass --issue-body <file>"
         )
     body = issue_body_text(issue_body) if issue_body is not None else None
+    kept = issue_file_kind(issue_body) if issue_body is not None else {}
     problems = field_report_problems(report, body, project_version(root))
     if problems:
         raise field_report_error(f"in {where}", problems)
     checked_git(root, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
     pull = {"number": pull_number, "url": pull_url(remote, pull_number), "body": text,
             "headRefName": branch, "headRefOid": remote_head(root, branch)}
-    return pull, report, {"body": body} if body is not None else None, work_number
+    return pull, report, {**kept, "body": body} if body is not None else None, work_number
 
 
 def relay_pull_request(relay, root: Path, pull_number: int, remote: str, tracker: str
@@ -6720,6 +6763,8 @@ def integrate(
         print(f"{landing} is on origin at {landed[:12]}: should a later step fail, it stays there; "
               f"the next integrate {pull_number} pushes it again and reuses its landing pull request",
               file=sys.stderr, flush=True)
+        closes = landing_closes(str(pull.get("body") or ""), tracker, work_number, work_issue,
+                                None if handing_off else (lambda path: issue_api(root, tracker, path)))
         state = {
             "branch": branch, "landing": landing, "target": target, "base": base,
             "landed": landed, "head": head, "component_tags": component_tags, "raised": raised,
@@ -6730,7 +6775,7 @@ def integrate(
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
             "left": partial_left(report),
-            "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
+            "closes": closes[:2], "runs": closes[2],
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
@@ -7194,6 +7239,10 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if points:
         waits += ("Stays open for the review's open points, which a worker takes on this issue: "
                   + "; ".join(points) + "\n")
+    runs = list(state.get("runs") or [])
+    if runs:
+        waits += ("Stays open as a run, which its own steps close: `retro.py file` puts its report "
+                  "in and its last `outcome` closes it: " + ", ".join(f"#{n}" for n in runs) + "\n")
     if left:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")

@@ -1481,6 +1481,44 @@ def test_integrate_leaves_open_a_work_issue_its_description_names_only_with_refs
     assert not [call for call in calls if call[:2] == ["issue", "close"]]
 
 
+def test_integrate_never_closes_a_run_whose_doc_it_lands(main_checkout, monkeypatch, capsys):
+    """kern's landing of retro #97's doc closed the run, whose outcomes `retro.py` then refused
+    (SE#2227): a run, the work issue or another issue the description closes, stays open for its
+    own steps, `retro.py file` and the last `outcome`, and its comment says so."""
+    head, calls = delivered_worker(main_checkout, monkeypatch)
+    body = "Fixes https://git.example/owner/tracker/issues/6\n\n" + with_refs(reported_at(head))
+    run = {"body": reported_at(head), "title": "docs/retro-20261129", "labels": [{"name": "retro"}]}
+    monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: run)
+    overhaul = {"number": 6, "title": "overhaul-20261129", "labels": [], "state": "open"}
+    bodies: list[str] = []
+    def gh_call(root, args):
+        calls.append(args)
+        if args[:2] == ["pr", "view"]:
+            return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": body,
+                               "url": "https://git.example/owner/repo/pull/7"})
+        return json.dumps(overhaul) if args[:2] == ["api", "repos/owner/tracker/issues/6"] else ""
+    monkeypatch.setattr(work_tickets, "run_gh", gh_call)
+    monkeypatch.setattr(work_tickets, "run_gh_with_body",
+                        lambda root, args, text: calls.append(args) or bodies.append(text) or "")
+
+    work_tickets.integrate(main_checkout, 7, None, None)
+    assert not [call for call in calls if call[:2] == ["issue", "close"]]
+    assert any("Stays open as a run, which its own steps close: `retro.py file` puts its report "
+               "in and its last `outcome` closes it: #5, #6" in text for text in bodies)
+
+
+def test_a_landing_closes_what_it_names_and_leaves_every_run_open():
+    """landing_closes: a work issue that is a run stays open; an issue the description closes is
+    read for its kind, and one that is a run stays open; one it cannot read closes as named."""
+    description = "Fixes #8\nFixes #9\n\n**Work issue:** #7  **Result:** complete\n"
+    kinds = {"issues/8": {"title": "docs/retro-20261129"}, "issues/9": {"labels": ["work"]}}
+    work = {"body": "<!-- se:template se/overhaul 1.0.0 -->\n"}
+    assert work_tickets.landing_closes(description, "git.example/owner/repo", 7, work,
+                                       kinds.get) == ([9], False, [7, 8])
+    assert work_tickets.landing_closes(description, "git.example/owner/repo", 7,
+                                       {"labels": ["work"]}, None) == ([8, 9], True, [])
+
+
 def test_a_partial_landing_whose_issue_stays_open_keeps_it_in_progress():
     """#1796's later pieces still ran when a partial landing took in-progress off (SE#1864)."""
     def actions(plan):

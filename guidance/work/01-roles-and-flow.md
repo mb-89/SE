@@ -34,6 +34,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   - A grouped delivery, one report for several issues, names each other issue it closes on a line
     of its own, `Closes #<n>`. `integrate` closes exactly the issues the description names with
     `Fixes` or `Closes`, all of them, and never one it names only with `Refs`.
+  - It never closes a run, a retro or an overhaul issue (`issue_kinds.kind_of`), even one it
+    lands the doc of: the run's own steps close it, `retro.py file` putting its report in and its
+    last `outcome` closing it.
   - The report's one template is the pull request template,
     [`.github/pull_request_template.md`](../../.github/pull_request_template.md). The report
     sits between its `<!-- se:field-report -->` and `<!-- se:field-report:end -->` lines.
