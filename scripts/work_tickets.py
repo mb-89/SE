@@ -91,7 +91,6 @@ BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(
 TESTED_AGAINST_PATTERN = re.compile(r"\*\*Tested against `[^`\n]+`:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
 #: The field report's Branch, the pull request's head branch: `**Branch:** `<branch>``.
 REPORT_BRANCH_PATTERN = re.compile(r"\*\*Branch:\*\*[ \t]*`([^`\n]+)`")
-REINTEGRATION_KIND_PATTERN = re.compile(r"\*\*Re-integration kind:\*\*[ \t]*([^\s<]*)")
 RELEASE_KIND_PATTERN = re.compile(r"\*\*Release kind:\*\*[ \t]*(\w*)[ \t]*[—–:,-]*[ \t]*([^\n]*)")
 # A breaking change's line under Removed behaviour: one that starts with the marker, as a list item
 # or not; a quoted sentence that only names the marker inside it is none.
@@ -178,7 +177,28 @@ def worktree_root(value: str) -> Path:
 
 
 def default_worktree_root(root: Path) -> Path:
-    return root.parent / f"{root.name}.worktrees"
+    """`<main checkout>.worktrees` beside the project's main checkout (main_checkout), wherever the
+    command runs: a scratch clone or a linked worktree starts its workers' worktrees there too."""
+    main = main_checkout(root)
+    return main.parent / f"{main.name}.worktrees"
+
+
+def main_checkout(root: Path) -> Path:
+    """The project's main checkout on this machine: the one ~/.se/local.toml `[paths]` names for
+    the repository (by its name, as se_modules.py places components), else the primary checkout of
+    `root`'s worktrees, else `root`."""
+    paths = local_config().get("paths")
+    named = paths.get(repository_name(root)) if isinstance(paths, dict) else None
+    if isinstance(named, str) and named:
+        path = (local_config_path().parent / Path(named).expanduser()).resolve()
+        if (path / ".git").exists():
+            return path
+    listing = run_git(root, "worktree", "list", "--porcelain")
+    for line in listing.stdout.splitlines() if listing.returncode == 0 else ():
+        candidate = Path(line.removeprefix("worktree ")).resolve()
+        if line.startswith("worktree ") and (candidate / ".git").is_dir():
+            return candidate
+    return root
 
 
 def inside_root(root: Path, path: Path) -> None:
@@ -702,7 +722,7 @@ def guard_integration_push(root: Path, commit: str) -> str | None:
     if not refusals:
         return None
     try:
-        without_ci = landing_without_ci(root, f"{commit}^")
+        without_ci = landing_without_ci(root, f"{commit}^", probe=False)
     except QueueError:
         without_ci = False  # a malformed setting accepts nothing: the local verdicts decide
     if not without_ci:
@@ -2384,38 +2404,11 @@ def declared_release_kind(branch: str, report_body: str | None, issue_body: str,
     return RELEASE_KIND_PATTERN.search(report_body)[1]
 
 
-def integrated_before(root: Path, branch: str) -> bool:
-    """Whether a first-parent integration `Integrate <branch>` is already on the integration
-    branch: the squash commit its landing pull request left, or a merge commit of the older
-    direct path."""
-    subjects = checked_git(root, "log", "--first-parent", "--format=%s", integration_branch(root))
-    return any(
-        (match := INTEGRATION_SUBJECT_PATTERN.match(subject)) is not None and match[1] == branch
-        for subject in subjects.splitlines()
-    )
-
-
-def reintegration_kind(report_body: str | None) -> str:
-    """The kind a field report states for a later integration of its branch; patch without one."""
-    match = REINTEGRATION_KIND_PATTERN.search(report_body or "")
-    if match is None:
-        return "patch"
-    if match[1] not in RELEASE_ORDER:
-        raise QueueError(
-            f"Field report states Re-integration kind {match[1]!r}; write one of "
-            f"{', '.join(RELEASE_ORDER)}; nothing was merged"
-        )
-    return match[1]
-
-
 def release_trailer(root: Path, branch: str, issue_body: str, report_body: str | None = None) -> str:
     """The trailer every integration merge carries, the one source of its release kind: the field
-    report's Release kind on a first integration, and on a re-integration (an earlier merge of
-    `branch` is on the integration branch) its Re-integration kind, patch without a report."""
-    if integrated_before(root, branch):
-        kind = reintegration_kind(report_body)
-    else:
-        kind = declared_release_kind(branch, report_body, issue_body, project_version(root))
+    report's Release kind, on a first integration of `branch` and a later one alike, as what the
+    landing changes decides it, never whether its branch landed before."""
+    kind = declared_release_kind(branch, report_body, issue_body, project_version(root))
     return interface_message("release-trailer", kind=kind)
 
 
@@ -2437,6 +2430,33 @@ def branch_head(root: Path, branch: str) -> str:
         f"Cannot find branch {branch}: neither {branch} nor origin/{branch} exists in {root}; "
         f"fetch it with git -C {root} fetch origin {branch}, then run the command again"
     )
+
+
+def pull_head(root: Path, branch: str, head: str) -> str:
+    """The commit `integrate` merges: the pull request's head `head` itself, fetched from origin's
+    `branch` where the checkout lacks it, never a local branch of that name in its place
+    (SE#1864). A local `branch` that holds commits the head lacks is stale work the pull request
+    does not carry: refused before anything is merged, naming it. A local branch the head contains,
+    such as `start`'s at the claim commit, is no refusal. Without a head (no pull request read),
+    `branch_head`."""
+    if not head:
+        return branch_head(root, branch)
+    if run_git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
+        run_git(root, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+    if run_git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
+        raise QueueError(f"Cannot find the pull request head {head[:12]} of {branch} in {root} or "
+                         f"on origin; fetch it (git -C {root} fetch origin {branch}) and integrate "
+                         "again; nothing was merged")
+    local = run_git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+    if local.returncode == 0:
+        tip = local.stdout.strip()
+        if run_git(root, "merge-base", "--is-ancestor", tip, head).returncode != 0:
+            raise QueueError(
+                f"The local branch {branch} at {tip[:12]} holds commits the pull request head "
+                f"{head[:12]} lacks: it is stale, not what was delivered. Nothing was merged; "
+                f"remove or reset it (git -C {root} branch -f {branch} {head[:12]}) and integrate "
+                "again")
+    return head
 
 
 def reported_tip(report_body: str) -> str:
@@ -2840,6 +2860,21 @@ def intended_repository(root: Path, issue: dict[str, object]) -> str:
     return held.rsplit("/", 1)[-1]
 
 
+def merges_only(root: Path, branch: str) -> bool:
+    """Whether pushing `branch` adds to origin's `branch` only merges of the integration branch:
+    origin holds the branch (it was delivered there), and every commit the push adds is a merge or
+    already on origin's integration branch, so the push authors nothing, as the integrator's merge
+    of main onto a delivered branch (SE#1864). Its publication was decided when it was delivered."""
+    remote = f"refs/remotes/origin/{branch}"
+    if run_git(root, "rev-parse", "--verify", "--quiet", remote).returncode != 0:
+        return False
+    if run_git(root, "merge-base", "--is-ancestor", remote, branch).returncode != 0:
+        return False
+    added = run_git(root, "rev-list", "--no-merges", branch, f"^{remote}",
+                    f"^refs/remotes/origin/{integration_branch(root)}")
+    return added.returncode == 0 and not added.stdout.strip()
+
+
 def guard_work_publication(root: Path, branch: str) -> None:
     """Refuse to push a work branch to origin unless origin is the repository its recorded work
     issue is for (intended_repository), or its checked field report declares an authorized fix
@@ -2847,6 +2882,10 @@ def guard_work_publication(root: Path, branch: str) -> None:
     issue = load_snapshot(root)
     refused = f"nothing was pushed to origin; {branch} is a work branch, published only to the " \
               "repository its work issue is for"
+    if issue is None and merges_only(root, branch):
+        print(f"push: {branch} is on origin already and gains only merges of "
+              f"{integration_branch(root)}, the integrator's update of a delivered branch")
+        return
     if issue is None:
         report_file = root / ".se" / "work" / "field-report.md"
         if not report_file.is_file():
@@ -3076,7 +3115,8 @@ def left_pieces(report: str) -> list[tuple[str, str]]:
 
 def piece_home(text: str, work_number: int | None) -> str | None:
     """The home a piece left names (PARTIAL_HOMES): `comment`, `person` or `issue`; None for
-    none. The work issue itself is no home."""
+    none. The work issue `work_number` is no home, as the landing closes it; None where it stays
+    open, which makes it one."""
     if COMMENT_HOME.search(text):
         return "comment"
     issues = [int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)]
@@ -4031,12 +4071,6 @@ def concurrently(*calls: Callable[[], object]) -> list[object]:
         return [future.result() for future in futures]
 
 
-def in_cloud() -> bool:
-    """Whether this command runs in the cloud, a cloud the host table marks (`scripts/hosts.py`
-    `clouds`: a Claude Code cloud session, a CI runner); elsewhere it runs on a local device."""
-    return bool(sibling("hosts").clouds(os.environ))
-
-
 def delivered_pull_requests(root: Path, repo: str) -> list[dict[str, object]]:
     """Delivered, waiting for integration: the open pull requests to the integration branch whose
     description carries a complete field report, one that follows its template."""
@@ -4274,12 +4308,6 @@ def field_report_problems(body: str, issue_body: str | None,
         )
     problems.extend(release_kind_problems(body, issue_body, version))
     problems.extend(component_versions.kinds_problems(body))
-    kind = REINTEGRATION_KIND_PATTERN.search(header)
-    if kind is not None and kind[1] not in RELEASE_ORDER:
-        problems.append(
-            f"header (above the first section): Re-integration kind {kind[1]!r} must be one of "
-            f"{', '.join(RELEASE_ORDER)}"
-        )
     result = FIELD_REPORT_RESULT_PATTERN.search(header)
     if result is None:
         problems.append(
@@ -5624,10 +5652,25 @@ def beside_to_skip(root: Path, suites: tuple[BesideSuite, ...], full: bool) -> d
             for suite in conditional if not suite.guards(changed)}
 
 
+#: The files se itself writes into a checkout, which no check counts as local work where they are
+#: untracked: the components' lock (se_modules.py LOCK), as the queue's cleanup reads them
+#: (components/queue/queue.go OwnFiles).
+SE_OWN_FILES = frozenset({"se.lock"})
+
+
+def local_work(root: Path) -> set[str]:
+    """The paths `git status` names as changed or untracked, but se's own untracked files
+    (SE_OWN_FILES): a tracked se.lock that changed is still a change."""
+    status = checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    own = {entry[3:] for entry in status.split("\0") if entry.startswith("?? ")} & SE_OWN_FILES
+    return status_paths(status) - own
+
+
 def clean_commit(root: Path) -> str | None:
-    """HEAD where the checkout holds exactly its tree (nothing changed or untracked), else None."""
+    """HEAD where the checkout holds exactly its tree (nothing changed or untracked but se's own
+    untracked files, SE_OWN_FILES), else None."""
     head = run_git(root, "rev-parse", "--verify", "--quiet", "HEAD")
-    if head.returncode != 0 or changed_paths(root):
+    if head.returncode != 0 or local_work(root):
         return None
     return head.stdout.strip()
 
@@ -6139,10 +6182,12 @@ COMPARE_RUNS = 2
 @contextmanager
 def ref_checkout(root: Path, ref: str):
     """A temporary detached worktree of `ref` as published (`published_ref`), removed afterwards;
-    yields its path and what it checked out, `<ref> (<published ref> at <commit>)`."""
+    yields its path and what it checked out, `<ref> (<published ref> at <commit>)`. It is made
+    beside the checkout, in the checkout's parent folder, so a relative path the project's setup or
+    suite reads (obs-html's `../obs`) resolves in it as in the checkout."""
     resolved = published_ref(root, ref)
-    with tempfile.TemporaryDirectory(prefix="se-compare-") as directory:
-        path = Path(directory) / "ref"
+    path = Path(tempfile.mkdtemp(prefix=f"{root.name}.compare-", dir=root.parent))
+    try:
         added = run_git(root, "worktree", "add", "--detach", str(path), resolved)
         if added.returncode != 0:
             detail = failure_detail(added)
@@ -6156,6 +6201,8 @@ def ref_checkout(root: Path, ref: str):
             yield path, ref if where == ref else f"{ref} ({where})"
         finally:
             run_git(root, "worktree", "remove", "--force", str(path))
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 def compare_verdict(current: list[float], other: list[float]) -> tuple[float, float, str]:
@@ -6281,6 +6328,15 @@ def run_project_checks(
     if failures:
         raise QueueError("Project check failed:\n" + "\n".join(failures))
     return "; ".join(outputs) or "passed"
+
+
+def has_worktree(root: Path, branch: str) -> bool:
+    """Whether a worktree of `root`'s holds `branch`."""
+    try:
+        worker_worktree(root, branch)
+    except QueueError as error:
+        return "Cannot find the worktree" not in str(error)
+    return True
 
 
 def worker_worktree(root: Path, branch: str) -> Path:
@@ -7130,8 +7186,12 @@ class GitHub:
 
     def check_run(self, sha: str, name: str) -> dict[str, object] | None:
         """The newest check run `name` on commit `sha`, or None before one exists."""
-        runs = self.api(f"commits/{sha}/check-runs?check_name={name}").get("check_runs") or []
+        runs = self.check_runs_named(sha, name)
         return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
+
+    def check_runs_named(self, sha: str, name: str) -> list[dict[str, object]]:
+        """Every check run `name` on commit `sha`, a second run of a required check among them."""
+        return list(self.api(f"commits/{sha}/check-runs?check_name={name}").get("check_runs") or [])
 
     def check_runs(self, sha: str) -> list[dict[str, object]]:
         """Every check run on commit `sha`, the newest of each name."""
@@ -7216,6 +7276,41 @@ def wait_for_check(door: GitHub, sha: str, pull_url: str, name: str = CHECK_NAME
     )
 
 
+def wait_for_every_check(door: GitHub, sha: str, pull_url: str) -> None:
+    """Before a landing commit is pushed: wait until every run of the required check `check` on
+    `sha` has finished, and refuse unless each passed. A second run (a re-run, or one a later
+    event started) that still runs would have origin refuse the push (GH013), so it is waited for
+    first (SE#2116). Where none ran (a landing on the integrator's status, without CI), the plan's
+    verdict step stands and nothing is waited for; so it is where the door lists no runs by name,
+    and the push's own wait on a refusal (fast_forward) stands."""
+    runs_of = getattr(door, "check_runs_named", None)
+    if runs_of is None:
+        return
+    for poll in range(1, CHECK_POLLS + 1):
+        runs = runs_of(sha, CHECK_NAME)
+        running = [run for run in runs if run.get("status") != "completed"]
+        if not runs:
+            return
+        if not running:
+            failed = [run for run in runs if run.get("conclusion") != "success"]
+            if failed:
+                raise QueueError(
+                    f"A run of the required check {CHECK_NAME} on {sha[:12]} concluded "
+                    f"{failed[0].get('conclusion')} ({failed[0].get('html_url') or pull_url}); "
+                    "nothing was pushed to the integration branch. Read the run, fix the cause "
+                    "on the work branch, then integrate again")
+            print(f"Check {CHECK_NAME}: all {len(runs)} run(s) on {sha[:12]} passed")
+            return
+        print(f"Check {CHECK_NAME}: {len(running)} run(s) of {len(runs)} still "
+              f"running on {sha[:12]} (poll {poll}/{CHECK_POLLS}); waiting {CHECK_POLL_SECONDS} s "
+              "before the push")
+        github_wait(CHECK_POLL_SECONDS)
+    raise QueueError(
+        f"The runs of the required check {CHECK_NAME} did not all finish on {sha[:12]} within "
+        f"{CHECK_POLLS * CHECK_POLL_SECONDS // 60} minutes ({pull_url}); nothing was pushed. Look "
+        "at the pull request's checks, then integrate again, which reuses the pull request")
+
+
 #: The conclusions of a check run that pass a wait.
 PASSING_CONCLUSIONS = frozenset({"success", "skipped", "neutral"})
 
@@ -7291,19 +7386,113 @@ def relay_landing_waits(root: Path) -> str:
 
 
 def abandon_landing(root: Path, target: str, landing: str) -> None:
-    """Leave the landing branch: back on the integration branch, the local landing branch gone."""
+    """Leave the landing branch: back on the integration branch, the local landing branch gone,
+    and the checkout's components back at the integration branch's pins where the landing moved
+    one (restore_pins), so the next landing does not start on the abandoned tree's."""
     run_git(root, "merge", "--abort")
+    moved = moved_pins(root, target)
     checked_git(root, "switch", "-q", "--discard-changes", target)
     run_git(root, "branch", "-D", landing)
+    if moved:
+        restore_pins(root, target, moved)
 
 
-def landing_without_ci(root: Path, rev: str) -> bool:
-    """Whether se.toml at `rev` (the integration branch a landing starts from) sets `[tests] ci =
-    false`: the integrator's status is the verdict, not CI's check (docs/tests.md "Landing without CI")."""
+def pin_files(root: Path) -> set[str]:
+    """The files that hold the checkout's component pins: se.toml, se.lock and each `go.mod` a
+    `[components.<name>] go` names (docs/modules.md "Modules")."""
+    files = {"se.toml", "se.lock"}
+    components = se_table(root, "components")
+    for table in components.values() if isinstance(components, dict) else ():
+        if isinstance(table, dict) and isinstance(table.get("go"), str):
+            files.add(table["go"])
+    return files
+
+
+def moved_pins(root: Path, target: str) -> list[str]:
+    """The pin files (pin_files) HEAD, a landing's tree, holds otherwise than `target`."""
+    changed = run_git(root, "diff", "--name-status", "-z", f"{target}..HEAD")
+    if changed.returncode != 0:
+        return []
+    return sorted(name_status_paths(changed.stdout) & pin_files(root))
+
+
+def restore_pins(root: Path, target: str, moved: list[str]) -> None:
+    """Bring the checkout's components back to `target`'s pins after an abandoned landing moved
+    `moved`: the suite's `[tests] setup`, which the merge ran on the landing (regenerate_merge),
+    runs again on `target`. A failing one is said, never raised over the landing's own error."""
+    setup = se_table(root, "tests").get("setup")
+    if not is_argument_array(setup):
+        return
+    feedback.phase(f"components back at {target}'s pins: {' '.join(setup)}")
     try:
-        return not trust.trust_settings(root, rev).ci
+        run_suite_setup(root, list(setup))
+    except QueueError as error:
+        print(f"warning: the landing moved {', '.join(moved)}, and its components could not be "
+              f"brought back to {target}'s pins; run {' '.join(setup)} in {root} before the next "
+              f"landing:\n{error}", file=sys.stderr)
+        return
+    print(f"Components back at {target}'s pins ({', '.join(moved)} moved on the abandoned landing)")
+
+
+def landing_without_ci(root: Path, rev: str, probe: bool = True) -> bool:
+    return verdict_source(root, rev, probe)[0]
+
+
+def verdict_source(root: Path, rev: str, probe: bool = True) -> tuple[bool, str]:
+    """Whether a landing from `rev` (the integration branch it starts from) lands on the
+    integrator's status, not CI's check (docs/tests.md "Landing without CI"): se.toml at `rev` sets
+    `[tests] ci = false`, which forces it without probing, or the session's CI probe found that no
+    runner takes the repository's jobs (ci_probe; with `probe` false only its record is read, as
+    the pre-push gate reads it). A probe that decided nothing keeps CI's check."""
+    try:
+        if not trust.trust_settings(root, rev).ci:
+            return True, "se.toml [tests] ci = false forces the local suite verdict, unprobed"
     except trust.TrustError as error:
         raise QueueError(f"Landing without CI: {error}") from error
+    found = ci_probe(root) if probe else trust.read_record(root, trust.session())
+    if found is None:
+        return False, "CI's check, as no probe of this session says otherwise"
+    return found.ci is False, found.line()
+
+
+def ci_probe(root: Path, say: bool = True) -> "trust.Probe":
+    """This session's CI probe (ci_trust.py "The CI probe"): its record where the session probed
+    already, else the probe now through gh, recorded; nothing decided where gh is not signed in
+    or the host cannot be read. Says its line, the probe's evidence with it, unless `say` is off."""
+    session_id = trust.session()
+    found = trust.read_record(root, session_id)
+    if found is None:
+        remote = remote_repo(root)
+        if remote is None or hand_off():
+            found = trust.Probe(None, "gh is not signed in, so nothing was probed")
+        else:
+            door = GitHub(root, remote)
+            try:
+                found = trust.probe(
+                    lambda path: door.api(path), lambda path, data: door.api(path, "POST", data),
+                    integration_branch(root), utc_now().timestamp(), github_wait,
+                    repo_host(remote) or "github.com",
+                    session_id)
+            except Exception as error:  # a host that cannot be read decides nothing
+                found = trust.Probe(None, f"the host could not be read: {error}")
+            if session_id != "unknown" and found.ci is not None:
+                trust.write_record(root, found)
+    if say:
+        print(found.line())
+    return found
+
+
+def ci_part(found: "trust.Probe") -> dict[str, object]:
+    """The work check's CI part, the greeting's self-test row `- CI: <result>, <detail>`: its
+    line (trust.Probe.line) split after its result."""
+    line = found.line().removeprefix("CI: ")
+    if found.ci is True:
+        result, detail = "cloud", found.evidence
+    elif found.ci is False:
+        result, _, detail = line.partition(", ")
+    else:
+        result, detail = "not known", f"{found.evidence}; landing on CI's check"
+    return {"ci": found.ci, "result": result, "detail": detail}
 
 
 def status_verdict(root: Path, remote: str, base: str, landed: str) -> dict[str, str]:
@@ -7481,6 +7670,7 @@ def push_landing(root: Path, door: GitHub, target: str, base: str, landed: str,
     """A fast-forward landing's merge step: move origin's `target` to `landed` (fast_forward) and
     read landing pull request `number` back, which GitHub marks merged at `landed` itself; the
     landed commit. `once` as fast_forward takes it."""
+    wait_for_every_check(door, landed, f"landing pull request #{number}")
     fast_forward(root, target, base, landed, once,
                  lambda: wait_for_check(door, landed, f"landing pull request #{number}",
                                         required_check(root)))
@@ -7544,6 +7734,13 @@ def named_by(description: str, tracker: str, pattern: re.Pattern[str]) -> list[i
                    if number or repo.casefold() == own})
 
 
+def report_result(report: str) -> str:
+    """The field report's `**Result:**`, complete or partial; partial where it names neither, so
+    nothing closes on a report that does not say it is complete."""
+    found = FIELD_REPORT_RESULT_PATTERN.search(report)
+    return found[1] if found is not None else "partial"
+
+
 def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[list[int], bool]:
     """What `integrate` closes for the pull request `description`: every other issue of `tracker`
     it names with `Fixes` or `Closes` (a grouped delivery's), lowest first, and whether the work
@@ -7555,7 +7752,8 @@ def closed_by(description: str, tracker: str, work_number: int | None) -> tuple[
 
 def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int | None, landed: str,
                   comment: str, pending: list[str], left: list[str] | None = None,
-                  also: list[int] | None = None, close_work: bool = True) -> Plan:
+                  also: list[int] | None = None, close_work: bool = True,
+                  partial: bool = False) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
     `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
@@ -7564,7 +7762,8 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
     `Refs`, the work issue gets its comment and stays open.
     `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
     its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
-    them, and `ready` comes off before the close."""
+    them, and `ready` comes off before the close. A `partial` delivery whose work issue stays
+    open keeps `in-progress` and its beat: its later pieces still run (SE#1864)."""
     pulls = owner_repo(remote)
     issues = owner_repo(tracker)
     if work_number is None:
@@ -7575,6 +7774,10 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
                  {**pulls, "pullNumber": pull_number, "state": "closed"}),
         ), "the authorized fix has no work issue to close")
     unready = (label_step(tracker, work_number, "ready", add=False),) if left else ()
+    stays_open = bool(pending) or not close_work
+    out_of_progress = () if partial and stays_open else (
+        label_step(tracker, work_number, "in-progress", add=False),
+        beat_step(tracker, work_number, write=False))
     return Plan(f"close out #{work_number}", (
         Step("comment_pull", "add_issue_comment",
              {**pulls, "issue_number": pull_number, "body": landed}),
@@ -7582,8 +7785,7 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
              {**pulls, "pullNumber": pull_number, "state": "closed"}),
         Step("comment_issue", "add_issue_comment",
              {**issues, "issue_number": work_number, "body": comment}),
-        label_step(tracker, work_number, "in-progress", add=False),
-        beat_step(tracker, work_number, write=False),
+        *out_of_progress,
         *unready,
         *(() if pending or not close_work else (Step("close_issue", "issue_write", {
             **issues, "method": "update", "issue_number": work_number, "state": "closed",
@@ -7724,6 +7926,7 @@ def integrate(
     head_branch: str | None = None,
     pr_comments: Path | None = None,
     landing_choice: str | None = None,
+    scope: list[int] | None = None,
 ) -> str | None:
     """Land a delivered pull request's branch on the integration branch through a landing pull
     request: merge it into the newest integration branch on `land/<branch>`, run the checks,
@@ -7773,7 +7976,11 @@ def integrate(
         raise QueueError(f"Pull request #{pull_number} has no head branch")
     feedback.phase(f"guard {branch} against its field report")
     guard(root, branch, report)
-    unhomed = unhomed_pieces(report, work_number)
+    # A description that names the work issue only with Refs leaves it open (closed_by), so the
+    # issue itself is the home of what the delivery left; otherwise the landing closes it.
+    stays_open = work_number is not None and not closed_by(
+        str(pull.get("body") or ""), tracker, work_number)[1]
+    unhomed = unhomed_pieces(report, None if stays_open else work_number)
     if unhomed:
         reason = (f"pull request #{pull_number} is a partial delivery whose Not delivered gives "
                   f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, so each "
@@ -7793,7 +8000,7 @@ def integrate(
             f"starts from origin's newest {target}, so reset the checkout to it "
             f"(git -C {root} reset --keep origin/{target}) and integrate again"
         )
-    without_ci = landing_without_ci(root, base)
+    without_ci, source = verdict_source(root, base)
     if without_ci and handing_off:
         raise QueueError(
             f"work_tickets.py integrate: se.toml [tests] ci = false on {target} lands on the "
@@ -7804,15 +8011,16 @@ def integrate(
     late = check_branch_tip(root, report, branch, head or branch, included)
     landing = f"{LANDING_PREFIX}{branch}"
     feedback.phase(f"merge {branch} on {landing}")
+    merge_ref = pull_head(root, branch, head)
     checked_git(root, "switch", "-q", "-C", landing, base)
-    merged = run_git(root, "merge", "--no-ff", "-m", f"Integrate {branch}", branch_head(root, branch))
+    merged = run_git(root, "merge", "--no-ff", "-m", f"Integrate {branch}", merge_ref)
     if merged.returncode != 0:
         conflicts = run_git(root, "diff", "--name-only", "--diff-filter=U")
         conflicted = [line for line in conflicts.stdout.splitlines() if line.strip()]
         regenerable = generated_files.regenerable(root)
         def regenerated(path: str) -> bool:
             return generated_files.regenerated_by(regenerable, path) is not None
-        if not component_versions.merge_past_claims(root, conflicted, base, branch_head(root, branch),
+        if not component_versions.merge_past_claims(root, conflicted, base, merge_ref,
                                                     landing, f"Integrate {branch}", regenerated):
             abandon_landing(root, target, landing)
             raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'unknown files'}")
@@ -7906,6 +8114,8 @@ def integrate(
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
+            "scope": scope, "result": report_result(report),
+            **({"verdict_source": source} if without_ci else {}),
             **({"landing_once": True} if once else {}),
         }
         verdict = status_verdict(root, remote, base, landed) if without_ci else None
@@ -8324,14 +8534,19 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if left:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
+    if state.get("verdict_source"):
+        waits = f"Verdict: the integrator's local suite, as {state['verdict_source']}.\n" + waits
     comment = (
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
         f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
+    partial = state.get("result") == "partial"
+    # It closes exactly the issues the description names with Fixes or Closes, never one it names
+    # only with Refs (SE#2116's rider of 29 Nov).
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points, *pieces], left,
-                         [int(number) for number in also], bool(close_work))
+                         [int(number) for number in also], bool(close_work), partial)
     if door is None:
         print(plan.text())
     elif getattr(door, "relayed", False):
@@ -8377,8 +8592,12 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
     try:
-        remove_worker_worktree(root, branch, took)
-        print("Cleanup: worker worktree removed")
+        if not has_worktree(root, branch):
+            print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
+                  "own container")
+        else:
+            remove_worker_worktree(root, branch, took)
+            print("Cleanup: worker worktree removed")
     except QueueError as error:
         print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
         print("Cleanup: worker worktree retained")
@@ -8389,35 +8608,58 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if door is None or getattr(door, "relayed", False):
         print(f"{STARTED_NONE_HERE} ({WITHOUT_GH})")
         return short
-    if in_cloud():  # a cloud claim starts no session: the integrator starts its own (SE#1881)
-        print(STARTED_NONE_HERE)
-        return short
-    started, waiting = start_startable(root, tracker)
-    print(f"Started: {started}" + (f"; {waiting} startable wait for capacity or for the landing "
-                                   "queue ([workers] queue_limit), the next landing starts them"
-                                   if waiting else ""))
+    print(STARTED_NONE_HERE)
+    print(startable_lines(*startable_issues(root, tracker, scope_of(state)), scope_of(state)))
     return short
 
 
-# What the close-out prints where it starts nothing itself: without a door, through kern's relay,
-# and in the cloud, where a claim starts no worker session and the integrator starts its own.
+# What the close-out prints: it claims and starts nothing itself, anywhere (SE#1864): a claim with
+# no worker session is work nobody does, which only a branch deletion undoes. The integrator starts
+# each issue it lists with `start` (or `claim` in the cloud) and that issue's worker session at once.
 STARTED_NONE_HERE = "Started: none here; start what is unblocked with the host's session tool"
 
 
-def start_startable(root: Path, repo: str) -> tuple[int, int]:
-    """Start every startable work issue while capacity is left (`capacity`: the worker limit, on a
-    local device also its cores and memory), as `integrate` does after each landing, so a worker
-    that finished frees its place for the next; none while more delivered pull requests wait
-    than the queue limit (`queue_limit`). How many started, and how many wait."""
-    startable = go_startable(root, repo)
-    if startable and len(delivered_pull_requests(root, repo)) > queue_limit(root):
-        return 0, len(startable)
-    for index, candidate in enumerate(startable):
-        slots = go_capacity(root, repo)
-        if slots is not None and slots <= 0:
-            return index, len(startable) - index
-        go_start(root, int(candidate["number"]), repo)
-    return len(startable), 0
+def scope_of(state: dict[str, object]) -> list[int] | None:
+    """The integrator's scope a landing's state keeps (`integrate --scope`), None for none."""
+    scope = state.get("scope")
+    return [int(number) for number in scope] if isinstance(scope, list) else None
+
+
+def startable_issues(root: Path, repo: str, scope: list[int] | None = None
+                     ) -> tuple[list[int], list[int], list[int]]:
+    """What the integrator may start after a landing, claiming nothing: the startable work issues
+    in `scope` (every one without a scope) within capacity (`capacity`: the worker limit, on a
+    local device also its cores and memory), as the starts in Go read both (`se starts ready
+    --json`, `capacity --json`), none while more delivered pull requests wait than the
+    queue limit (`queue_limit`); those in scope that wait; and the startable ones the scope left
+    out."""
+    startable = [int(candidate["number"]) for candidate in go_startable(root, repo)]
+    left = [number for number in startable if scope is not None and number not in scope]
+    taken = [number for number in startable if number not in left]
+    if not taken:
+        return [], [], left
+    if len(delivered_pull_requests(root, repo)) > queue_limit(root):
+        return [], taken, left
+    slots = go_capacity(root, repo)
+    room = len(taken) if slots is None else max(slots, 0)
+    return taken[:room], taken[room:], left
+
+
+def startable_lines(start: list[int], waiting: list[int], left: list[int],
+                    scope: list[int] | None) -> str:
+    """The close-out's lines of what to start (startable_issues): each issue with the command
+    that claims it as its worker starts, those that wait, and those the scope left out."""
+    def issues(numbers: list[int]) -> str:
+        return ", ".join(f"#{number}" for number in numbers)
+    lines = [f"Start each with `work_tickets.py start <n>` (in the cloud `claim <n>`, then `start "
+             f"<n>`) and its worker session at once: {issues(start)}" if start
+             else "Startable: none"]
+    if waiting:
+        lines.append(f"Waiting for capacity or for the landing queue ([workers] queue_limit): "
+                     f"{issues(waiting)}; the next landing lists them again")
+    if left:
+        lines.append(f"Left out of the scope ({', '.join(map(str, scope or []))}): {issues(left)}")
+    return "\n".join(lines)
 
 
 def starts_answer(root: Path, words: list[str]) -> str:
@@ -8441,11 +8683,6 @@ def go_capacity(root: Path, repo: str, all_repos: bool = False) -> int | None:
     """How many more workers may start, None where nothing limits them (`se starts capacity --json`)."""
     return json.loads(starts_answer(root, ["capacity", "--repo", repo, *(["--all-repos"] if all_repos else []),
                                            "--json"]))["capacity"]
-
-
-def go_start(root: Path, number: int, repo: str) -> None:
-    """Start work issue #`number` as `se starts start` does, printing the worker it launches."""
-    print(starts_answer(root, ["start", str(number), "--repo", repo]), end="")
 
 
 REF_WORKFLOW = "ref-maintenance.yml"
@@ -8593,12 +8830,15 @@ class RelayDoor(Workflows):
         self.ask("update_pull_request", {"pullNumber": number, "state": "closed"})
 
     def check_run(self, sha: str, name: str) -> dict[str, object] | None:
+        runs = self.check_runs_named(sha, name)
+        return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
+
+    def check_runs_named(self, sha: str, name: str) -> list[dict[str, object]]:
         if self.pull_number is None:
             raise QueueError("The relay reads check runs by pull request: open it first")
-        runs = [run for run in tool_items(self.ask("pull_request_read", {
+        return [run for run in tool_items(self.ask("pull_request_read", {
                     "method": "get_check_runs", "pullNumber": self.pull_number}), "check_runs")
                 if run.get("name") == name and str(run.get("head_sha") or sha) == sha]
-        return max(runs, key=lambda run: int(run.get("id") or 0)) if runs else None
 
     def squash(self, number: int, sha: str, title: str, message: str) -> str:
         merged = self.ask("merge_pull_request", {
@@ -9586,8 +9826,26 @@ INCLUDE_LATE = arg(
 REPO = arg("--repo", help="[HOST/]OWNER/REPO; default: argument, [trackers], then origin")
 WORKTREE_ROOT = arg(
     "--worktree-root",
-    help="directory for new worktrees; default: sibling <checkout>.worktrees or "
-         "[worktree_roots] in ~/.se/local.toml")
+    help="directory for new worktrees; default: [worktree_roots] in ~/.se/local.toml, else "
+         "<main checkout>.worktrees beside the project's main checkout ([paths] in "
+         "~/.se/local.toml, else the primary checkout), also from a scratch clone")
+
+
+def issue_scope(value: str) -> list[int]:
+    """`--scope`'s issue numbers, `<n>[,<n>...]`, each with or without its `#`."""
+    try:
+        numbers = [int(part.strip().lstrip("#")) for part in value.split(",") if part.strip()]
+    except ValueError:
+        numbers = []
+    if not numbers or any(number < 1 for number in numbers):
+        raise argparse.ArgumentTypeError(f"expected issue numbers as <n>[,<n>...], not {value!r}")
+    return numbers
+
+
+SCOPE = arg("--scope", type=issue_scope, metavar="N[,N...]",
+            help="the integrator's scope, the work issues it was given: integrate's close-out lists "
+                 "only the startable issues in it and names the ones it left out; start refuses an "
+                 "issue outside it (default: no scope, every startable issue)")
 SESSION_HELP = "integrator session; default: integrator_session in ~/.se/local.toml"
 JSON_OUTPUT = arg("--json", action="store_true", help="emit JSON")
 INTEGRATION_TARGET = arg("--integration-target", help="Git ref containing worker commits")
@@ -9625,8 +9883,8 @@ def go_command(words: list[str], args: argparse.Namespace, spec: tuple[tuple[str
     what it prints; its exit code. `spec` names each argument the command forwards: its `args`
     name, its option and its kind, a value (`v`), a path (`p`, made absolute, as the door may build
     the binary in another folder; `pe` with `~` expanded first), a switch (`s`), a switch given
-    where its value is false (`n`), a repeated value (`m`), a positional (`pos`), a positional path
-    (`pp`) or positionals (`posm`)."""
+    where its value is false (`n`), a repeated value (`m`), issue numbers joined by commas (`c`), a
+    positional (`pos`), a positional path (`pp`) or positionals (`posm`)."""
     words = [*words, "--se", str(SE_ROOT)]
     for name, option, kind in spec:
         value = getattr(args, name, None)
@@ -9638,6 +9896,8 @@ def go_command(words: list[str], args: argparse.Namespace, spec: tuple[tuple[str
             words += [word for item in value or [] for word in (option, str(item))]
         elif kind == "posm":
             words += [str(item) for item in value or []]
+        elif kind == "c":
+            words += [option, ",".join(str(item) for item in value)] if value is not None else []
         elif value is None:
             continue
         elif kind in ("pos", "pp"):
@@ -10689,15 +10949,14 @@ def run_pr_body(root: Path, args: argparse.Namespace) -> int:
 
 
 @command("release-trailer", "print the Release-kind trailer an integration merge of <branch> "
-                            "carries, from its field report's Release kind (a re-integration's "
-                            "from its Re-integration kind); push requires it",
+                            "carries, from its field report's Release kind, a re-integration's "
+                            "too; push requires it",
          OPTIONAL_WORKTREE,
          arg("branch", help="the integrated branch: the local branch, else origin/<branch>"),
          ISSUE_BODY,
          arg("--pr-description", type=Path, metavar="FILE",
-             help=PR_DESCRIPTION_HELP + "; required on a first integration: its Release kind; "
-                  "refuses commits on <branch> after its Branch tip, and gives a re-integration "
-                  "its Re-integration kind (default patch)"),
+             help=PR_DESCRIPTION_HELP + "; required: its Release kind; refuses commits on "
+                  "<branch> after its Branch tip"),
          INCLUDE_LATE)
 def run_release_trailer(root: Path, args: argparse.Namespace) -> int:
     body = issue_body_text(args.issue_body)
@@ -10745,6 +11004,7 @@ def run_release_trailer(root: Path, args: argparse.Namespace) -> int:
          arg("--landing", choices=LANDINGS,
              help="with a pull request: land this run by squash or fast-forward over se.toml "
                   "[integrate] landing; the hand-off keeps it for --read-back"),
+         SCOPE,
          arg("--landing-pull", type=int, help="with --read-back: the landing pull request's number"),
          arg("--check-run", help="with --read-back: the URL of its passed check run"),
          arg("--landing-description", type=Path, metavar="FILE",
@@ -10787,6 +11047,7 @@ def integrate_held(root: Path, args: argparse.Namespace) -> int:
         root, args.pull_request, args.repo, args.build_command,
         args.check_command, args.check_command_temporary_directory, args.include_late,
         args.pr_description, args.issue_body, args.branch, args.pr_comments, args.landing,
+        args.scope,
     )
     if commit is None:
         print(f"Run the plan's steps, then its last line for pull request #{args.pull_request}")
@@ -10964,6 +11225,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
         if released is None:
             return f"Nothing to release: {target} at {base[:12]} holds no integration since the last release"
         tag = released[0]
+        refuse_untested_release(root, tag, base)
         if release_by_workflow(root):
             workflow_tags(tag)
             return (f"{tag} is on {target} without its tag: the release workflow tags it on its "
@@ -11050,6 +11312,17 @@ def read_back_release(root: Path, tag: str) -> str:
     return short
 
 
+def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
+    """Refuse to tag `commit` as `tag` unless its exact tree carries the passing verdicts the one
+    acceptance logic asks (`acceptance`), however the release is called: a release chained after a
+    failed landing tags nothing (SE#2116, v23.0.0)."""
+    refusals = acceptance(root, commit)
+    if refusals:
+        raise QueueError(
+            f"Cannot release {tag}: the tree of {commit[:12]}, which it would tag, is not accepted; "
+            "nothing was tagged:\n" + "\n".join(f"  {refusal}" for refusal in refusals))
+
+
 def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     """After the read-back: the checkout at the landed release commit, its tag pushed or left to
     the release workflow, the landing branch gone."""
@@ -11057,6 +11330,7 @@ def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     checked_git(root, "switch", "-q", target)
     checked_git(root, "merge", "-q", "--ff-only", commit)
     run_git(root, "branch", "-D", landing)
+    refuse_untested_release(root, tag, commit)
     if release_by_workflow(root):
         workflow_tags(tag)
     else:
@@ -11144,6 +11418,7 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
          arg("--no-create", dest="create", action="store_false",
              help="only change the labels; the project's own script created the worktree"),
          arg("--cloud-agent", help="GitHub login for a cloud worker"),
+         SCOPE,
          arg("--separate", metavar="REASON",
              help="start it although it touches the same part as an issue in progress, recording "
                   "why it stands alone on the issue"),
@@ -11165,7 +11440,8 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
 def run_start(root: Path, args: argparse.Namespace) -> int:
     return starts_command(root, args, "start", (
         ("issue", "", "pos"), ("repo", "--repo", "v"), ("worktree_root", "--worktree-root", "pe"),
-        ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v"), ("separate", "--separate", "v"),
+        ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v"), ("scope", "--scope", "c"),
+        ("separate", "--separate", "v"),
         ("issue_body", "--issue-body", "p"), ("blockers", "--blockers", "p"), ("running", "--running", "p"),
         ("delivered", "--delivered", "p")))
 
@@ -11596,13 +11872,18 @@ def work_check(root: Path | None) -> dict | None:
         work["leftovers"] = {"found": [{"kind": item.kind, "name": item.name} for item in found]}
     except failures as error:
         work["leftovers"] = {"error": str(error)}
+    # The CI probe, once per session in the start's background (SE#1867): its record is what every
+    # later landing of the session reads, and the greeting shows its line.
+    work["ci"] = ci_part(ci_probe(root, say=False))
     return work
 
 
 @command("work-check", "print what is due in the work as JSON, for the se binary's start-check, "
                        "which caches it for the start report: the retro and overhaul countdowns, "
-                       "the fleet check's stuck findings and the leftovers, each part with its "
-                       "error where its read failed; null without gh. It only reads",
+                       "the fleet check's stuck findings, the leftovers and the session's CI "
+                       "probe, each part with its error where its read failed; null without gh. "
+                       "It only reads, but for the probe's one job where the repository has no "
+                       "run to read",
          OPTIONAL_WORKTREE)
 def run_work_check(root: Path, args: argparse.Namespace) -> int:
     print(json.dumps(work_check(root)))
@@ -12101,6 +12382,9 @@ STARTING_TREE_DIRECT, STARTING_TREE_STEPS = "direct", "steps"
 #: The checkout's runtime folder, untracked (the session's kern binary, the placed modules, obs):
 #: a starting tree shares the checkout's own, so its code finds what the checkout's would.
 RUNTIME_FOLDER = ".se"
+#: The folder of SE's git hooks in a tree, which SE's checkout names as its core.hooksPath
+#: (scripts/se_setup.py): the starting tree's runs the landing's hooks (`starting_tree_environment`).
+HOOKS_FOLDER = ".githooks"
 
 
 def starting_tree_run(args: argparse.Namespace, words: list[str], argv: list[str]) -> int | None:
@@ -12133,8 +12417,22 @@ def from_starting_tree(root: Path, argv: list[str]) -> int:
             [sys.executable, str(tree / "scripts" / Path(__file__).name), *argv],
             cwd=os.getcwd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace",
-            env={**os.environ, STARTING_TREE: STARTING_TREE_STEPS if step else STARTING_TREE_DIRECT})
+            env=starting_tree_environment(tree, step is not None))
         return bridged(process, step)
+
+
+def starting_tree_environment(tree: Path, steps: bool) -> dict[str, str]:
+    """The environment of the process `from_starting_tree` starts: this process's, marked as the
+    starting tree's (STARTING_TREE), with git's core.hooksPath at `tree`'s hooks (HOOKS_FOLDER)
+    for every git command the run starts, by git's environment configuration
+    (git_door `configured_environment`). A hook git runs in the checkout, such as the pre-push of
+    the landing's push, runs the starting tree's scripts beside it, never the merged tree's, and
+    the checkout's own config stays as it was, however the run ends."""
+    try:
+        env = git_door.configured_environment({"core.hooksPath": str(tree / HOOKS_FOLDER)})
+    except ValueError as error:
+        raise QueueError(f"Cannot run the starting tree's hooks: {error}; nothing was run") from None
+    return {**env, STARTING_TREE: STARTING_TREE_STEPS if steps else STARTING_TREE_DIRECT}
 
 
 @contextmanager

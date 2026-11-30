@@ -288,6 +288,30 @@ def test_an_untagged_version_is_tagged_as_it_is(checkout, capsys):
     assert "Released v2.0.0 as it is: tagged " in out
 
 
+def test_a_release_tags_no_tree_whose_suite_failed_however_it_is_called(checkout, capsys):
+    """v23.0.0 was tagged after a landing failed the suite: release asks the one acceptance logic
+    for a passing verdict on the very tree it tags and refuses without one (SE#2116)."""
+    (checkout / "se.toml").write_text(settings("2.0.0"), encoding="utf-8", newline="\n")
+    git(checkout, "commit", "-q", "-am", "start at 2.0.0")
+    integrate(checkout, "feature/topic-20261106")
+    assert push(checkout) == 0
+    work_tickets.sibling("verdicts").record(checkout, "suite", "HEAD", False)
+    with pytest.MonkeyPatch.context() as patch:
+        as_integrator(patch, checkout)
+        assert work_tickets.main(["release", "--repo", REMOTE, "--worktree", str(checkout)]) == 1
+    err = capsys.readouterr().err
+    assert "Cannot release v2.0.0: the tree of " in err and "nothing was tagged" in err
+    assert "v2.0.0" not in origin_tags(checkout)
+
+
+def test_the_release_s_tag_step_refuses_a_commit_whose_tree_has_no_verdict(checkout):
+    commit_on(checkout, "fix/untested", "never tested")
+    untested = git(checkout, "rev-parse", "fix/untested")
+    with pytest.raises(work_tickets.QueueError, match=r"Cannot release v9\.9\.9: the tree of \w+, "
+                       r"which it would tag, is not accepted; nothing was tagged:\n  suite: "):
+        work_tickets.refuse_untested_release(checkout, "v9.9.9", untested)
+
+
 def save_snapshot(root: Path, issue: dict) -> None:
     """Record `issue` as intake's snapshot of the work issue (`se issues intake`, components/delegation)."""
     work = root / ".se" / "work"
@@ -530,12 +554,12 @@ def test_a_merge_whose_message_is_the_field_report_github_took_releases_by_its_k
     assert released(checkout) == ("1.3.0", "v1.3.0")
 
 
-def test_a_second_integration_of_a_branch_releases_a_patch_and_the_first_its_kind(checkout):
+def test_a_second_integration_of_a_branch_releases_the_kind_its_report_states(checkout):
     integrate(checkout, "feature/topic-20261106")
     assert release_kind(checkout) == "minor"
     assert release(checkout) == 0
     assert released(checkout) == ("1.3.0", "v1.3.0")
-    integrate(checkout, "feature/topic-20261106", text="a late prose fix")
+    integrate(checkout, "feature/topic-20261106", text="a late prose fix", report=declared("patch"))
     assert release_kind(checkout) == "patch"
     assert release(checkout) == 0
     assert released(checkout) == ("1.3.1", "v1.3.1")
@@ -558,12 +582,11 @@ def squash_on_origin(root: Path, branch: str, text: str, trailer: str) -> None:
     git(root, "merge", "-q", "--ff-only", "origin/main")
 
 
-def test_a_squash_landed_integration_counts_as_integrated_and_releases_its_kind(checkout):
+def test_a_squash_landed_integration_releases_its_kind_and_a_second_round_its_own(checkout):
     squash_on_origin(checkout, "feature/topic-20261106", "work", "Release-kind: minor")
-    # A later integration of the same branch is a re-integration: the squash commit counts.
-    assert work_tickets.integrated_before(checkout, "feature/topic-20261106")
+    # A second round of the same branch records the kind its own report states, as a first does.
     assert work_tickets.release_trailer(
-        checkout, "feature/topic-20261106", issue_body(False), declared("minor")) == "Release-kind: patch"
+        checkout, "feature/topic-20261106", issue_body(False), declared("major")) == "Release-kind: major"
     # The squash commit's trailer is the kind a release counts, as the merge commit's was.
     assert work_tickets.integrated_packages(checkout, "main", "v1.2.3") == [
         ("feature/topic-20261106", "minor")]
@@ -583,20 +606,32 @@ def test_push_of_the_integration_or_a_landing_branch_releases_nothing(checkout, 
 
 def test_a_re_integration_releases_the_kind_its_own_report_states(checkout, capsys):
     integrate(checkout, "fix/topic-20261106")
-    report = "**Branch tip:** `abc1234`  **Re-integration kind:** minor\n"
-    integrate(checkout, "fix/topic-20261106", text="more", report=report)
+    integrate(checkout, "fix/topic-20261106", text="more", report=declared("major"))
+    message = git(checkout, "log", "-1", "--format=%B", "main")
+    assert "Release-kind: major" in message
     assert release(checkout) == 0
-    assert released(checkout) == ("1.3.0", "v1.3.0")
-    with pytest.raises(work_tickets.QueueError, match="Re-integration kind 'big'; write one of"):
+    assert released(checkout) == ("2.0.0", "v2.0.0")
+    with pytest.raises(work_tickets.QueueError, match="Release kind is missing"):
         work_tickets.release_trailer(checkout, "fix/topic-20261106", issue_body(False),
-                                     "**Re-integration kind:** big\n")
+                                     "**Branch tip:** `abc1234`\n")
+
+
+def test_a_breaking_change_below_one_records_minor_and_the_report_check_passes_it(checkout):
+    (checkout / "se.toml").write_text(settings("0.4.2"), encoding="utf-8", newline="\n")
+    git(checkout, "commit", "-q", "-am", "at 0.4.2")
+    report = declared("minor", "- **Breaking:** the old option is gone")
+    assert work_tickets.release_kind_problems(report, issue_body(True), (0, 4, 2)) == []
+    assert work_tickets.release_trailer(
+        checkout, "topic", issue_body(True), report) == "Release-kind: minor"
+    assert work_tickets.release_kind_problems(
+        declared("patch", "- **Breaking:** the old option is gone"), issue_body(True), (0, 4, 2))
 
 
 def report_at(root: Path, tip: str, kind: str = "patch") -> str:
     """A pull request description whose field report describes the branch at `tip`."""
     path = root.parent / "description.md"
     path.write_text(f"Fixes https://git.example/owner/repo/issues/5\n\n{work_tickets.REPORT_BEGIN}\n"
-                    f"**Branch tip:** `{tip}`  **Re-integration kind:** patch\n{declared(kind)}"
+                    f"**Branch tip:** `{tip}`\n{declared(kind)}"
                     f"{work_tickets.REPORT_END}\n", encoding="utf-8", newline="\n")
     return str(path)
 

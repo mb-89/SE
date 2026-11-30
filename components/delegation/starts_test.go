@@ -6,7 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -300,5 +303,85 @@ func TestReadyReadsTheListingsThenTheCandidatesAndTheirBlockersAtOnce(t *testing
 	}
 	if door.started != 13 || door.waited != 0 {
 		t.Fatalf("%d calls, %d waited out their round", door.started, door.waited)
+	}
+}
+
+// loggedGit is scriptedGit that logs each command it is asked and, as git does, leaves the new
+// worktree's folder where `worktree add` made one.
+type loggedGit struct {
+	answers scriptedGit
+	asked   *[]string
+}
+
+func (l loggedGit) Run(ctx context.Context, c git.Command) (string, error) {
+	words := strings.Join(c.Args, " ")
+	*l.asked = append(*l.asked, words)
+	out, err := l.answers.Run(ctx, c)
+	if err == nil && len(c.Args) > 4 && c.Args[0] == "worktree" && c.Args[1] == "add" {
+		_ = os.MkdirAll(c.Args[4], 0o755)
+	}
+	return out, err
+}
+
+type syncedGate struct{}
+
+func (syncedGate) Ask(context.Context, string, *Obj) (*Obj, error) {
+	return O("commit", "abc1234"), nil
+}
+
+// The worktree first, the claim last (SE#1864): a start whose worktree cannot be made claims
+// nothing, and one whose claim is refused removes the worktree, its branch and the root it made.
+func TestAStartThatCannotMakeItsWorktreeOrItsClaimLeavesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	for _, c := range []struct {
+		name, lead, tail string
+		made             bool
+	}{
+		{"no worktree", "git worktree failed: ", "; #5 is not claimed and nothing was changed", false},
+		{"no claim", "Issue #5 is not startable: its branch feat-x could not be created on origin: ", "; nothing was changed", true},
+	} {
+		root := t.TempDir()
+		trees := filepath.Join(t.TempDir(), "trees")
+		path := filepath.Join(trees, "feat-x")
+		answers := scriptedGit{"remote get-url origin": "https://git.example/owner/repo.git\n", "remote": "origin\n",
+			"fetch origin": "", "rev-parse origin/main^{commit}": "1111111111111111111111111111111111111111\n",
+			"worktree remove --force " + path: "", "branch -D feat-x": ""}
+		if c.made {
+			answers["worktree add -b feat-x "+path+" 1111111111111111111111111111111111111111"] = ""
+		}
+		var asked []string
+		restore := git.Use(loggedGit{answers, &asked})
+		var out bytes.Buffer
+		env := Env{Root: root, Gate: syncedGate{}, Stdout: &out, Stderr: &out, Getenv: func(string) string { return "" }}
+		_, _, err := env.startWorktree(context.Background(), 5, "git.example/owner/repo", "feat-x", trees, true)
+		restore()
+		if err == nil || !strings.HasPrefix(err.Error(), c.lead) || !strings.HasSuffix(err.Error(), c.tail) {
+			t.Errorf("%s: %v, want %s…%s", c.name, err, c.lead, c.tail)
+		}
+		removed := slices.Contains(asked, "worktree remove --force "+path) && slices.Contains(asked, "branch -D feat-x")
+		if removed != c.made {
+			t.Errorf("%s: the worktree and its branch removed: %v, asked %q", c.name, removed, asked)
+		}
+		if pushed := slices.ContainsFunc(asked, func(w string) bool { return strings.HasPrefix(w, "push ") }); pushed != c.made {
+			t.Errorf("%s: a claim pushed: %v, asked %q", c.name, pushed, asked)
+		}
+		if _, err := os.Stat(trees); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the worktree root it made stays: %v", c.name, err)
+		}
+	}
+}
+
+// --scope takes issue numbers as <n>[,<n>...], each with or without its #, as argparse read them
+// (issue_scope): none, or one below 1, is refused before anything runs.
+func TestStartsScopeTakesIssueNumbersAndRefusesAnyOtherValue(t *testing.T) {
+	for value, want := range map[string][]int{"2": {2}, "#2, 3,": {2, 3}, "0": nil, "two": nil, ",": nil} {
+		got, ok := issueScope(value)
+		if !reflect.DeepEqual(got, want) || ok != (want != nil) {
+			t.Errorf("scope %q: %v %v, want %v", value, got, ok, want)
+		}
+	}
+	code, _, stderr := runWith(t, listingDoor{}, "start", "3", "--scope", "0")
+	if code != 2 || !strings.HasSuffix(stderr, "starts start: error: argument --scope: expected issue numbers as <n>[,<n>...], not '0'\n") {
+		t.Fatalf("code %d: %s", code, stderr)
 	}
 }

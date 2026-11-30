@@ -147,6 +147,11 @@ func parseIn(group string, specs map[string]spec, names []string, command string
 		if (kind == "i" || kind == "n") && !isNumber(value) {
 			return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: invalid int value: %s", usage, group, command, name, pyRepr(value))}
 		}
+		if kind == "c" {
+			if _, ok := issueScope(value); !ok {
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: expected issue numbers as <n>[,<n>...], not %s", usage, group, command, name, pyRepr(value))}
+			}
+		}
 		a.given[name] = true
 		if kind == "a" || kind == "n" {
 			a.many[name] = append(a.many[name], value)
@@ -196,6 +201,33 @@ func parseIn(group string, specs map[string]spec, names []string, command string
 		return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: the following arguments are required: %s", usage, group, command, strings.Join(missing, ", "))}
 	}
 	return a, nil
+}
+
+// issueScope is an option's issue numbers, `<n>[,<n>...]`, each with or without its `#`, as
+// work_tickets.py's issue_scope read them: false for none, or for one that is no number of at
+// least 1.
+func issueScope(value string) ([]int, bool) {
+	var numbers []int
+	for _, part := range strings.Split(value, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(strings.TrimLeft(part, "#")))
+		if err != nil {
+			return nil, false
+		}
+		numbers = append(numbers, n)
+	}
+	if len(numbers) == 0 {
+		return nil, false
+	}
+	for _, n := range numbers {
+		if n < 1 {
+			return nil, false
+		}
+	}
+	return numbers, true
 }
 
 func isNumber(s string) bool {

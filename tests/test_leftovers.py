@@ -185,12 +185,17 @@ def test_with_gh_each_part_of_the_work_check_keeps_its_answer_when_the_other_fai
         raise work_tickets.QueueError("gh api issues failed: HTTP 502")
 
     monkeypatch.setattr(retro, "GhDoor", no_door)
+    monkeypatch.setattr(work_tickets, "ci_probe", lambda root, say=True: work_tickets.trust.Probe(
+        False, "run run/1: no job got a runner", "github.com"))
     # The overhaul countdown is on by default: a failed read names both countdowns.
     assert work_tickets.work_check(project) == {"retro": {"error": "gh api issues failed: HTTP 502"},
                                                 "overhaul": {"error": "gh api issues failed: HTTP 502"},
                                                 "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]},
                                                 "leftovers": {"found": [{"kind": "unmerged branch",
-                                                                         "name": "feat/y"}]}}
+                                                                         "name": "feat/y"}]},
+                                                "ci": {"ci": False, "result": "none on github.com",
+                                                       "detail": "landing on the local suite verdict "
+                                                                 "(run run/1: no job got a runner)"}}
     (project / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
     assert "overhaul" not in work_tickets.work_check(project)  # off: read not, named not
     (project / "se.toml").unlink()

@@ -82,7 +82,7 @@ func TestABodyWithItsBlockersNamedPassesTheWorkTemplate(t *testing.T) {
 	work := seCatalog(t)["work"]
 	t.Chdir(filepath.Join("..", "..")) // the engine's rule dangling reads SE's scripts from its root
 	once := blockedBody(workBody, 12)
-	if !strings.Contains(once, "## Blocked by\n\nNone\n#12\n") {
+	if !strings.Contains(once, "## Blocked by\n\n#12\n") {
 		t.Fatalf("once: %q", once)
 	}
 	twice := blockedBody(blockedBody(strings.Replace(workBody, "None\n", "#3\n", 1), 4), 5)

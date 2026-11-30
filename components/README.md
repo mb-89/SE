@@ -114,7 +114,8 @@ ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which ret
 `work_tickets.py queue` prints without gh) and message write (an interface template's text).
 
 `work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
-landing's next start read `ready --json` and `capacity --json` and start through `se starts start`.
+landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and
+`capacity --json`.
 
 - **Doors.** GitHub over REST through the issues group's door (`github.go`), git through kern's git
   door, the scheduled task's fire over HTTPS (`dispatch.go`), the host table through `hosts/`.

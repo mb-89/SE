@@ -110,7 +110,7 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
     monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     ready = (9, 10, 11)
-    if cloud:  # what start_startable would claim, read over REST like everything else
+    if cloud:  # what a close-out that claimed would claim, read over REST like everything else
         monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
         for number in ready:
             rest_gh.issue(SLUG, number, f"ready-{number}", "## Goal\n\nWait.\n",
@@ -123,8 +123,8 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     assert run(main_checkout, "integrate", "7") == 0
 
     out = capsys.readouterr().out
-    assert ("Started: none here; start what is unblocked with the host's session tool\n" in out
-            if cloud else "Started: 0" in out)
+    assert "Started: none here; start what is unblocked with the host's session tool\n" in out
+    assert cloud or "Startable: none" in out
     if cloud:
         heads = git_run(main_checkout.parent / "origin.git", "for-each-ref", "--format=%(refname)",
                         "refs/heads/").stdout.split()

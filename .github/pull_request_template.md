@@ -11,7 +11,6 @@
 **Branch tip:** `<tip>` <!-- the branch commit this report describes; field-report --check --worktree <worktree> fills it from the branch -->
 **Release kind:** <kind> — <reason> <!-- patch, minor or major and a one-line reason: what changed decides it, as the [work model's Release kind](../skills/work-model/references/delivery.md#release-kind) says, never the branch name; field-report --draft only proposes one -->
 <!-- A branch that changes the se binary (components/, its require kern among them) adds the line "**Component kinds:** se patch" here, one kind per component, and leaves the version in its release.toml alone: the landing assigns it (docs/settings.md "Component versions"). -->
-**Re-integration kind:** patch <!-- what a later integration of this branch releases once its first merge is on the integration branch: patch, minor or major -->
 
 ## User requirement (quoted back)
 

@@ -285,7 +285,9 @@ func replayStarts(t *testing.T, scenario, se string) {
 	}
 	t.Setenv("HOME", filepath.Join(base, "home"))
 	root := filepath.Join(base, "worktree")
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	// the fixture's checkout is a clone, its .git a folder: the main checkout a start's worktree
+	// root stands beside
+	if err := os.MkdirAll(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	fill := func(text string) string {

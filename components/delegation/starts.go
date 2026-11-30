@@ -23,8 +23,8 @@ import (
 
 // startSpecs declares each start's arguments as work_tickets.py's parser declared them.
 var startSpecs = map[string]spec{
-	"start": {[]string{"worktree:s!", "repo:s", "worktree-root:s", "no-create:b", "cloud-agent:s", "separate:s", "issue-body:s", "blockers:s", "running:s", "delivered:s"},
-		[]string{"issue"}, "--worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue"},
+	"start": {[]string{"worktree:s!", "repo:s", "worktree-root:s", "no-create:b", "cloud-agent:s", "scope:c", "separate:s", "issue-body:s", "blockers:s", "running:s", "delivered:s"},
+		[]string{"issue"}, "--worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]] [--separate REASON] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue"},
 	"claim":         {[]string{"worktree:s!", "repo:s", "issue-body:s", "branch:s", "delivered:s"}, []string{"issue"}, "--worktree WORKTREE [--repo REPO] [--issue-body FILE] [--branch NAME] [--delivered FILE] issue"},
 	"unclaim":       {[]string{"worktree:s!", "repo:s"}, []string{"issue..."}, "--worktree WORKTREE [--repo REPO] issue [issue ...]"},
 	"ready":         {[]string{"worktree:s", "repo:s", "all-repos:b", "claimed:s", "json:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos] [--claimed FILE] [--json]"},

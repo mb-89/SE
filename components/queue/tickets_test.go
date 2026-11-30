@@ -364,6 +364,50 @@ func TestCloseSaysWhyGitRefusedTheRemoval(t *testing.T) {
 	}
 }
 
+// close --remove stops the se core rooted in the worktree before it removes the folder, whose log
+// that core keeps open (SE#1869).
+func TestCloseStopsTheWorktreesCoreBeforeItRemovesIt(t *testing.T) {
+	root, answers := worktree(t)
+	if err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	answers["worktree remove "+root] = ""
+	use(t, answers)
+	var stopped []string
+	was := StopCore
+	StopCore = func(dir string) error {
+		if !exists(filepath.Join(dir, ".se")) {
+			t.Errorf("the core of %s was stopped after its folder went", dir)
+		}
+		stopped = append(stopped, dir)
+		return nil
+	}
+	t.Cleanup(func() { StopCore = was })
+	closing, err := Close(context.Background(), root, "main", true)
+	if err != nil || !closing.Removed || !reflect.DeepEqual(stopped, []string{root}) {
+		t.Fatalf("%+v %v, stopped %v", closing, err, stopped)
+	}
+}
+
+// A cloud worker's queue lives in its container: the worktree start made here holds none, and
+// close --remove removes it by its git alone (SE#1864).
+func TestCloseRemovesAWorktreeWithoutAQueueByItsGitAlone(t *testing.T) {
+	root, answers := worktree(t)
+	answers["worktree remove "+root] = ""
+	use(t, answers)
+	closing, err := Close(context.Background(), root, "main", true)
+	if err != nil || !closing.Removed || len(closing.CleanupReasons) != 0 {
+		t.Fatalf("%+v %v", closing, err)
+	}
+	dirty, answers := worktree(t)
+	answers["status --porcelain=v1 --untracked-files=all"] = " M x\n"
+	use(t, answers)
+	if closing, _ := Close(context.Background(), dirty, "main", true); closing.Removed ||
+		!reflect.DeepEqual(closing.CleanupReasons, []string{"Git worktree has dirty or untracked files"}) {
+		t.Fatalf("a dirty worktree without a queue reads %+v", closing)
+	}
+}
+
 // outsideFolder is a read-only folder beside the worktree that holds one read-only file, and what
 // it holds.
 func outsideFolder(t *testing.T) (string, func() string) {

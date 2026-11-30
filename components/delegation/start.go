@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -232,6 +234,58 @@ func (env Env) configuredWorktreeRoot(ctx context.Context, explicit string) (str
 	return "", nil
 }
 
+// defaultWorktreeRoot is `<main checkout>.worktrees` beside the project's main checkout
+// (mainCheckout), wherever the command runs: a scratch clone or a linked worktree starts its
+// workers' worktrees there too.
+func (env Env) defaultWorktreeRoot(ctx context.Context) (string, error) {
+	main, err := env.mainCheckout(ctx)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(main), filepath.Base(main)+".worktrees"), nil
+}
+
+// mainCheckout is the project's main checkout on this machine: the one ~/.se/local.toml [paths]
+// names for the repository (by its name), else the primary checkout of the root's worktrees, else
+// the root.
+func (env Env) mainCheckout(ctx context.Context) (string, error) {
+	config, err := LocalConfig()
+	if err != nil {
+		return "", err
+	}
+	if paths, ok := config["paths"].(map[string]any); ok {
+		if named, ok := paths[RepositoryName(ctx, env.Root)].(string); ok && named != "" {
+			path := named
+			if strings.HasPrefix(path, "~") {
+				if home, err := os.UserHomeDir(); err == nil {
+					path = home + path[1:]
+				}
+			}
+			if !filepath.IsAbs(path) {
+				if home, err := os.UserHomeDir(); err == nil {
+					path = filepath.Join(home, ".se", path)
+				}
+			}
+			path = resolvedPath(path)
+			if _, err := os.Stat(filepath.Join(path, ".git")); err == nil {
+				return path, nil
+			}
+		}
+	}
+	if listing := env.git(ctx, env.Root, "worktree", "list", "--porcelain"); listing.code == 0 {
+		for _, line := range strings.Split(listing.out, "\n") {
+			if !strings.HasPrefix(line, "worktree ") {
+				continue
+			}
+			candidate := resolvedPath(strings.TrimPrefix(line, "worktree "))
+			if info, err := os.Stat(filepath.Join(candidate, ".git")); err == nil && info.IsDir() {
+				return candidate, nil
+			}
+		}
+	}
+	return env.Root, nil
+}
+
 // sync fetches and merges the integration branch into dir, as work_tickets.py sync does (the gate's
 // `sync`, until that command's port).
 func (env Env) sync(ctx context.Context, dir string) error {
@@ -271,9 +325,11 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 		if err != nil {
 			return "", "", err
 		}
-		folder := filepath.Join(filepath.Dir(env.Root), filepath.Base(env.Root)+".worktrees")
-		if directory != "" {
-			folder = resolvedPath(directory)
+		folder := resolvedPath(directory)
+		if directory == "" {
+			if folder, err = env.defaultWorktreeRoot(ctx); err != nil {
+				return "", "", err
+			}
 		}
 		path := filepath.Join(folder, strings.ReplaceAll(branch, "/", "-"))
 		if existing != "" {
@@ -285,26 +341,41 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 		if _, err := os.Stat(path); err == nil {
 			return "", "", refuse("Worktree path already exists: %s", path)
 		}
-		commit, toPost := ownCommit, ""
+		// The worktree first, the claim last: a start that cannot make its worker's worktree leaves
+		// nothing on origin, no claim and no label (SE#1864).
+		commit := ownCommit
 		if !own {
 			if commit, err = env.newestIntegrationCommit(ctx); err != nil {
 				return "", "", err
 			}
-			_, _, posted, err := env.claimIssue(ctx, number, repo, branch, commit, true)
-			if err != nil {
-				return "", "", err
-			}
-			if !posted {
-				toPost = commit
-			}
 		}
+		_, statErr := os.Stat(folder)
+		madeRoot := statErr != nil
 		if err := os.MkdirAll(folder, 0o755); err != nil {
-			return "", "", refuse("Cannot create worktree root %s: %s; #%d is claimed by its branch, its labels unchanged", folder, pyOSError(err, folder), number)
+			return "", "", refuse("Cannot create worktree root %s: %s; #%d is not claimed and nothing was changed", folder, pyOSError(err, folder), number)
 		}
 		if added := env.git(ctx, env.Root, "worktree", "add", "-b", branch, path, commit); added.code != 0 {
-			return "", "", refuse("git worktree failed: %s; #%d is claimed by its branch, its labels unchanged", added.detail(), number)
+			if madeRoot {
+				os.RemoveAll(folder)
+			}
+			return "", "", refuse("git worktree failed: %s; #%d is not claimed and nothing was changed", added.detail(), number)
 		}
-		return path, toPost, nil
+		if own {
+			return path, "", nil
+		}
+		_, _, posted, err := env.claimIssue(ctx, number, repo, branch, commit, true)
+		if err != nil {
+			env.git(ctx, env.Root, "worktree", "remove", "--force", path)
+			env.git(ctx, env.Root, "branch", "-D", branch)
+			if madeRoot {
+				os.RemoveAll(folder)
+			}
+			return "", "", err
+		}
+		if posted {
+			return path, "", nil
+		}
+		return path, commit, nil
 	}
 	path, err := env.branchWorktree(ctx, branch)
 	if err != nil {
@@ -797,6 +868,17 @@ func workerTitle(project, topic, number string) (string, error) {
 }
 
 func runStart(ctx context.Context, env Env, a Args) (int, error) {
+	if a.Given("scope") {
+		scope, _ := issueScope(a.Str("scope")) // the parser refused one that is no scope
+		issue, _ := strconv.Atoi(strings.TrimSpace(a.Pos("issue")))
+		if !slices.Contains(scope, issue) {
+			named := make([]string, len(scope))
+			for i, n := range scope {
+				named[i] = "#" + itoa(n)
+			}
+			return 0, refuse("Issue #%d is outside the scope %s; start only the issues the integrator was given, or ask SE to widen its scope; nothing was changed", issue, strings.Join(named, ", "))
+		}
+	}
 	number, err := positiveIssue(a.Pos("issue"))
 	if err != nil {
 		return 0, err
