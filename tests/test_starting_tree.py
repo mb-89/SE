@@ -71,18 +71,38 @@ class ChildInThread:
 
 class ThreadedProcesses:
     """The process door's backend of these tests: `start` answers the starting tree's child by
-    `program` (`ChildInThread`) and records what it was asked; `run` is asked nothing."""
+    `program` (`ChildInThread`) and records what it was asked; `run` answers a git hook the fake
+    behind a state file runs (`hooks`) by `hook_answer`, and is asked nothing else."""
 
     def __init__(self, program: Program) -> None:
         self.program = program
         self.started: list[tuple[list[str], dict]] = []
+        self.hooks: list[Path] = []
 
     def run(self, argv, options) -> subprocess.CompletedProcess:
+        if Path(argv[0]).parent.name == work_tickets.HOOKS_FOLDER:
+            self.hooks.append(Path(argv[0]))
+            return hook_answer(argv)
         pytest.fail(f"the starting tree's test runs no program: {argv}", pytrace=False)
 
     def start(self, argv: list[str], options: dict) -> ChildInThread:
         self.started.append((argv, options))
         return ChildInThread(lambda channel, err: self.program(argv, options, channel, err))
+
+
+#: The hooks of the hooks test: main's pre-push accepts, the branch's refuses every push.
+ACCEPTING_HOOK = "#!/bin/sh\nexit 0\n"
+REFUSING_HOOK = "#!/bin/sh\necho 'pre-push: refused, whatever is pushed'\nexit 1\n"
+
+
+def hook_answer(argv: list[str]) -> subprocess.CompletedProcess:
+    """A hook of the hooks test as the shell would run it, by its text (ACCEPTING_HOOK,
+    REFUSING_HOOK): no shell starts."""
+    text = Path(argv[0]).read_text(encoding="utf-8")
+    if text == REFUSING_HOOK:
+        return subprocess.CompletedProcess(argv, 1, b"pre-push: refused, whatever is pushed\n", b"")
+    assert text == ACCEPTING_HOOK, f"no hook of this test: {argv[0]}"
+    return subprocess.CompletedProcess(argv, 0, b"", b"")
 
 
 def git(*arguments: str) -> str:
@@ -171,6 +191,75 @@ def test_a_landing_whose_branch_moves_a_data_file_its_code_reads_lands(se_checko
     assert not tree.exists()
     assert git("-C", str(root), "worktree", "list", "--porcelain").count("worktree ") == 1
     assert (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8") == "/opt/se/bin/se-4.4.0\n"
+
+
+def test_a_landing_whose_branch_changes_its_hooks_pushes_through_the_starting_trees_hooks(
+        shared_fake_git, tmp_path, monkeypatch, capsys):
+    """The landing's child merges `hooks`, whose pre-push refuses every push, into a checkout whose
+    core.hooksPath names its `.githooks`, and pushes: git runs the starting tree's pre-push, which
+    accepts (PR #2156's landing push was refused by the merged tree's), and the checkout's config
+    stays as it was. The same push with the checkout's own hooks is refused."""
+    root = fake_git.init(tmp_path / "se", "-b", "main")
+    for key, value in (("user.name", "alice"), ("user.email", "alice@example.com"),
+                       ("core.hooksPath", work_tickets.HOOKS_FOLDER)):
+        git("-C", str(root), "config", key, value)
+    hook = Path(work_tickets.HOOKS_FOLDER) / "pre-push"
+    (root / hook).parent.mkdir()
+    (root / hook).write_text(ACCEPTING_HOOK, encoding="utf-8", newline="\n")
+    git("-C", str(root), "add", "-A")
+    git("-C", str(root), "commit", "-q", "--no-verify", "-m", "main")
+    origin = fake_git.init(tmp_path / "origin.git", "--bare")
+    git("-C", str(root), "remote", "add", "origin", str(origin))
+    git("-C", str(root), "push", "-q", "--no-verify", "origin", "main")
+    git("-C", str(root), "switch", "-q", "-c", "hooks")
+    (root / hook).write_text(REFUSING_HOOK, encoding="utf-8", newline="\n")
+    git("-C", str(root), "commit", "-q", "--no-verify", "-am", "The pre-push refuses everything")
+    git("-C", str(root), "switch", "-q", "main")
+    monkeypatch.setattr(work_tickets, "CHECKOUT", root)
+    seen: dict[str, object] = {}
+
+    def landing(argv, options, channel, err) -> int:
+        tree = Path(argv[1]).parents[1]
+        env = options["env"]  # the child's environment, which every git command it runs inherits
+        git_door.run("merge", "--no-ff", "-q", "-m", "Integrate hooks", "hooks", root=root, env=env)
+        for folder in (root, tree):  # git keeps a hook's mode; the fake writes none
+            (folder / hook).chmod(0o755)
+        own = git_door.run("push", "origin", "HEAD:refs/heads/main", root=root)
+        seen["own hooks"] = (own.returncode, own.stdout.strip())
+        pushed = git_door.run("push", "-q", "origin", "HEAD:refs/heads/main", root=root, env=env)
+        seen["pushed"] = pushed.returncode
+        seen["config"] = git_door.run("config", "--get", "core.hooksPath", root=root, env=env).stdout.strip()
+        return pushed.returncode
+
+    backend = ThreadedProcesses(landing)
+    with process_door.use(backend):
+        code = work_tickets.main(["integrate", "7", "--worktree", str(root)])
+
+    assert code == 0, capsys.readouterr().err
+    (argv, _), = backend.started
+    tree = Path(argv[1]).parents[1]
+    assert seen == {"own hooks": (1, "pre-push: refused, whatever is pushed"), "pushed": 0,
+                    "config": str(tree / work_tickets.HOOKS_FOLDER)}
+    assert backend.hooks == [root / hook, tree / hook]
+    assert git("-C", str(origin), "rev-parse", "main") == git("-C", str(root), "rev-parse", "HEAD")
+    assert git("-C", str(root), "config", "--get", "core.hooksPath") == work_tickets.HOOKS_FOLDER
+    assert work_tickets.STARTING_TREE not in os.environ and "GIT_CONFIG_COUNT" not in os.environ
+
+
+def test_the_starting_trees_hooks_follow_the_configuration_the_environment_passes(tmp_path, monkeypatch):
+    """A host's own environment configuration reaches the child as it was, the starting tree's
+    hooks path after it; a count git could not read stops the landing before anything runs."""
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "credential.interactive")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
+    env = work_tickets.starting_tree_environment(tmp_path, False)
+    assert {name: env[name] for name in env if name.startswith(("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))} == {
+        "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "credential.interactive", "GIT_CONFIG_VALUE_0": "false",
+        "GIT_CONFIG_KEY_1": "core.hooksPath", "GIT_CONFIG_VALUE_1": str(tmp_path / work_tickets.HOOKS_FOLDER)}
+    assert env[work_tickets.STARTING_TREE] == work_tickets.STARTING_TREE_DIRECT
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "one")
+    with pytest.raises(work_tickets.QueueError, match="GIT_CONFIG_COUNT is 'one'.*nothing was run"):
+        work_tickets.starting_tree_environment(tmp_path, True)
 
 
 def test_a_relay_step_of_the_starting_tree_goes_through_its_parents_step(se_checkout, capsys):

@@ -13445,6 +13445,9 @@ STARTING_TREE_DIRECT, STARTING_TREE_STEPS = "direct", "steps"
 #: The checkout's runtime folder, untracked (the session's kern binary, the placed modules, obs):
 #: a starting tree shares the checkout's own, so its code finds what the checkout's would.
 RUNTIME_FOLDER = ".se"
+#: The folder of SE's git hooks in a tree, which SE's checkout names as its core.hooksPath
+#: (scripts/se_setup.py): the starting tree's runs the landing's hooks (`starting_tree_environment`).
+HOOKS_FOLDER = ".githooks"
 
 
 def starting_tree_run(args: argparse.Namespace, words: list[str], argv: list[str]) -> int | None:
@@ -13477,8 +13480,22 @@ def from_starting_tree(root: Path, argv: list[str]) -> int:
             [sys.executable, str(tree / "scripts" / Path(__file__).name), *argv],
             cwd=os.getcwd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, encoding="utf-8", errors="replace",
-            env={**os.environ, STARTING_TREE: STARTING_TREE_STEPS if step else STARTING_TREE_DIRECT})
+            env=starting_tree_environment(tree, step is not None))
         return bridged(process, step)
+
+
+def starting_tree_environment(tree: Path, steps: bool) -> dict[str, str]:
+    """The environment of the process `from_starting_tree` starts: this process's, marked as the
+    starting tree's (STARTING_TREE), with git's core.hooksPath at `tree`'s hooks (HOOKS_FOLDER)
+    for every git command the run starts, by git's environment configuration
+    (git_door `configured_environment`). A hook git runs in the checkout, such as the pre-push of
+    the landing's push, runs the starting tree's scripts beside it, never the merged tree's, and
+    the checkout's own config stays as it was, however the run ends."""
+    try:
+        env = git_door.configured_environment({"core.hooksPath": str(tree / HOOKS_FOLDER)})
+    except ValueError as error:
+        raise QueueError(f"Cannot run the starting tree's hooks: {error}; nothing was run") from None
+    return {**env, STARTING_TREE: STARTING_TREE_STEPS if steps else STARTING_TREE_DIRECT}
 
 
 @contextmanager
