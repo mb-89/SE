@@ -886,6 +886,9 @@ class FakeGit:
     def git_show(self, call: Call) -> str | bytes:
         """`show <rev>:<path>`, a file at a commit; `show -s --format=<f> <rev>`, the commit formatted."""
         repository = self.find(call.where)
+        if unknown := [a for a in call.args if a.startswith("-") and a != "-s"
+                       and not a.startswith(("--format=", "--pretty="))]:
+            raise Refusal(129, f"fake git: no `show {' '.join(unknown)}`")
         spec = [a for a in call.args if not a.startswith("-")][0]
         form = next((a.split("=", 1)[1] for a in call.args if a.startswith(("--format=", "--pretty="))), None)
         if form is not None:
@@ -1032,7 +1035,11 @@ class FakeGit:
         repository = self.find(call.where)
         if "--diff-filter=U" in call.args:
             return "".join(f"{path}\n" for path in repository.conflicts)
-        spec = [a for a in call.args if not a.startswith("-")][0]
+        specs = [a for a in call.args if not a.startswith("-")]
+        if len(specs) != 1 or ".." not in specs[0] or "--name-only" in call.args:
+            raise Refusal(129, f"fake git: no `diff {' '.join(call.args)}`; it answers a range "
+                               "`<a>..<b>` and `--name-only --diff-filter=U`")
+        spec = specs[0]
         old_rev, dots, new_rev = spec.partition("...")
         if not dots:
             old_rev, _, new_rev = spec.partition("..")

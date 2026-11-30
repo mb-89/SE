@@ -5704,7 +5704,14 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     assert (budget.command, budget.target_seconds) == (["uv", "run", "pytest", "-q"], 60)
     # kern's own tests run in kern's repository; SE's components first, on kern at its pin, which
     # their setup places: they warm Go's build cache for the acceptances after them.
-    go_components, release_guard, new_app, components, relay, scripts, copilot = budget.beside
+    assert budget.beside[0].name == "go-components", "the components first, warming Go's cache"
+    named = {suite.name: suite for suite in budget.beside}
+    go_components, release_guard, new_app, components, relay, scripts, copilot = (
+        named[name] for name in ("go-components", "release-guard", "new-app", "se-components",
+                                 "se-relay", "script-runs", "copilot-self-test"))
+    new_library = named["new-library"]
+    assert new_library.command[-1] == "tests/beside_new_library.py"
+    assert new_library.target_seconds < new_library.limit_seconds < budget.limit_seconds
     assert (go_components.name, go_components.command, go_components.directory) == (
         "go-components", ["go", "test", "./..."], "components")
     assert go_components.setup == ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"], "kern is placed first"
