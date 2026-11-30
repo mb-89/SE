@@ -2,7 +2,7 @@
 # One requirement: one checkable statement, then its Acceptance and Source lines. A list whose
 # field names it (`items: requirement@1.0.0`) holds one per item, its first line the statement;
 # a template node of a template manifest names it with `template: requirement@1.0.0`.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: requirement
 version: 1.0.0
 kind: entry

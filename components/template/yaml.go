@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// The front matter is YAML in the subset scripts/templates.py's front_data reads (its docstring,
-// "Template files"): `key: value` lines and `- ` items nested by spaces, `#` comment lines, a value
+// The front matter is YAML in the subset the verb `front` reads (the package doc, "Template files"): `key: value` lines and `- ` items nested by spaces, `#` comment lines, a value
 // JSON where it opens with `"`, `[` or `{`, a single-quoted string, true, false, a whole number or
 // plain words; plain words another reader takes for something else are refused until quoted.
 
@@ -85,7 +84,7 @@ func yamlScalar(text, where string) (any, error) {
 
 var flowKey = regexp.MustCompile(`^[ \t]*([A-Za-z_][\w.-]*)[ \t]*:[ \t]+`)
 
-// flowMapping is templates.py `_flow_mapping`: text as a one-line YAML flow mapping, each key a
+// flowMapping is text as a one-line YAML flow mapping, each key a
 // plain word, each value a JSON string or plain words read as yamlScalar reads them, up to the next
 // `,` or the closing `}`; ok false where it is none such.
 func flowMapping(text, where string) (Object, bool, error) {

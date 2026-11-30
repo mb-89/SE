@@ -73,7 +73,7 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		}
 	}
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, spot, fixed-count, ports, scripts (") {
+	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, scripts (") {
 		t.Errorf("the refusal names each check at error, not one at warn: %q", last)
 	}
 }
@@ -159,15 +159,31 @@ func TestAWarnLevelBecomesARefusalAtError(t *testing.T) {
 	}
 	h, _ := build(t)
 	h.Run = scripted(t, nil)
-	results, err := h.RunChecks(context.Background(), "template-engine")
+	results, err := h.RunChecks(context.Background(), "originals")
 	if err != nil || len(results) != 1 || len(results[0].Findings) == 0 {
-		t.Fatalf("the fixture plants an import of the engine: %v %v", results, err)
+		t.Fatalf("the fixture plants a standing original: %v %v", results, err)
 	}
-	before := Levels["template-engine"]
-	Levels["template-engine"] = levelError
-	defer func() { Levels["template-engine"] = before }()
+	before := Levels["originals"]
+	Levels["originals"] = levelError
+	defer func() { Levels["originals"] = before }()
+	var out strings.Builder
+	if code := Report(context.Background(), h, []string{"originals"}, &out); code != 1 ||
+		!strings.Contains(out.String(), "hygiene: refused by originals (") {
+		t.Errorf("exit %d: %s", code, out.String())
+	}
+}
+
+// An import of a Python template engine refuses from the first, in a script and in a test alike
+// (work issue go-template-engine-only): the Go engine is the only one.
+func TestAnImportOfAPythonTemplateEngineRefuses(t *testing.T) {
+	if _, warns := Levels["template-engine"]; warns {
+		t.Fatalf("template-engine is at %q, not error", Levels["template-engine"])
+	}
+	h, _ := build(t)
+	h.Run = scripted(t, nil)
 	var out strings.Builder
 	if code := Report(context.Background(), h, []string{"template-engine"}, &out); code != 1 ||
+		!strings.Contains(out.String(), "hygiene: template-engine: scripts/tool.py:3: imports the Python template engine") ||
 		!strings.Contains(out.String(), "hygiene: refused by template-engine (") {
 		t.Errorf("exit %d: %s", code, out.String())
 	}

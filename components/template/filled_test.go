@@ -320,7 +320,7 @@ func TestTheComponentsVerbFillTakesAWholeDocumentAndAnswersItsCorrections(t *tes
 // A template manifest (SE#1841) is filled on the same path: a fill something refuses makes no
 // filled template, by its fields or by its whole document, and each refusing line says why.
 func TestARefusedFillOfATemplateManifestMakesNothing(t *testing.T) {
-	catalog, err := loadFixture(fixtureFiles(readCases(t)["manifests.json"]))
+	catalog, err := loadFixture(fixtureFiles(fixture(t, "manifests")))
 	if err != nil {
 		t.Fatal(err)
 	}
