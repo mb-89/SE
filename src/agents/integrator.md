@@ -248,15 +248,19 @@ order never drives a merge or a start.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
    `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
-   part a running worker touches) gets a fresh worktree from the newest
-   integration branch (`work_tickets.py start`, see
-   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)).
+   part a box leases) starts a box: `work_tickets.py box start --part <its part>`.
 
-   An issue on the part of a running worker is not started: `start` names the running issue, and
-   you send the new issue to that worker as a message
-   ([Session messages](../skills/work-model/references/sessions.md#session-messages)), or start it
-   with `--separate "<reason>"` where it stands alone
-   ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").
+   It takes the part's lease and claims every ready issue on it for one branch, the first in a
+   fresh worktree from the newest integration branch (see
+   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)), and prints the session
+   title and the prompt that names the rest as Scope rows.
+
+   An issue on a part a box leases is not started: `start` names the box, whose next
+   `se queue pull` takes it
+   ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+
+   The person, 29 Nov: "And I guess at no point can there be two boxes that own the same part
+   running at the same time."
 
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none

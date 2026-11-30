@@ -285,8 +285,8 @@ var byTheQueue = map[string]map[int]map[string]any{
 		0: {"stderr": "ready: #9 is held: blocked by #43, which could not be read\n", "stdout": "#11 feat/unused-claim\n#2 feat/backlogged\nclaimed #20 feat/live: live, beat 1 h 30 min ago\nclaimed #21 feat/stale: stale, beat 35 h 00 min ago, past the 12 h 00 min claim timeout\nclaimed #22 feat/no-beat: stale, no beat, past the 12 h 00 min claim timeout\nStale claims for the person: #21, #22. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\n"},
 		1: {"stderr": "ready: #9 is held: blocked by #43, which could not be read\n", "stdout": "#14 feat/other-repo\n#11 feat/unused-claim\n#2 feat/backlogged\nclaimed #20 feat/live: live, beat 1 h 30 min ago\nclaimed #21 feat/stale: stale, beat 35 h 00 min ago, past the 12 h 00 min claim timeout\nclaimed #22 feat/no-beat: stale, no beat, past the 12 h 00 min claim timeout\nStale claims for the person: #21, #22. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\n"},
 	},
-	"start": {
-		40: {"stderr": "error: Issue #30 is not startable: not labelled work and ready\n"},
+	"start": { // the recording's step 4 went with the same-part rule (atomic-issues-batched-boxes)
+		39: {"stderr": "error: Issue #30 is not startable: not labelled work and ready\n"},
 	},
 	"start_without_gh": {
 		6:  {"stderr": "error: Issue #15 is not startable: not labelled work and ready\n"},
