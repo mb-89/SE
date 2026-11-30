@@ -59,7 +59,7 @@ the home order (HOMES) and the previous retro's classes against the tree (`tree_
 or OPEN). It ends in a JSON block under BLOCK_MARKER (JSON is YAML too), which `read_block` parses back for
 `retro.py file` and later collects. The judge fills the block's `findings`, `classes` and
 `went_well` and each `needs-reading` cell's `answer`, and each finding names the cells it rests
-on (`cells`); `retro.py file` refuses a blank cell (`cell_problems`); a class has CLASS_FIELDS, one
+on (`cells`); `retro.py file` refuses a blank cell; a class has CLASS_FIELDS, one
 cause and one fix, its home and the kind of home, the first of HOMES that holds.
 
 The draft names no path or address of a machine: the metrics file as `~/.se/metrics.jsonl` (or
@@ -90,8 +90,8 @@ Off by default, three additions leave that draft as it is without them:
   the classes that carry one (`class_patterns`). A block without them is scored and filed as
   before.
 
-`retro.py file <retro issue> --draft FILE` refuses an incomplete judgment (`judgment_problems`,
-called through the adapter template `templates/retro-judgment.md`, JUDGMENT_TEMPLATE), writing
+`retro.py file <retro issue> --draft FILE` refuses an incomplete judgment (the checker
+`retro:judgment_problems` of the Go template engine, called through the adapter template `templates/retro-judgment.md`, JUDGMENT_TEMPLATE), writing
 nothing, or a draft whose steps break its recorded retro template (a step or a standing question
 left open; `steps_problems`); it files no issue
 (wrk-007). It posts the report proper, a document of the retro template (`report`): the draft's
@@ -226,7 +226,7 @@ CHAPTER_HOURS = 6
 # The retro document template: the five steps, the standing questions nested in step 3.
 TEMPLATE_NAME = "retro"
 # The adapter template the judged block is checked through (templates/retro-judgment.md), whose
-# checker is judgment_problems.
+# checker is the Go engine's retro:judgment_problems (components/template judgment.go).
 JUDGMENT_TEMPLATE = "retro-judgment"
 # The field report's answers that say whether a machine could do a step (step 2).
 MECHANIZE = ("machine_scripts", "shell_command")
@@ -235,7 +235,6 @@ INSIDE = ("OWNER", "MEMBER", "COLLABORATOR")
 # How many of a refusal's first lines `--refusals` shows.
 FIRST_LINES = 3
 JUDGMENT = ("findings", "classes", "went_well")
-TITLE_WORDS = 5
 # A finding whose home is the rule book changes a rule: controversial.
 RULE_BOOK = "src/skills/work-model/references/rules.md"
 WORK, DECISION = "work", "decision"
@@ -1009,27 +1008,6 @@ def matrix_cells(issues: list[Closed], timeline: list[dict]) -> list[dict]:
                           "source": source, "answered": answered, "none": nones, "read": read,
                           "answer": answer})
     return cells
-
-
-def cell_problems(block: dict) -> list[str]:
-    """What keeps the matrix of `block` from being filled: a cell without an answer (an answer,
-    `none` or `no evidence: <source>`), each named by its cell and what to read."""
-    problems: list[str] = []
-    for item in block.get("matrix") or []:
-        if not isinstance(item, dict):
-            problems.append("a cell of `matrix` is not an object")
-            continue
-        answer = review.words(item.get("answer"))
-        name = item.get("cell") or cell_id(str(item.get("question")), item.get("chapter"))
-        if not answer:
-            sources = ", ".join(f"#{entry['issue']} (pull request #{entry['pull']})"
-                                for entry in item.get("read") or [] if isinstance(entry, dict))
-            problems.append(f"cell {name} has no answer: read {sources or 'its sources'}, their "
-                            f"comments and transcripts and write its answer, `{NONE_ANSWER}` or "
-                            f"`{NO_EVIDENCE} <source>`")
-        elif answer.casefold().startswith(NO_EVIDENCE) and not answer[len(NO_EVIDENCE):].strip():
-            problems.append(f"cell {name}: `{NO_EVIDENCE}` names the source it lacks")
-    return problems
 
 
 def read_block(text: str, marker: str = BLOCK_MARKER) -> dict | None:
@@ -2509,125 +2487,6 @@ def refusal_lines(refusals: list[dict] | None) -> list[str]:
                      f"association {item['association']}, {where} the fleet")
         lines += [f"  {line}".rstrip() for line in item["text"].rstrip("\n").splitlines()]
     return lines
-
-
-def finding_basics(given: dict, index: int, fields: tuple[str, ...]) -> tuple[str, list[str]]:
-    """Finding `index`'s name and what keeps its shared parts from being complete: a field not
-    in `fields`, a title of fewer than TITLE_WORDS words, no body."""
-    title = review.words(given.get("title"))
-    name = f'finding {index} ("{title}")' if title else f"finding {index}"
-    problems = [f"{name} has the unknown field {extra}"
-                for extra in sorted(set(given) - set(fields))[:1]]
-    if len(title.split()) < TITLE_WORDS:
-        problems.append(f"{name} needs a title of {TITLE_WORDS} words or more that names the fix")
-    if not review.words(given.get("body")):
-        problems.append(f"{name} has no body")
-    return name, problems
-
-
-def class_key_problems(given: dict, name: str) -> list[str]:
-    """What is wrong with a class's optional keys (CLASS_KEYS): a status that is no text, a
-    pattern that is no regular expression, limits that are neither a text nor a list of texts."""
-    problems: list[str] = []
-    if "status" in given and not (isinstance(given["status"], str) and given["status"].strip()):
-        problems.append(f"{name}: status is a text")
-    if "pattern" in given:
-        pattern = given["pattern"]
-        if not (isinstance(pattern, str) and pattern):
-            problems.append(f"{name}: pattern is a regular expression, as a text")
-        else:
-            try:
-                re.compile(pattern)
-            except re.error as error:
-                problems.append(f"{name}: pattern is no regular expression ({error})")
-    if "mark" in given and not (isinstance(given["mark"], str) and given["mark"].strip()):
-        problems.append(f"{name}: mark is a text the fix leaves in its home")
-    if "limits" in given:
-        limits = given["limits"]
-        if not (isinstance(limits, str) or (isinstance(limits, list)
-                                            and all(isinstance(entry, str) for entry in limits))):
-            problems.append(f"{name}: limits is a text or a list of texts")
-    return problems
-
-
-def judgment_problems(block: dict) -> list[str]:
-    """What keeps the judgment in `block` from being complete; none where it is."""
-    problems: list[str] = []
-    lists = {name: block.get(name) for name in JUDGMENT}
-    for name, value in lists.items():
-        if not isinstance(value, list):
-            problems.append(f"`{name}` is not a list")
-    if problems:
-        return problems
-    classes: dict[str, str] = {}
-    for index, given in enumerate(lists["classes"], 1):
-        if not isinstance(given, dict):
-            problems.append(f"class {index} is not an object with {', '.join(CLASS_FIELDS)}")
-            continue
-        extra = sorted(set(given) - set(CLASS_FIELDS) - set(CLASS_KEYS))
-        name = review.words(given.get("name"))
-        if extra:
-            problems.append(f"class {index} has the unknown field {extra[0]}")
-        problems += class_key_problems(given, f'class "{name}"' if name else f"class {index}")
-        if not name:
-            problems.append(f"class {index} has no name")
-        else:
-            problems += [f'class "{name}" has no {key}' for key in ("cause", "fix", "home")
-                         if not review.words(given.get(key))]
-            if review.words(given.get("home_kind")) not in HOMES:
-                problems.append(f'class "{name}": home_kind is the first of the home order that '
-                                f"holds: {', '.join(HOMES)}")
-        classes[name] = review.words(given.get("fix"))
-    cells = {item.get("cell") for item in block.get("matrix") or [] if isinstance(item, dict)}
-    recurred = {item.get("check") for item in ((block.get("previous") or {}).get("findings") or [])
-                if isinstance(item, dict) and item.get("recurred")}
-    for index, given in enumerate(lists["findings"], 1):
-        if not isinstance(given, dict):
-            problems.append(f"finding {index} is not an object with {', '.join(FINDING_FIELDS)}")
-            continue
-        name, found = finding_basics(given, index, FINDING_FIELDS)
-        problems += found
-        kind = review.words(given.get("class"))
-        if not kind:
-            problems.append(f"{name} has no class")
-        elif kind not in classes:
-            problems.append(f'{name} names the class "{kind}", which `classes` does not')
-        home = review.words(given.get("home"))
-        if not home:
-            problems.append(f"{name} has no home: the file it changes")
-        controversial = given.get("controversial", False)
-        if not isinstance(controversial, bool):
-            problems.append(f"{name}: controversial is true or false")
-        if given.get("source") not in (None, SE_SOURCE):
-            problems.append(f'{name}: source is "{SE_SOURCE}" (SE\'s input) or left out')
-        named = given.get("cells")
-        if not isinstance(named, list) or not named:
-            problems.append(f"{name} names no cells: `cells` lists the matrix cells it rests on "
-                            "(`<question>/<chapter>`)")
-        else:
-            problems += [f"{name} names the cell {entry}, which `matrix` does not hold"
-                         for entry in named if entry not in cells][:1]
-        check = review.words(given.get("check"))
-        if check and check not in RULE_CHECKS:
-            problems.append(f'{name} names the check "{check}", which is no rule check '
-                            f"({', '.join(RULE_CHECKS)})")
-        if home == RULE_BOOK and controversial is not True:
-            problems.append(f"{name} changes a rule (its home is the rule book), so it is "
-                            "controversial, with its why")
-        elif check and check in recurred and controversial is not True:
-            problems.append(f'{name} names the check "{check}", which recurred after the '
-                            "previous retro's fix, so it is controversial, with its why")
-        elif controversial is True and not review.words(given.get("why")):
-            problems.append(f"{name} is controversial without a why")
-    if not [entry for entry in lists["went_well"] if review.words(entry)]:
-        problems.append("`went_well` is empty: record what went well")
-    return problems + cell_problems(block)
-
-
-def is_object(value: object) -> bool:
-    """Whether a judged block's data is an object, the only data the judgment adapters check
-    (templates/retro-judgment.md, templates/overhaul-judgment.md)."""
-    return isinstance(value, dict)
 
 
 def adapter_problems(name: str, text: str) -> list[str]:

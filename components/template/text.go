@@ -12,8 +12,8 @@ import (
 	"unicode/utf8"
 )
 
-// The engine reads and writes text as the Python engine does (scripts/templates.py), so the helpers
-// here are Python's: its line breaks, its whitespace, its repr of a value in a message.
+// The engine reads and writes text as SE's Python scripts do, so the helpers here are Python's: its
+// line breaks, its whitespace, its repr of a value in a message.
 
 // isLineBreak reports whether r ends a line as Python's str.splitlines reads one.
 func isLineBreak(r rune) bool {

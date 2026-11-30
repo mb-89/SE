@@ -1,7 +1,7 @@
 ---
 # The owner's ticket schema: a title that is a name under the name rule, then Situation, Problem,
-# Goal, Approach, Steps, Check and an optional Depends on. scripts/templates.py's docstring owns this
-# file's format.
+# Goal, Approach, Steps, Check and an optional Depends on. components/template's package doc owns
+# this file's format.
 name: ticket
 version: 1.0.0
 kind: document

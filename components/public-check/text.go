@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/dlclark/regexp2"
-	"se/components/template"
 )
 
 // TextRequest is one ask of `se public-check text`, the text verbs SE's scripts ask through
@@ -26,12 +25,20 @@ type TextRequest struct {
 	Owner     string  `json:"owner,omitempty"`
 }
 
-// Span is one section of a templated body, the template engine's (template.Span).
-type Span = template.Span
+// Span is one section of a templated body, as the template engine's parse names it.
+type Span struct {
+	Field string `json:"field"`
+	First int    `json:"first"`
+	Lines int    `json:"lines"`
+}
 
-// Finding is a refused finding in the template engine's shape (template.Finding), answered without
-// the engine's reason (its MarshalJSON's `why`), as the public check's callers read it.
-type Finding template.Finding
+// Finding is a refused finding, as the template engine answers one.
+type Finding struct {
+	Field    string `json:"field"`
+	Rule     string `json:"rule"`
+	Severity string `json:"severity"`
+	Fix      string `json:"fix"`
+}
 
 // Email is one e-mail address of a text, by the public list's email-address term: its line and
 // its kind, `personal` where the term's filter flags it, `github-noreply` for a GitHub account's

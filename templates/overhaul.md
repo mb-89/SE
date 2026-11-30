@@ -3,8 +3,8 @@
 # questions and the overhaul's own (two nested blocks), the findings and what follows, what went
 # well, the facts, then the judged block the next overhaul reads, which is the adapter
 # templates/overhaul-judgment.md. retro.py's overhaul-read lays the draft's questions out from this note, and overhaul-file checks the
-# report before it files it. The person's decision of 22 Nov (SE#1678). scripts/templates.py's docstring owns
-# this note's format.
+# report before it files it. The person's decision of 22 Nov (SE#1678). components/template's package doc
+# owns this note's format.
 name: overhaul
 version: 3.0.0
 kind: document

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	publiccheck "se/components/public-check"
 )
 
 var (
@@ -30,13 +32,9 @@ var (
 const noneWord = "none"
 
 // Finding is one problem a check found: the field, the rule, refuse or warn, and the fix (what
-// fails and what to write instead); Why gives the rule's reason (reasons.go).
-type Finding struct {
-	Field    string `json:"field"`
-	Rule     string `json:"rule"`
-	Severity string `json:"severity"`
-	Fix      string `json:"fix"`
-}
+// fails and what to write instead), in the public check's shape (components/public-check, whose
+// private-term findings it carries); Why gives the rule's reason (reasons.go).
+type Finding publiccheck.Finding
 
 // Refused reports whether a finding of found refuses.
 func Refused(found []Finding) bool {
@@ -309,7 +307,7 @@ func Check(t *Template, doc *Document, raw *string) []Finding {
 	return found
 }
 
-// CheckText is Check with the error of a check that fails, as templates.py check raises it.
+// CheckText is Check with the error of a check that fails.
 func CheckText(t *Template, doc *Document, raw *string) ([]Finding, error) {
 	if doc.err != nil {
 		return nil, doc.err
@@ -378,7 +376,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 		}
 		if item.Node != "" { // its own template checks it, by its own rules, from its since on
 			if !before(t, doc, item.Since) {
-				found = append(found, nestedFindings(item, text, raw, value, t.Name)...)
+				found = append(found, nestedFindings(item, text, raw, value, t.Name, doc.foreignScripts)...)
 			}
 			continue
 		}
@@ -513,7 +511,7 @@ func fieldFindings(t *Template, doc *Document, raw *string) []Finding {
 	}
 	found = append(found, fenceOrder(t, doc)...)
 	if doc.Source != "" {
-		for _, f := range Dangling(doc.Source, seCheckout(), true) {
+		for _, f := range Dangling(doc.Source, seCheckout(), !doc.foreignScripts) {
 			add("dangling", fieldAt(doc, f.Line), f.String()+": correct it, or say in Requirements that this issue adds it")
 		}
 	}
@@ -580,10 +578,10 @@ func title(t *Template, item *Field, text string, doc *Document, add func(rule, 
 	}
 }
 
-// nestedFindings is templates.py `nested_findings`: the findings of node field item's text by the
+// nestedFindings is the findings of node field item's text by the
 // template it names, each under the field, its fix led by its path from the document (within) down
 // to the part: a node's as one document, a register's entry by entry, a list's item by item (value).
-func nestedFindings(item *Field, text string, raw *string, value any, within string) []Finding {
+func nestedFindings(item *Field, text string, raw *string, value any, within string, foreignScripts bool) []Finding {
 	nested := item.nested
 	titled := false
 	for _, f := range nested.Fields {
@@ -596,7 +594,9 @@ func nestedFindings(item *Field, text string, raw *string, value any, within str
 		if !titled {
 			title = nil
 		}
-		return Check(nested, Parse(nested, body, title), raw)
+		doc := Parse(nested, body, title)
+		doc.foreignScripts = foreignScripts
+		return Check(nested, doc, raw)
 	}
 	head := item.Heading
 	if head == "" {
@@ -659,7 +659,7 @@ func nestedFindings(item *Field, text string, raw *string, value any, within str
 	return found
 }
 
-// itemParts is templates.py `_item_parts`: a list item as its title and its body, its lines up to
+// itemParts is a list item as its title and its body, its lines up to
 // the first that starts with one of the template's labels, joined, then the rest.
 func itemParts(t *Template, entry string) (string, string) {
 	var labels []*regexp.Regexp
@@ -690,11 +690,11 @@ func itemParts(t *Template, entry string) (string, string) {
 	return strings.Join(title, " "), strings.Join(lines[at:], "\n")
 }
 
-// afterMergeWords are the words of an item checked only after the merge (templates.py AFTER_MERGE).
+// afterMergeWords are the words of an item checked only after the merge.
 var afterMergeWords = []string{"after the merge", "after merging", "after the landing", "after landing", "once merged",
 	"once it lands", "once landed", "post-merge", "main is green", "main's check is green", "main's `check` is green"}
 
-// afterMerge is templates.py `after_merge`: why an acceptance item is checked only after the merge, else "".
+// afterMerge is why an acceptance item is checked only after the merge, else "".
 func afterMerge(text string) string {
 	plain := prose(comment.ReplaceAllString(text, ""))
 	for _, word := range afterMergeWords {
@@ -707,11 +707,11 @@ func afterMerge(text string) string {
 	return ""
 }
 
-// vague are the words that make a statement uncheckable (templates.py VAGUE).
+// vague are the words that make a statement uncheckable.
 var vague = []string{"as needed", "as necessary", "as appropriate", "if possible", "where possible", "as far as possible",
 	"and so on", "etc", "and/or", "user-friendly", "appropriate", "adequate", "sufficient", "tbd"}
 
-// uncheckable is templates.py `uncheckable`: why text is not one checkable statement, else "".
+// uncheckable is why text is not one checkable statement, else "".
 func uncheckable(text string) string {
 	plain := prose(comment.ReplaceAllString(text, ""))
 	if sentenceEnd.MatchString(plain) {
@@ -743,7 +743,7 @@ func boundedWord(text string, start, end int) bool {
 	return true
 }
 
-// before is templates.py `_before`: whether doc records a version of t older than since.
+// before is whether doc records a version of t older than since.
 func before(t *Template, doc *Document, since string) bool {
 	if since == "" || doc.Recorded == "" {
 		return false
@@ -857,16 +857,16 @@ func provenance(t *Template, doc *Document) []Finding {
 		where, given = "--path <file>", ""
 	}
 	if isVersion && parts[0] == now[0] {
-		return []Finding{{"template", versionRule, Warn, fmt.Sprintf("%s, another minor or patch version: render it again to record %s: `templates.py check %s%s --render`", named, current, where, given)}}
+		return []Finding{{"template", versionRule, Warn, fmt.Sprintf("%s, another minor or patch version: render it again to record %s: `se templates check %s%s --render`", named, current, where, given)}}
 	}
 	why := "another major version, which the document no longer fits"
 	if !isVersion {
 		why = fmt.Sprintf("and %s is no semantic version", recorded)
 	}
-	return []Finding{{"template", versionRule, Refuse, fmt.Sprintf("%s, %s: fill it again at %s: `templates.py draft %s --json` gives its fields, and `templates.py check %s --fields <fields> --render` writes it", named, why, current, where, where)}}
+	return []Finding{{"template", versionRule, Refuse, fmt.Sprintf("%s, %s: fill it again at %s: `se templates draft %s --json` gives its fields, and `se templates check %s --fields <fields> --render` writes it", named, why, current, where, where)}}
 }
 
-// holdsSlot is templates.py `holds_slot`: whether text holds the fill slot outside code, a fence or
+// holdsSlot is whether text holds the fill slot outside code, a fence or
 // a code span.
 func holdsSlot(text string) bool {
 	var kept []string
@@ -887,7 +887,7 @@ func holdsSlot(text string) bool {
 	return strings.Contains(strings.Join(kept, "\n"), slot)
 }
 
-// versionParts is templates.py `version_parts`: version as its three whole numbers, ok false where
+// versionParts is version as its three whole numbers, ok false where
 // it is no version of t's form: a semantic version, or for a template manifest one to three
 // numbers, the missing ones 0.
 func versionParts(t *Template, version string) ([3]int, bool) {
@@ -941,7 +941,7 @@ func adapterFindings(t *Template, doc *Document) ([]Finding, error) {
 		name := str(spec.Value("title_rule"))
 		rule, ok := References[name].(*regexp.Regexp)
 		if !ok {
-			return found, fail("%s: the Go engine holds no port of %s; check this text with scripts/templates.py", t.Path, name)
+			return found, fail("%s: the Go engine holds no port of %s; port it to components/template (references.go)", t.Path, name)
 		}
 		title, _ := titleValue.(string)
 		if !hasTitle || !regexp.MustCompile(`^(?:`+rule.String()+`)`).MatchString(title) {
@@ -981,6 +981,9 @@ type Where struct {
 	Repo        *string
 	Home        []string
 	Path        *string
+	// Before is what stood before a file's write, for the templates that claim new files only
+	// (ClaimsNow); nil reads every path as standing, so such a template claims only a marked file.
+	Before Standing
 }
 
 func repositoryName(name string) string {
@@ -1066,7 +1069,7 @@ func conditionsHold(t *Template, lines map[string]bool, title *string) (bool, bo
 	return true, true
 }
 
-// Select gives the template that shapes body for action (scripts/templates.py's docstring,
+// Select gives the template that shapes body for action (the package doc,
 // "Selection"); its template nil is free.
 func Select(templates Catalog, action, body string, title *string, where Where) (Selection, error) {
 	if !in(action, Actions) {
@@ -1076,7 +1079,7 @@ func Select(templates Catalog, action, body string, title *string, where Where) 
 		if where.Path == nil {
 			return Selection{}, fail("select: %s selects by the file's path; give path", FileAction)
 		}
-		return selectFile(templates, body, title, *where.Path), nil
+		return selectFile(templates, body, title, *where.Path, where.Before), nil
 	}
 	if where.Repo != nil && where.Home != nil && !atHome(*where.Repo, where.Home) {
 		return Selection{}, nil
@@ -1145,12 +1148,15 @@ func Select(templates Catalog, action, body string, title *string, where Where) 
 	return Selection{nil, refused}, nil
 }
 
-func selectFile(templates Catalog, body string, title *string, path string) Selection {
+func selectFile(templates Catalog, body string, title *string, path string, before Standing) Selection {
 	path = strings.Trim(strings.ReplaceAll(path, "\\", "/"), "/")
+	if before == nil {
+		before = allStanding{}
+	}
 	var candidates []*Template
 	for _, name := range sortedKeys(templates) {
 		t := templates[name]
-		if in(FileAction, t.Actions) && t.Claims(path) {
+		if in(FileAction, t.Actions) && t.ClaimsNow(path, before, &body) {
 			candidates = append(candidates, t)
 		}
 	}

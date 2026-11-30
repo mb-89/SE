@@ -9,7 +9,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"regexp"
 	"sort"
@@ -17,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"se/components/jsonorder"
 	"se/components/template"
 )
 
@@ -65,57 +65,10 @@ func Decode(text string) (any, error) {
 	if !utf8.ValidString(text) {
 		return nil, fmt.Errorf("the text is not UTF-8")
 	}
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.UseNumber()
-	value, err := decode(decoder)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("extra data after the JSON value")
-	}
-	return value, nil
-}
-
-func decode(d *json.Decoder) (any, error) {
-	token, err := d.Token()
-	if err != nil {
-		return nil, err
-	}
-	switch t := token.(type) {
-	case json.Delim:
-		switch t {
-		case '{':
-			object := Object{}
-			for d.More() {
-				key, err := d.Token()
-				if err != nil {
-					return nil, err
-				}
-				value, err := decode(d)
-				if err != nil {
-					return nil, err
-				}
-				object.Set(key.(string), value)
-			}
-			_, err := d.Token()
-			return object, err
-		case '[':
-			list := []any{}
-			for d.More() {
-				value, err := decode(d)
-				if err != nil {
-					return nil, err
-				}
-				list = append(list, value)
-			}
-			_, err := d.Token()
-			return list, err
-		}
-		return nil, fmt.Errorf("unexpected %v", t)
-	default:
-		return token, nil
-	}
+	return jsonorder.Decode(text, func() Object { return Object{} }, func(o Object, key string, value any) Object {
+		o.Set(key, value)
+		return o
+	})
 }
 
 // Options are json.dumps's: Indent (0: one line; Python's indent=None), ASCII (ensure_ascii, its

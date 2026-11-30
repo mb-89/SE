@@ -10,15 +10,22 @@ type filling struct {
 }
 
 // FillDocument renders the document values fill the template with and checks it against the raw
-// input, as scripts/templates.py's fill does; title fills the title field, existing is the text of a
-// file a file template fills again. It answers the document, every finding, refusing or not, and
+// input, as the package doc's "Commands" says of the fill; title fills the title field, existing
+// is the text of a file a file template fills again. It answers the document, every finding, refusing or not, and
 // every correction the correction pass made (corrections.go).
 func FillDocument(t *Template, values Object, raw string, title *string, existing string) (string, []Finding, []Correction, error) {
 	f, err := fill(t, values, raw, title, existing, nil)
 	return f.document, f.found, f.corrections, err
 }
 
-// fill is templates.py `fill`: body, where given, takes the place of values.
+// FillBodyDocument is FillDocument of a whole document the agent wrote, in place of its fields:
+// corrected (CorrectBody), its fields are its parse's, and it is filled as an existing text.
+func FillBodyDocument(t *Template, body, raw string, title *string) (string, []Finding, []Correction, error) {
+	f, err := fill(t, nil, raw, title, "", &body)
+	return f.document, f.found, f.corrections, err
+}
+
+// fill is body, where given, takes the place of values.
 func fill(t *Template, values Object, raw string, title *string, existing string, body *string) (filling, error) {
 	if t.IsAdapter() {
 		return filling{}, fail("templates: %s is an adapter and has no fields to fill; the command that writes it writes its body", t.Name)

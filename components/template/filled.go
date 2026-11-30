@@ -244,7 +244,7 @@ func ofTemplate(named string) string {
 
 func fillHint(named string) string {
 	if named == "" {
-		return "verb fill of the template component, or `templates.py fill <template>`"
+		return "verb fill of the template component, or `se templates fill <template>`"
 	}
-	return fmt.Sprintf("verb fill of the template component with template %s, or `templates.py fill %s`", named, named)
+	return fmt.Sprintf("verb fill of the template component with template %s, or `se templates fill %s`", named, named)
 }

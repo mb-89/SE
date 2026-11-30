@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"se/components/render/pyjson"
+	"se/components/jsonorder"
 )
 
 // Hit is one finding: where, its label and what its line adds.
@@ -251,21 +251,45 @@ func islandStrings(value any, where string, out *[]islandString) {
 	switch v := value.(type) {
 	case string:
 		*out = append(*out, islandString{strings.TrimRight(where, " "), v})
-	case pyjson.Object:
-		for _, pair := range v {
+	case *ordered:
+		for _, pair := range v.pairs {
 			sep := "."
 			if strings.HasSuffix(where, " ") {
 				sep = ""
 			}
-			path := where + sep + pair.Key
-			*out = append(*out, islandString{path + " (the key)", pair.Key})
-			islandStrings(pair.Value, path, out)
+			path := where + sep + pair.key
+			*out = append(*out, islandString{path + " (the key)", pair.key})
+			islandStrings(pair.value, path, out)
 		}
 	case []any:
 		for i, item := range v {
 			islandStrings(item, fmt.Sprintf("%s[%d]", strings.TrimRight(where, " "), i), out)
 		}
 	}
+}
+
+// ordered is a JSON object with its keys in their order, as Python's json.loads keeps them; a key
+// given twice keeps its last value at its first place.
+type ordered struct {
+	pairs []orderedPair
+	index map[string]int
+}
+
+type orderedPair struct {
+	key   string
+	value any
+}
+
+func newOrdered() *ordered { return &ordered{index: map[string]int{}} }
+
+func (o *ordered) set(key string, value any) *ordered {
+	if i, ok := o.index[key]; ok {
+		o.pairs[i].value = value
+		return o
+	}
+	o.index[key] = len(o.pairs)
+	o.pairs = append(o.pairs, orderedPair{key, value})
+	return o
 }
 
 // BuiltFiles is the built file at path, named by its file name, or every regular file under the
@@ -332,7 +356,7 @@ func scanBuilt(files []File, patterns []Pattern, report *Report) error {
 		if !found {
 			continue
 		}
-		value, err := pyjson.Decode(text)
+		value, err := jsonorder.Decode(text, newOrdered, (*ordered).set)
 		if err != nil {
 			return setup("%s: its %s island is not JSON (%v)", shown, island, err)
 		}

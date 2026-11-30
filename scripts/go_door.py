@@ -143,11 +143,12 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
-    """The run of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary chosen for the
-    checkout `root`, built from SE's own `components/` where that binary is older than the call;
-    GoDoorError where no binary answers."""
-    data = "" if request is None else json.dumps(request)
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT,
+              stdin: str | None = None) -> subprocess.CompletedProcess:
+    """The run of `se <words>`, `request`'s JSON on its stdin (none: `stdin`, else empty), the binary
+    chosen for the checkout `root`, built from SE's own `components/` where that binary is older than
+    the call; GoDoorError where no binary answers."""
+    data = (stdin or "") if request is None else json.dumps(request)
     older, done = True, None
     for engine in dict.fromkeys([binary(root), *binaries(root)]):  # the next where one is older than the call
         too_old = ""
@@ -242,12 +243,29 @@ def finding_note(item: dict, problem: str, what: str, losses: str) -> str:
 
 
 def deprecated(script: str, words: list[str], argv: list[str]) -> int:
-    """A deprecated script's forward to its `se render` verb: it says so in one line on stderr and
-    answers with the verb's output and exit code (docs/upgrading.md "SE 25")."""
-    command = [RENDER, *words, *argv]
-    print(f"{script} is deprecated and goes in the next major release; run: se {' '.join(command)} --se {ROOT}",
-          file=sys.stderr)
-    done = render([*words, *argv])
+    """A deprecated script's forward to its `se render` verb (`forward`)."""
+    return forward(script, [RENDER, *words, *argv, "--se", str(ROOT)])
+
+
+def deprecation(script: str, command: str) -> str:
+    """The line a deprecated script says on stderr: that it goes, and the `command` to run instead."""
+    return f"{script} is deprecated and goes in the next major release; run: {command}"
+
+
+def forward(script: str, words: list[str], *, root: Path = ROOT) -> int:
+    """A deprecated script's forward to `se <words>` (`completed`): it says so in one line on stderr,
+    hands on this process's stdin where it is no terminal, and answers with the verb's output and
+    exit code (docs/upgrading.md "SE 25")."""
+    print(deprecation(script, f"se {' '.join(words)}"), file=sys.stderr)
+    try:
+        stdin = None if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    except (OSError, ValueError):  # a stdin that cannot be read, as under a test runner
+        stdin = None
+    try:
+        done = completed(words, root=root, stdin=stdin)
+    except GoDoorError as error:
+        print(error, file=sys.stderr)
+        return 2
     sys.stdout.write(done.stdout or "")
     sys.stderr.write(done.stderr or "")
     return done.returncode

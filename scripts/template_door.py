@@ -1,6 +1,8 @@
 # se:template se/python-module 1.0.0
 """The one door to SE's template engine, the Go one (`components/template`): a Python script asks it
-`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers`, `scaffold` or `front` here and keeps no engine of its own (work issue "go-template-engine-only").
+`fill`, `check`, `parse`, `render`, `show`, `stamp`, `answers`, `scaffold`, `front`, `notes`,
+`report`, `enforcement` or `refusals` here and keeps no engine of its own (work issue
+"go-template-engine-only").
 
 Each call runs `se template <verb>` (`components/template/cli.go`) through SE's door to its Go
 components, scripts/go_door.py, which owns which binary runs; the request's JSON and the answer's
@@ -11,14 +13,16 @@ Tests answer it through the process door's fake (`tests/fake_processes.py` `se_t
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 import go_door
 
 ROOT = go_door.ROOT
-#: The severity of a finding that refuses.
-REFUSE = "refuse"
+#: The severities of a finding and the values of se.toml `[templates] enforce` and `gate`: refuse,
+#: warn, and off (the rule, or the check, does not run).
+REFUSE, WARN, OFF = "refuse", "warn", "off"
 #: The lines the engine writes into a document (components/template, load.go and inputs.go): the
 #: fleet marker, a template's marker line, and the record of its inputs.
 FLEET_MARKER = "<!-- se:fleet -->"
@@ -28,8 +32,8 @@ INPUTS_PATTERN = re.compile(r"^(?:<!-- se:inputs |se_inputs_)([\w-]+)(?: |: )(\{
                             re.MULTILINE)
 
 
-#: Where SE's commands read SE's own templates: the se checkout they run from, its working tree
-#: (templates.py `own`); pass as `**OWN`.
+#: Where SE's commands read SE's own templates: the se checkout they run from, its working tree;
+#: pass as `**OWN`.
 OWN = {"root": ROOT, "tree": True}
 
 
@@ -37,13 +41,17 @@ class TemplateDoorError(go_door.GoDoorError):
     """The engine refused the request or could not answer it: its reason, as it said it."""
 
 
-def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None) -> dict:
-    """The engine's answer to `verb` (fill, check, parse, render, show, stamp, answers, scaffold or front) of
+def ask(verb: str, request: dict, *, root: Path = ROOT, tree: bool = False, at: str | None = None,
+        project: bool = False) -> dict:
+    """The engine's answer to `verb` (one of `se template`'s, components/template/cli.go) of
     `request`, for the templates of the checkout `root`: by default its own as origin's integration
     branch holds them, with `tree` as its working tree holds them (SE's commands read SE's own so,
-    the templates of the se checkout they run from), with `at` as they stood at that commit;
+    the templates of the se checkout they run from), with `at` as they stood at that commit; with
+    `project`, `root` is a project of SE's, its own templates marked `project`, then each template
+    repository its se.toml lists, then those of the se checkout this door runs from;
     TemplateDoorError with the engine's reason where it refuses or fails."""
-    words = ["template", verb, "--root", str(root), *(["--tree"] if tree else []), *(["--at", at] if at else [])]
+    words = ["template", verb, "--root", str(root), *(["--tree"] if tree else []), *(["--at", at] if at else []),
+             *(["--repository", "project", "--se", str(ROOT)] if project else [])]
     try:
         return go_door.ask(words, request, root=root)
     except go_door.GoDoorError as error:
@@ -60,9 +68,12 @@ def fill(template: str, fields: dict, raw: str = "", *, title: str | None = None
 
 
 def check(body: str, *, template: str = "", action: str = "", title: str | None = None,
-          labels: list[str] | None = None, nested: list[str] | None = None, **where) -> dict:
+          labels: list[str] | None = None, nested: list[str] | None = None, recorded: str | None = None,
+          bare_scripts: bool = True, **where) -> dict:
     """The engine's check of `body` against `template`, or the one it selects for `action`: the
-    template it checked against, whether something refuses, and every finding."""
+    template it checked against, whether something refuses, and every finding. With `recorded`, the
+    text as the filer gave it where it is another, the version it records is checked first; with
+    `bare_scripts` false a bare `scripts/…` path is the repository's own, not SE's (rule dangling)."""
     request: dict = {"template": template, "action": action, "body": body}
     if title is not None:
         request["title"] = title
@@ -70,7 +81,54 @@ def check(body: str, *, template: str = "", action: str = "", title: str | None 
         request["labels"] = labels
     if nested:
         request["nested"] = nested
+    if recorded is not None:
+        request["recorded"] = recorded
+    if not bare_scripts:
+        request["bare_scripts"] = False
     return ask("check", request, **where)
+
+
+def report(template: str, command: str, findings: list[dict], *, refused: bool, hold: str = "",
+           gate: bool = False, **where) -> str:
+    """The text a filing command prints for `findings` against `template` (the engine's verb
+    report): every refused finding with its fix, the warnings after it, the `draft` command and,
+    with `hold` (the label `--hold` files with), the way out; `gate` writes the template gate's tail."""
+    request = {"template": template, "command": command, "findings": findings, "refused": refused,
+               **({"hold": hold} if hold else {}), **({"gate": True} if gate else {})}
+    return ask("report", request, **where)["text"]
+
+
+def enforcement(root: Path) -> dict:
+    """se.toml `[templates]` of the checkout `root` as origin's integration branch holds it, so a
+    branch cannot switch its own check off: `enforce` and `gate` (each REFUSE, WARN or OFF),
+    `refusals` (the count that opens `--hold`) and `where` it was read."""
+    return ask("enforcement", {}, root=root)
+
+
+def refusal_count(template: str, repo: str, action: str, *, number: int | None = None, title: str = "",
+                  count: bool = False, root: Path = ROOT) -> int:
+    """How many times this session's filing of `template` to `repo` by `action` (an edit of issue
+    `number`, else the new issue titled `title`) was refused; with `count`, one more is counted
+    first (the engine's verb refusals, its file under the home, never in a checkout)."""
+    request = {"template": template, "repo": repo, "action": action, "title": title,
+               **({"number": number} if number is not None else {}), **({"count": True} if count else {})}
+    return ask("refusals", request, root=root)["count"]
+
+
+def fields_file(path: Path, command: str) -> dict:
+    """The field values a `--fields` file of `command` holds: a JSON object of them, or a draft's
+    answer, whose `fields` it takes; TemplateDoorError naming the file where it is neither."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        raise TemplateDoorError(f"{command}: --fields {path} is no JSON file ({error})") from error
+    except ValueError as error:
+        raise TemplateDoorError(f"{command}: --fields {path} is no JSON ({error})") from error
+    held = data.get("fields") if isinstance(data, dict) else None
+    values = held if isinstance(held, dict) else data
+    if not isinstance(values, dict):
+        raise TemplateDoorError(f"{command}: --fields {path} must hold an object of field values")
+    return values
 
 
 def refusals(answer: dict) -> list[dict]:
@@ -130,6 +188,12 @@ def render(template: str, fields: dict, *, nested: list[str] | None = None, inpu
     written with the inputs that body records (the template it was started from)."""
     request = {**_addressed(template, nested, inputs), "fields": fields}
     return ask("render", request, **where)["document"]
+
+
+def render_body(template: str, body: str, **where) -> str:
+    """`body` read with `template` and written again through it, its unknown sections kept, as a
+    filing renders the text it was given (an adapter's text as it stands)."""
+    return ask("render", {"template": template, "body": body}, **where)["document"]
 
 
 def marked_version(template: str, body: str) -> str:

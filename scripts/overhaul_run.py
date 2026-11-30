@@ -24,8 +24,8 @@ judgment the judge fills.
 (`question_problems`), writing nothing; it files no issue (wrk-007). It posts the report, a document
 of the overhaul template (`report`): the verdicts, what was looked at, the answers to both question
 blocks, each finding with its kind (`work`, which SE files, or `decision`, for the owner's decision
-list; a rule change is always a decision), then the facts and the block, which `judgment_problems`
-checks through the adapter template `templates/overhaul-judgment.md` (JUDGMENT_TEMPLATE), as a
+list; a rule change is always a decision), then the facts and the block, which the Go template
+engine's checker `overhaul:judgment_problems` checks through the adapter template `templates/overhaul-judgment.md` (JUDGMENT_TEMPLATE), as a
 comment on the overhaul issue, then its blessed state: the report is its blessing (retro.py
 RUN_KINDS, file_steps), so it holds no filing, and SE files each finding with `work_tickets.py file
 --finding <overhaul>:<k>` or records it with `retro.py outcome`; the last outcome closes the issue,
@@ -115,7 +115,7 @@ REPORT_MARKER = "<!-- se:overhaul-report -->"
 # standing questions, which the retro and every field report ask too, and the overhaul's own.
 TEMPLATE_NAME = "overhaul"
 # The adapter template the judged block is checked through (templates/overhaul-judgment.md),
-# whose checker is judgment_problems.
+# whose checker is the Go engine's overhaul:judgment_problems (components/template judgment.go).
 JUDGMENT_TEMPLATE = "overhaul-judgment"
 QUESTION_FIELDS = ("questions", "overhaul_questions")
 JUDGE_BEGIN, JUDGE_END = "<!-- se:overhaul-judge -->", "<!-- se:overhaul-judge:end -->"
@@ -128,7 +128,6 @@ CHECKED_BY = ("test", "check", "judgment")
 TESTED = re.compile(r"\btests/|\btest_\w+|\bthe suite\b", re.IGNORECASE)
 SCRIPT_LINK = re.compile(r"\]\([^)]*scripts/[^)]*\)")
 JUDGMENT = ("verdicts", "looked_at", "findings", "went_well")
-VERDICT_FIELDS = ("rule", "strays", "how")
 STRAYS = ("none", "slightly", "far")
 # The parts of se the judge looks at besides the rules, each answered ("nothing to change" is an
 # answer): the outside world, the consistency of the whole, the rule book itself, the retros'
@@ -481,68 +480,6 @@ def question_problems(text: str) -> list[str]:
 def changes_rule(finding: dict) -> bool:
     place = str(finding.get("place") or "").strip().lstrip("./")
     return place == BOOK.as_posix() or str(finding.get("rule") or "").strip() == NEW_RULE
-
-
-def judgment_problems(block: dict) -> list[str]:
-    """What keeps the judgment in `block` from being complete; none where it is."""
-    words = sibling("review").words
-    problems: list[str] = []
-    if not all(isinstance(block.get(name), list) for name in ("verdicts", "findings", "went_well")):
-        return [f"`{name}` is not a list" for name in ("verdicts", "findings", "went_well")
-                if not isinstance(block.get(name), list)]
-    rules = [str(rule.get("id")) for rule in block.get("rules") or [] if isinstance(rule, dict)]
-    judged: set[str] = set()
-    for index, given in enumerate(block["verdicts"], 1):
-        if not isinstance(given, dict):
-            problems.append(f"verdict {index} is not an object with {', '.join(VERDICT_FIELDS)}")
-            continue
-        rule = words(given.get("rule"))
-        name = f"the verdict on {rule}" if rule else f"verdict {index}"
-        extra = sorted(set(given) - set(VERDICT_FIELDS))
-        if extra:
-            problems.append(f"{name} has the unknown field {extra[0]}")
-        if rule not in rules:
-            problems.append(f"{name} names no rule of the book" if rule else f"{name} has no rule")
-        elif rule in judged:
-            problems.append(f"{rule} has two verdicts")
-        judged.add(rule)
-        if given.get("strays") not in STRAYS:
-            problems.append(f"{name}: strays is one of {', '.join(STRAYS)}")
-        if not words(given.get("how")):
-            problems.append(f"{name} has no how")
-    problems += [f"{rule} has no verdict" for rule in rules if rule not in judged]
-    looked = block.get("looked_at")
-    if not isinstance(looked, dict):
-        problems.append(f"`looked_at` is not an object with {', '.join(LOOKED_AT)}")
-    else:
-        problems += [f"`looked_at` has the unknown part {part}"
-                     for part in sorted(set(looked) - set(LOOKED_AT))]
-        problems += [f"`looked_at.{part}` is empty (\"nothing to change\" is an answer)"
-                     for part in LOOKED_AT if not words(looked.get(part))]
-    for index, given in enumerate(block["findings"], 1):
-        if not isinstance(given, dict):
-            problems.append(f"finding {index} is not an object with {', '.join(FINDING_FIELDS)}")
-            continue
-        name, found = sibling("retro").finding_basics(given, index, FINDING_FIELDS)
-        problems += found
-        rule = words(given.get("rule"))
-        if not rule:
-            problems.append(f"{name} has no rule: a rule's id, or {NEW_RULE}")
-        elif rule != NEW_RULE and rule not in rules:
-            problems.append(f'{name} names the rule "{rule}", which is not in the book')
-        if not words(given.get("place")):
-            problems.append(f"{name} has no place: the file it changes")
-        controversial = given.get("controversial", False)
-        if not isinstance(controversial, bool):
-            problems.append(f"{name}: controversial is true or false")
-        elif controversial and not words(given.get("why")):
-            problems.append(f"{name} is controversial without a why")
-        sources = given.get("sources", [])
-        if not isinstance(sources, list) or not all(words(item) for item in sources):
-            problems.append(f"{name}: sources is a list of the places cited")
-    if not [entry for entry in block["went_well"] if words(entry)]:
-        problems.append("`went_well` is empty: record what went well")
-    return problems
 
 
 def judged(text: str, number: int) -> dict:

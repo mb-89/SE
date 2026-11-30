@@ -6,7 +6,7 @@
 [[switch]]
 name = "[templates] enforce"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "off"
 layers = ["se.toml"]
 key = "templates.enforce"
@@ -18,7 +18,7 @@ note = "off (or unset): filing as without templates, byte for byte; warn prints 
 [[switch]]
 name = "[templates] refusals"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "set"
 layers = ["se.toml"]
 key = "templates.refusals"
@@ -28,31 +28,31 @@ note = "set: 2 unless se.toml names another count, the refusals of one issue in 
 [[switch]]
 name = "[templates] gate"
 kind = "se.toml"
-reader = "scripts/templates.py"
+reader = "components/template/filing.go"
 default = "off"
 layers = ["se.toml"]
 key = "templates.gate"
 off = ["off"]
 other = "on"
 help = "docs/templating.md#templates"
-note = "off (or unset): GitHub writes through the GitHub tools run unchecked; warn hands the findings to the agent; refuse denies a write whose body breaks its template (scripts/se_templates.py gate)"
+note = "off (or unset): GitHub writes through the GitHub tools run unchecked; warn hands the findings to the agent; refuse denies a write whose body breaks its template (the template gate, components/template)"
 
 [[switch]]
 name = "[templates] backstop"
 kind = "se.toml"
-reader = "scripts/se_templates.py"
+reader = "components/template/commandline_ci.go"
 default = "off"
 layers = ["se.toml"]
 key = "templates.backstop"
 off = ["off"]
 other = "on"
 help = "docs/templating.md#templates"
-note = "off (or unset): the templates workflow marks nothing; on: an off-template fleet issue gets the label off-template, an off-template marked comment a failed run (scripts/se_templates.py backstop, .github/workflows/templates.yml)"
+note = "off (or unset): the templates workflow marks nothing; on: an off-template fleet issue gets the label off-template, an off-template marked comment a failed run (se templates backstop, .github/workflows/templates.yml)"
 
 [[switch]]
 name = "SE_TEMPLATES_GATE"
 kind = "environment"
-reader = "scripts/se_templates.py"
+reader = "components/template/gate.go"
 default = "on"
 layers = ["environment"]
 off = ["off"]

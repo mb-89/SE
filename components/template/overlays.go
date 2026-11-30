@@ -8,8 +8,8 @@ import (
 )
 
 // Overlays (docs/templates.md "Template repositories"): `templates/<name>.overlay.md`, beside the
-// template note it extends, adds to it or tightens it, never loosens it; the port of templates.py's
-// `overlay_data`, `_overlaid` and `_tightens`, which `_loaded` applies per layer.
+// template note it extends, adds to it or tightens it, never loosens it; loading applies it per
+// layer (the package doc, "Overlays").
 
 const overlaySuffix = ".overlay.md"
 
@@ -21,7 +21,7 @@ var (
 	tighterLimits = []string{"max_words", "first_sentence_chars"}
 )
 
-// says is templates.py `_says`: instructions joined in turn, the template's first.
+// says is instructions joined in turn, the template's first.
 func says(parts ...any) string {
 	var kept []string
 	for _, part := range parts {
@@ -33,7 +33,7 @@ func says(parts ...any) string {
 	return strings.Join(kept, " ")
 }
 
-// templateChain is templates.py `_chain`: the name, then each template it extends, as raw holds them.
+// templateChain is the name, then each template it extends, as raw holds them.
 func templateChain(name string, raw map[string]Object) []string {
 	var chain []string
 	for {
@@ -46,7 +46,7 @@ func templateChain(name string, raw map[string]Object) []string {
 	}
 }
 
-// inherited is templates.py `_inherited`: the entry of a field the template has, its own or
+// inherited is the entry of a field the template has, its own or
 // inherited, a copy; nil where none does.
 func inherited(name, field string, raw map[string]Object) Object {
 	for _, template := range templateChain(name, raw) {
@@ -72,7 +72,7 @@ func inheritedKey(name, key string, raw map[string]Object) any {
 	return nil
 }
 
-// overlaid is templates.py `_overlaid`: raw with each overlaid template's data merged with its
+// overlaid is raw with each overlaid template's data merged with its
 // overlay, a template's before those that extend it.
 func overlaid(raw map[string]Object, overlays map[string][2]string) (map[string]Object, error) {
 	merged := map[string]Object{}
@@ -102,7 +102,7 @@ func fieldIndex(own []Object, name string) int {
 	return -1
 }
 
-// overlayData is templates.py `overlay_data`: the template's data with its overlay merged in.
+// overlayData is the template's data with its overlay merged in.
 func overlayData(name string, raw map[string]Object, text, where string) (Object, error) {
 	data, body, first, err := noteParts(text, where)
 	if err != nil {
@@ -321,7 +321,7 @@ func orEmpty(v any, held bool) any {
 	return v
 }
 
-// tightens is templates.py `_tightens`: refuse an overlay whose template loosens the template's.
+// tightens is refuse an overlay whose template loosens the template's.
 func tightens(base, over *Template, where string) error {
 	var problems []string
 	same := []struct {
@@ -390,7 +390,7 @@ func tightens(base, over *Template, where string) error {
 	return nil
 }
 
-// fieldTightens is templates.py `_field_tightens`: what the overlay's field loosens or changes of
+// fieldTightens is what the overlay's field loosens or changes of
 // the template's, key by key in the order Python's Field declares them.
 func fieldTightens(base, other *Field) []string {
 	keys := []struct {

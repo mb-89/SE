@@ -1,7 +1,7 @@
 ---
 # The documentation's page `docs/rules.md`, which scripts/se_plugin.py build writes from the layout it
 # builds (`pages`): a snippet, filled through the schema generated into scripts/interfaces/.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: rules-page
 version: 1.0.0
 kind: interface

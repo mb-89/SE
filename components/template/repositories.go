@@ -16,8 +16,7 @@ import (
 )
 
 // Template repositories (docs/templates.md "Template repositories") and the read at origin's
-// integration branch: the catalog a name resolves from for the checkout at root, as templates.py
-// `catalog` reads it. The project's own templates/ first, at origin/<integration branch> where that
+// integration branch: the catalog a name resolves from for the checkout at root. The project's own templates/ first, at origin/<integration branch> where that
 // holds a template note, else from the working tree; then each repository se.toml
 // `[templates] repositories` lists, each a component pinned and placed as se_modules.py
 // `template_repositories` requires; then SE's own. The first layer that holds a name is its
@@ -67,14 +66,14 @@ func addTemplateFile(files map[string]string, folder, name string) error {
 	return nil
 }
 
-// templateFile is templates.py `_template_file`: whether a file of templates/ is read, a template
+// templateFile is whether a file of templates/ is read, a template
 // note or the term list; the folder's README (ReadmeFile) says what the folder is for and is no
 // template.
 func templateFile(name string) bool {
 	return (strings.HasSuffix(name, templateSuffix) && name != ReadmeFile) || name == TermsFile
 }
 
-// templateFiles is templates.py `_template_files`: templates/ at origin's integration branch where
+// templateFiles is templates/ at origin's integration branch where
 // that holds a template note, else the working tree's.
 func templateFiles(root string) (map[string]string, error) {
 	s.mu.Lock()
@@ -155,13 +154,13 @@ func integrationBranch(root string) string {
 	return "main"
 }
 
-// gitFiles is templates.py `_git_files`: templates/<file> at origin's integration branch, through
+// gitFiles is templates/<file> at origin's integration branch, through
 // kern's git door; none where that ref holds no template note.
 func gitFiles(root string) map[string]string {
 	return gitFilesAt(root, "origin/"+integrationBranch(root))
 }
 
-// gitFilesAt is templates.py `_git_files` at ref.
+// gitFilesAt is gitFiles at ref.
 func gitFilesAt(root, ref string) map[string]string {
 	ctx := context.Background()
 	listed, err := git.Run(ctx, "", "-C", root, "ls-tree", "-r", "--name-only", ref, "--", TemplatesFolder)

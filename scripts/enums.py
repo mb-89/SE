@@ -9,7 +9,7 @@ those values; no list of them is kept by hand.
 
 **The notes.** An enum lives in its folder, `templates/enums/<enum>/` (ENUMS): the enum's note
 `<enum>.md` (the template `templates/enum.md`) and one entry note per value, `<value>.md` (the
-template `templates/enum-entry.md`), each scaffolded with `templates.py scaffold`.
+template `templates/enum-entry.md`), each scaffolded with `se template scaffold`.
 
 - An enum note's front matter holds `type: enum`, `name: <enum>`, its folder's name, and a
   `description`; its body holds a Bases query (core Obsidian, no Dataview) whose filter QUERY lists
@@ -25,10 +25,9 @@ template `templates/enum-entry.md`), each scaffolded with `templates.py scaffold
   entries there, or the finding names the field, its value and the entries it may take.
 
 **Use.** `entries(name, root)` gives an enum's values, the entry notes the query lists (`listed`),
-sorted. A template's choice field names an enum as `choices: ["enums:<enum>"]`: the engine reads
-the reference from this module (scripts/templates.py "Fields"), whose `__getattr__` answers an
-enum of SE's own checkout by its entries; the Go engine holds the same list in its References,
-which the shared cases hold to this one. `enums.py list <enum>` prints the entries, one a line.
+sorted. A template's choice field names an enum as `choices: ["enums:<enum>"]`: this module's
+`__getattr__` answers an enum of SE's own checkout by its entries, and the Go engine holds the same
+list in its References (components/template references.go, the package doc "Fields"). `enums.py list <enum>` prints the entries, one a line.
 
 Standard library only.
 """

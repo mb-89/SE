@@ -4,12 +4,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os"
+	pathpkg "path"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 )
 
-// The names and sets the format reads, each as scripts/templates.py declares it.
+// The names and sets the format reads (the package doc).
 const (
 	TemplatesFolder   = "templates"
 	TermsFile         = "terms.toml"
@@ -46,8 +49,8 @@ var (
 	refuseRules    = []string{"required", "choice", "not-picked", "duplicate", "dangling", "checkable", "after-merge"}
 	warnRules      = []string{"words", "first-sentence", "actor", "one-sentence", "bare-number", "board", "terms", "unnamed-entry", "title-shape"}
 	fieldKeys      = set("name", "kind", "heading", "required", "none_ok", "says", "exact_heading", "verbatim", "source", "label", "choices", "numbered", "continue_numbers", "markers", "lang", "max_words", "first_sentence_chars", "actor", "one_sentence", "not_picked", "shape", "quote", "checkable", "before_delivery", "node", "entries", "items", "since", "carried", "fence", "row", "cases")
-	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message")
-	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths")
+	templateKeys   = set("name", "version", "kind", "tags", "reader", "says", "applies", "extends", "remove", "order", "keep_unknown", "rules", "actors", "example", "scope", "fields", "checker", "adapter", "message", "imported")
+	appliesKeys    = set("actions", "order", "marker", "marker_pattern", "title", "labels", "base", "fallback", "paths", "new")
 	adapterKeys    = set("extract", "extract_with", "json_after", "sections", "drop", "missing", "text_as", "title_as", "with", "none", "when", "result", "refusal", "title_rule", "lines")
 	results        = []string{"problems", "raises", "truth"}
 	reference      = regexp.MustCompile(`^[a-z_][a-z0-9_]*:[A-Za-z_][A-Za-z0-9_]*$`)
@@ -56,7 +59,7 @@ var (
 	instruction    = regexp.MustCompile(`^[ \t\r\n]*<!--[ \t\r\n]*([a-z_][a-z0-9_]*):[ \t\r\n]*((?s:.*?))[ \t\r\n]*-->[ \t\r\n]*$`)
 	fenceWord      = regexp.MustCompile(`^[\w-]+$`)
 	placeholderRef = regexp.MustCompile(`\{([a-z_][a-z0-9_]*)\}`)
-	// The template manifest's form (templates.py "Template manifests").
+	// The template manifest's form (the package doc, "Template manifests").
 	manifestVersion = regexp.MustCompile(`^(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){0,2}$`)
 	tocLine         = regexp.MustCompile(`^[ \t]*[-*+][ \t]+\[\[([^\]|#]+)(?:\|([^\]]+))?\]\][ \t]*$`)
 	guidanceKeys    = []string{"contents", "motivation", "form", "sources", "gate"}
@@ -91,7 +94,7 @@ func (e *Error) Error() string { return e.Msg }
 
 func fail(format string, args ...any) error { return &Error{fmt.Sprintf(format, args...)} }
 
-// Field is one field of a template; scripts/templates.py's docstring ("Fields") owns each key.
+// Field is one field of a template; the package doc ("Fields") owns each key.
 type Field struct {
 	Name               string
 	Kind               string
@@ -164,6 +167,8 @@ type Template struct {
 	Tags          []string
 	Digest        string
 	Message       string
+	// New is applies.new: NewFile or NewFolder where the template claims new files only (ClaimsNow).
+	New string
 	// Manifest reports whether the template is a template manifest with its nodes, not a note.
 	Manifest bool
 	// Code is a code template's files, which Scaffold writes (scaffold.go).
@@ -196,6 +201,86 @@ func (t *Template) Claims(path string) bool {
 		}
 	}
 	return false
+}
+
+// A code template's claim of new files only (applies.new): NewFile claims a path whose file does
+// not stand yet, NewFolder one whose folder holds no file of the template's paths yet; either
+// keeps claiming a file that carries the template's marker. Paths that already hold unmarked files
+// stay unclaimed, and what a change adds is held from the first (.se/work's decision, the code
+// templates python-test and go-package).
+const (
+	NewFile   = "file"
+	NewFolder = "folder"
+)
+
+// Standing is what stood before a write, by paths relative to the project root: the text of a file
+// (false where none stood) and the files of a folder.
+type Standing interface {
+	Text(relative string) (string, bool)
+	Files(folder string) []string
+}
+
+// marked reports whether text carries the template's marker line.
+func (t *Template) marked(text string) bool {
+	return t.MarkerPattern != "" && regexp.MustCompile(`(?m)^[ \t]*`+t.MarkerPattern).MatchString(text)
+}
+
+// allStanding is a Standing where every path stands, its text unknown.
+type allStanding struct{}
+
+func (allStanding) Text(string) (string, bool) { return "", true }
+func (allStanding) Files(string) []string      { return nil }
+
+// onDisk is a Standing read from the project's files at root, as a write finds them; a file that
+// stands but cannot be read stands with no text.
+type onDisk struct{ root string }
+
+func (d onDisk) Text(relative string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(d.root, filepath.FromSlash(relative)))
+	if err != nil {
+		return "", !os.IsNotExist(err)
+	}
+	return string(data), true
+}
+
+func (d onDisk) Files(folder string) []string {
+	entries, err := os.ReadDir(filepath.Join(d.root, filepath.FromSlash(folder)))
+	if err != nil {
+		return nil
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			files = append(files, pathpkg.Join(folder, e.Name()))
+		}
+	}
+	return files
+}
+
+// ClaimsNow reports whether the template claims path where before is what stood before the write
+// and text is the file the write leaves (nil where it leaves none): Claims, narrowed by New. A file
+// that carries the template's marker, before the write or after it, stays claimed.
+func (t *Template) ClaimsNow(path string, before Standing, text *string) bool {
+	if !t.Claims(path) {
+		return false
+	}
+	if t.New == "" {
+		return true
+	}
+	stood, stands := before.Text(path)
+	if t.marked(stood) || (text != nil && t.marked(*text)) {
+		return true
+	}
+	if t.New == NewFile {
+		return !stands
+	}
+	folder := pathpkg.Dir(path)
+	for _, file := range before.Files(folder) {
+		if file != path && t.Claims(file) {
+			return false
+		}
+	}
+	return true
 }
 
 // IsAdapter reports whether the template is an adapter: no fields, a check SE already has.
@@ -254,7 +339,7 @@ func (f *Field) shownName() string {
 }
 
 // Load reads the templates of the layers, first first: a name, and the term list, are the first
-// layer's that holds it (scripts/templates.py `_loaded`).
+// layer's that holds it.
 func Load(layers ...Layer) (Catalog, error) {
 	raw := map[string]Object{}
 	texts := map[string]string{}
@@ -424,7 +509,7 @@ func readTerms(text, where string) ([]Term, error) {
 	return terms, nil
 }
 
-// noteParts is templates.py `_note_parts`: a note's front matter as data, its body, and the number
+// noteParts is a note's front matter as data, its body, and the number
 // of the body's first line.
 func noteParts(text, where string) (Object, string, int, error) {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
@@ -460,7 +545,7 @@ func noteData(text, where string) (Object, error) {
 		return nil, err
 	}
 	if data.Has("manifest") { // the mark of a template manifest's data, which no note writes
-		return nil, fail("%s: unknown keys manifest; the template file format is scripts/templates.py's docstring", where)
+		return nil, fail("%s: unknown keys manifest; the template file format is components/template's package doc", where)
 	}
 	fieldsValue, has := data.Get("fields")
 	if !has {
@@ -655,7 +740,7 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	}
 	if len(unknown) > 0 {
 		sort.Strings(unknown)
-		return nil, fail("%s: unknown keys %s; the template file format is scripts/templates.py's docstring", where, joinStrings(unknown))
+		return nil, fail("%s: unknown keys %s; the template file format is components/template's package doc", where, joinStrings(unknown))
 	}
 	var parent *Template
 	if data.Has("extends") {
@@ -864,6 +949,13 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 	if in(FileAction, actions) && len(pathList) == 0 {
 		return nil, fail("%s: action %s needs applies.paths, the globs of the files the template claims", where, FileAction)
 	}
+	newOnly := ""
+	if v, ok := applies.Get("new"); ok {
+		newOnly = str(v)
+	}
+	if newOnly != "" && (newOnly != NewFile && newOnly != NewFolder || len(pathList) == 0 || kind != codeKind) {
+		return nil, fail("%s: applies.new is %s; a code template with paths claims new files only with \"%s\" (a path whose file does not stand yet) or \"%s\" (one whose folder holds no file of its paths yet)", where, repr(newOnly), NewFile, NewFolder)
+	}
 	markerPattern := ""
 	if v, ok := applies.Get("marker_pattern"); ok {
 		markerPattern = str(v)
@@ -876,6 +968,7 @@ func build(name string, raw map[string]Object, terms []Term, seen []string) (*Te
 		Actions: actions, Fields: fields, Rules: rules, Terms: terms, Path: where,
 		MarkerPattern: markerPattern, Base: baseBranch, Checker: "", Adapter: adapter,
 		Message: str(message), Order: 100, KeepUnknown: true, Manifest: truthy(data.Value("manifest")),
+		New: newOnly,
 	}
 	for _, tag := range tagList {
 		t.Tags = append(t.Tags, tag.(string))
@@ -1036,11 +1129,11 @@ func adapterOf(data Object, where string, fields []*Field, parent *Template) (Ob
 	}
 	if len(extra) > 0 {
 		sort.Strings(extra)
-		return nil, fail("%s: adapter has unknown keys %s; the keys are %s (scripts/templates.py's docstring)", where, joinStrings(extra), joinStrings(sortedKeys(adapterKeys)))
+		return nil, fail("%s: adapter has unknown keys %s; the keys are %s (components/template's package doc)", where, joinStrings(extra), joinStrings(sortedKeys(adapterKeys)))
 	}
 	for _, v := range []any{data.Value("checker"), adapter.Value("extract"), adapter.Value("when"), adapter.Value("title_rule")} {
 		if truthy(v) && !reference.MatchString(str(v)) {
-			return nil, fail("%s: %s is no \"<module>:<name>\" of a script beside scripts/templates.py", where, repr(v))
+			return nil, fail("%s: %s is no \"<module>:<name>\" the Go engine holds (checkers.go, judgment.go, references.go)", where, repr(v))
 		}
 	}
 	result := any("problems")
@@ -1116,7 +1209,7 @@ func makeField(entry Object, where string, sectioned bool) (*Field, error) {
 		if reference.MatchString(c) {
 			named, ok := References[c]
 			if !ok {
-				return nil, fail("%s: field %s choices: %s does not resolve (the Go engine holds no %s); name a script beside scripts/templates.py and what it defines", where, name, c, c)
+				return nil, fail("%s: field %s choices: %s does not resolve (the Go engine holds no %s); port it to components/template (references.go)", where, name, c, c)
 			}
 			list, isList := named.([]string)
 			if !isList {
@@ -1190,7 +1283,7 @@ func makeField(entry Object, where string, sectioned bool) (*Field, error) {
 	if reference.MatchString(f.Shape) {
 		rule, ok := References[f.Shape]
 		if !ok {
-			return nil, fail("%s: field %s shape: %s does not resolve (the Go engine holds no %s); name a script beside scripts/templates.py and what it defines", where, name, f.Shape, f.Shape)
+			return nil, fail("%s: field %s shape: %s does not resolve (the Go engine holds no %s); port it to components/template (references.go)", where, name, f.Shape, f.Shape)
 		}
 		switch rule.(type) {
 		case *regexp.Regexp, ShapeFunc:
@@ -1224,8 +1317,8 @@ func optionalString(entry Object, key string) string {
 	return ""
 }
 
-// nodeKeys are the keys that pin a field's nested template, each with the kind of field it makes
-// (templates.py NODE_KEYS), in their order.
+// nodeKeys are the keys that pin a field's nested template, each with the kind of field it makes,
+// in their order.
 var nodeKeys = [][2]string{{"node", "node"}, {"entries", "register"}, {"items", "list"}}
 
 func nodeEntry(entry Object, where, name string) (Object, error) {
@@ -1310,7 +1403,7 @@ func nodeEntry(entry Object, where, name string) (Object, error) {
 	return entry, nil
 }
 
-// nestWord is what a nesting field is called in a refusal (templates.py `_nest_word`).
+// nestWord is what a nesting field is called in a refusal.
 func nestWord(item *Field) string {
 	switch item.Kind {
 	case "register":
