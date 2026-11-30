@@ -139,6 +139,9 @@ func TestATestPathIsJoinedByTheLanguagesJoin(t *testing.T) {
 	want(t, "go", lineRules(ParityFindings("x/y_test.go", golang)),
 		[]string{"1 test-path-join", "2 test-path-join", "3 test-path-join"})
 	want(t, "not a test", lineRules(ParityFindings("x/y.go", golang)), nil)
+	want(t, "a helper in a test folder", lineRules(ParityFindings("test/helpers.py", python)),
+		[]string{"1 test-path-join", "2 test-path-join", "3 test-path-join"})
+	want(t, "not a test either", lineRules(ParityFindings("scripts/helpers.py", python)), nil)
 }
 
 func TestATestStripsNoCarriageReturn(t *testing.T) {

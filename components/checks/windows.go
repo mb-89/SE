@@ -84,17 +84,21 @@ func workflowFile(name string) bool {
 }
 
 // testFile is the language of a test file: "go" for `*_test.go`, "python" for a Python file in a
-// `tests/` folder or named `test_*.py` or `*_test.py`, else "".
+// `tests/` or `test/` folder or named `test_*.py` or `*_test.py`, else "".
 func testFile(name string) string {
 	base := path.Base(name)
 	switch {
 	case strings.HasSuffix(base, "_test.go"):
 		return "go"
-	case strings.HasSuffix(base, ".py") && (strings.HasPrefix(name, "tests/") || strings.Contains(name, "/tests/") ||
+	case strings.HasSuffix(base, ".py") && (inFolder(name, "tests") || inFolder(name, "test") ||
 		strings.HasPrefix(base, "test_") || strings.HasSuffix(base, "_test.py")):
 		return "python"
 	}
 	return ""
+}
+
+func inFolder(name, folder string) bool {
+	return strings.HasPrefix(name, folder+"/") || strings.Contains(name, "/"+folder+"/")
 }
 
 // ParityFindings are the findings of one file's text; attributes is read for its own rule only.
