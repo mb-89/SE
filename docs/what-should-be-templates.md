@@ -5,6 +5,10 @@ is the findings of the discovery package `what-should-be-templates` (#1884): eve
 or checks by hand that the template engine ([templates.md](templates.md)) should hold instead, each
 rated and given its migration test. It is not kept up to date by hand; the issues filed from it are.
 
+The scripts and tests it names are as they stood at its commit: since the work issue
+go-template-engine-only the Go engine (`components/template`) is the only one, and
+`scripts/templates.py` and `scripts/se_templates.py` are deprecated forwards to `se templates`.
+
 ## How the survey was made
 
 - **Engine baseline.** The engine at `55bbca5`, as `scripts/templates.py`'s docstring and
@@ -60,7 +64,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   `claude_settings.py`, `copilot.py` (`.github` settings),
   `host_size.py`, `se_switches.py`, `se_usage.py`, `verdicts.py`, `se_relay.py` (relay
   snapshots), `se_runtimes.py` (`RUNME.conf`), `se_modules.py` (`se.lock`), `gh_rest.py`
-  (gh's own output shape), `rewrite_history.py` (a commit map).
+  (gh's own output shape), the history rewrite (a commit map).
 - **Searched, nothing written but lines to a terminal or exit codes:** `copilot_guards.py`,
   `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py` (since `se doors`),
   `kern_names.py`, `fleet_settings.py`, `cold_run.py` (gone), `commit_checks.py`,

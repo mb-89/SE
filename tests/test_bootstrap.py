@@ -253,6 +253,9 @@ def se_binary(machine: Machine):
         if verb == "start-hooks":
             machine.calls.append(f"hooks {said}")
             return 0
+        if verb == "templates":
+            machine.calls.append(f"file gate {said}")
+            return 0
         if verb == "start-status":
             machine.calls.append(f"greeting {said}")
             return 1 if "status-fails" in machine.flags else fake_programs.Answer(0, GREETING)
@@ -359,7 +362,7 @@ def machine(tmp_path, monkeypatch, fake_processes, fake_shell) -> Machine:
     monkeypatch.setattr(se_bootstrap, "download", download)
     monkeypatch.setattr(se_bootstrap, "detach", detach)
     fake_processes.on(lambda invocation: Path(invocation.words[0]).parent == found.bin.parent, se_binary(found))
-    for name in ("se_modules.py", "work_tickets.py", "se_templates.py", "se_guidance.py"):
+    for name in ("se_modules.py", "work_tickets.py", "se_guidance.py"):
         fake_processes.on(name, script_call(found, name))
     fake_processes.on("go", go_build(found))
 
@@ -415,7 +418,7 @@ def start_steps(machine: Machine) -> dict[str, bool]:
             "modules": any(line.startswith("components start-components") for line in log),
             "identity": any(line.startswith("work_tickets.py identity ") for line in log),
             "hooks": any(line.startswith("hooks start-hooks") or "core.hooksPath of " in line for line in log),
-            "file gate": any(line.startswith("se_templates.py gate --runtime ") for line in log)}
+            "file gate": any(line.startswith("file gate templates gate --runtime ") for line in log)}
 
 
 def kern_calls(machine: Machine) -> list[str]:
@@ -755,20 +758,20 @@ def test_every_other_start_runs_every_step(machine, source):
     assert start_steps(machine) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), True)
 
 
-def test_the_start_writes_the_file_gates_line_through_se_templates_and_removes_it_without_se_toml(machine):
+def test_the_start_writes_the_file_gates_line_through_the_binary_and_removes_it_without_se_toml(machine):
     """se_hook.sh guards the file tools only where the start left templates-files (docs/templating.md
-    "Templates"): `se_templates.py gate --runtime` writes it where a template claims a path and removes
-    it otherwise (tests/test_se_templates.py); a project without se.toml loses a line an earlier start left."""
+    "Templates"): the binary's `se templates gate --runtime` writes it where a template claims a path and
+    removes it otherwise (components/template); a project without se.toml loses a line an earlier start left."""
     assert run(machine, "--hook", stdin=START).returncode == 0
-    assert [line for line in machine.calls if "se_templates.py" in line] == [
-        f"se_templates.py gate --runtime {machine.project}"]
+    assert [line for line in machine.calls if line.startswith("file gate ")] == [
+        f"file gate templates gate --runtime {machine.project} --se {ROOT}"]
     line = machine.project / ".se" / ".runtime" / "templates-files"
     line.parent.mkdir(parents=True, exist_ok=True)
     line.write_text("claimed\n", encoding="utf-8")
     (machine.project / "se.toml").unlink()
     machine.calls.clear()
     assert run(machine, "--hook", stdin=START).returncode == 0
-    assert not line.exists() and not any("se_templates.py" in line for line in machine.calls)
+    assert not line.exists() and not any(line.startswith("file gate ") for line in machine.calls)
 
 
 def test_the_session_finds_se_on_its_path_by_a_stable_name(machine, monkeypatch):

@@ -19,6 +19,10 @@ why = "the Go components' tests on one GitHub snapshot, and the Go reading of SE
 original = []
 why = "the se binary, which carries the components and their command-line verbs"
 
+[ports."cmd/libse"]
+original = []
+why = "the template engine as a shared library, which SE's Python tests load to ask it in their own process (tests/fake_processes.py)"
+
 [ports."cmd/review-due"]
 original = []
 why = "the review trigger's own command, for an se binary older than its verb (scripts/review_door.py)"
@@ -45,6 +49,17 @@ original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:o
 
 [ports.origin]
 original = ["scripts/work_tickets.py:fleet_branches"]
+
+[ports."public-check"]
+# scripts/public_check.py and scripts/rewrite_history.py stand for one release as deprecated forwards
+# to `se public-check` and `se public-check rewrite`; the originals are their implementation, each
+# named here so none comes back.
+original = ["scripts/public_check.py:scan_files", "scripts/public_check.py:scan_history",
+            "scripts/public_check.py:push_range", "scripts/public_check.py:load_local",
+            "scripts/public_check.py:load_allow", "scripts/public_check.py:private_findings",
+            "scripts/public_check.py:redact", "scripts/public_check.py:check",
+            "scripts/rewrite_history.py:filter_stream", "scripts/rewrite_history.py:census_stream",
+            "scripts/rewrite_history.py:clean_message", "scripts/rewrite_history.py:rewrite"]
 
 [ports.queue]
 original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved",
@@ -80,7 +95,15 @@ original = []
 why = "every session's notes, field report and cleanup (se note, se report, se cleanup), new in Go, ported from nothing"
 
 [ports.template]
-original = ["scripts/templates.py", "scripts/se_templates.py"]
+# scripts/templates.py and scripts/se_templates.py stand for one release as deprecated forwards to
+# `se templates` (docs/templating.md "Templates"); the originals are their engine, each named here so
+# none comes back.
+original = ["scripts/templates.py:Template", "scripts/templates.py:load", "scripts/templates.py:catalog",
+            "scripts/templates.py:parse", "scripts/templates.py:render", "scripts/templates.py:check",
+            "scripts/templates.py:fill", "scripts/se_templates.py:Write", "scripts/se_templates.py:shell_writes",
+            "scripts/se_templates.py:gate_template", "scripts/se_templates.py:file_document", "scripts/version_control.py:refusal",
+            "scripts/version_control.py:shell_parts", "scripts/retro.py:judgment_problems",
+            "scripts/overhaul.py:judgment_problems"]
 
 [ports.hook]
 original = []

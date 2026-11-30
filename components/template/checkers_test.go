@@ -10,8 +10,7 @@ import (
 
 // Each of SE's adapters SE#1683 left to Python is judged in Go (the retro and the overhaul are
 // fielded templates since SE#1678): the verb check passes the text
-// its writer writes and refuses a broken one with its checker's own refusal; the shared cases hold
-// every answer to the Python engine's.
+// its writer writes and refuses a broken one with its checker's own refusal.
 func TestTheVerbCheckJudgesEachOfSEsAdapters(t *testing.T) {
 	startComponent(t)
 	block := "```yaml\n%s\n```\n"
@@ -71,7 +70,6 @@ func fieldReport(t *testing.T, result string) string {
 **Tested against ` + "`main`" + `:** ` + "`0123456`" + `
 **Branch tip:** ` + "`abcdef1`" + `
 **Release kind:** patch — a fix
-**Re-integration kind:** patch
 
 ## User requirement (quoted back)
 

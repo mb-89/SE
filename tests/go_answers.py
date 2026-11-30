@@ -34,10 +34,9 @@ VARIABLE = "SE_RECORD"
 ROUNDS = 10
 GENERATOR = "tests/go_answers.py"
 #: The verbs answered from a recording, each `(<verb>, <lead>)` with the flags its recording runs
-#: with, its component the folder `<verb>`: the template engine's scaffold of SE's own code
-#: templates (a dry run, which reads no file but the templates), as the working tree holds them.
-VERBS = {("fleet", "check"): (), ("template", "scaffold"): ("--root", str(ROOT), "--tree"),
-         ("render", "finding-note"): ("--se", str(ROOT))}
+#: with, its component the folder `<verb>`. The template engine is none of them: the tests ask it
+#: in their own process (tests/fake_processes.py `se_template`).
+VERBS = {("fleet", "check"): (), ("render", "finding-note"): ("--se", str(ROOT))}
 #: The verbs whose refusal of a request is recorded too, its exit code and what it said on stderr
 #: (`refused`), as a test asks for the refusal: a judged finding without what others do.
 REFUSING = {("render", "finding-note")}

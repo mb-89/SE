@@ -169,7 +169,7 @@ project's commands and hot files by the project's `AGENTS.md`.
    (version, tag, push).
    - On a local device, write the handover, the untracked file `.se/handover.md` in the main
      checkout (state, open issues, running and unintegrated branches, parked decisions, how to
-     resume), with `templates.py fill handover --path .se/handover.md`: the template gate checks its
+     resume), with `se templates fill handover --path .se/handover.md`: the template gate checks its
      sections on every write.
    - The handover is private: never commit it, file it or copy it into an issue. Write it also
      whenever the user is about to leave or switch the machine off; the next SE start on this

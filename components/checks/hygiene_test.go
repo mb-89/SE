@@ -3,9 +3,11 @@ package checks
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	publiccheck "se/components/public-check"
 	"sort"
 	"strings"
 	"testing"
@@ -71,7 +73,7 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		}
 	}
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, spot, fixed-count, ports, scripts (") {
+	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, scripts (") {
 		t.Errorf("the refusal names each check at error, not one at warn: %q", last)
 	}
 }
@@ -111,7 +113,7 @@ func TestWithoutAnOriginTheNeutralHomeCheckIsSkippedWithItsReason(t *testing.T) 
 func TestACheckoutWithoutAReadmeOrDoorsOrInventoryIsToldSo(t *testing.T) {
 	root := t.TempDir()
 	t.Cleanup(git.Use(tree{}))
-	h := &Hygiene{Root: root, SE: root, Run: scripted(t, nil), ctx: context.Background()}
+	h := &Hygiene{Root: root, SE: root, Run: scripted(t, nil), PublicCheck: passed, ctx: context.Background()}
 	if found, _ := h.readme(); !reflect.DeepEqual(found, []string{"README.md: missing; every project opens with its one-page README"}) {
 		t.Errorf("readme: %q", found)
 	}
@@ -157,15 +159,31 @@ func TestAWarnLevelBecomesARefusalAtError(t *testing.T) {
 	}
 	h, _ := build(t)
 	h.Run = scripted(t, nil)
-	results, err := h.RunChecks(context.Background(), "template-engine")
+	results, err := h.RunChecks(context.Background(), "originals")
 	if err != nil || len(results) != 1 || len(results[0].Findings) == 0 {
-		t.Fatalf("the fixture plants an import of the engine: %v %v", results, err)
+		t.Fatalf("the fixture plants a standing original: %v %v", results, err)
 	}
-	before := Levels["template-engine"]
-	Levels["template-engine"] = levelError
-	defer func() { Levels["template-engine"] = before }()
+	before := Levels["originals"]
+	Levels["originals"] = levelError
+	defer func() { Levels["originals"] = before }()
+	var out strings.Builder
+	if code := Report(context.Background(), h, []string{"originals"}, &out); code != 1 ||
+		!strings.Contains(out.String(), "hygiene: refused by originals (") {
+		t.Errorf("exit %d: %s", code, out.String())
+	}
+}
+
+// An import of a Python template engine refuses from the first, in a script and in a test alike
+// (work issue go-template-engine-only): the Go engine is the only one.
+func TestAnImportOfAPythonTemplateEngineRefuses(t *testing.T) {
+	if _, warns := Levels["template-engine"]; warns {
+		t.Fatalf("template-engine is at %q, not error", Levels["template-engine"])
+	}
+	h, _ := build(t)
+	h.Run = scripted(t, nil)
 	var out strings.Builder
 	if code := Report(context.Background(), h, []string{"template-engine"}, &out); code != 1 ||
+		!strings.Contains(out.String(), "hygiene: template-engine: scripts/tool.py:3: imports the Python template engine") ||
 		!strings.Contains(out.String(), "hygiene: refused by template-engine (") {
 		t.Errorf("exit %d: %s", code, out.String())
 	}
@@ -277,5 +295,31 @@ func TestACheckLeftAtWarnWithNothingFoundIsRefusedNamingTheStepToError(t *testin
 	out.Reset()
 	if code := Report(context.Background(), h, []string{"enums"}, &out); code != 0 {
 		t.Errorf("a project's checkout: exit %d: %s", code, out.String())
+	}
+}
+
+// passed stands in for the public check, which the component's own tests hold
+// (components/public-check): it passes.
+func passed(*publiccheck.Options, io.Writer) int { return 0 }
+
+// The check public reads the public check's refusal: its hit lines, without the check's warnings
+// and summary of a pass; a check that cannot run is a check that could not run.
+func TestThePublicCheckIsTheComponentsOverSesOwnLine(t *testing.T) {
+	var asked *publiccheck.Options
+	h := &Hygiene{Root: "repo", SE: "se", PublicCheck: func(o *publiccheck.Options, out io.Writer) int {
+		asked = o
+		io.WriteString(out, "public-check: warning: no local list\nx.txt:1:1: user-profile-path\npublic-check: FAILED with 1 hit(s)\n")
+		return 1
+	}}
+	found, err := h.public()
+	if err != nil || len(found) != 2 || found[0] != "x.txt:1:1: user-profile-path" {
+		t.Fatalf("found %q, %v", found, err)
+	}
+	if !asked.OwnLine || asked.Repo != "repo" || asked.SE != "se" {
+		t.Fatalf("asked %+v", asked)
+	}
+	h.PublicCheck = func(*publiccheck.Options, io.Writer) int { return 2 }
+	if _, err := h.public(); err == nil {
+		t.Fatal("a check that cannot run passes")
 	}
 }

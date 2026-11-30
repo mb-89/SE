@@ -46,7 +46,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   - A session prompt is its role's template filled (`templates/<role>-prompt.md`): the agent, the
     issue or authorized-fix request, the repository, and the worktree or branch.
 - **Authorized fix (issue-free)**: only work explicitly authorized without filing an issue may use
-  this path. Its field report says exactly `**Work issue:** none, authorized fix`.
+  this path, its one landing path. Its field report says exactly `**Work issue:** none, authorized
+  fix`. Filing a work issue for authorized work at its delivery stays the default; this path is
+  for what the person explicitly takes without one.
   - The report remains the evidence record, is complete with `None` under "Not delivered", and the
     pull request still passes the public check, suite, review and landing gates.
   - No other missing or unrecorded issue is accepted; partial work needs a work issue.
@@ -329,7 +331,7 @@ boundary.
   possible, the remedy.
 - Inputs are frozen at the start of work, including template versions, nested templates and rules
   ([gen-006](references/rules.md#gen-006-frozen-inputs)). A reopen starts a new input phase;
-  `templates.py renew <template> --body-file <file>` also explicitly opts into newer inputs.
+  `se templates renew <template> --body-file <file>` also explicitly opts into newer inputs.
 - Work follows the user's priority order; no new investigation starts while a top-priority bug is
   open.
 - Workers run focused tests and what their issue's acceptance names, the complete suite only

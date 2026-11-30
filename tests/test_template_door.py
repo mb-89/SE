@@ -21,6 +21,7 @@ def binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     named.write_text("", encoding="utf-8")
     (tmp_path / ".se" / ".runtime").mkdir(parents=True)
     (tmp_path / ".se" / ".runtime" / "kern.path").write_text(f"{named}\n", encoding="utf-8")
+    monkeypatch.setattr(go_door.shutil, "which", lambda name: None)  # no other se binary is placed
     return named
 
 
@@ -41,6 +42,18 @@ def test_a_binary_older_than_the_verb_hands_the_call_to_go_run_in_ses_components
     ran = fake_processes.calls[-1]
     assert ran.words[:5] == ["go", "run", "./cmd/se", "template", "fill"]
     assert ran.cwd == template_door.ROOT / "components"
+
+
+def test_a_binary_older_than_the_verb_hands_the_call_to_the_next_placed_binary_first(
+        tmp_path, binary, fake_processes, monkeypatch):
+    placed = tmp_path / "bin" / "se"
+    monkeypatch.setattr(go_door.shutil, "which", lambda name: str(placed) if name == "se" else None)
+    fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
+                      lambda call: Answer(2, "", 'se: no command "template"\n'))
+    fake_processes.on(lambda call: call.words[:2] == [str(placed), "template"],
+                      lambda call: Answer(0, json.dumps({"document": "# Placed\n"})))
+    assert template_door.fill("retro-deck", {"title": "T"}, root=tmp_path) == "# Placed\n"
+    assert not any(call.words[:1] == ["go"] for call in fake_processes.calls)
 
 
 def test_a_binary_older_than_the_checkouts_templates_hands_the_call_to_go_run(tmp_path, binary, fake_processes):
@@ -183,3 +196,53 @@ def test_a_release_whose_binary_cannot_be_placed_starts_with_the_installed_one(t
     fake_shell.on("bash", lambda invocation: 1)
     assert go_door.start_binary(released_tree(tmp_path, "9.9.9")) == str(installed)
     assert go_door.start_binary(tmp_path / "no-release") == str(installed)
+
+
+def asked(binary: Path, fake_processes, verb: str, answer: dict) -> list[dict]:
+    """The requests the door hands the session's binary for `se template <verb>`, each answered `answer`."""
+    requests: list[dict] = []
+    fake_processes.on(lambda call: call.words[:3] == [str(binary), "template", verb],
+                      lambda call: requests.append(json.loads(call.stdin)) or Answer(0, json.dumps(answer)))
+    return requests
+
+
+def test_a_filings_pieces_are_the_engines_verbs(tmp_path, binary, fake_processes):
+    """A filing asks the Go engine its check of the text as given, the refusal's text, the settings
+    and the session's count (work_tickets.py `template_check`): each a request the verb takes."""
+    checked = asked(binary, fake_processes, "check", {"template": "work", "refused": False, "findings": []})
+    template_door.check("body", template="work", recorded="given", bare_scripts=False, root=tmp_path)
+    assert checked == [{"template": "work", "action": "", "body": "body", "recorded": "given", "bare_scripts": False}]
+    reported = asked(binary, fake_processes, "report", {"template": "work", "text": "file: refused"})
+    finding = {"field": "goal", "rule": "required", "severity": "refuse", "fix": "write it"}
+    assert template_door.report("work", "file", [finding], refused=True, hold="off-template",
+                                root=tmp_path) == "file: refused"
+    assert reported == [{"template": "work", "command": "file", "findings": [finding], "refused": True,
+                         "hold": "off-template"}]
+    settings = {"enforce": "refuse", "refusals": 2, "gate": "off", "where": "origin/main:se.toml"}
+    asked(binary, fake_processes, "enforcement", settings)
+    assert template_door.enforcement(tmp_path) == settings
+    counted = asked(binary, fake_processes, "refusals", {"key": "k", "count": 3})
+    assert template_door.refusal_count("work", "o/r", "issue.edit", number=7, count=True, root=tmp_path) == 3
+    assert counted == [{"template": "work", "repo": "o/r", "action": "issue.edit", "title": "", "number": 7,
+                        "count": True}]
+    rendered = asked(binary, fake_processes, "render", {"template": "work", "document": "# Again\n"})
+    assert template_door.render_body("work", "# Given\n", root=tmp_path) == "# Again\n"
+    assert rendered == [{"template": "work", "body": "# Given\n"}]
+
+
+@pytest.mark.parametrize(("text", "values"), [('{"goal": "G"}', {"goal": "G"}),
+                                              ('{"template": "work", "fields": {"goal": "G"}}', {"goal": "G"})])
+def test_a_fields_file_holds_the_values_or_a_drafts_answer(tmp_path, text, values):
+    path = tmp_path / "fields.json"
+    path.write_text(text, encoding="utf-8")
+    assert template_door.fields_file(path, "file") == values
+
+
+@pytest.mark.parametrize(("text", "said"), [(None, "is no JSON file"), ("{", "is no JSON"),
+                                            ("[1]", "must hold an object of field values")])
+def test_a_fields_file_that_holds_no_values_is_refused_naming_it(tmp_path, text, said):
+    path = tmp_path / "fields.json"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    with pytest.raises(template_door.TemplateDoorError, match=f"file: --fields {path} {said}"):
+        template_door.fields_file(path, "file")

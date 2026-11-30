@@ -1,8 +1,8 @@
 {
   "template": "se/worker-prompt",
-  "version": "1.0.0",
-  "says": "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope.",
-  "message": "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\n{scope}\n{notes}",
+  "version": "1.1.0",
+  "says": "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, the person's request to push the work branch and open the pull request, and an optional scope.",
+  "message": "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\nThe person asks this session to push its work branch and open its pull request, whose description is its field report, as the work model's delivery says.\n{scope}\n{notes}",
   "rows": {
     "scope": "Scope: {item}",
     "notes": "Note: {note}"

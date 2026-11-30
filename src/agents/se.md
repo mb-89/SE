@@ -123,7 +123,7 @@ its tools.
   - Work on one part is one issue ([Same part, one issue](../skills/work-model/SKILL.md#issues)):
     before filing, check the open work issues for one on the same part and add to it; where
     `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
-  - Write its body file, `.se/issues/<name>.md`, with `templates.py fill work-file --path <file>`
+  - Write its body file, `.se/issues/<name>.md`, with `se templates fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../../docs/templating.md#templates)).
   - A bug fix rides on the next issue, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)
@@ -189,6 +189,9 @@ its tools.
   - Start exactly one integrator session for each repository you dispatch into; its prompt is
     `templates/integrator-prompt.md` filled: the repository, the main checkout and your session
     (for escalations).
+  - Where the person scopes the work ("work on these three issues"), the prompt's `scope` holds
+    one row per issue they named, `Scope: #<n>`: the integrator passes them to every `integrate`
+    and `start` as `--scope <n>[,<n>...]`, so it starts nothing else.
   - Every role's prompt is its template filled, as `work_tickets.py message write <role>-prompt
     --fields-json '<fields>'` prints it; it refuses a prompt without its repository or its session
     to report to, naming the field.

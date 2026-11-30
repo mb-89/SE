@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
 	"kern/v4/git"
+	publiccheck "se/components/public-check"
 )
 
 // SE's own checkout's hygiene, `se hygiene`: the checks of the repository, not of its code
@@ -30,7 +32,7 @@ import (
 //   - references: the agents, the skills (the rule book among them), README.md and AGENTS.md name
 //     no missing file and no undefined subcommand (`scripts/references.py check`);
 //   - public: the checkout passes its public check (pub-001), with its history: SE's own line
-//     (`scripts/public_check.py --own-line`);
+//     (components/public-check, `se public-check --own-line`), run in this process;
 //   - neutral-home: no tracked text file names the owner of the checkout's origin, nor its
 //     `<owner>/<repository>`, which kern's home reads from origin (AGENTS.md "Neutral home"),
 //     outside HomeAllowed; a workflow or action (`.github/workflows/`, `.github/actions/`, at any
@@ -55,9 +57,10 @@ import (
 //     nothing reaches (`scripts/overhaul.py check`, which owns what each is);
 //   - rule-of-five: each surface a person sees holds at most five visible files and five visible
 //     folders (rule book doc-006, `scripts/rule_of_five.py check`);
-//   - template-engine: an import of the Python template engine (`templates`, `se_templates`), or a
-//     load of it by name (TemplateLoaders), in scripts, tests and the components, outside the
-//     engine's own files, is a finding, at TemplateEngineLevel;
+//   - template-engine: an import of a Python template engine (`templates`, `se_templates`, the
+//     deprecated forwards to `se templates`), or a load of one by name (TemplateLoaders), in
+//     scripts, tests and the components, the forwards' own files included, is a finding, from the
+//     first: the Go engine is the only one (work issue go-template-engine-only);
 //   - spot: every known fact or decision is computed in one place (rule book gen-002): a call that
 //     computes a fact of KnownFacts outside its owner function, in scripts, is a finding naming the
 //     owner to call instead, at the fact's level; a fact whose owner function is gone is refused;
@@ -112,7 +115,6 @@ var BinaryAllowed = map[string]string{}
 
 // LargeAllowed are the tracked files over MaxBytes, each with why it is tracked.
 var LargeAllowed = map[string]string{
-	"scripts/templates.py":                                      "the template engine, its two source forms one code path; its split is a package of its own",
 	"scripts/work_tickets.py":                                   "the work model's one command; its split is a package of its own",
 	"tests/test_work_ticket_issues.py":                          "the issue tests of work_tickets.py, which follow its size",
 	"components/delegation/testdata/python-answers/filing.json": "the Python original's answers to the filing commands, recorded once before it went: every open-issue list a filing reads carries each filed body with its template inputs, each value kept once",
@@ -153,10 +155,9 @@ var HomeAllowed = map[string]string{}
 
 var workflows = regexp.MustCompile(`(?:^|/)\.github/(?:workflows|actions)/`)
 
-// TemplateEngine are the Python template engine's own files; TemplateModules its modules; and
+// TemplateModules are the Python template engine's modules, now deprecated forwards; and
 // TemplateLoaders the calls that load a sibling script by its name, as an import does.
 var (
-	TemplateEngine  = []string{"scripts/templates.py", "scripts/se_templates.py"}
 	TemplateModules = []string{"templates", "se_templates"}
 	TemplateLoaders = []string{"sibling", "_sibling", "_load", "import_module"}
 )
@@ -164,13 +165,12 @@ var (
 // The levels of the checks that warn while their findings go; the landing that removes the last
 // finding sets "error".
 const (
-	TemplateEngineLevel  = levelWarn
 	OriginalsLevel       = levelWarn
 	ScriptsStandingLevel = levelWarn
 )
 
 // Levels are the checks whose level is not "error".
-var Levels = map[string]string{"template-engine": TemplateEngineLevel, "originals": OriginalsLevel,
+var Levels = map[string]string{"originals": OriginalsLevel,
 	"scripts-standing": ScriptsStandingLevel}
 
 // Ports is the registry of the Go packages and the Python originals each retires.
@@ -215,6 +215,9 @@ type Hygiene struct {
 	Root, SE string
 	Run      Run
 	Facts    map[string]KnownFact
+	// PublicCheck runs the public check its check `public` reads, the Go component's own Main where
+	// nil; a test stands in for it, as it does for the scripts Run starts.
+	PublicCheck func(o *publiccheck.Options, out io.Writer) int
 	// Warn receives each warning line a check prints while it runs, as `<check>: <line>`.
 	Warn func(string)
 
@@ -246,9 +249,7 @@ var Checks = []Check{
 	{"references", func(h *Hygiene) ([]string, error) {
 		return h.script("references", "references.py", "check", "--root", h.Root)
 	}},
-	{"public", func(h *Hygiene) ([]string, error) {
-		return h.script("public", "public_check.py", "--repo", h.Root, "--own-line")
-	}},
+	{"public", (*Hygiene).public},
 	{"neutral-home", func(h *Hygiene) ([]string, error) { return h.neutralHome(HomeAllowed) }},
 	{"generated", func(h *Hygiene) ([]string, error) {
 		return h.script("generated", "generated.py", "--root", h.Root, "check")
@@ -409,6 +410,31 @@ func (h *Hygiene) scriptWarning(check string, warns bool, script string, args ..
 		return said, nil
 	}
 	return nil, couldNot("%s: %s exited with %d: %s", check, script, code, strings.Join(said, "; "))
+}
+
+// public is the checkout's public check over SE's own line, the Go component's: its hit lines and
+// summary where it refuses, a check that could not run where it cannot.
+func (h *Hygiene) public() ([]string, error) {
+	check := h.PublicCheck
+	if check == nil {
+		check = publiccheck.Main
+	}
+	var out bytes.Buffer
+	code := check(&publiccheck.Options{Repo: h.Root, SE: h.se(), OwnLine: true}, &out)
+	var said []string
+	for _, line := range splitLines(out.String()) {
+		if strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "public-check: warning:") &&
+			!strings.HasPrefix(line, "public-check: passed") {
+			said = append(said, line)
+		}
+	}
+	switch code {
+	case 0:
+		return nil, nil
+	case 1:
+		return said, nil
+	}
+	return nil, couldNot("public: se public-check exited with %d: %s", code, strings.Join(said, "; "))
 }
 
 // WarnLeftBehind is each check at the level "warn" in levels that found nothing, with its refusal:

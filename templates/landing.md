@@ -1,6 +1,6 @@
 ---
 # The landing pull request `integrate` opens: the lines work_tickets.py's landing_description
-# writes. scripts/templates.py's docstring owns this note's format.
+# writes. components/template's package doc owns this note's format.
 name: landing
 version: 1.0.0
 kind: document

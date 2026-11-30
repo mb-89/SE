@@ -1,8 +1,8 @@
 ---
 # The one message a cold reviewer sends SE's session once `review.py file` has posted its comment
 # (src/agents/reviewer.md step 10). Its schema is generated into scripts/interfaces/; no code sends
-# it, as kern's door offers no command that does. scripts/templates.py's docstring owns this note's
-# format.
+# it, as kern's door offers no command that does. components/template's package doc owns this
+# note's format.
 name: review-done
 version: 1.0.0
 kind: interface

@@ -3,6 +3,7 @@ and reads the texts SE's sessions pass through them (scripts/interfaces.py)."""
 
 from __future__ import annotations
 
+import functools
 import json
 import shutil
 from pathlib import Path
@@ -10,40 +11,51 @@ from pathlib import Path
 import pytest
 
 import interfaces
-import templates
+import template_door
 
 ROOT = Path(__file__).resolve().parents[1]
-#: The interface templates with fields, and the one-line messages among them, from the catalog.
-CATALOG = templates.load(ROOT, tree=True)
-INTERFACES = tuple(sorted(name for name, template in CATALOG.items()
-                          if template.kind == "interface" and template.fields))
-MESSAGES = tuple(name for name in INTERFACES if CATALOG[name].message and "\n" not in CATALOG[name].message)
+#: The interface templates with fields, by their generated files (which the first test holds to the
+#: templates), and the one-line messages among them.
+INTERFACES = tuple(sorted(path.stem for path in interfaces.GENERATED.glob("*.json")))
+MESSAGES = tuple(name for name in INTERFACES
+                 if interfaces.generated(name).get("message") and "\n" not in interfaces.generated(name)["message"])
 #: The snippets, a message of several lines each.
-SNIPPETS = tuple(name for name in INTERFACES if "\n" in CATALOG[name].message)
+SNIPPETS = tuple(name for name in INTERFACES if "\n" in interfaces.generated(name).get("message", ""))
+OWN = template_door.OWN
+
+pytestmark = pytest.mark.usefixtures("fake_git_door")  # the engine reads a fixture checkout's git
 
 
-@pytest.fixture(scope="module")
-def catalog() -> dict[str, templates.Template]:
-    return templates.load(ROOT, tree=True)
+@functools.cache
+def template_data(name: str) -> dict:
+    """SE's template `name` as its front matter declares it, read by the engine."""
+    text = (ROOT / "templates" / f"{name}.md").read_text(encoding="utf-8")
+    return template_door.front_data(text.split("---\n", 2)[1], f"templates/{name}.md", 2)
 
 
-def test_each_generated_schema_is_its_template_s_as_the_engine_generates_it(catalog):
-    on_disk = sorted(path.name for path in interfaces.GENERATED.glob("*"))
-    assert on_disk == sorted(f"{name}.json" for name in INTERFACES)
-    assert templates.interfaces_drift(catalog, interfaces.GENERATED) == []
+def example(name: str) -> dict:
+    return dict(template_data(name)["example"]["fields"])
+
+
+def field_names(name: str) -> set[str]:
+    return {item["name"] for item in template_data(name)["fields"]}
+
+
+def test_each_generated_schema_is_its_template_s_as_the_engine_generates_it():
+    names = sorted(path.stem for path in (ROOT / "templates").glob("*.md") if not path.name.endswith(".overlay.md"))
+    assert list(INTERFACES) == [name for name in names
+                                if template_data(name).get("kind") == "interface" and template_data(name).get("fields")]
+    files = interfaces.wanted()
+    assert interfaces.drift(files) == []
     for name in INTERFACES:
-        template = catalog[name]
-        data = interfaces.generated(name)
-        assert data == json.loads(templates.interface_files(catalog)[f"{name}.json"])
-        assert data["schema"] == templates.schema(template)
-        assert (data["template"], data["version"], data["says"]) == (
-            f"se/{name}", template.version, template.says)
-        assert data.get("message", "") == template.message
-        assert set(data["schema"]["properties"]) == {item.name for item in template.fields}
+        data, declared = interfaces.generated(name), template_data(name)
+        assert data == json.loads(files[f"{name}.json"])
+        assert (data["template"], data["version"], data["says"]) == (f"se/{name}", declared["version"], declared["says"])
+        assert data.get("message", "") == declared.get("message", "")
+        assert set(data["schema"]["properties"]) == field_names(name)
 
 
-def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_the_write_mends_it(
-        catalog, tmp_path):
+def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_the_write_mends_it(tmp_path):
     folder = tmp_path / "interfaces"
     shutil.copytree(interfaces.GENERATED, folder)
     edited = json.loads((folder / "escalation.json").read_text(encoding="utf-8"))
@@ -51,34 +63,32 @@ def test_the_check_names_a_generated_file_that_differs_is_missing_or_stray_and_t
     (folder / "escalation.json").write_text(json.dumps(edited), encoding="utf-8")
     (folder / "run-closed.json").unlink()
     (folder / "old.json").write_text("{}", encoding="utf-8")
-    assert templates.interfaces_drift(catalog, folder) == [
+    files = interfaces.wanted()
+    assert interfaces.drift(files, folder) == [
         "interfaces/run-closed.json: missing",
         "interfaces/escalation.json: differs from templates/escalation.md",
         "interfaces/old.json: no interface template makes it"]
-    assert templates.write_interfaces(catalog, folder) == ["old.json", "escalation.json",
-                                                            "run-closed.json"]
-    assert templates.interfaces_drift(catalog, folder) == []
-    assert templates.write_interfaces(catalog, folder) == []
+    assert interfaces.write_files(files, folder) == ["old.json", "escalation.json", "run-closed.json"]
+    assert interfaces.drift(files, folder) == []
+    assert interfaces.write_files(files, folder) == []
 
 
 def test_the_command_checks_the_committed_files(capsys):
-    assert templates.main(["interfaces", "--check"]) == 0
+    assert interfaces.main(["check"]) == 0
     assert capsys.readouterr().out == "interfaces: every generated schema matches its template\n"
 
 
 @pytest.mark.parametrize("name", MESSAGES)
-def test_a_message_written_through_its_schema_reads_back_and_the_engine_reads_it_alike(catalog, name):
-    template = catalog[name]
-    values = dict(template.example["fields"])
+def test_a_message_written_through_its_schema_reads_back_and_the_engine_reads_it_alike(name):
+    values = example(name)
     line = interfaces.write(name, values)
-    assert "\n" not in line and line + "\n" == templates.render(template, values)
+    assert "\n" not in line and line + "\n" == template_door.render(name, values, **OWN)
     assert interfaces.read(name, f"before\n{line}\nafter") == values
-    assert templates.parse(template, line).fields == values
+    assert template_door.parse(name, line, **OWN) == values
 
 
-def test_a_snippet_writes_its_rows_and_its_case_and_reads_back_through_schema_and_engine(catalog):
-    template = catalog["boot-details"]
-    values = dict(template.example["fields"])
+def test_a_snippet_writes_its_rows_and_its_case_and_reads_back_through_schema_and_engine():
+    values = example("boot-details")
     text = interfaces.write("boot-details", values)
     report = text.splitlines()
     versions = report.index("Versions:")
@@ -94,10 +104,10 @@ def test_a_snippet_writes_its_rows_and_its_case_and_reads_back_through_schema_an
         "session, whose start places and runs the pinned binary.", "", "Self-tests:",
         "- hooks: pass, core.hooksPath names .githooks, which holds se's 5 hook files",
         "- kern: pass, its core answers running, kern 2.1.0"]
-    assert text + "\n" == templates.render(template, values)
+    assert text + "\n" == template_door.render("boot-details", values, **OWN)
     assert interfaces.read("boot-details", text) == values
-    assert templates.parse(template, text).fields == values
-    assert templates.check(template, templates.parse(template, text)) == []
+    assert template_door.parse("boot-details", text, **OWN) == values
+    assert template_door.check(text, template="boot-details", **OWN)["findings"] == []
     one = [{"name": "SE", "loaded": "12.0.1", "newest": "12.0.1"}]
     current = interfaces.write("boot-details", {**values, "components": one, "update": "current", "names": ""})
     assert "|---|---|---|\n| SE | 12.0.1 | 12.0.1 |\n\nEverything is current.\n\nVersions:\n" in current
@@ -105,18 +115,17 @@ def test_a_snippet_writes_its_rows_and_its_case_and_reads_back_through_schema_an
     assert interfaces.read("boot-details", text + "\nmore text") is None
 
 
-def test_a_snippet_refuses_a_case_it_does_not_hold_and_a_row_without_its_columns(catalog):
-    values = dict(catalog["boot-details"].example["fields"])
+def test_a_snippet_refuses_a_case_it_does_not_hold_and_a_row_without_its_columns():
+    values = example("boot-details")
     with pytest.raises(interfaces.InterfaceError, match="update is 'maybe'; one of due, next, due_next, stopped, current, unknown"):
         interfaces.write("boot-details", {**values, "update": "maybe"})
     with pytest.raises(interfaces.InterfaceError, match="components item 1: loaded is required"):
         interfaces.write("boot-details", {**values, "components": [{"name": "SE"}]})
 
 
-def test_the_start_report_is_its_header_alone_where_the_battery_found_nothing_to_do(catalog):
+def test_the_start_report_is_its_header_alone_where_the_battery_found_nothing_to_do():
     """SE#1835: the report shows findings only; with none it is its one-line header."""
-    template = catalog["boot-report"]
-    values = dict(template.example["fields"])
+    values = example("boot-report")
     text = interfaces.write("boot-report", values)
     assert text.splitlines() == ["SE 12.0.1 started",
                                  "- SE release: SE 13.0.0 is out, this session runs 12.0.1. Update now? /se:update",
@@ -133,15 +142,15 @@ def test_the_engine_refuses_a_snippet_that_names_a_field_twice_or_a_rows_field_i
     rows = ("fields:\n  - name: r\n    kind: rows\n    row: \"- {a}\"\n    says: \"Rows.\"\n"
             "  - name: c\n    kind: case\n    cases:\n      yes: \"Yes.\"\n    says: \"Case.\"\n---\n")
     (folder / "s.md").write_text(head + 'message: "Rows: {r}\\n{c}"\n' + rows, encoding="utf-8")
-    with pytest.raises(templates.TemplateError, match="rows field r stands alone on its line"):
-        templates.load(tmp_path, tree=True)
+    with pytest.raises(template_door.TemplateDoorError, match="rows field r stands alone on its line"):
+        template_door.show("s", root=tmp_path, tree=True)
     (folder / "s.md").write_text(head + 'message: "{r}\\n{c} {c}"\n' + rows, encoding="utf-8")
-    with pytest.raises(templates.TemplateError, match="names each field once"):
-        templates.load(tmp_path, tree=True)
+    with pytest.raises(template_door.TemplateDoorError, match="names each field once"):
+        template_door.show("s", root=tmp_path, tree=True)
 
 
 @pytest.mark.distinct("asserts the notice and escalation lines")
-def test_the_delivery_notice_and_the_escalation_keep_the_lines_the_agents_send(catalog):
+def test_the_delivery_notice_and_the_escalation_keep_the_lines_the_agents_send():
     assert interfaces.write("delivery-notice", {"pr": "7", "branch": "feat-x"}) == (
         "field report in PR #7 for feat-x")
     assert interfaces.write("escalation", {
@@ -174,30 +183,30 @@ def test_the_schema_checks_lists_choices_and_an_interface_without_a_line_is_no_m
     (tmp_path / "plain.json").write_text(json.dumps(plain), encoding="utf-8")
     with pytest.raises(interfaces.InterfaceError, match="plain is no message"):
         interfaces.write("plain", {}, tmp_path)
-    with pytest.raises(interfaces.InterfaceError, match="templates.py interfaces"):
+    with pytest.raises(interfaces.InterfaceError, match="interfaces.py write"):
         interfaces.generated("nope")
 
 
-def test_the_handover_is_the_local_file_its_template_claims_and_no_issue(catalog):
+def test_the_handover_is_the_local_file_its_template_claims_and_no_issue():
     """The handover is .se/handover.md on the machine (src/skills/catch-up/SKILL.md "Close"): its
     template claims that file alone and shapes no issue."""
-    template = catalog["handover"]
-    assert template.actions == ("file.write",) and template.writes_file
-    body = templates.render(template, template.example["fields"])
-    assert templates.select(catalog, "file.write", body, None, path=".se/handover.md").name == "handover"
+    applies = template_data("handover")["applies"]
+    assert applies["actions"] == ["file.write"] and applies["paths"] == [".se/handover.md"]
+    body = template_door.render("handover", example("handover"), **OWN)
     for action in ("issue.create", "issue.edit"):
-        chosen = templates.select(catalog, action, body, "Handover 2026-11-22", labels=["handover"])
-        assert chosen is None or chosen.name != "handover"
-    found = templates.check(template, templates.parse(template, "## State\n\nAll in.\n", None))
-    assert {finding.field for finding in found if finding.severity == templates.REFUSE} == {
+        chosen = template_door.check(body, action=action, title="Handover 2026-11-22", labels=["handover"], **OWN)
+        assert chosen["template"] != "handover"
+    found = template_door.check("## State\n\nAll in.\n", template="handover", **OWN)
+    assert {finding["field"] for finding in template_door.refusals(found)} == {
         "open_issues", "branches", "decisions", "resume"}
 
 
 def test_the_close_on_a_local_device_writes_the_ignored_handover_file_and_files_nothing(
         tmp_path, fake_git_door, fake_processes, capsys, monkeypatch):
     """The catch-up's Close (src/skills/catch-up/SKILL.md) writes .se/handover.md with the fill it
-    names, from templates/handover.md: git ignores the file and nothing goes to GitHub; the next
-    start names it (components/start/status_test.go)."""
+    names, from templates/handover.md (`se templates fill handover --path .se/handover.md` writes
+    the document the engine's fill makes): git ignores the file and nothing goes to GitHub; the
+    next start names it (components/start/status_test.go)."""
     import git_door
     project = tmp_path / "project"
     project.mkdir()
@@ -206,20 +215,23 @@ def test_the_close_on_a_local_device_writes_the_ignored_handover_file_and_files_
     monkeypatch.chdir(project)  # the main checkout, where the Close runs
     fields = {"state": "All integrated, 25 Nov.", "open_issues": ["None"], "branches": ["None"],
               "decisions": ["None"], "resume": "Catch up."}
-    code = templates.main(["fill", "handover", "--tree", "--path", ".se/handover.md", "--root", str(project),
-                           "--input", str(ROOT / "templates" / "handover.md"),
-                           "--fields-json", json.dumps(fields)])
-    assert code == 0, capsys.readouterr()
+    raw = (ROOT / "templates" / "handover.md").read_text(encoding="utf-8")
+    document = template_door.fill("handover", fields, raw, **OWN)
     handover = project / ".se" / "handover.md"
+    handover.parent.mkdir()
+    handover.write_text(document, encoding="utf-8")
     assert "## How to resume\n\nCatch up.\n" in handover.read_text(encoding="utf-8")
     assert git_door.run("check-ignore", "-q", ".se/handover.md", root=project).returncode == 0
-    assert [call.words for call in fake_processes.calls] == []  # no gh, no kern filing
+    assert [call.words for call in fake_processes.calls if call.words[1:2] != ["template"]] == []  # no gh, no kern filing
 
 
-def test_a_message_selects_its_template_by_its_line(catalog):
-    assert templates.select(catalog, "message.send", "field report in PR #7 for b").name == "delivery-notice"
-    assert templates.select(catalog, "message.send", "escalated #7: Which?").name == "escalation"
-    assert templates.select(catalog, "message.send", "hello").name is None
+def test_a_message_selects_its_template_by_its_line():
+    def selected(text: str) -> str:
+        return template_door.check(text, action="message.send", **OWN)["template"]
+
+    assert selected("field report in PR #7 for b") == "delivery-notice"
+    assert selected("escalated #7: Which?") == "escalation"
+    assert selected("hello") == ""
 
 
 INTERFACE = """---
@@ -249,24 +261,19 @@ fields:
 ])
 def test_an_interface_template_that_is_no_message_or_no_data_does_not_load(tmp_path, extra, kind,
                                                                              field, body, error):
-    (tmp_path / "note.md").write_text(INTERFACE.format(extra=extra, kind=kind, field=field, body=body),
-                                      encoding="utf-8")
-    with pytest.raises(templates.TemplateError, match=error):
-        templates.load(ROOT, folder=tmp_path)
+    (tmp_path / "templates").mkdir()
+    (tmp_path / "templates" / "note.md").write_text(INTERFACE.format(extra=extra, kind=kind, field=field, body=body),
+                                                    encoding="utf-8")
+    with pytest.raises(template_door.TemplateDoorError, match=error):
+        template_door.show("note", root=tmp_path, tree=True)
 
 
 def test_an_interface_field_says_what_belongs_there_in_its_front_matter(tmp_path):
     text = INTERFACE.format(extra='message: "PR #{pr}"\n', kind="line", field="", body="")
-    (tmp_path / "note.md").write_text(text.replace("    says: The number.\n", ""), encoding="utf-8")
-    with pytest.raises(templates.TemplateError, match="says what belongs there"):
-        templates.load(ROOT, folder=tmp_path)
-
-
-def test_the_draft_of_a_message_is_its_line_and_each_field_s_instruction(catalog):
-    assert templates.draft(catalog["delivery-notice"]) == (
-        "field report in PR #{pr} for {branch}\n"
-        "<!-- pr: The number of the work pull request, digits alone. -->\n"
-        "<!-- branch: The work branch, named like the work issue's title. -->\n")
+    (tmp_path / "templates").mkdir()
+    (tmp_path / "templates" / "note.md").write_text(text.replace("    says: The number.\n", ""), encoding="utf-8")
+    with pytest.raises(template_door.TemplateDoorError, match="says what belongs there"):
+        template_door.show("note", root=tmp_path, tree=True)
 
 
 def test_every_comment_syntax_wraps_the_generated_marker_s_words_and_reads_them_back():
@@ -336,10 +343,9 @@ def test_the_release_trailer_is_the_line_written_by_hand_its_pattern_reads_and_r
      {"kind": "<retro|overhaul>", "number": "<n>", "link": "<report link>", "waiting": "<waiting>"}),
 ])
 def test_an_agent_s_end_message_is_the_line_its_agent_text_stated_and_its_example_renders_it(
-        catalog, name, stated, placeholders):
-    template = catalog[name]
-    assert interfaces.line(template.message, placeholders) == stated
-    example = template.example["fields"]
+        name, stated, placeholders):
+    assert interfaces.line(template_data(name)["message"], placeholders) == stated
+    example = template_data(name)["example"]["fields"]
     expected = stated
     for field, mark in placeholders.items():
         expected = expected.replace(mark, example[field])
@@ -359,16 +365,21 @@ def test_the_review_s_end_message_takes_only_the_review_s_verdicts():
 
 
 @pytest.mark.parametrize("name", SNIPPETS)
-def test_a_snippet_s_example_written_through_its_schema_reads_back_alike_in_the_engine(catalog, name):
-    template = catalog[name]
-    values = {**{item.name: [] for item in template.fields if item.kind == "rows"},
-              **dict(template.example["fields"])}
+def test_a_snippet_s_example_written_through_its_schema_reads_back_alike_in_the_engine(name):
+    values = {**{item["name"]: [] for item in template_data(name)["fields"] if item["kind"] == "rows"},
+              **example(name)}
     text = interfaces.write(name, values)
-    assert text + "\n" == templates.render(template, values)
+    assert text + "\n" == template_door.render(name, values, **OWN)
     assert interfaces.read(name, text) == values
     assert interfaces.find(name, f"before\n\n{text}\n\n---\n_a footer_\n") == values
-    assert templates.check(template, templates.parse(template, text)) == []
+    assert template_door.check(text, template=name, **OWN)["findings"] == []
 
+
+#: The person's request every worker prompt carries, so a worker whose host allows a push and a pull
+#: request only at the person's request delivers without asking anyone (work issue
+#: worker-prompt-authorizes-delivery).
+WORKER_DELIVERY_REQUEST = ("The person asks this session to push its work branch and open its pull request, "
+                           "whose description is its field report, as the work model's delivery says.")
 
 #: The prompt each role's agent file stated before its template (the integrator's worker start, the
 #: work model's Without gh, the catch-up skill's integrator prompt, docs/install.md's reviewer line),
@@ -376,7 +387,8 @@ def test_a_snippet_s_example_written_through_its_schema_reads_back_alike_in_the_
 STATED_PROMPTS = {
     "worker-prompt": ("Act as the worker agent defined in <se>/agents/worker.md (read it first, plus the "
                       "project's AGENTS.md).\nWork issue: <issue URL>\nRepository: <repository>\n"
-                      "Branch: <branch>\nIntegrator session to notify at delivery: <integrator session>"),
+                      "Branch: <branch>\nIntegrator session to notify at delivery: <integrator session>\n"
+                      + WORKER_DELIVERY_REQUEST),
     "integrator-prompt": ("Act as the integrator agent defined in <se>/agents/integrator.md (read it first, "
                           "plus the project's AGENTS.md).\nRepository: <repository>\nMain checkout: <path>\n"
                           "SE session for escalations: <SE session>"),
@@ -394,34 +406,36 @@ PLACEHOLDERS = {"se": "<se>", "issue": "<issue URL>", "pr": "<pull request>", "q
 
 
 def test_every_session_prompt_template_is_one_of_the_stated_prompts():
-    assert sorted(STATED_PROMPTS) == sorted(name for name, template in CATALOG.items()
-                                            if templates.SESSION_ACTION in template.actions)
+    names = sorted(path.stem for path in (ROOT / "templates").glob("*.md") if not path.name.endswith(".overlay.md"))
+    assert sorted(STATED_PROMPTS) == [name for name in names
+                                      if "session.create" in (template_data(name).get("applies") or {}).get("actions", [])]
 
 
 @pytest.mark.parametrize("name", STATED_PROMPTS)
-def test_each_prompt_template_s_example_renders_the_prompt_its_agent_file_stated(catalog, name):
-    template = catalog[name]
-    example = dict(template.example["fields"])
+def test_each_prompt_template_s_example_renders_the_prompt_its_agent_file_stated(name):
+    shown_fields = field_names(name)
+    example = dict(template_data(name)["example"]["fields"])
     stated = STATED_PROMPTS[name]
     marks = {"report_to": "<integrator session>" if name == "worker-prompt" else "<SE session>",
              "checkout": "<branch>" if name == "worker-prompt" else "<path>"}
     shown = {**{key: mark for key, mark in PLACEHOLDERS.items() if mark}, **marks,
              **({"place": "branch"} if name == "worker-prompt" else {})}
     assert interfaces.write(name, {key: value for key, value in shown.items()
-                                   if key in {item.name for item in template.fields}}) == stated
+                                   if key in shown_fields}) == stated
     expected = stated
     for field, mark in shown.items():
         if field in example and field != "place":
             expected = expected.replace(mark, str(example[field]), 1)
     rendered = interfaces.write(name, {**example, "scope": [], "notes": []})
     assert rendered == expected
-    assert catalog[name].marker_pattern and templates.select(catalog, "session.create", rendered).name == name
+    assert template_data(name)["applies"]["marker_pattern"]
+    assert template_door.check(rendered, action="session.create", **OWN)["template"] == name
 
 
-def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refused_naming_it(catalog):
+def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refused_naming_it():
     import work_tickets
 
-    values = {key: value for key, value in catalog["worker-prompt"].example["fields"].items()}
+    values = example("worker-prompt")
     for missing in ("repository", "report_to"):
         with pytest.raises(work_tickets.QueueError, match=f"worker-prompt .*refuses: {missing} is required"):
             work_tickets.message_text("worker-prompt", {key: value for key, value in values.items()
@@ -433,8 +447,17 @@ def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refu
     assert filled.startswith(f"Act as the worker agent defined in {work_tickets.CLOUD_SE_ROOT}/agents/worker.md")
 
 
-def test_a_landing_report_filled_without_its_release_kind_is_refused(catalog):
-    values = dict(catalog["landing-report"].example["fields"])
+def test_a_filled_worker_prompt_carries_the_person_s_request_to_push_and_open_the_pull_request():
+    import work_tickets
+
+    values = example("worker-prompt")
+    for place in ("worktree", "branch"):
+        filled = work_tickets.message_text("worker-prompt", {**values, "place": place})
+        assert f"\n{WORKER_DELIVERY_REQUEST}\n" in filled
+
+
+def test_a_landing_report_filled_without_its_release_kind_is_refused():
+    values = example("landing-report")
     del values["kind"]
     with pytest.raises(interfaces.InterfaceError, match="kind is required"):
         interfaces.write("landing-report", values)
@@ -442,8 +465,8 @@ def test_a_landing_report_filled_without_its_release_kind_is_refused(catalog):
         interfaces.write("landing-report", {**values, "kind": "big"})
 
 
-def test_a_scope_change_filled_without_the_person_s_quote_is_refused(catalog):
-    values = dict(catalog["scope-change"].example["fields"])
+def test_a_scope_change_filled_without_the_person_s_quote_is_refused():
+    values = example("scope-change")
     for missing in ("quote", "said"):
         with pytest.raises(interfaces.InterfaceError, match=f"{missing} is required"):
             interfaces.write("scope-change", {key: value for key, value in values.items() if key != missing})
@@ -453,22 +476,23 @@ def test_a_scope_change_filled_without_the_person_s_quote_is_refused(catalog):
 FLEET_MESSAGES = ("landing-report", "stop-report", "escalation", "scope-order", "research-done")
 
 
-def test_every_fleet_message_is_a_report_that_leaves_the_person_s_decisions_to_the_person(catalog):
+def test_every_fleet_message_is_a_report_that_leaves_the_person_s_decisions_to_the_person():
+    def fields(name: str) -> dict:
+        return {item["name"]: item for item in template_data(name)["fields"]}
+
     for name in FLEET_MESSAGES:
-        template = catalog[name]
-        fields = {item.name: item for item in template.fields}
-        fixed = interfaces.PLACEHOLDER.sub("", template.message)
+        given = fields(name)
+        fixed = interfaces.PLACEHOLDER.sub("", template_data(name)["message"])
         # a report: it names where the work is, an issue, a pull request or a link
-        assert {"issue", "link", "added"} & set(fields), name
+        assert {"issue", "link", "added"} & set(given), name
         # it never asks: no fixed text of it is a question, and what it needs names the person's part
         assert "?" not in fixed, name
-        if "needs" in fields:
-            assert "the person" in fields["needs"].says, name
-    cases = dict(next(item for item in catalog["escalation"].fields if item.name == "decides").cases)
-    assert cases["person"] == "The person decides; SE brings it to them."
-    assert "the person decides" in catalog["research-done"].message
-    order = {item.name: item for item in catalog["scope-order"].fields}
+        if "needs" in given:
+            assert "the person" in given["needs"]["says"], name
+    assert fields("escalation")["decides"]["cases"]["person"] == "The person decides; SE brings it to them."
+    assert "the person decides" in template_data("research-done")["message"]
+    order = fields("scope-order")
     # a relay of the person's instruction quotes them with the date; a change says how they review it
-    assert order["quote"].required and order["said"].required and order["review"].required
-    assert "word for word" in order["quote"].says and "field report" in order["review"].says
-    assert 'The person, {said}: "{quote}"' in catalog["scope-order"].message
+    assert order["quote"]["required"] and order["said"]["required"] and order["review"]["required"]
+    assert "word for word" in order["quote"]["says"] and "field report" in order["review"]["says"]
+    assert 'The person, {said}: "{quote}"' in template_data("scope-order")["message"]

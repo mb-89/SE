@@ -12,6 +12,7 @@ import (
 	"se/components/checks"
 	"se/components/delegation"
 	"se/components/fleet"
+	publiccheck "se/components/public-check"
 	"se/components/queue"
 	"se/components/render"
 	"se/components/template"
@@ -47,6 +48,7 @@ func main() {
 	cli.Add(mcpLaunchVerb)
 	cli.Add(sessionHookVerb)
 	cli.Add(template.Verb)
+	cli.Add(template.Commands)
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
@@ -60,6 +62,7 @@ func main() {
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}
+	cli.Add(publiccheck.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

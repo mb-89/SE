@@ -349,7 +349,7 @@ def test_near_duplicates_takes_each_functions_tokens_as_its_lines_did(monkeypatc
     of a file's tokens took them, on the fixture's edges and on two of SE's scripts; so its pairs
     are those the filter gave."""
     scripts = {"edges.py": EDGES, "app.py": APP}
-    for path in ("scripts/overhaul.py", "scripts/public_check.py"):
+    for path in ("scripts/overhaul.py", "scripts/hygiene.py"):
         scripts[path] = (ROOT / path).read_text(encoding="utf-8")
     trees = {path: ast.parse(source) for path, source in scripts.items()}
     expected = []
@@ -758,16 +758,11 @@ def test_file_refuses_an_incomplete_judgment_and_writes_nothing(checkout, tmp_pa
     assert refusal in str(raised.value)
 
 
-def test_the_judged_block_s_adapter_finds_what_judgment_problems_finds(checkout):
-    """templates/overhaul-judgment.md checks the block through judgment_problems: on the drafts
-    of the refusal test, and on the complete judgment, its problems are the same."""
-    test = test_file_refuses_an_incomplete_judgment_and_writes_nothing
-    drafts = [judged_draft(checkout, **case[0]) for mark in test.pytestmark
-              if mark.name == "parametrize" for case in mark.args[1]] + [judged_draft(checkout)]
-    for draft in drafts:
-        assert retro.adapter_problems(overhaul.JUDGMENT_TEMPLATE, draft) == overhaul.judgment_problems(
-            overhaul.read_block(draft))
-    assert retro.adapter_problems(overhaul.JUDGMENT_TEMPLATE, drafts[-1]) == []
+def test_the_judged_block_s_adapter_passes_the_complete_judgment(checkout):
+    """templates/overhaul-judgment.md checks the block through the Go engine's checker
+    `overhaul:judgment_problems` (components/template judgment.go), whose refusals the refusal test
+    above reads: the complete judgment passes."""
+    assert retro.adapter_problems(overhaul.JUDGMENT_TEMPLATE, judged_draft(checkout)) == []
 
 
 def test_file_refuses_another_overhauls_draft_and_a_draft_without_its_block(checkout):

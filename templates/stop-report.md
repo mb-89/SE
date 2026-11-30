@@ -3,7 +3,7 @@
 # Escalate and improve): a report of what stopped, what was undone and the next step, never a
 # request for a decision that belongs to the person. SE reads its fields with `work_tickets.py
 # message read stop-report`. Its schema is generated into scripts/interfaces/.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: stop-report
 version: 1.0.0
 kind: interface

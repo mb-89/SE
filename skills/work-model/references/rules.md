@@ -107,8 +107,8 @@ Logging and help never block, and a check that guards something refuses when it 
   through.
 - **Prevents:** a gate that passes what it could not check; work blocked by an optional helper.
 - **Implementations:**
-  - se: [`<se>/scripts/public_check.py`](../../../scripts/public_check.py) exits 2 on a setup
-    error, on a shallow clone that hides commits and on a running se off its pin
+  - se: the public check, `<se>/components/public-check` (`se public-check`),
+    exits 2 on a setup error and on a shallow clone that hides commits
     ([Public safety](../../../AGENTS.md#public-safety)); `field-report --check` refuses a report
     it cannot match to the issue.
 - **Related:** pub-001, pub-007, wrk-006
@@ -155,10 +155,10 @@ only by explicit opt-in or on reopening.
 - **Without it:** an answered draft is refused for a form introduced after it was answered.
 - **Prevents:** mid-work template drift; new required sections imposed on completed answers.
 - **Implementations:**
-  - se: [`templates.py`](../../../scripts/templates.py) records effective template inputs,
-    nested templates and rules, and every parsed document carries them into its checks.
+  - se: the template engine (`components/template`) records effective template inputs, nested
+    templates and rules, and every parsed document carries them into its checks.
 
-    `templates.py renew <template> --body-file <file>` starts a new input phase, on reopen or
+    `se templates renew <template> --body-file <file>` starts a new input phase, on reopen or
     by explicit choice; raising the marker's version to the current version also opts in.
     New and reopened work take the newest inputs; older work may choose to adopt them too.
 
@@ -1199,8 +1199,8 @@ account or an internal host.
 - **Without it:** private names leak into public history, where removing them means rewriting it.
 - **Prevents:** a leaked name, path, address or host; work content in a framework repository.
 - **Implementations:**
-  - se: [`<se>/scripts/public_check.py`](../../../scripts/public_check.py) with the public and the
-    local list, run by the hooks, by `work_tickets.py push` and in CI
+  - se: the public check, `<se>/components/public-check` (`se public-check`),
+    with the public and the local list, run by the hooks, by `work_tickets.py push` and in CI
     ([Public safety](../../../AGENTS.md#public-safety)); work-specific content lives in separate
     repositories that use se as a module.
 - **Related:** pub-002, pub-005, gen-003

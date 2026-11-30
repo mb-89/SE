@@ -2,7 +2,7 @@
 # The comment the integrator writes on a work issue once it resumes a worker session that stopped on
 # a usage limit, at most once per issue (docs/fleet.md "Fleet check"). Its schema is generated into
 # scripts/interfaces/; limit_restart.py's remedy quotes the line written through it, and its
-# RESTARTED finds it by its prefix. scripts/templates.py's docstring owns this note's format.
+# RESTARTED finds it by its prefix. components/template's package doc owns this note's format.
 name: limit-restart
 version: 1.0.0
 kind: interface

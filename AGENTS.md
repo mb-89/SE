@@ -129,9 +129,10 @@
   - It also fails where README.md is not one page with its one command first (`scripts/readme.py`,
     the guidance note [readme-is-one-page](guidance/readme-is-one-page.md)); the commit hook runs the
     same check, and the `check` job's `showcase` runs that command on a fresh runner.
-  - It also warns at each import of the Python template engine (`templates`, `se_templates`)
-    outside its own files: a script asks the Go engine through `scripts/template_door.py`; the
-    landing that moves the last caller sets its level to `error` (its check `template-engine`).
+  - It also fails on an import of a Python template engine (`templates`, `se_templates`, now
+    deprecated forwards to `se templates`) in a script or a component (its check
+    `template-engine`) or a test (its check `template-engine-tests`): the Go engine is the only
+    one, which a script asks through `scripts/template_door.py`.
   - It also fails where SE's checkout fails its public check, with SE's own line of history
     ([Public safety](#public-safety)).
   - It also fails on a reach outside a declared door (`se doors`, `components/checks/doors.go`,
@@ -179,7 +180,7 @@
 - Fixes: `uv run python scripts/work_tickets.py format` writes what the `check` job's generated
   checks refuse; SE runs no code formatter or linter, and its other checks have no fix to apply.
   - the layout (`se_plugin.py check`);
-  - the interface templates' generated schemas (`templates.py interfaces --check`, held by
+  - the interface templates' generated schemas (`interfaces.py check`, held by
     `tests/test_interfaces.py`);
   - the command reference (`docs/work-commands.md`) with its components' declarations (`work_tickets.py docs
     --check`).
@@ -215,7 +216,8 @@ section owns the check that enforces them.
   (`<name>`, `alice`, `example.com`).
 - A generic commit identity: [pub-002](src/skills/work-model/references/rules.md#pub-002-a-generic-commit-identity).
 
-`scripts/public_check.py` enforces the rule on tracked file names and contents (binary files as bytes),
+The public check, SE's Go component `components/public-check` (`se public-check`), enforces the rule
+on tracked file names and contents (binary files as bytes),
 commit messages and author and committer identities. It prints locations and pattern labels, never the
 matched text; exit code 0 passed, 1 hits, 2 setup error.
 
@@ -246,7 +248,7 @@ pass it; they refuse:
   - A pull request's gate scans the checked-out merge of its head into its base, the tree its
     landing lands, by that tree's allow list (`--rev HEAD`); its range is the commits its head
     holds and its base does not.
-  - A push's range is `public_check.py --push`'s, by branch. To the integration branch: the
+  - A push's range is `se public-check --push`'s, by branch. To the integration branch: the
     commits after its old tip, or where that tip is unknown those no other branch holds, gated
     whole.
   - To a work branch, where the integration branch is the default branch and origin's ref for it
@@ -272,7 +274,7 @@ pass it; they refuse:
 
 | List | Where it lives | What it holds |
 |---|---|---|
-| The public list | `scripts/public-check-terms.toml`, read from the se module the check runs from | the generic patterns every source is checked against: user profile paths (`X:\Users\<name>`, `/home/<name>`, `/Users/<name>`), e-mail addresses other than `*@users.noreply.github.com` and `example.*`, enterprise GitHub hosts (GitHub Enterprise Cloud subdomains), machine names in UNC paths |
+| The public list | `components/public-check/terms.toml`, built into the se binary that runs the check | the generic patterns every source is checked against: user profile paths (`X:\Users\<name>`, `/home/<name>`, `/Users/<name>`), e-mail addresses other than `*@users.noreply.github.com` and `example.*`, enterprise GitHub hosts (GitHub Enterprise Cloud subdomains), machine names in UNC paths |
 | The local list | `.public-check.local` at the root of each source (a repository or a vault); a linked git worktree without one uses its main checkout's | terms that must never be written down here |
 | The machine-level list (retired) | `~/.se/private-terms.txt`, `SE_PRIVATE_TERMS` | while one is configured, the check stops and names where its terms go, `<source>/.public-check.local` |
 
@@ -283,7 +285,7 @@ pass it; they refuse:
   - a case-insensitive regex, a term this source keeps private; hits name only its line number;
   - `remote:<remote name> <regex>`, a term only of a push to that remote;
     - the pre-push hook and `work_tickets.py push` name the destination
-      (`public_check.py --remote`), and its gate is every commit that remote does not hold yet,
+      (`se public-check --remote`), and its gate is every commit that remote does not hold yet,
       so a commit fetched from another remote is checked on its way there;
     - a check for another remote than origin records no verdict, as its terms are not origin's;
     - a line naming no remote of the checkout is warned about, by its line;
@@ -322,9 +324,11 @@ pass it; they refuse:
     (`se start-hooks`, the `se` binary's, components/start).
 - Pushes of the integration branch: pre-push and `work_tickets.py push` also need the verdicts the
   [work model](src/skills/work-model/references/delivery.md#integration-branch) names.
-- By hand: `uv run python scripts/public_check.py --repo <path>` (`--help` for the options).
+- By hand: `se public-check --repo <path>` (`se help public-check` for the options); the hooks run
+  it through `.githooks/se-check`, which builds it from se's `components/` where no binary carries
+  it, and SE's scripts through `scripts/public_check_door.py`.
 - History already pushed that the commit gates refuse is rewritten once, on a fresh clone, by
-  `scripts/rewrite_history.py --repo <clone>`, whose docstring owns what it changes; it pushes
-  nothing.
+  `se public-check rewrite --repo <clone>`, whose source (`components/public-check/rewrite.go`)
+  owns what it changes; it pushes nothing.
 
 Never bypass the hooks: [pub-006](src/skills/work-model/references/rules.md#pub-006-never-bypass-the-hooks).

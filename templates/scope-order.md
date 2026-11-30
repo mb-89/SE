@@ -3,8 +3,8 @@
 # issues added or removed, the order they land in and which issue owns which files. It relays the
 # person's instruction in their own words with its date, and says how the person still reviews
 # the change. The integrator reads its fields with `work_tickets.py message read scope-order`. Its
-# schema is generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's
-# format.
+# schema is generated into scripts/interfaces/. components/template's package doc owns this
+# note's format.
 name: scope-order
 version: 1.0.0
 kind: interface

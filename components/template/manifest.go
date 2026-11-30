@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-// Template manifests (scripts/templates.py "Template manifests"): templates/<name>/manifest.md and
+// Template manifests (the package doc, "Template manifests"): templates/<name>/manifest.md and
 // its template nodes beside it, obs's note types, read as the data a note gives (noteData), so
 // every reader after the load is the one for both forms.
 
-// manifestData is templates.py `manifest_data`: the manifest <name>/manifest.md of files, with its
+// manifestData is the manifest <name>/manifest.md of files, with its
 // nodes, as the data build reads, and the text its digest covers: the manifest's, then each
 // template node's in its order, a NUL byte between.
 func manifestData(name string, files map[string]string, whereOf func(string) string) (Object, string, error) {
@@ -104,7 +104,7 @@ func manifestData(name string, files map[string]string, whereOf func(string) str
 		{"manifest", true}}, strings.Join(texts, "\x00"), nil
 }
 
-// templateNode is templates.py `_template_node`: a template node as the entry of its field, nil
+// templateNode is a template node as the entry of its field, nil
 // for an ordinary chapter, a note without obs.guidance.
 func templateNode(text, where, target, alias string) (Object, error) {
 	if !strings.HasPrefix(strings.ReplaceAll(text, "\r\n", "\n"), "---\n") {
