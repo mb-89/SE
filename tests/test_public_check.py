@@ -343,20 +343,6 @@ def repository_files(repo: Path) -> dict[str, bytes]:
             for path in sorted(repo.rglob("*")) if path.is_file()}
 
 
-def session_free_hooks(tmp_path: Path) -> str:
-    """A core.hooksPath of se's own hooks, copied beside a link to se's scripts in `tmp_path`, so
-    `.githooks/se-check` finds no session binary: the one a session's start names in se's
-    checkout (`.se/.runtime/kern.path`) comes before `~/.se/bin/se`, and once it carries
-    `public-check` it would run in place of the test's stub."""
-    se = tmp_path / "se"
-    shutil.copytree(SE_ROOT / ".githooks", se / ".githooks")
-    try:
-        (se / "scripts").symlink_to(SE_ROOT / "scripts", target_is_directory=True)
-    except OSError:  # a host without symlinks copies them
-        shutil.copytree(SE_ROOT / "scripts", se / "scripts")
-    return f"{se.as_posix()}/.githooks"
-
-
 def se_hooks_path() -> str:
     """The core.hooksPath setup writes into another repository: se's .githooks, by the path the
     fake's `rev-parse --show-toplevel` answers for se's checkout."""
@@ -546,7 +532,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
-        git(hooked, "config", "core.hooksPath", session_free_hooks(tmp_path))
+        # se's hooks from a root of their own, which names no session binary: in a checkout whose
+        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        shadow = tmp_path / "se"
+        shadow.mkdir()
+        for entry in (".githooks", "scripts"):
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"

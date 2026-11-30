@@ -100,6 +100,14 @@ When `queue` lists nothing to integrate, run `work_tickets.py fleet-check` once 
 remedies that are yours (restarting a worker you started, deleting a stray branch whose issue
 closed); report the others to SE as they are, filing nothing.
 
+Where the session tools reach your sessions, run it with `--sessions <file>`, as
+[Fleet check](../docs/fleet.md#fleet-check) says. Answer or redirect each `waiting for input`
+finding in the same turn, never leaving it for a later one:
+
+- answer it with one message to the session where the answer is yours to give, such as telling a
+  worker to decide, record the decision in its field report and deliver;
+- otherwise redirect it to SE with the session, its title and its request.
+
 Workers announce a delivery with one status-aware message, the delivery notice `field report in PR
 #<m> for <branch>` (the interface template `templates/delivery-notice.md`). A
 worker's delivery message can arrive minutes late, or never where the worker's prompt named no

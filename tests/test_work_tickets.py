@@ -1793,6 +1793,53 @@ def test_fleet_check_reports_a_worker_stopped_on_a_usage_limit_and_restarts_it_o
     assert asked == [["fleet/findings"]]
 
 
+def test_fleet_check_names_the_blocked_se_session_waiting_for_input_with_its_request(
+        tmp_path: Path, monkeypatch, capsys) -> None:
+    """The acceptance of work issue fleet-check-names-blocked-sessions: of three SE sessions, one
+    blocked, one working and one completed, only the blocked one is named, with its request."""
+    door = FakeFleet([])
+    monkeypatch.setattr(work_tickets, "Fleet", door)
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
+    asked = []
+    monkeypatch.setattr(work_tickets.sibling("kern_names"), "read",
+                        lambda root, names: asked.append(names))
+
+    def listed(ident: str, title: str, bucket: str, **more: object) -> dict:
+        return {"id": ident, "title": title, "status_bucket": f"SESSION_STATUS_BUCKET_{bucket}",
+                "updated_at": "2026-11-29T21:54:02Z", "events": {"data": []}, **more}
+
+    sessions = tmp_path / "sessions.json"
+    sessions.write_text(json.dumps({"data": [
+        listed("session_b", "SE/repo/worker/105/hot-test", "BLOCKED",
+               post_turn_summary={"needs_action": "say \"deliver #105\""}),
+        listed("session_w", "SE/repo/worker/106/busy", "WORKING"),
+        listed("session_c", "SE/repo/worker/107/done", "COMPLETED")]}),
+        encoding="utf-8", newline="\n")
+    arguments = ["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo",
+                 "--sessions", str(sessions)]
+    assert work_tickets.main([*arguments, "--json"]) == 1
+    finding, = json.loads(capsys.readouterr().out)["findings"]
+    assert (finding["kind"], finding["issue"], finding["branch"]) == (
+        work_tickets.WAITING_KIND, 105, "hot-test")
+    assert finding["what"] == ("session session_b (SE/repo/worker/105/hot-test) waits for input "
+                               "since 2026-11-29T21:54Z: say \"deliver #105\"")
+    assert finding["remedy"].startswith("in this turn, answer it with one message to session session_b")
+    assert work_tickets.main(arguments) == 1
+    assert capsys.readouterr().out.splitlines()[0].startswith("waiting for input #105: session session_b")
+    assert asked == []  # the core holds no sessions: with --sessions it is not read
+
+
+def test_a_waiting_session_of_another_repository_names_no_issue_of_this_one() -> None:
+    found, = work_tickets.waiting_findings([{
+        "id": "session_k", "title": "SE/kern/worker/105/hot-test", "status_bucket": "blocked"}],
+        "repo")
+    assert (found["issue"], found["branch"]) == (0, None)
+    assert "SE/kern/worker/105/hot-test" in found["what"]
+    assert work_tickets.fleet_report([work_tickets.Finding(**{**found, "holds": ()})],
+                                     as_json=False).startswith("waiting for input: session session_k")
+
+
 def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
         tmp_path: Path, monkeypatch, capsys) -> None:
     kern_names = work_tickets.sibling("kern_names")
@@ -2401,9 +2448,9 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
     calls = pause_door(monkeypatch, paused, lambda arguments: "[]")  # no escalations
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets, "delivered_pull_requests", lambda root, repo: [])
-    monkeypatch.setattr(work_tickets, "ready_issues",
+    monkeypatch.setattr(work_tickets, "go_startable",
                         lambda root, repo, all_repos: [{"number": 1, "title": "feat/one"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos: 2)
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos: 2)
 
     code = work_tickets.main(["queue", "--worktree", str(worktree), "--repo", PAUSE_REPO])
 
@@ -2414,33 +2461,6 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
         assert "ready #1" not in captured.out  # nothing to start is offered
     else:
         assert code == 0 and "ready #1 feat/one" in captured.out
-
-
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
-    calls = pause_door(monkeypatch, paused,
-                       lambda arguments: "" if arguments[:2] in (["issue", "edit"], ["issue", "comment"])
-                       else '{"body": ""}' if arguments[:2] == ["issue", "view"]
-                       else "[]" if arguments[:2] == ["pr", "list"] else None)
-    read: list[int] = []
-    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, allow_shared=False:
-                        read.append(1) or [{"number": 5, "title": "feat/five"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
-    monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "claim",
-                        lambda root, number, repo, branch, commit, reuse=False: ("origin", "1"))
-
-    code = work_tickets.main(["start", "5", "--cloud-agent", "bot", "--worktree", str(worktree),
-                              "--repo", PAUSE_REPO])
-
-    captured = capsys.readouterr()
-    if paused:
-        assert_paused_refusal(code, captured.err, "start")
-        assert only_the_pause_search(calls) and read == []  # nothing read, nothing labelled
-    else:
-        assert code == 0 and "Started #5" in captured.out
-        assert ["issue", "edit", "5", "--add-assignee", "bot", "--remove-label", "ready",
-                "--add-label", "in-progress", "--repo", PAUSE_REPO] in calls
 
 
 @pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
