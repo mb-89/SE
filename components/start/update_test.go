@@ -109,6 +109,7 @@ func updating(t *testing.T, nested ...map[string]any) *repos {
 	released := pins("3.0.0", "2.0.0")
 	released["docs/upgrading.md"] = "# Upgrading\n\n## SE 2\n\nStep two.\n\n## SE 3\n\nStep three.\n\n## lib 2\n\nLib step.\n"
 	r.git.release(r.upstream, "3.0.0", released)
+	write(t, filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"), "the se binary 2.0.0\n") // the binary 3.0.0 pins, placed
 	r.programs.finder = func(dir string, argv []string) (string, string, int) {
 		switch {
 		case holds(argv, "breaking"):
@@ -323,7 +324,7 @@ func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
 	if !ok {
 		t.Fatal(lines)
 	}
-	equal(t, lines[3], "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
 	equal(t, c.bins, []string{old, pinned})
 	equal(t, readFile(t, filepath.Join(runtime, "kern.path")), pinned+"\n")
 	again, _ := start.Update(ctx, w, r.request())
@@ -423,4 +424,78 @@ func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *
 		" keeps running se-1.0.0, as its pinned binary is not in place: the pinned se 1.1.0 is not in place at ") {
 		t.Fatal(lines, c.ran)
 	}
+}
+
+// placing answers `bootstrap.sh --release-binary` of the moved SE as its start does: the pinned
+// binary put in place, linked nowhere; its calls in order, with the cores' own.
+func placing(t *testing.T, r *repos, c *cores, binaries ...string) (start.World, *[]string) {
+	os.Remove(filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")) // the release's binary, not placed yet
+	write(t, filepath.Join(r.se, "scripts", "bootstrap.sh"), "# SE's start up to an interpreter\n")
+	order := &[]string{}
+	moved := r.programs.run
+	w := r.world()
+	w.Run = func(ctx context.Context, dir string, argv []string) (string, string, int, error) {
+		if argv[0] == "bash" && holds(argv, "--release-binary") {
+			*order = append(*order, "place")
+			pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")
+			write(t, pinned, "the se binary 2.0.0\n")
+			os.Chmod(pinned, 0o755)
+			return pinned + "\n", "", 0, nil
+		}
+		for _, binary := range binaries {
+			if argv[0] == binary {
+				*order = append(*order, argv[1])
+				return c.run(ctx, dir, argv)
+			}
+		}
+		return moved(ctx, dir, argv)
+	}
+	w.Feed = c.feed
+	return w, order
+}
+
+// linked is what `~/.se/bin/se` runs: the file its link names, else its copy's content.
+func linked(t *testing.T, r *repos) string {
+	stable := filepath.Join(r.base, "home", ".se", "bin", "se")
+	if target, err := os.Readlink(stable); err == nil {
+		return target
+	}
+	return readFile(t, stable)
+}
+
+func TestTheUpdatePlacesTheMovedReleasesPinnedBinaryBeforeItRestartsTheCoreOnIt(t *testing.T) {
+	// obs-html's update to SE 24.0.0 left the session's `se` on the old se-2.17.0, and `se boot`
+	// failed until `bootstrap.sh --binary` placed the pinned se-4.2.2 (SE#2229): the update
+	// places the moved release's pinned binary first, points ~/.se/bin/se at it, then restarts the
+	// core on it.
+	r := updating(t)
+	pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")
+	old := filepath.Join(r.base, "home", ".se", "bin", "se-1.0.0")
+	write(t, old, "the se binary 1.0.0\n")
+	runtime := filepath.Join(r.project, ".se", ".runtime")
+	write(t, filepath.Join(runtime, "kern.path"), old+"\n")
+	write(t, filepath.Join(runtime, "standing.json"), "{}")
+	c := &cores{answers: map[string][3]any{"stop": {0, "se: stopped pid 5\n", ""}, "start": {0, "se: started\n", ""}}}
+	w, order := placing(t, r, c, old, pinned)
+	lines, ok := start.Update(ctx, w, r.request())
+	if !ok {
+		t.Fatal(lines)
+	}
+	equal(t, *order, []string{"place", "stop", "start"})
+	equal(t, c.bins, []string{old, pinned})
+	equal(t, linked(t, r), "se-2.0.0")
+	lineWith(t, lines, "se: ~/.se/bin/se runs se-2.0.0, the binary the moved SE pins")
+	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+}
+
+func TestTheUpdateWithNoCoreStandingStillPlacesAndLinksTheMovedReleasesBinary(t *testing.T) {
+	r := updating(t)
+	c := &cores{answers: map[string][3]any{}}
+	w, order := placing(t, r, c)
+	lines, ok := start.Update(ctx, w, r.request())
+	if !ok {
+		t.Fatal(lines)
+	}
+	equal(t, *order, []string{"place"})
+	equal(t, linked(t, r), "se-2.0.0")
 }

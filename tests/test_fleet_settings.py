@@ -232,7 +232,8 @@ def test_the_apply_sets_ses_settings_on_each_repository_that_holds_an_se_toml_an
     assert f"changed: {OWNER}/beta: ruleset: created 'main'" in out
     assert f"changed: {OWNER}/alpha: repository.has_wiki: set false, was true" in out
     assert not any(line.startswith("refused") for line in out)
-    assert ", 0 could not be applied, " in out[-1] and out[-1].endswith("in 2 repositories")
+    assert ", 0 could not be applied, " in out[-1] and out[-1].endswith("in 2 repositories, 1 outside the token")
+    assert f"outside: {OWNER}/gamma: outside the token: its se.toml answers HTTP 404" in out
     text = summary.read_text(encoding="utf-8")
     assert text.startswith("## SE's GitHub settings\n") and f"`{OWNER}/alpha`, `{OWNER}/beta`" in text
 
@@ -256,6 +257,33 @@ def test_a_setting_the_apply_cannot_reach_is_in_the_summary_and_fails_the_run(
     # The rest is applied all the same.
     holds_ses_settings(github, f"{OWNER}/beta")
     assert github.repositories[f"{OWNER}/alpha"]["has_wiki"] is False
+
+
+def test_a_repository_whose_se_toml_the_token_cannot_read_is_listed_outside_it_and_the_rest_applied(
+        worktree, github, tmp_path, capsys):
+    """The workflow's first run (actions run 46359694352) aborted on one repository's se.toml
+    answering HTTP 403: the token's own access is the list of managed repositories, so one it
+    cannot read is listed as outside the token and the others are applied (SE#2293)."""
+    github.repository(f"{OWNER}/epsilon", ("se.toml",))
+    github.refused.add(f"{OWNER}/beta/contents")
+    before = json.dumps([github.repositories[f"{OWNER}/beta"], github.labels[f"{OWNER}/beta"]])
+    summary = tmp_path / "summary.md"
+    assert run(worktree, "--summary", str(summary), command="settings-apply") == 0
+    for slug in (f"{OWNER}/alpha", f"{OWNER}/epsilon"):
+        holds_ses_settings(github, slug)
+    assert json.dumps([github.repositories[f"{OWNER}/beta"], github.labels[f"{OWNER}/beta"]]) == before
+    out = capsys.readouterr().out.splitlines()
+    assert f"outside: {OWNER}/beta: outside the token: its se.toml answers HTTP 403" in out
+    assert f"outside: {OWNER}/gamma: outside the token: its se.toml answers HTTP 404" in out
+    assert out[-1].endswith("in 2 repositories, 2 outside the token")
+    text = summary.read_text(encoding="utf-8")
+    assert f"Outside the token: `{OWNER}/beta`, `{OWNER}/gamma`" in text
+
+    # A refused setting of a reachable repository still fails the run, naming it.
+    github.refused.add(f"{OWNER}/alpha/actions")
+    assert run(worktree, command="settings-apply") == 1
+    out = capsys.readouterr().out
+    assert f"refused: {OWNER}/alpha: actions." in out and f"refused: {OWNER}/beta" not in out
 
 
 def test_the_token_reaches_gh_only_from_its_environment_and_no_output_holds_it(
@@ -311,7 +339,10 @@ def test_the_check_compares_every_repository_that_holds_an_se_toml_and_changes_n
     assert [line for line in lines if line.startswith("difference")] == [
         f"difference: {OWNER}/alpha: labels.\"work\": recorded 'work', not live",
         f"difference: {OWNER}/beta: repository.allow_merge_commit: recorded false, live true"]
-    assert not any("gamma" in line or "delta" in line or "/old" in line for line in lines)
+    assert not any("delta" in line or "/old" in line for line in lines)
+    # gamma holds no se.toml: listed outside the token, never compared.
+    assert [line for line in lines if "gamma" in line] == [
+        f"outside: {OWNER}/gamma: outside the token: its se.toml answers HTTP 404"]
 
 
 def test_the_check_reports_no_difference_where_every_door_reads_the_recorded_values(
