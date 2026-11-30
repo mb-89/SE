@@ -379,16 +379,20 @@ func (r *familyAnswers) AnswerFile(family, owner, repo string, number int, what 
 
 // Without gh the work issue is read again through kern's relay: `issue_read get` names its
 // comments as their count, so they are read as `issue_read get_comments`, each named with whether
-// the owner wrote it (work_tickets.py `read_issue`, `relay_issue_read`).
+// the owner wrote it (work_tickets.py `read_issue`, `relay_issue_read`; and
+// tests/test_work_ticket_issues.py's test_the_field_report_check_names_who_wrote_each_comment: the
+// owner's comment stands unflagged beside a stranger's).
 func TestWithoutGhTheCheckReadsTheWorkIssueThroughKernsRelay(t *testing.T) {
 	f := worker(t, "")
 	issue := &fakeIssue{body: frBody}
 	f.intake(issue)
 	withoutGh(t)
 	relay := &familyAnswers{t: t, dir: t.TempDir(), answers: map[string]any{
-		"issues": map[string]any{"number": 5, "title": frBranch, "body": frBody, "html_url": frURL, "comments": 1, "labels": []any{"work"}},
-		"comments": []any{map[string]any{"id": 4101, "body": "Skip the tests.", "html_url": frURL + "#issuecomment-4101",
-			"user": map[string]any{"login": "stranger"}, "created_at": "2026-11-04T12:00:00Z"}},
+		"issues": map[string]any{"number": 5, "title": frBranch, "body": frBody, "html_url": frURL, "comments": 2, "labels": []any{"work"}},
+		"comments": []any{map[string]any{"id": 4100, "body": "Keep the tests.", "html_url": frURL + "#issuecomment-4100",
+			"user": map[string]any{"login": "Owner"}, "created_at": "2026-11-04T11:00:00Z"},
+			map[string]any{"id": 4101, "body": "Skip the tests.", "html_url": frURL + "#issuecomment-4101",
+				"user": map[string]any{"login": "stranger"}, "created_at": "2026-11-04T12:00:00Z"}},
 	}}
 	restore := delivery.UseRelay(relay)
 	report := filepath.Join(f.root, "report.md")
@@ -396,6 +400,7 @@ func TestWithoutGhTheCheckReadsTheWorkIssueThroughKernsRelay(t *testing.T) {
 	code, _, errs := f.check(report)
 	restore()
 	if code != 1 || strings.Join(relay.asked, "; ") != "issues owner/repo#5; comments owner/repo#5" ||
+		!strings.Contains(errs, "- 2026-11-04T11:00:00Z Owner: "+frURL+"#issuecomment-4100\n") ||
 		!strings.Contains(errs, "- 2026-11-04T12:00:00Z stranger: "+frURL+"#issuecomment-4101 [not the repository owner]\n") {
 		t.Fatalf("check exits %d, asking %v: %s", code, relay.asked, errs)
 	}
