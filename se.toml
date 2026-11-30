@@ -194,8 +194,10 @@ version = "^0.6.0"
 [workers]
 local = 4
 
-[timeline]
-repositories = ["SE", "obs", "kern", "obs-html"]
+# The work root where no host opens one, as where CI builds the Timeline: the repositories being
+# worked on, each beside SE's home (components/README.md "The work queue"). A host's own folders win.
+[work]
+repositories = ["SE", "obs", "kern", "obs-html", "obs-html-style-generic"]
 
 # The repositories SE watches for outside issues, each with the last issue number that existed
 # before the fleet marked its own (work model "Outside issues"); a bare name lies beside SE's home.

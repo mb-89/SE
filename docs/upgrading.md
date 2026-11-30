@@ -762,6 +762,14 @@ On main, released as 17.0.0 at the next release.
     templates, so update it first.
 - **Check:** `git grep -nE '(se_)?templates\.py'` prints no command line, and
   `se templates list --owned` names `tests/test_*.py: python-test`.
+
+### The work root is `[work] repositories`
+
+- **Change:** `se work-queue` and the Timeline read the repositories from the host's folders, else,
+  as on CI, from `se.toml` `[work] repositories`; `[timeline] repositories` is gone.
+- **Steps:** rename `[timeline] repositories` to `[work] repositories`; `[timeline] ages` stays.
+- **Check:** `se work-queue --roots` prints each repository with its source.
+
 ### A landing starts no worker, and keeps the integrator's scope
 
 - **Change:** `integrate`'s close-out claims and starts nothing itself, on a local device as in

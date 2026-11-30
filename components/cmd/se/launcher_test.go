@@ -58,7 +58,7 @@ func TestAnEmptyFolderWithSEInstalledListsSEsToolsThroughTheLaunch(t *testing.T)
 		return strings.Join(names, " ")
 	}
 	launched := list(exec.Command(se, "mcp-launch", "--se", seRoot, "--root", project))
-	if launched != "github_write greeting guidance integration overhaul queue status templates templates_write" {
+	if launched != "github_write greeting guidance integration overhaul queue status templates templates_write work_queue" {
 		t.Fatalf("through the launch an empty folder is offered %q, and wants SE's tools", launched)
 	}
 	if bare := list(exec.Command(se, "mcp", "--root", project)); bare != "status" {

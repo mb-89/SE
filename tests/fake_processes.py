@@ -349,6 +349,38 @@ def se_review_verb(invocation: Invocation) -> str | None:
     return None
 
 
+def is_se_origin(invocation: Invocation) -> bool:
+    """A call of origin's branch read in Go, `se origin branches` (work_tickets.py origin_branches)."""
+    return is_se(invocation) and invocation.words[1:3] == ["origin", "branches"]
+
+
+def se_origin(invocation: Invocation) -> Answer:
+    """`se origin branches` answered from the git door: the fetch and the read of origin's refs the
+    Go component makes (components/origin `Branches`, held there on kern's git fake), through
+    SE's git door, which the test's fake answers; the answer is the component's JSON, each tip's
+    committer time in RFC 3339 UTC."""
+    from datetime import datetime, timezone
+
+    import git_door
+
+    request = json.loads(invocation.stdin.decode("utf-8"))
+    root = Path(request["dir"])
+    if request.get("fetch"):
+        done = git_door.run("fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*", root=root)
+        if done.returncode:
+            return Answer(1, "", f"se origin branches: git fetch: {done.stderr.strip()}\n")
+    listed = git_door.run("for-each-ref", "--format=%(refname:lstrip=3)%09%(committerdate:iso-strict)",
+                          "refs/remotes/origin/", root=root)
+    if listed.returncode:
+        return Answer(1, "", f"se origin branches: git for-each-ref: {listed.stderr.strip()}\n")
+    found = {}
+    for line in listed.stdout.splitlines():
+        name, _, when = line.partition("\t")
+        if name and name != "HEAD" and when:
+            found[name] = datetime.fromisoformat(when).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return Answer(0, json.dumps(found) + "\n", "")
+
+
 def se_review(invocation: Invocation) -> Answer:
     """`se review-due` and `se review-filing` answered in-process by the review door's fakes, which
     the door's contract (tests/test_review_door.py) holds to the Go review."""
@@ -820,6 +852,8 @@ class FakeProcesses:
             return se_template
         if se_review_verb(invocation):
             return se_review
+        if is_se_origin(invocation):
+            return se_origin
         if is_queue_status(invocation):
             return queue_status()
         if is_queue_init(invocation):
