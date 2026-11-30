@@ -20,7 +20,7 @@ def binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     named = tmp_path / "se-9.9.9"
     named.write_text("", encoding="utf-8")
     (tmp_path / ".se" / ".runtime").mkdir(parents=True)
-    (tmp_path / ".se" / ".runtime" / "kern.path").write_text(f"{named}\n", encoding="utf-8")
+    go_door.session_file(tmp_path).write_text(f"{named}\n", encoding="utf-8")
     monkeypatch.setattr(go_door.shutil, "which", lambda name: None)  # no other se binary is placed
     return named
 

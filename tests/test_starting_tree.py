@@ -25,6 +25,7 @@ import pytest
 import child_environment
 import fake_git
 import git_door
+import go_door
 import process_door
 import work_tickets
 
@@ -134,7 +135,7 @@ def load(path: Path):
 def se_checkout(tmp_path: Path, monkeypatch) -> Path:
     """A checkout standing in for SE's own (work_tickets.CHECKOUT): main holds the landing code that
     reads the public check's terms beside it, and the branch `move` moves those terms elsewhere, as
-    PR #2178 did. Its runtime folder holds the session's kern path."""
+    PR #2178 did. Its runtime folder names the session's binary (go_door.py `session_file`)."""
     root = fake_git.init(tmp_path / "se", "-b", "main")
     git("-C", str(root), "config", "user.name", "alice")
     git("-C", str(root), "config", "user.email", "alice@example.com")
@@ -153,7 +154,7 @@ def se_checkout(tmp_path: Path, monkeypatch) -> Path:
     git("-C", str(root), "commit", "-q", "-m", "Move the public check's terms")
     git("-C", str(root), "switch", "-q", "main")
     (root / ".se" / ".runtime").mkdir(parents=True)
-    (root / ".se" / ".runtime" / "kern.path").write_text("/opt/se/bin/se-4.4.0\n", encoding="utf-8")
+    go_door.session_file(root).write_text("/opt/se/bin/se-4.4.0\n", encoding="utf-8")
     monkeypatch.setattr(work_tickets, "CHECKOUT", root)
     return root
 
@@ -169,7 +170,7 @@ def test_a_landing_whose_branch_moves_a_data_file_its_code_reads_lands(se_checko
     def landing(argv, options, channel, err) -> int:
         tree = Path(argv[1]).parents[1]
         seen["head"] = git("-C", str(tree), "rev-parse", "HEAD")
-        seen["kern"] = (tree / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8")
+        seen["kern"] = go_door.session_file(tree).read_text(encoding="utf-8")
         git("-C", str(root), "merge", "--no-ff", "-q", "-m", "Integrate move", "move")
         seen["merged away"] = not (root / "scripts" / "public-check-terms.toml").exists()
         checker = load(tree / "scripts" / "public_check.py")  # main's code, as the child imports it
@@ -198,7 +199,7 @@ def test_a_landing_whose_branch_moves_a_data_file_its_code_reads_lands(se_checko
         load(root / "scripts" / "public_check.py").load_public_terms()
     assert not tree.exists()
     assert git("-C", str(root), "worktree", "list", "--porcelain").count("worktree ") == 1
-    assert (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8") == "/opt/se/bin/se-4.4.0\n"
+    assert go_door.session_file(root).read_text(encoding="utf-8") == "/opt/se/bin/se-4.4.0\n"
 
 
 def test_a_landing_whose_branch_changes_its_hooks_pushes_through_the_starting_trees_hooks(

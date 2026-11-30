@@ -173,7 +173,7 @@ def answer(tool: str, input_: dict) -> object:
 
 @pytest.mark.parametrize("copy", ["checkout", "plugin"])
 def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
-        tmp_path: Path, copy: str, shared_fake_git) -> None:
+        tmp_path: Path, copy: str, shared_fake_git, se_binary: Path) -> None:
     """The acceptance's mechanism against the real core: a streamed command (fleet-check) runs as
     one call through kern's `call.`, from SE's own command line in the checkout kern serves or
     from the plugin's copy of SE, the path the skills name, run in that checkout; the integration
@@ -182,9 +182,7 @@ def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
     the call runs. With kern stopped the same command line hands its plan off again and says that
     it fell back: the fallback."""
     # SE's wiring names SE's Go components too, which the `se` binary carries (components/cmd/se).
-    kern = tmp_path / ("se-binary.exe" if os.name == "nt" else "se-binary")
-    built = run("go", "build", "-o", str(kern), "./cmd/se", cwd=ROOT / "components")
-    assert built.returncode == 0, built.stderr
+    kern = se_binary  # the tree's, which SE's door runs in SE's own checkout (scripts/go_door.py)
     checkout = fake_git.init(tmp_path / "se")  # a repository: SE's origin component reads its refs
     for part in ("components", "scripts", ".se/modules/kern"):  # kern: the clone se.toml pins
         try:
@@ -312,16 +310,14 @@ class Landing:
 
 
 def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
-        tmp_path: Path, shared_fake_git) -> None:
+        tmp_path: Path, shared_fake_git, se_binary: Path) -> None:
     """The relay landing against the real core: `integrate 7` runs as one call through kern, and
     every GitHub step it asks, the reads before the push and each step of the landing plan after it
     (the pause check, the landing pull request, its check, the squash merge, the read-back and the
     close-out), reaches the outbox kern's hook tells the session; the session's answers land it."""
     from test_work_ticket_issues import reported_at
 
-    kern = tmp_path / ("se-binary.exe" if os.name == "nt" else "se-binary")
-    built = run("go", "build", "-o", str(kern), "./cmd/se", cwd=ROOT / "components")
-    assert built.returncode == 0, built.stderr
+    kern = se_binary  # the tree's, which SE's door runs in SE's own checkout (scripts/go_door.py)
     # origin at the path file://localhost/owner/repo.git names, so the checkout's origin reads as
     # a GitHub repository (work_tickets.remote_repo) and the fake pushes to it.
     url = "file://localhost/owner/repo.git"

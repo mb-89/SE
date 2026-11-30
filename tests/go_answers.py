@@ -13,10 +13,10 @@ A request no recording holds fails its test, naming the one command that records
     uv run python tests/go_answers.py record -- <pytest arguments>
 
 runs those tests in this process with SE_RECORD set, where the fake notes each unrecorded request
-(`pending`) and answers it as missing; it then asks the component each one once with `go run` in
-SE's `components/`, through the process door, and writes the answers into the recording, a change
-the pull request shows. Then the tests pass without it. Without pytest arguments it runs the whole
-suite and also drops each recorded answer no test asked. `VERBS` names the verbs answered so.
+(`pending`) and answers it as missing; it then asks the component each one once with the se
+binary of SE's tree (scripts/go_door.py `tree_binary`), through the process door, and writes the
+answers into the recording, a change the pull request shows. Then the tests pass without it.
+Without pytest arguments it runs the whole suite and also drops each recorded answer no test asked. `VERBS` names the verbs answered so.
 """
 
 from __future__ import annotations
@@ -102,21 +102,21 @@ def answer(words: list[str], stdin: bytes) -> tuple[int, str, str]:
                    "`uv run python tests/go_answers.py record -- <this test>`\n")
 
 
-def ran(stderr: str) -> str:
-    """What the verb said on stderr, without the line `go run` adds for its exit code."""
-    lines = stderr.splitlines(keepends=True)
-    return "".join(lines[:-1] if lines and lines[-1].startswith("exit status ") else lines)
-
-
 def record(pytest_args: list[str]) -> int:
     """Run the tests `pytest_args` with SE_RECORD set, then ask the component every request they
     left unrecorded and write its answer; exit code 0 where every one was answered."""
     import pytest
 
     sys.path.insert(0, str(ROOT / "scripts"))
+    import go_door
     import process_door
 
     import go_answers  # the module the tests' fake imports, not this __main__
+
+    binary = go_door.tree_binary(ROOT)  # the tree's, as SE's door runs it in SE's own checkout
+    if binary is None:
+        print("go_answers: go cannot build the se binary of this tree", file=sys.stderr)
+        return 1
 
     os.environ[VARIABLE] = "1"
     recorded_now = failed = 0
@@ -129,7 +129,7 @@ def record(pytest_args: list[str]) -> int:
         if not asked:
             break
         for words, request in asked.values():
-            done = process_door.run(["go", "run", "./cmd/se", *words, *VERBS[tuple(words)]], input=json.dumps(request),
+            done = process_door.run([binary, *words, *VERBS[tuple(words)]], input=json.dumps(request),
                                     capture_output=True, text=True, encoding="utf-8", cwd=COMPONENTS)
             refused = done.returncode == 1 and tuple(words) in REFUSING
             if done.returncode and not refused:
@@ -138,7 +138,7 @@ def record(pytest_args: list[str]) -> int:
                 continue
             answers = read(words[0])
             answers[key(words, request)] = {"words": words, "request": request,
-                                            **({"code": done.returncode, "refused": ran(done.stderr)} if refused
+                                            **({"code": done.returncode, "refused": done.stderr} if refused
                                                else {"answer": json.loads(done.stdout)})}
             write(words[0], answers)
             recorded_now += 1

@@ -388,6 +388,10 @@ darwin is built, not tested. The binary is fetched into
   session's working tree is SE's own checkout, that checkout's, so a session on `main` tests `main`.
 - **A checkout of the core or of an application's Go code:** built from source (warm build 0.12 s,
   one changed file 0.9 to 1.0 s), so its own changes run.
+- **SE's own checkout's checks and tests:** a call made inside SE's checkout runs the binary built
+  from its tree, kept per tree in `.se/.runtime/tree-se/<key>` (`own_checkout` and `tree_binary`
+  in [scripts/go_door.py](../scripts/go_door.py); the hooks' `se-check` through it), as CI builds
+  it: the session's binary, one release, can predate the tree it checks.
 - **The release matches the checkout:** a session runs the release its `release.toml` names, so
   a change to the binary's code without a new version runs the old binary against the new wiring
   (`se-v0.1.0` predated the component `retro-due`, and its core refused main's wiring). SE's suite
