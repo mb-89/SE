@@ -533,7 +533,7 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 	}
 	path, err := env.startClaimed(ctx, g, number, repo, a, branch, cloud, agent)
 	if err != nil && taken != "" {
-		_ = releaseLease(g, taken)
+		_ = env.releaseLease(ctx, g, taken, branch)
 	}
 	return path, err
 }
