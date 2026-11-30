@@ -206,6 +206,11 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		fmt.Fprintf(c.stderr, "error: %s\n", strings.TrimSpace(err.Error()))
 		return 0, refuse("the one acceptance refused HEAD (se delivery accept --run; its reasons above); nothing was pushed")
 	}
+	integration, err := IntegrationBranch(root)
+	if err != nil {
+		return 0, err
+	}
+	fmt.Fprintf(c.stdout, "Accepted: HEAD carries the verdicts the integration branch %s needs\n", integration)
 	description, err := PullRequestBody(issue, report)
 	if err != nil {
 		return 0, err

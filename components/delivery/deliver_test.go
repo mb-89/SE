@@ -248,7 +248,8 @@ func TestDeliverIsIdempotentAndPrintsConfiguredNotification(t *testing.T) {
 			f, pulls, pushed := intaken(t, issue, completeReport(t))
 			write(t, delivery.LocalConfigPath(), "integrator_session = \"ahp-session:/integrator\"\n")
 			code, out, errs := f.deliver()
-			if code != 0 || !strings.Contains(out, "Notify ahp-session:/integrator: field report in PR #7 for "+frBranch+"\n") {
+			if code != 0 || !strings.Contains(out, "Notify ahp-session:/integrator: field report in PR #7 for "+frBranch+"\n") ||
+				!strings.Contains(out, "Accepted: HEAD carries the verdicts the integration branch main needs\n") {
 				t.Fatalf("deliver exits %d: %s%s", code, out, errs)
 			}
 			head := f.git("rev-parse", "HEAD")
