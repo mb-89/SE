@@ -201,6 +201,8 @@ report, and then we collect it in the retros."
    - The complete suite: run the complete suite only where the acceptance names it, otherwise the
      integrator does (where a pin moves, see
      [suite at a moved pin](../skills/work-model/references/delivery.md#suite-at-a-moved-pin)).
+     Draft the field report with its Component kinds before that run: the release guard beside
+     the suite reads them, and a branch that changes the se binary fails it without them.
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
