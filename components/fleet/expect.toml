@@ -34,6 +34,11 @@ name = "github.pull-lists"
 port = "pull-lists"
 value = {}
 
+[[expect]]
+name = "github.open-lists"
+port = "open-lists"
+value = {}
+
 # Origin's branches, each with the committer time of its tip.
 [[expect]]
 name = "origin.branches"
@@ -41,3 +46,8 @@ port = "branches"
 given = "origin is owner/repo with a branch main"
 value = { main = "2026-11-22T09:00:00Z" }
 exact = ["value.main"]
+
+# What the fleet claims: its findings, which the work queue reads.
+[[claim]]
+name = "fleet.findings"
+port = "findings"

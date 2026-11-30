@@ -174,3 +174,33 @@ def test_the_integrators_merge_of_main_onto_a_delivered_branch_pushes_without_an
     accepted(checkout, name="more.txt")
     assert work_tickets.main(["push", "--worktree", str(checkout)]) == 1
     assert "records no work issue and has no field report" in capsys.readouterr().err
+
+
+def test_a_batch_boxs_second_issue_is_delivered_from_the_boxs_one_branch(checkout, monkeypatch, capsys):
+    """Requirement 9 of atomic-issues-batched-boxes (kern#95 on gitfake-answers-delivery-reads): a
+    box claims each issue of its batch for its one branch, so the second issue, recorded as current
+    on the first issue's branch, passes field-report --draft's branch check, push and deliver; a
+    branch no claim names is still refused."""
+    git(checkout, "switch", "-q", "-c", WORK_BRANCH)  # the box's branch, its first issue's title
+    tip = accepted(checkout, name="fix.txt")
+    work_issue(checkout, "second-issue-of-the-batch", comments=(started_comment(WORK_BRANCH, "0" * 40),))
+    issue = work_tickets.load_snapshot(checkout)
+
+    assert work_tickets.delivery_branch(checkout, issue) == WORK_BRANCH  # field-report --draft's check
+    assert work_tickets.main(["push", "--worktree", str(checkout)]) == 0
+    assert git(checkout.parent / "origin.git", "rev-parse", WORK_BRANCH) == tip
+    capsys.readouterr()
+
+    monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
+    monkeypatch.setattr(work_tickets, "open_pull_request_number", lambda *arguments: None)
+    opened: list[list[str]] = []
+    monkeypatch.setattr(work_tickets, "run_gh_with_body",
+                        lambda root, arguments, body: opened.append(arguments) or "https://git.example/o/origin/pull/9\n")
+    work_tickets.delivered_pull_request(checkout, "git.example/o/origin", WORK_BRANCH, "report")
+    assert opened and opened[0][:2] == ["pr", "create"]
+
+    git(checkout, "switch", "-q", "-c", "unclaimed-branch")
+    with pytest.raises(work_tickets.QueueError, match="does not match the work issue's claimed branch"):
+        work_tickets.delivery_branch(checkout, issue)
+    with pytest.raises(work_tickets.QueueError, match=f"is claimed for branch '{WORK_BRANCH}'"):
+        work_tickets.guard_work_publication(checkout, "unclaimed-branch")

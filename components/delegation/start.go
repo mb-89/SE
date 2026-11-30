@@ -406,15 +406,38 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 	return path, toPost, nil
 }
 
-// sharedStartRefusal refuses start of an issue on the part of the work in progress.
-func sharedStartRefusal(number int, found []shared) error {
-	return refuse("Issue #%d is not startable: it touches the same part as the work in progress, %s; send it to that worker, as work on one part goes to one worker (work model, Issues, \"Same part, one issue\"), or start it with --separate \"<why it stands alone>\"",
-		number, sharedLines(found))
+// heldPart refuses a start of issue number on a part another box than branch holds, naming it.
+func heldPart(number int, part, holder string) error {
+	return refuse("Issue #%d is not startable: its part %s is held by box %s (lease %s%s), so no second box runs on it; that box's next pull takes it (work model, \"Atomic issues, batched boxes\")", number, part, holder, leasePrefix, part)
 }
 
-// separateComment records why an issue stands alone although it shares a part.
-func separateComment(found []shared, reason string) string {
-	return "Stands alone although it touches the same part as " + sharedLines(found) + ": " + reason + "\n"
+// leasePart takes the lease of the issue's part for the box branch where the issue carries a part
+// label: whether this start took it now, so a start that fails after it releases it again; refused
+// where another box holds it. An issue on no part takes no lease: it goes to one box as it is
+// claimed.
+func (env Env) leasePart(ctx context.Context, g gitHub, number int, item *Obj, branch string) (string, error) {
+	parts := partsOf(item)
+	if len(parts) == 0 {
+		return "", nil
+	}
+	held, err := readLease(g, parts[0])
+	if err != nil {
+		return "", err
+	}
+	if held != nil {
+		if held.box != branch {
+			return "", heldPart(number, parts[0], held.box)
+		}
+		return "", nil
+	}
+	took, holder, err := takeLease(ctx, env, g, parts[0], branch)
+	if err != nil {
+		return "", err
+	}
+	if !took {
+		return "", heldPart(number, parts[0], holder)
+	}
+	return parts[0], nil
 }
 
 // cloudStart is whether the start is a cloud worker's: on a CI runner or for a named cloud agent.
@@ -423,9 +446,9 @@ func (env Env) cloudStart(a Args) bool {
 }
 
 // heldClaimIssue is work issue number as start takes it on this checkout's own open claim: the claim
-// counts whenever it was made, so the issue need not be labelled ready, only labelled work and none
-// of notStartable but in-progress, which an open claim may carry. Nil where this checkout holds no
-// open claim of it, and start reads the ready issues.
+// counts whenever it was made, so the issue need only be startable as it was claimed (asClaimed),
+// by the work queue's Startable. Nil where this checkout holds no open claim of it, and start reads
+// the ready issues.
 func (env Env) heldClaimIssue(ctx context.Context, g gitHub, number int, repo Repo) (*candidate, error) {
 	branch := claimedBranchHere(env.Root, number)
 	if branch == "" {
@@ -439,7 +462,7 @@ func (env Env) heldClaimIssue(ctx context.Context, g gitHub, number int, repo Re
 		return nil, err
 	}
 	issue := read.Record()
-	if !hasLabel(issue, []string{"work"}) || hasLabel(issue, []string{BacklogLabel, FleetLabel, OffTemplateLabel}) {
+	if startableWhy(repo, issue, true) != "" {
 		return nil, nil
 	}
 	return &candidate{item: issue}, nil
@@ -477,9 +500,8 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		return "", refuse("Issue #%d is not startable", number)
 	}
 	branch := startBranch(env.Root, number, issue.item)
-	separate := a.Str("separate")
-	if len(issue.shared) > 0 && separate == "" {
-		return "", sharedStartRefusal(number, issue.shared)
+	if a.Str("branch") != "" {
+		branch = a.Str("branch")
 	}
 	delivered, err := env.deliveredPullRequests(ctx, repo)
 	if err != nil {
@@ -505,6 +527,20 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 	if agent == "" {
 		agent = env.getenv("SE_CLOUD_AGENT")
 	}
+	taken, err := env.leasePart(ctx, g, number, issue.item, branch)
+	if err != nil {
+		return "", err
+	}
+	path, err := env.startClaimed(ctx, g, number, repo, a, branch, cloud, agent)
+	if err != nil && taken != "" {
+		_ = releaseLease(g, taken)
+	}
+	return path, err
+}
+
+// startClaimed is start once the part is leased: the claim, the worktree, the label, the beat.
+func (env Env) startClaimed(ctx context.Context, g gitHub, number int, repo Repo, a Args, branch string, cloud bool, agent string) (string, error) {
+	var err error
 	path := ""
 	if cloud {
 		if agent == "" {
@@ -518,7 +554,7 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 			return "", err
 		}
 	} else {
-		if path, _, err = env.startWorktree(ctx, number, repo, branch, a.Str("worktree-root"), create); err != nil {
+		if path, _, err = env.startWorktree(ctx, number, repo, branch, a.Str("worktree-root"), !a.On("no-create")); err != nil {
 			return "", err
 		}
 		agent = ""
@@ -530,11 +566,6 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		return "", err
 	}
 	forgetClaim(env.Root, number)
-	if len(issue.shared) > 0 {
-		if err := g.comment(number, separateComment(issue.shared, separate)); err != nil {
-			return "", err
-		}
-	}
 	return path, nil
 }
 
@@ -627,35 +658,12 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	if Int(issue.Get("number")) != number || !truthy(issue.Get("title")) {
 		return "", "", "", refuse("start: the issue read is not #%d: give issue_read's answer of it", number)
 	}
-	labels := map[string]bool{}
-	for _, l := range labelNames(issue) {
-		labels[l] = true
-	}
 	branch := startBranch(env.Root, number, issue)
 	_, _, held := env.ownClaim(ctx, number, repo, branch) // an own claim counts, ready or not
-	if !labels["work"] || (!held && !labels["ready"]) {
-		named := "nothing"
-		if len(labels) > 0 {
-			named = strings.Join(sortedKeys(labels), ", ")
-		}
-		return "", "", "", refuse("Issue #%d is not startable: it is labelled %s, not work and ready", number, named)
+	if why := startableWhy(repo, issue, held); why != "" {
+		return "", "", "", refuse("Issue #%d is not startable: %s", number, why)
 	}
-	var off []string
-	blocks := false
-	for _, l := range notStartable {
-		if labels[l] {
-			off = append(off, l)
-			blocks = blocks || !(held && l == InProgressLabel)
-		}
-	}
-	if blocks {
-		set := map[string]bool{}
-		for _, l := range off {
-			set[l] = true
-		}
-		return "", "", "", refuse("Issue #%d is not startable: it is labelled %s", number, strings.Join(sortedKeys(set), ", "))
-	}
-	if err := refuseHeldStart(number, issue, a.Str("blockers")); err != nil {
+	if err := refuseHeldStart(repo, number, issue, a.Str("blockers")); err != nil {
 		return "", "", "", err
 	}
 	delivered, err := env.deliveredCount(ctx, repo, a.Str("delivered"), "start")
@@ -670,13 +678,12 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	if err != nil {
 		return "", "", "", err
 	}
-	read, err := env.refuseFullStart(ctx, number, repo, inCloud || cloud, a.Str("running"))
-	if err != nil {
+	if _, err := env.refuseFullStart(ctx, number, repo, inCloud || cloud, a.Str("running")); err != nil {
 		return "", "", "", err
 	}
-	unchecked, err := env.refuseSharedStart(ctx, number, issue, repo, a.Str("running"), a.Str("separate"), read)
-	if err != nil {
-		return "", "", "", err
+	unchecked := ""
+	if parts := partsOf(issue); len(parts) > 0 {
+		unchecked = fmt.Sprintf("Without gh no part's lease is taken: #%d is on part %s; where gh is usable, `se box sweep` lists the parts' boxes, and no second box may run on one (work model, \"Atomic issues, batched boxes\")", number, parts[0])
 	}
 	agent := a.Str("cloud-agent")
 	if agent == "" {
@@ -727,21 +734,16 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	return path, url, branch, nil
 }
 
-// refuseHeldStart refuses start without gh while the issue is held: by a native link its answer
-// counts, or by an issue its Blocked by names that is open, closed as not planned, or whose state
-// is not known, the states from the blockers file.
-func refuseHeldStart(number int, issue *Obj, blockersFile string) error {
-	if summary, ok := issue.Get("issue_dependencies_summary").(*Obj); ok {
-		if linked := Int(summary.Get("blocked_by")); linked > 0 {
-			return refuse("Issue #%d is not startable: %d issue(s) linked as blocking it are still open", number, linked)
-		}
+// refuseHeldStart refuses start without gh while a blocker holds the issue, as the work queue's
+// Blocked reads it: a native link its answer counts, or an issue its Blocked by names that is open,
+// closed as not planned, or whose state is not known, the states from the blockers file.
+func refuseHeldStart(repo Repo, number int, issue *Obj, blockersFile string) error {
+	numbers := fleet.Blockers(Str(issue.Get("body")))
+	read := map[int]*Obj{}
+	for _, n := range numbers {
+		read[n] = nil
 	}
-	body := Str(issue.Get("body"))
-	if len(fleet.Blockers(body)) == 0 {
-		return nil
-	}
-	states := map[int]*blockerState{}
-	if blockersFile != "" {
+	if blockersFile != "" && len(numbers) > 0 {
 		data, err := jsonAnswer(blockersFile, "blockers")
 		if err != nil {
 			return err
@@ -759,26 +761,25 @@ func refuseHeldStart(number int, issue *Obj, blockersFile string) error {
 		}
 		for _, v := range list {
 			if o, ok := v.(*Obj); ok && o.Has("number") {
-				s := stateOf(o)
-				states[Int(o.Get("number"))] = &s
+				read[Int(o.Get("number"))] = o
 			}
 		}
 	}
-	holding := holdingBlockers(body, states)
-	if len(holding) == 0 {
+	why := blockedWhy(repo, issue, nil, read)
+	if why == "" {
 		return nil
 	}
 	var unread []string
-	for _, h := range holding {
-		if h.why == "not read" {
-			unread = append(unread, "#"+itoa(h.number))
+	for _, n := range numbers {
+		if read[n] == nil {
+			unread = append(unread, "#"+itoa(n))
 		}
 	}
 	remedy := ""
-	if len(unread) > 0 {
+	if len(unread) > 0 && strings.Contains(why, "could not be read") {
 		remedy = "; read " + strings.Join(unread, ", ") + " with your GitHub tools (issue_read, method get), save the answers unchanged as one JSON list and pass --blockers <file> (" + WithoutGh + ")"
 	}
-	return refuse("Issue #%d is not startable: its Blocked by holds it: %s%s", number, heldBy(holding), remedy)
+	return refuse("Issue #%d is not startable: %s%s", number, why, remedy)
 }
 
 // refuseFullStart refuses start without gh where the worker limit is reached, the workers running
@@ -807,49 +808,12 @@ func (env Env) refuseFullStart(ctx context.Context, number int, repo Repo, cloud
 	return answer, nil
 }
 
-// refuseSharedStart refuses, without gh, an issue on a part an issue in progress touches unless
-// separate gives why it stands alone, which the session then records; read is the issues in
-// progress where the worker limit read them. Without them it gives the line that names the read.
-func (env Env) refuseSharedStart(ctx context.Context, number int, issue *Obj, repo Repo, file, separate string, read any) (string, error) {
-	answer := read
-	if answer == nil {
-		var err error
-		if answer, err = runningAnswer(file); err != nil {
-			return "", err
-		}
-	}
-	if answer == nil {
-		step := env.runningStep(ctx, repo)
-		return fmt.Sprintf("Before the steps above, list the issues in progress with your GitHub tools (%s, %s); where one touches a path #%d's Design owner names, send the work to its worker instead (work model, Issues, \"Same part, one issue\"); pass --running <file> to check it here (%s)",
-			step.Tool, Dumps(step.Arguments, false), number, WithoutGh), nil
-	}
-	issues := answer
-	if o, ok := answer.(*Obj); ok {
-		issues = o.Get("issues")
-	}
-	var active []*Obj
-	if list, ok := issues.([]any); ok {
-		for _, v := range list {
-			if o, ok := v.(*Obj); ok {
-				active = append(active, o)
-			}
-		}
-	}
-	found := sharedParts(Str(issue.Get("body")), active, number)
-	if len(found) > 0 && separate == "" {
-		return "", sharedStartRefusal(number, found)
-	}
-	if len(found) > 0 {
-		fmt.Fprintf(env.Stdout, "Comment on #%d (add_issue_comment): %s\n", number, strings.TrimSpace(separateComment(found, separate)))
-	}
-	return "", nil
-}
-
 // workerTitle is the title of a worker's session for project and its ticket name topic
-// (work_tickets.py session_title, its worker case).
+// (work_tickets.py session_title, its worker case): number is its issue's, or a box's issues joined
+// by `+`, `<n>+<m>`, the first issue's title its topic.
 func workerTitle(project, topic, number string) (string, error) {
-	if !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(number) {
-		return "", refuse("session-title: a worker needs its issue or pull request number: give --number with a positive integer (work model, Visible sessions)")
+	if !regexp.MustCompile(`^[1-9][0-9]*(\+[1-9][0-9]*)*$`).MatchString(number) {
+		return "", refuse("session-title: a worker needs its issue or pull request number, or a box's issue numbers joined by +: give --number with a positive integer, or `<n>+<m>` (work model, Visible sessions)")
 	}
 	if project == "" {
 		return "", refuse("session-title: a worker's title names its project: give the repository's name as GitHub spells it, such as `SE` or `obs` (work model, Visible sessions)")

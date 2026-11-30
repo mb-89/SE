@@ -625,6 +625,156 @@ def version_text(version: tuple[int, int, int]) -> str:
     return ".".join(str(part) for part in version)
 
 
+#: The files at a repository's root that copy its version for a package manager (docs/settings.md
+#: "Version copies"), each where it holds one and git does not ignore it; go.mod's module path
+#: holds only the major, which version_problems checks and nothing writes.
+VERSION_COPIES = ("pyproject.toml", "uv.lock", "package.json")
+
+
+def owned_version(root: Path) -> tuple[str, tuple[int, int, int]] | None:
+    """The owner of the project's version and its version: the file project_version reads, else
+    the root release.toml that se.toml `[binary] release` names, a binary's whose version the
+    landing's component versions assign (kern's); None where the repository names none."""
+    if (version := project_version(root)) is not None:
+        return version_file(root).name, version
+    binary = se_table(root, "binary").get("release")
+    path = root / RELEASE_FILE
+    if not (isinstance(binary, str) and Path(binary) == Path(RELEASE_FILE) and path.is_file()):
+        return None
+    try:
+        configured = tomllib.loads(path.read_text(encoding="utf-8")).get("version")
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        raise QueueError(f"Cannot read {path}: {error}") from error
+    match = VERSION_PATTERN.fullmatch(configured) if isinstance(configured, str) else None
+    if match is None:
+        raise QueueError(f"version in {path} is {configured!r}, not MAJOR.MINOR.PATCH; "
+                         f"{RELEASE_FILE_REMEDY}")
+    return RELEASE_FILE, (int(match[1]), int(match[2]), int(match[3]))
+
+
+def _package_name(root: Path) -> str | None:
+    """pyproject.toml's [project].name as uv.lock writes it (lower case, runs of -_. as -)."""
+    try:
+        name = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")) \
+            .get("project", {}).get("name")
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        return None
+    return re.sub(r"[-_.]+", "-", name).lower() if isinstance(name, str) else None
+
+
+def _lock_entry(name: str) -> re.Pattern[str]:
+    """uv.lock's entry of the project itself, `[[package]]` with `name` and then `version`."""
+    return re.compile(rf'(^\[\[package\]\]\r?\nname = "{re.escape(name)}"\r?\nversion = ")([^"\n]*)(")',
+                      re.MULTILINE)
+
+
+def copied_versions(root: Path) -> dict[str, str]:
+    """{file: the version it holds} of each VERSION_COPIES file at `root` that holds one and git
+    does not ignore: pyproject.toml's static [project].version, uv.lock's entry of that project,
+    package.json's top-level "version"."""
+    found: dict[str, str] = {}
+    for name in VERSION_COPIES:
+        path = root / name
+        if not path.is_file() or run_git(root, "check-ignore", "-q", "--", name).returncode == 0:
+            continue
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        held: object = None
+        if name == "pyproject.toml":
+            with contextlib.suppress(tomllib.TOMLDecodeError):
+                held = tomllib.loads(text).get("project", {}).get("version")
+        elif name == "uv.lock":
+            package = _package_name(root)
+            match = _lock_entry(package).search(text) if package else None
+            held = match[2] if match else None
+        else:
+            with contextlib.suppress(ValueError):
+                loaded = json.loads(text)
+                held = loaded.get("version") if isinstance(loaded, dict) else None
+        if isinstance(held, str):
+            found[name] = held
+    return found
+
+
+def version_problems(root: Path) -> list[str]:
+    """Each version file at `root` that disagrees with the owner's version (owned_version), as
+    `<file> <version>`: a copy (copied_versions) at another version, and go.mod where its module
+    path's major suffix (`/v<n>`, none below 2) is not the version's major. Empty where they
+    agree or the repository names no version."""
+    owned = owned_version(root)
+    if owned is None:
+        return []
+    version = version_text(owned[1])
+    problems = [f"{name} {held}" for name, held in copied_versions(root).items() if held != version]
+    go_mod = root / "go.mod"
+    if go_mod.is_file():
+        module = re.search(r"^module\s+(\S+)", go_mod.read_text(encoding="utf-8", errors="replace"),
+                           re.MULTILINE)
+        suffix = re.search(r"/v([0-9]+)$", module[1]) if module else None
+        named = int(suffix[1]) if suffix and int(suffix[1]) >= 2 else None
+        wanted = owned[1][0] if owned[1][0] >= 2 else None
+        if module and named != wanted:
+            problems.append(f"go.mod module {module[1]}, whose path "
+                            + (f"names major {named}" if named else "names no major"))
+    return problems
+
+
+def version_disagreement(root: Path) -> str | None:
+    """The refusal where the version files at `root` disagree (version_problems), naming the owner
+    with its version and each file with its own; None where they agree."""
+    problems = version_problems(root)
+    if not problems:
+        return None
+    owner, version = owned_version(root)  # problems name none without an owner
+    return (f"the version files disagree: {owner} {version_text(version)} (the owner), "
+            + ", ".join(problems))
+
+
+def write_version_copies(root: Path, version: tuple[int, int, int]) -> list[str]:
+    """Write `version` into each copy at `root` (copied_versions) that holds another, only its
+    value replaced and the rest byte for byte, and return the files written. go.mod's major moves
+    with the module path and its imports in the branch that breaks, so nothing writes it here."""
+    text_version, written = version_text(version), []
+    for name, held in copied_versions(root).items():
+        if held == text_version:
+            continue
+        path = root / name
+        content = path.read_bytes().decode("utf-8")
+        if name == "pyproject.toml":
+            set_table_version(path, "project", text_version)
+            written.append(name)
+            continue
+        if name == "uv.lock":
+            content = _lock_entry(_package_name(root) or "").sub(
+                lambda match: f"{match[1]}{text_version}{match[3]}", content, count=1)
+        else:
+            content = re.sub(r'^(\s{0,4}"version"\s*:\s*")[^"\n]*(")',
+                             lambda match: f"{match[1]}{text_version}{match[2]}", content, count=1,
+                             flags=re.MULTILINE)
+        path.write_bytes(content.encode("utf-8"))
+        written.append(name)
+    left = [name for name, held in copied_versions(root).items() if held != text_version]
+    if left:
+        raise QueueError(f"Cannot write {text_version} into {', '.join(left)} at {root}: write it "
+                         "there by hand as the file's own version")
+    return written
+
+
+def sync_version_copies(root: Path, branch: str) -> list[str]:
+    """Write the owner's version (owned_version) into each copy of the merge of `branch` in `root`
+    and stage it, saying so; refused, nothing merged, where go.mod's major disagrees. The files
+    written. Each landing does it, so the copies follow the owner from the next landing on."""
+    owned = owned_version(root)
+    if owned is None:
+        return []
+    written = write_version_copies(root, owned[1])
+    if written:
+        checked_git(root, "add", "--", *written)
+        print(f"Version: {owned[0]} {version_text(owned[1])} written into {', '.join(written)}")
+    if (refusal := version_disagreement(root)) is not None:
+        raise QueueError(f"Cannot land {branch}: {refusal}; nothing was merged")
+    return written
+
+
 PUBLIC_CHECK = "se public-check"
 PUBLIC_CHECK_OPT_OUT = (
     "a project without a public check sets `public_check = false` in `[project]` of "
@@ -2714,20 +2864,25 @@ def integrated_packages(root: Path, tip: str, released: str,
 
 def set_project_version(root: Path, version: str) -> None:
     """Rewrite only the `version` value of `[project]` in se.toml, keeping the rest byte for byte."""
-    path = root / "se.toml"
+    set_table_version(root / "se.toml", "project", version)
+
+
+def set_table_version(path: Path, table: str, version: str) -> None:
+    """Rewrite only the `version` value of `[<table>]` in the TOML file `path`, keeping the rest
+    byte for byte."""
     lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
     inside = False
     for index, line in enumerate(lines):
         bare = line.rstrip("\r\n")
         if re.match(r"\s*\[", bare):
-            inside = re.match(r"\s*\[\s*project\s*\]\s*(?:#.*)?$", bare) is not None
+            inside = re.match(rf"\s*\[\s*{re.escape(table)}\s*\]\s*(?:#.*)?$", bare) is not None
             continue
         match = re.match(r"""(\s*version\s*=\s*)(["'])[^"']*\2""", bare) if inside else None
         if match:
             lines[index] = f"{match[1]}{match[2]}{version}{match[2]}{line[match.end():]}"
             path.write_bytes("".join(lines).encode("utf-8"))
             return
-    raise QueueError(f"{path}: write project.version as version = \"MAJOR.MINOR.PATCH\" inside [project]")
+    raise QueueError(f"{path}: write {table}.version as version = \"MAJOR.MINOR.PATCH\" inside [{table}]")
 
 
 def release_build(root: Path) -> list[str] | None:
@@ -2761,24 +2916,39 @@ def status_paths(status: str) -> set[str]:
     return paths
 
 
+def restored(paths: list[str]) -> str:
+    """`<paths> is restored` (`are` for more than one), as a refused release says it."""
+    return f"{', '.join(paths)} {'is' if len(paths) == 1 else 'are'} restored"
+
+
 def build_release(root: Path, tag: str) -> list[str]:
-    """Write `tag`'s version into se.toml and run `project.release_build`, if set; the paths the
-    release commit carries. A failing build restores se.toml and is refused with its output."""
+    """Write `tag`'s version into se.toml and each of its copies (write_version_copies), then run
+    `project.release_build`, if set; the paths the release commit carries. Files that still
+    disagree (version_disagreement, go.mod's major) or a failing build restore them and are
+    refused, the build with its output."""
     command = release_build(root)
     before = changed_paths(root)
     set_project_version(root, tag[1:])
+    written = ["se.toml", *write_version_copies(root, project_version(root))]
+    if (refusal := version_disagreement(root)) is not None:
+        checked_git(root, "checkout", "HEAD", "--", *written)
+        raise QueueError(f"Cannot release {tag}: {refusal}; {restored(written)} and nothing was "
+                         "committed")
+    if len(written) > 1:
+        print(f"Release: {tag[1:]} written into {', '.join(written[1:])} beside se.toml")
     if command is None:
-        return ["se.toml"]
+        return sorted(written)
     result = process_door.run(command, cwd=root, shell=False, capture_output=True, text=True,
                             encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
-        checked_git(root, "checkout", "HEAD", "--", "se.toml")
+        checked_git(root, "checkout", "HEAD", "--", *written)
         output = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
         raise QueueError(
             f"Cannot release {tag}: project.release_build ({' '.join(command)}) failed in {root}; "
-            f"se.toml is restored and nothing was committed. Fix the build and push again:\n{output}"
+            f"{restored(written)} and nothing was committed. Fix the build and push "
+            f"again:\n{output}"
         )
-    return sorted({"se.toml"} | (changed_paths(root) - before))
+    return sorted(set(written) | (changed_paths(root) - before))
 
 
 def release_tags(root: Path) -> dict[str, str]:
@@ -2813,6 +2983,9 @@ def release(root: Path, branch: str,
     current = f"v{version_text(version)}"
     released = tags.get(current)
     if released is None:
+        if (refusal := version_disagreement(root)) is not None:
+            raise QueueError(f"Cannot release {current}, the first tag of project.version: "
+                             f"{refusal}; write {version_text(version)} into each and push")
         print(f"Release: {current} carries no tag yet; it is released as it is, the first tag of "
               "project.version")
         return current, []
@@ -4736,9 +4909,12 @@ def session_title(role: str, project: str | None = None, topic: str | None = Non
                          f"{', '.join(SESSION_ROLES)} (work model, Visible sessions)")
     numbered = role in ("worker", "reviewer", "retro")
     if numbered:
-        if number is None or not re.fullmatch(r"[1-9][0-9]*", number):
+        shape = r"[1-9][0-9]*(\+[1-9][0-9]*)*" if role == "worker" else r"[1-9][0-9]*"
+        if number is None or not re.fullmatch(shape, number):
+            batch = ", or a box's issue numbers joined by +, `<n>+<m>`" if role == "worker" else ""
             raise QueueError(f"session-title: a {role} needs its issue or pull request number: "
-                             "give --number with a positive integer (work model, Visible sessions)")
+                             f"give --number with a positive integer{batch} (work model, Visible "
+                             "sessions)")
     elif number is not None:
         raise QueueError(f"session-title: a {role} takes no issue or pull request number: "
                          "omit --number (work model, Visible sessions)")
@@ -6433,6 +6609,23 @@ def run_project_checks(
     if failures:
         raise QueueError("Project check failed:\n" + "\n".join(failures))
     return "; ".join(outputs) or "passed"
+
+
+def box_batch_left(root: Path, repo: str, branch: str) -> list[int]:
+    """The open issues still claimed on `branch` once its landing closed what it completed: the rest
+    of its box's batch, whose claims name the box's one branch (`claimed_branch`), so the landing
+    keeps the branch and its worktree. Where the read fails it says so and gives none: the box's next
+    pull makes the branch again (`se queue pull`)."""
+    try:
+        listed = json.loads(run_gh(root, [
+            "issue", "list", "--state", "open", "--label", IN_PROGRESS_LABEL, "--json",
+            "number,comments", "--limit", "200", *repo_arguments(repo)]) or "[]")
+    except (QueueError, MissingGhError, ValueError) as error:
+        print(f"warning: the issues still claimed on {branch} were not read ({error}); the branch "
+              "goes as a landed one does", file=sys.stderr)
+        return []
+    return sorted(int(issue["number"]) for issue in listed
+                  if isinstance(issue, dict) and claimed_branch(issue) == branch)
 
 
 def has_worktree(root: Path, branch: str) -> bool:
@@ -8163,6 +8356,7 @@ def integrate(
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
         raised = raise_release_file(root, target, branch, base, kind)
+        sync_version_copies(root, branch)
     except Exception:
         abandon_landing(root, target, landing)
         raise
@@ -8367,7 +8561,8 @@ def raise_release_file(root: Path, target: str, branch: str, base: str,
                        trailer: str) -> str | None:
     """Where release.toml owns the version (releases_by_landing), write into the merge in `root`
     the version the landing's kind (`trailer`, `Release-kind: <kind>`) gives after the
-    integration branch's at `base`, run `project.release_build` on it and stage both, and say so:
+    integration branch's at `base` and into each of its copies (write_version_copies), run
+    `project.release_build` on it and stage them, and say so:
     the push to the integration branch cuts that tag through the repository's own release
     workflow, and nothing calls `release`. A number the branch wrote itself gives way to it. The
     tag, `v<version>`; None where se.toml owns the version, whose release SE asks for. A failing
@@ -8389,7 +8584,10 @@ def raise_release_file(root: Path, target: str, branch: str, base: str,
     path = root / RELEASE_FILE
     path.write_bytes(component_versions.with_version(path.read_bytes().decode("utf-8"), new)
                      .encode("utf-8"))
-    checked_git(root, "add", "--", RELEASE_FILE)
+    copies = write_version_copies(root, new)
+    checked_git(root, "add", "--", RELEASE_FILE, *copies)
+    if copies:
+        how += f", written into {', '.join(copies)}"
     tag = f"v{version_text(new)}"
     command = release_build(root)
     try:
@@ -8739,17 +8937,24 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if left:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
-    try:
-        if not has_worktree(root, branch):
-            print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
-                  "own container")
-        else:
-            remove_worker_worktree(root, branch, took)
-            print("Cleanup: worker worktree removed")
-    except QueueError as error:
-        print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
-        print("Cleanup: worker worktree retained")
-    delete_merged_branch(root, branch, str(state["head"]), took, refused)
+    batch = [] if door is None or getattr(door, "relayed", False) else box_batch_left(root, tracker, branch)
+    if batch:
+        print(f"Cleanup: branch {branch} and its worktree kept, the one branch of its box: "
+              f"{', '.join(f'#{number}' for number in batch)} of its batch stay claimed on it, and "
+              "the box merges the integration branch back and goes on (work model, \"Atomic "
+              "issues, batched boxes\")")
+    else:
+        try:
+            if not has_worktree(root, branch):
+                print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
+                      "own container")
+            else:
+                remove_worker_worktree(root, branch, took)
+                print("Cleanup: worker worktree removed")
+        except QueueError as error:
+            print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
+            print("Cleanup: worker worktree retained")
+        delete_merged_branch(root, branch, str(state["head"]), took, refused)
     summary = cleanup_refusals(refused)
     if summary:
         print(summary)
@@ -9589,7 +9794,8 @@ FLEET_PAGES = 5
 @dataclass(frozen=True)
 class Finding:
     """One thing the fleet check found: its kind, its issue, its pull request and branch where
-    there are some, what is wrong, the remedy and the open issues it holds up."""
+    there are some, what is wrong, the remedy, the open issues it holds up and the role whose step
+    the remedy is, whose work queue lists it under Stuck ("" for none)."""
 
     kind: str
     issue: int
@@ -9598,6 +9804,7 @@ class Finding:
     pull: int | None = None
     branch: str | None = None
     holds: tuple[int, ...] = ()
+    role: str = ""
 
     @property
     def stuck(self) -> bool:
@@ -9681,17 +9888,16 @@ def started_at(comments: object) -> datetime | None | str:
     return max(times)
 
 
-def fleet_branches(root: Path) -> dict[str, datetime]:
-    """Origin's branches, each with the committer time of its tip, fetched with git."""
+def origin_branches(root: Path) -> dict[str, datetime]:
+    """Origin's branches, each with the committer time of its tip, fetched first through git's door:
+    SE's Go origin component's read (components/origin, asked `se origin branches` through
+    scripts/go_door.py)."""
     checked_git(root, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
-    listed = checked_git(root, "for-each-ref", "--format=%(refname:lstrip=3)%09%(committerdate:iso-strict)",
-                         "refs/remotes/origin/")
-    branches = {}
-    for line in listed.splitlines():
-        name, _, when = line.partition("\t")
-        if name and name != "HEAD" and when:
-            branches[name] = datetime.fromisoformat(when)
-    return branches
+    try:
+        answer = go_door.ask(["origin", "branches"], {"dir": str(root)})
+    except go_door.GoDoorError as error:
+        raise QueueError(f"origin's branches: {error}") from None
+    return {name: datetime.fromisoformat(when.replace("Z", "+00:00")) for name, when in answer.items()}
 
 
 def unlisted(data: object, key: str) -> list[dict[str, object]]:
@@ -9741,7 +9947,7 @@ class Fleet:
         return pulls
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class FileFleet:
@@ -9769,7 +9975,7 @@ class FileFleet:
         return self.pull_list
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class RelayFleet(Fleet):
@@ -9895,7 +10101,7 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
         request["blockers"] = [issue(raw, str(raw.get("state") or "closed").lower())
                                for raw in map(door.issue, answer["unread"]) if raw]
     return [Finding(item["kind"], item["issue"], item["what"], item["remedy"], pull=item["pull"],
-                    branch=item["branch"], holds=tuple(item["holds"] or ()))
+                    branch=item["branch"], holds=tuple(item["holds"] or ()), role=item.get("role") or "")
             for item in answer["findings"]]
 
 
@@ -9926,13 +10132,15 @@ def fleet_report(found: list[Finding], as_json: bool) -> str:
     if as_json:
         return json.dumps({"healthy": not stuck, "findings": [
             {"kind": f.kind, "issue": f.issue, "pull": f.pull, "branch": f.branch, "what": f.what,
-             "remedy": f.remedy, "holds": list(f.holds)} for f in found]}, indent=2)
+             "remedy": f.remedy, "holds": list(f.holds), "role": f.role} for f in found]}, indent=2)
     lines = [] if stuck else ["healthy"]
     for finding in found:
         pull = f" PR #{finding.pull}" if finding.pull else ""
         issue = f" #{finding.issue}" if finding.issue else ""
         lines += [f"{finding.kind}{issue}{pull}: {finding.what}",
                   f"  remedy: {finding.remedy}"]
+        if finding.role:
+            lines.append(f"  work queue: Stuck for {finding.role}")
     return "\n".join(lines)
 
 
@@ -10353,8 +10561,8 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "mark", (("issue", "--issue", "v"), ("failure", "--failure", "v"), ("why", "--why", "v"), ("repo", "--repo", "v"),))
 
 
-@command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
-                 "--blocked-by, ready only once its blockers are linked",
+@command("file", "for SE: file a work issue on its own, labelled work, ready, repo:<name> and its "
+                 "part; with --blocked-by, ready only once its blockers are linked natively",
          WORKTREE,
          arg("--title", required=True,
              help="the ticket's name, its branch too: 1 to 5 lowercase words joined by dashes, "
@@ -10373,16 +10581,14 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
              help="file only this finding of a run, a retro or an overhaul, in report state"),
          arg("--label", action="append", default=[], metavar="LABEL",
              help="a further label, such as discovery, repeatable"),
-         Exclusive((
-             arg("--attach", type=int, metavar="N",
-                 help="where open work issues touch the same part: add the text to #N as a comment "
-                      "and file nothing"),
-             arg("--separate", metavar="REASON",
-                 help="where open work issues touch the same part: file it alone and record why on "
-                      "it"))),
+         arg("--part", metavar="PART",
+             help="the one part the issue is on, a label part:<name> `part list` names; required "
+                  "for every work issue a box may take"),
+         arg("--fix", action="store_true",
+             help="it is a bug fix: labelled fix, it rides on the box that holds its part"),
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
-    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("attach", "--attach", "v"), ("separate", "--separate", "v"), ("repo", "--repo", "v"),))
+    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("part", "--part", "v"), ("fix", "--fix", "s"), ("repo", "--repo", "v"),))
 
 
 @command("checks", "wait for a pull request's check runs as one background operation: one line "
@@ -10409,8 +10615,8 @@ def run_checks(root: Path, args: argparse.Namespace) -> int:
                         "failure with its cause",
          WORKTREE,
          arg("drafts", type=Path,
-             help="a JSON list of drafts, each an object with title, body_file or fields, and "
-                  "optional labels and blocked_by; paths relative to the list's folder"),
+             help="a JSON list of drafts, each an object with title, body_file or fields, its "
+                  "part, and optional labels, blocked_by and fix; paths relative to the list's folder"),
          REPO)
 def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "file-drafts", (("drafts", "", "pp"), ("repo", "--repo", "v"),))
@@ -10473,6 +10679,25 @@ def run_backlog_file(root: Path, args: argparse.Namespace) -> int:
          WORKTREE, arg("--search", help="text to find in title or body"), REPO, parent=BACKLOG)
 def run_backlog_list(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "backlog list", (("search", "--search", "v"), ("repo", "--repo", "v"),))
+
+
+PART = command_group(
+    "part", "for SE: add or list the parts of a repository, each a label part:<name> with its "
+            "description; every work issue carries one, and a box owns the parts it leases",
+    dest="part_action")
+
+
+@command("add", "add a part: the label part:<name> with its one-line description",
+         WORKTREE, arg("name", help="the part's name: lowercase words joined by dashes, such as queue"),
+         arg("--says", required=True, help="the part's one-line description, at most 100 characters"),
+         REPO, parent=PART)
+def run_part_add(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part add", (("name", "", "pos"), ("says", "--says", "v"), ("repo", "--repo", "v"),))
+
+
+@command("list", "list the parts of the repository with their descriptions", WORKTREE, REPO, parent=PART)
+def run_part_list(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part list", (("repo", "--repo", "v"),))
 
 
 
@@ -11594,9 +11819,6 @@ DELIVERED = arg("--delivered", type=Path, metavar="FILE",
              help="only change the labels; the project's own script created the worktree"),
          arg("--cloud-agent", help="GitHub login for a cloud worker"),
          SCOPE,
-         arg("--separate", metavar="REASON",
-             help="start it although it touches the same part as an issue in progress, recording "
-                  "why it stands alone on the issue"),
          arg("--issue-body", type=Path, metavar="FILE",
              help="without gh: the issue as your GitHub tools' issue_read (method get) answered "
                   "it; start then prints the label change and the Started comment as steps for "
@@ -11616,7 +11838,6 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
     return starts_command(root, args, "start", (
         ("issue", "", "pos"), ("repo", "--repo", "v"), ("worktree_root", "--worktree-root", "pe"),
         ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v"), ("scope", "--scope", "c"),
-        ("separate", "--separate", "v"),
         ("issue_body", "--issue-body", "p"), ("blockers", "--blockers", "p"), ("running", "--running", "p"),
         ("delivered", "--delivered", "p")))
 
@@ -11649,6 +11870,48 @@ def run_unclaim(root: Path, args: argparse.Namespace) -> int:
     return starts_command(root, args, "unclaim", (("issues", "", "posm"), ("repo", "--repo", "v")))
 
 
+BOX = command_group(
+    "box", "start, end or sweep a box: one worker session that owns one or more parts through their "
+           "leases and works every ready issue on them on its one branch (work model, \"Atomic "
+           "issues, batched boxes\")", dest="box_action")
+
+
+@command("start", "start a box: take the parts' leases (given, or the oldest ready issue's), claim "
+                  "every ready issue on them for its one branch, blockers first, the first as "
+                  "start starts it, and print its launch line and worker prompt",
+         WORKTREE, REPO,
+         arg("--part", action="append", default=[], metavar="PART",
+             help="a part the box owns, repeatable; default: the part of the oldest ready issue "
+                  "whose native blockers are closed, a fix only where no other qualifies"),
+         arg("--box", metavar="BRANCH",
+             help="the box's one branch, which names it; default: its first issue's title"),
+         arg("--report-to", metavar="SESSION",
+             help="the integrator session the worker notifies; with it the prompt is printed whole"),
+         WORKTREE_ROOT,
+         arg("--no-create", dest="create", action="store_false",
+             help="only change the labels; the project's own script created the worktree"),
+         arg("--cloud-agent", help="GitHub login for a cloud worker"),
+         parent=BOX)
+def run_box_start(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box start", (
+        ("repo", "--repo", "v"), ("part", "--part", "m"), ("box", "--box", "v"),
+        ("report_to", "--report-to", "v"), ("worktree_root", "--worktree-root", "pe"),
+        ("create", "--no-create", "n"), ("cloud_agent", "--cloud-agent", "v")))
+
+
+@command("end", "end a box: release the leases of its parts", WORKTREE, REPO,
+         arg("--box", required=True, metavar="BRANCH", help="the box, named by its one branch"),
+         parent=BOX)
+def run_box_end(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box end", (("repo", "--repo", "v"), ("box", "--box", "v")))
+
+
+@command("sweep", "free the leases of boxes that ended or whose last renewal is past the claim "
+                  "timeout, and list the parts' boxes", WORKTREE, REPO, parent=BOX)
+def run_box_sweep(root: Path, args: argparse.Namespace) -> int:
+    return starts_command(root, args, "box sweep", (("repo", "--repo", "v"),))
+
+
 @command("session-title", "print the title of a session a role starts: `SE`, "
                          "`SE/<project>/integrator[/<area>]` or `SE/<project>/<role>/<number>/<topic>` "
                          "(work model, Visible sessions)",
@@ -11656,7 +11919,8 @@ def run_unclaim(root: Path, args: argparse.Namespace) -> int:
          arg("project", nargs="?", help="the repository's name as GitHub spells it, such as SE"),
          arg("topic", nargs="?", help="a worker's ticket name, a reviewer's branch name, "
                                       "a retro's issue name, an integrator's area or a topic"),
-         arg("--number", help="required issue or PR number for worker, reviewer and retro"))
+         arg("--number", help="required issue or PR number for worker, reviewer and retro; a "
+                              "box's issues joined by +, `<n>+<m>`, for a worker"))
 def run_session_title(root: None, args: argparse.Namespace) -> int:
     print(session_title(args.role, args.project, args.topic, args.number))
     return 0
@@ -11763,7 +12027,8 @@ def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, 
                                  repository_name(root), ages=fleet_ages(root))
             report = fleet_report(found, False)
             answer = {"stuck": sum(1 for finding in found if finding.stuck),
-                      "lines": [line for line in report.splitlines() if line != "healthy"] if found else []}
+                      "lines": [line for line in report.splitlines() if line != "healthy"] if found else [],
+                      "findings": json.loads(fleet_report(found, True))["findings"]}
         else:
             answer = {"plan": fleet_plan(repo, str(request["base"])).text()}
     return {**answer, "printed": printed.getvalue()}
@@ -12280,10 +12545,10 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      ("init", "create", "move", "status", "review-note", "probe", "close")),
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
-     "filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues "
+     "filing, routing, the backlog, blockers, the parts and the fleet's pause, each a route to se issues "
      "(components/delegation), which asks filing-gate for the steps its Go port lacks.",
      ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
-      "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "filing-gate")),
+      "backlog file", "backlog list", "part add", "part list", "block", "stamp", "unhold", "paused", "filing-gate")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",
@@ -12295,7 +12560,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
-      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
+      "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "box start", "box end", "box sweep", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs

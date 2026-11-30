@@ -268,7 +268,38 @@ func TestTheStartsAnswerAsPython(t *testing.T) {
 	}
 }
 
+// byTheQueue are the steps whose answer differs from the Python original by design: the starts
+// ask the work queue's Startable and Blocked (components/work-queue, work issue work-queue), so a
+// refusal reads the queue's reason, and another repository's blocker whose line names no release
+// holds its issue. Each names its scenario, its step and the answers it gives instead.
+var byTheQueue = map[string]map[int]map[string]any{
+	"turn_start": {
+		0: {"stdout": "Paused: no (no open issue labelled pause in github.com/alice/se)\nEscalations: 1\n  escalated #2 stuck-one https://github.com/alice/se/issues/2\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: 2\nStartable work: 1\n  ready #1 ready-one\nClaimed work: 3\n  claimed #3 claimed-one: live, beat 1 h 00 min ago\n  claimed #4 claimed-two: stale, no beat, past the 12 h 00 min claim timeout\n  Stale claims for the person: #4. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\nOutside issues: none watched (no [outside] in se.toml)\nFleet: healthy\nNext: Escalations: #2 stuck-one\n  step: present it to the person with the decision skill\n"},
+		1: {"stdout": "Paused: no (no open issue labelled pause in github.com/alice/se)\nEscalations: 1\n  escalated #2 stuck-one https://github.com/alice/se/issues/2\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: 2\nStartable work: 1\n  ready #1 ready-one\nClaimed work: 3\n  claimed #3 claimed-one: live, beat 1 h 00 min ago\n  claimed #4 claimed-two: stale, no beat, past the 12 h 00 min claim timeout\n  Stale claims for the person: #4. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\nOutside issues: 1\n  git.example/owner/repo#12 Please look https://github.com/owner/repo/issues/12\nFleet: 1 stuck or stray\n  no branch #4: in progress without a branch\n    remedy: push it\n  starting #3: starting since 11:00\n    remedy: wait\nNext: Escalations: #2 stuck-one\n  step: present it to the person with the decision skill\n"},
+		2: {"stdout": "Paused: no (no open issue labelled pause in github.com/alice/se)\nEscalations: 1\n  escalated #2 stuck-one https://github.com/alice/se/issues/2\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: 2\nStartable work: 2\n  ready #5 elsewhere\n  ready #1 ready-one\nClaimed work: 3\n  claimed #3 claimed-one: live, beat 1 h 00 min ago\n  claimed #4 claimed-two: stale, no beat, past the 12 h 00 min claim timeout\n  Stale claims for the person: #4. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\nOutside issues: 1\n  git.example/owner/repo#12 Please look https://github.com/owner/repo/issues/12 (author association: OWNER, hidden parts: 0)\nFleet: 1 stuck or stray\n  no branch #4: in progress without a branch\n    remedy: push it\n  starting #3: starting since 11:00\n    remedy: wait\nNext: Escalations: #2 stuck-one\n  step: present it to the person with the decision skill\n"},
+		3: {"stdout": "Paused: no (no open issue labelled pause in github.com/alice/se)\nSync: not done: Cannot merge origin/main due to a merge conflict or merge failure: CONFLICT\nEscalations: 1\n  escalated #2 stuck-one https://github.com/alice/se/issues/2\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: not read: [workers] local in <base>/worktree/se.toml must be a whole number of at least 1, not 0\nStartable work: 1\n  ready #1 ready-one\nClaimed work: 3\n  claimed #3 claimed-one: live, beat 1 h 00 min ago\n  claimed #4 claimed-two: stale, no beat, past the 12 h 00 min claim timeout\n  Stale claims for the person: #4. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\nOutside issues: not read: intake --outside: [outside] entry 'git.example/owner/repo' = 'ten' is invalid; name each repository and its cut-off in <base>/worktree/se.toml, as [outside] \"<repo>\" (beside the checkout's origin) or \"<host>/<owner>/<repo>\" = <last issue number before the fleet marker> (the se checkout's src/skills/work-model/references/other-repositories.md#outside-issues)\nFleet: not read: fleet check: GitHub refused the listing\nNext: Escalations: #2 stuck-one\n  step: present it to the person with the decision skill\n"},
+		4: {"stdout": "Paused: yes, by #50 Pause it all https://github.com/alice/se/issues/50: nothing starts, lands or is routed until the owner closes it\nEscalations: 1\n  escalated #2 stuck-one https://github.com/alice/se/issues/2\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: 2\nStartable work: 1\n  ready #1 ready-one\nClaimed work: 3\n  claimed #3 claimed-one: live, beat 1 h 00 min ago\n  claimed #4 claimed-two: stale, no beat, past the 12 h 00 min claim timeout\n  Stale claims for the person: #4. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\nOutside issues: none watched (no [outside] in se.toml)\nFleet: healthy\n  starting #3: starting since 11:00\n    remedy: wait\nNext: Escalations: #2 stuck-one\n  step: present it to the person with the decision skill\n"},
+		6: {"stdout": "Paused: no (no open issue labelled pause in git.example/owner/repo)\nEscalations: none\nDelivered pull requests: 1\n  delivered PR #30 feat/done-30 https://github.com/alice/se/pull/30\nCapacity: 3\nStartable work: none\nClaimed work: none\nOutside issues: none watched (no [outside] in se.toml)\nFleet: healthy\n  starting #3: starting since 11:00\n    remedy: wait\nNext: Nothing: nothing to do, since 2026-11-29T12:00:00Z\n  step: nothing to do\n"},
+	},
+	"ready": {
+		0: {"stderr": "ready: #9 is held: blocked by #43, which could not be read\n", "stdout": "#11 feat/unused-claim\n#2 feat/backlogged\nclaimed #20 feat/live: live, beat 1 h 30 min ago\nclaimed #21 feat/stale: stale, beat 35 h 00 min ago, past the 12 h 00 min claim timeout\nclaimed #22 feat/no-beat: stale, no beat, past the 12 h 00 min claim timeout\nStale claims for the person: #21, #22. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\n"},
+		1: {"stderr": "ready: #9 is held: blocked by #43, which could not be read\n", "stdout": "#14 feat/other-repo\n#11 feat/unused-claim\n#2 feat/backlogged\nclaimed #20 feat/live: live, beat 1 h 30 min ago\nclaimed #21 feat/stale: stale, beat 35 h 00 min ago, past the 12 h 00 min claim timeout\nclaimed #22 feat/no-beat: stale, no beat, past the 12 h 00 min claim timeout\nStale claims for the person: #21, #22. Nothing frees a claim on its own: releasing one (deleting its branch, taking off in-progress and the beat line) is the person's step, which SE prepares (work model, Issues)\n"},
+	},
+	"start": { // the recording's step 4 went with the same-part rule (atomic-issues-batched-boxes)
+		39: {"stderr": "error: Issue #30 is not startable: not labelled work and ready\n"},
+	},
+	"start_without_gh": {
+		6:  {"stderr": "error: Issue #15 is not startable: not labelled work and ready\n"},
+		7:  {"stderr": "error: Issue #15 is not startable: labelled backlogged, off-template\n"},
+		8:  {"stderr": "error: Issue #15 is not startable: blocked by 2 open issue(s) (GitHub's dependencies)\n"},
+		9:  {"stderr": "error: Issue #16 is not startable: blocked by #40, which could not be read; read #40, #41, #42 with your GitHub tools (issue_read, method get), save the answers unchanged as one JSON list and pass --blockers <file> (src/skills/work-model/references/without-gh.md#without-gh)\n"},
+		10: {"stderr": "error: Issue #16 is not startable: blocked by #42, open\n"},
+		11: {"stderr": "error: Issue #16 is not startable: blocked by #41, closed as not planned\n"},
+	},
+}
+
 func replayStarts(t *testing.T, scenario, se string) {
+	name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(scenario), "starts-"), ".json")
 	data, err := os.ReadFile(scenario)
 	if err != nil {
 		t.Fatal(err)
@@ -358,6 +389,9 @@ func replayStarts(t *testing.T, scenario, se string) {
 			"files": step.Files, "calls left": []string(nil), "gate": len(step.Gate), "fires": len(step.Fires)}
 		if want["files"] == nil {
 			want["files"] = map[string]string{}
+		}
+		for key, answer := range byTheQueue[name][n] {
+			want[key] = answer
 		}
 		if !reflect.DeepEqual(got, want) {
 			var differ []string

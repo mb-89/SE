@@ -870,7 +870,7 @@ the issue or pull request it concerns, and only the `se` role files new issues, 
 a report.
 
 - **Why:** an issue is chosen work; a finding becomes work only when someone weighs it against the
-  rest, and related findings are one package, not one issue each.
+  rest, and related findings are one box's batch on their part, each an atomic issue.
 - **Without it:** the old fleet minted an issue per finding and flooded the queue: every review,
   retro and check filed its own, and the queue held more reports than work.
 - **Prevents:** issue spam; twins of one piece of work; work nobody chose.
@@ -885,9 +885,9 @@ a report.
   - se: `retro.py file` and `overhaul.py file` post one report on their own issue and close it,
     filing no issue; an overhaul's rule changes are marked for the owner's decision list
     ([Work commands](../../../docs/work-commands.md#work-commands)).
-  - se: SE, reading a report, bundles related findings into one work issue and sends rule or
-    principle changes to the owner's decision list, never as separate issues
-    ([Issues](../SKILL.md#issues)).
+  - se: SE, reading a report, files each piece of work it takes as one atomic work issue on its
+    part, so one box runs a part's findings, and sends rule or principle changes to the owner's
+    decision list, never as separate issues ([Issues](../SKILL.md#issues)).
 - **Related:** wrk-002, dec-011
 
 ### wrk-008 Neutral by construction
