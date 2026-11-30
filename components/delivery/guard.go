@@ -6,6 +6,7 @@ import (
 	"archive/tar"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -723,21 +724,83 @@ func trackedContents(ctx context.Context, root, revision string) (map[string]str
 	return files, nil
 }
 
-// guard refuses where the field report does not name, under its Removed behaviour, each test and
-// authored sentence branch (the local branch, else origin/<branch>) removes (work_tickets.py
-// `guard`).
-func guard(ctx context.Context, root, branch, report string) error {
-	head, err := branchHead(ctx, root, branch)
+func init() {
+	add("guard", command{
+		usage: "--worktree WORKTREE --branch BRANCH --pr-description FILE",
+		doc: "require the field report to name removed protected content, against origin/<integration branch> " +
+			"as sync fetched it (the local branch without origin): each name it names printed, else that none was found; " +
+			"exit code 0, else 1 naming each removal the report does not name",
+		flags: func(fs *flag.FlagSet) {
+			worktreeFlag(fs, true)
+			fs.String("branch", "", "branch to compare with the integration branch")
+			fs.String("pr-description", "", "file holding the pull request description, or the worker's draft: "+
+				"the field report between its se:field-report markers, naming approved removed behaviour and tests")
+		},
+		run: runGuard,
+	})
+}
+
+func runGuard(ctx context.Context, c *call) error {
+	var missing []string
+	for _, name := range []string{"worktree", "branch", "pr-description"} {
+		if c.str(name) == "" {
+			missing = append(missing, "--"+name)
+		}
+	}
+	if len(missing) > 0 {
+		return usage(c, "guard: the following arguments are required: %s", strings.Join(missing, ", "))
+	}
+	root, err := worktree(c.str("worktree"))
 	if err != nil {
 		return err
+	}
+	file := c.str("pr-description")
+	text, err := readFile(file, "field report")
+	if err != nil {
+		return err
+	}
+	report, err := template.ReportIn(text, file)
+	if err != nil {
+		return err
+	}
+	removed, err := guard(ctx, root, c.str("branch"), report)
+	if err != nil {
+		return err
+	}
+	if len(removed) == 0 {
+		fmt.Fprintln(c.stdout, "No removed protected content found.")
+	}
+	for _, name := range removed {
+		fmt.Fprintf(c.stdout, "Field report names removed protected content: %s\n", name)
+	}
+	return nil
+}
+
+// guard refuses where the field report does not name, under its Removed behaviour, each test and
+// authored sentence branch (the local branch, else origin/<branch>) removes (work_tickets.py
+// `guard`): the names it names, each removed test once, then each removed sentence as
+// `<path>: <sentence>`.
+func guard(ctx context.Context, root, branch, report string) ([]string, error) {
+	head, err := branchHead(ctx, root, branch)
+	if err != nil {
+		return nil, err
 	}
 	places, err := deletedTestPlaces(ctx, root, head)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	removed, err := deletedAuthoredPlaces(ctx, root, head)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	var names []string
+	for _, p := range places {
+		if !contains(names, p.name) {
+			names = append(names, p.name)
+		}
+	}
+	for _, p := range removed {
+		names = append(names, p.path+": "+p.name)
 	}
 	section := template.SectionContent(report, removedSection)
 	named := whitespace.ReplaceAllString(strings.Join(section, "\n"), " ")
@@ -777,7 +840,7 @@ func guard(ctx context.Context, root, branch, report string) error {
 		}
 		held, kept, err := heldAtDestination(ctx, root, m, under, prose)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		checked = append(checked, m.line())
 		unnamed = without(unnamed, held)
@@ -793,7 +856,7 @@ func guard(ctx context.Context, root, branch, report string) error {
 		missing = append(missing, p.path+": "+p.name)
 	}
 	if len(missing) == 0 {
-		return nil
+		return names, nil
 	}
 	lines := ""
 	if len(checked) > 0 {
@@ -805,9 +868,9 @@ func guard(ctx context.Context, root, branch, report string) error {
 	}
 	base, err := integrationRef(ctx, root)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return refuse("Field report must name each deleted or renamed test and authored sentence: %s, each compared with where the branch forked from %s%s: name them under its Removed behaviour and deliver again",
+	return nil, refuse("Field report must name each deleted or renamed test and authored sentence: %s, each compared with where the branch forked from %s%s: name them under its Removed behaviour and deliver again",
 		strings.Join(missing, ", "), base, lines)
 }
 

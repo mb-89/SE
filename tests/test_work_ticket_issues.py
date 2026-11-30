@@ -381,8 +381,6 @@ def gh(monkeypatch) -> FakeGh:
     monkeypatch.setattr(work_tickets, "current_branch", lambda root: BRANCH)
     monkeypatch.setattr(work_tickets, "branch_tip", lambda root: TIP)
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
-    # The worktree is no git repository; tests/test_work_tickets.py runs the guard on a real one.
-    monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     return fake
 
 
@@ -1229,7 +1227,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     started: list[list[str]] = []
     commands: list[tuple[str, str]] = []
     checks: list[tuple[list[list[str]], bool]] = []
-    guarded: list[tuple[str, Path]] = []
+    guarded: list[tuple[str, str]] = []
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: report)
@@ -1259,9 +1257,8 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
         work_tickets, "run_project_checks",
         lambda root, check_commands, temporary: (checks.append((check_commands, temporary)) or "passed"),
     )
-    monkeypatch.setattr(
-        work_tickets, "guard", lambda root, branch, report: guarded.append((branch, report)) or [],
-    )
+    process_door.BACKEND.on(lambda call: fake_programs.is_se_delivery(call) and call.words[2] == "guard", lambda call: (
+        guarded.append((call.words[call.words.index("--branch") + 1], call.words[-1])) or fake_programs.GUARD_PASSES))
     monkeypatch.setattr(work_tickets, "go_startable",
                         lambda root, repo: [{"number": 9}, {"number": 10}, {"number": 11}])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 1 - len(started))
@@ -1616,7 +1613,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     started: list[list[str]] = []
     commands: list[tuple[str, str]] = []
     checks: list[tuple[list[list[str]], bool]] = []
-    guarded: list[tuple[str, Path]] = []
+    guarded: list[tuple[str, str]] = []
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     # A public mirror takes only the project identity: the landing is the integrator's own commit,
@@ -1654,9 +1651,8 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
             raise work_tickets.QueueError("Project check failed")
         return "passed"
     monkeypatch.setattr(work_tickets, "run_project_checks", run_project_checks)
-    monkeypatch.setattr(
-        work_tickets, "guard", lambda root, branch, report: guarded.append((branch, report)) or [],
-    )
+    process_door.BACKEND.on(lambda call: fake_programs.is_se_delivery(call) and call.words[2] == "guard", lambda call: (
+        guarded.append((call.words[call.words.index("--branch") + 1], call.words[-1])) or fake_programs.GUARD_PASSES))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [{"number": 9}])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 1)
     door = work_tickets.go_door.completed  # a start would ask `se starts start`
@@ -1874,7 +1870,6 @@ def integration_fakes(monkeypatch, head: str, reported: str | None = None,
         work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args) or "")
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, label: "1 passed")
     monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
-    monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 0)
     return calls

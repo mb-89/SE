@@ -983,4 +983,5 @@ passing = templates_or(lambda arguments, **_: subprocess.CompletedProcess(argume
 # The Go delivery component's answers, kept in their own file (tests/fake_delivery.py), which reads
 # this one's Invocation and Answer: imported last, once both are defined.
 from fake_delivery import (  # noqa: E402
-    calling_work_tickets, delivered_tip, delivery_verdict, is_delivery_verdict, is_se_delivery, se_delivery)
+    GUARD_PASSES, calling_work_tickets, delivered_tip, delivery_verdict, is_delivery_verdict, is_se_delivery,
+    se_delivery)

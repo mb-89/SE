@@ -496,4 +496,27 @@ func (s *gitSim) catFile(r *simRepo, args []string) (string, *refusal) {
 	return "", refusedWith(129, "git sim: cat-file %v", args)
 }
 
+// lsRemote answers `ls-remote <url or remote>`: each ref of that repository with its commit.
+func (s *gitSim) lsRemote(r *simRepo, args []string) (string, *refusal) {
+	var target string
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			target = a
+		}
+	}
+	other := s.repos[canonical(target)]
+	if other == nil {
+		o, bad := s.remoteRepo(r, target)
+		if bad != nil {
+			return "", refusedWith(128, "fatal: '%s' does not appear to be a git repository", target)
+		}
+		other = o
+	}
+	var out []string
+	for _, ref := range sortedKeys(other.refs) {
+		out = append(out, other.refs[ref]+"\t"+ref)
+	}
+	return lines(out), nil
+}
+
 // --- the tests' own setup, no command ---

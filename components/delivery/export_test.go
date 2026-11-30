@@ -121,3 +121,27 @@ func UseLanding(landing func(ctx context.Context, se, root string) start.Landing
 	landingOf = landing
 	return func() { landingOf = before }
 }
+
+// Guard is the landing's guard: the names the field report names, or its refusal.
+func Guard(ctx context.Context, root, branch, report string) ([]string, error) {
+	return guard(ctx, root, branch, report)
+}
+
+// DeletedAuthoredSentences is each authored sentence branch removes, as `<path>: <sentence>`.
+func DeletedAuthoredSentences(root, branch string) ([]string, error) {
+	places, err := deletedAuthoredPlaces(context.Background(), root, branch)
+	var out []string
+	for _, p := range places {
+		out = append(out, p.path+": "+p.name)
+	}
+	return out, err
+}
+
+// AuthoredSentences are the sentences of authored text, as the guard splits them.
+var AuthoredSentences = authoredSentences
+
+// ModuleURL is moduleURL, for its test.
+var ModuleURL = moduleURL
+
+// AuthoredText is authoredText, for its test.
+var AuthoredText = authoredText
