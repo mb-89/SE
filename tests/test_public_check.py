@@ -518,6 +518,17 @@ def test_the_pre_push_hook_gates_what_the_remote_does_not_hold(hooked: Path, tmp
                                  f"{first}..{second} --not --remotes=origin")
 
 
+def session_free_se(tmp_path: Path) -> Path:
+    """An se root in `tmp_path` whose hooks are se's (.githooks copied, scripts/ a link to se's), and
+    whose `.se/.runtime` holds no session: se-check takes a session's binary (`kern.path` of the se
+    root) before `~/.se/bin/se`, and a checkout a session started in names one, which would answer
+    in the test stub's place."""
+    root = tmp_path / "se"
+    shutil.copytree(SE_ROOT / ".githooks", root / ".githooks")
+    (root / "scripts").symlink_to(SE_ROOT / "scripts", target_is_directory=True)
+    return root
+
+
 @pytest.mark.parametrize("door", [
     pytest.param("real", marks=pytest.mark.spawns(
         "contract: shell, se's hooks run through sh, se-script and se-check, held to their in-process logic "
@@ -532,6 +543,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
+        git(hooked, "config", "core.hooksPath", f"{session_free_se(tmp_path).as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"
