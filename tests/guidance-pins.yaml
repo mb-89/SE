@@ -179,6 +179,9 @@ scope-change:
 scope-order:
   - discover-cheap-load-late
   - guidance-comes-first
+section-moved:
+  - discover-cheap-load-late
+  - guidance-comes-first
 session-report:
   - discover-cheap-load-late
   - guidance-comes-first
