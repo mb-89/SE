@@ -107,13 +107,36 @@ costs no model tokens. It reads from GitHub alone:
 
 ## Settings check
 
-`fleet/settings.toml` records settings the fleet runs on outside the repository: main's ruleset,
-the scheduled tasks and the cloud environment. `scripts/fleet_settings.py` owns its format and
-the doors.
+`fleet/settings.toml` records settings SE works with outside the repository: the GitHub settings
+every repository that works with SE needs ([Repository settings](#repository-settings)), the
+scheduled tasks and the cloud environment. `scripts/fleet_settings.py` owns its format and the
+doors.
 
 `work_tickets.py settings-check` compares it with what the live doors read and prints each
-difference in one line. It is advisory: it exits 0 unless `--strict` is given, and nothing runs it
-on its own.
+difference in one line: the GitHub settings of every repository that holds an `se.toml`, through
+gh, and the scheduled tasks and the environment, from the session tools' answers. It is advisory:
+it exits 0 unless `--strict` is given, and nothing runs it on its own.
+
+## Repository settings
+
+Working with SE means needing its GitHub settings, so SE owns them, not each repository: the
+`[repository]` merge options, the `[actions]` workflow permissions, main's `[ruleset]` and the
+`[labels]` of `fleet/settings.toml`, where `<name>` stands for each repository's own name, such as
+the label `repo:<name>`.
+
+- **The workflow:** `.github/workflows/repo-settings.yml` runs `work_tickets.py settings-apply` on
+  every push to main, daily and by hand. It applies the settings to every repository of SE's owner
+  that holds an `se.toml`, found by query, and leaves every other alone.
+- **The summary:** the run's summary names each change and each setting it could not apply, with
+  where on GitHub the owner sets it; one it could not apply fails the run.
+- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token with
+  Administration read and write on the owner's repositories, which the workflow hands gh as its
+  `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
+  only the person takes
+  ([Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)).
+- **A change:** a setting changes in `fleet/settings.toml`, and its landing on main applies it
+  everywhere; `se new repo` applies the same file to a new repository
+  ([New repository](applications.md#new-repository)).
 
 ## Source parity
 

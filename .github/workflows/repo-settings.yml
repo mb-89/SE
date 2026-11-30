@@ -1,0 +1,35 @@
+# SE's GitHub settings (docs/fleet.md "Repository settings"): on every push to main, daily and by
+# hand, one SE command applies fleet/settings.toml, the settings every repository that works with
+# SE needs (the merge options, main's ruleset, the Actions permissions and the labels), to every
+# repository of SE's owner that holds an se.toml, found by query. The run's summary lists each
+# change and each setting it could not apply; one it could not apply fails the run.
+#
+# The token is the repository secret SE_SETTINGS_TOKEN, a fine-grained token with Administration
+# read and write on the owner's repositories, read only as gh's GH_TOKEN and never printed. While
+# it is unset the run fails, naming it. No model runs here.
+name: repo-settings
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-settings
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Apply SE's GitHub settings to every repository that holds an se.toml
+        env:
+          GH_TOKEN: ${{ secrets.SE_SETTINGS_TOKEN }}
+        run: uv run python scripts/work_tickets.py settings-apply --worktree . --summary "$GITHUB_STEP_SUMMARY"
