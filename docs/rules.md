@@ -2,7 +2,7 @@
 
 # Rules
 
-The 169 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 170 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -79,6 +79,7 @@ The 169 rules in force, one per guidance note: each rule of the rule book (guida
 | `integrator-procedure` | integrator: Procedure. |
 | `integrator-procedure-2` | integrator: Procedure. |
 | `integrator-release` | integrator: Release. |
+| `neutral-example-names` | An example in public code, documentation or GitHub text names nothing real: placeholder names, made-up repositories and example domains. Read it before you write an example, a command line, a fixture or an issue that a public repository holds. |
 | `other-repositories-more-than-one-remote` | other-repositories: More than one remote. |
 | `other-repositories-neutral-by-construction` | other-repositories: Neutral by construction. |
 | `other-repositories-neutral-workflows` | other-repositories: Neutral workflows. |

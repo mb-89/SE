@@ -52,6 +52,7 @@ A template is one Markdown note in a template repository, `templates/<name>.md`:
   whole template.
 - A template imported as obs's note types is a folder instead, a template manifest with its
   template nodes ([Template manifests](#template-manifests)).
+- `templates/README.md` says what the folder is for and is no template: neither engine reads it.
 
 The field kinds, the rules with their severities, `extends` and the selection order carried over
 from the TOML files the notes replaced, as they were; the engine's docstring owns them, and the
@@ -262,7 +263,9 @@ everything, so code has templates of the same engine and no scaffolder of its ow
 - **The scaffold.** `se template scaffold`, its request on stdin (`{"template": "<template>",
   "path": "<file or folder>", "says": "<one line>"}`), writes a new script or module, its marker
   recording the template and version it derives from (`# se:template se/python-script 1.0.0`),
-  checks each file against the template that claims it, and refuses a file that exists. A
+  checks each file against the template that claims it, and refuses a file that exists. It reads
+  the checkout's templates from its working tree, the tree the push gate reads, so a branch that
+  changes a template scaffolds with the change. A
   generator that emits code renders it through a code template: `se component add` through
   `python-component`.
 - **The claim.** A code template claims what it shapes: `python-script` and `python-module`

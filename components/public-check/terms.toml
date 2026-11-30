@@ -1,14 +1,17 @@
-# The public term list of scripts/public_check.py (rule: guidance/project/public-safety.md): the generic
-# terms every source is checked against, read from the se module the check runs from. Terms a
+# The public term list of the public check, components/public-check (rule:
+# guidance/project/public-safety.md): the generic terms every source is checked against, built into the se binary. Terms a
 # source keeps private, and public entries it switches off, go into its local list,
 # .public-check.local, which is never checked in.
 #
-# Each [[term]] has a label (what a hit names), a regex and an accept filter, one of
+# Each [[term]] has a label (what a hit names), a regex in Python's syntax (regexp2 reads it
+# alike), an accept filter, one of
 #   always           every match is a hit
 #   not-placeholder  not a name that starts like a placeholder, or one of the generic names of
 #                    `generic`, in regex group `group` (default 1)
 #   personal-email   not an address of `[service] emails`, of users.noreply.github.com, of an
 #                    example.* domain, nor the git@ of an SSH remote
+# and a hint, a regex in Go's RE2 syntax that matches wherever the term's regex does (its
+# literal core), so a file without it is never searched by the slower full regex.
 # A local list switches a term off by its label, every term of that label.
 
 [placeholder]
@@ -35,23 +38,27 @@ emails = [
 label = "user-profile-path"
 regex = '''(?i)\b[a-z]:[\\/]+users[\\/]+([^\\/\s"'`<>|:;,()\[\]]+)'''
 accept = "not-placeholder"
+hint = '''(?i)[a-z]:[\\/]+users[\\/]'''
 generic = "users"
 
 [[term]]
 label = "user-profile-path"
 regex = '''(?<![\w.~:-])/(?:home|Users)/([^\\/\s"'`<>|:;,()\[\]]+)'''
 accept = "not-placeholder"
+hint = '''/(?:home|Users)/'''
 generic = "users"
 
 [[term]]
 label = "email-address"
 regex = '''(?i)(?<![\w.%+-])([a-z0-9._%+-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\b'''
 accept = "personal-email"
+hint = '''@[a-zA-Z0-9-]+\.'''
 
 [[term]]
 label = "enterprise-github-host"
 regex = '''(?i)(?<![\w.-])(?:[a-z0-9-]+\.)+ghe\.com\b'''
 accept = "always"
+hint = '''(?i)\.ghe\.com'''
 
 [[term]]
 label = "unc-machine-name"
@@ -59,5 +66,6 @@ label = "unc-machine-name"
 # escape sequences in source text, such as a JSON-escaped newline.
 regex = '''(?i)(?<![\\\w:/])\\\\(\\\\)?([a-z0-9][\w.$-]+)\\(?(1)\\)[\w$.-]'''
 accept = "not-placeholder"
+hint = '''\\\\'''
 generic = "machines"
 group = 2

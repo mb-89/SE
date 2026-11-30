@@ -453,7 +453,9 @@ def neutrality_problems(name: str, text: str) -> list[str]:
 
 # SE's own repository guidance, what its AGENTS.md held, names SE's own commands and the patterns
 # its public check refuses (a profile path among them), as AGENTS.md did: no process file.
-PROCESS_FILES = [*(path for path in MARKDOWN if path.parent != GUIDANCE / "project"),
+# The note on neutral example names shows the profile paths it forbids, as the public check's lists do.
+PROCESS_FILES = [*(path for path in MARKDOWN if path.parent != GUIDANCE / "project"
+                   and path != GUIDANCE / "neutral-example-names.md"),
                  ROOT / "scripts" / "work_tickets.py",
                  *sorted((ROOT / "tests").glob("test_work_ticket*.py")), Path(__file__).resolve()]
 

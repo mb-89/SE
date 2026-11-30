@@ -64,7 +64,7 @@ help = "docs/go-core.md#switching-components-on-and-off"
 [[switch]]
 name = "off:<label>"
 kind = "local-file"
-reader = "scripts/public_check.py"
+reader = "components/public-check/lists.go"
 default = "off"
 layers = ["public-check-local"]
 help = "guidance/project/public-check-lists.md"

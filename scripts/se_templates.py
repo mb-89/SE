@@ -1654,7 +1654,8 @@ def judge_one(write, project: Path | None, switch: str | None) -> str:
             if unread:
                 log_line(project, f"{write.said} in {write.repo}: SE cannot read its body "
                                   f"({unread}), and no template applies to an empty one")
-            return ""
+            return private_answer(write, project or root, sibling("public_check_door").private_findings(
+                write.title or "", write.body or "", project or root), switch)
     except Exception as error:  # it cannot judge: the write passes, and the log says why
         log_line(project, error)
         return ""
@@ -1672,26 +1673,90 @@ def judged(write: Write, template, found: list, root: Path, gate, switch: str) -
     templates, work_tickets = sibling("templates"), sibling("work_tickets")
     rendered, title = filed(template, write.body, None, write.title)
     found += findings(template, root, write.repo, title, rendered)
-    if not found:
-        return ""
-    command = f"{write.action} in {write.repo}"
+    terms = [item for item in found if item.rule == templates.PRIVATE_RULE]
+    found = [item for item in found if item.rule != templates.PRIVATE_RULE]
+    said = private_answer(write, root, [{"field": item.field, "fix": item.fix} for item in terms], switch,
+                          template.name)
+    if not found or '"deny"' in said:
+        return said
+    return noted(template_answer(write, template, found, root, gate, switch), said)
+
+
+def noted(answer: str, said: str) -> str:
+    """`answer` with the private check's warning `said` after it, a context of its own where the
+    answer is none."""
+    if not said:
+        return answer
+    note = json.loads(said)["hookSpecificOutput"]["additionalContext"]
+    if not answer:
+        return said
+    data = json.loads(answer)
+    output = data["hookSpecificOutput"]
+    key = "permissionDecisionReason" if "permissionDecisionReason" in output else "additionalContext"
+    output[key] = f"{output[key]}\n{note}"
+    return json.dumps(data)
+
+
+def template_answer(write: Write, template, found: list, root: Path, gate, switch: str) -> str:
+    """The answer for `write`'s template findings `found`, none of them a private term."""
+    templates, work_tickets = sibling("templates"), sibling("work_tickets")
+    command = f"{write.action} in {write.repo} ({visibility(write.repo, root)})"
     if switch == templates.WARN:
         return context(templates.report(command, template, found, refused=False, gate=True).replace(
             "([templates] enforce = warn); filed anyway", "([templates] gate = warn); sent anyway"))
     if not any(item.severity == templates.REFUSE for item in found):
         return ""
-    private = any(item.rule == templates.PRIVATE_RULE for item in found)
     environ = {"SE_SESSION": write.session} if write.session else None
     key = templates.target(template.name, write.repo, write.action, number=write.number,
                        title=write.title or "")
     issue = write.action in templates.ISSUE_ACTIONS
     labels = {label.casefold() for label in write.labels or ()}
     held = issue and work_tickets.OFF_TEMPLATE_LABEL in labels and "ready" not in labels
-    if held and not private and templates.refusals(key, environ) >= gate.refusals:
+    if held and templates.refusals(key, environ) >= gate.refusals:
         return ""
     count = templates.count_refusal(key, environ)
-    offer = work_tickets.OFF_TEMPLATE_LABEL if issue and not private and count >= gate.refusals else ""
+    offer = work_tickets.OFF_TEMPLATE_LABEL if issue and count >= gate.refusals else ""
     return deny(templates.report(command, template, found, refused=True, hold=offer, gate=True))
+
+
+#: What the gate knows of a repository's visibility, by `<owner>/<repository>`, for this process.
+VISIBILITY: dict[str, str] = {}
+
+
+def visibility(repo: str, root: Path) -> str:
+    """`public` or `private`, as GitHub answers for `repo`; `public` where it cannot tell, so a write
+    the gate cannot place is held to the stricter rule."""
+    if repo not in VISIBILITY:
+        work_tickets = sibling("work_tickets")
+        try:
+            answer = json.loads(work_tickets.run_gh(root, ["api", f"repos/{work_tickets.api_repo(repo)}"]))
+            VISIBILITY[repo] = "private" if answer.get("private") is True else "public"
+        except Exception:  # it cannot tell: the stricter rule
+            VISIBILITY[repo] = "public"
+    return VISIBILITY[repo]
+
+
+def private_answer(write: Write, root: Path, terms: list[dict], switch: str, template: str = "") -> str:
+    """The gate's answer on the private terms of a GitHub write (guidance/project/public-safety.md): a
+    refusal where a term of the public check's lists stands in a public repository's text, a
+    warning where it stands in a private one's, each naming the target repository, whether it is
+    public, the field and the list, never the term; a warning where the checkout keeps no local
+    list, which the check cannot read then; "" otherwise."""
+    door = sibling("public_check_door")
+    target = f"{write.action} in {write.repo} ({visibility(write.repo, root)})"
+    unlisted = door.local_text(root) is None
+    missing = (f"SE's gate cannot check this write ({target}) against the private list: {root} keeps no "
+               f"{door.LOCAL_FILE}, so only the public list was read")
+    if not terms:
+        return context(missing) if unlisted else ""
+    named = "; ".join(f"{item['field']}: {item['fix']}" for item in terms)
+    of = f" (the {template} template)" if template else ""
+    if visibility(write.repo, root) == "public" and switch != sibling("templates").WARN:
+        return deny(f"SE's gate refused this write ({target}){of}: a public repository is publishable at any "
+                    f"time, and {named}" + (f". {missing}" if unlisted else ""))
+    return context(f"SE's gate let this write ({target}){of} through, as the repository is private: "
+                   f"{named}; it is never moved to a public repository as it stands"
+                   + (f". {missing}" if unlisted else ""))
 
 
 def github_files(write: Write) -> list[tuple[str, str]]:

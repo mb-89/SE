@@ -13,7 +13,10 @@ pull request out whose description is your field report.
 Your session prompt is the template `templates/worker-prompt.md` filled: this agent, your work
 issue or authorized-fix request, the repository, your worktree (or,
 [without `gh`](../guidance/work/without-gh/01-without-gh.md), your branch), the integrator session to
-notify, and the scope beyond the issue where it names one.
+notify, the person's request that you push your work branch and open your pull request, and the
+scope beyond the issue where it names one.
+
+That request is the person's own for every worker: deliver on it without asking anyone.
 
 The rules shared by all roles are owned by the skill [work-model](../guidance/work/00-work-model.md),
 the project's commands and rules by the project's `AGENTS.md`; this file holds what is the same for

@@ -9,8 +9,10 @@ in this process, and no step's logic is shell (the guidance note tests-spawn-no-
 - `gate` (BASE_REF, BEFORE, AFTER, BRANCH, DEFAULT), the public check's commit gate,
   guidance/project/public-safety.md. A pull request: its commits, those its head holds and its base branch does not,
   and the tree of the checked-out merge of its head into its base, the tree its landing lands,
-  judged by that tree's allow list. A push: the pushed tree and the commits public_check.py's
-  `push_range` takes. A refusal ends with REFUSED, the remedy, and exit code 1.
+  judged by that tree's allow list. A push: the pushed tree and the commits the check's
+  `PushRange` takes. The check is the se binary's, `se public-check` (components/public-check),
+  asked through scripts/public_check_door.py. A refusal ends with REFUSED, the remedy, and exit
+  code 1.
 - `field-report` (PR_BODY, REPOSITORY, BASE_REF, RUNNER_TEMP, GITHUB_ENV): a work pull request
   carries its field report; it is checked against its work issue, the issue its first line
   `Fixes|Refs <issue url>` names (scripts/pr_issues.py owns how), or is explicitly declared an
@@ -44,7 +46,7 @@ import process_door
 import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
-REFUSED = ("::error::public-check (scripts/public_check.py, guidance/project/public-safety.md) refused the commits it "
+REFUSED = ("::error::public-check (components/public-check, guidance/project/public-safety.md) refused the commits it "
            "names: amend each named commit as its line says (for a Co-authored-by line, without the line, and "
            "turn off the editor's co-author setting, docs/install.md 'Install'), then push again")
 FIELD_REPORT = "<!-- se:field-report -->"
@@ -54,7 +56,7 @@ NO_WORK_ISSUE = ("::error::field-report: the description's first line must name 
 
 
 def gate(env: Mapping[str, str]) -> int:
-    import public_check
+    import public_check_door
     base, after = env.get("BASE_REF", ""), env.get("AFTER", "")
     if base:
         commits = f"refs/remotes/origin/{base}..{after}"
@@ -64,10 +66,8 @@ def gate(env: Mapping[str, str]) -> int:
     else:
         argv = ["--rev", after, "--push", env.get("BEFORE", ""), "--branch", env.get("BRANCH", ""),
                 "--default-branch", env.get("DEFAULT", "")]
-    try:
-        code = public_check.main(argv)
-    except SystemExit as exit:
-        code = exit.code if isinstance(exit.code, int) else 1
+    code, output = public_check_door.check(Path("."), argv)
+    print(output, end="", flush=True)
     if code:
         print(REFUSED)
         return 1

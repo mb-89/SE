@@ -13,7 +13,8 @@ section owns the check that enforces them.
   (`<name>`, `alice`, `example.com`).
 - A generic commit identity: [pub-002](../rules/pub/pub-002.md).
 
-`<se>/scripts/public_check.py` enforces the rule on tracked file names and contents (binary files as bytes),
+The public check, SE's Go component `components/public-check` (`se public-check`), enforces the rule
+on tracked file names and contents (binary files as bytes),
 commit messages and author and committer identities. It prints locations and pattern labels, never the
 matched text; exit code 0 passed, 1 hits, 2 setup error.
 
@@ -44,7 +45,7 @@ pass it; they refuse:
   - A pull request's gate scans the checked-out merge of its head into its base, the tree its
     landing lands, by that tree's allow list (`--rev HEAD`); its range is the commits its head
     holds and its base does not.
-  - A push's range is `public_check.py --push`'s, by branch. To the integration branch: the
+  - A push's range is `se public-check --push`'s, by branch. To the integration branch: the
     commits after its old tip, or where that tip is unknown those no other branch holds, gated
     whole.
   - To a work branch, where the integration branch is the default branch and origin's ref for it

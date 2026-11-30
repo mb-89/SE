@@ -8,7 +8,7 @@
 # the issue templates) are copied from SE's root, their one owner. components/template/scaffold.go
 # owns this note's format; docs/applications.md "New repository" owns what the command does.
 name: software
-version: 1.0.0
+version: 1.1.0
 kind: code
 reader: fleet
 says: "What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings."
@@ -79,6 +79,8 @@ No major release has been cut yet.
 __pycache__/
 .se/
 .public-check.local
+se.lock
+uv.lock
 ````
 
 ## .github/settings.toml

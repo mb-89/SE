@@ -100,7 +100,7 @@ Before it opens the landing pull request, `integrate` runs on the landing head e
 project's CI ran:
 
 - **The public check's commit gate** over the landing's range, and the full check of its tree, as
-  today (`public_check.py --range`), at the running SE.
+  today (`se public-check --range`), at the running SE.
 - **The issue rule** (`pr_issues.py`): the work pull request's description names an open work issue
   of the project.
 - **The field report** (`field-report --check`) of the work pull request's description against its
@@ -162,7 +162,7 @@ a project's CI stops running it; each project's package follows SE's release of 
    `--read-back` refuses a landing without it; the landing waits for the check `[integrate]` names.
    [Landing on main](settings.md#landing-on-main); `tests/test_work_tickets.py`.
 2. **se: no SE pin in a project** (`no-se-pin-in-projects`). `scripts/se_modules.py` refuses
-   `[modules.se]` outside SE; `scripts/public_check.py` drops the pin comparison and keeps naming
+   `[modules.se]` outside SE; the public check drops the pin comparison and keeps naming
    its SE commit; rule [pub-007](../guidance/rules/pub/pub-007.md); [Modules](modules.md#modules) and [Project settings](settings.md#project-settings); the work
    model's [What the project provides](../guidance/work/provides/01-what-the-project-provides.md).
 3. **se: workflows copied once** (`workflows-copied-once`). `scripts/se_workflows.py`: `write`
