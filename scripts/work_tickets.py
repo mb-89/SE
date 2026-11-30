@@ -6342,6 +6342,23 @@ def run_project_checks(
     return "; ".join(outputs) or "passed"
 
 
+def box_batch_left(root: Path, repo: str, branch: str) -> list[int]:
+    """The open issues still claimed on `branch` once its landing closed what it completed: the rest
+    of its box's batch, whose claims name the box's one branch (`claimed_branch`), so the landing
+    keeps the branch and its worktree. Where the read fails it says so and gives none: the box's next
+    pull makes the branch again (`se queue pull`)."""
+    try:
+        listed = json.loads(run_gh(root, [
+            "issue", "list", "--state", "open", "--label", IN_PROGRESS_LABEL, "--json",
+            "number,comments", "--limit", "200", *repo_arguments(repo)]) or "[]")
+    except (QueueError, MissingGhError, ValueError) as error:
+        print(f"warning: the issues still claimed on {branch} were not read ({error}); the branch "
+              "goes as a landed one does", file=sys.stderr)
+        return []
+    return sorted(int(issue["number"]) for issue in listed
+                  if isinstance(issue, dict) and claimed_branch(issue) == branch)
+
+
 def has_worktree(root: Path, branch: str) -> bool:
     """Whether a worktree of `root`'s holds `branch`."""
     try:
@@ -8603,17 +8620,24 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if left:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
-    try:
-        if not has_worktree(root, branch):
-            print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
-                  "own container")
-        else:
-            remove_worker_worktree(root, branch, took)
-            print("Cleanup: worker worktree removed")
-    except QueueError as error:
-        print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
-        print("Cleanup: worker worktree retained")
-    delete_merged_branch(root, branch, str(state["head"]), took, refused)
+    batch = [] if door is None or getattr(door, "relayed", False) else box_batch_left(root, tracker, branch)
+    if batch:
+        print(f"Cleanup: branch {branch} and its worktree kept, the one branch of its box: "
+              f"{', '.join(f'#{number}' for number in batch)} of its batch stay claimed on it, and "
+              "the box merges the integration branch back and goes on (work model, \"Atomic "
+              "issues, batched boxes\")")
+    else:
+        try:
+            if not has_worktree(root, branch):
+                print("Cleanup: no worker worktree of the branch here, as a cloud worker's is in its "
+                      "own container")
+            else:
+                remove_worker_worktree(root, branch, took)
+                print("Cleanup: worker worktree removed")
+        except QueueError as error:
+            print(f"warning: worker worktree was not removed: {error}", file=sys.stderr)
+            print("Cleanup: worker worktree retained")
+        delete_merged_branch(root, branch, str(state["head"]), took, refused)
     summary = cleanup_refusals(refused)
     if summary:
         print(summary)
