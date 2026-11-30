@@ -1790,6 +1790,58 @@ def test_record_outcome_closes_only_after_last_finding(monkeypatch, capsys):
     assert "done and closed" in capsys.readouterr().out
 
 
+class RunTracker(retro.GhDoor):
+    """Run #30 on GitHub as `retro.py file` and `outcome` read and write it: its comments and its
+    state kept, work issue #99 naming its second finding; `closed` where a landing closed it first."""
+    missing: list = []
+
+    def __init__(self, closed: bool) -> None:
+        self.given: list[dict] = []
+        self.state = "closed" if closed else "open"
+        self.closes = 0
+
+    def actions(self, root, repo):
+        def comment(arguments, _):
+            assert arguments["issue_number"] == 30
+            self.given.append({"body": arguments["body"]})
+
+        def close(arguments, _):
+            assert arguments["issue_number"] == 30
+            self.state, self.closes = "closed", self.closes + 1
+        return {"comment_issue": comment, "close_issue": close}
+
+    def issue(self, number: int) -> dict:
+        if number == 99:
+            return {"number": 99, "state": "open", "labels": ["work"], "body": "retro #30 finding 2"}
+        return {"number": number, "title": "retro-20261112", "labels": ["retro"], "state": self.state}
+
+    def comments(self, number: int) -> list[dict]:
+        return self.given if number == 30 else []
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_a_filed_report_takes_each_outcome_and_the_last_closes_the_run(
+        checkout, monkeypatch, capsys, closed):
+    """kern retro #97 (SE#2227): `file` puts the report in, `outcome` records each finding and
+    the last outcome closes the run; a run a landing closed before its report takes them too, as
+    the landing leaves the run to its own steps."""
+    tracker = RunTracker(closed)
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
+    monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
+    monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: tracker)
+    draft = commit_doc(checkout, judged_draft(checkout))
+    assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
+                       "--worktree", str(checkout)]) == 0
+    assert retro.filing_state(tracker.given).phase == "report"
+    retro.record_outcome(checkout, REPO, retro.FindingRef("30:1"), "declined", "not needed", tracker)
+    assert retro.filing_state(tracker.given).phase == "report" and tracker.state == ("closed" if closed else "open")
+    retro.record_outcome(checkout, REPO, retro.FindingRef("30:2"), "issue", "99", tracker)
+    state = retro.filing_state(tracker.given)
+    assert state.phase == "done" and set(state.outcomes) == {1, 2}
+    assert tracker.state == "closed" and tracker.closes == (0 if closed else 1)
+    assert "done and closed" in capsys.readouterr().out
+
+
 def filed(checkout: Path, monkeypatch, text: str) -> list[tuple[str, dict]]:
     """`retro.py file 30` of the draft `text`, committed as the retro doc on main, through gh:
     the writes it made."""
