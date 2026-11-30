@@ -4411,54 +4411,6 @@ def own_branch(root: Path, body: str) -> str | None:
     return branch if named is not None and branch and named[1] == branch else None
 
 
-def check_field_report(
-    root: Path | None, file: Path, issue_body_file: Path | None,
-    comments: dict[str, object] | None = None, check_runs: Path | None = None,
-) -> None:
-    """Validate a field report, the one a pull request description carries between its markers,
-    against the template without writing GitHub or, given the issue body, without a worktree; in a
-    worktree with a comments-read or body-read record, also refuse comments that arrived after it
-    and a body changed since (read with gh, unless `comments` and the issue body file give them).
-    In a worktree its Branch tip is first set to the branch's commit, and the report is held to
-    the branch's platform code (platform_warning), with a warning, never a refusal."""
-    issue_body: str | None
-    if issue_body_file is not None:
-        issue_body = issue_body_text(issue_body_file)
-    else:
-        snapshot = load_snapshot(root) if root is not None else None
-        issue_body = str(snapshot["body"]) if snapshot is not None else None
-    if issue_body is None:
-        report = report_in(read_file(file, "field report"), str(file))
-        try:
-            issue_number = field_report_issue(report)
-        except QueueError:
-            issue_number = None
-        if issue_number is not None:
-            if root is None:
-                raise QueueError(
-                    f"field-report --check: the report names work issue #{issue_number}; pass "
-                    "--issue-body <file>, or --worktree <worktree> to read intake's snapshot"
-                )
-            raise QueueError(
-                f"field-report --check: the report names work issue #{issue_number}; run intake, "
-                "or save the work issue's body to a file and pass --issue-body"
-            )
-    if root is not None and issue_body is not None and (
-            comments is not None or load_comments_read(root) is not None
-                             or load_body_read(root) is not None):
-        # Read the issue again at delivery: the evidence gate checks against the body as it is
-        # now, not as intake saved it (body_at_delivery).
-        snapshot = load_snapshot(root)
-        named = WORK_ISSUE_PATTERN.search(read_file(file, "field report"))
-        issue = (str(snapshot["url"]) if snapshot is not None
-                 else f"#{named[1]}" if named else "named in the field report")
-        issue_body = body_at_delivery(root, check_issue_read(
-            root, comments, None if issue_body_file is None else issue_body, issue))
-    report = checked_report(root, file, issue_body)
-    if root is not None and (warning := platform_warning(root, report, check_runs)) is not None:
-        print(warning)
-
-
 #: What points git at another repository than `-C <root>` names: a git hook sets these for its
 #: own checkout, so a command run from it with `--worktree <w>` would read that checkout instead.
 GIT_LOCATION_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")
@@ -10117,33 +10069,7 @@ PR_DESCRIPTION_HELP = ("file holding the pull request description, or the worker
                   "report's Component kinds, to FILE, as CI does to a work pull request's "
                   "$GITHUB_ENV (docs/settings.md \"Component versions\")"))
 def run_field_report(root: Path | None, args: argparse.Namespace) -> int:
-    if args.check is not None:
-        if (args.comment_count is None) != (args.newest_comment is None):
-            raise QueueError(
-                "field-report --check: --comment-count and --newest-comment go together")
-        comments = None if args.comment_count is None else {
-            "count": args.comment_count, "newest": args.newest_comment}
-        check_field_report(root, args.check, args.issue_body, comments, args.check_runs)
-        report = report_in(read_file(args.check, "field report"), str(args.check))
-        if field_report_issue(report) is None:
-            print(f"Field report {args.check.name} declares an authorized fix without a work issue "
-                  "and follows the template")
-        else:
-            print(f"Field report {args.check.name} follows the template")
-        if args.component_kinds_to is not None:
-            kinds = component_versions.stated_kinds(args.check.read_text(encoding="utf-8"))
-            line = f"{component_versions.ENVIRONMENT}={component_versions.environment_value(kinds)}"
-            with args.component_kinds_to.open("a", encoding="utf-8", newline="\n") as stream:
-                stream.write(line + "\n")
-            print(f"Component kinds for the release guard: {line}")
-    elif root is None:
-        raise QueueError("field-report --draft needs --worktree <worktree>, the worker's checkout")
-    else:
-        if args.authorized_fix and args.issue_body is not None:
-            raise QueueError("field-report --authorized-fix cannot be combined with --issue-body")
-        draft_field_report(root, args.draft, args.issue_body, args.authorized_fix)
-        print(f"Drafted {args.draft}")
-    return 0
+    return routed_to_go(args)
 
 
 @command("escalate", "comment a question on an issue, label it escalated and print the "
@@ -12238,7 +12164,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity", "verified", "accept", "checks", "pr-body"})
+IN_GO = frozenset({"identity", "verified", "accept", "checks", "pr-body", "field-report"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

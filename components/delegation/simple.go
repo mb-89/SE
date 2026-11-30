@@ -270,6 +270,14 @@ func loadSnapshot(root string) (*Obj, error) {
 	return o, nil
 }
 
+// LoadSnapshot is intake's snapshot of the work issue in the checkout root, nil where there is none
+// (work_tickets.py `load_snapshot`).
+func LoadSnapshot(root string) (*Obj, error) { return loadSnapshot(root) }
+
+// RequiredSnapshot is LoadSnapshot, refused where intake recorded none (work_tickets.py
+// `required_snapshot`).
+func RequiredSnapshot(root string) (*Obj, error) { return requiredSnapshot(root) }
+
 func requiredSnapshot(root string) (*Obj, error) {
 	snapshot, err := loadSnapshot(root)
 	if err == nil && snapshot == nil {
@@ -302,6 +310,12 @@ func runBodyRead(ctx context.Context, env Env, a Args) (int, error) {
 	}
 	fmt.Fprintln(env.Stdout, "Recorded the work issue's body as read")
 	return 0, nil
+}
+
+// FetchIssue is work issue number of repo through door, gh's REST path (fetchIssue); with
+// associations each comment keeps its author's association (work_tickets.py `fetch_issue`).
+func FetchIssue(ctx context.Context, door Door, repo string, number int, associations bool) (Issue, error) {
+	return fetchIssue(gitHub{door, Repo(repo), ctx}, number, associations)
 }
 
 // fetchIssue is the work issue through gh's REST path: the issue, then its comments where it counts

@@ -184,6 +184,12 @@ func (s *gitSim) answer(dir string, args []string, env []string) (string, *refus
 		return s.forEachRef(r, rest)
 	case "cat-file":
 		return s.catFile(r, rest)
+	case "diff":
+		return s.diff(r, rest)
+	case "archive":
+		return s.archive(r, rest)
+	case "ls-tree":
+		return s.lsTree(r, rest)
 	case "symbolic-ref":
 		if r.head == "" {
 			return "", refusedWith(128, "fatal: ref HEAD is not a symbolic ref")
@@ -694,6 +700,3 @@ func (s *gitSim) commitFiles(r *simRepo, message string, files map[string]string
 	s.write(r, from, id)
 	return id
 }
-
-// hunks is a --unified=0 diff of a and b: each run of removed and added lines under its @@ line,
-// by their longest common subsequence.

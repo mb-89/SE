@@ -133,6 +133,10 @@ func SeTable(root, name string) (map[string]any, error) {
 	return table, nil
 }
 
+// OutsideSwitch is outsideSwitch, for another component's reader of a work issue's comments
+// (work_tickets.py `outside_switch`).
+func OutsideSwitch(root string) ([]string, error) { return outsideSwitch(root) }
+
 // outsideSwitch is se.toml's [outside-text] switch: the author associations that count as inside
 // where `envelope = true`; nil where the table is absent or `envelope = false`.
 func outsideSwitch(root string) ([]string, error) {
