@@ -29,7 +29,7 @@ column in [The inventory](#the-inventory). hygiene's check `scripts` reads the c
 | fate | what happens to it | standing until |
 |---|---|---|
 | `Go <component>` | its behaviour moves into that Go component of the `se` binary, behind kern's index: its commands are declared once (`index.CommandDecl`) and served by kern's MCP door and the `se` command line; the script is deleted, its callers ask the component (`scripts/go_door.py` while they are Python) | its port lands |
-| `Python <component>` | it stays Python, as go-core.md's keep table says (it wraps Python itself, or renders a page or a deck), and moves under `components/<component>/` as a Python component on kern | its move lands |
+| `Python <component>` | it stays Python, as go-core.md's keep table says (it wraps Python itself), and moves under `components/<component>/` as a Python component on kern | its move lands |
 | `ad hoc` | a report run by hand that nothing calls: it leaves the tracked tree, kept by whoever runs it as an ad hoc script or component (`se component add`) | it is untracked |
 | `door` | the Python side of a door (git, processes, the shell, the Go components): it stays while a Python caller needs it and goes with its last one | its last Python caller goes |
 | `launcher` | a shell or PowerShell script a host, a hook or CI runs before the `se` binary is there, or the Python it hands over to that places the binary; it stays, as thin as it is, and runs the binary where one stands | never: a binary cannot place itself |
@@ -51,28 +51,26 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/api_surface.py` | `scripts/*.py`, git tags | `docs/api-surface.toml` | Go `checks`: the release proof |
 | `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
 | `scripts/bootstrap.sh` | the machine's tools | uv and Python in the user's home | launcher: the session's start up to an interpreter, which hands over to `se_bootstrap.py` |
-| `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Python `render`: it renders a page |
+| `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Go `render`: ported (components/render/docs); the deprecated forward to `se render docs` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
 | `scripts/ci_queue.py` | CI's queue of platform legs | its bound | Go `integration`: CI's legs |
 | `scripts/ci_reuse.py` | GitHub's check runs of a tree | whether a run reuses a result | Go `integration`: one suite run per tree |
 | `scripts/ci_steps.py` | the check job's step variables, git, GitHub, processes | each step's verdict and annotations | Go `integration`: the check job's steps |
 | `scripts/ci_trust.py` | git, GitHub's runs | CI's trust verdict | Go `integration`: trusted landings |
 | `scripts/claude_settings.py` | a repository's `.claude/settings.json` | its permission rules | Go `start`: the project setup |
-| `scripts/cold_run.py` | a filled `docs/copilot-cold-run.toml` | a few lines | ad hoc: the cold run's reader, run by hand |
-| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment |
+| `scripts/cold_run.py` | nothing | a deprecated stub naming where the reader went | ad hoc: left the tree; the stub goes with the next major |
+| `scripts/comment_authors.py` | a comment's author and the repository's owner | one flag | Go `delegation`: who wrote a comment, ported (`components/delegation/authors.go`); the original stands for the field-report check's comment reads until `delivery` ports them |
 | `scripts/commit_checks.py` | `se.toml` `[commit_checks]`, the staged tree through git | the commit hook's verdict | Go `checks`: the commit checks, which the hook asks |
 | `scripts/component_versions.py` | git, each component's version | the versions assigned at the landing | Go `integration`: component versions |
 | `scripts/copilot.py` | git, Copilot's JSON lines | the opt-in install, the smoke verdict | Go `start`: SE under Copilot |
 | `scripts/copilot_guards.py` | `se.toml` | the guards that are on | Go `start`: Copilot's request guards |
 | `scripts/copilot_smoke.sh` | the pinned Copilot CLI | the smoke run's JSON lines | launcher: CI's smoke test of a real Copilot |
 | `scripts/decision_rows.py` | the field reports of a window's landings | their Decisions rows | Go `retro`: the retro's facts |
-| `scripts/deck.py` | a decision note, obs | a deck, its answers | Python `render`: it renders a deck |
-| `scripts/deck_answers.js` | the deck's host | the answers it sends | data: the deck's answers bundle, with `deck.py` |
-| `scripts/deck_look.js` | a built page in Chromium | what it measured | data: the browser half of `deck_look.py` |
-| `scripts/deck_look.py` | a built page, Playwright as a process | its findings at each width and theme | Python `render`: it judges a page |
+| `scripts/deck.py` | a decision note, obs | a deck, its answers | Go `render`: ported (components/render/deck); the deprecated forward to `se render deck` goes in the next major (docs/upgrading.md "SE 25") |
+| `scripts/deck_look.py` | a built page, Chromium through chromedp | its findings at each width and theme | Go `render`: ported (components/render/look); the deprecated forward to `se render look` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/dispatch.py` | GitHub's issues and the scheduled tasks | the fired integrator task | Go `delegation`: the dispatcher |
-| `scripts/door_report.py` | the scripts' source, `scripts/doors/*.toml` | each reach outside a door | Go `checks`: the doors check |
-| `scripts/doors/` | | | data: the doors' declarations, with `door_report.py` |
+| `scripts/door_report.py` | the se binary | the deprecated forward to `se doors` | Go `checks`: ported (`components/checks/doors.go`); the forward goes with the next major |
+| `scripts/doors/` | | | data: the doors' declarations, which `se doors` reads (components/checks) |
 | `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
 | `scripts/feedback.py` | the commands' time budgets | progress words | Go `delivery`: the feedback budgets, beside the commands they time |
 | `scripts/fleet_settings.py` | `fleet/settings.toml`, the live settings | the differences | Go `fleet`: settings-check |
@@ -83,30 +81,30 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/host-limits.toml` | | | data: the hosts' documented limits, with `host_size.py` |
 | `scripts/host_registrations.py` | each host's configuration | rows for the doctor | Go `start`: the doctor's probe |
 | `scripts/host_size.py` | the generated layout, `host-limits.toml` | a report | Go `checks`: the layout's size |
-| `scripts/host_validate.py` | the hosts' validators as processes | a report | ad hoc: run by hand, called by nothing |
+| `scripts/host_validate.py` | the hosts' validators as processes | a report | Python `components`: the hosts' validators the suite beside (`tests/beside_host_validators.py`) runs |
 | `scripts/hosts.py` | the environment, a hook payload | the host and the project | Go `start`: the host table, which `hosts.sh` keeps for the shell |
 | `scripts/hosts.sh` | the environment, a hook payload | the host and the project | launcher: the host table the hooks source |
-| `scripts/hygiene.py` | the tree through git | each check's findings | Go `checks`: the hygiene of the tree |
+| `scripts/hygiene.py` | the se binary | the deprecated forward to `se hygiene` | Go `checks`: ported (`components/checks`); the forward goes with the next major |
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
-| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds |
+| `scripts/issue_kinds.py` | | the kinds of issue | Go `delegation`: the issue kinds, ported (`components/delegation/kinds.go`); the original stands for retro.py and overhaul.py until their ports |
 | `scripts/kern_names.py` | the core's bus | the names it reads | door: the Python reader of kern's names, which goes with its last caller |
 | `scripts/late_push.py` | git | the late push's name | Go `delivery`: a push after delivery |
 | `scripts/limit_restart.py` | the sessions stopped on a usage limit | their findings | Go `fleet`: the fleet check's limits |
 | `scripts/metrics.py` | the commands' runs | one JSON line per run, the report | Go `integration`: metrics |
-| `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data |
+| `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
 | `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
 | `scripts/public-check-terms.toml` | | | data: the public list, with `public_check.py` |
 | `scripts/public_check.py` | the tree, the commits and identities through git | the public check's verdict | Go `public-check`: on every commit and push hook, where an interpreter costs most |
+| `scripts/python_syntax.py` | Python files | their syntax facts as JSON | door: Python's own parser, which the Go checks ask (components/checks), as Go holds none |
 | `scripts/readme.py` | README.md | its verdict, its one command | Go `checks`: the one-page README |
 | `scripts/references.py` | the tree's text, the scripts' parsers | dangling references | Go `checks`: dangling references, which `template`'s rule `dangling` already ports |
-| `scripts/research_report.py` | a researcher's report fields, the template engine | its deck and HTML file | Python `render`: it renders a deck |
+| `scripts/research_report.py` | a researcher's report fields, the template engine | its deck and HTML file | Go `render`: ported (components/render/report); the deprecated forward to `se render research-report` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/retro.py` | git, GitHub, the transcripts, the review trigger | the retro's facts and its deck's input | Go `retro`: collect, bless, file, outcome and due |
-| `scripts/retro_deck.py` | a retro's report, the template engine | its deck | Python `render`: it renders a deck |
 | `scripts/review.py` | a pull request, GitHub | the reviewer's brief, the review comment | Go `review`: brief and file |
 | `scripts/review_door.py` | the review trigger's binary | when a retro or an overhaul is due | door: the review trigger's |
 | `scripts/review_gate.py` | git, the review comments | whether a risky change lands | Go `review`: the review gate |
@@ -131,22 +129,22 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/se_setup.py` | git, the se binary, processes | the hooks, the merge driver, the identity, the local list's ignore line | Go `start`: a clone's hook setup |
 | `scripts/se_start.py` | the se binary | the deprecated forward to the start's verbs, and the trial-start entrance (`status --offline`) every released SE runs | Go `start`: the steps are ported (`components/start`); the forward goes once no supported SE trial-starts through it |
 | `scripts/se_switches.py` | `scripts/switches/` | the switches that are on | Go `start`: the switches |
-| `scripts/se_templates.py` | the se binary | the deprecated forward to `se templates` | Go `template`: ported (`components/template`); the forward goes in the next major release |
+| `scripts/se_templates.py` | the se binary | the deprecated forward to `se templates` | Go `template`: ported (`components/template`); the forward goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/se_usage.py` | | the use log's shape | Go `retro`: the use log, which kern's core writes |
 | `scripts/se_workflows.py` | git, the project's workflows | their generated local copies | Go `start`: the workflows |
-| `scripts/session_cost.py` | session transcripts | what sessions spend | ad hoc: written nowhere, called by nothing |
+| `scripts/session_cost.py` | nothing | a deprecated stub naming where the report went | ad hoc: left the tree; the stub goes with the next major |
 | `scripts/setup.ps1` | | | launcher: a clone's setup on Windows, handed to `se_setup.py` |
 | `scripts/setup.sh` | | | launcher: a clone's setup, handed to `se_setup.py` |
 | `scripts/shell_door.py` | | the shell's answers | door: the shell's |
 | `scripts/spawn_guard.py` | the tests' process starts | refused starts | Python `components`: a pytest plugin, which wraps Python itself; it moves beside the tests' fakes |
-| `scripts/story_check.py` | a story deck | its findings | Python `render`: with the decks it checks |
+| `scripts/story_check.py` | a story deck | its findings | Go `render`: ported (components/render/story); the deprecated forward to `se render story-check` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/suite_runs.py` | a suite's output | whether it ran a test | Go `integration`: the test budget |
 | `scripts/switches/` | | | data: the switch table, with `se_switches.py` |
 | `scripts/template_door.py` | the Go template engine | its answers | door: the template engine's |
 | `scripts/template_import.py` | a template's source tool | its Markdown | Go `template`: import adapters |
-| `scripts/templates.py` | the se binary | the deprecated forward to `se templates`, `se template scaffold` and `interfaces.py` | Go `template`: ported (`components/template`); the forward goes in the next major release |
-| `scripts/timeline.py` | GitHub, kern's names, obs | the Timeline | Python `render`: it renders a page |
-| `scripts/transcript_signals.py` | session transcripts | counts for a retro | ad hoc: called by nothing |
+| `scripts/templates.py` | the se binary | the deprecated forward to `se templates`, `se template scaffold` and `interfaces.py` | Go `template`: ported (`components/template`); the forward goes in the next major (docs/upgrading.md "SE 25") |
+| `scripts/timeline.py` | GitHub, kern's names, obs | the Timeline | Go `render`: ported (components/render/timeline); the deprecated forward to `se render timeline` goes in the next major (docs/upgrading.md "SE 25") |
+| `scripts/transcript_signals.py` | session transcripts | counts for a retro | Go `retro`: the retro's transcript counts, which `retro.py collect --signals` reads |
 | `scripts/upgrade_guide.py` | the upgrade guides | their shape's findings | Go `checks`: the upgrade guides |
 | `scripts/verdicts.py` | git's directory | the checks' verdicts on a tree | Go `integration`: the verdicts a push needs |
 | `scripts/version_control.py` | the doors' declarations | their block list | Go `delegation`: the version-control door's block list, whose command layer is Go already (`template`) |
@@ -166,7 +164,8 @@ run them today.
 | `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
 | `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check` and `parity` to `fleet` |
 
-The other scripts' groups (`review`, `retro`, `overhaul`, `render`, `scaffold`, `guidance`) go as their rows in [The inventory](#the-inventory) say.
+The other scripts' groups (`review`, `retro`, `overhaul`, `scaffold`, `guidance`) go as their rows in
+[The inventory](#the-inventory) say.
 
 ### One API, two adapters
 
@@ -264,7 +263,10 @@ port whole with its tests and its callers moved, its original deleted:
 3. **`queue`, the rest of `tickets`** (landed): `init`, `create`, `move` (with `--evidence` and
    `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` holds routes to
    the verbs only, and goes with the last prose caller that names them.
-4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group and the starts of
+4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group (landed: `se issues
+   <command>`, `components/delegation`, held word for word to the Python original's answers,
+   `testdata/python-answers/`; it asks `work_tickets.py filing-gate` for the template gate and the
+   filing check until their owners' ports) and the starts of
    `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
    `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
@@ -281,6 +283,6 @@ port whole with its tests and its callers moved, its original deleted:
 11. **`start`, `template`, `guidance`:** the rest of `se_start.py`, `se_modules.py`, the doctor and
     the setup scripts' Python, `se_guidance.py`; the template engine is Go's alone (work issue
     go-template-engine-only).
-12. **The Python components and the ad hoc reports:** `render`, `overhaul` and the runner move
-    under `components/`; the ad hoc reports leave the tree; the doors go with their last callers,
+12. **The Python components and the ad hoc reports:** `overhaul` and the runner move under
+    `components/`; `render` is ported to Go (components/render, work issue render-to-go); the ad hoc reports leave the tree; the doors go with their last callers,
     and `SCRIPTS_STANDING_LEVEL` becomes `error`.

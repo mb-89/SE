@@ -2,12 +2,12 @@
 # A retro's and an overhaul's one output, a deck: its title page, every step as one chapter, then
 # one decision chapter per finding. A retro cover is exactly `<name>: Retro #<n>` and `Retro report`,
 # the document type, rendered once: a retro has no subtitle. Every decision chapter, "Anything else?"
-# included, is a note of templates/decision.md, built by retro_deck.decision_note and refused otherwise;
+# included, is a note of templates/decision.md, built by the render component's decision note and refused otherwise;
 # "Anything else?" has "Nothing else" as its single selectable default. Learning (a project's retro deck, 26 Nov): the deck's shape comes from the templates, never from the agent's judgment; the cover
-# showed "Retro report" twice and the decisions were free text. scripts/retro_deck.py
-# renders the deck from a judged draft, checks it and builds it with obs; retro.py deck and
-# overhaul.py deck run it. The person's decisions of 24 and 25 Nov (SE#1826). components/template's
-# package doc owns this note's format.
+# showed "Retro report" twice and the decisions were free text. `se render run-deck`
+# (components/render/report) renders the deck from a judged draft's parts, checks it and builds it
+# with obs; retro.py deck and overhaul.py deck run it. The person's decisions of 24 and 25 Nov
+# (SE#1826). components/template's package doc owns this note's format.
 name: retro-deck
 version: 3.0.0
 kind: document
@@ -54,4 +54,4 @@ example:
 
 ## Decisions
 
-<!-- decisions: One `### <n>. <finding>` chapter per finding the person decides, on the last pages, each a note of the decision template (templates/decision.md) as retro_deck.decision_note writes it: `Current situation` in plain technical English, never a stock phrase, `The problem` with its class and home, `What others do`, then the `pugh` fence with the change and keeping what we have; a retro ends with `Anything else?`, whose single selectable default is `Nothing else` and whose comment takes anything else. A free-form chapter is refused. -->
+<!-- decisions: One `### <n>. <finding>` chapter per finding the person decides, on the last pages, each a note of the decision template (templates/decision.md) as the render component's decision note writes it: `Current situation` in plain technical English, never a stock phrase, `The problem` with its class and home, `What others do`, then the `pugh` fence with the change and keeping what we have; a retro ends with `Anything else?`, whose single selectable default is `Nothing else` and whose comment takes anything else. A free-form chapter is refused. -->

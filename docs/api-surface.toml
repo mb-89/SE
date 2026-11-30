@@ -13,10 +13,10 @@
     "write",
 ]
 "build_docs.py" = [
-    "--destination",
-    "--document",
-    "--install-html",
-    "--source",
+    "--destination (deprecated)",
+    "--document (deprecated)",
+    "--install-html (deprecated)",
+    "--source (deprecated)",
 ]
 "ci_queue.py" = [
     "--jobs",
@@ -41,7 +41,7 @@
     "rules",
 ]
 "cold_run.py" = [
-    "report",
+    "report (deprecated)",
 ]
 "commit_checks.py" = [
     "--repo",
@@ -67,23 +67,23 @@
     "list",
 ]
 "deck.py" = [
-    "--answers",
-    "--destination",
-    "--host",
-    "--record",
-    "--state",
-    "answers",
-    "build",
+    "--answers (deprecated)",
+    "--destination (deprecated)",
+    "--host (deprecated)",
+    "--record (deprecated)",
+    "--state (deprecated)",
+    "answers (deprecated)",
+    "build (deprecated)",
 ]
 "deck_look.py" = [
-    "--capabilities",
-    "--shots",
-    "look",
+    "--capabilities (deprecated)",
+    "--shots (deprecated)",
+    "look (deprecated)",
 ]
 "door_report.py" = [
-    "--doors",
-    "--list",
-    "--root",
+    "--doors (deprecated)",
+    "--list (deprecated)",
+    "--root (deprecated)",
 ]
 "enums.py" = [
     "--root",
@@ -100,6 +100,11 @@
     "notice",
     "regenerate",
 ]
+"go_door.py" = [
+    "--answers",
+    "--destination",
+    "--host",
+]
 "host_size.py" = [
     "--json",
     "--root",
@@ -113,7 +118,7 @@
     "--timeout",
 ]
 "hygiene.py" = [
-    "--repo",
+    "--repo (deprecated)",
 ]
 "input_log.py" = [
     "--adapter",
@@ -155,6 +160,7 @@
     "--history",
     "--message-file",
     "--no-history",
+    "--own-line",
     "--private-findings",
     "--push",
     "--range",
@@ -163,6 +169,9 @@
     "--rev",
     "--staged",
 ]
+"python_syntax.py" = [
+    "--root",
+]
 "readme.py" = [
     "--branch",
     "--root",
@@ -170,11 +179,16 @@
     "check",
     "showcase",
 ]
+"references.py" = [
+    "--root",
+    "check",
+    "sections",
+]
 "research_report.py" = [
-    "--destination",
-    "--fields",
-    "--host",
-    "build",
+    "--destination (deprecated)",
+    "--fields (deprecated)",
+    "--host (deprecated)",
+    "build (deprecated)",
 ]
 "retro.py" = [
     "--answers",
@@ -221,12 +235,15 @@
     "check",
 ]
 "se.py" = [
+    "--kind",
     "--path",
     "--root (deprecated)",
+    "--says",
     "add (deprecated)",
     "app",
     "component (deprecated)",
     "new",
+    "repo",
 ]
 "se_bootstrap.py" = [
     "--binary",
@@ -371,8 +388,8 @@
     "write",
 ]
 "session_cost.py" = [
-    "--json",
-    "--prices",
+    "--json (deprecated)",
+    "--prices (deprecated)",
 ]
 "template_import.py" = [
     "--templates",
@@ -417,10 +434,10 @@
     "stale (deprecated)",
 ]
 "timeline.py" = [
-    "--config",
-    "--destination",
-    "--save-snapshot",
-    "--snapshot",
+    "--config (deprecated)",
+    "--destination (deprecated)",
+    "--save-snapshot (deprecated)",
+    "--snapshot (deprecated)",
 ]
 "transcript_signals.py" = [
     "--adapter",

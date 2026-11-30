@@ -19,7 +19,6 @@ import child_environment
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import build_docs  # noqa: E402
 import checkout_lock  # noqa: E402
 import se_plugin  # noqa: E402
 import fake_git  # noqa: E402
@@ -199,7 +198,7 @@ def local_machine() -> Iterator[None]:
 # Real git behind the door (scripts/git_door.py) only for the test files named here, with their
 # reason; every other test's git is refused unless it installs the fake (`fake_git_door`), so "only
 # the door's contract suite touches real git" is enforced, not counted. A git subprocess that does
-# not pass the door is scripts/hygiene.py's git-door check's to find. The list may only shrink.
+# not pass the door is `se hygiene`'s git-door check's to find. The list may only shrink.
 REAL_GIT: dict[str, str] = {
     "tests/test_git_door.py": "the door's contract, held against real git",
 }
@@ -396,8 +395,25 @@ def door_fake(request: pytest.FixtureRequest) -> fake_git.FakeGit | fake_git.Sta
 SETUP_WAIT_SECONDS = 600
 
 
+#: The variable that names the obs module's directory to the render component's obs door
+#: (components/render/obs `Variable`), so a test's builds run no git once the fixture placed it.
+OBS_VARIABLE = "SE_OBS_DIR"
+
+
+def obs_environment() -> dict[str, str]:
+    """The environment obs runs in, its own synced project's, not the suite's uv project context (as
+    the render component's obs door builds it, components/render/obs `ChildEnvironment`)."""
+    native = os.environ.get("UV_NATIVE_TLS")
+    environment = child_environment.environment(unset=(
+        "VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "UV_NO_PROJECT", "UV_PROJECT", "UV_WORKING_DIR",
+        "UV_ISOLATED", "UV_ENV_FILE", "UV_NATIVE_TLS"))
+    if native:
+        environment.setdefault("UV_SYSTEM_CERTS", "1")
+    return environment
+
+
 @pytest.fixture(scope="session")
-def obs() -> Path:
+def obs(se_binary) -> Path:
     """The obs module at its pin with its environment built and its adapter component obs-html
     installed, once per checkout at a time.
 
@@ -414,19 +430,25 @@ def obs() -> Path:
         # Bringing SE's own checkout's obs module to its pin and building it is the suite's setup,
         # not a test: it fetches the real module through real git and runs the real programs, in the
         # machine's home, whose git configuration and gh login reach the module's and the adapter's
-        # remotes; it installs the adapter into the suite's obs folder (OBS_LOCAL_FOLDER above).
+        # remotes; it installs the adapter into the suite's obs folder (OBS_LOCAL_FOLDER above),
+        # through the se binary's render component, as a build installs it.
         with pytest.MonkeyPatch.context() as patch, process_door.use(process_door.RealProcesses()):
             use_machine_home(patch)
             patch.setenv(git_door.VARIABLE, "real")
-            directory = build_docs.obs_dir()
+            finder = [sys.executable, str(ROOT / "scripts" / "se_modules.py")]
+            for command in (["sync", "obs", "obs-html"], ["path", "obs"]):
+                found = subprocess.run([*finder, *command], cwd=ROOT, capture_output=True, text=True)
+                if found.returncode:
+                    pytest.fail(f"se_modules.py {' '.join(command)} failed:\n{found.stderr}{found.stdout}")
+            directory = Path(found.stdout.strip().splitlines()[-1])
             subprocess.run(["uv", "sync", "--quiet", "--project", str(directory)], cwd=ROOT, check=True,
-                           env=build_docs.child_environment())
-            # The adapter component every build runs through, installed where it is missing, as a
-            # build installs it: once here, so no test's build waits for it.
-            adapter, refusal = build_docs.ready_adapter(directory)
-        if adapter is None:
-            pytest.fail(refusal)
-        os.environ[build_docs.OBS_VARIABLE] = str(directory)  # the builds of the tests that take it
+                           env=obs_environment())
+            installed = subprocess.run([str(se_binary), "render", "docs", "--install-html", "--se", str(ROOT)],
+                                       cwd=ROOT, capture_output=True, text=True,
+                                       env=obs_environment() | {OBS_VARIABLE: str(directory)})
+        if installed.returncode:
+            pytest.fail(installed.stderr + installed.stdout)
+        os.environ[OBS_VARIABLE] = str(directory)  # the builds of the tests that take it
         return directory
 
 

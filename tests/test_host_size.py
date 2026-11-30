@@ -121,7 +121,7 @@ def test_the_command_reads_any_root_writes_nothing_and_exits_0(tmp_path, capsys)
 def test_nothing_in_se_calls_the_command():
     """Off by default: no hook, workflow, se.toml entry, build, check or generated layout names it."""
     places = [ROOT / "se.toml", ROOT / "wiring.toml", ROOT / ".claude-plugin" / "plugin.json",
-              ROOT / "scripts" / "hygiene.py", ROOT / "scripts" / "se_plugin.py", ROOT / "scripts" / "agent_lint.py"]
+              ROOT / "components" / "checks" / "hygiene.go", ROOT / "scripts" / "se_plugin.py", ROOT / "scripts" / "agent_lint.py"]
     for folder in (".githooks", ".github/workflows", "agents", "skills"):
         places += [path for path in (ROOT / folder).rglob("*") if path.is_file()]
     assert len(places) > 10

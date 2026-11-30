@@ -4,15 +4,19 @@ module se/components
 go 1.25.14
 
 require (
+	github.com/chromedp/cdproto v0.160.1
+	github.com/chromedp/chromedp v0.24.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/nats-io/nats.go v1.45.0
 	github.com/pelletier/go-toml/v2 v2.4.3
 	golang.org/x/sys v0.41.0
-	kern/v4 v4.4.0
+	gopkg.in/yaml.v3 v3.0.1
+	kern/v4 v4.5.0
 )
 
 require (
 	github.com/antithesishq/antithesis-sdk-go v0.4.3-default-no-op // indirect
+	github.com/go-json-experiment/json v0.0.0-20260213210345-44df1a37e875 // indirect
 	github.com/google/go-tpm v0.9.5 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/klauspost/compress v1.18.0 // indirect
@@ -28,7 +32,6 @@ require (
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.20.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
 // kern at the version required above, which `uv run python scripts/se_modules.py sync kern` places

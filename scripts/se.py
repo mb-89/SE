@@ -20,9 +20,9 @@ SE_ROOT = Path(__file__).resolve().parents[1]
 #: and help come from make_parser.
 COMPONENTS = (_sibling("se_components").Group(
     "scaffold", "Scaffold",
-    "What SE scaffolds: a new application on kern, and an ad hoc component in a checkout (deprecated "
-    "here: the se binary's se component add).",
-    ("new app", "component add")),)
+    "What SE scaffolds: a new application on kern, a new repository on GitHub, and an ad hoc component in a "
+    "checkout (deprecated here: the se binary's se component add).",
+    ("new app", "new repo", "component add")),)
 #: The commands that go through kern where it runs (se_components.routed): none, as both write.
 INTERACTIVE_COMMANDS: frozenset[str] = frozenset()
 
@@ -34,6 +34,11 @@ def make_parser() -> argparse.ArgumentParser:
     app = new.add_parser("app", help="create an application on kern from kern's template at SE's kern pin")
     app.add_argument("name", help="the application's name: lower-case letters, digits and dashes")
     app.add_argument("--path", required=True, type=Path, help="the new or empty folder it is created in")
+    repo = new.add_parser("repo", help="fill an existing, empty GitHub repository from the software template and apply its settings")
+    repo.add_argument("repository", help="the repository: <owner>/<name>")
+    repo.add_argument("--kind", required=True, choices=list(_sibling("se_new").KINDS),
+                      help="what it holds, which names the template beside software")
+    repo.add_argument("--says", default="", help="the one line its README opens with (default: its kind's)")
     component = commands.add_parser("component", help="Deprecated: the se binary's se component add").add_subparsers(
         dest="what", required=True)
     add = component.add_parser("add", help="Deprecated: forwards to the se binary's se component add, and goes with "
@@ -63,6 +68,14 @@ def main(argv: list[str] | None = None) -> int:
         print(said, end="")
         return 0
     se_new = _sibling("se_new")
+    if args.what == "repo":
+        try:
+            lines, code = se_new.repo(args.repository, args.kind, args.says)
+        except (se_new.NewError, se_new.DoorRefused) as error:
+            print(f"se new repo: {error}", file=sys.stderr)
+            return 1
+        print("\n".join(lines))
+        return code
     try:
         lines = se_new.create(args.name, args.path.resolve())
     except (se_new.NewError, _sibling("se_modules").ModuleError) as error:

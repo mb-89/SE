@@ -12,7 +12,12 @@ RUNME.conf text eol=lf
 /tests/file-seconds.json linguist-generated generated-by=work_tickets.py:file-seconds
 /tests/recorded/*.txt linguist-generated generated-by=tests/recorded.py
 /components/*/testdata/answers.json linguist-generated generated-by=tests/go_answers.py:record
+/components/checks/testdata/fixture.json linguist-generated generated-by=tests/checks_cases.py
+/components/checks/testdata/python-findings.json linguist-generated generated-by=hygiene.py:and:door_report.py
 /components/queue/testdata/python-answers.json linguist-generated generated-by=tickets-commands-to-go:recording
+/components/render/timeline/testdata/python/*.json linguist-generated generated-by=timeline-to-go:recording
+/components/delegation/testdata/python-answers/*.json linguist-generated generated-by=issues-group-to-go:recording
+/components/delegation/testdata/difflib.json linguist-generated generated-by=issues-group-to-go:recording
 /components/cmd/se/testdata/tools.json linguist-generated generated-by=mcp_surface_test.go:-golden
 # The outputs a merge regenerates (generated.yaml `regenerate`): the merge driver se-generated,
 # which scripts/setup.sh and setup.ps1 install, keeps our side, and the merge's commit hooks
@@ -31,3 +36,4 @@ RUNME.conf text eol=lf
 /scripts/interfaces/*.json merge=se-generated
 /tests/guidance-pins.yaml merge=se-generated
 /components/template/testdata/cases/*.json merge=se-generated
+/components/checks/testdata/fixture.json merge=se-generated

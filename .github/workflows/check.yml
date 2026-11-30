@@ -114,7 +114,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OBS_LOCAL_FOLDER: ${{ github.workspace }}/.se/obs-local
-        run: uv run python scripts/build_docs.py --install-html
+        run: uv run python scripts/se_modules.py sync --frozen kern && cd components && go run ./cmd/se render docs --se .. --install-html
       # It runs se.toml [tests.checks] first: the layout before the suite's start regenerates it.
       - name: The complete suite and the suites beside it, within their budgets
         if: needs.reuse.outputs.suite == 'run'

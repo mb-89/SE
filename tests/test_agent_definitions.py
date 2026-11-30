@@ -580,7 +580,13 @@ def commands_that_need_no_gh() -> set[str]:
     needs_gh: set[str] = set()
     for words, command in module.leaf_commands():
         commands.add(words[0])
-        if command.handler.__name__ in reaches_gh:
+        handler = functions.get(command.handler.__name__)
+        # A route to `se issues` (components/delegation) reaches GitHub in Go, but comments-read (and
+        # body-read with --body-file, which the work model names as such); the filing gate's step
+        # `due` reads it through retro.py's door.
+        routed = handler is not None and "issues_command" in called(handler)
+        if command.handler.__name__ in reaches_gh or words[0] == "filing-gate" or (
+                routed and words[0] != "comments-read"):
             needs_gh.add(words[0])
     return commands - needs_gh
 

@@ -21,7 +21,7 @@ def forwarded(script: str, *words: str):
 def test_templates_py_forwards_each_command_to_its_go_command(fake_processes):
     done = forwarded("templates.py", "list", "--owned", "--se", str(ROOT), "--tree")
     assert done.returncode == 0 and "scripts/*.py: python-script" in done.stdout
-    assert "templates.py: deprecated; it runs se templates list --owned --se" in done.stderr
+    assert "templates.py is deprecated and goes in the next major release; run: se templates list --owned --se" in done.stderr
     done = forwarded("templates.py", "draft", "work", "--se", str(ROOT), "--tree")
     assert done.returncode == 0 and "\n## Goal\n" in done.stdout
 
@@ -29,7 +29,7 @@ def test_templates_py_forwards_each_command_to_its_go_command(fake_processes):
 def test_se_templates_py_forwards_each_command_to_its_go_command_and_mode(fake_processes, fake_git_door, tmp_path):
     done = forwarded("se_templates.py", "check", "work", "--body", "<!-- se:fleet -->\n## Goal\n\nA thing.\n",
                      "--se", str(ROOT), "--tree", "--worktree", str(tmp_path))
-    assert "se_templates.py: deprecated; it runs se templates check --filing work" in done.stderr
+    assert "se_templates.py is deprecated and goes in the next major release; run: se templates check --filing work" in done.stderr
     assert done.returncode == 0 and re.match(r"refused: \d+ findings\n", done.stdout)
     assert "\n  Situation: missing: write `## Situation`" in done.stdout
 

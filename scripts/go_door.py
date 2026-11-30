@@ -1,4 +1,5 @@
-# se:template se/python-module 1.0.0
+#!/usr/bin/env -S uv run python
+# se:template se/python-script 1.0.0
 """The one door to SE's Go components (`components/`): a Python script asks a verb of the `se`
 binary here and keeps no implementation of its own (work issue "go-port-replaces-original";
 `components/ports.toml` names each port and the Python originals it retires).
@@ -15,11 +16,17 @@ where the binary is older than the checkout's templates: it refuses to load them
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
 
+`go_door.py <verb> [<arguments>]` runs `se <verb>` so, for a command line that names no binary
+(se.toml `[tests.checks]`, `[commit_checks]`, as `<se>/scripts/go_door.py`): the value of each of
+PATH_FLAGS made absolute, its stdout printed, its exit code 0 or 1 returned, 2 where it could not
+answer.
+
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -31,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import process_door
+import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -143,7 +151,9 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
         if done.returncode != 0 and older_than_tree(done.stderr or ""):
             too_old = older_engine(engine, done.stderr, ROOT)
-        older = done.returncode == 2 or bool(too_old)
+        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+        # is no usage error)
+        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
     except FileNotFoundError:
         older, done = True, None  # no se binary on this machine, as on a fresh CI runner
     if too_old and not (ROOT / "components" / "go.mod").is_file():
@@ -160,23 +170,6 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
     return done
 
 
-def forward(words: list[str], *, root: Path = ROOT) -> int:
-    """A deprecated script's forward to `se <words>` (`completed`): this process's stdin handed on
-    where it is no terminal, the answer's stdout and stderr printed as they came; its exit code."""
-    try:
-        stdin = None if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
-    except (OSError, ValueError):  # a stdin that cannot be read, as under a test runner
-        stdin = None
-    try:
-        done = completed(words, root=root, stdin=stdin)
-    except GoDoorError as error:
-        print(error, file=sys.stderr)
-        return 2
-    sys.stdout.write(done.stdout or "")
-    sys.stderr.write(done.stderr or "")
-    return done.returncode
-
-
 def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)
          ) -> tuple[int, str]:
     """The exit code and stdout of `se <words>` (`completed`); GoDoorError with the component's reason
@@ -191,3 +184,106 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[i
     """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
     GoDoorError with the component's reason where it refuses or fails."""
     return json.loads(call(words, request, root=root, answered=answered)[1])
+
+
+#: The `render` component's verb (components/render): SE's pages and decks, built in Go.
+RENDER = "render"
+
+
+def render(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
+    """The run of `se render <words> --se <root>`, `request`'s JSON on its stdin: the pages and decks
+    SE builds (components/render), its output as it said it."""
+    return completed([RENDER, *words, "--se", str(root)], request, root=root)
+
+
+def deck_arguments(parser) -> None:
+    """The options of a command that builds a run's deck through `se render run-deck` (retro.py and
+    overhaul.py `deck`): its HTML file, the host its answers go back to and the answers it records."""
+    parser.add_argument("--destination", type=Path, required=True, metavar="HTML", help="the deck's HTML file")
+    parser.add_argument("--host", help="the host the person's answers go back to (se render deck build "
+                                       "--host; default: the one this runs under)")
+    parser.add_argument("--answers", type=Path, metavar="FILE",
+                        help="the person's answers (answers.json): build the deck as their record")
+
+
+def run_deck(kind, title: str, subtitle: str, steps: list[tuple[str, str]], decisions: list[tuple[str, str]],
+             destination: Path, host: str | None = None, answers: Path | None = None) -> tuple[int, str]:
+    """Build the deck of a run of `kind` (scripts/issue_kinds.py KINDS) from its parts into
+    `destination`, its one HTML file (`se render run-deck`): its exit code and what it said on stderr."""
+    words = ["run-deck", "--destination", str(Path(destination).resolve())]
+    words += ["--host", host] if host else []
+    words += ["--answers", str(Path(answers).resolve())] if answers else []
+    request = {"kind": {"noun": kind.noun, "document_type": kind.document_type or "",
+                        "anything_else": kind.anything_else},
+               "title": title, "subtitle": subtitle, "steps": [list(step) for step in steps],
+               "decisions": [list(decision) for decision in decisions]}
+    done = render(words, request)
+    return done.returncode, (done.stderr or "").strip()
+
+
+def finding_note(item: dict, problem: str, what: str, losses: str) -> str:
+    """A judged finding's decision chapter body, a note of the decision template (`se render
+    finding-note`); GoDoorError with the component's reason where it refuses."""
+    request = {"item": {key: item.get(key) for key in ("finding", "title", "body", "others")},
+               "problem": problem, "what": what, "losses": losses}
+    done = render(["finding-note"], request)
+    if done.returncode:
+        raise GoDoorError((done.stderr or done.stdout or "se render finding-note failed").strip()
+                          .removeprefix("render finding-note: "))
+    return json.loads(done.stdout)["body"]
+
+
+def deprecated(script: str, words: list[str], argv: list[str]) -> int:
+    """A deprecated script's forward to its `se render` verb (`forward`)."""
+    return forward(script, [RENDER, *words, *argv, "--se", str(ROOT)])
+
+
+def deprecation(script: str, command: str) -> str:
+    """The line a deprecated script says on stderr: that it goes, and the `command` to run instead."""
+    return f"{script} is deprecated and goes in the next major release; run: {command}"
+
+
+def forward(script: str, words: list[str], *, root: Path = ROOT) -> int:
+    """A deprecated script's forward to `se <words>` (`completed`): it says so in one line on stderr,
+    hands on this process's stdin where it is no terminal, and answers with the verb's output and
+    exit code (docs/upgrading.md "SE 25")."""
+    print(deprecation(script, f"se {' '.join(words)}"), file=sys.stderr)
+    try:
+        stdin = None if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    except (OSError, ValueError):  # a stdin that cannot be read, as under a test runner
+        stdin = None
+    try:
+        done = completed(words, root=root, stdin=stdin)
+    except GoDoorError as error:
+        print(error, file=sys.stderr)
+        return 2
+    sys.stdout.write(done.stdout or "")
+    sys.stderr.write(done.stderr or "")
+    return done.returncode
+
+
+#: The flags whose value the command line makes absolute, as a binary built with `go run` runs in
+#: SE's `components/`, not where the command was typed.
+PATH_FLAGS = frozenset({"--repo", "--root", "--se", "--doors", "--worktree"})
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = se_script.parser(prog="go_door.py", description="Run `se <verb>` through the door: the "
+                              "session's binary, else one built from SE's components.")
+    parser.add_argument("words", nargs=argparse.REMAINDER, help="the verb and its arguments")
+    args = parser.parse_args(argv)
+    if not args.words:
+        parser.error("name the verb")
+    words = [str(Path(word).resolve()) if before in PATH_FLAGS else word
+             for before, word in zip(["", *args.words], args.words)]
+    try:
+        code, out = call(words, answered=(0, 1))
+    except GoDoorError as error:
+        print(f"go_door.py: se {' '.join(args.words[:1])}: {error}", file=sys.stderr)
+        return 2
+    print(out, end="")
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(se_script.run(main))

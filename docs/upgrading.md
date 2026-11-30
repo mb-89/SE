@@ -485,13 +485,13 @@ On main, released as 17.0.0 at the next release.
 
 ### A file over 1,000 lines states why
 
-- **Change:** SE's `hygiene.py` refuses a tracked text file over 1,000 lines whose reason se.toml
+- **Change:** SE's hygiene (`se hygiene`) refuses a tracked text file over 1,000 lines whose reason se.toml
   `[long_files]` does not state (check `long-files`). It holds SE's own checkout; a project that
-  runs SE's hygiene on its own checkout (`hygiene.py --repo <project>`) is held the same way.
-- **Steps:** for each file `hygiene.py --repo <project>` names, split it by job, or add
+  runs SE's hygiene on its own checkout (`se hygiene --repo <project>`) is held the same way.
+- **Steps:** for each file `se hygiene --repo <project>` names, split it by job, or add
   `"<path>" = "<its jobs and why they stay together>"` under `[long_files]` in the project's
   `se.toml`; remove each entry the check names as naming no such file.
-- **Check:** `uv run --no-project python <se>/scripts/hygiene.py --repo <project>` prints no `long-files:` line.
+- **Check:** `se hygiene --repo <project> --se <se>` prints no `long-files:` line.
 
 ### `[tests] over_limit` is gone
 
@@ -660,6 +660,25 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -n se_start.py` prints no line but the trial start's `status`, and
   `se boot --se <se>; echo $?` prints `0` last.
 
+### The hygiene and the door check are the `se` binary's verbs
+
+- **Change:** `scripts/hygiene.py` and `scripts/door_report.py` are the se binary's verbs (components/checks);
+  each script stands for this release as a deprecated forward to its verb and goes in the next major.
+  - The hygiene is `se hygiene --repo <project> --se <se>`, the door check
+    `se doors --root <project> --se <se>`, with the same checks, findings and exit codes.
+  - A command line that names no binary runs them as
+    `uv run --no-project python <se>/scripts/go_door.py hygiene --repo <project>`.
+  - The ad hoc reports `scripts/cold_run.py` and `scripts/session_cost.py`, which nothing
+    called, left the tree; each stands for this release as a deprecated stub.
+- **Steps:** wherever the project's files name `hygiene.py` or `door_report.py` (its `se.toml`,
+  scripts, docs, CI), run the verb in its place.
+  - `uv run --no-project python <se>/scripts/hygiene.py [--repo <r>]` becomes `se hygiene --repo <r> --se <se>`.
+  - `uv run --no-project python <se>/scripts/door_report.py [--root <r>] [--list]` becomes
+    `se doors --root <r> [--list] --se <se>`.
+  - An se binary older than SE 24's has neither: update it first (a new session's start places it).
+- **Check:** `git grep -nE "hygiene\.py|door_report\.py"` prints no call of them, and
+  `se hygiene --repo . --se <se>; echo $?` prints `0` last.
+
 ### Every start runs the update
 
 - **Change:** every session's start runs the update before its agent gets control, `se
@@ -695,6 +714,54 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** replace each command that runs `<se>/scripts/se.py component add <name>` in the
   project's scripts, notes or prompts with `se component add <name> --se <se>`.
 - **Check:** `git grep -n "se.py component add"` prints nothing.
+
+## SE 25
+
+### SE's render scripts are gone: `se render`
+
+- **Change:** the documentation, decision decks and their answers, the research report's deck, story
+  checks, a page's look and the Timeline are the `se` binary's render component
+  ([components/render](../components/render/render.go)), each a lead of `se render` taking
+  `--se <se>`, SE's checkout. A retro's and an overhaul's deck is `se render run-deck`, which
+  `retro.py deck` and `overhaul.py deck` ask.
+  - `build_docs.py`, `deck.py`, `research_report.py`, `story_check.py`, `deck_look.py` and
+    `timeline.py` stood through SE 24's minor releases as deprecated forwards to their verbs and
+    are gone in this release; `retro_deck.py`, which had no command line, went with the port.
+  - A page's look runs Chromium through chromedp, no longer node's Playwright: `SE_CHROMIUM` names
+    the browser where none is found.
+- **Steps:** wherever the project's files name one of the scripts (scripts, docs, `AGENTS.md`,
+  CI), replace `uv run [--no-project] python <se>/scripts/<script>.py [<command>] <arguments>` by
+  `se render <lead> --se <se> <arguments>`; an se binary older than the SE 24 minor that
+  ported them has no `render`, so update it first.
+  - `build_docs.py` is `docs`, `deck.py build` and `answers` are `deck build` and `deck answers`,
+    `research_report.py build` is `research-report build`.
+  - `story_check.py` is `story-check`, `deck_look.py look` is `look` and `timeline.py` is
+    `timeline`.
+- **Check:** `git grep -nE '(build_docs|deck|research_report|story_check|deck_look|timeline)\.py'`
+  prints no command line, and `se render story-check --se <se> <se>/components/render/story/copilot-install/deck.md`
+  prints `problems: none` last.
+
+### SE's Python template engine is gone: `se templates`
+
+- **Change:** the template engine is the `se` binary's alone (components/template, whose package
+  doc owns the template format); its commands are `se templates <command>` and its verbs
+  `se template <verb>`.
+  - `templates.py` and `se_templates.py` stood through SE 24's minor releases as deprecated
+    forwards to `se templates` and are gone in this release.
+  - `se_templates.py draft`, `check` and `fill` are `se templates draft --guidance`,
+    `check --filing` and `fill --filing`.
+  - `templates.py scaffold` is `se template scaffold`, and `templates.py interfaces` is
+    `interfaces.py write` (`--check`: `interfaces.py check`).
+  - A code template may claim new files only (`applies.new`): `python-test`, `go-package` and
+    `python-component` refuse a new test file, Go package or component written without its
+    marker, naming the scaffold call.
+- **Steps:** wherever the project's files name one of the two scripts (scripts, docs,
+  `AGENTS.md`, CI), replace the script's command line by `se templates <command> <arguments>`.
+  - A `draft` of `se_templates.py` takes `--guidance`, its `check` and `fill` take `--filing`.
+  - An se binary older than the SE 24 minor that made the engine Go's alone cannot load the new
+    templates, so update it first.
+- **Check:** `git grep -nE '(se_)?templates\.py'` prints no command line, and
+  `se templates list --owned` names `tests/test_*.py: python-test`.
 
 ## obs 6
 

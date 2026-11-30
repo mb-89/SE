@@ -8,6 +8,7 @@ import ast
 from datetime import datetime, timezone
 from pathlib import Path
 
+import fake_processes as fake_programs
 import pytest
 
 import overhaul
@@ -202,44 +203,47 @@ def test_without_gh_or_relay_the_plan_names_the_check_first(tmp_path, monkeypatc
 
 def test_file_runs_the_check_first_and_fails_naming_the_open_retro(tmp_path, monkeypatch,
                                                                    capsys, fake_git_door):
+    """The filing check `se issues file` and `backlog file` ask first (work_tickets.py filing-gate
+    due, components/delegation) refuses while a retro is open, naming it."""
     open_retro = issue(40, "retro-due-20261120", created="2026-11-20T00:00:00Z", labels=("retro",))
     monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
     monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: Door(opened=[open_retro]))
-    monkeypatch.setattr(work_tickets, "filed_once",
-                        lambda *a, **k: pytest.fail("nothing is filed while a retro is open"))
-    body = tmp_path / "work.md"
-    body.write_text("## Goal\n\nA package.\n", encoding="utf-8")
-    for command in (["file", "--title", "a-package"], ["backlog", "file", "--title", "an-idea"]):
-        assert work_tickets.main([*command, "--body-file", str(body), "--repo", REPO,
-                                  "--worktree", str(tmp_path)]) == 1
-        assert "the retro #40 is open" in capsys.readouterr().err
+    for command in ("file", "backlog file"):
+        with pytest.raises(work_tickets.QueueError, match="the retro #40 is open"):
+            work_tickets.filing_gate(tmp_path, "due", {"repo": REPO, "command": command,
+                                                       "finding": None, "body": None})
 
 
 def test_a_retro_the_check_files_comes_from_its_template_with_no_ready_label(
-        tmp_path, monkeypatch, capsys, fake_git_door):
-    """The retro is filed from .github/ISSUE_TEMPLATE/retro.md, labelled retro and not ready (a
-    retro agent runs it, never a worker), past the check that filed it."""
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "relay_door", lambda root, repo: None)
+        tmp_path, monkeypatch, capsys, fake_processes):
+    """The retro is filed from .github/ISSUE_TEMPLATE/retro.md through `se issues file`, labelled
+    retro and not ready (a retro agent runs it, never a worker), past the check that filed it."""
+    asked: list[list[str]] = []
+
+    def answer(invocation):
+        words = invocation.words
+        asked.append([*words[1:], Path(words[words.index("--body-file") + 1]).read_text(encoding="utf-8")])
+        return fake_programs.Answer(0, "Filed work issue https://github.com/o/repo/issues/9\n")
+    fake_processes.on(lambda invocation: fake_programs.is_se(invocation)
+                      and invocation.words[1:3] == ["issues", "file"], answer)
     monkeypatch.setattr(work_tickets, "today_stamp", lambda: "20261123")
-    monkeypatch.setattr(work_tickets, "filing_check",
-                        lambda *a, **k: pytest.fail("the run is filed past the check"))
     retro.file_new(tmp_path, REPO)
-    out = capsys.readouterr().out
-    assert "GitHub plan: file retro-due-20261123" in out
-    assert '"labels": ["work", "repo:repo", "retro"]' in out
-    assert "retro.py collect <this issue> --out <draft>" in out
+    words, body = asked[0][:-1], asked[0][-1]
+    assert words[words.index("--title") + 1] == "retro-due-20261123"
+    assert words[words.index("--label") + 1] == "retro" and {"--no-gate", "--not-ready"} <= set(words)
+    assert "retro.py collect <this issue> --out <draft>" in body
 
 
 def test_running_work_is_not_stopped_only_filing_runs_the_check():
-    """Only the two filing commands call the check; start, deliver, integrate and every other
+    """Only the filing gate calls the check, which `se issues file` and `backlog file` ask
+    (components/delegation door_test.go holds the Go side); start, deliver, integrate and every other
     command never do, so running work goes on while a retro is due or open."""
     tree = ast.parse((SCRIPTS / "work_tickets.py").read_text(encoding="utf-8"))
     callers = sorted(
         node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
         and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
                 and call.func.id == "filing_check" for call in ast.walk(node)))
-    assert callers == ["backlog_file", "file_work_issue"]
+    assert callers == ["filing_gate"]
 
 
 # One open run of each kind that holds filing (retro.py RUN_KINDS), as the filing check reads it.

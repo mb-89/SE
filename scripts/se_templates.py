@@ -2,7 +2,7 @@
 # se:template se/python-script 1.0.0
 """Deprecated: SE's template commands are the Go engine's, `se templates <command>`
 (components/template's package doc), and this script forwards to it for one release before it
-goes (docs/templating.md "Templates").
+goes (docs/upgrading.md "SE 25").
 
 Each command runs its Go command with the same arguments, through the se binary scripts/go_door.py
 chooses (`forward`): `draft` is `se templates draft --guidance`, `check` `se templates check
@@ -77,9 +77,7 @@ def forwarded(command: str, words: list[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     words = list(sys.argv[1:] if argv is None else argv)
     options, _ = make_parser().parse_known_args(words)
-    go = forwarded(options.command, words)
-    print(f"se_templates.py: deprecated; it runs se {' '.join(go)}", file=sys.stderr)
-    return go_door.forward(go)
+    return go_door.forward("se_templates.py", forwarded(options.command, words))
 
 
 if __name__ == "__main__":

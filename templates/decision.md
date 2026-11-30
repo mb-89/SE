@@ -1,7 +1,7 @@
 ---
-# A decision note of a deck: its sections, then its options node, the pugh block, as deck.py's
-# build and the decision skill's note shape read it. deck.py reads its sections before the fence
-# from here. components/template's package doc owns this note's format.
+# A decision note of a deck: its sections, then its options node, the pugh block, as the deck's
+# build (components/render/deck) and the decision skill's note shape read it. The deck reads its
+# sections before the fence from here. components/template's package doc owns this note's format.
 name: decision
 version: 2.0.0
 kind: document

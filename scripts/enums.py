@@ -3,7 +3,7 @@
 """Enums: the allowed values of a front matter field, one note each, and the check that holds every field named like an enum to them.
 
 Reader: whoever adds a front matter field or a value of one, and the hygiene check that runs this
-(scripts/hygiene.py, its check `enums`). The person decided on 29 Nov (work issue enums-as-notes):
+(`se hygiene`, its check `enums`). The person decided on 29 Nov (work issue enums-as-notes):
 an enum is a note, each of its values a note of its own, and a field named like an enum takes only
 those values; no list of them is kept by hand.
 

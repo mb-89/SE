@@ -2,7 +2,7 @@
 # se:template se/python-script 1.0.0
 """Deprecated: the Python template engine is gone; SE's templates are the Go engine's,
 `se templates <command>` (components/template's package doc), and this script forwards to it for
-one release before it goes (docs/templating.md "Templates").
+one release before it goes (docs/upgrading.md "SE 25").
 
 Each command runs `se templates <command>` with the same arguments, through the se binary
 scripts/go_door.py chooses (`forward`); `scaffold` runs `se template scaffold`
@@ -71,14 +71,14 @@ def main(argv: list[str] | None = None) -> int:
     words = list(sys.argv[1:] if argv is None else argv)
     options, _ = make_parser().parse_known_args(words)
     kind, rest = forwarded(options.command, words)
-    print(f"templates.py: deprecated; it runs {' '.join(['se', *rest] if kind == 'templates' else [kind, *rest])}",
-          file=sys.stderr)
     if kind == "interfaces":
+        print(go_door.deprecation("templates.py", f"interfaces.py {rest[0]}"), file=sys.stderr)
         import interfaces
         return interfaces.main(rest)
     if kind == "scaffold":
+        print(go_door.deprecation("templates.py", "se template scaffold"), file=sys.stderr)
         return _scaffold(options)
-    return go_door.forward(rest)
+    return go_door.forward("templates.py", rest)
 
 
 def forwarded(command: str, words: list[str]) -> tuple[str, list[str]]:

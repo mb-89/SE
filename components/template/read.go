@@ -63,6 +63,10 @@ type Document struct {
 	foreignScripts bool
 }
 
+// Err is why the document's recorded inputs cannot be read with, nil where they can: what Check and
+// Render give, for a caller that parses alone (the parse verb, the render component).
+func (d *Document) Err() error { return d.err }
+
 func norm(text string) string {
 	return joinWords(casefold(strip(strings.TrimRight(strip(text), ":"))))
 }

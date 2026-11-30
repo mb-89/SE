@@ -57,11 +57,13 @@ def findings(text: str, relative: str, root: Path) -> list[str]:
 
 def test_se_ships_the_code_templates_each_an_adapter_whose_body_is_its_files():
     assert code_templates() == ["enum", "enum-entry", "go-module", "go-package", "python-component", "python-module",
-                                "python-script", "python-test"]
+                                "python-script", "python-test", "software", "software-go-library",
+                                "software-python-library", "software-templates"]
     for name in code_templates():
         data = template_data(name)
         assert "fields" not in data and data["applies"]["actions"] == ["file.write"] and data["adapter"]["lines"]
-        assert scaffolded(name, "x/thing" if name in ("go-module", "go-package", "python-component") else "x/thing.py")
+        assert scaffolded(name, "x/thing" if name in ("go-module", "go-package", "python-component")
+                          or name.startswith("software") else "x/thing.py")
         assert "code" in data["tags"]
 
 
@@ -197,7 +199,7 @@ def test_se_script_run_configures_logging_once_and_answers_the_exit_code(capsys,
 
 
 def test_se_script_imports_the_standard_library_only():
-    """The scripts that may import nothing but the standard library (story_check.py, cold_run.py)
+    """The scripts that may import nothing but the standard library (story_check.py)
     may import se_script, because it imports nothing else."""
     import ast
 

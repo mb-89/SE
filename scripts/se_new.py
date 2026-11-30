@@ -1,5 +1,7 @@
 # se:template se/python-module 1.0.0
-"""`se new app <name> --path <dir>`: a new application on kern, from kern's template at SE's kern pin.
+"""`se new app <name> --path <dir>`: a new application on kern, from kern's template at SE's kern pin;
+`se new repo <owner>/<name> --kind <kind>`: an existing, empty GitHub repository filled from the
+code templates `software` and `software-<kind>`, with its settings (below `create`).
 
 The design is docs/go-core.md "A bare application, and `se new app`"; docs/applications.md "New application" owns
 what the command does. The template comes from the clone of kern se.toml [components.kern] pins
@@ -16,6 +18,7 @@ import io
 import re
 import sys
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 import git_door
@@ -221,3 +224,272 @@ def create(name: str, path: Path, se_root: Path = SE_ROOT) -> list[str]:
         f"that requires the check \"check / battery\", then run: git -C {path} remote add origin "
         f"https://github.com/{owner}/{name}.git && git -C {path} push -u origin main",
     ]
+
+
+# `se new repo` (docs/applications.md "New repository"): an existing, empty GitHub repository filled
+# from the code templates `software` and `software-<kind>` (templates/software.md), and its settings
+# applied through SE's GitHub door from the `.github/settings.toml` the template writes; run again,
+# it changes nothing and names each file it lacks and each setting GitHub holds differently.
+
+#: The kinds of repository, each with the one line its README and docs open with where the command
+#: names none (`--says`).
+KINDS = {
+    "python-library": "Shared Python code for every project SE serves.",
+    "go-library": "Shared Go code for every project SE serves.",
+    "templates": "Language-neutral templates for every project SE serves.",
+    "app": "An application on kern.",
+}
+#: The template every kind starts from; a kind adds `software-<kind>`, except an application, whose
+#: own files are kern's template (`create`).
+SOFTWARE = "software"
+#: The files every project shares as SE's root holds them, copied from there, their one owner; the
+#: issue templates are each `.md` file of ISSUE_TEMPLATES.
+SHARED = ("RUNME.sh", "RUNME.ps1", "LICENSE")
+ISSUE_TEMPLATES = ".github/ISSUE_TEMPLATE"
+EXECUTABLE = frozenset({RUNME})
+#: Where a repository records the GitHub settings the template gives it.
+SETTINGS = ".github/settings.toml"
+FULL_NAME = re.compile(r"(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<name>[a-z][a-z0-9-]*)")
+#: The labels GitHub lists on one page; a repository's labels are read page by page.
+LABEL_PAGE = 100
+#: Where the owner changes what the GitHub door cannot reach, by settings table.
+OWNER_PLACE = {"actions": "Settings, Actions, General, Workflow permissions"}
+
+
+class DoorRefused(Exception):
+    """GitHub, or the way to it, refused one call: its reason as the door said it."""
+
+
+def github_door(root: Path):
+    """SE's GitHub door as the Api `repo` calls: work_tickets.py's REST call through `gh api`."""
+    work_tickets = _sibling("work_tickets")
+
+    def api(method: str, path: str, data: dict | None = None) -> object:
+        try:
+            return work_tickets.rest_call(root, method, path, data, None)
+        except work_tickets.QueueError as error:
+            raise DoorRefused(str(error)) from None
+    return api
+
+
+def repository_url(se_root: Path, owner: str, name: str) -> str:
+    """The repository `<owner>/<name>` beside SE's origin, reached the same way (scripts/se_home.py),
+    so this module names no host."""
+    home = _sibling("se_home")
+    origin = home.origin(se_root)
+    if origin is None:
+        raise NewError(f"{se_root} has no origin, so the repository {owner}/{name} cannot be reached beside it")
+    suffix = ".git" if origin.rstrip("/").endswith(".git") else ""
+    return home.module_url(origin.rstrip("/"), f"../../{owner}/{name}{suffix}")
+
+
+def template_files(name: str, kind: str, says: str, se_root: Path) -> dict[str, str]:
+    """The files the templates of `kind` scaffold for the repository `name`, by path, each checked by
+    the Go engine against the template that claims it (template_door.scaffolded); refused where two
+    templates write one path."""
+    template_door = _sibling("template_door")
+    files: dict[str, str] = {}
+    for template in (SOFTWARE,) if kind == "app" else (SOFTWARE, f"{SOFTWARE}-{kind}"):
+        try:
+            made = template_door.scaffolded(template, ".", says, name=name, root=se_root, tree=True)
+        except template_door.TemplateDoorError as error:
+            raise NewError(str(error)) from error
+        for path, text in made.items():
+            path = PurePosixPath(path).as_posix()
+            if path in files:
+                raise NewError(f"the templates {SOFTWARE} and {template} both write {path}: one owns it")
+            files[path] = text
+    return files
+
+
+def shared_files(se_root: Path) -> dict[str, str]:
+    """SHARED and the issue templates, as SE's root holds them."""
+    paths = [*SHARED, *(f"{ISSUE_TEMPLATES}/{p.name}" for p in sorted((se_root / ISSUE_TEMPLATES).glob("*.md")))]
+    return {path: (se_root / path).read_text(encoding="utf-8") for path in paths}
+
+
+def repository_files(name: str, kind: str, says: str, se_root: Path, identity: tuple[str, str]) -> dict[str, str]:
+    """Every file `se new repo` writes into the empty repository `name` of `kind`, by path: the
+    templates' with the commit identity filled into se.toml, then SE's shared ones. An application
+    first gets kern's template (`create`), and the template `software` adds only what it lacks."""
+    files = template_files(name, kind, says, se_root)
+    if kind == "app":
+        with tempfile.TemporaryDirectory() as folder:
+            place = Path(folder) / name
+            create(name, place, se_root)
+            own = {p.relative_to(place).as_posix(): p.read_text(encoding="utf-8")
+                   for p in sorted(place.rglob("*")) if p.is_file()
+                   and p.relative_to(place).parts[0] not in (".git", ".se")}
+        files = {**files, **own}
+    if "se.toml" in files and TEMPLATE_IDENTITY in files["se.toml"]:
+        files["se.toml"] = files["se.toml"].replace(TEMPLATE_IDENTITY, f'identity = "{identity[0]} <{identity[1]}>"', 1)
+    for path, text in shared_files(se_root).items():
+        files.setdefault(path, text)
+    return files
+
+
+def settings_of(files: dict[str, str]) -> dict:
+    """The GitHub settings the repository's files record, SETTINGS read as TOML."""
+    import tomllib
+    return tomllib.loads(files[SETTINGS])
+
+
+def _differs(lines: list[str], what: str, found: object, wanted: object, applied: bool) -> None:
+    lines.append(f"set {what} to {wanted!r} (it was {found!r})" if applied
+                 else f"differs: {what} is {found!r}, the template says {wanted!r}")
+
+
+def apply_settings(api, full: str, settings: dict, apply: bool) -> tuple[list[str], list[str]]:
+    """Compare the GitHub settings of `full` with `settings`, and where `apply` change each one that
+    differs: (each line said, each owner's step for a setting the door could not reach)."""
+    from urllib.parse import quote
+
+    lines: list[str] = []
+    steps: list[str] = []
+    found = api("GET", f"repos/{full}", None)
+    wanted = settings.get("repository", {})
+    changes = {key: value for key, value in wanted.items() if found.get(key) != value}
+    for key, value in changes.items():
+        _differs(lines, f"repository {key}", found.get(key), value, apply)
+    if apply and changes:
+        api("PATCH", f"repos/{full}", changes)
+
+    labels: dict[str, dict] = {}
+    page = 1
+    while True:
+        chunk = api("GET", f"repos/{full}/labels?per_page={LABEL_PAGE}&page={page}", None) or []
+        labels.update((label["name"], label) for label in chunk)
+        if len(chunk) < LABEL_PAGE:
+            break
+        page += 1
+    for label, wanted_label in settings.get("labels", {}).items():
+        want = {"color": wanted_label["color"], "description": wanted_label["description"]}
+        have = labels.get(label)
+        if have is None:
+            lines.append(f"created label {label}" if apply else f"differs: label {label} is missing")
+            if apply:
+                api("POST", f"repos/{full}/labels", {"name": label, **want})
+            continue
+        if {key: have.get(key) or "" for key in want} != want:
+            _differs(lines, f"label {label}", {key: have.get(key) or "" for key in want}, want, apply)
+            if apply:
+                api("PATCH", f"repos/{full}/labels/{quote(label, safe='')}", want)
+
+    rule = settings.get("ruleset")
+    if rule:
+        body = {"name": rule["name"], "target": "branch", "enforcement": "active",
+                "conditions": {"ref_name": {"include": [f"refs/heads/{rule['branch']}"], "exclude": []}},
+                "rules": [*({"type": kind} for kind in rule["rules"]),
+                          {"type": "required_status_checks", "parameters": {
+                              "strict_required_status_checks_policy": False,
+                              "required_status_checks": [{"context": check} for check in rule["required_checks"]]}}]}
+        rulesets = [r for r in api("GET", f"repos/{full}/rulesets", None) or [] if r.get("name") == rule["name"]]
+        if not rulesets:
+            lines.append(f"created ruleset {rule['name']}" if apply else f"differs: ruleset {rule['name']} is missing")
+            if apply:
+                api("POST", f"repos/{full}/rulesets", body)
+        else:
+            have = api("GET", f"repos/{full}/rulesets/{rulesets[0]['id']}", None)
+            kinds = sorted(r["type"] for r in have.get("rules", []) if r["type"] != "required_status_checks")
+            checks = sorted(c["context"] for r in have.get("rules", []) if r["type"] == "required_status_checks"
+                            for c in r.get("parameters", {}).get("required_status_checks", []))
+            branches = have.get("conditions", {}).get("ref_name", {}).get("include", [])
+            shape = {"rules": kinds, "required_checks": checks, "branches": branches}
+            want = {"rules": sorted(rule["rules"]), "required_checks": sorted(rule["required_checks"]),
+                    "branches": [f"refs/heads/{rule['branch']}"]}
+            if shape != want:
+                _differs(lines, f"ruleset {rule['name']}", shape, want, apply)
+                if apply:
+                    api("PUT", f"repos/{full}/rulesets/{rulesets[0]['id']}", body)
+
+    wanted = settings.get("actions", {})
+    if wanted:
+        path = f"repos/{full}/actions/permissions/workflow"
+        try:
+            have = api("GET", path, None)
+            changes = {key: value for key, value in wanted.items() if have.get(key) != value}
+            for key, value in changes.items():
+                _differs(lines, f"actions {key}", have.get(key), value, apply)
+            if apply and changes:
+                api("PUT", path, wanted)
+        except DoorRefused as error:
+            asked = ", ".join(f"{key} = {value!r}" for key, value in wanted.items())
+            steps.append(f"Owner's step: in {full}'s {OWNER_PLACE['actions']}, set {asked}: the GitHub door "
+                         f"cannot reach it ({error})")
+    return lines, steps
+
+
+def _remote_main(url: str) -> str:
+    """The commit `url`'s main points at, or "" where it has none (an empty repository)."""
+    done = git_door.run("ls-remote", "--heads", url, "main", no_prompt=True)
+    if done.returncode != 0:
+        raise NewError(f"git ls-remote {url} failed: {done.stderr.strip()}; the repository must exist "
+                       "and this machine must reach it")
+    return done.stdout.split()[0] if done.stdout.strip() else ""
+
+
+def fill(clone: Path, files: dict[str, str], identity: tuple[str, str], message: str) -> str:
+    """Write `files` into the empty clone `clone` and commit them under `identity`, after SE's public
+    check of the clone passes; the commit."""
+    for path, text in files.items():
+        target = clone / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+        if PurePosixPath(path).name in EXECUTABLE:
+            target.chmod(0o755)
+    _git(clone, "symbolic-ref", "HEAD", "refs/heads/main")
+    failed = git_door.set_identity(clone, identity)
+    if failed is not None:
+        raise NewError(f"git config {failed.args[-2]} failed in {clone}: {failed.stderr.strip()}")
+    _git(clone, "add", "-A")
+    _git(clone, "commit", "-q", "-m", message, env=git_door.identity_environment(identity))
+    if _sibling("public_check").main(["--repo", str(clone)]) != 0:
+        raise NewError(f"SE's public check refuses the files for {clone.name}; nothing was pushed")
+    return _git(clone, "rev-parse", "HEAD")
+
+
+def repo(full: str, kind: str, says: str = "", *, se_root: Path = SE_ROOT, api=None) -> tuple[list[str], int]:
+    """`se new repo <owner>/<name> --kind <kind>`: fill the empty repository from the templates and
+    apply its settings, or, where its main exists, change nothing and name each file it lacks and
+    each setting GitHub holds differently. (the lines to say, the exit code: 1 where something
+    differs)."""
+    match = FULL_NAME.fullmatch(full)
+    if not match:
+        raise NewError(f"{full!r} is no repository: <owner>/<name>, the name in lower-case letters, digits "
+                       "and dashes, starting with a letter")
+    if kind not in KINDS:
+        raise NewError(f"{kind!r} is no kind of repository: {', '.join(KINDS)}")
+    owner, name = match["owner"], match["name"]
+    identity = _sibling("work_tickets").commit_identity(se_root)
+    if identity is None:
+        raise NewError(f"no commit identity for {full}: set identity = \"Name <email>\" in [project] of "
+                       f"{se_root / 'se.toml'} (docs/settings.md \"Project settings\")")
+    files = repository_files(name, kind, says or KINDS[kind], se_root, identity[:2])
+    api = api or github_door(se_root)
+    url = repository_url(se_root, owner, name)
+    head = _remote_main(url)
+    lines: list[str] = []
+    with tempfile.TemporaryDirectory() as folder:
+        clone = Path(folder) / name
+        _git(Path(folder), "clone", "-q", *(("--branch", "main") if head else ()), url, str(clone))
+        if not head:
+            commit = fill(clone, files, identity[:2], f"Start {name}, a {kind} from SE's template {SOFTWARE}")
+            pushed = git_door.push(clone, ["-q", "-u", "origin", "main"])
+            if pushed.returncode != 0:
+                raise NewError(f"git push of {full}'s main failed: {pushed.stderr.strip()}")
+            lines.append(f"se new repo: {full} filled from the templates {SOFTWARE} and "
+                         f"{SOFTWARE if kind == 'app' else SOFTWARE + '-' + kind}: {len(files)} files on main "
+                         f"at {commit[:12]}")
+        else:
+            for path in sorted(files):
+                if not (clone / path).is_file():
+                    lines.append(f"differs: {path} is missing on main")
+            recorded = clone / SETTINGS
+            if recorded.is_file() and recorded.read_text(encoding="utf-8") != files[SETTINGS]:
+                lines.append(f"differs: {SETTINGS} on main is not the template's")
+    changed, steps = apply_settings(api, full, settings_of(files), apply=not head)
+    lines += changed
+    if head and not any(line.startswith("differs:") for line in lines):
+        lines.insert(0, f"se new repo: {full} is set up: every file and setting is the template's; nothing changed")
+    differs = any(line.startswith("differs:") for line in lines)
+    return lines + steps, 1 if differs else 0

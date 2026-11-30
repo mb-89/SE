@@ -53,7 +53,7 @@
 | Focused | `uv run pytest -q tests/<file>.py` (add `-k <name>` for one test) | the tests of what changed |
 | SE's Go components under `components/` | `uv run python scripts/se_modules.py sync kern`, then `cd components && go vet ./... && go test ./...` | on kern at the pin `se.toml` `[components.kern]` reads from `components/go.mod`, in `.se/modules/kern` (every pytest run places it first, `tests/conftest.py`); declared beside the suite as `se.toml` `[tests.beside.go-components]`; the fleet's recording holds the answers SE's Python tests stand on to the Go component, and their agreement test the greeting's review count to `retro.py due`'s and collect's ([components/README.md](components/README.md#tests)); kern's own tests run in kern's repository |
 | Complete | `uv run pytest -q` and the suites beside it | declared with their time budgets in `se.toml` `[tests]`, after the checks of the tree (`[tests.checks]`); `work_tickets.py suite --worktree <checkout>` runs them all and records the verdict every push needs, the one acceptance `deliver`, `push`, `integrate` and CI read ([One acceptance](src/skills/work-model/references/delivery.md#one-acceptance)) |
-| Repository hygiene | `uv run python scripts/hygiene.py` | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is unit-tested on the fake, each check failing on a fixture (`tests/test_repository.py`, `tests/test_references.py`) |
+| Repository hygiene | `uv run python scripts/go_door.py hygiene --repo .` (`se hygiene`, `components/checks`) | a check of the tree, not a test, run before the suite (`se.toml` `[tests.checks]`): it checks SE's own checkout through git's real door; its logic is tested on a fixture, each check failing on it (`components/checks`, its Python checks in `tests/test_references.py` and beside them) |
 | Dangling references | the same command | it fails where the agents, the skills (the rule book among them), README.md or AGENTS.md name what the repository lacks |
 
 - Focused, also run:
@@ -135,8 +135,8 @@
     one, which a script asks through `scripts/template_door.py`.
   - It also fails where SE's checkout fails its public check, with SE's own line of history
     ([Public safety](#public-safety)).
-  - It also fails on a reach outside a declared door (`scripts/door_report.py`, whose docstring owns
-    what a reach and a level are; the declarations are `scripts/doors/*.toml`); the commit hook
+  - It also fails on a reach outside a declared door (`se doors`, `components/checks/doors.go`,
+    which owns what a reach and a level are; the declarations are `scripts/doors/*.toml`); the commit hook
     runs the same check (`se.toml` `[commit_checks]`).
     - A door at `error` refuses each reach; one at `warn` prints one warning line while its
       reaches move behind it, and is refused once none is left, naming the step to `error`.
@@ -204,9 +204,8 @@
     `home/testdata/origins.json`, from kern's clone at its pin (`.se/modules/kern`).
   - Go module paths name no host (`kern`, `se/components`), and a `release.toml` names its
     download as a path under the home (`releases/download/<tag>`).
-- `uv run python scripts/hygiene.py` enforces it (its check `neutral-home`, tested in
-  `tests/test_repository.py`): a tracked line that names origin's owner fails, naming file and
-  line; its `HOME_ALLOWED` is empty.
+- `se hygiene` enforces it (its check `neutral-home`, tested in `components/checks`): a tracked
+  line that names origin's owner fails, naming file and line; its `HomeAllowed` is empty.
 
 ## Public safety
 
@@ -256,7 +255,7 @@ pass it; they refuse:
     those the integration branch holds, which are not gated again; otherwise as to the
     integration branch.
   - The same job runs every other check an integration runs: `se_plugin.py check`,
-    `work_tickets.py docs --check`, `hygiene.py`, `field-report --check` of a pull request's
+    `work_tickets.py docs --check`, `se hygiene`, `field-report --check` of a pull request's
     description against its work issue where it carries a report (a landing pull request's, from
     the work pull request it links, [Landing on main](docs/settings.md#landing-on-main)), and
     `work_tickets.py suite` in budget.

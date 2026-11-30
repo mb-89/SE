@@ -13,9 +13,9 @@ and the marker a rendered document carries,
 `<!-- se:template <repository>/<name> <version> <digest> -->`.
 
 The engine's commands are the se binary's `se templates <command>`. The Python scripts
-`scripts/templates.py` and `scripts/se_templates.py` are deprecated: for one release each forwards
-its commands to `se templates` (`scaffold` to `se template scaffold`, `interfaces` to
-`interfaces.py`), then they go.
+`scripts/templates.py` and `scripts/se_templates.py` are deprecated forwards to `se templates`
+(`scaffold` to `se template scaffold`, `interfaces` to `interfaces.py`) that go in the next major
+([docs/upgrading.md "SE 25"](upgrading.md#se-25)).
 
 The templates own the shape of issues; the GitHub issue templates in `.github/ISSUE_TEMPLATE/`
 are advice beside them.
@@ -81,6 +81,10 @@ both.
 | `templates/scope-change.md` | A scope change of a filed work issue: the person's words with their date, the requirements added or replaced by number, and the acceptance added. |
 | `templates/scope-order.md` | SE's scope order to an integrator: the order, the issues added and removed, the file ownership, the person's words with their date, and how the person still reviews the change. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
+| `templates/software.md` | What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings. |
+| `templates/software-python-library.md` | A Python library: its README, RUNME.conf, se.toml, package with its command line, tests, check and hot workflows, and its templates folder. |
+| `templates/software-go-library.md` | A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder. |
+| `templates/software-templates.md` | A template repository: its README, RUNME.conf, se.toml, templates folder with the test of its shape, and its check and hot workflows. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
 | `templates/started-comment.md` | A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from. |
 | `templates/stop-report.md` | A stop's report to SE: the issue, the step that stopped, the cause, what was undone, the next step and what is needed. |

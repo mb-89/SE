@@ -53,7 +53,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   `limit_restart.py`, `metrics.py`, `outside_text.py`, `overhaul.py`, `pr_issues.py`,
   `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`,
   `se_components.py`, `se_doctor.py`, `se_guidance.py`, `se_new.py`, `se_plugin.py`,
-  `se_start.py`, `se_templates.py`, `se_workflows.py`, `session_cost.py`, `story_check.py`,
+  `se_start.py`, `se_templates.py`, `se_workflows.py`, `session_cost.py` (gone), `story_check.py`,
   `suite_runs.py`, `template_import.py`, `templates.py`, `timeline.py`, `transcript_signals.py`,
   `upgrade_guide.py`, `agent_lint.py`, `work_tickets.py`, the deck's page scripts `deck_answers.js`
   and `deck_look.js`; and in `components/`,
@@ -66,9 +66,9 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
   snapshots), `se_runtimes.py` (`RUNME.conf`), `se_modules.py` (`se.lock`), `gh_rest.py`
   (gh's own output shape), `rewrite_history.py` (a commit map).
 - **Searched, nothing written but lines to a terminal or exit codes:** `copilot_guards.py`,
-  `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py`,
-  `kern_names.py`, `fleet_settings.py`, `cold_run.py`, `commit_checks.py`,
-  `hygiene.py`, `public_check.py`, `se.py`, `se_home.py`, `git_door.py`, `process_door.py`,
+  `host_validate.py`, `hosts.py`, `host_registrations.py`, `feedback.py`, `door_report.py` (since `se doors`),
+  `kern_names.py`, `fleet_settings.py`, `cold_run.py` (gone), `commit_checks.py`,
+  `hygiene.py` (since `se hygiene`), `public_check.py`, `se.py`, `se_home.py`, `git_door.py`, `process_door.py`,
   `shell_door.py`, `spawn_guard.py`, and the shell scripts (`bootstrap.sh`, `setup.sh`,
   `setup.ps1`, `se_hook.sh`, `se_mcp.sh`, `se_mcp.ps1`, `hosts.sh`, `bash.ps1`,
   `copilot_smoke.sh`). Their findings lines are one-line messages; where one is shown to the
@@ -383,9 +383,9 @@ survey's scratch prototype (the inventory's rows say how).
   1. `templates/generated-marker.md` and its schema.
   2. `generated.py` writes the words through it.
 - **Acceptance:**
-  - [ ] `tests/test_generated.py` passes unchanged, and `hygiene.py`'s generated check finds no
+  - [ ] `tests/test_generated.py` passes unchanged, and `se hygiene`'s generated check finds no
     drift.
-- **Verification:** `uv run pytest -q tests/test_generated.py && uv run python scripts/hygiene.py`
+- **Verification:** `uv run pytest -q tests/test_generated.py && uv run python scripts/go_door.py hygiene --repo .`
 
 #### T8: retro-judged-block-adapter
 
