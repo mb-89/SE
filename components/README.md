@@ -94,7 +94,9 @@ answer; `overhaul.py` and `retro.py` file their runs through `se issues file --n
 
 - **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
   calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
-  alike and nothing reaches GraphQL. Without gh a command reads the files the session's GitHub
+  alike and nothing reaches GraphQL. A path ends without a slash, `git/matching-refs/claims/part`,
+  never `.../part/`, which GitHub refuses (HTTP 400): a new path runs once against GitHub itself,
+  as its fake answers whatever it is asked. Without gh a command reads the files the session's GitHub
   tools' answers were saved to and prints its writes as a plan (`plan.go`).
 - **What Go still asks Python.** The template gate (a filing's body and check, the template parts
   of stamp and unhold, a routed body from fields) and the filing check and a finding's outcome,

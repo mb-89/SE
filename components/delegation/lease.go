@@ -79,7 +79,9 @@ func readLease(g gitHub, part string) (*lease, error) {
 
 // allLeases are the part leases standing, by part.
 func allLeases(g gitHub) (map[string]*lease, error) {
-	listed, err := g.get("git/matching-refs/" + leasePrefix)
+	// No trailing slash: GitHub refuses `matching-refs/claims/part/` (HTTP 400, its path not
+	// canonical), and the prefix check below keeps only the refs below claims/part/.
+	listed, err := g.get("git/matching-refs/" + strings.TrimSuffix(leasePrefix, "/"))
 	if err != nil {
 		return nil, err
 	}

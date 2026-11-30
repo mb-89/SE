@@ -248,6 +248,9 @@ func (h *fakeHub) Call(_ context.Context, method, path string, body any, _ strin
 			}
 			return O("ref", ref, "object", O("sha", sha)), nil
 		case method == "GET" && parts[1] == "matching-refs":
+			if strings.HasSuffix(p, "/") {
+				return nil, status(400, "Request path could not be canonicalized.")
+			}
 			prefix := "refs/" + strings.Join(parts[2:], "/")
 			list := []any{}
 			for _, ref := range sortedNames(h.refs) {
