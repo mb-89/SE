@@ -37,7 +37,7 @@ why = "the review filing stage's own command, for an se binary older than its ve
 # words for every prose caller, and the steps it asks (filing-gate): the template gate, the filing
 # check, the checkout's sync, the field report check and the fleet check, whose owners' Go ports
 # take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
-# other Python callers (the field-report check, retro.py, overhaul.py); delegation holds their Go ports.
+# other Python callers (the field-report check, retro.py); delegation holds their Go ports.
 original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
             "scripts/work_tickets.py:escalate", "scripts/work_tickets.py:mark_failure", "scripts/work_tickets.py:file_work_issue",
             "scripts/work_tickets.py:file_drafts", "scripts/work_tickets.py:route_outside_issue",
@@ -89,8 +89,7 @@ original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh",
 original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]
 
 [ports.overhaul]
-# scripts/overhaul.py stands for one release as a deprecated forward to `se overhaul` and to
-# retro.py's overhaul commands (docs/upgrading.md "SE 24"); the originals are its facts, its code
+# scripts/overhaul.py is gone (docs/upgrading.md "SE 25"); the originals are its facts, its code
 # check, its coverage and their scrutiny, each named here so none comes back.
 original = ["scripts/overhaul_scrutiny.py", "scripts/overhaul.py:find", "scripts/overhaul.py:read",
             "scripts/overhaul.py:render", "scripts/overhaul.py:code_check", "scripts/overhaul.py:code_findings",

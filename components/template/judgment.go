@@ -9,7 +9,7 @@ import (
 
 // The judgment checkers of the retro and the overhaul drafts (templates/retro-judgment.md,
 // templates/overhaul-judgment.md): what keeps a draft's judged block from being complete, the
-// block the JSON under its marker. scripts/retro.py and scripts/overhaul.py file the judged block
+// block the JSON under its marker. scripts/retro.py and scripts/overhaul_run.py file the judged block
 // and ask the engine for these findings through their adapters; the data each block holds
 // (its findings, classes and matrix, its verdicts on the rule book) is theirs.
 
@@ -309,7 +309,7 @@ func anyWords(list []any) bool {
 	return false
 }
 
-// overhaulJudgment is scripts/overhaul.py's judgment of an overhaul draft's block: none where it
+// overhaulJudgment is the overhaul's judgment of an overhaul draft's block: none where it
 // is complete.
 func overhaulJudgment(block Object) []string {
 	lists, problems := judgedLists(block, overhaulLists)

@@ -91,7 +91,7 @@ goes when the port takes over, with no parallel fallback (work issue go-port-rep
 body-read, escalate, mark, file, file-drafts, route, backlog file and list, block, stamp, unhold
 and paused, a package the binary's verb calls, not a component on the bus. `work_tickets.py`
 keeps each command as a route to the verb (`issues_command`), so every prose caller's words still
-answer; `overhaul.py` and `retro.py` file their runs through `se issues file --no-gate
+answer; `retro.py` files its runs, the overhaul's among them (`overhaul_run.py`), through `se issues file --no-gate
 --not-ready`.
 
 - **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
