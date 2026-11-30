@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"kern/v4/index"
+	"se/components/template"
 )
 
 // The ticket commands' arguments, one parse for the core's commands and the command line's verb:
@@ -88,8 +89,10 @@ func (c call) given(name string) bool {
 	}
 	return false
 }
-func (c call) all(name string) []string { return c.fs.Lookup(name).Value.(flag.Getter).Get().([]string) }
-func (c call) on(name string) bool      { return c.fs.Lookup(name).Value.(flag.Getter).Get().(bool) }
+func (c call) all(name string) []string {
+	return c.fs.Lookup(name).Value.(flag.Getter).Get().([]string)
+}
+func (c call) on(name string) bool { return c.fs.Lookup(name).Value.(flag.Getter).Get().(bool) }
 
 // checkCall refuses a flag the lead does not take and a missing required one, as a usage error.
 func checkCall(lead string, fs *flag.FlagSet) (call, error) {
@@ -166,7 +169,7 @@ func (c call) Run(ctx context.Context) (string, bool, error) {
 		for _, n := range c.all("checked") {
 			item, err := strconv.Atoi(strings.TrimSpace(n))
 			if err != nil {
-				return "", false, refuse("move: argument --checked: invalid int value: %s", pyRepr(n))
+				return "", false, refuse("move: argument --checked: invalid int value: %s", template.ReprString(n))
 			}
 			checked = append(checked, item)
 		}

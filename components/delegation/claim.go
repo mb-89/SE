@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"se/components/template"
 )
 
 // claim: claim a ready issue for a session-tool start, its branch pushed at the newest main as the
@@ -288,11 +290,7 @@ func (env Env) claimedIssue(ctx context.Context, number int, repo Repo, file str
 }
 
 func runClaim(ctx context.Context, env Env, a Args) (int, error) {
-	number, err := positiveIssue(a.Pos("issue"))
-	if err != nil {
-		return 0, err
-	}
-	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
+	number, repo, err := issueOf(ctx, env, a, positiveIssue)
 	if err != nil {
 		return 0, err
 	}
@@ -337,7 +335,7 @@ func runClaim(ctx context.Context, env Env, a Args) (int, error) {
 // positiveIssue is an issue number as argparse's int took it.
 func positiveIssue(text string) (int, error) {
 	if !isNumber(text) {
-		return 0, refuse("argument issue: invalid int value: %s", pyRepr(text))
+		return 0, refuse("argument issue: invalid int value: %s", template.ReprString(text))
 	}
 	return Int(text), nil
 }

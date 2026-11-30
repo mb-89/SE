@@ -7,8 +7,8 @@
 // Python (`retro.py due`, `retro.py collect`, the filing check) through
 // scripts/review_door.py and the verb `se review-due`
 // (components/cmd/review-due), so no other place computes when a review is
-// due. It needs nothing but the standard library, so its command builds in a
-// moment.
+// due. It needs nothing but the standard library and ghread, itself the
+// standard library's alone, so its command builds in a moment.
 //
 // The trigger: what a kind counts since the newest run of that kind started
 // (its creation), weighted into a count; due at `due_after`, or `days` days
@@ -28,6 +28,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"se/components/ghread"
 	"sort"
 	"strconv"
 	"strings"
@@ -65,7 +66,7 @@ const (
 	Total    = 10
 )
 
-// overhaulName is overhaul.py OVERHAUL_NAME: `overhaul-<yyyymmdd>`, or, filed before the name
+// overhaulName is retro.py OVERHAUL_NAME: `overhaul-<yyyymmdd>`, or, filed before the name
 // rule, `docs/overhaul-<yyyymmdd>`.
 var overhaulName = regexp.MustCompile(`^(?:docs/)?overhaul-\d{8}$`)
 
@@ -84,14 +85,7 @@ type Issue struct {
 }
 
 // Has says whether the issue carries the label, as written.
-func (i Issue) Has(label string) bool {
-	for _, l := range i.Labels {
-		if l == label {
-			return true
-		}
-	}
-	return false
-}
+func (i Issue) Has(label string) bool { return ghread.HasLabel(i.Labels, label) }
 
 // Pull is a pull request as the trigger reads it.
 type Pull struct {
@@ -176,7 +170,7 @@ type Answer struct {
 // IsRetro is retro.py is_retro.
 func IsRetro(i Issue) bool { return strings.HasPrefix(i.Title, RetroStem) || i.Has(RetroLabel) }
 
-// IsOverhaul is overhaul.py is_overhaul.
+// IsOverhaul is retro.py is_overhaul.
 func IsOverhaul(i Issue) bool { return overhaulName.MatchString(strings.TrimSpace(i.Title)) }
 
 // of is the test of a kind's runs.
@@ -193,16 +187,7 @@ func isDuplicate(i Issue) bool { return i.Reason == "duplicate" || i.Has("duplic
 func countedRun(i Issue) bool { return !isDuplicate(i) && i.Reason != "not_planned" }
 
 // When reads a time as GitHub writes it; ok is false for none.
-func When(s string) (time.Time, bool) {
-	if s == "" {
-		return time.Time{}, false
-	}
-	t, err := time.Parse(time.RFC3339Nano, s)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return t, true
-}
+func When(s string) (time.Time, bool) { return ghread.When(s) }
 
 // start is when a run started: its creation, else its close, with the moment as given.
 func start(i Issue) (time.Time, string, bool) {
@@ -552,6 +537,11 @@ func Serve(in io.Reader, out io.Writer) error {
 		return fmt.Errorf("the request is no review-due request: %v", err)
 	}
 	answer, err := Due(req)
+	return writeAnswer(out, answer, err)
+}
+
+// writeAnswer writes a verb's answer as one line of JSON, or answers its error.
+func writeAnswer(out io.Writer, answer any, err error) error {
 	if err != nil {
 		return err
 	}

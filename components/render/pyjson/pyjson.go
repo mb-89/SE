@@ -9,21 +9,19 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
+
+	"se/components/jsonorder"
+	"se/components/template"
 )
 
-// Pair is one key of an Object and its value.
-type Pair struct {
-	Key   string
-	Value any
-}
+// Pair is one key of an Object and its value, the template engine's (template.Pair).
+type Pair = template.Pair
 
 // Object is a JSON object with its keys in order.
 type Object []Pair
@@ -49,7 +47,7 @@ func (o *Object) Set(key string, value any) {
 			return
 		}
 	}
-	*o = append(*o, Pair{key, value})
+	*o = append(*o, Pair{Key: key, Value: value})
 }
 
 // SetDefault is Python's dict.setdefault: the value of key, set to value first where absent.
@@ -67,57 +65,10 @@ func Decode(text string) (any, error) {
 	if !utf8.ValidString(text) {
 		return nil, fmt.Errorf("the text is not UTF-8")
 	}
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.UseNumber()
-	value, err := decode(decoder)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("extra data after the JSON value")
-	}
-	return value, nil
-}
-
-func decode(d *json.Decoder) (any, error) {
-	token, err := d.Token()
-	if err != nil {
-		return nil, err
-	}
-	switch t := token.(type) {
-	case json.Delim:
-		switch t {
-		case '{':
-			object := Object{}
-			for d.More() {
-				key, err := d.Token()
-				if err != nil {
-					return nil, err
-				}
-				value, err := decode(d)
-				if err != nil {
-					return nil, err
-				}
-				object.Set(key.(string), value)
-			}
-			_, err := d.Token()
-			return object, err
-		case '[':
-			list := []any{}
-			for d.More() {
-				value, err := decode(d)
-				if err != nil {
-					return nil, err
-				}
-				list = append(list, value)
-			}
-			_, err := d.Token()
-			return list, err
-		}
-		return nil, fmt.Errorf("unexpected %v", t)
-	default:
-		return token, nil
-	}
+	return jsonorder.Decode(text, func() Object { return Object{} }, func(o Object, key string, value any) Object {
+		o.Set(key, value)
+		return o
+	})
 }
 
 // Options are json.dumps's: Indent (0: one line; Python's indent=None), ASCII (ensure_ascii, its
@@ -199,7 +150,7 @@ func write(b *bytes.Buffer, v any, o Options, depth int) {
 		sort.Strings(keys)
 		object := Object{}
 		for _, k := range keys {
-			object = append(object, Pair{k, t[k]})
+			object = append(object, Pair{Key: k, Value: t[k]})
 		}
 		write(b, object, o, depth)
 	case []string:
@@ -289,39 +240,4 @@ func Float(f float64) string {
 // MarshalJSON writes the object as json.dumps does, its keys in their order.
 func (o Object) MarshalJSON() ([]byte, error) { return []byte(Dumps(o, Options{ASCII: true})), nil }
 
-func writeString(b *bytes.Buffer, s string, ascii bool) {
-	b.WriteByte('"')
-	for _, r := range s {
-		switch r {
-		case '"':
-			b.WriteString(`\"`)
-		case '\\':
-			b.WriteString(`\\`)
-		case '\n':
-			b.WriteString(`\n`)
-		case '\r':
-			b.WriteString(`\r`)
-		case '\t':
-			b.WriteString(`\t`)
-		case '\b':
-			b.WriteString(`\b`)
-		case '\f':
-			b.WriteString(`\f`)
-		default:
-			switch {
-			case r < 0x20:
-				fmt.Fprintf(b, `\u%04x`, r)
-			case ascii && r > 0x7e:
-				if r > 0xffff {
-					hi, lo := utf16.EncodeRune(r)
-					fmt.Fprintf(b, `\u%04x\u%04x`, hi, lo)
-				} else {
-					fmt.Fprintf(b, `\u%04x`, r)
-				}
-			default:
-				b.WriteRune(r)
-			}
-		}
-	}
-	b.WriteByte('"')
-}
+func writeString(b *bytes.Buffer, s string, ascii bool) { b.WriteString(template.JSONString(s, ascii)) }

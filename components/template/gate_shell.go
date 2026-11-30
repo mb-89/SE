@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"kern/v4/git"
+	publiccheck "se/components/public-check"
 )
 
 // The gh writes of a shell call (gate.go): the shell reader splits the call (shell.go), and each
@@ -109,6 +110,18 @@ func readBodyFile(path, cwd string, stdin Stdin) (*string, string) {
 }
 
 func validUTF8(data []byte) bool { return strings.ToValidUTF8(string(data), "�") == string(data) }
+
+// read is the write once its options are read: no body where one could not be read, and a pull
+// request's base its repository's default where none is given.
+func (w *write) read(action string) *write {
+	if w.unread != "" {
+		w.body = nil
+	}
+	if action == "pr.create" && w.base == nil {
+		w.defaultBase = true
+	}
+	return w
+}
 
 func (w *write) computed(value, what string) *string {
 	if strings.Contains(value, Computed) {
@@ -217,13 +230,7 @@ func ghWrite(c ToolCall, words []string, stdin Stdin, origin string) *write {
 			w.unread = fmt.Sprintf("gh writes it itself (%s)", name)
 		}
 	}
-	if w.unread != "" {
-		w.body = nil
-	}
-	if action == "pr.create" && w.base == nil {
-		w.defaultBase = true
-	}
-	return w
+	return w.read(action)
 }
 
 // ghAPI is the write `gh api` makes on one of ghAPIPaths, nil for a read or another endpoint.
@@ -331,13 +338,7 @@ func ghAPI(c ToolCall, words []string, stdin Stdin, origin string) *write {
 			w.base = w.computed(value, "base")
 		}
 	}
-	if w.unread != "" {
-		w.body = nil
-	}
-	if action == "pr.create" && w.base == nil {
-		w.defaultBase = true
-	}
-	return w
+	return w.read(action)
 }
 
 // shellWrites are the gh writes of a shell call; none for any other.
@@ -369,5 +370,5 @@ func remoteRepository(root string) string {
 	if err != nil {
 		return ""
 	}
-	return urlRepository(strip(url))
+	return publiccheck.URLRepo(strip(url))
 }

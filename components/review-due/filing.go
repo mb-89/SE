@@ -14,7 +14,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
-	"sort"
+	"se/components/ghread"
 	"strconv"
 	"strings"
 )
@@ -110,7 +110,7 @@ func RunState(comments []string) (State, error) {
 		return State{}, fmt.Errorf("The retro report state has a finding count out of range")
 	}
 	var outside []string
-	for _, finding := range sortedKeys(outcomes) {
+	for _, finding := range ghread.Numbers(outcomes) {
 		if finding < 1 || finding > total {
 			outside = append(outside, strconv.Itoa(finding))
 		}
@@ -131,15 +131,6 @@ func RunState(comments []string) (State, error) {
 		s.Phase = Report
 	}
 	return s, nil
-}
-
-func sortedKeys(m map[int]Outcome) []int {
-	keys := make([]int, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Ints(keys)
-	return keys
 }
 
 // StateComment is the machine-readable state comment of a run.
@@ -584,13 +575,5 @@ func ServeFiling(in io.Reader, out io.Writer) error {
 	default:
 		err = fmt.Errorf("the request asks %q with no request of that name; ask state, report, outcome, bless, gate or names", req.Ask)
 	}
-	if err != nil {
-		return err
-	}
-	data, err := json.Marshal(answer)
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(out, "%s\n", data)
-	return err
+	return writeAnswer(out, answer, err)
 }

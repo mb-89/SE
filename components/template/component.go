@@ -3,7 +3,6 @@ package template
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
@@ -176,11 +175,9 @@ func LoadFolder(folder, repository string) (Catalog, error) {
 		if entry.IsDir() || !templateFile(name) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(folder, name))
-		if err != nil {
+		if err := addTemplateFile(files, folder, name); err != nil {
 			return nil, err
 		}
-		files[name] = normalizeNewlines(string(data))
 	}
 	return Load(Layer{repository, files, func(name string) string { return TemplatesFolder + "/" + name }})
 }

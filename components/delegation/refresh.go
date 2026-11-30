@@ -299,7 +299,7 @@ func printChanges(env Env, changes *Obj) {
 	}
 	fmt.Fprintf(env.Stdout, "%s: %s\n", header, state)
 	if title, ok := changes.Get("title").([]any); ok {
-		fmt.Fprintf(env.Stdout, "title: %s -> %s\n", pyRepr(Str(title[0])), pyRepr(Str(title[1])))
+		fmt.Fprintf(env.Stdout, "title: %s -> %s\n", template.ReprString(Str(title[0])), template.ReprString(Str(title[1])))
 	}
 	if diff, _ := changes.Get("body_diff").([]any); len(diff) > 0 {
 		fmt.Fprintln(env.Stdout, "body:")

@@ -128,19 +128,23 @@ func fleetLease(root string) (time.Duration, error) {
 	}
 	hours := float64(fleetLeaseHours)
 	if v, ok := table["lease_hours"]; ok {
-		switch n := v.(type) {
-		case int64:
-			hours = float64(n)
-		case float64:
-			hours = n
-		default:
-			hours = -1
-		}
+		hours = tomlHours(v)
 	}
 	if hours <= 0 {
 		return 0, refuse("fleet.lease_hours in %s must be a positive number of hours; fix it or remove it for the built-in 3", seToml(root))
 	}
 	return time.Duration(hours * float64(time.Hour)), nil
+}
+
+// tomlHours is a TOML value as a number of hours, -1 where it is none.
+func tomlHours(v any) float64 {
+	switch n := v.(type) {
+	case int64:
+		return float64(n)
+	case float64:
+		return n
+	}
+	return -1
 }
 
 // pyQuote is Python's urllib.parse.quote(text, safe=""): every byte but letters, digits and _.-~

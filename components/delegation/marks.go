@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	reviewdue "se/components/review-due"
+	"se/components/template"
 )
 
 // checkFailureMark refuses a failure mark SE's review trigger does not count (components/review-due
@@ -14,5 +15,5 @@ func checkFailureMark(failure string) error {
 			return nil
 		}
 	}
-	return refuse("%s is no failure mark; the review trigger counts %s", pyRepr(failure), strings.Join(reviewdue.FailureMarks, ", "))
+	return refuse("%s is no failure mark; the review trigger counts %s", template.ReprString(failure), strings.Join(reviewdue.FailureMarks, ", "))
 }

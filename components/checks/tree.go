@@ -133,27 +133,42 @@ func (h *Hygiene) text(name string) (string, bool) {
 	return strings.ToValidUTF8(string(data), "�"), true
 }
 
-func (h *Hygiene) markers() ([]string, error) {
+// eachTracked is what find answers of each tracked file that keep holds, in the tracked order.
+func (h *Hygiene) eachTracked(keep func(name string) bool, find func(name string) []string) ([]string, error) {
 	files, err := h.Tracked()
 	if err != nil {
 		return nil, err
 	}
 	var found []string
 	for _, name := range files {
-		if !hasPrefix(name, markedDir) {
-			continue
-		}
-		text, ok := h.text(name)
-		if !ok {
-			continue
-		}
-		for i, line := range splitLines(text) {
-			if marker.MatchString(line) && !issueRef.MatchString(line) {
-				found = append(found, fmt.Sprintf("%s:%d: names no issue; write the issue that owns it, #<n>", name, i+1))
-			}
+		if keep(name) {
+			found = append(found, find(name)...)
 		}
 	}
 	return found, nil
+}
+
+// lineFindings are the findings of the text file name: each line hit holds, by its number, as say
+// words it; none where the file is not text.
+func (h *Hygiene) lineFindings(name string, hit func(line string) bool, say string) []string {
+	text, ok := h.text(name)
+	if !ok {
+		return nil
+	}
+	var found []string
+	for i, line := range splitLines(text) {
+		if hit(line) {
+			found = append(found, fmt.Sprintf("%s:%d: %s", name, i+1, say))
+		}
+	}
+	return found
+}
+
+func (h *Hygiene) markers() ([]string, error) {
+	return h.eachTracked(func(name string) bool { return hasPrefix(name, markedDir) }, func(name string) []string {
+		return h.lineFindings(name, func(line string) bool { return marker.MatchString(line) && !issueRef.MatchString(line) },
+			"names no issue; write the issue that owns it, #<n>")
+	})
 }
 
 // HomeSkip is why the neutral-home check cannot run on the checkout, or "" where it can.
@@ -357,6 +372,27 @@ func (h *Hygiene) LongReasons() (map[string]string, error) {
 	return reasons, nil
 }
 
+// LongFile is a tracked text file over a bound: its line count and the reason se.toml
+// `[long_files]` states for it ("" for none).
+type LongFile struct {
+	Lines  int    `json:"lines"`
+	Reason string `json:"reason"`
+}
+
+// LongFileFacts are the long-files check's facts: each tracked text file over limit lines with its
+// line count and its reason, which `se long-files` prints and the overhaul's facts list.
+func (h *Hygiene) LongFileFacts(limit int) (map[string]LongFile, error) {
+	long, reasons, err := h.longWithReasons(limit)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string]LongFile{}
+	for name, lines := range long {
+		files[name] = LongFile{lines, longReason(name, reasons)}
+	}
+	return files, nil
+}
+
 func longReason(name string, reasons map[string]string) string {
 	if reason, ok := reasons[name]; ok {
 		return strings.TrimSpace(reason)
@@ -369,12 +405,18 @@ func longReason(name string, reasons map[string]string) string {
 	return ""
 }
 
-func (h *Hygiene) longFiles(limit int) ([]string, error) {
+// longWithReasons are the files over limit lines with their line counts, and se.toml's reasons.
+func (h *Hygiene) longWithReasons(limit int) (map[string]int, map[string]string, error) {
 	long, err := h.LongFiles(limit)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reasons, err := h.LongReasons()
+	return long, reasons, err
+}
+
+func (h *Hygiene) longFiles(limit int) ([]string, error) {
+	long, reasons, err := h.longWithReasons(limit)
 	if err != nil {
 		return nil, err
 	}
@@ -414,24 +456,16 @@ func BodyLines(text string) int {
 }
 
 func (h *Hygiene) skillLines(limit int) ([]string, error) {
-	files, err := h.Tracked()
-	if err != nil {
-		return nil, err
-	}
-	var found []string
-	for _, name := range files {
-		if !anyMatch(SkillFiles, name) {
-			continue
-		}
+	return h.eachTracked(func(name string) bool { return anyMatch(SkillFiles, name) }, func(name string) []string {
 		data, err := os.ReadFile(h.file(name))
 		if err != nil {
-			continue
+			return nil
 		}
 		if count := BodyLines(string(data)); count > limit {
-			found = append(found, fmt.Sprintf("%s: %d lines of body, over %d; keep the core every role reads and move each part read at one moment to a reference file one level below it (the guidance note discover-cheap-load-late)", name, count, limit))
+			return []string{fmt.Sprintf("%s: %d lines of body, over %d; keep the core every role reads and move each part read at one moment to a reference file one level below it (the guidance note discover-cheap-load-late)", name, count, limit)}
 		}
-	}
-	return found, nil
+		return nil
+	})
 }
 
 // The check run-form: `uv run python` before a path that is not relative to SE's root, nor a bare
@@ -468,24 +502,7 @@ func RunsInTheProject(line string) bool {
 // RunForm is each line of a tracked text file outside skipped that runs one of SE's scripts in the
 // project's environment, by file and line, naming the form to write.
 func (h *Hygiene) RunForm(skipped map[string]string) ([]string, error) {
-	files, err := h.Tracked()
-	if err != nil {
-		return nil, err
-	}
-	var found []string
-	for _, name := range files {
-		if anyMatch(sortedKeys(skipped), name) {
-			continue
-		}
-		text, ok := h.text(name)
-		if !ok {
-			continue
-		}
-		for i, line := range splitLines(text) {
-			if RunsInTheProject(line) {
-				found = append(found, fmt.Sprintf("%s:%d: `uv run python` runs SE's script in the project's environment, which it syncs and writes into; write `uv run --no-project python` (scripts/se_script.py RUN)", name, i+1))
-			}
-		}
-	}
-	return found, nil
+	return h.eachTracked(func(name string) bool { return !anyMatch(sortedKeys(skipped), name) }, func(name string) []string {
+		return h.lineFindings(name, RunsInTheProject, "`uv run python` runs SE's script in the project's environment, which it syncs and writes into; write `uv run --no-project python` (scripts/se_script.py RUN)")
+	})
 }

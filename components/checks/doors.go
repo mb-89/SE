@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -35,8 +36,8 @@ import (
 // of the root, skipping .venv, testdata and __pycache__ (Ground). A door's own `files` and its
 // `contract_tests` are not scanned for that door. A source file that cannot be read or parsed is
 // refused, as nothing in it can be checked. Exit code 0 passed, 1 refused, 2 a declaration cannot
-// be read, naming it. `--json` prints each door with its level, contract tests and reaches, which
-// scripts/overhaul_scrutiny.py reads.
+// be read, naming it. `--json` prints each door with its level, contract tests and reaches, as the
+// overhaul's facts read them (DoorRows).
 //
 // What a reach is (Reaches):
 //
@@ -389,6 +390,20 @@ func CheckDoors(source Source, doors []Declaration, listed bool) (lines, refused
 		lines = append(lines, result.Warnings(listed)...)
 	}
 	return lines, refused
+}
+
+// DoorRows are the doors the declarations in folder name, each with its reaches outside it in
+// checkout, as `se doors --json` lists them and the overhaul's facts read them.
+func DoorRows(ctx context.Context, run Run, se, checkout, folder string) ([]DoorRow, error) {
+	declarations, err := LoadDeclarations(folder)
+	if err != nil {
+		return nil, err
+	}
+	source, err := ReadSource(ctx, run, se, checkout)
+	if err != nil {
+		return nil, err
+	}
+	return Rows(Scan(source, declarations)), nil
 }
 
 // DoorRow is one door as `se doors --json` lists it.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -129,14 +130,7 @@ func Roles(root string) ([]Role, error) {
 	return found, nil
 }
 
-func contains(list []string, item string) bool {
-	for _, x := range list {
-		if x == item {
-			return true
-		}
-	}
-	return false
-}
+func contains(list []string, item string) bool { return slices.Contains(list, item) }
 
 // pyRepr is a value as Python's repr() writes a string, else its str().
 func pyRepr(v any) string {

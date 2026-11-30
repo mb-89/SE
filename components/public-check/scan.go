@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"se/components/jsonorder"
 )
 
 // Hit is one finding: where, its label and what its line adds.
@@ -270,72 +271,25 @@ func islandStrings(value any, where string, out *[]islandString) {
 // ordered is a JSON object with its keys in their order, as Python's json.loads keeps them; a key
 // given twice keeps its last value at its first place.
 type ordered struct {
-	pairs []struct {
-		key   string
-		value any
-	}
+	pairs []orderedPair
+	index map[string]int
 }
 
-func parseJSON(text string) (any, error) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.UseNumber()
-	value, err := parseValue(decoder)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := decoder.Token(); err != io.EOF {
-		return nil, fmt.Errorf("extra data after the value")
-	}
-	return value, nil
+type orderedPair struct {
+	key   string
+	value any
 }
 
-func parseValue(decoder *json.Decoder) (any, error) {
-	token, err := decoder.Token()
-	if err != nil {
-		return nil, err
+func newOrdered() *ordered { return &ordered{index: map[string]int{}} }
+
+func (o *ordered) set(key string, value any) *ordered {
+	if i, ok := o.index[key]; ok {
+		o.pairs[i].value = value
+		return o
 	}
-	switch t := token.(type) {
-	case json.Delim:
-		switch t {
-		case '{':
-			object := &ordered{}
-			index := map[string]int{}
-			for decoder.More() {
-				key, err := decoder.Token()
-				if err != nil {
-					return nil, err
-				}
-				value, err := parseValue(decoder)
-				if err != nil {
-					return nil, err
-				}
-				name := key.(string)
-				if i, ok := index[name]; ok {
-					object.pairs[i].value = value
-					continue
-				}
-				index[name] = len(object.pairs)
-				object.pairs = append(object.pairs, struct {
-					key   string
-					value any
-				}{name, value})
-			}
-			_, err := decoder.Token()
-			return object, err
-		case '[':
-			list := []any{}
-			for decoder.More() {
-				value, err := parseValue(decoder)
-				if err != nil {
-					return nil, err
-				}
-				list = append(list, value)
-			}
-			_, err := decoder.Token()
-			return list, err
-		}
-	}
-	return token, nil
+	o.index[key] = len(o.pairs)
+	o.pairs = append(o.pairs, orderedPair{key, value})
+	return o
 }
 
 // BuiltFiles is the built file at path, named by its file name, or every regular file under the
@@ -402,7 +356,7 @@ func scanBuilt(files []File, patterns []Pattern, report *Report) error {
 		if !found {
 			continue
 		}
-		value, err := parseJSON(text)
+		value, err := jsonorder.Decode(text, newOrdered, (*ordered).set)
 		if err != nil {
 			return setup("%s: its %s island is not JSON (%v)", shown, island, err)
 		}

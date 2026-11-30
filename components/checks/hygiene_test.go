@@ -298,6 +298,34 @@ func TestACheckLeftAtWarnWithNothingFoundIsRefusedNamingTheStepToError(t *testin
 	}
 }
 
+func TestTheCodeCheckRefusesWhatItsCheckRefusesAndWarnsTheRest(t *testing.T) {
+	h, _ := build(t)
+	lines := []string{"warn: dead_code: 1 found; delete each", "  scripts/one.py:9 function gone",
+		"error: duplicate_blocks: 1 found; make one helper", "  7 lines: scripts/one.py:2-8 and scripts/two.py:2-8"}
+	var asked string
+	h.Code = func(_ context.Context, root string) ([]string, []string, error) {
+		asked = root
+		return lines, lines[2:], nil
+	}
+	var out strings.Builder
+	if code := Report(context.Background(), h, []string{"code"}, &out); code != 1 || asked != h.Root {
+		t.Fatalf("exit %d, asked %q: %s", code, asked, out.String())
+	}
+	want := "hygiene: code: warn: dead_code: 1 found; delete each\nhygiene: code:   scripts/one.py:9 function gone\n" +
+		"hygiene: code: error: duplicate_blocks: 1 found; make one helper\nhygiene: code:   7 lines: scripts/one.py:2-8 and scripts/two.py:2-8\n" +
+		"hygiene: refused by code (2 finding(s)) in " + h.Root + "\n"
+	if out.String() != want {
+		t.Fatalf("report %q", out.String())
+	}
+	h.Code = func(context.Context, string) ([]string, []string, error) {
+		return nil, nil, fmt.Errorf("x.py does not parse")
+	}
+	out.Reset()
+	if code := Report(context.Background(), h, []string{"code"}, &out); code != 2 || !strings.Contains(out.String(), "could not run: code: x.py does not parse") {
+		t.Fatalf("exit %d: %s", code, out.String())
+	}
+}
+
 // passed stands in for the public check, which the component's own tests hold
 // (components/public-check): it passes.
 func passed(*publiccheck.Options, io.Writer) int { return 0 }

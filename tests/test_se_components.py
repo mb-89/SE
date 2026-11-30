@@ -19,7 +19,6 @@ from se_modules import kern_dir  # noqa: E402
 
 sys.path.insert(0, str(kern_dir(ROOT) / "python"))  # kern at its pin (tests/conftest.py places it)
 
-import overhaul  # noqa: E402
 import review  # noqa: E402
 import se_components  # noqa: E402
 import work_tickets  # noqa: E402
@@ -38,9 +37,9 @@ def test_every_command_is_declared_once_and_the_wiring_places_every_group() -> N
     leaves = [" ".join(("work_tickets.py", *words)) for words, _ in work_tickets.leaf_commands()]
     assert sorted(declared) == sorted(leaves + [
         "review.py brief", "review.py file", "retro.py collect", "retro.py deck", "retro.py file",
-        "retro.py due", "retro.py outcome", "retro.py bless", "overhaul.py new", "overhaul.py read", "overhaul.py deck",
-        "overhaul.py file",
-        "overhaul.py facts", "overhaul.py check", "overhaul.py coverage", "se.py new app", "se.py new repo", "se.py component add",
+        "retro.py due", "retro.py outcome", "retro.py bless", "retro.py overhaul-new", "retro.py overhaul-read",
+        "retro.py overhaul-deck", "retro.py overhaul-file",
+        "se.py new app", "se.py new repo", "se.py component add",
         "se_guidance.py collect",
         "se_guidance.py check", "se_guidance.py project", "se_guidance.py pin", "se_guidance.py forget"])
     wiring = (ROOT / "wiring.toml").read_text(encoding="utf-8")
@@ -176,11 +175,10 @@ def test_each_group_answers_its_commands_with_the_scripts_code(components, tmp_p
                                  "--repo", "github.com/alice/example")
     assert "review.py: " in json.loads(str(refused.value).split("\n", 1)[1])["stderr"]
 
-    # retro and overhaul: each script's own code, its refusal of a file that does not exist.
+    # retro: each script's own code, its refusal of a file that does not exist.
     for component, command, args, code, said in (
             ("retro", "retro.py file", ("5", "--draft", "missing.md", "--repo",
                                         "github.com/alice/example"), 1, "retro.py: "),
-            ("overhaul", "overhaul.py facts", ("--repo", "."), 2, "error: overhaul.py facts: "),
             ("scaffold", "se.py new app", ("Not A Name", "--path", "x"), 1, "se new app: ")):
         with pytest.raises(KernError, match=rf"\Aexit code {code}\n") as refused:
             components[component].run(command, cwd, *args)
@@ -237,12 +235,9 @@ def test_a_command_runs_directly_where_kern_does_not_serve_it(tmp_path, monkeypa
     assert se_components.routed(script, ["status"], [], True) == 1
     # review.py runs directly too, and its commands are batch: never routed.
     assert se_components.routed(ROOT / "scripts" / "review.py", ["brief"], [], False) is None
-    # So do retro.py and overhaul.py: overhaul.py facts, the one of them
-    # that only reads, runs directly where no kern serves the directory, and with SE_KERN=on refuses.
-    assert overhaul.INTERACTIVE_COMMANDS == {"facts"}
-    assert se_components.routed(ROOT / "scripts" / "overhaul.py", ["facts"], [], True) == 1
+    # So does retro.py, whose commands are batch.
     monkeypatch.setenv(se_components.SWITCH, "")
-    for name, words in (("overhaul", ["facts"]), ("retro", ["collect"]), ("se", ["component", "add"]),
+    for name, words in (("retro", ["collect"]), ("se", ["component", "add"]),
                         ("se_guidance", ["check"])):
         interactive = " ".join(words) in se_components.script(name).INTERACTIVE_COMMANDS
         assert se_components.routed(ROOT / "scripts" / f"{name}.py", words, [], interactive) is None

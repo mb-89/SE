@@ -163,7 +163,7 @@ func (f *fakeGate) Ask(_ context.Context, step string, request *Obj) (*Obj, erro
 }
 
 // A run (a retro, an overhaul) is filed as its own agent runs it: past the filing check, which files
-// it first, and without ready, so no worker takes it (overhaul.py file_run).
+// it first, and without ready, so no worker takes it (overhaul_run.py file_run).
 func TestARunIsFiledPastTheFilingCheckAndWithoutReady(t *testing.T) {
 	base := t.TempDir()
 	body := filepath.Join(base, "run.md")

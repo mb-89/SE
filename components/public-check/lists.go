@@ -273,12 +273,8 @@ func ParseLocal(text, remote string) (*LocalList, error) {
 		public[label] = true
 	}
 	local := newLocal()
-	for i, raw := range splitLines(text) {
-		number := i + 1
-		line := strings.TrimSpace(raw)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
+	for _, item := range entryLines(text) {
+		number, line := item.number, item.line
 		if off := localOff.FindStringSubmatchIndex(line); off != nil {
 			label, reason := partition(line[off[1]:], "#")
 			if strings.TrimSpace(label) != "" || strings.TrimSpace(reason) == "" {
@@ -442,15 +438,28 @@ func rsplit3(text string) []string {
 	return words
 }
 
+// entryLine is one line of a list that holds an entry: its number and its text, trimmed.
+type entryLine struct {
+	number int
+	line   string
+}
+
+// entryLines are a list's lines that hold an entry, a blank line and a `#` comment left out.
+func entryLines(text string) []entryLine {
+	var found []entryLine
+	for i, raw := range splitLines(text) {
+		if line := strings.TrimSpace(raw); line != "" && !strings.HasPrefix(line, "#") {
+			found = append(found, entryLine{i + 1, line})
+		}
+	}
+	return found
+}
+
 // ParseAllow reads an allow list's text; "" holds no entries.
 func ParseAllow(text string) ([]*AllowEntry, error) {
 	var entries []*AllowEntry
-	for i, raw := range splitLines(text) {
-		number := i + 1
-		line := strings.TrimSpace(raw)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
+	for _, item := range entryLines(text) {
+		number, line := item.number, item.line
 		entry, reason := partition(line, "#")
 		entry = strings.TrimSpace(entry)
 		if entry == "" || strings.TrimSpace(reason) == "" {

@@ -63,8 +63,9 @@ type fileDocument struct {
 	where, text, template, version string
 }
 
-func fileDocuments(folder string) []fileDocument {
-	var found []fileDocument
+// visibleFiles calls visit with each file under folder, its path and its path relative to folder,
+// leaving out every entry whose name starts with a dot and what cannot be read.
+func visibleFiles(folder string, visit func(path, relative string, entry os.DirEntry)) {
 	_ = filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -76,12 +77,22 @@ func fileDocuments(folder string) []fileDocument {
 			}
 			return nil
 		}
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), templateSuffix) {
-			return nil
+		if !entry.IsDir() {
+			visit(path, relative, entry)
+		}
+		return nil
+	})
+}
+
+func fileDocuments(folder string) []fileDocument {
+	var found []fileDocument
+	visibleFiles(folder, func(path, relative string, entry os.DirEntry) {
+		if !strings.HasSuffix(entry.Name(), templateSuffix) {
+			return
 		}
 		data, err := os.ReadFile(path)
 		if err != nil || !utf8.Valid(data) {
-			return nil
+			return
 		}
 		text := normalizeNewlines(string(data))
 		document := fileDocument{where: filepath.ToSlash(relative), text: text}
@@ -91,7 +102,6 @@ func fileDocuments(folder string) []fileDocument {
 			}
 		}
 		found = append(found, document)
-		return nil
 	})
 	sort.Slice(found, func(i, j int) bool { return found[i].where < found[j].where })
 	return found
@@ -150,22 +160,7 @@ func RawInput(path string) (string, error) {
 	}
 	var parts []string
 	var files []string
-	_ = filepath.WalkDir(path, func(file string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		relative, _ := filepath.Rel(path, file)
-		if relative != "." && strings.HasPrefix(entry.Name(), ".") {
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !entry.IsDir() {
-			files = append(files, relative)
-		}
-		return nil
-	})
+	visibleFiles(path, func(_, relative string, _ os.DirEntry) { files = append(files, relative) })
 	sort.Strings(files)
 	for _, relative := range files {
 		data, err := os.ReadFile(filepath.Join(path, relative))

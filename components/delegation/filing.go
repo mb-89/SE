@@ -3,7 +3,6 @@ package delegation
 import (
 	"context"
 	"fmt"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -88,7 +87,7 @@ func nameRefusal(name string) string {
 		wrong = append(wrong, "it has a capital")
 	}
 	if c := otherChar.FindString(name); c != "" {
-		wrong = append(wrong, "it has a character other than a letter, a digit or a dash, such as "+pyRepr(c))
+		wrong = append(wrong, "it has a character other than a letter, a digit or a dash, such as "+template.ReprString(c))
 	}
 	if badDashes.MatchString(name) {
 		wrong = append(wrong, "its dashes are not single dashes between words")
@@ -98,7 +97,7 @@ func nameRefusal(name string) string {
 		listed = " (" + strings.Join(wrong, "; ") + ")"
 	}
 	return fmt.Sprintf("the name %s breaks the name rule%s: a name is 1 to %d words of lowercase letters and digits joined by single dashes, such as `branch-cleanup-on-pr-close`; keep the words that matter, for example `%s` (work model, Issues)",
-		pyRepr(name), listed, nameWords, shortName(name))
+		template.ReprString(name), listed, nameWords, shortName(name))
 }
 
 // checkedName is name where it follows the name rule, else refused naming what is wrong.
@@ -196,11 +195,6 @@ func issueParts(body string) map[string]bool {
 		}
 	}
 	return parts
-}
-
-func globMatch(pattern, name string) bool {
-	ok, err := path.Match(pattern, name)
-	return err == nil && ok
 }
 
 // partsOverlap is whether two parts are one: the same path, one a folder holding the other, or a
@@ -627,7 +621,7 @@ func filedOnce(ctx context.Context, env Env, repo Repo, command, title, body str
 		url := Str(o.Get("html_url"))
 		m := regexp.MustCompile(`/issues/(\d+)$`).FindStringSubmatch(url)
 		if m == nil {
-			return filed{}, refuse("%s: gh issue create printed no issue URL: %s", command, pyRepr(url))
+			return filed{}, refuse("%s: gh issue create printed no issue URL: %s", command, template.ReprString(url))
 		}
 		result.number, result.url = Int(m[1]), url
 	} else {

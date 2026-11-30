@@ -177,16 +177,22 @@ func cellProblems(block Object) []string {
 }
 
 // retroJudgment is scripts/retro.py's judgment of a retro draft's block: none where it is complete.
-func retroJudgment(block Object) []string {
+// judgedLists are the lists names of a judged block, and a problem for each that is not a list.
+func judgedLists(block Object, names []string) (map[string][]any, []string) {
 	problems := []string{}
 	lists := map[string][]any{}
-	for _, name := range retroLists {
+	for _, name := range names {
 		list, ok := judgedList(block.Value(name))
 		if !ok {
 			problems = append(problems, fmt.Sprintf("`%s` is not a list", name))
 		}
 		lists[name] = list
 	}
+	return lists, problems
+}
+
+func retroJudgment(block Object) []string {
+	lists, problems := judgedLists(block, retroLists)
 	if len(problems) > 0 {
 		return problems
 	}
@@ -306,15 +312,7 @@ func anyWords(list []any) bool {
 // overhaulJudgment is scripts/overhaul.py's judgment of an overhaul draft's block: none where it
 // is complete.
 func overhaulJudgment(block Object) []string {
-	problems := []string{}
-	lists := map[string][]any{}
-	for _, name := range overhaulLists {
-		list, ok := judgedList(block.Value(name))
-		if !ok {
-			problems = append(problems, fmt.Sprintf("`%s` is not a list", name))
-		}
-		lists[name] = list
-	}
+	lists, problems := judgedLists(block, overhaulLists)
 	if len(problems) > 0 {
 		return problems
 	}

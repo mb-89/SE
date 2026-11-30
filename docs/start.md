@@ -249,8 +249,8 @@ SE's script commands attach to kern as Python components ([docs/go-core.md
 
 - **Declared:** each command group of a script is one component, `components/<group>/`:
   `work_tickets.py`'s tickets, issues, delivery and integration, `review.py`'s review, `retro.py`'s
-  retro, `overhaul.py`'s overhaul, `se.py`'s scaffold and `se_guidance.py`'s guidance; the pages
-  and decks SE renders are the Go component `render` (components/render).
+  retro (the overhaul's run among them), `se.py`'s scaffold and `se_guidance.py`'s guidance; the
+  pages and decks SE renders are the Go component `render` (components/render).
   - Its `component.toml` is what `work_tickets.py docs` writes from the script's argparse parser
     (for `work_tickets.py`, built from its command registry), and its `__init__.py` answers each
     declared command with the script's own code.
@@ -275,7 +275,7 @@ SE's script commands attach to kern as Python components ([docs/go-core.md
   the discovery budget, the guidance note
   [discover-cheap-load-late](../guidance/discover-cheap-load-late.md) (`tests/test_discovery_budget.py`).
 - **Routed:** a command a person waits on that only reads (its class `interactive`: `status`,
-  `config`, `ready`, `capacity`, `queue`, `fleet-check`, `metrics` and `overhaul.py facts`) goes
+  `config`, `ready`, `capacity`, `queue`, `fleet-check` and `metrics`) goes
   through kern's `call.<command>` where kern serves the checkout the command runs in and that
   checkout holds the script.
   - Any copy of the script routes there, the plugin's (the path SE's skills name) as much as the
@@ -371,7 +371,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 | `status` | whether the core runs, and its health | kern |
 | `greeting` | the live part of the [start greeting](#start-and-refresh): `retro-due/due` and `fleet/findings` | `components/cmd/se` `Greeting` |
 | `integration` | `config`, `ready`, `capacity`, `fleet-check`, `settings-check`, `parity`, `metrics` | `components/integration` |
-| `overhaul` | `overhaul.py facts` | `components/overhaul` |
+| `overhaul` | `overhaul facts`, `overhaul check`, the overhaul's pruning facts and its code check | `components/overhaul`, in Go |
 | `queue` | `queue status`, the ticket queue's status (`work_tickets.py status` asks the same) | `components/queue`, in Go |
 | `templates` | `list`, `draft`, `check` | `components/templates` |
 | `templates_write` | `fill`, which with `--repo` files the document it checked ([docs/templates.md "Fill"](templates.md#fill)) | `components/templates` |

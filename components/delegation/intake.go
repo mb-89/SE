@@ -16,6 +16,7 @@ import (
 	"github.com/pelletier/go-toml/v2/unstable"
 	"kern/v4/home"
 	"se/components/queue"
+	"se/components/template"
 )
 
 // intake: the work issue's tickets, one per numbered requirement and a delivery ticket, written into
@@ -368,14 +369,7 @@ func claimTimeout(root string) (time.Duration, error) {
 	}
 	hours := claimTimeoutHours
 	if v, ok := table["claim_timeout_hours"]; ok {
-		switch n := v.(type) {
-		case int64:
-			hours = float64(n)
-		case float64:
-			hours = n
-		default:
-			hours = -1
-		}
+		hours = tomlHours(v)
 		if hours <= 0 {
 			return 0, refuse("[workers] claim_timeout_hours in %s must be a positive number of hours, not %s; remove it for the built-in 12", filepath.Join(root, "se.toml"), pyValue(v))
 		}
@@ -590,7 +584,7 @@ func outsideCutoffs(ctx context.Context, root string) ([]cutoff, error) {
 			if found == nil {
 				h, err := home.Of(ctx, root)
 				if err != nil {
-					return nil, refuse("intake --outside: [outside] entry %s is a bare name: %v", pyRepr(repo), err)
+					return nil, refuse("intake --outside: [outside] entry %s is a bare name: %v", template.ReprString(repo), err)
 				}
 				found = &h
 			}
@@ -600,7 +594,7 @@ func outsideCutoffs(ctx context.Context, root string) ([]cutoff, error) {
 		parts := strings.Split(repo, "/")
 		valid := len(parts) == 3 && parts[0] != "" && parts[1] != "" && parts[2] != "" && isInt && n >= 0
 		if !valid {
-			return nil, refuse("intake --outside: [outside] entry %s = %s is invalid; %s", pyRepr(repo), pyValue(value), remedy)
+			return nil, refuse("intake --outside: [outside] entry %s = %s is invalid; %s", template.ReprString(repo), pyValue(value), remedy)
 		}
 		cutoffs = append(cutoffs, cutoff{repo, int(n)})
 	}
@@ -616,14 +610,9 @@ func outsideCutoffs(ctx context.Context, root string) ([]cutoff, error) {
 
 // pyValue is Python's repr of a TOML value.
 func pyValue(v any) string {
-	switch v := v.(type) {
-	case string:
-		return pyRepr(v)
-	case bool:
-		if v {
-			return "True"
-		}
-		return "False"
+	switch v.(type) {
+	case string, bool:
+		return pyReprValue(v)
 	}
 	return fmt.Sprint(v)
 }

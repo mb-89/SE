@@ -12,6 +12,26 @@ import (
 // IsSnippet reports whether the template's message has several lines.
 func (t *Template) IsSnippet() bool { return strings.Contains(t.Message, "\n") }
 
+// namesEachField says whether named names each field once; where not, it also answers what named
+// names ("no field" for nothing) and the fields' names, as a refusal shows both.
+func namesEachField(named []string, fields []*Field) (bool, string, string) {
+	names := make([]string, len(fields))
+	for i, f := range fields {
+		names[i] = f.Name
+	}
+	a, b := append([]string{}, named...), append([]string{}, names...)
+	sort.Strings(a)
+	sort.Strings(b)
+	if strings.Join(a, "\x00") == strings.Join(b, "\x00") && len(a) == len(b) {
+		return true, "", ""
+	}
+	n := "no field"
+	if len(named) > 0 {
+		n = joinStrings(named)
+	}
+	return false, n, joinStrings(names)
+}
+
 // snippetProblem is what is wrong with a snippet of fields, or "" (interfaces.py snippet_problem).
 func snippetProblem(message string, fields []*Field) string {
 	inCases := map[string]bool{}
@@ -28,19 +48,8 @@ func snippetProblem(message string, fields []*Field) string {
 	}
 	sort.Strings(caseNames)
 	named := append(placeholders(message), caseNames...)
-	names := make([]string, len(fields))
-	for i, f := range fields {
-		names[i] = f.Name
-	}
-	a, b := append([]string{}, named...), append([]string{}, names...)
-	sort.Strings(a)
-	sort.Strings(b)
-	if strings.Join(a, "\x00") != strings.Join(b, "\x00") || len(a) != len(b) {
-		n := "no field"
-		if len(named) > 0 {
-			n = joinStrings(named)
-		}
-		return "message names " + n + "; it names each field once, in its lines or a case's: " + joinStrings(names)
+	if once, n, names := namesEachField(named, fields); !once {
+		return "message names " + n + "; it names each field once, in its lines or a case's: " + names
 	}
 	lines := map[string]bool{}
 	for _, line := range strings.Split(message, "\n") {

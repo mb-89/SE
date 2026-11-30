@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"se/components/template"
 )
 
 // message write: the text of an interface template from its fields, checked against the schema
@@ -96,7 +98,7 @@ func pyReprValue(v any) string {
 	case nil:
 		return "None"
 	case string:
-		return pyRepr(v)
+		return template.ReprString(v)
 	case bool:
 		if v {
 			return "True"
@@ -119,7 +121,7 @@ func pyReprValue(v any) string {
 	case *Obj:
 		var parts []string
 		for _, k := range v.Keys() {
-			parts = append(parts, pyRepr(k)+": "+pyReprValue(v.Get(k)))
+			parts = append(parts, template.ReprString(k)+": "+pyReprValue(v.Get(k)))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	}
@@ -233,7 +235,7 @@ func typeProblem(key string, shape *Obj, value any) string {
 			for i, e := range enum {
 				names[i] = pyStr(e)
 			}
-			return key + " is " + pyRepr(text) + "; one of " + strings.Join(names, ", ")
+			return key + " is " + template.ReprString(text) + "; one of " + strings.Join(names, ", ")
 		}
 	case "array":
 		list, ok := value.([]any)

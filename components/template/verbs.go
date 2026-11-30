@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	publiccheck "se/components/public-check"
 )
 
 // The verbs the command line adds to the bus's fill and check, so a caller in another language
@@ -47,12 +49,9 @@ type Parsed struct {
 }
 
 // Span is one section of a parsed body: the field it holds ("body" for a section of no field),
-// its first line (1 the body's first) and how many lines it runs.
-type Span struct {
-	Field string `json:"field"`
-	First int    `json:"first"`
-	Lines int    `json:"lines"`
-}
+// its first line (1 the body's first) and how many lines it runs: the public check's (its private
+// terms are found by span).
+type Span = publiccheck.Span
 
 // Spans are the sections of a parsed body by line, as fieldAt counts them.
 func Spans(doc *Document) []Span {

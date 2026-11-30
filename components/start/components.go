@@ -42,6 +42,12 @@ func Program(ctx context.Context, dir string, argv []string) (string, string, in
 	if vars := Env(ctx); len(vars) > 0 {
 		cmd.Env = append(os.Environ(), vars...)
 	}
+	return Outcome(cmd)
+}
+
+// Outcome runs cmd and answers its standard output, its standard error and its exit code; err is
+// set only where it could not run at all.
+func Outcome(cmd *exec.Cmd) (string, string, int, error) {
 	var out, errs bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errs
 	err := cmd.Run()

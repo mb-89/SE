@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
@@ -85,14 +86,7 @@ func requirements(tree string) ([]string, error) {
 	return names, nil
 }
 
-func contains(list []string, item string) bool {
-	for _, x := range list {
-		if x == item {
-			return true
-		}
-	}
-	return false
-}
+func contains(list []string, item string) bool { return slices.Contains(list, item) }
 
 // InstalledAdapter is Adapter as obs finds it among the machine's installed components; nil and
 // the refusal obs gives, which names AdapterRemedy, where it is missing or of another kind.

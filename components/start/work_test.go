@@ -39,7 +39,7 @@ func retroLine(se string) string {
 }
 
 func overhaulLine(se string) string {
-	return "Overhaul due: 3 retros closed since the last overhaul (due at 3)" + retroRun + "uv run --no-project python " + filepath.ToSlash(se) + "/scripts/overhaul.py read <overhaul issue> --out <draft>"
+	return "Overhaul due: 3 retros closed since the last overhaul (due at 3)" + retroRun + "uv run --no-project python " + filepath.ToSlash(se) + "/scripts/retro.py overhaul-read <overhaul issue> --out <draft>"
 }
 
 func (f *fixture) fleetLine(head string) string {

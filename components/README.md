@@ -4,9 +4,9 @@ SE's own components on kern (kern's README), the application's, not kern's:
 the rules they compute are SE's work model. Two kinds live here, one folder each:
 
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
-  tickets, issues, delivery, integration, review, retro, overhaul and scaffold, SE's
+  tickets, issues, delivery, integration, review, retro and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render and wrapup, and the
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render, wrapup and overhaul, and the
   issues group's commands and the starts (delegation, [The issues group in Go](#the-issues-group-in-go),
   [The starts in Go](#the-starts-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
@@ -24,10 +24,12 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 | `queue` | at each call, the ticket queue under the worktree `--worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn` built in, `error` in SE's wiring), `root` | the ticket queue, by its commands only: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; `se queue init`, `create`, `move`, `review-note`, `probe` and `close` write the queue and close the worktree (`tickets.go`); its guard refuses a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `warn` tells the agent after it ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
 | `wrapup` | at each call, the session's folder `.se/sessions/<session>/` under the checkout `--root` names (its notes and its record, which the session hook, `hook`, writes at each PostToolUse through `wrapup.HookEvent`); SE's templates `session-report` and `report-request`; the public check and a worker's `deliver` through the process door; git through kern's git door; gh where it is usable | nothing on the bus: its verbs answer. `se note` keeps a local note, `se report` posts the session's field report, `se report request` prints a retro's requests for them, `se cleanup` (which the session hook runs at SessionEnd) is the session's destructor (the work model's [Notes, reports and cleanup](../src/skills/work-model/SKILL.md#notes-reports-and-cleanup)) |
 | `render` | at each call, the files and folders its command names, SE's checkout its `--se` names (templates, host table, lock, module finder), obs through its one door (`render/obs`), GitHub's GraphQL API (`timeline`) and Chromium (`look`) | the page or deck its command names, and nothing beside it: `se render docs`, `deck build`, `deck answers`, `research-report build`, `run-deck`, `finding-note`, `story-check`, `look` and `timeline` (components/render/render.go); SE's Python asks `run-deck` and `finding-note` through scripts/go_door.py |
+| `overhaul` | at each call, the checkout `--repo` names: its tracked files through kern's git door (or its files, without git), its se.toml, its coverage run; SE's Python at `--se` (config `se`) for what it holds no port of | nothing: its verbs answer ([The overhaul in Go](#the-overhaul-in-go)). `overhaul facts` and `overhaul check`, which kern's MCP door serves as the tool `overhaul`; `se overhaul coverage` runs the suite under coverage and keeps the run |
 | `template` | at each call, the templates a name resolves to for the checkout its config `root` names, as `catalog` reads them ([The template engine in Go](#the-template-engine-in-go)); SE's scripts and templates in the checkout its config `se` names | nothing: its verbs answer. `fill` makes a filled template ([The template engine in Go](#the-template-engine-in-go)); `accept` is a templated target's gate across the bus; `check` gives a text's findings |
 
 - **The review trigger.** `review-due/` is SE's one review trigger, a package with the standard
-  library only, not a component on the bus: when a retro or an overhaul is due, its min gap and its
+  library and `ghread/` only (GitHub's plain values, a time, a label and issue numbers in order,
+  which snap and the fleet read too), not a component on the bus: when a retro or an overhaul is due, its min gap and its
   control loop ([docs/fleet.md "Retro due"](../docs/fleet.md#retro-due)). The retro-due component
   asks it for the greeting; SE's Python asks it through `scripts/review_door.py`, by the binary's
   verb `se review-due` or, from an older binary, its own command `cmd/review-due`.
@@ -211,6 +213,31 @@ template, which carries the fill's corrections; the verb `fill` takes either.
     (`tests/fake_processes.py` `se_template`, built by `tests/se_binary.py`).
 - **Where Go answers otherwise.** Python keeps a lone surrogate of a JSON string, Go reads it as
   U+FFFD.
+
+## The overhaul in Go
+
+`overhaul/` is the overhaul's pruning facts, their scrutiny and its code check, ported from
+`scripts/overhaul.py` and its scrutiny (work issue overhaul-to-go): the verb
+`se overhaul facts|check|coverage` (`component.go`), whose facts and check the core serves too.
+The overhaul's run, its issue, draft, deck and report, is `retro.py`'s commands and
+`scripts/overhaul_run.py`'s code, which asks `se overhaul facts --draft` for the draft's facts.
+
+- **Both languages.** Python is read with tree-sitter's Python grammar on
+  [gotreesitter](https://github.com/odvcencio/gotreesitter), a tree-sitter runtime in pure Go, so
+  the binary cross-compiles with no C toolchain (`python.go`); a function's shape is Python's
+  `tokenize` ported (`near.go`). Go is read with go/ast and go/scanner (`golang.go`).
+- **What it reads of the checks.** The long files and the doors are the checks' facts
+  (`checks/`, Hygiene.LongFileFacts and DoorRows); `se hygiene`'s check `code` is the overhaul's
+  code check, which the binary links (`checks.CodeCheck`, set in `cmd/se`), as the overhaul reads
+  the checks and so the checks cannot import it.
+- **What Go calls out for.** Where no Go implementation stands it asks SE's Python at `--se`: the
+  recorded overruns (`work_tickets.py metrics --overruns`), and the Python syntax reader the doors
+  check asks.
+- **The coverage run.** `se overhaul coverage` runs the suite under pytest-cov with a context per
+  test, then coverage's JSON report of it, into `.se/overhaul/coverage/`, which the facts read.
+- **In tests.** The Go tests hold every case the Python original's tests held, on fixture
+  checkouts in both languages, SE's Python answered by a fake (`overhaul_test.go`); a Python test
+  that runs the commit check `code` answers it with `tests/fake_processes.py` `overhaul_check`.
 
 ## Who reads them
 

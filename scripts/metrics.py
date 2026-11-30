@@ -237,6 +237,16 @@ def overruns(line: dict) -> list[str]:
     return found
 
 
+def recorded_overruns(lines: Iterable[dict]) -> list[str]:
+    """Each distinct overrun `lines` record, newest first: `<command> <start day>: <what>`, what the
+    overhaul's facts list as slow (`work_tickets.py metrics --overruns`)."""
+    found: dict[str, None] = {}
+    for line in sorted(lines, key=lambda line: str(line.get("start", "")), reverse=True):
+        for what in overruns(line):
+            found.setdefault(f"{line.get('command')} {str(line.get('start', ''))[:10]}: {what}")
+    return list(found)
+
+
 def report(lines: Iterable[dict], since: str | None = None, source: Path | None = None,
            skipped: int = 0) -> str:
     """Top spenders by total wall time and by GitHub calls, and every overrun, of the lines that

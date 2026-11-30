@@ -61,17 +61,22 @@ func (env Env) queuePlan(ctx context.Context, repo Repo, allRepos bool) (Plan, e
 	return Plan{Title: "queue of " + string(repo), Steps: steps, Then: then}, nil
 }
 
+// printQueuePlan prints the queue's plan for repo, or every repository's with all.
+func (env Env) printQueuePlan(ctx context.Context, repo Repo, all bool) error {
+	plan, err := env.queuePlan(ctx, repo, all)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(env.Stdout, plan.Text())
+	return nil
+}
+
 func runQueuePlan(ctx context.Context, env Env, a Args) (int, error) {
 	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
 	if err != nil {
 		return 0, err
 	}
-	plan, err := env.queuePlan(ctx, repo, a.On("all-repos"))
-	if err != nil {
-		return 0, err
-	}
-	fmt.Fprintln(env.Stdout, plan.Text())
-	return 0, nil
+	return 0, env.printQueuePlan(ctx, repo, a.On("all-repos"))
 }
 
 // turnParts are the turn start's reads, each its answer or the error its read gave.
@@ -219,11 +224,9 @@ func runTurnStart(ctx context.Context, env Env, a Args) (int, error) {
 		if err := env.sync(ctx, env.Root); err != nil {
 			return 0, err
 		}
-		plan, err := env.queuePlan(ctx, repo, a.On("all-repos"))
-		if err != nil {
+		if err := env.printQueuePlan(ctx, repo, a.On("all-repos")); err != nil {
 			return 0, err
 		}
-		fmt.Fprintln(env.Stdout, plan.Text())
 		base, err := integrationBranch(env.Root)
 		if err != nil {
 			return 0, err

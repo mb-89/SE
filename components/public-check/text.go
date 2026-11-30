@@ -175,8 +175,8 @@ func PrivateFindings(title, body string, local *LocalList, spans []Span) []Findi
 			if isLocalTerm(m.Label) {
 				named = "the local list (" + LocalFile + " line " + strings.TrimPrefix(m.Label, "local-term:") + ")"
 			}
-			found = append(found, Finding{field, PrivateRule, "refuse",
-				"holds a term of " + named + ": stop and ask the owner before anything is filed"})
+			found = append(found, Finding{Field: field, Rule: PrivateRule, Severity: "refuse",
+				Fix: "holds a term of " + named + ": stop and ask the owner before anything is filed"})
 		}
 	}
 	return found

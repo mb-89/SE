@@ -15,6 +15,7 @@ import (
 
 	"kern/v4/git"
 	"kern/v4/host"
+	"se/components/template"
 )
 
 // The ticket commands, ported from scripts/work_tickets.py (components/ports.toml `[ports.queue]`):
@@ -46,36 +47,6 @@ var DiscoveryDefault = filepath.Join(".se", "work", "probe")
 
 var beatPattern = regexp.MustCompile(`(?m)^<!-- se:beat ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}Z) -->[ \t]*(?:\r?\n|\z)`)
 
-// pyRepr quotes s as Python's repr does, the form the refusals name an id in.
-func pyRepr(s string) string {
-	quote := "'"
-	if strings.Contains(s, "'") && !strings.Contains(s, `"`) {
-		quote = `"`
-	}
-	var b strings.Builder
-	b.WriteString(quote)
-	for _, r := range s {
-		switch {
-		case r == '\\':
-			b.WriteString(`\\`)
-		case string(r) == quote:
-			b.WriteString(`\` + quote)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r < 0x20 || r == 0x7f:
-			fmt.Fprintf(&b, `\x%02x`, r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteString(quote)
-	return b.String()
-}
-
 func oneLine(s string) bool { return !strings.ContainsAny(s, "\r\n") }
 
 // lines splits content as Python's splitlines does for the queue's text: at \n, \r\n and \r.
@@ -96,11 +67,6 @@ func exists(path string) bool {
 func isFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.Mode().IsRegular()
-}
-
-func isLink(path string) bool {
-	info, err := os.Lstat(path)
-	return err == nil && info.Mode()&os.ModeSymlink != 0
 }
 
 // writeNew writes data to path, refusing where the file exists.
@@ -295,7 +261,7 @@ func ReviewNote(root, name, disposition string, backlogRef *string) error {
 // acceptance (none: the placeholder, which keeps it from done).
 func Create(root, id, title string, acceptance []string) error {
 	if !ValidID(id) {
-		return refuse("Unsafe ticket ID: %s", pyRepr(id))
+		return refuse("Unsafe ticket ID: %s", template.ReprString(id))
 	}
 	title = strings.TrimSpace(title)
 	if title == "" || !oneLine(title) {
@@ -415,8 +381,8 @@ func readJSON(path string) (map[string]any, error) {
 	return read, nil
 }
 
-// text is a JSON value as Python's str prints it, "" for none.
-func text(value any) string {
+// Text is a JSON value as Python's str prints it, "" for none.
+func Text(value any) string {
 	switch v := value.(type) {
 	case nil:
 		return ""
@@ -439,14 +405,14 @@ func text(value any) string {
 func firstOf(item map[string]any, keys ...string) string {
 	for _, key := range keys {
 		if value, ok := item[key]; ok && value != nil && value != "" {
-			return text(value)
+			return Text(value)
 		}
 	}
 	return ""
 }
 
 func number(value any) (int64, bool) {
-	n, err := strconv.ParseInt(strings.TrimSpace(text(value)), 10, 64)
+	n, err := strconv.ParseInt(strings.TrimSpace(Text(value)), 10, 64)
 	return n, err == nil
 }
 
@@ -480,7 +446,7 @@ func reread(root, issueFile string) (string, error) {
 	if err != nil {
 		return "", refuse("Cannot read the work issue snapshot %s: %v", snapshotPath, err)
 	}
-	issue := "#" + text(snapshot["number"])
+	issue := "#" + Text(snapshot["number"])
 	if issueFile == "" {
 		return "", &Refusal{"Before the first ticket leaves todo, read the work issue again with your GitHub tools " +
 			"(issue_read, method get), save the answer to a file and pass it: move --issue-body " +
@@ -514,15 +480,15 @@ func reread(root, issueFile string) (string, error) {
 	nowNumber, okNow := number(now["number"])
 	wasNumber, okWas := number(snapshot["number"])
 	if !okNow || !okWas || nowNumber != wasNumber {
-		return "", refuse("%s holds issue #%s, not the work issue %s", issueFile, text(now["number"]), issue)
+		return "", refuse("%s holds issue #%s, not the work issue %s", issueFile, Text(now["number"]), issue)
 	}
 	said := ""
-	if updated := firstOf(now, "updatedAt", "updated_at"); updated != text(read) {
-		if !sameBody(text(now["body"]), text(snapshot["body"])) {
+	if updated := firstOf(now, "updatedAt", "updated_at"); updated != Text(read) {
+		if !sameBody(Text(now["body"]), Text(snapshot["body"])) {
 			return "", refuse("The work issue %s was updated at %s, after intake read it (%s), "+
 				"and its body changed: apply the change to the tickets, then run intake again "+
 				"with this answer and its comments (intake --issue-body <file> --comments-file "+
-				"<file>) and move the ticket again", issue, updated, text(read))
+				"<file>) and move the ticket again", issue, updated, Text(read))
 		}
 		said = fmt.Sprintf("The work issue %s was updated at %s, after intake read it; its body is unchanged: read its comments and labels for what changed\n", issue, updated)
 	}
@@ -541,7 +507,7 @@ var transitions = map[string][]string{"todo": {"held", "done"}, "held": {"todo",
 // answers what the move printed before its own line.
 func Move(root, id, to, issueFile string, evidence []string, checked []int) (string, error) {
 	if !ValidID(id) {
-		return "", refuse("Unsafe ticket ID: %s", pyRepr(id))
+		return "", refuse("Unsafe ticket ID: %s", template.ReprString(id))
 	}
 	valid := false
 	for _, state := range States {
@@ -626,16 +592,22 @@ func Move(root, id, to, issueFile string, evidence []string, checked []int) (str
 // Closing is the close command's report: the queue's status with whether close removed the
 // worktree, its JSON keys sorted as `work_tickets.py close --json` printed them.
 type Closing struct {
-	CleanupEligible bool                `json:"cleanup_eligible"`
-	CleanupReasons  []string            `json:"cleanup_reasons"`
-	Complete        bool                `json:"complete"`
-	Counts          map[string]int      `json:"counts"`
-	Errors          []string            `json:"errors"`
-	Initialized     bool                `json:"initialized"`
-	NoteCounts      map[string]int      `json:"note_counts"`
-	Notes           []string            `json:"notes"`
-	Removed         bool                `json:"removed"`
-	Tickets         map[string][]string `json:"tickets"`
+	Report
+	Removed bool `json:"removed"`
+}
+
+// MarshalJSON writes the report's keys and `removed` in one sorted object.
+func (c Closing) MarshalJSON() ([]byte, error) {
+	data, err := json.Marshal(c.Report)
+	if err != nil {
+		return nil, err
+	}
+	keys := map[string]json.RawMessage{}
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return nil, err
+	}
+	keys["removed"], _ = json.Marshal(c.Removed)
+	return json.Marshal(keys)
 }
 
 // Text is the report as a person reads it.
@@ -670,9 +642,7 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 		r.CleanupReasons = withoutMissingQueue(r.CleanupReasons)
 		r.CleanupEligible = len(r.CleanupReasons) == 0
 	}
-	c := Closing{CleanupEligible: r.CleanupEligible, CleanupReasons: r.CleanupReasons, Complete: r.Complete,
-		Counts: r.Counts, Errors: r.Errors, Initialized: r.Initialized, NoteCounts: r.NoteCounts,
-		Notes: r.Notes, Tickets: r.Tickets}
+	c := Closing{Report: r}
 	if c.CleanupEligible && remove {
 		if why := RemoveWorktree(ctx, root); why != "" {
 			c.CleanupEligible, c.CleanupReasons = false, []string{why}

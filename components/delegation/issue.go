@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"se/components/template"
 )
 
 // Issue is a work issue as intake's snapshot keeps it (work_tickets.py issue_record): its repository
@@ -140,7 +142,7 @@ func IssueOf(data *Obj, comments []*Obj, associations bool) (Issue, error) {
 	url := webURL(data)
 	m := issueURLPattern.FindStringSubmatch(url)
 	if m == nil {
-		return Issue{}, refuse("Unexpected issue URL: %s; the work issue's page address (`html_url` or `url`) is needed", pyRepr(url))
+		return Issue{}, refuse("Unexpected issue URL: %s; the work issue's page address (`html_url` or `url`) is needed", template.ReprString(url))
 	}
 	if comments == nil {
 		switch inline := data.Get("comments").(type) {
@@ -187,34 +189,4 @@ func IssueFromRecord(o *Obj) Issue {
 		issue.Comments = append(issue.Comments, comment)
 	}
 	return issue
-}
-
-// pyRepr is Python's repr of a string, as a refusal quotes a value.
-func pyRepr(s string) string {
-	q := "'"
-	if strings.Contains(s, "'") && !strings.Contains(s, `"`) {
-		q = `"`
-	}
-	var b strings.Builder
-	b.WriteString(q)
-	for _, r := range s {
-		switch {
-		case r == '\\':
-			b.WriteString(`\\`)
-		case string(r) == q:
-			b.WriteString(`\` + q)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r < 0x20 || r == 0x7f:
-			fmt.Fprintf(&b, `\x%02x`, r)
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteString(q)
-	return b.String()
 }

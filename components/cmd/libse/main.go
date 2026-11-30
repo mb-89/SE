@@ -43,19 +43,29 @@ import (
 
 var mu sync.Mutex
 
+// callerAnswer is what the caller's function answers a request: its exit code and output.
+type callerAnswer struct {
+	Code   int    `json:"code"`
+	Stdout string `json:"stdout"`
+	Stderr string `json:"stderr"`
+}
+
+// askCaller hands request, as JSON, to the caller's function and reads its answer.
+func askCaller(fn C.git_fn, request map[string]any) (callerAnswer, error) {
+	data, _ := json.Marshal(request)
+	asked := C.CString(string(data))
+	defer C.free(unsafe.Pointer(asked))
+	var got callerAnswer
+	err := json.Unmarshal([]byte(C.GoString(C.call_git(fn, asked))), &got)
+	return got, err
+}
+
 // callerGit is a git door backend that hands each command to the caller's git function.
 type callerGit struct{ fn C.git_fn }
 
 func (b callerGit) Run(_ context.Context, c git.Command) (string, error) {
-	request, _ := json.Marshal(map[string]any{"dir": c.Dir, "args": c.Args, "env": c.Env})
-	asked := C.CString(string(request))
-	defer C.free(unsafe.Pointer(asked))
-	var got struct {
-		Code   int    `json:"code"`
-		Stdout string `json:"stdout"`
-		Stderr string `json:"stderr"`
-	}
-	if err := json.Unmarshal([]byte(C.GoString(C.call_git(b.fn, asked))), &got); err != nil {
+	got, err := askCaller(b.fn, map[string]any{"dir": c.Dir, "args": c.Args, "env": c.Env})
+	if err != nil {
 		return "", &git.Error{Command: c, Code: -1, Err: err}
 	}
 	if got.Code != 0 {
@@ -68,15 +78,8 @@ func (b callerGit) Run(_ context.Context, c git.Command) (string, error) {
 // as `{"program", "dir", "args"}`, so the caller's process door answers it.
 func callerProgram(fn C.git_fn) func(dir, name string, args ...string) (string, string, error) {
 	return func(dir, name string, args ...string) (string, string, error) {
-		request, _ := json.Marshal(map[string]any{"program": name, "dir": dir, "args": args})
-		asked := C.CString(string(request))
-		defer C.free(unsafe.Pointer(asked))
-		var got struct {
-			Code   int    `json:"code"`
-			Stdout string `json:"stdout"`
-			Stderr string `json:"stderr"`
-		}
-		if err := json.Unmarshal([]byte(C.GoString(C.call_git(fn, asked))), &got); err != nil {
+		got, err := askCaller(fn, map[string]any{"program": name, "dir": dir, "args": args})
+		if err != nil {
 			return "", "", err
 		}
 		if got.Code != 0 {

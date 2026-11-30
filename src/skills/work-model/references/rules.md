@@ -255,10 +255,10 @@ once, while a shorter copy is better than a little dependency.
   can change.
 - **Prevents:** duplicated and near-duplicated code; an abstraction with one real user.
 - **Implementations:**
-  - se: [`<se>/scripts/overhaul.py check`](../../../../scripts/overhaul.py) refuses a block of six
-    lines or more written twice in SE's scripts, in the commit hook and `se hygiene`'s
+  - se: [`se overhaul check`](../../../../docs/work-commands.md#work-commands) refuses a block of six
+    lines or more written twice in SE's code (its scripts and its Go files), in the commit hook and `se hygiene`'s
     check `code`; the reviewer judges a near-duplicate for its change; an overhaul reads the helpers to
-    make and the near-duplicate functions `overhaul.py facts` lists.
+    make and the near-duplicate functions `se overhaul facts` lists.
   - Go line (frozen): `se overhaul read` listed duplicates and near-duplicates.
 - **Related:** gen-002, des-006
 
@@ -271,7 +271,7 @@ Build nothing for a second user or a case that does not exist yet.
 - **Prevents:** speculative generality; unused surfaces; a one-user abstraction.
 - **Implementations:**
   - se: by judgment, the reviewer for its change; an overhaul reads the script commands no
-    authored text names, which [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists.
+    authored text names, which [`se overhaul facts`](../../../../docs/work-commands.md#work-commands) lists.
   - Go line (frozen): `se overhaul read` listed one-user abstractions and unused surfaces.
 - **Related:** des-005, des-015
 
@@ -285,7 +285,7 @@ changes state, not both.
 - **Prevents:** long functions and large modules; divergent change; a query with a side effect.
 - **Implementations:**
   - se: by judgment, the reviewer for its change; an overhaul reads the longest functions, files
-    and parameter lists [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists,
+    and parameter lists [`se overhaul facts`](../../../../docs/work-commands.md#work-commands) lists,
     and asks of each file over 1,000 lines which jobs it does.
   - se: a tracked file over 1,000 lines states why in se.toml `[long_files]`; `se hygiene`'s check
     `long-files` refuses one without a reason ([AGENTS.md "Tests"](../../../../AGENTS.md#tests)).
@@ -379,7 +379,7 @@ kind.
 - **Prevents:** the design defects each smell signals, found late.
 - **Implementations:**
   - se: by judgment, the reviewer for its change; an overhaul reads the sizes, duplicates and
-    longest pieces [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py) lists.
+    longest pieces [`se overhaul facts`](../../../../docs/work-commands.md#work-commands) lists.
   - Go line (frozen): `se overhaul read` listed files touched per change, duplicates, longest
     functions, files and parameter lists, sizes and switches on a kind.
 - **Related:** des-001, des-005, des-007
@@ -394,10 +394,10 @@ another place holds.
 - **Prevents:** dead code; code for a retired state; a second copy of a fact in code.
 - **Implementations:**
   - se: "No backwards compatibility unless asked" ([`AGENTS.md`](../../../../AGENTS.md));
-    [`<se>/scripts/overhaul.py check`](../../../../scripts/overhaul.py) refuses a definition in
-    SE's scripts that nothing reaches, not even a test, in the commit hook and
+    [`se overhaul check`](../../../../docs/work-commands.md#work-commands) refuses a definition in
+    SE's code (its scripts and its Go files) that nothing reaches, not even a test, in the commit hook and
     `se hygiene`;
-    otherwise by judgment, from what `overhaul.py facts` finds only tests reach.
+    otherwise by judgment, from what `se overhaul facts` finds only tests reach.
   - Go line (frozen): the battery's `deadcode -test`; `se overhaul read`'s pruning facts.
 - **Related:** des-006, gen-002
 
@@ -536,7 +536,7 @@ sleeping: a test waits on an event, and a deadline stays only as the bound of a 
     (`pyproject.toml`); `tests/test_no_sleep.py` refuses a `time.sleep` in a test module or
     fixture, naming its line; each overhaul measures the coverage of every test and prunes those
     that add no line of their own
-    ([`<se>/scripts/overhaul.py coverage`](../../../../scripts/overhaul.py)).
+    ([`se overhaul coverage`](../../../../docs/work-commands.md#work-commands)).
   - Go line (frozen): the battery's `fast-test` rule; `se overhaul read`'s test ratio, test code
     at or under code size.
 - **Related:** tst-001, tst-003
@@ -577,7 +577,7 @@ integration branch past a failing one.
   - se: the suite (`uv run pytest -q`) that `integrate` runs before each integration push, the
     [public check](../../../../AGENTS.md#public-safety) on every push, and this book's check.
   - se: each overhaul scrutinizes the tests with the questions of `templates/overhaul-questions.md`,
-    each answered from a fact [`<se>/scripts/overhaul.py facts`](../../../../scripts/overhaul.py)
+    each answered from a fact [`se overhaul facts`](../../../../docs/work-commands.md#work-commands)
     computes: the doors and their reaches, the spawn marks, the repeated and over-broad tests and
     the slowest files.
   - Go line (frozen): the battery, with SE's own rules as checks.
@@ -881,7 +881,7 @@ a report.
     ([integrator](../../../agents/integrator.md)).
   - se: `review.py file` posts one comment on the reviewed pull request and files no issue
     ([Work commands](../../../../docs/work-commands.md#work-commands)).
-  - se: `retro.py file` and `overhaul.py file` post one report on their own issue and close it,
+  - se: `retro.py file` and `retro.py overhaul-file` post one report on their own issue and close it,
     filing no issue; an overhaul's rule changes are marked for the owner's decision list
     ([Work commands](../../../../docs/work-commands.md#work-commands)).
   - se: SE, reading a report, bundles related findings into one work issue and sends rule or

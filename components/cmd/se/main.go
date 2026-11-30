@@ -12,6 +12,7 @@ import (
 	"se/components/checks"
 	"se/components/delegation"
 	"se/components/fleet"
+	"se/components/overhaul"
 	publiccheck "se/components/public-check"
 	"se/components/queue"
 	"se/components/render"
@@ -30,6 +31,10 @@ import (
 // fleet's findings. What is queued, `work_tickets.py queue`, syncs the
 // checkout, so it is not read-only and stays out (the greeting only reads).
 var Greeting = []string{"retro-due/due", "fleet/findings"}
+
+// The hygiene's code check is the overhaul's, which reads the checks' facts and so is set here,
+// in the binary that links both (checks.CodeCheck).
+func init() { checks.CodeCheck = overhaul.CodeCheck }
 
 func main() {
 	cli.Greeting = Greeting
@@ -53,6 +58,7 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(overhaul.Verb)
 	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)

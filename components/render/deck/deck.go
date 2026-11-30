@@ -61,6 +61,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -744,14 +745,7 @@ func Refusal(chapters []any, sections []string, recorded, wanted bool) string {
 	return ""
 }
 
-func in(list []string, item string) bool {
-	for _, x := range list {
-		if x == item {
-			return true
-		}
-	}
-	return false
-}
+func in(list []string, item string) bool { return slices.Contains(list, item) }
 
 // copyTree copies the folder src to dst, leaving out every entry whose name starts with a dot.
 func copyTree(src, dst string) error {
@@ -770,10 +764,15 @@ func copyTree(src, dst string) error {
 		if info.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(target, data, info.Mode().Perm())
+		return copyFile(path, target, info.Mode().Perm())
 	})
+}
+
+// copyFile writes the file from's bytes to the file to, with mode.
+func copyFile(from, to string, mode os.FileMode) error {
+	data, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(to, data, mode)
 }

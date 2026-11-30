@@ -372,24 +372,7 @@ func componentLines(r Report, se string) []string {
 	return out
 }
 
-func truthy(v any) bool {
-	switch x := v.(type) {
-	case nil:
-		return false
-	case bool:
-		return x
-	case string:
-		return x != ""
-	case json.Number:
-		f, _ := x.Float64()
-		return f != 0
-	case []any:
-		return len(x) > 0
-	case map[string]any:
-		return len(x) > 0
-	}
-	return true
-}
+func truthy(v any) bool { return template.Truthy(v) }
 
 func plural(count any, word string) string {
 	text := pyStr(count)
@@ -405,7 +388,7 @@ func workLines(r Report, se string) []string {
 	var out []string
 	for _, kind := range [][2]string{
 		{"retro", scriptLine(s, "retro.py", "collect <retro issue> --out <draft>")},
-		{"overhaul", scriptLine(s, "overhaul.py", "read <overhaul issue> --out <draft>")}} {
+		{"overhaul", scriptLine(s, "retro.py", "overhaul-read <overhaul issue> --out <draft>")}} {
 		part, _ := work[kind[0]].(map[string]any)
 		name := strings.ToUpper(kind[0][:1]) + kind[0][1:]
 		live := ""
@@ -677,14 +660,8 @@ func pyString(text string) string {
 		switch {
 		case r == '"':
 			b.WriteString(`\"`)
-		case r == '\\':
-			b.WriteString(`\\`)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
+		case template.ShortEscape(r) != "":
+			b.WriteString(template.ShortEscape(r))
 		case r == '\b':
 			b.WriteString(`\b`)
 		case r == '\f':

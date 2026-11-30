@@ -5050,7 +5050,7 @@ def filing_check(root: Path, repo: str, command: str, door=None,
     refusal = verdict["refusal"]
     if verdict["file_first"]:
         kind = verdict["file_first"]
-        file_new = retro.file_new if kind == "retro" else sibling("overhaul").file_new
+        file_new = retro.file_new if kind == "retro" else sibling("overhaul_run").file_overhaul
         refusal = refusal.replace("{filed}", file_new(root, repo).strip())
     if refusal:
         raise ReviewDueError(refusal)
@@ -10092,7 +10092,7 @@ def go_command(words: list[str], args: argparse.Namespace, spec: tuple[tuple[str
 
 def file_run_issue(root: Path, title: str, file: Path, repo: str | None, label: str) -> str:
     """File a run (a retro, an overhaul) as `se issues file` files a work issue, labelled `label` and
-    not ready, past the filing check, which is what files it first (overhaul.py file_run); the line it
+    not ready, past the filing check, which is what files it first (overhaul_run.py file_run); the line it
     printed, or its refusal."""
     done = go_door.completed(["issues", "file", "--worktree", str(root), "--se", str(SE_ROOT),
                               "--title", title, "--body-file", str(file.resolve()), "--label", label,
@@ -10969,10 +10969,16 @@ def iso_day(text: str) -> str:
          arg("--since", type=iso_day, metavar="DATE",
              help="only runs that started on or after DATE (YYYY-MM-DD)"),
          arg("--file", type=Path,
-             help=f"the lines to read; default: ${metrics.PATH_ENV} or {metrics.PATH_DEFAULT}"))
+             help=f"the lines to read; default: ${metrics.PATH_ENV} or {metrics.PATH_DEFAULT}"),
+         arg("--overruns", action="store_true",
+             help="print each distinct overrun of a budget, newest first, as a JSON list instead: what se "
+                  "overhaul facts lists as slow"))
 def run_metrics(root: None, args: argparse.Namespace) -> int:
     source = args.file or metrics.path()
     lines, skipped = metrics.read(source)
+    if args.overruns:
+        print(json.dumps(metrics.recorded_overruns(lines), indent=2))
+        return 0
     print(metrics.report(lines, args.since, source, skipped))
     return 0
 
@@ -12005,7 +12011,7 @@ def countdown_part(found) -> dict:
 def work_check(root: Path | None) -> dict | None:
     """What is due in the work of the project at `root`, where gh reaches GitHub (signed in, or
     over REST as in Claude Code's cloud, _gh_backend): the retro and the overhaul countdowns
-    (retro.py countdowns; the overhaul's only where its countdown is on, overhaul.py
+    (retro.py countdowns; the overhaul's only where its countdown is on, overhaul_run.py
     countdown_on), each with what it counted, whether it is due and why, and the runs of its kind
     still open; the fleet check's stuck findings; and what finished work left behind
     (find_leftovers), each part with its error instead where its read failed. None without gh or
@@ -12025,7 +12031,7 @@ def work_check(root: Path | None) -> dict | None:
         return {"retro": {"error": str(error)}, "fleet": {"error": str(error)}}
     overhaul_on = False
     try:
-        overhaul_on = sibling("overhaul").countdown_on(root)
+        overhaul_on = sibling("overhaul_run").countdown_on(root)
         door = retro.GhDoor(root, repo, remote_repo(root) or repo)
         found = retro.countdowns(door, repo, branch, root, now)
         if found is None:

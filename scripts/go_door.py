@@ -206,8 +206,8 @@ def render(words: list[str], request: dict | None = None, *, root: Path = ROOT) 
 
 
 def deck_arguments(parser) -> None:
-    """The options of a command that builds a run's deck through `se render run-deck` (retro.py and
-    overhaul.py `deck`): its HTML file, the host its answers go back to and the answers it records."""
+    """The options of a command that builds a run's deck through `se render run-deck` (retro.py `deck`
+    and `overhaul-deck`): its HTML file, the host its answers go back to and the answers it records."""
     parser.add_argument("--destination", type=Path, required=True, metavar="HTML", help="the deck's HTML file")
     parser.add_argument("--host", help="the host the person's answers go back to (se render deck build "
                                        "--host; default: the one this runs under)")

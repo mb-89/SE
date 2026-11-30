@@ -62,20 +62,7 @@ var StartsVerb = cli.Verb{
 	Run:   runStartsVerb,
 }
 
-func declareStartWords(fs *flag.FlagSet) {
-	seen := map[string]bool{"se": true}
-	fs.Var(spoken{"se", &heard, false}, "se", "SE's checkout, whose templates and scripts the commands read")
-	for _, command := range StartCommands {
-		for _, f := range startSpecs[command].flags {
-			name, kind, _ := strings.Cut(strings.TrimSuffix(f, "!"), ":")
-			if seen[name] {
-				continue
-			}
-			seen[name] = true
-			fs.Var(spoken{name, &heard, kind == "b"}, name, "")
-		}
-	}
-}
+func declareStartWords(fs *flag.FlagSet) { declareFlags(fs, StartCommands, startSpecs) }
 
 func runStartsVerb(c *cli.Call) int {
 	command := c.Lead

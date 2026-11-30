@@ -62,14 +62,19 @@ func LocalConfig() (map[string]any, error) {
 	if err != nil {
 		return map[string]any{}, nil
 	}
-	path := filepath.Join(home, ".se", "local.toml")
+	return tomlFile(filepath.Join(home, ".se", "local.toml"), "machine-local")
+}
+
+// tomlFile is the TOML file at path, empty where there is none; what is not TOML refuses, naming it
+// the kind of config it is.
+func tomlFile(path, kind string) (map[string]any, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return map[string]any{}, nil
 	}
 	config := map[string]any{}
 	if err := toml.Unmarshal(data, &config); err != nil {
-		return nil, refuse("Cannot read the machine-local config %s: %v", path, err)
+		return nil, refuse("Cannot read the %s config %s: %v", kind, path, err)
 	}
 	return config, nil
 }
@@ -117,14 +122,9 @@ func ResolveRepo(ctx context.Context, root, explicit string) (Repo, error) {
 
 // SeTable is the `[name]` table of the checkout's se.toml, empty without one.
 func SeTable(root, name string) (map[string]any, error) {
-	path := filepath.Join(root, "se.toml")
-	data, err := os.ReadFile(path)
+	config, err := tomlFile(filepath.Join(root, "se.toml"), "project")
 	if err != nil {
-		return map[string]any{}, nil
-	}
-	config := map[string]any{}
-	if err := toml.Unmarshal(data, &config); err != nil {
-		return nil, refuse("Cannot read the project config %s: %v", path, err)
+		return nil, err
 	}
 	table, ok := config[name].(map[string]any)
 	if !ok {

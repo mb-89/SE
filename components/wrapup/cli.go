@@ -40,6 +40,18 @@ func envOf(c *cli.Call) (Env, error) {
 	return e, nil
 }
 
+// withEnv is a verb's Run that reads the session's environment first (envOf), refusing where it
+// cannot.
+func withEnv(run func(c *cli.Call, e Env) int) func(c *cli.Call) int {
+	return func(c *cli.Call) int {
+		e, err := envOf(c)
+		if err != nil {
+			return refuse(c, err)
+		}
+		return run(c, e)
+	}
+}
+
 func refuse(c *cli.Call, err error) int {
 	fmt.Fprintf(c.Stderr, "%s %s: %v\n", c.Name, c.Verb, err)
 	return 1
@@ -55,11 +67,7 @@ var NoteVerb = cli.Verb{
 		envFlags(fs)
 		fs.Bool("list", false, "print the session's notes, oldest first")
 	},
-	Run: func(c *cli.Call) int {
-		e, err := envOf(c)
-		if err != nil {
-			return refuse(c, err)
-		}
+	Run: withEnv(func(c *cli.Call, e Env) int {
 		if c.Bool("list") {
 			notes, err := e.Notes()
 			if err != nil {
@@ -75,7 +83,7 @@ var NoteVerb = cli.Verb{
 		}
 		fmt.Fprintln(c.Stdout, "Noted; se report carries it to the retro")
 		return 0
-	},
+	}),
 }
 
 // ReportVerb is `se report`: write the session's field report; `se report request` writes the
@@ -93,11 +101,7 @@ var ReportVerb = cli.Verb{
 		fs.String("sessions", "", "request: the host's list_sessions answer, saved as JSON")
 		fs.String("retro", "", "request: the retro's issue, its URL or #<n>")
 	},
-	Run: func(c *cli.Call) int {
-		e, err := envOf(c)
-		if err != nil {
-			return refuse(c, err)
-		}
+	Run: withEnv(func(c *cli.Call, e Env) int {
 		switch c.Lead {
 		case "":
 			said, err := e.Report(context.Background(), c.Int("issue"), c.String("repo"))
@@ -127,7 +131,7 @@ var ReportVerb = cli.Verb{
 			return 0
 		}
 		return refuse(c, fmt.Errorf("the lead is request or none, not %q", c.Lead))
-	},
+	}),
 }
 
 // CleanupVerb is `se cleanup`, the session's destructor by hand; the session hook runs the same
@@ -142,11 +146,7 @@ var CleanupVerb = cli.Verb{
 		fs.Int("issue", 0, "the issue the report goes on, in place of the one the session's record names")
 		fs.String("repo", "", "the issue's repository; default: origin's")
 	},
-	Run: func(c *cli.Call) int {
-		e, err := envOf(c)
-		if err != nil {
-			return refuse(c, err)
-		}
+	Run: withEnv(func(c *cli.Call, e Env) int {
 		done, err := e.Cleanup(context.Background(), c.Int("issue"), c.String("repo"), false)
 		if err != nil {
 			return refuse(c, err)
@@ -155,7 +155,7 @@ var CleanupVerb = cli.Verb{
 			fmt.Fprintln(c.Stdout, line)
 		}
 		return 0
-	},
+	}),
 }
 
 // Verbs are the package's verbs, each added to the se binary.

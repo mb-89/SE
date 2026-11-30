@@ -139,6 +139,16 @@ var DoorsVerb = cli.Verb{
 
 // Doors runs the doors check of checkout by the declarations in folder and prints its report.
 func Doors(ctx context.Context, run Run, se, checkout, folder string, listed, asJSON bool, out, errs interface{ Write([]byte) (int, error) }) int {
+	if asJSON {
+		rows, err := DoorRows(ctx, run, se, checkout, folder)
+		if err != nil {
+			fmt.Fprintf(errs, "doors: %v\n", err)
+			return 2
+		}
+		data, _ := json.Marshal(rows)
+		fmt.Fprintln(out, string(data))
+		return 0
+	}
 	declarations, err := LoadDeclarations(folder)
 	if err != nil {
 		fmt.Fprintf(errs, "doors: %v\n", err)
@@ -148,11 +158,6 @@ func Doors(ctx context.Context, run Run, se, checkout, folder string, listed, as
 	if err != nil {
 		fmt.Fprintf(errs, "doors: %v\n", err)
 		return 2
-	}
-	if asJSON {
-		data, _ := json.Marshal(Rows(Scan(source, declarations)))
-		fmt.Fprintln(out, string(data))
-		return 0
 	}
 	lines, refused := CheckDoors(source, declarations, listed)
 	for _, line := range lines {
@@ -168,7 +173,7 @@ func Doors(ctx context.Context, run Run, se, checkout, folder string, listed, as
 
 // LongFilesVerb is `se long-files`, each tracked text file over the bound with its line count and
 // the reason se.toml `[long_files]` states for it ("" for none), as JSON: the long-files check's
-// facts, which scripts/overhaul.py reads.
+// facts (Hygiene.LongFileFacts), which the overhaul's facts list.
 var LongFilesVerb = cli.Verb{
 	Name: "long-files",
 	Args: "[--repo DIR] [--limit N]",
@@ -178,12 +183,7 @@ var LongFilesVerb = cli.Verb{
 		fs.Int("limit", LongLines, "the bound in lines")
 	},
 	Run: func(c *cli.Call) int {
-		h := &Hygiene{Root: root(c.String("repo"))}
-		long, err := h.LongFiles(c.Int("limit"))
-		var reasons map[string]string
-		if err == nil {
-			reasons, err = h.LongReasons()
-		}
+		files, err := (&Hygiene{Root: root(c.String("repo"))}).LongFileFacts(c.Int("limit"))
 		if err != nil {
 			var could *CouldNotRun
 			if errors.As(err, &could) {
@@ -192,14 +192,6 @@ var LongFilesVerb = cli.Verb{
 				fmt.Fprintln(c.Stderr, "long-files: "+err.Error())
 			}
 			return 1
-		}
-		type file struct {
-			Lines  int    `json:"lines"`
-			Reason string `json:"reason"`
-		}
-		files := map[string]file{}
-		for name, lines := range long {
-			files[name] = file{lines, longReason(name, reasons)}
 		}
 		data, _ := json.Marshal(map[string]any{"limit": c.Int("limit"), "files": files})
 		fmt.Fprintln(c.Stdout, string(data))

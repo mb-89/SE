@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -91,7 +90,7 @@ func repr(v any) string {
 	case nil:
 		return "None"
 	case string:
-		return reprString(x)
+		return ReprString(x)
 	case bool:
 		if x {
 			return "True"
@@ -112,7 +111,7 @@ func repr(v any) string {
 	case Object:
 		parts := make([]string, len(x))
 		for i, pair := range x {
-			parts[i] = reprString(pair.Key) + ": " + repr(pair.Value)
+			parts[i] = ReprString(pair.Key) + ": " + repr(pair.Value)
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	}
@@ -148,7 +147,8 @@ func pyFloat(f float64) string {
 	return text
 }
 
-func reprString(s string) string {
+// ReprString is Python's repr of a string, SE's one writer of it.
+func ReprString(s string) string {
 	quote := byte('\'')
 	if strings.Contains(s, "'") && !strings.Contains(s, "\"") {
 		quote = '"'
@@ -157,17 +157,11 @@ func reprString(s string) string {
 	b.WriteByte(quote)
 	for _, r := range s {
 		switch {
-		case r == '\\':
-			b.WriteString(`\\`)
+		case ShortEscape(r) != "":
+			b.WriteString(ShortEscape(r))
 		case r == rune(quote):
 			b.WriteByte('\\')
 			b.WriteRune(r)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
 		case r < 0x20 || r == 0x7f:
 			fmt.Fprintf(&b, `\x%02x`, r)
 		case !unicode.IsPrint(r) && r != ' ':
@@ -187,6 +181,22 @@ func reprString(s string) string {
 	return b.String()
 }
 
+// ShortEscape is the two-character escape Python writes for a backslash, a newline, a carriage
+// return and a tab, in repr and in json.dumps alike; "" for any other rune.
+func ShortEscape(r rune) string {
+	switch r {
+	case '\\':
+		return `\\`
+	case '\n':
+		return `\n`
+	case '\r':
+		return `\r`
+	case '\t':
+		return `\t`
+	}
+	return ""
+}
+
 // str is Python's str() of a value from the front matter or a field.
 func str(v any) string {
 	switch x := v.(type) {
@@ -203,7 +213,11 @@ func str(v any) string {
 }
 
 // truthy is Python's bool() of a value.
-func truthy(v any) bool {
+func truthy(v any) bool { return Truthy(v) }
+
+// Truthy is Python's bool() of a value, a decoded JSON one (json.Number, a map) among them; SE's
+// one reading of it, which the start asks too.
+func Truthy(v any) bool {
 	switch x := v.(type) {
 	case nil:
 		return false
@@ -213,6 +227,9 @@ func truthy(v any) bool {
 		return x != 0
 	case float64:
 		return x != 0
+	case json.Number:
+		f, _ := x.Float64()
+		return f != 0
 	case string:
 		return x != ""
 	case []any:
@@ -220,6 +237,8 @@ func truthy(v any) bool {
 	case []string:
 		return len(x) > 0
 	case Object:
+		return len(x) > 0
+	case map[string]any:
 		return len(x) > 0
 	}
 	return true
@@ -450,9 +469,6 @@ func equal(a, b any) bool {
 	}
 	return a == b
 }
-
-// quoteMeta is Python's re.escape, as far as RE2 needs it.
-func quoteMeta(text string) string { return regexp.QuoteMeta(text) }
 
 func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))

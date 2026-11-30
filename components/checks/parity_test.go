@@ -117,7 +117,8 @@ func build(t *testing.T) (*Hygiene, fixture) {
 	for name, fact := range f.Parameters.Facts {
 		facts[name] = KnownFact{fact.Owner, fact.Computes, fact.Level, fact.What}
 	}
-	return &Hygiene{Root: root, SE: root, Run: pythonFacts(f.Facts), Facts: facts, PublicCheck: passed}, f
+	clean := func(context.Context, string) ([]string, []string, error) { return nil, nil, nil }
+	return &Hygiene{Root: root, SE: root, Run: pythonFacts(f.Facts), Facts: facts, Code: clean, PublicCheck: passed}, f
 }
 
 func set(names []string) map[string]string {

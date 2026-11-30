@@ -6,14 +6,16 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"kern/v4/cli"
+	"se/components/template"
 )
 
 // The command line's door, `se issues <command> [arguments]`: each command's arguments as
@@ -145,11 +147,11 @@ func parseIn(group string, specs map[string]spec, names []string, command string
 			value = words[i]
 		}
 		if (kind == "i" || kind == "n") && !isNumber(value) {
-			return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: invalid int value: %s", usage, group, command, name, pyRepr(value))}
+			return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: invalid int value: %s", usage, group, command, name, template.ReprString(value))}
 		}
 		if kind == "c" {
 			if _, ok := issueScope(value); !ok {
-				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: expected issue numbers as <n>[,<n>...], not %s", usage, group, command, name, pyRepr(value))}
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: expected issue numbers as <n>[,<n>...], not %s", usage, group, command, name, template.ReprString(value))}
 			}
 		}
 		a.given[name] = true
@@ -169,7 +171,7 @@ func parseIn(group string, specs map[string]spec, names []string, command string
 		}
 		for _, v := range a.many[name] {
 			if !isNumber(v) {
-				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument %s: invalid int value: %s", usage, group, command, name, pyRepr(v))}
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument %s: invalid int value: %s", usage, group, command, name, template.ReprString(v))}
 			}
 		}
 		fixed := append([]string{}, sp.positional[:n-1]...)
@@ -252,15 +254,19 @@ type Env struct {
 	Fire   Fire
 }
 
-// Root is the worktree a command names, resolved; refused where it is no directory.
-func Root(worktree string) (string, error) {
-	path := worktree
+// absoluteHome is path absolute, a leading `~` the home folder.
+func absoluteHome(path string) (string, error) {
 	if strings.HasPrefix(path, "~") {
 		if home, err := os.UserHomeDir(); err == nil {
 			path = home + path[1:]
 		}
 	}
-	abs, err := filepath.Abs(path)
+	return filepath.Abs(path)
+}
+
+// Root is the worktree a command names, resolved; refused where it is no directory.
+func Root(worktree string) (string, error) {
+	abs, err := absoluteHome(worktree)
 	if err != nil {
 		return "", err
 	}
@@ -357,10 +363,14 @@ func (s spoken) IsBoolFlag() bool { return s.flag }
 var heard []string
 
 // declareWords declares every command's flags, and SE's checkout --se, on kern's flag set.
-func declareWords(fs *flag.FlagSet) {
+func declareWords(fs *flag.FlagSet) { declareFlags(fs, Commands, specs) }
+
+// declareFlags declares the flags of each of commands, by their specs, and SE's checkout --se, on
+// kern's flag set, each once.
+func declareFlags(fs *flag.FlagSet, commands []string, specs map[string]spec) {
 	seen := map[string]bool{"se": true}
 	fs.Var(spoken{"se", &heard, false}, "se", "SE's checkout, whose templates and scripts the commands read")
-	for _, command := range Commands {
+	for _, command := range commands {
 		for _, f := range specs[command].flags {
 			name, kind, _ := strings.Cut(strings.TrimSuffix(f, "!"), ":")
 			if seen[name] {
@@ -403,11 +413,4 @@ func seFlag(words []string) (string, []string) {
 	return se, rest
 }
 
-func sortedKeys(m map[string]bool) []string {
-	var keys []string
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedKeys(m map[string]bool) []string { return slices.Sorted(maps.Keys(m)) }

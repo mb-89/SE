@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+
+	"se/components/template"
 )
 
 // The commands that read or mark an issue with no template of their own: paused, comments-read,
@@ -157,7 +159,7 @@ func writeRecord(root, name, text string) error {
 // recordCommentsRead records the work issue's comments as read: their count and the newest one's id.
 func recordCommentsRead(root string, count int, newest string) error {
 	if count < 0 || (newest != "") != (count != 0) {
-		return refuse("comments-read: --count must be 0 with an empty --newest, or positive with the newest comment's id; got --count %d --newest %s", count, pyRepr(newest))
+		return refuse("comments-read: --count must be 0 with an empty --newest, or positive with the newest comment's id; got --count %d --newest %s", count, template.ReprString(newest))
 	}
 	return writeRecord(root, commentsRead, Dumps(O("count", count, "newest", newest), false)+"\n")
 }
@@ -222,14 +224,14 @@ func universal(text string) string {
 func pyOSError(err error, path string) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return "[Errno 2] No such file or directory: " + pyRepr(path)
+		return "[Errno 2] No such file or directory: " + template.ReprString(path)
 	case errors.Is(err, fs.ErrPermission):
-		return "[Errno 13] Permission denied: " + pyRepr(path)
+		return "[Errno 13] Permission denied: " + template.ReprString(path)
 	case errors.Is(err, syscall.ENOTDIR):
-		return "[Errno 20] Not a directory: " + pyRepr(path)
+		return "[Errno 20] Not a directory: " + template.ReprString(path)
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
-		return "[Errno 21] Is a directory: " + pyRepr(path)
+		return "[Errno 21] Is a directory: " + template.ReprString(path)
 	}
 	return err.Error()
 }
@@ -404,7 +406,7 @@ func runEscalate(ctx context.Context, env Env, a Args) (int, error) {
 		decides = "person"
 	}
 	if decides != "person" && decides != "se" {
-		return 0, usageError{fmt.Sprintf("issues escalate: error: argument --decides: invalid choice: %s (choose from 'person', 'se')", pyRepr(decides))}
+		return 0, usageError{fmt.Sprintf("issues escalate: error: argument --decides: invalid choice: %s (choose from 'person', 'se')", template.ReprString(decides))}
 	}
 	number := a.Int("issue")
 	options := []any{}
@@ -427,12 +429,22 @@ func runEscalate(ctx context.Context, env Env, a Args) (int, error) {
 	return 0, nil
 }
 
-func runBlock(ctx context.Context, env Env, a Args) (int, error) {
-	number, err := positiveInt(a.Pos("issue"), "issue")
+// issueOf is the issue a command names, its positional `issue` as number reads it, and the
+// repository `--repo` names or the checkout's.
+func issueOf(ctx context.Context, env Env, a Args, number func(string) (int, error)) (int, Repo, error) {
+	issue, err := number(a.Pos("issue"))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
+	return issue, repo, err
+}
+
+// issueArgument reads a command's positional issue as the issues group refuses it: a usage error.
+func issueArgument(text string) (int, error) { return positiveInt(text, "issue") }
+
+func runBlock(ctx context.Context, env Env, a Args) (int, error) {
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}
@@ -446,7 +458,7 @@ func runBlock(ctx context.Context, env Env, a Args) (int, error) {
 
 func positiveInt(value, name string) (int, error) {
 	if !isNumber(value) {
-		return 0, usageError{fmt.Sprintf("argument %s: invalid int value: %s", name, pyRepr(value))}
+		return 0, usageError{fmt.Sprintf("argument %s: invalid int value: %s", name, template.ReprString(value))}
 	}
 	return Int(value), nil
 }

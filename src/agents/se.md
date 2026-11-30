@@ -178,8 +178,8 @@ its tools.
     `templates/finding-ref.md` writes it, so the next retro scores it.
 - **Overhaul issues**, to ask whether the design is still right, fall due after enough retros or
   days ([docs/fleet.md "Retro due"](../../docs/fleet.md#retro-due)) and are filed the same way, from
-  [overhaul.md](../../.github/ISSUE_TEMPLATE/overhaul.md) (`overhaul.py new` files one by hand).
-  - A retro agent runs it, `overhaul.py read` then `overhaul.py file`, which closes it with its
+  [overhaul.md](../../.github/ISSUE_TEMPLATE/overhaul.md) (`retro.py overhaul-new` files one by hand).
+  - A retro agent runs it, `retro.py overhaul-read` then `retro.py overhaul-file`, which closes it with its
     report ([README](../../docs/work-commands.md#work-commands)).
   - A work issue you file from it names each finding it takes the same way, so the next overhaul
     scores it.

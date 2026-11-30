@@ -285,11 +285,7 @@ func (c *command) filingAnswer(t *Template, found []Finding, rendered, word stri
 
 // filingCheck is check --filing: the text checked as a filing command would file it.
 func (c *command) filingCheck(t *Template, met []Finding, body *string, values Object) (int, error) {
-	var title *string
-	if c.set("title") {
-		value := c.str("title")
-		title = &value
-	}
+	title := c.optional("title")
 	found := append([]Finding{}, met...)
 	rendered := ""
 	if t == nil {
@@ -344,11 +340,7 @@ func (c *command) filingFill(t *Template, prompt, raw string, body *string, valu
 		fmt.Fprint(c.stdout, text)
 		return 0, nil
 	}
-	var title *string
-	if c.set("title") {
-		value := c.str("title")
-		title = &value
-	}
+	title := c.optional("title")
 	var rendered string
 	var own []Finding
 	var corrections []Correction

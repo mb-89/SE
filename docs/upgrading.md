@@ -799,6 +799,27 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
   and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
+### The overhaul's facts and code check are `se overhaul`; its run is `retro.py`'s
+
+- **Change:** the overhaul's pruning facts, their scrutiny and its code check run in Go, `se
+  overhaul facts`, `se overhaul check` and `se overhaul coverage` ([docs/work-commands.md "Work
+  commands"](work-commands.md#work-commands)), reading Python with tree-sitter's grammar and Go with
+  go/ast; the code check now reads every Go file too.
+  - The overhaul's run is `retro.py overhaul-new`, `overhaul-read`, `overhaul-deck` and
+    `overhaul-file`, with the options `overhaul.py new`, `read`, `deck` and `file` took.
+  - `scripts/overhaul.py` stands for this release as a deprecated forward to them and goes in the
+    next major; `scripts/overhaul_scrutiny.py` is gone.
+- **Steps:** wherever the project's files name `overhaul.py` (scripts, docs, `AGENTS.md`, CI, a
+  commit check):
+  - replace `uv run --no-project python <se>/scripts/overhaul.py facts|check|coverage` by `se overhaul
+    facts|check|coverage`;
+  - replace `overhaul.py new|read|deck|file` by `uv run --no-project python <se>/scripts/retro.py
+    overhaul-new|overhaul-read|overhaul-deck|overhaul-file`;
+  - a commit check names `["uv", "run", "--no-project", "python", "<se>/scripts/go_door.py",
+    "overhaul", "check", "--repo", "."]`, which builds the verb where the session's binary is older.
+- **Check:** `git grep -n "overhaul.py"` prints nothing, and `se overhaul check --repo .; echo $?`
+  prints `0` last.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

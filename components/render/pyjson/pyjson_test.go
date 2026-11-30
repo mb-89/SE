@@ -37,7 +37,7 @@ func TestDecodeRefusesWhatIsNoOneJSONValue(t *testing.T) {
 }
 
 func TestSetKeepsAKeysPlaceAndSetDefaultAnswersWhatStands(t *testing.T) {
-	o := Object{{"a", 1}, {"b", 2}}
+	o := Object{{Key: "a", Value: 1}, {Key: "b", Value: 2}}
 	o.Set("a", 3)
 	o.Set("c", 4)
 	if got := Compact(o); got != `{"a": 3, "b": 2, "c": 4}` || o.SetDefault("b", 9) != 2 || o.Value("z") != nil {

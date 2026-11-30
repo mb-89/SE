@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/components/fleet"
+	"se/components/template"
 )
 
 // start: start a ready work issue, claimed by its branch, with its worktree at the newest main and
@@ -174,12 +175,7 @@ func (env Env) branchWorktree(ctx context.Context, branch string) (string, error
 // resolvedPath is Python's Path.resolve(strict=False): absolute, its links followed as far as they
 // exist.
 func resolvedPath(path string) string {
-	if strings.HasPrefix(path, "~") {
-		if home, err := os.UserHomeDir(); err == nil {
-			path = home + path[1:]
-		}
-	}
-	abs, err := filepath.Abs(path)
+	abs, err := absoluteHome(path)
 	if err != nil {
 		return path
 	}
@@ -855,11 +851,11 @@ func workerTitle(project, topic, number string) (string, error) {
 		return "", refuse("session-title: a worker's title names its project: give the repository's name as GitHub spells it, such as `SE` or `obs` (work model, Visible sessions)")
 	}
 	if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(project) {
-		return "", refuse("session-title: %s is not a repository's name: give the name without its owner, such as `SE` or `obs` (work model, Visible sessions)", pyRepr(project))
+		return "", refuse("session-title: %s is not a repository's name: give the name without its owner, such as `SE` or `obs` (work model, Visible sessions)", template.ReprString(project))
 	}
 	refusal := nameRefusal(topic)
 	if refusal == "" && topic != strings.TrimFunc(topic, pySpace) {
-		refusal = pyRepr(topic) + " has surrounding spaces; drop them"
+		refusal = template.ReprString(topic) + " has surrounding spaces; drop them"
 	}
 	if refusal != "" {
 		return "", refuse("session-title: a worker's topic is its ticket name, and %s", refusal)
@@ -879,11 +875,7 @@ func runStart(ctx context.Context, env Env, a Args) (int, error) {
 			return 0, refuse("Issue #%d is outside the scope %s; start only the issues the integrator was given, or ask SE to widen its scope; nothing was changed", issue, strings.Join(named, ", "))
 		}
 	}
-	number, err := positiveIssue(a.Pos("issue"))
-	if err != nil {
-		return 0, err
-	}
-	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
+	number, repo, err := issueOf(ctx, env, a, positiveIssue)
 	if err != nil {
 		return 0, err
 	}

@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"se/components/template"
 )
 
 // The filing commands: file and file-drafts (work issues), backlog file, route (an outside issue
@@ -49,6 +51,11 @@ func runFile(ctx context.Context, env Env, a Args) (int, error) {
 		blockers: a.Ints("blocked-by"), explicit: a.Str("repo"), extra: a.All("label"), hold: a.On("hold"),
 		finding: a.Str("finding"), attach: a.Int("attach"), separate: a.Str("separate"), hasSeparate: a.Given("separate"),
 		noGate: a.On("no-gate"), notReady: a.On("not-ready")})
+	return printed(env, line, err)
+}
+
+// printed is a command's answer where its one line is its output: the line printed, or err.
+func printed(env Env, line string, err error) (int, error) {
 	if err != nil {
 		return 0, err
 	}
@@ -335,7 +342,7 @@ func readDrafts(listing string) ([]workFiling, error) {
 		}
 		sort.Strings(unknown)
 		if len(unknown) > 0 {
-			return nil, refuse("%s: unknown key %s", where, pyRepr(unknown[0]))
+			return nil, refuse("%s: unknown key %s", where, template.ReprString(unknown[0]))
 		}
 		if o.Has("body_file") == o.Has("fields") {
 			return nil, refuse("%s needs exactly one of body_file and fields", where)
@@ -445,7 +452,7 @@ func runBacklogFile(ctx context.Context, env Env, a Args) (int, error) {
 // checkedKind is kind where it names a kind of work, else refused.
 func checkedKind(kind string) (string, error) {
 	if !contains(releaseKinds, kind) {
-		return "", refuse("route --type %s names no package kind; use one of %s", pyRepr(kind), strings.Join(releaseKinds, ", "))
+		return "", refuse("route --type %s names no package kind; use one of %s", template.ReprString(kind), strings.Join(releaseKinds, ", "))
 	}
 	return kind, nil
 }
@@ -491,11 +498,7 @@ func runRoute(ctx context.Context, env Env, a Args) (int, error) {
 		kind = "feat"
 	}
 	line, err := routeOutsideIssue(ctx, env, number, a, kind)
-	if err != nil {
-		return 0, err
-	}
-	fmt.Fprintln(env.Stdout, line)
-	return 0, nil
+	return printed(env, line, err)
 }
 
 // routeOutsideIssue routes a checked outside issue as a work issue in one edit, once: its title
@@ -642,11 +645,7 @@ func issueRead(ctx context.Context, env Env, repo Repo, number int, issueFile st
 }
 
 func runStamp(ctx context.Context, env Env, a Args) (int, error) {
-	number, err := positiveInt(a.Pos("issue"), "issue")
-	if err != nil {
-		return 0, err
-	}
-	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}
@@ -723,11 +722,7 @@ func heldTemplate(number int, issue *Obj) (string, error) {
 }
 
 func runUnhold(ctx context.Context, env Env, a Args) (int, error) {
-	number, err := positiveInt(a.Pos("issue"), "issue")
-	if err != nil {
-		return 0, err
-	}
-	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}

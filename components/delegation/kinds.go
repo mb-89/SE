@@ -24,7 +24,7 @@ type Kind struct {
 var (
 	Work     = Kind{"work", "a work issue", []string{"work", "ready"}, "work_tickets.py intake --issue {number}", nil}
 	Retro    = Kind{"retro", "a retro issue", []string{"retro"}, "retro.py collect {number}", regexp.MustCompile(`^docs/retro-`)}
-	Overhaul = Kind{"overhaul", "an overhaul issue", []string{"discovery"}, "overhaul.py read {number}", regexp.MustCompile(`^(?:docs/)?overhaul-\d{8}$`)}
+	Overhaul = Kind{"overhaul", "an overhaul issue", []string{"discovery"}, "retro.py overhaul-read {number}", regexp.MustCompile(`^(?:docs/)?overhaul-\d{8}$`)}
 	Kinds    = []Kind{Work, Retro, Overhaul}
 )
 
@@ -52,13 +52,21 @@ func hasAny(labels map[string]bool, names []string) bool {
 	return false
 }
 
-// runSign is the run kind an issue's title shows, else a retro's label; false for any other issue.
-func runSign(issue Issue) (Kind, bool) {
+// titleKind is the kind whose title an issue's title shows.
+func titleKind(issue Issue) (Kind, bool) {
 	title := strings.TrimSpace(issue.Title)
 	for _, k := range Kinds {
 		if k.Title != nil && k.Title.MatchString(title) {
 			return k, true
 		}
+	}
+	return Kind{}, false
+}
+
+// runSign is the run kind an issue's title shows, else a retro's label; false for any other issue.
+func runSign(issue Issue) (Kind, bool) {
+	if k, ok := titleKind(issue); ok {
+		return k, true
 	}
 	if hasAny(issue.LabelSet(), Retro.Labels) {
 		return Retro, true
@@ -80,11 +88,8 @@ func KindOf(issue Issue) (Kind, bool) {
 			return k, true
 		}
 	}
-	title := strings.TrimSpace(issue.Title)
-	for _, k := range Kinds {
-		if k.Title != nil && k.Title.MatchString(title) {
-			return k, true
-		}
+	if k, ok := titleKind(issue); ok {
+		return k, true
 	}
 	labels := issue.LabelSet()
 	for _, k := range []Kind{Retro, Work, Overhaul} {

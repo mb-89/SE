@@ -1,15 +1,15 @@
 package delegation
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
 	"sync"
+
+	"se/components/start"
 )
 
 // The GitHub door: every read and write the commands make, over GitHub's REST API through
@@ -43,17 +43,7 @@ func Program(ctx context.Context, dir string, argv []string, stdin string) (stri
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1")
 	cmd.Stdin = strings.NewReader(stdin)
-	var out, errs bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errs
-	err := cmd.Run()
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		return out.String(), errs.String(), exit.ExitCode(), nil
-	}
-	if err != nil {
-		return out.String(), errs.String(), -1, err
-	}
-	return out.String(), errs.String(), 0, nil
+	return start.Outcome(cmd)
 }
 
 // Gh is the Door through the gh on PATH.

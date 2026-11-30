@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
+	"se/components/queue"
 	"se/components/template"
 )
 
@@ -249,54 +249,17 @@ func write(b *strings.Builder, v any, indent bool, level int) {
 }
 
 // quote writes s as Python's json.dumps does with ensure_ascii=False.
-func quote(b *strings.Builder, s string) {
-	b.WriteByte('"')
-	for len(s) > 0 {
-		r, size := utf8.DecodeRuneInString(s)
-		switch {
-		case r == '"':
-			b.WriteString(`\"`)
-		case r == '\\':
-			b.WriteString(`\\`)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r == '\b':
-			b.WriteString(`\b`)
-		case r == '\f':
-			b.WriteString(`\f`)
-		case r < 0x20:
-			fmt.Fprintf(b, `\u%04x`, r)
-		default:
-			b.WriteString(s[:size])
-		}
-		s = s[size:]
-	}
-	b.WriteByte('"')
-}
+func quote(b *strings.Builder, s string) { b.WriteString(template.JSONString(s, false)) }
 
 // Str is v as text: a string as it stands, a number in its digits, nil as "".
 func Str(v any) string {
 	switch v := v.(type) {
-	case nil:
-		return ""
-	case string:
-		return v
-	case json.Number:
-		return v.String()
-	case bool:
-		if v {
-			return "True"
-		}
-		return "False"
+	case nil, string, json.Number, bool:
+		return queue.Text(v)
 	case int:
 		return strconv.Itoa(v)
-	default:
-		return Dumps(v, false)
 	}
+	return Dumps(v, false)
 }
 
 // Int is v as an integer, 0 where it is none.

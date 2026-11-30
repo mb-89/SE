@@ -8,12 +8,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
 	"kern/v4/cli"
 	"kern/v4/git"
+	publiccheck "se/components/public-check"
 )
 
 // Commands is SE's templates on the command line, `se templates <command>` (work issue
@@ -89,6 +89,15 @@ type command struct {
 
 func (c *command) str(name string) string { return c.call.String(name) }
 func (c *command) set(name string) bool   { return c.flagged[name] }
+
+// optional is the value of the option name where it is given, nil where it is not.
+func (c *command) optional(name string) *string {
+	if !c.set(name) {
+		return nil
+	}
+	value := c.str(name)
+	return &value
+}
 
 // commandError is a usage error of a command, exit code 2, its text naming the command.
 type commandError string
@@ -290,11 +299,7 @@ func (c *command) claimed(templates Catalog, body string) (string, Selection, er
 	if data, err := os.ReadFile(path); err == nil && len(data) > 0 {
 		text = normalizeNewlines(string(data))
 	}
-	var title *string
-	if c.set("title") {
-		value := c.str("title")
-		title = &value
-	}
+	title := c.optional("title")
 	chosen, err := Select(templates, FileAction, text, title, Where{Path: &relative})
 	return relative, chosen, err
 }
@@ -437,11 +442,7 @@ func (c *command) check(templates Catalog, name string) (int, error) {
 	if body != nil {
 		text = *body
 	}
-	var title *string
-	if c.set("title") {
-		value := c.str("title")
-		title = &value
-	}
+	title := c.optional("title")
 	var t *Template
 	var met []Finding
 	switch {
@@ -555,34 +556,12 @@ func plural(n int) string {
 	return "s"
 }
 
-var (
-	remoteURL = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://(?:[^@/]*@)?([^/:@]+)(?::\d+)?/([^:]+?)(?:\.git)?/?$`)
-	scpRemote = regexp.MustCompile(`^(?:[^@/]+@)?([^/:@]{2,}):([^\\]+?)(?:\.git)?/?$`)
-)
-
-// urlRepository is `<host>/<owner>/<repo>` a remote URL names, without credentials; "" for another
-// form (work_tickets.py `url_repo`).
-func urlRepository(url string) string {
-	m := remoteURL.FindStringSubmatch(url)
-	if m == nil {
-		m = scpRemote.FindStringSubmatch(url)
-	}
-	if m == nil {
-		return ""
-	}
-	parts := strings.Split(strings.Trim(m[2], "/"), "/")
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return ""
-	}
-	return m[1] + "/" + parts[0] + "/" + parts[1]
-}
-
 // homeRepositories are the repositories SE writes templates for: origin's of the checkout root,
 // and each one its se.toml `[outside]` lists.
 func homeRepositories(root string) []string {
 	var found []string
 	if url, err := git.Run(context.Background(), "", "-C", root, "remote", "get-url", "origin"); err == nil {
-		if repo := urlRepository(strip(url)); repo != "" {
+		if repo := publiccheck.URLRepo(strip(url)); repo != "" {
 			found = append(found, repo)
 		}
 	}
@@ -802,11 +781,7 @@ func (c *command) fill(templates Catalog, name string) (int, error) {
 	if t.IsFile() && path == "" {
 		return 0, c.fail("%s writes its file: give --path, a file its paths match (%s)", t.Name, joinStrings(t.Paths))
 	}
-	var title *string
-	if c.set("title") {
-		value := c.str("title")
-		title = &value
-	}
+	title := c.optional("title")
 	target := path
 	if target == "" {
 		target = c.str("out")

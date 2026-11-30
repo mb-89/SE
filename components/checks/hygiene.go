@@ -53,8 +53,9 @@ import (
 //   - doors: every reach outside a door the checkout declares (its `scripts/doors/*.toml`) is
 //     refused at its door's level (doors.go, `se doors`); a door at `warn` prints one warning line
 //     and passes; a checkout that declares none skips it, naming why;
-//   - code: no block of six lines or more written twice in `scripts/` and no definition there that
-//     nothing reaches (`scripts/overhaul.py check`, which owns what each is);
+//   - code: no block of six lines or more written twice in the code, `scripts/*.py` and the Go
+//     files, and no definition there that nothing reaches (CodeCheck: `se overhaul check`,
+//     components/overhaul, which owns what each is and the level of each);
 //   - rule-of-five: each surface a person sees holds at most five visible files and five visible
 //     folders (rule book doc-006, `scripts/rule_of_five.py check`);
 //   - template-engine: an import of a Python template engine (`templates`, `se_templates`, the
@@ -223,6 +224,8 @@ type Hygiene struct {
 	PublicCheck func(o *publiccheck.Options, out io.Writer) int
 	// Warn receives each warning line a check prints while it runs, as `<check>: <line>`.
 	Warn func(string)
+	// Code runs the check `code`; nil runs CodeCheck.
+	Code func(ctx context.Context, root string) (lines, refused []string, err error)
 
 	ctx     context.Context
 	tracked []string
@@ -264,9 +267,7 @@ var Checks = []Check{
 	{"long-files", func(h *Hygiene) ([]string, error) { return h.longFiles(LongLines) }},
 	{"skill-lines", func(h *Hygiene) ([]string, error) { return h.skillLines(SkillLines) }},
 	{"doors", (*Hygiene).doors},
-	{"code", func(h *Hygiene) ([]string, error) {
-		return h.scriptWarning("code", true, "overhaul.py", "check", "--repo", h.Root)
-	}},
+	{"code", (*Hygiene).code},
 	{"rule-of-five", func(h *Hygiene) ([]string, error) {
 		return h.scriptWarning("rule-of-five", true, "rule_of_five.py", "check", "--root", h.Root)
 	}},
@@ -280,6 +281,37 @@ var Checks = []Check{
 	{"enums", func(h *Hygiene) ([]string, error) { return h.script("enums", "enums.py", "--root", h.Root, "check") }},
 	{"run-form", func(h *Hygiene) ([]string, error) { return h.RunForm(RunFormSkipped) }},
 	{"windows-parity", (*Hygiene).windowsParity},
+}
+
+// CodeCheck is the code check of a checkout, the overhaul's (components/overhaul CodeCheck):
+// every line it prints, and those of them that refuse. The overhaul reads this package's facts (the
+// long files, the doors), so this package cannot import it: the binary that links both sets it
+// (components/cmd/se).
+var CodeCheck func(ctx context.Context, root string) (lines, refused []string, err error)
+
+// code is the check `code`: CodeCheck's refusals are its findings, and each line it prints that
+// does not refuse, a class at the level warn, is a warning.
+func (h *Hygiene) code() ([]string, error) {
+	run := h.Code
+	if run == nil {
+		run = CodeCheck
+	}
+	if run == nil {
+		return nil, couldNot("code: no code check is linked into this binary (checks.CodeCheck)")
+	}
+	lines, refused, err := run(h.context(), h.Root)
+	if err != nil {
+		return nil, couldNot("code: %v", err)
+	}
+	next := 0
+	for _, line := range lines {
+		if next < len(refused) && line == refused[next] {
+			next++
+			continue
+		}
+		h.Warn("code: " + line)
+	}
+	return refused, nil
 }
 
 // Result is one check's findings.

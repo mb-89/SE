@@ -2,7 +2,6 @@ package template
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -24,13 +23,24 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 		b.WriteByte('\n')
 		b.WriteString(strings.Repeat(" ", indent*level))
 	}
+	// item starts the i-th entry of a container: after a separator where it is not the first, on
+	// its own line where the text is indented.
+	item := func(i int) {
+		if i > 0 {
+			b.WriteByte(',')
+			if indent < 0 {
+				b.WriteByte(' ')
+			}
+		}
+		newline(depth + 1)
+	}
 	switch value := v.(type) {
 	case nil:
 		b.WriteString("null")
 	case bool:
 		b.WriteString(strconv.FormatBool(value))
 	case string:
-		b.WriteString(asciiQuote(value))
+		b.WriteString(JSONString(value, true))
 	case int:
 		b.WriteString(strconv.Itoa(value))
 	case int64:
@@ -48,14 +58,8 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 		}
 		b.WriteByte('{')
 		for i, pair := range value {
-			if i > 0 {
-				b.WriteByte(',')
-				if indent < 0 {
-					b.WriteByte(' ')
-				}
-			}
-			newline(depth + 1)
-			b.WriteString(asciiQuote(pair.Key))
+			item(i)
+			b.WriteString(JSONString(pair.Key, true))
 			b.WriteString(": ")
 			writeJSON(b, pair.Value, indent, depth+1)
 		}
@@ -67,15 +71,9 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 			return
 		}
 		b.WriteByte('[')
-		for i, item := range value {
-			if i > 0 {
-				b.WriteByte(',')
-				if indent < 0 {
-					b.WriteByte(' ')
-				}
-			}
-			newline(depth + 1)
-			writeJSON(b, item, indent, depth+1)
+		for i, entry := range value {
+			item(i)
+			writeJSON(b, entry, indent, depth+1)
 		}
 		newline(depth)
 		b.WriteByte(']')
@@ -98,37 +96,4 @@ func writeJSON(b *strings.Builder, v any, indent, depth int) {
 		}
 		writeJSON(b, decoded, indent, depth)
 	}
-}
-
-// asciiQuote is a string as Python's json.dumps writes it with ensure_ascii.
-func asciiQuote(s string) string {
-	var b strings.Builder
-	b.WriteByte('"')
-	for _, r := range s {
-		switch {
-		case r == '"':
-			b.WriteString(`\"`)
-		case r == '\\':
-			b.WriteString(`\\`)
-		case r == '\n':
-			b.WriteString(`\n`)
-		case r == '\r':
-			b.WriteString(`\r`)
-		case r == '\t':
-			b.WriteString(`\t`)
-		case r == '\b':
-			b.WriteString(`\b`)
-		case r == '\f':
-			b.WriteString(`\f`)
-		case r < 0x20 || r > 0x7f && r < 0x10000:
-			fmt.Fprintf(&b, `\u%04x`, r)
-		case r >= 0x10000:
-			r -= 0x10000
-			fmt.Fprintf(&b, `\u%04x\u%04x`, 0xd800+(r>>10), 0xdc00+(r&0x3ff))
-		default:
-			b.WriteRune(r)
-		}
-	}
-	b.WriteByte('"')
-	return b.String()
 }

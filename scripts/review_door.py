@@ -2,7 +2,7 @@
 """The one door to SE's review in Go (`components/review-due`), by its two verbs: `review-due`, when
 a retro or an overhaul is due (TRIGGER), and `review-filing`, a run's filing stage (FILING): its
 state, the writes of its report, an outcome and a blessing, and the filing check's verdict.
-`retro.py`, `overhaul.py` and the filing check ask them here and keep no trigger and no filing
+`retro.py` and the filing check ask them here and keep no trigger and no filing
 rule of their own (work issues "one-retro-trigger-logic", "review-stages-in-go").
 
 Each call runs `se <verb>` (`components/cmd/se/review.go`) through the process door, the
