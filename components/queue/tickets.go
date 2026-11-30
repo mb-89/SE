@@ -664,12 +664,11 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 		return Closing{}, refuse("--remove requires --integration-target")
 	}
 	r := Status(ctx, root, target)
-	if !isDir(filepath.Join(root, ".se", "work")) {
-		// A cloud worker's queue lives in its own container: the worktree here holds none, so
-		// only its git decides (SE#1864).
-		r.CleanupReasons = withoutMissingQueue(r.CleanupReasons)
-		r.CleanupEligible = len(r.CleanupReasons) == 0
-	}
+	// The queue's folders never decide it: a cloud worker's queue lives in its own container
+	// (SE#1864), and a worktree made with plain `git worktree add` has none, or only the field
+	// report SE wrote under .se/work (SE#2196). Tickets left in todo or held still keep it.
+	r.CleanupReasons = withoutMissingQueue(r.CleanupReasons)
+	r.CleanupEligible = len(r.CleanupReasons) == 0
 	c := Closing{CleanupEligible: r.CleanupEligible, CleanupReasons: r.CleanupReasons, Complete: r.Complete,
 		Counts: r.Counts, Errors: r.Errors, Initialized: r.Initialized, NoteCounts: r.NoteCounts,
 		Notes: r.Notes, Tickets: r.Tickets}
@@ -688,7 +687,7 @@ const missingQueue = "Missing or invalid queue directory"
 
 // withoutMissingQueue is reasons without those of a missing queue.
 func withoutMissingQueue(reasons []string) []string {
-	var kept []string
+	kept := []string{}
 	for _, reason := range reasons {
 		if !strings.HasPrefix(reason, missingQueue) {
 			kept = append(kept, reason)
