@@ -212,20 +212,11 @@ pull request carries its field report.
   - After filing it reads again: where a lower-numbered twin is open, two creators raced, and the
     new issue closes itself as its duplicate (state reason duplicate).
   - [Without gh](references/without-gh.md#without-gh) the same steps, the search and its conditions, are its plan.
-- **Same part, one issue**: findings or requests that touch the same part (the same files, command
-  or design owner) are filed as one issue, so one worker boots for them, not one per finding. The
-  part an issue touches is the repository paths its Design owner names (`issue_parts` in
-  `work_tickets.py` owns it).
-  - Before filing, SE checks the open work issues for one on the same part and adds to it instead.
-    `file` does it: it lists each open work issue on the same part and files nothing until it gets
-    `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
-    which files it and records why it stands alone on it.
-  - A retro or an overhaul groups its findings by part before filing.
-  - A new feature is never attached: issues are atomic, and a feature is its own issue
-    ([Unblock others first](references/scheduling.md#unblock-others-first)).
-  - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
-    each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
-    worker instead of a second one.
+- **Atomic issues, batched boxes**: every issue is atomic and on exactly one part, a label
+  `part:<name>` (`file --part`); a bug fix is its own issue too, labelled `fix`. A box owns parts
+  through their leases and works every ready issue on them on its one branch, so no box restarts
+  for small things ([Atomic issues, batched boxes](references/scheduling.md#atomic-issues-batched-boxes)).
+  - A retro or an overhaul files each finding as its own issue on its part.
 - **Planned**: optional. An open issue whose body has a line of its own `Planned: yyyy-mm-dd` is
   planned for that day; the Timeline (`se render timeline`, components/render/timeline) shows it on that day, or on Today
   marked late once the day has passed.
@@ -310,8 +301,8 @@ boundary.
 - **Two texts that contradict**: the person's decision wins, otherwise the newer, more specific
   text, otherwise the note that owns the rule; the change that finds a contradiction corrects the
   losing text.
-- Packages are worker-sized: one separately reviewable change. Larger work is split into issues
-  linked by "Blocked by", each owning its part of shared files.
+- Packages are worker-sized: one separately reviewable change. Larger work is split into atomic
+  issues natively linked as blocked by one another, each owning its part of shared files.
 - Packages that touch the same hot file get one owner or run one after the other; the next one
   merges `main` before touching that file.
 - Work issues quote the user's requirement word for word; the field report quotes it back.

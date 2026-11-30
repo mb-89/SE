@@ -23,8 +23,13 @@ import (
 
 // startSpecs declares each start's arguments as work_tickets.py's parser declared them.
 var startSpecs = map[string]spec{
-	"start": {[]string{"worktree:s!", "repo:s", "worktree-root:s", "no-create:b", "cloud-agent:s", "scope:c", "separate:s", "issue-body:s", "blockers:s", "running:s", "delivered:s"},
-		[]string{"issue"}, "--worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]] [--separate REASON] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue"},
+	"start": {[]string{"worktree:s!", "repo:s", "worktree-root:s", "no-create:b", "cloud-agent:s", "scope:c", "issue-body:s", "blockers:s", "running:s", "delivered:s"},
+		[]string{"issue"}, "--worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]] [--issue-body FILE] [--blockers FILE] [--running FILE] [--delivered FILE] issue"},
+	"box start": {[]string{"worktree:s!", "repo:s", "part:a", "box:s", "report-to:s", "worktree-root:s", "no-create:b", "cloud-agent:s"}, nil,
+		"--worktree WORKTREE [--repo REPO] [--part PART]... [--box BRANCH] [--report-to SESSION] [--worktree-root WORKTREE_ROOT] [--no-create] [--cloud-agent CLOUD_AGENT]"},
+	"box end":       {[]string{"worktree:s!", "repo:s", "box:s!"}, nil, "--worktree WORKTREE [--repo REPO] --box BRANCH"},
+	"box sweep":     {[]string{"worktree:s!", "repo:s"}, nil, "--worktree WORKTREE [--repo REPO]"},
+	"pull":          {[]string{"worktree:s", "repo:s", "box:s!", "json:b"}, nil, "[--worktree WORKTREE] [--repo REPO] --box BRANCH [--json]"},
 	"claim":         {[]string{"worktree:s!", "repo:s", "issue-body:s", "branch:s", "delivered:s"}, []string{"issue"}, "--worktree WORKTREE [--repo REPO] [--issue-body FILE] [--branch NAME] [--delivered FILE] issue"},
 	"unclaim":       {[]string{"worktree:s!", "repo:s"}, []string{"issue..."}, "--worktree WORKTREE [--repo REPO] issue [issue ...]"},
 	"ready":         {[]string{"worktree:s", "repo:s", "all-repos:b", "claimed:s", "json:b"}, nil, "[--worktree WORKTREE] [--repo REPO] [--all-repos] [--claimed FILE] [--json]"},
@@ -36,7 +41,7 @@ var startSpecs = map[string]spec{
 }
 
 // StartCommands are the starts in the order the help lists them.
-var StartCommands = []string{"start", "claim", "unclaim", "ready", "capacity", "dispatch", "turn-start", "queue-plan", "message write"}
+var StartCommands = []string{"start", "claim", "unclaim", "ready", "capacity", "dispatch", "turn-start", "queue-plan", "message write", "box start", "box end", "box sweep", "pull"}
 
 // startHandlers run each start once its arguments parsed.
 var startHandlers = map[string]func(ctx context.Context, env Env, a Args) (int, error){}
@@ -81,8 +86,8 @@ func runStartsVerb(c *cli.Call) int {
 	command := c.Lead
 	words := append(append([]string{}, heard...), c.Args()...)
 	heard = nil
-	if command == "message" && len(c.Args()) > 0 {
-		command = "message " + c.Args()[0]
+	if (command == "message" || command == "box") && len(c.Args()) > 0 {
+		command = command + " " + c.Args()[0]
 		words = append(append([]string{}, words[:len(words)-len(c.Args())]...), c.Args()[1:]...)
 	}
 	if _, ok := startSpecs[command]; !ok {

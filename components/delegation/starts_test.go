@@ -207,30 +207,6 @@ func TestStartWithoutCreateRefusesAWorktreeOffItsBranch(t *testing.T) {
 	}
 }
 
-func owned(path string) string { return "## Design owner\n\n`" + path + "`\n" }
-
-// The part an issue touches is the repository paths its Design owner names, a URL read out first,
-// and the lines of an older body's File ownership; two parts are one where they are the same path,
-// one is a folder holding the other or a glob matching it.
-func TestThePartAnIssueTouchesIsThePathsItsDesignOwnerNames(t *testing.T) {
-	body := "## Design owner\n\nSE `src/skills/work-model/SKILL.md`; rule des-015; sources: https://example.com/docs/a/b.md. Files: `guidance/work/`, src/agents/*.md, docs.md.\n\n## Verification\n\n`scripts/elsewhere.py`\n"
-	parts := issueParts(body)
-	if want := map[string]bool{"src/skills/work-model/SKILL.md": true, "guidance/work/": true, "src/agents/*.md": true}; !reflect.DeepEqual(parts, want) {
-		t.Fatalf("parts %v", parts)
-	}
-	issues := []*Obj{O("number", 9, "title", "folder", "body", owned("guidance/work/note.md")),
-		O("number", 4, "title", "glob", "body", owned("src/agents/se.md")),
-		O("number", 5, "title", "apart", "body", owned("scripts/other.py")),
-		O("number", 6, "title", "old", "body", "## File ownership\n\nsrc/skills/work-model/SKILL.md\n")}
-	want := []shared{{4, "glob", []string{"src/agents/*.md"}}, {6, "old", []string{"src/skills/work-model/SKILL.md"}}, {9, "folder", []string{"guidance/work/"}}}
-	if got := sharedParts(body, issues, 0); !reflect.DeepEqual(got, want) {
-		t.Fatalf("shared %v", got)
-	}
-	if got := sharedParts(body, issues, 4); got[0].number != 6 {
-		t.Fatalf("without #4: %v", got)
-	}
-}
-
 // roundsDoor answers like GitHub and lets a call end only once every call of its round has started,
 // so reads made one after the other would wait out the bound; waited counts those that did.
 type roundsDoor struct {

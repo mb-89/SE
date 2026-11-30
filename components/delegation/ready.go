@@ -19,11 +19,9 @@ func init() { startHandlers["ready"] = runReady }
 // FleetLabel marks a field report's issue, which no worker starts.
 const FleetLabel = "field-report"
 
-// candidate is a ready work issue as ready_and_claimed reads it, with the issues in progress on its
-// part (work_tickets.py SHARED_KEY).
+// candidate is a ready work issue as ready_and_claimed reads it.
 type candidate struct {
-	item   *Obj
-	shared []shared
+	item *Obj
 }
 
 func (c candidate) number() int   { return Int(c.item.Get("number")) }
@@ -87,9 +85,9 @@ func assigned(item *Obj) bool {
 }
 
 // readyAndClaimed are the startable work issues: open, work and ready, not held, not waiting on a
-// person, unblocked, with no branch yet (or only an unused claim of it), and unless allowShared on
-// no part an issue in progress touches; and the claimed ones, the open issues labelled in-progress.
-func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowExisting, allowShared bool) ([]candidate, []*Obj, error) {
+// person, unblocked, with no branch yet (or only an unused claim of it), and unless allowHeld on no
+// part a box leases; and the claimed ones, the open issues labelled in-progress.
+func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowExisting, allowHeld bool) ([]candidate, []*Obj, error) {
 	g := gitHub{env.Door, repo, ctx}
 	var listed, active []*Obj
 	err := concurrently(func() (err error) {
@@ -102,13 +100,24 @@ func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowEx
 	if err != nil {
 		return nil, nil, err
 	}
+	var leases map[string]*lease
+	for _, item := range listed {
+		if len(partsOf(item)) > 0 && !allowHeld && leases == nil {
+			var err error
+			if leases, err = allLeases(g); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
 	var startable []candidate
 	for _, item := range listed {
-		c := candidate{item, sharedParts(Str(item.Get("body")), active, Int(item.Get("number")))}
-		if startableWhy(repo, item, false) != "" || (!allowShared && len(c.shared) > 0) {
+		if startableWhy(repo, item, false) != "" {
 			continue
 		}
-		startable = append(startable, c)
+		if parts := partsOf(item); len(parts) > 0 && leases[parts[0]] != nil {
+			continue // its part's box takes it at its next pull
+		}
+		startable = append(startable, candidate{item})
 	}
 	open := append(append([]*Obj{}, listed...), active...)
 	isOpen := map[int]bool{}

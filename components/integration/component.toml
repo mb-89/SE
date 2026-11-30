@@ -85,7 +85,7 @@ read-only = true
 mcp = "Shows the repository's and the machine-local settings in effect for a worktree. Use it when a command does not behave as expected, to see which settings it read."
 
 [commands."work_tickets.py start"]
-usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--separate REASON] [--issue-body FILE] [--blockers FILE]\n                      [--running FILE] [--delivered FILE]\n                      issue"
+usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
 summary = "start a ready work issue: claim it by pushing its branch and posting ..."
 group = "Integration"
 help = "start a ready work issue: claim it by pushing its branch and posting its Started comment, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
@@ -103,6 +103,27 @@ usage = "work_tickets.py unclaim --worktree WORKTREE [--repo REPO] issue [issue 
 summary = "undo claims no worker took"
 group = "Integration"
 help = "undo claims no worker took"
+class = "batch"
+
+[commands."work_tickets.py box start"]
+usage = "work_tickets.py box start --worktree WORKTREE [--repo REPO] [--part PART] [--box BRANCH]\n                          [--report-to SESSION] [--worktree-root WORKTREE_ROOT] [--no-create]\n                          [--cloud-agent CLOUD_AGENT]"
+summary = "start a box: take the parts' leases (given, or the oldest ready ..."
+group = "Integration"
+help = "start a box: take the parts' leases (given, or the oldest ready issue's), claim every ready issue on them for its one branch, blockers first, the first as start starts it, and print its launch line and worker prompt"
+class = "batch"
+
+[commands."work_tickets.py box end"]
+usage = "work_tickets.py box end --worktree WORKTREE [--repo REPO] --box BRANCH"
+summary = "end a box: release the leases of its parts"
+group = "Integration"
+help = "end a box: release the leases of its parts"
+class = "batch"
+
+[commands."work_tickets.py box sweep"]
+usage = "work_tickets.py box sweep --worktree WORKTREE [--repo REPO]"
+summary = "free the leases of boxes that ended or whose last renewal is past ..."
+group = "Integration"
+help = "free the leases of boxes that ended or whose last renewal is past the claim timeout, and list the parts' boxes"
 class = "batch"
 
 [commands."work_tickets.py session-title"]

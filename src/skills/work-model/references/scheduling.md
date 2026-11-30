@@ -34,11 +34,12 @@ Pull requests built on an old `main` cause most integration trouble.
 - A worktree and its branch are created when work starts, from the newest `main`. The worker
   syncs first, before each ticket and before the pull request; the field report names the `main`
   commit it was tested against.
-- A blocker is an open issue that a native GitHub "blocked by" link or the body's Blocked by
-  names (`#n`), both set by SE; blocked state is computed, never a label. One closed as not
-  planned still holds until SE takes it out; another repository's, or one named by a link, holds
-  only through a native link. `ready` is only [SE's approval](../SKILL.md#issues); startable = `ready` and
-  zero open blockers.
+- A blocker is an open issue that a native GitHub "blocked by" link names, set by SE, or a routed
+  issue's routing section names; the work template has no Blocked by, as the native link is the
+  one record of a blocker.
+  - Blocked state is computed, never a label. One closed as not planned still holds until SE
+    takes it out.
+  - `ready` is only [SE's approval](../SKILL.md#issues); startable = `ready` and zero open blockers.
 - Labels change only in these steps: SE's `file` and `route` ([Issues](../SKILL.md#issues)); `start` changes
   `ready` to `in-progress`, also after `claim` where the integrator starts a worker with
   `create_session`; the integrator removes `in-progress` when it closes the issue.
@@ -48,8 +49,8 @@ Pull requests built on an old `main` cause most integration trouble.
   - The label change follows the [claim](worktrees.md#worktrees) and is no lock: two starters can both read
     `ready`, and only the claim refuses the second.
 - After each integration the integrator starts every startable work issue that has no branch yet
-  (or only an [unused claim](worktrees.md#worktrees)) and that touches no part a running worker
-  touches ([Same part, one issue](../SKILL.md#issues)), starts its session itself and comments on the landed issue what it started.
+  (or only an [unused claim](worktrees.md#worktrees)) and whose part no box leases
+  ([Atomic issues, batched boxes](#atomic-issues-batched-boxes)), starts its session itself and comments on the landed issue what it started.
 - A startable issue also waits on no person: none labelled `se-person` or `escalated`, none
   assigned to someone (`work_tickets.py ready`).
 - **Dispatcher**: where no integrator runs, a four-hourly workflow with no model fires the
@@ -101,14 +102,62 @@ after Pact's pending pacts.
 - **Counted:** `retro.py collect` counts each `Expectation:` item as a planning miss, since the
   design should have named the interface before the work started.
 
+## Atomic issues, batched boxes
+
+Every issue stays atomic, one goal closed by the landing that completes it, and a box runs a batch
+of them, so a box does not restart for small things. The person, 29 Nov:
+
+> So the reason why I said put multiple things into one issue is actually just because I don't
+> want boxes to restart for small things, right? If you have to do 10 things that all belong
+> together, just do them all together. That doesn't necessarily mean that they all have to be in
+> one issue. It could be 4 issues.
+
+> Okay, so basically from now on, a box owns a part, and as long as there's something to do on
+> that part, that one box will do it. I guess that's the way to do it. A box could also own
+> multiple parts.
+
+> And I guess at no point can there be two boxes that own the same part running at the same time.
+
+- **A part is a label** `part:<name>` with a one-line description, which `work_tickets.py part add
+  <name> --says "<text>"` creates and `part list` lists; the repository's labels are the list of
+  parts.
+  - SE gives every work issue exactly one at filing, `file --part <name>`, which refuses an
+    unknown part or a second; `--fix` labels a bug fix `fix`.
+  - An issue that needs two parts is two issues, the one natively blocked by the other.
+- **A box owns its parts through leases**, as a Kafka consumer owns its partitions and a Kubernetes
+  lease has one holder: the ref `refs/claims/part/<name>`, made through GitHub's create-reference
+  API, which refuses a ref that exists, so two boxes never hold one part at once. Its commit names
+  the box, which its one branch names; the leases are the one record of which parts a box owns.
+- **`se box start [--part <name>]...`** takes the leases of the parts given, else of the oldest
+  ready issue's part (a fix only where no other work is ready).
+  - It claims every ready issue on them whose native blockers are closed or in the batch, each
+    with a Started comment naming the box's one branch: the first as `start` starts it, the rest
+    on the same branch.
+  - Its session title names every issue, `SE/<repo>/worker/<n>+<m>/<first issue's title>`, and
+    its prompt names the others as Scope rows and the box's branch.
+- **`se queue pull --box <branch>`** is the box's poll: it renews the box's leases, where it holds
+  none takes the part of the oldest ready issue no box holds, and claims each ready issue on its
+  parts, blockers first, one another box or batch waits on first, oldest first among equals.
+  - A new fix or an issue whose blocker landed comes back on the next pull.
+  - An empty answer means the box is done, and its leases are released.
+- **Renewal and the sweep:** each pull renews; `se box end` releases a box's leases.
+  - The sweep (`se box sweep`, and every pull and box start) frees a lease whose last renewal is
+    older than `[workers] claim_timeout_hours` or whose box's branch is gone.
+  - A box that works one issue past that timeout loses its lease, keeps its claims and takes no
+    new work on that part.
+- **Delivery:** the box delivers each issue from its one branch in that order, one landing each,
+  closing what its report fixes. While an issue of its batch stays claimed on the branch, the
+  landing keeps the branch and its worktree; the box merges the integration branch back and goes
+  on. `start <n>` leases its issue's part too, and refuses one another box holds, naming it.
+
 ## Unblock others first
 
 Issues are atomic, a box runs a batch of them, and what others wait on lands first. The person,
 29 Nov: "first of all, make sure you are not blocking anybody else. That's the first thing you
 should do. And then you can do stuff that doesn't block anybody."
 
-- **Issues are atomic:** a new feature is its own issue; a bug fix still rides as a comment on
-  the next related issue.
+- **Issues are atomic:** a new feature is its own issue, and so is a bug fix, labelled `fix`,
+  which rides on the box that holds its part ([Atomic issues, batched boxes](#atomic-issues-batched-boxes)).
 - **Dependencies are GitHub's native links**, each meaning the whole issue: as issues are atomic,
   no link needs a note, and no body text repeats it. The person: "I feel like issues in GitHub
   have a way of being, like there is metadata that you can use to see if they are blocked by
