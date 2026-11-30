@@ -84,9 +84,9 @@ both.
 | `templates/scope-order.md` | SE's scope order to an integrator: the order, the issues added and removed, the file ownership, the person's words with their date, and how the person still reviews the change. |
 | `templates/skills-page.md` | The page `docs/skills.md`. |
 | `templates/software.md` | What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings. |
-| `templates/software-python-library.md` | A Python library: its README, RUNME.conf, se.toml, package with its command line, tests, check and hot workflows, and its templates folder. |
-| `templates/software-go-library.md` | A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder. |
-| `templates/software-templates.md` | A template repository: its README, RUNME.conf, se.toml, templates folder with the test of its shape, and its check and hot workflows. |
+| `templates/software-python-library.md` | A Python library: its README, se.toml, package with its command line, tests, check and hot workflows, and its templates folder. |
+| `templates/software-go-library.md` | A Go library: its README, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder. |
+| `templates/software-templates.md` | A template repository: its README, se.toml, templates folder with the test of its shape, and its check and hot workflows. |
 | `templates/standing-questions.md` | The standing questions every retro, overhaul and field report answers, one section each. |
 | `templates/started-comment.md` | A work issue's Started comment, its claim: the branch its worker works on and the main commit it starts from. |
 | `templates/stop-report.md` | A stop's report to SE: the issue, the step that stopped, the cause, what was undone, the next step and what is needed. |

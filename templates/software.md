@@ -3,8 +3,8 @@
 # its documentation, its ignore list, its release, the workflows that cut it and delete its spent
 # branches, and its GitHub settings.
 # `se new repo` (scripts/se_new.py) scaffolds it with the template of the repository's kind,
-# `software-<kind>`, which adds the README, RUNME.conf, se.toml, the check and hot workflows and the
-# code; the files every project shares as they are (RUNME.sh, RUNME.ps1, LICENSE,
+# `software-<kind>`, which adds the README, se.toml with RUNME's entries, the check and hot
+# workflows and the code; the files every project shares as they are (RUNME.sh, RUNME.ps1, LICENSE,
 # the issue templates) are copied from SE's root, their one owner. components/template/scaffold.go
 # owns this note's format; docs/applications.md "New repository" owns what the command does.
 name: software

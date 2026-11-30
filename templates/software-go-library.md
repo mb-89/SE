@@ -1,15 +1,15 @@
 ---
 # A Go library SE's projects take as a go.mod require, pinned to its release tag: what `se new repo
 # <owner>/<name> --kind go-library` scaffolds beside the template `software` (scripts/se_new.py), its
-# README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows,
+# README, se.toml, Go module with one package and its test, check and hot workflows,
 # and its empty `templates/` for the language's templates. Its go.mod is the template go-module's
 # shape, which claims every go.mod. components/template/scaffold.go owns this note's format;
 # docs/applications.md "New repository" owns what the command does.
 name: software-go-library
-version: 1.0.0
+version: 1.1.0
 kind: code
 reader: fleet
-says: "A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder."
+says: "A Go library: its README, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder."
 tags: ["code", "go"]
 applies:
   actions: ["file.write"]
@@ -50,26 +50,6 @@ one library and depend on nothing above them.
 License: MIT, see [LICENSE](LICENSE).
 ````
 
-## RUNME.conf
-
-````text
-# {{name}}'s declaration for the generic RUNME: what it needs on a machine with only its package
-# manager, and its command line, the library's tests. RUNME.sh's header owns the format.
-path /usr/local/go/bin
-path ~/go/bin
-need git command git
-get git winget Git.Git
-get git apt git
-get git dnf git
-get git brew git
-need go command go
-get go winget GoLang.Go
-get go apt golang-go
-get go dnf golang
-get go brew go
-run go -C "$RUNME_ROOT" test
-````
-
 ## se.toml
 
 ````toml
@@ -82,6 +62,25 @@ identity = "<name> <name>"
 integration_branch = "main"
 # Every push to the integration branch runs SE's public check first.
 public_check = true
+
+# {{name}}'s declaration for the generic RUNME: what it needs on a machine with only its package
+# manager, and its command line, the library's tests. RUNME.sh's header owns the format.
+[runme]
+lines = [
+    'path /usr/local/go/bin',
+    'path ~/go/bin',
+    'need git command git',
+    'get git winget Git.Git',
+    'get git apt git',
+    'get git dnf git',
+    'get git brew git',
+    'need go command go',
+    'get go winget GoLang.Go',
+    'get go apt golang-go',
+    'get go dnf golang',
+    'get go brew go',
+    'run go -C "$RUNME_ROOT" test',
+]
 
 # A landing moves main to the tested landing commit, the integrator's own.
 [integrate]
