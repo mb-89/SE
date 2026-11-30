@@ -473,6 +473,19 @@ def stub_se(home: Path, delivery: Path | None = None) -> None:
     stub.chmod(0o755)
 
 
+def hooks_without_session(tmp_path: Path) -> str:
+    """se's own hooks, run from a copy of their folder beside se's scripts and components (linked)
+    in a se folder without a session: .githooks/se-check runs the session's binary first, the one
+    `.se/.runtime/kern.path` of se's checkout names, so in a session whose binary carries the check
+    the test's stub (`stub_se`) would never run; here it is the first binary se-check finds, as on a
+    machine without a session."""
+    se = tmp_path / "se"
+    shutil.copytree(SE_ROOT / ".githooks", se / ".githooks")
+    for name in ("scripts", "components"):
+        (se / name).symlink_to(SE_ROOT / name, target_is_directory=True)
+    return (se / ".githooks").as_posix()
+
+
 @pytest.fixture
 def checked(request: pytest.FixtureRequest) -> Path:
     """The test's `se public-check`, answered by `stub_check`; the home folder its files are in."""
@@ -553,6 +566,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home, delivery=request.getfixturevalue("se_binary"))
+        git(hooked, "config", "core.hooksPath", hooks_without_session(tmp_path))
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"
