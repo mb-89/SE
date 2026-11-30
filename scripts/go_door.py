@@ -13,7 +13,8 @@ streams (`route`), such as `work_tickets.py identity` to `se delivery identity`.
 start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
 PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
-`components/` with `go run`, so a caller never falls back to a Python original. So it does
+`components/` with `go run`, so a caller never falls back to a Python original; first it asks the
+next binary of that order, which may carry the verb. So it does
 where the binary is older than the checkout's templates: it refuses to load them over an action, a
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
@@ -97,18 +98,22 @@ def older_engine(binary_path: str, stderr: str, root: Path = ROOT) -> str:
             f"to update: {PINNED_REMEDY}")
 
 
-def binary(root: Path = ROOT) -> str:
-    """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+def binaries(root: Path = ROOT) -> list[str]:
+    """The `se` binaries the door may run, in its order: the session's (`kern.path`),
+    `~/.se/bin/se`, PATH's; each once, `se` alone where none is placed."""
     try:
         named = (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
     except OSError:
         named = ""
-    if named and Path(named).is_file():
-        return named
     installed = Path.home() / ".se" / "bin" / "se"
-    if installed.is_file():
-        return str(installed)
-    return shutil.which("se") or "se"
+    found = [named if named and Path(named).is_file() else "", str(installed) if installed.is_file() else "",
+             shutil.which("se") or ""]
+    return list(dict.fromkeys(item for item in found if item)) or ["se"]
+
+
+def binary(root: Path = ROOT) -> str:
+    """The `se` binary the door runs first: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+    return binaries(root)[0]
 
 
 def release_binary(root: Path = ROOT) -> str | None:
@@ -145,18 +150,22 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
     checkout `root`, built from SE's own `components/` where that binary is older than the call;
     GoDoorError where no binary answers."""
     data = "" if request is None else json.dumps(request)
-    engine, too_old = binary(root), ""
-    try:
-        done = process_door.run([engine, *words], input=data,
-                                capture_output=True, text=True, encoding="utf-8")
-        # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        if done.returncode != 0 and older_than_tree(done.stderr or ""):
-            too_old = older_engine(engine, done.stderr, ROOT)
-        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
-        # is no usage error)
-        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
-    except FileNotFoundError:
-        older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+    older, done = True, None
+    for engine in dict.fromkeys([binary(root), *binaries(root)]):  # the next where one is older than the call
+        too_old = ""
+        try:
+            done = process_door.run([engine, *words], input=data,
+                                    capture_output=True, text=True, encoding="utf-8")
+            # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
+            if done.returncode != 0 and older_than_tree(done.stderr or ""):
+                too_old = older_engine(engine, done.stderr, ROOT)
+            # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+            # is no usage error)
+            older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
+        except FileNotFoundError:
+            older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+        if not older:
+            break
     if too_old and not (ROOT / "components" / "go.mod").is_file():
         raise GoDoorError(f"{too_old}; the gate refuses rather than skip the check: {done.stderr.strip()}")
     if too_old:

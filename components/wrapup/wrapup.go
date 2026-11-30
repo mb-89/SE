@@ -33,6 +33,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	publiccheck "se/components/public-check"
 	"strings"
 	"time"
 
@@ -58,9 +59,12 @@ type Env struct {
 	Session string // the host's session id
 	Kind    string // one of Kinds; "" reads it (Kind)
 	Run     start.Run
-	Git     Git
-	Now     func() time.Time
-	Out     io.Writer
+	// PublicCheck runs the public check a report passes before it is posted, the Go component's
+	// own Main where nil (components/public-check); a test stands in for it.
+	PublicCheck func(o *publiccheck.Options, out io.Writer) int
+	Git         Git
+	Now         func() time.Time
+	Out         io.Writer
 }
 
 // Defaults fills what a caller left empty: the doors, the clock, the session from the host's

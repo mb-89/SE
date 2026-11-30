@@ -3997,24 +3997,21 @@ def filled(template: Template, *, body: str | None = None, fields: dict | None =
 
 
 def private_findings(template: Template, title: str, body: str, root: Path) -> list[Finding]:
-    """A refused finding for every term of the lists `public_check.py` reads (its public list and
+    """A refused finding for every term of the lists the public check reads (its public list and
     the local list of `root` where it holds one) in the title or the body: each names the field and
     the list's label, never the term. A list that does not load is a TemplateError naming only its
     line."""
-    check = _sibling("public_check")
+    check = _sibling("public_check_door")
     try:
-        local = check.load_local(root)
+        hits = {where: check.find(root, text) for where, text in (("title", title), ("body", body))}
     except check.SetupError as error:
         raise TemplateError(f"templates: {error}") from error
-    lists = [("public", pattern) for pattern in check.GENERIC_PATTERNS
-             if local is None or pattern.label not in local.off]
-    lists += [("local", pattern) for pattern in (local.terms if local is not None else [])]
     document = parse(template, body, title) if not template.is_adapter else None
     found: list[Finding] = []
     seen: set[tuple[str, str]] = set()
-    for where, text in (("title", title), ("body", body)):
-        for line, _, label in check.find(text, [pattern for _, pattern in lists]):
-            kind = next(name for name, pattern in lists if pattern.label == label)
+    for where in ("title", "body"):
+        for line, _, label in hits[where]:
+            kind = "local" if label.startswith("local-term:") else "public"
             field_name = (where if where == "title" or document is None
                           else _field_at(template, document, line))
             key = (field_name, label)

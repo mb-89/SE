@@ -46,6 +46,17 @@ original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:o
 [ports.origin]
 original = ["scripts/work_tickets.py:fleet_branches"]
 
+[ports."public-check"]
+# scripts/public_check.py and scripts/rewrite_history.py stand for one release as deprecated forwards
+# to `se public-check` and `se public-check rewrite`; the originals are their implementation, each
+# named here so none comes back.
+original = ["scripts/public_check.py:scan_files", "scripts/public_check.py:scan_history",
+            "scripts/public_check.py:push_range", "scripts/public_check.py:load_local",
+            "scripts/public_check.py:load_allow", "scripts/public_check.py:private_findings",
+            "scripts/public_check.py:redact", "scripts/public_check.py:check",
+            "scripts/rewrite_history.py:filter_stream", "scripts/rewrite_history.py:census_stream",
+            "scripts/rewrite_history.py:clean_message", "scripts/rewrite_history.py:rewrite"]
+
 [ports.queue]
 original = ["scripts/work_tickets.py:status_report", "scripts/work_tickets.py:git_cleanup_reasons", "scripts/work_tickets.py:note_is_resolved",
             "scripts/work_tickets.py:status_of", "scripts/work_tickets.py:initialize", "scripts/work_tickets.py:initialize_discovery",

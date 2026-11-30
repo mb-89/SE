@@ -3,11 +3,14 @@ package delivery_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"se/components/delivery"
+	publiccheck "se/components/public-check"
 )
 
 const workBranch = "feature/worker"
@@ -61,6 +64,32 @@ func TestAcceptRunRunsOnlyTheChecksTheTreeMisses(t *testing.T) {
 	}
 }
 
+// `accept --run` runs the public check it misses as `se public-check --rev HEAD` does, in this
+// process, on the checkout with SE's root naming its verdict, and not again once it passed on
+// exactly that tree.
+func TestAcceptRunRunsTheMissingPublicCheckInProcess(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	f.record(delivery.SuiteVerdict, head, true)
+	t.Setenv("SE_ROOT", "/se")
+	var ran []publiccheck.Options
+	t.Cleanup(delivery.CheckPublic(func(o *publiccheck.Options, out io.Writer) int {
+		ran = append(ran, *o)
+		f.record(delivery.PublicCheckVerdict, o.Rev, true)
+		_, _ = io.WriteString(out, "public-check: passed\n")
+		return 0
+	}))
+	for round := 1; round <= 2; round++ {
+		code, out, errs := f.run("accept", "--run", "--worktree", f.root)
+		if code != 0 || !strings.Contains(out, "Accepted: HEAD") {
+			t.Fatalf("round %d: accept --run exits %d: %s%s", round, code, out, errs)
+		}
+	}
+	if want := []publiccheck.Options{{Repo: f.root, SE: "/se", Rev: head}}; !reflect.DeepEqual(ran, want) {
+		t.Fatalf("the public check ran as %+v, want %+v", ran, want)
+	}
+}
+
 func verified(f *fixture, ref string) (int, string, string) {
 	return f.run("verified", ref, "HEAD", "--worktree", f.root)
 }
@@ -92,7 +121,7 @@ func TestTheGuardNeedsAPassingPublicCheckOnTheTree(t *testing.T) {
 				return
 			}
 			if code != 1 || !strings.Contains(errs, "public-check: ") || !strings.Contains(errs, "commit "+head[:12]) ||
-				!strings.Contains(errs, "public_check.py --repo <checkout> --rev") {
+				!strings.Contains(errs, "se public-check --repo <checkout> --rev") {
 				t.Fatalf("verified exits %d: %s", code, errs)
 			}
 		})

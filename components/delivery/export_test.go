@@ -1,6 +1,11 @@
 package delivery
 
-import "time"
+import (
+	"io"
+	"time"
+
+	publiccheck "se/components/public-check"
+)
 
 // ForgetGh forgets which gh reaches GitHub, as a new process would, for a test that puts its own on
 // PATH.
@@ -15,4 +20,11 @@ func NoWait(waited *[]int) (restore func()) {
 	before := wait
 	wait = func(d time.Duration) { *waited = append(*waited, int(d.Seconds())) }
 	return func() { wait = before }
+}
+
+// CheckPublic answers the public check with check, until the returned restore.
+func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore func()) {
+	before := publicCheck
+	publicCheck = check
+	return func() { publicCheck = before }
 }

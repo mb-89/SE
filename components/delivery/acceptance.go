@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"kern/v4/git"
+	publiccheck "se/components/public-check"
 )
 
 // The one acceptance (work model "One acceptance"): whether a commit's tree is acceptable on the
@@ -122,7 +123,7 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 		return nil, err
 	}
 	if public {
-		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run public_check.py --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
+		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
 	}
 	var refusals []string
 	for _, check := range checks {
@@ -176,8 +177,9 @@ func GuardPushedTree(ctx context.Context, root, commit string) error {
 // RunAcceptance runs each check acceptance misses on HEAD, so its verdict is recorded on HEAD's
 // tree, then refuses what still fails: `deliver` runs it after merging the newest integration
 // branch, whose merge makes a tree no check has seen yet. A check that passed on exactly this tree
-// runs no second time. The suite is `work_tickets.py suite`, the public check `public_check.py
-// --rev`, SE's Python, which record their verdicts; their output is the command's.
+// runs no second time. The suite is `work_tickets.py suite`, SE's Python, and the public check the
+// Go component's (`se public-check --rev`, components/public-check), run in this process; each
+// records its verdict, and their output is the command's.
 func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stderr io.Writer) error {
 	head, err := commitOf(ctx, root, "HEAD")
 	if err != nil {
@@ -196,13 +198,13 @@ func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stde
 	}
 	if misses(missing, PublicCheckVerdict) {
 		out.Phase("acceptance: the public check on " + short(head))
-		done := runProgram(ctx, Program{Argv: script("public_check.py", "--repo", root, "--rev", head), Dir: root, Stdout: stdout, Stderr: stderr})
-		if done.Err != nil {
-			return refuse("acceptance: public_check.py did not start: %v", done.Err)
-		}
+		publicCheck(&publiccheck.Options{Repo: root, SE: SE(), Rev: head}, stdout)
 	}
 	return GuardPushedTree(ctx, root, head)
 }
+
+// publicCheck runs the public check as `se public-check` does, its exit code; a test replaces it.
+var publicCheck = publiccheck.Main
 
 func init() {
 	add("accept", command{

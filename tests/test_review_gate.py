@@ -29,7 +29,7 @@ def test_the_gate_is_off_without_its_setting_and_lands_everything():
     (gate.facts("minor", ["AGENTS.md"], ""), ("rule-book",)),
     (gate.facts("patch", ["src/skills/work-model/references/rules.md"], ""), ("rule-book",)),
     (gate.facts("minor", ["src/agents/worker.md"], ""), ("role-file",)),
-    (gate.facts("minor", ["scripts/rewrite_history.py"], ""), ("history",)),
+    (gate.facts("minor", ["components/public-check/rewrite.go"], ""), ("history",)),
     (gate.facts("minor", ["README.md"], "Standard; it rewrites history on main"), ("history",)),
     (gate.facts("major", ["AGENTS.md", "src/agents/se.md"], ""), ("major", "rule-book",
                                                                   "role-file")),
