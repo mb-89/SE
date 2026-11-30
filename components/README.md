@@ -122,9 +122,11 @@ keeps each command as a route to the verb (`issues_command`), so every prose cal
 answer; `overhaul.py` and `retro.py` file their runs through `se issues file --no-gate
 --not-ready`.
 
-- **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
-  calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
-  alike and nothing reaches GraphQL. A path ends without a slash, `git/matching-refs/claims/part`,
+- **GitHub.** Every read and write but a ref's goes over GitHub's REST API through `gh api`
+  (`github.go`), the calls work_tickets.py made on its REST path, so a signed-in gh and a cloud
+  session's proxy answer alike and nothing reaches GraphQL; a ref (a claim, a box's branch, a part
+  lease) is written by git push, as a cloud session's proxy refuses GitHub's Git Data API writes.
+  A path ends without a slash, `git/matching-refs/heads/claims/part`,
   never `.../part/`, which GitHub refuses (HTTP 400): a new path runs once against GitHub itself,
   as its fake answers whatever it is asked. Without gh a command reads the files the session's GitHub
   tools' answers were saved to and prints its writes as a plan (`plan.go`).
@@ -149,7 +151,9 @@ ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which ret
   start|end|sweep` (`box.go`) and `se queue pull --box <branch>` (`pull.go`), which `se queue`
   routes here beside the ticket queue's commands.
 - **Leases.** A box owns a part, a label `part:<name>` (`parts.go`), while it holds its lease, the ref
-  `refs/claims/part/<name>` made through GitHub's create-reference API (`lease.go`).
+  `claims/part/<name>`, written by git push through kern's git door under a lease on the ref,
+  which refuses a take where one stands (`lease.go`); the branch sweep and the leftover report
+  leave the branches below `claims/part/` alone.
 
 `work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
 landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and
@@ -219,14 +223,20 @@ the caller's streams.
     `field-report --check` does, warns of a piece left without a home, runs the API-surface proof
     (`scripts/api_surface.py`, a process), the issue rule on the description it posts and the one
     acceptance, then pushes (`work_tickets.py push`, a process) and opens or updates the pull
-    request through gh's REST API, the delivered tip recorded around that step.
-  - Without gh it refuses before it pushes: kern's relay writes a pull request only as a step of a
-    call a component's request port asks, which no process routed to the binary has (`stepFor`).
+    request, the delivered tip recorded around that step.
+  - It writes the pull request through kern's GitHub component alone, gh or none: it calls the
+    core that serves the checkout over kern's bus, the templates component's `templates fill
+    --repo --head --base` (components/template), whose request ports ask the GitHub component's
+    `pull-create` or `pull-update` with the field report as the filled `field-report` template.
+    Where no core serves the checkout it starts one, as `se start` does, with the binary it runs in,
+    and holds a session's lease while it writes; it refuses before it pushes only where none comes
+    up.
   - The rest of the group, `sync` and `push` among it, stays in `work_tickets.py` until its port
     ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
   suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
-  API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own
+  API through gh (`github.go`), but for the pull request, which it writes through kern's core
+  (`Core`). Its tests answer each in-process: git by a sim of their own
   (`gitsim_test.go`, as kern's fake answers no fetch, merge or push yet), every program by a fake
   runner.
 

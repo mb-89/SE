@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	"kern/v4/cli"
 	"kern/v4/git"
@@ -134,8 +135,14 @@ func (env Env) reading(what string, words []string) {
 	if len(shown) > 10 {
 		shown, more = shown[:10], " ..."
 	}
+	announcing.Lock()
+	defer announcing.Unlock()
 	fmt.Fprintf(env.Stderr, "Reading %s: %s%s\n", what, strings.Join(shown, " "), more)
 }
+
+// announcing serializes the announcements of reads, which concurrent reads (readyAndClaimed) make
+// into one writer.
+var announcing sync.Mutex
 
 // ran is one git command's answer: its stdout, its stderr and its exit code.
 type ran struct {

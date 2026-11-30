@@ -6,18 +6,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"kern/v4/git"
+	kernhost "kern/v4/host"
+	"kern/v4/mcp"
 	"se/components/delegation"
 	"se/components/template"
 )
@@ -205,7 +208,11 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 			return 0, err
 		}
 	}
-	door, err := deliveryDoor(ctx, out, root, remote)
+	description, err := PullRequestBody(issue, report)
+	if err != nil {
+		return 0, err
+	}
+	door, err := deliveryDoor(ctx, root)
 	if err != nil {
 		return 0, err
 	}
@@ -218,10 +225,6 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		return 0, err
 	}
 	fmt.Fprintf(c.stdout, "Accepted: HEAD carries the verdicts the integration branch %s needs\n", integration)
-	description, err := PullRequestBody(issue, report)
-	if err != nil {
-		return 0, err
-	}
 	// Its own push is no late one: the tip it delivers is recorded first, and put back where the
 	// delivery fails.
 	work := filepath.Join(root, ".se", "work")
@@ -542,109 +545,168 @@ func homelessWarning(report string) string {
 		"; these name no issue: " + strings.Join(names, "; ") + ". Deliver the piece yourself, or name its outside blocker under Not delivered for SE to file"
 }
 
-// Step asks the session one GitHub tool call through kern's relay, the tool's bare name and its
-// input, and answers the tool's answer (kern's github component, its verb step).
-type Step func(ctx context.Context, tool string, input map[string]any, note string) (any, error)
-
-// stepFor is the GitHub step of the call deliver runs in, nil outside one. kern lets a command's
-// process ask its core for names, hooks and commands, never a component's verb, and the github
-// component's step is a verb, which only a component's request port reaches: a call routed to this
-// process (scripts/go_door.py `route`) has none, so deliver without gh refuses before it pushes
-// (deliveryDoor). A test sets it.
-var stepFor = func(context.Context, string) Step { return nil }
-
-// relayDoor writes the pull request through kern's relay: each call one GitHub step, the tool and
-// input the session runs (work_tickets.py `RelayDoor`).
-type relayDoor struct {
-	root, owner, repo string
-	step              Step
-	out               *Feedback
+// Core is the core that serves a checkout, as deliver calls its commands over kern's bus (kern's
+// mcp.Core): the one way deliver writes its pull request, through kern's GitHub component.
+type Core interface {
+	Call(ctx context.Context, command string, args []string) (kernhost.CallAnswer, error)
 }
 
-// ask asks one step, announced first as work_tickets.py `RelayDoor.ask` announces it.
-func (d *relayDoor) ask(ctx context.Context, tool string, input map[string]any) (any, error) {
-	where := ""
-	if n, ok := input["pullNumber"]; ok {
-		where = fmt.Sprintf(" #%v", n)
-	}
-	d.out.Progress("GitHub step through kern's relay: " + tool + where + "; run it with the input kern's hook tells, or that `uv run --no-project python " +
-		filepath.ToSlash(filepath.Join(SE(), "scripts", "se_relay.py")) + " next --root " + d.root + "` prints")
-	asked := map[string]any{"owner": d.owner, "repo": d.repo}
-	for k, v := range input {
-		asked[k] = v
-	}
-	return d.step(ctx, tool, asked, "")
-}
-
-// openPull is the number of the open pull request from head into base, 0 for none.
-func (d *relayDoor) openPull(ctx context.Context, head, base string) (int, error) {
-	data, err := d.ask(ctx, "list_pull_requests", map[string]any{"state": "open", "head": d.owner + ":" + head, "base": base})
+// coreFor is the core that serves root's checkout (kernRoot), started where none runs, as `se
+// start` starts it, with the binary deliver runs in: nil where the checkout has none to serve or
+// the core does not come up; a test sets it.
+var coreFor = func(_ context.Context, root string) Core {
+	abs, err := filepath.Abs(root)
 	if err != nil {
-		return 0, err
+		return nil
 	}
-	found := toolItems(data, "pull_requests")
-	if len(found) == 0 {
-		return 0, nil
+	served := kernRoot(abs)
+	if served == "" {
+		return nil
 	}
-	return pullNumber(found[0])
+	if !coreRuns(served) {
+		if err := startCore(served); err != nil {
+			return nil
+		}
+		if status, err := kernhost.WaitRunning(kernhost.Wall{}, served, coreStartWait); err != nil || status.State != kernhost.StateRunning {
+			return nil
+		}
+	}
+	return mcp.Host{Root: served}
 }
 
-// createPull opens the pull request: its number.
-func (d *relayDoor) createPull(ctx context.Context, head, base, title, body string) (int, error) {
-	data, err := d.ask(ctx, "create_pull_request", map[string]any{"head": head, "base": base, "title": title, "body": body})
+// coreRuns says whether a core answers in the checkout at root.
+func coreRuns(root string) bool {
+	status, err := kernhost.AskStatus(kernhost.Wall{}, root)
+	return err == nil && status.State == kernhost.StateRunning
+}
+
+// coreStartWait bounds the wait for a core deliver started: its start places SE's components.
+const coreStartWait = 60 * time.Second
+
+// startCore starts the core in the checkout at root, detached, as `se start` does: this binary's
+// `serve`, the core's own spans; a test sets it.
+var startCore = func(root string) error {
+	bin, err := os.Executable()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	answer, _ := data.(map[string]any)
-	return pullNumber(answer)
-}
-
-// updatePull writes title and body to pull request number.
-func (d *relayDoor) updatePull(ctx context.Context, number int, title, body string) error {
-	_, err := d.ask(ctx, "update_pull_request", map[string]any{"pullNumber": number, "title": title, "body": body})
+	_, err = kernhost.Start(kernhost.Wall{}, root, bin)
 	return err
 }
 
-var pullLink = regexp.MustCompile(`/pulls?/(\d+)(?:$|[/#?])`)
-
-// pullNumber is the number a pull request's answer names: its `number`, else the last segment of
-// its `html_url` or `url` after /pull/ (work_tickets.py `tool_number`).
-func pullNumber(answer map[string]any) (int, error) {
-	if n, err := strconv.Atoi(text(answer["number"])); err == nil {
-		return n, nil
-	}
-	for _, field := range []string{"html_url", "url"} {
-		if m := pullLink.FindStringSubmatch(text(answer[field])); m != nil {
-			n, _ := strconv.Atoi(m[1])
-			return n, nil
-		}
-	}
-	shown := text(answer)
-	if len(shown) > 200 {
-		shown = shown[:200]
-	}
-	return 0, refuse("The GitHub tool's answer names no pull number: %s", shown)
+// Leaser is a core that also takes and returns a session's lease (kern's mcp.Core): deliver holds
+// one while it writes, so a core no session leases, one it started among them, runs on until the
+// write is done.
+type Leaser interface {
+	Lease(session string, end bool) error
 }
 
-// deliveryDoor is where deliver writes its pull request: nil through gh; where gh is not usable,
-// kern's relay, where the call runs through it. Refused before anything is pushed where neither
-// reaches GitHub (work_tickets.py `delivery_door`).
-func deliveryDoor(ctx context.Context, out *Feedback, root, remote string) (*relayDoor, error) {
-	if GhUsable(ctx, out) {
-		return nil, nil
+// pullWait bounds the call that writes the pull request: beyond the GitHub component's own wait
+// for the session's step on the relay (its step-wait, 60 minutes), so the component's refusal
+// arrives first.
+const pullWait = 65 * time.Minute
+
+// fillCommand is the core's command that writes the pull request's description: the templates
+// component's fill (components/template), which fills the field report, asks the template
+// component's accept through the GitHub component's pull verbs and writes what it answers.
+const fillCommand = "templates fill"
+
+// pullTemplate is the template a delivered pull request's description fills.
+const pullTemplate = "field-report"
+
+// pullDoor writes deliver's pull request through the core that serves the checkout: the field
+// report as the filled template of pullTemplate, never a title or a body of deliver's own.
+type pullDoor struct {
+	core Core
+	root string
+}
+
+// deliveryDoor is where deliver writes its pull request: the core that serves the checkout, started
+// where none runs, refused before anything is pushed where none comes up. The core's fill refuses a description the
+// field-report template refuses; deliver's own check of the report refuses each such one first.
+func deliveryDoor(ctx context.Context, root string) (*pullDoor, error) {
+	core := coreFor(ctx, root)
+	if core == nil {
+		return nil, refuse("deliver: no kern core serves %s and none started there (its log: %s), and deliver opens its pull request only through kern's GitHub component, on every backend; nothing was pushed. Start it (`se start --root %s`) and deliver again", root, kernhost.LogPath(kernRoot(absolute(root))), kernRoot(absolute(root)))
 	}
-	step := stepFor(ctx, root)
-	if step == nil {
-		return nil, refuse("deliver: gh is not usable and this call does not run through kern's GitHub relay, so it cannot open the pull request; nothing was pushed. Deliver by hand as the se checkout's %s says", WithoutGH)
+	return &pullDoor{core: core, root: root}, nil
+}
+
+var pullWritten = regexp.MustCompile(`(?m)^(?:opened|updated) \S+#(\d+): `)
+
+// write opens the pull request from branch into base with body under the title branch, or updates
+// the one open from branch, else pull request number where it is above 0: its number. The core's
+// fill lists the open pull requests to find it; number is the one deliver last wrote, which a list
+// read before it was opened may lack (on the relay, a list younger than kern's refresh).
+func (d *pullDoor) write(ctx context.Context, out *Feedback, remote, branch, base, body string, number int) (int, error) {
+	file := filepath.Join(work(d.root), "pull-request-description.md")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return 0, err
 	}
-	owner, repo, _ := strings.Cut(slug(remote), "/")
-	return &relayDoor{root: root, owner: owner, repo: repo, step: step, out: out}, nil
+	if err := os.WriteFile(file, []byte(body), 0o644); err != nil {
+		return 0, err
+	}
+	args := []string{"--filing", pullTemplate, "--body-file", file, "--title", branch, "--input-text", "", "--worktree", d.root,
+		"--repo", slug(remote), "--head", branch, "--base", base}
+	if number > 0 {
+		args = append(args, "--pull", strconv.Itoa(number))
+	}
+	out.Progress("the pull request through kern's GitHub component: " + fillCommand + " " + strings.Join(args, " ") +
+		"; on the relay backend it waits for the GitHub tool call kern's hook tells")
+	if leaser, ok := d.core.(Leaser); ok {
+		session := fmt.Sprintf("se-delivery-deliver-%d", os.Getpid())
+		if err := leaser.Lease(session, false); err != nil {
+			return 0, refuse("deliver: the kern core serving %s took no lease for the write: %v", d.root, err)
+		}
+		defer func() { _ = leaser.Lease(session, true) }()
+	}
+	asked, cancel := context.WithTimeout(ctx, pullWait)
+	defer cancel()
+	answer, err := d.core.Call(asked, fillCommand, args)
+	if err == nil && answer.Error != "" {
+		err = errors.New(answer.Error)
+	}
+	if err != nil {
+		return 0, refuse("deliver: kern's GitHub component did not write the pull request: %v", err)
+	}
+	said := strings.Join(append(append([]string{}, answer.Lines...), answer.Text), "\n")
+	m := pullWritten.FindStringSubmatch(said)
+	if m == nil {
+		return 0, refuse("deliver: kern's GitHub component wrote no pull request: %s", strings.TrimSpace(said))
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n, nil
+}
+
+// recordedPull is the number of the pull request deliver last wrote for branch (keepDeliveredPull)
+// where its description is for the same work issue as body's, 0 otherwise: a branch that goes on to
+// its box's next work issue opens another pull request, as a landing squashes the tip it delivered.
+func recordedPull(root, branch, body string) int {
+	var recorded map[string]any
+	data, err := os.ReadFile(filepath.Join(work(root), DeliveredPullRecord))
+	if err != nil || json.Unmarshal(data, &recorded) != nil || recorded["branch"] != branch {
+		return 0
+	}
+	if reportIssue(text(recorded["body"])) != reportIssue(body) {
+		return 0
+	}
+	n, _ := recorded["number"].(float64)
+	return int(n)
+}
+
+// reportIssue is the work issue the field report in a pull request's description names, 0 for none.
+func reportIssue(description string) int {
+	report, err := template.ReportIn(description, "the pull request description")
+	if err != nil {
+		return 0
+	}
+	return template.ReportIssueNumber(report)
 }
 
 // deliveredPullRequest pushes branch (`work_tickets.py push`) and opens or updates its pull request
-// with body: its number. Through gh's REST API, or through kern's relay door, the pull request then
-// kept for the Stop hook as `stop-check --pull` keeps it (work_tickets.py `delivered_pull_request`).
-func deliveredPullRequest(ctx context.Context, c *call, out *Feedback, root, remote, branch, body string, door *relayDoor) (int, error) {
+// with body through door: its number, then kept for the Stop hook as `stop-check --pull` keeps it
+// (work_tickets.py `delivered_pull_request`).
+func deliveredPullRequest(ctx context.Context, c *call, out *Feedback, root, remote, branch, body string, door *pullDoor) (int, error) {
 	errs := &heldErrors{w: c.stderr, passing: true}
 	pushed := runProgram(ctx, Program{Argv: script("work_tickets.py", "push", branch, "--worktree", root), Dir: root, Stdout: c.stdout, Stderr: errs})
 	errs.flush()
@@ -658,44 +720,17 @@ func deliveredPullRequest(ctx context.Context, c *call, out *Feedback, root, rem
 	if err != nil {
 		return 0, err
 	}
-	if door != nil {
-		number, err := door.openPull(ctx, branch, integration)
-		if err != nil {
-			return 0, err
-		}
-		if number != 0 {
-			err = door.updatePull(ctx, number, branch, body)
-		} else {
-			number, err = door.createPull(ctx, branch, integration, branch, body)
-		}
-		if err != nil {
-			return 0, err
-		}
-		return number, keepDeliveredPull(ctx, root, number, body)
-	}
-	gh := GitHub{Root: root, Repo: remote}
-	owner, _, _ := strings.Cut(slug(remote), "/")
-	query := url.Values{"state": {"open"}, "base": {integration}, "head": {owner + ":" + branch}, "per_page": {"100"}}
-	listed, err := gh.API(ctx, out, "GET", "pulls?"+query.Encode(), nil)
+	number, err := door.write(ctx, out, remote, branch, integration, body, recordedPull(root, branch, body))
 	if err != nil {
 		return 0, err
 	}
-	if open := toolItems(listed, "pull_requests"); len(open) > 0 {
-		number, err := pullNumber(open[0])
-		if err != nil {
-			return 0, err
-		}
-		_, err = gh.API(ctx, out, "PATCH", fmt.Sprintf("pulls/%d", number), map[string]any{"title": branch, "body": body})
-		return number, err
+	return number, keepDeliveredPull(ctx, root, number, body)
+}
+
+// absolute is path made absolute, path itself where it cannot be.
+func absolute(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
 	}
-	created, err := gh.API(ctx, out, "POST", "pulls", map[string]any{"title": branch, "head": branch, "base": integration, "body": body})
-	if err != nil {
-		return 0, err
-	}
-	answer, _ := created.(map[string]any)
-	number, err := pullNumber(answer)
-	if err != nil {
-		return 0, refuse("Pull request creation did not return a pull request URL")
-	}
-	return number, nil
+	return path
 }

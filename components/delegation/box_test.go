@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -15,42 +16,87 @@ import (
 // The boxes and their pulls on the stateful hub (hub_test.go): leases, batches, claims, titles and
 // the sweep, the work model's "Atomic issues, batched boxes".
 
-// hubGit is git whose origin is the hub: its branches are the hub's refs/heads, a claim's push
-// creates one only while it does not exist.
+// hubGit is git whose origin is the hub: its refs are the hub's, a push holds its
+// `--force-with-lease` (an empty one only while the ref does not exist) and deletes a ref with an
+// empty source, and a commit, a part lease's in its scratch repository, is the hub's commit at its
+// GIT_COMMITTER_DATE.
 type hubGit struct{ hub *fakeHub }
 
 func (h hubGit) Run(_ context.Context, c git.Command) (string, error) {
-	fail := func() (string, error) {
-		return "", &git.Error{Command: c, Code: 1, Err: errors.New("exit status 1")}
+	fail := func(why string) (string, error) {
+		return "", &git.Error{Command: c, Code: 1, Stderr: why + "\n", Err: errors.New("exit status 1")}
 	}
 	h.hub.mu.Lock()
 	defer h.hub.mu.Unlock()
-	switch c.Args[0] {
+	args := c.Args
+	for len(args) > 2 && args[0] == "-c" {
+		args = args[2:]
+	}
+	switch args[0] {
 	case "remote":
-		if len(c.Args) == 1 {
+		if len(args) == 1 {
 			return "origin\n", nil
 		}
 		return "https://github.com/alice/se.git\n", nil
-	case "fetch":
+	case "config":
+		return map[string]string{"user.name": "alice", "user.email": "alice@example.com"}[args[len(args)-1]] + "\n", nil
+	case "init", "fetch":
+		return "", nil
+	case "commit":
+		message, at := "", h.hub.now()
+		for i, a := range args {
+			if a == "-m" {
+				message = args[i+1]
+			}
+		}
+		for _, v := range c.Env {
+			if date, ok := strings.CutPrefix(v, "GIT_COMMITTER_DATE="); ok {
+				at, _ = time.Parse(time.RFC3339, date)
+			}
+		}
+		h.hub.commitN++
+		sha := fmt.Sprintf("c%d", h.hub.commitN)
+		h.hub.commits[sha] = hubCommit{message, at}
+		h.hub.heads[c.Dir] = sha
 		return "", nil
 	case "rev-parse":
+		if sha, ok := h.hub.heads[c.Dir]; ok {
+			return sha + "\n", nil
+		}
 		return h.hub.refs["refs/heads/main"] + "\n", nil
 	case "ls-remote":
-		ref := c.Args[len(c.Args)-1]
+		ref := args[len(args)-1]
 		if sha, ok := h.hub.refs[ref]; ok {
 			return sha + "\t" + ref + "\n", nil
 		}
 		return "", nil
 	case "push":
-		target := c.Args[len(c.Args)-1]
+		target := args[len(args)-1]
 		sha, ref, _ := strings.Cut(target, ":")
-		if _, ok := h.hub.refs[ref]; ok {
-			return fail()
+		expect, leased := "", false
+		for _, a := range args {
+			if lease, ok := strings.CutPrefix(a, "--force-with-lease="+ref+":"); ok {
+				expect, leased = lease, true
+			}
+		}
+		if hook := h.hub.beforeRef; hook != nil {
+			h.hub.beforeRef = nil
+			h.hub.mu.Unlock()
+			hook(ref)
+			h.hub.mu.Lock()
+		}
+		old, exists := h.hub.refs[ref]
+		if exists && (!leased || expect != old) || !exists && leased && expect != "" {
+			return fail("! [rejected] " + target + " (stale info)")
+		}
+		if sha == "" {
+			delete(h.hub.refs, ref)
+			return "-\t" + target + "\t[deleted]\n", nil
 		}
 		h.hub.refs[ref] = sha
 		return "*\t" + target + "\t[new branch]\n", nil
 	}
-	return fail()
+	return fail("hubGit: no " + args[0])
 }
 
 // boxEnv is an Env on the hub at now, its git the hub's.
@@ -128,14 +174,14 @@ func TestAPullTakesTheOldestPartAndAnswersItsIssuesBlockersFirst(t *testing.T) {
 	if _, again := pulledNumbers(t, env, "docs-pull"); len(again) != 0 {
 		t.Fatalf("the docs box got %v", again)
 	}
-	if _, ok := hub.refs["refs/claims/part/docs"]; ok {
+	if _, ok := hub.refs["refs/heads/claims/part/docs"]; ok {
 		t.Fatalf("an empty pull kept the docs lease")
 	}
 	end, _ := pulledNumbers(t, env, "queue-pull")
 	if !end.done || !strings.Contains(end.text(), "Box queue-pull is done") {
 		t.Fatalf("an empty pull did not end the box: %+v", end)
 	}
-	if _, ok := hub.refs["refs/claims/part/queue"]; ok {
+	if _, ok := hub.refs["refs/heads/claims/part/queue"]; ok {
 		t.Fatalf("the ended box kept its lease")
 	}
 }

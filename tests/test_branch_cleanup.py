@@ -157,7 +157,8 @@ def test_a_deleted_fork_is_kept_too(tmp_path):
     assert github.deleted == []
 
 
-@pytest.mark.parametrize("branch", ["main", "trunk", "se", "rehearsal", "ccr-session", "claude/topic"])
+@pytest.mark.parametrize("branch", ["main", "trunk", "se", "rehearsal", "ccr-session", "claude/topic",
+                                    "claims/part/queue"])
 def test_a_protected_branch_is_kept(tmp_path, branch):
     github = GitHub({branch: SHA, "trunk": "c" * 40}, [], default="trunk")
     assert run(github, tmp_path, branch=branch) == f"Branch cleanup: kept {branch} of #7: it is a protected branch.\n"

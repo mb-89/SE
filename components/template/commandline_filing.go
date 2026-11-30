@@ -361,7 +361,9 @@ func (c *command) filingFill(t *Template, prompt, raw string, body *string, valu
 	} else if rendered, own, corrections, err = FillDocument(t, values, raw, title, ""); err != nil {
 		return 0, err
 	}
-	if _, title, err = filed(t, nil, values, title); err != nil {
+	if t.IsAdapter() {
+		// An adapter files its body as it stands, under the title given.
+	} else if _, title, err = filed(t, nil, values, title); err != nil {
 		return 0, err
 	}
 	root := c.worktree()
@@ -401,8 +403,8 @@ func (c *command) fillForFiling(t *Template, prompt string) (int, error) {
 		{
 			return 0, c.fail("nothing was filed: a fill files through kern's GitHub component, and no kern runs this call; run it where kern serves %s (SE's start, scripts/bootstrap.sh, starts kern), or through the door's tool templates_write", c.worktree())
 		}
-	} else if c.set("number") || c.set("label") {
-		return 0, c.fail("--number and --label file the document: give --repo OWNER/REPO with them")
+	} else if c.set("number") || c.set("label") || c.set("head") || c.set("pull") {
+		return 0, c.fail("--number, --label, --head and --pull file the document: give --repo OWNER/REPO with them")
 	}
 	if !c.set("fields") && !c.set("fields-json") && !c.set("body-file") {
 		return c.filingFill(t, prompt, "", nil, nil)
@@ -442,20 +444,33 @@ func (c *command) fillForFiling(t *Template, prompt string) (int, error) {
 	return c.filingFill(t, prompt, raw, nil, values)
 }
 
-// filingAction is the action a fill with --repo files: issue.create, or comment.create with
-// --number; refused where the flags do not go together, the template serves no such action, or
-// kern files no whole issue or comment of it.
+// filingAction is the action a fill with --repo files: issue.create, comment.create with
+// --number, pr.create with --head and --base (--pull naming the one it updates where no open one
+// is listed), or pr.edit with --pull alone; refused where the flags do
+// not go together, the template serves no such action, or kern files no whole issue, comment or
+// pull request description of it (an adapter's body is one only as a pull request's description).
 func (c *command) filingAction(t *Template) (string, error) {
 	owner, name, _ := strings.Cut(c.str("repo"), "/")
 	if owner == "" || name == "" || strings.Contains(name, "/") {
 		return "", c.fail("--repo is OWNER/REPO, not %s", repr(c.str("repo")))
 	}
-	if c.set("number") && c.set("label") {
+	pull := c.set("head") || c.set("base") || c.set("pull")
+	switch {
+	case c.set("number") && c.set("label"):
 		return "", c.fail("a comment carries no label: give --label without --number")
+	case pull && (c.set("number") || c.set("label")):
+		return "", c.fail("a pull request takes neither --number nor --label: give --head and --base to open one, or --pull N to update N")
+	case c.set("head") != c.set("base"):
+		return "", c.fail("a pull request opens from --head into --base: give both")
 	}
 	action, other, remedy := "issue.create", "comment.create", "give --number N to comment on N"
-	if c.set("number") {
+	switch {
+	case c.set("number"):
 		action, other, remedy = "comment.create", "issue.create", "leave out --number to file an issue"
+	case c.set("head"):
+		action, other, remedy = "pr.create", "pr.edit", "give --pull N to update N"
+	case c.set("pull"):
+		action, other, remedy = "pr.edit", "pr.create", "give --head and --base to open one"
 	}
 	if !in(action, t.Actions) {
 		served := joinStrings(t.Actions)
@@ -469,7 +484,7 @@ func (c *command) filingAction(t *Template) (string, error) {
 	}
 	what := ""
 	switch {
-	case t.IsAdapter():
+	case t.IsAdapter() && !pull:
 		what = "an adapter"
 	case t.writesFile():
 		what = "a file's"
@@ -479,7 +494,7 @@ func (c *command) filingAction(t *Template) (string, error) {
 		what = "scoped"
 	}
 	if what != "" {
-		return "", c.fail("kern cannot file %s: %s is %s template, and kern files a whole issue or comment", t.Name, t.Name, what)
+		return "", c.fail("kern cannot file %s: %s is %s template, and kern files a whole issue, comment or pull request description", t.Name, t.Name, what)
 	}
 	return action, nil
 }

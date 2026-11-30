@@ -5,6 +5,7 @@ package delivery_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"testing"
 
 	"kern/v4/git"
+	kernhost "kern/v4/host"
 	"se/components/delivery"
 	publiccheck "se/components/public-check"
 )
@@ -25,14 +27,15 @@ import (
 // origin's main through the git sim, `work_tickets.py push` pushes the branch, the suite and the
 // public check record their verdicts.
 
-// fakePulls are the pull requests of one repository as GitHub's REST API answers gh for them: #7,
-// once created, in its state.
+// fakePulls are the pull requests of one repository as the core that serves the checkout writes
+// them for deliver, its templates component's fill with --repo: #7, once opened, in its state.
 type fakePulls struct {
 	mu     sync.Mutex
+	slug   string           // the repository the fill writes to
 	state  string           // #7's state, "" while there is none
-	inputs []map[string]any // each POST's and PATCH's input
-	calls  []string         // "<method> <path>"
-	argv   [][]string
+	inputs []map[string]any // each write's head, base, title and body
+	calls  []string         // "POST repos/<slug>/pulls", or "PATCH repos/<slug>/pulls/<n>"
+	argv   [][]string       // each call's arguments
 }
 
 func (p *fakePulls) written(method string) []map[string]any {
@@ -71,34 +74,39 @@ func argAfter(argv []string, flag string) string {
 	return ""
 }
 
-// pulling answers gh's REST calls on repos/<slug>/pulls from p.
+// Call answers deliver's call of the core's `templates fill --repo` as the fill writes: with
+// --head it updates #7 where it is open, else the pull request --pull names, else opens #7; its
+// answer is the fill's.
+func (p *fakePulls) Call(_ context.Context, command string, args []string) (kernhost.CallAnswer, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if command != "templates fill" || argAfter(args, "--repo") != p.slug {
+		return kernhost.CallAnswer{Error: fmt.Sprintf("the core was asked %s %v", command, args)}, nil
+	}
+	body, err := os.ReadFile(argAfter(args, "--body-file"))
+	if err != nil {
+		return kernhost.CallAnswer{}, err
+	}
+	p.argv = append(p.argv, args)
+	p.inputs = append(p.inputs, map[string]any{"head": argAfter(args, "--head"), "base": argAfter(args, "--base"),
+		"title": argAfter(args, "--title"), "body": string(body)})
+	number, what := argAfter(args, "--pull"), "updated"
+	if p.state == "open" {
+		number = "7"
+	}
+	if number == "" {
+		number, what, p.state = "7", "opened", "open"
+		p.calls = append(p.calls, "POST repos/"+p.slug+"/pulls")
+	} else {
+		p.calls = append(p.calls, "PATCH repos/"+p.slug+"/pulls/"+number)
+	}
+	return kernhost.CallAnswer{Text: fmt.Sprintf("passes\n%s %s#%s: https://git.example/%s/pull/%s\n", what, p.slug, number, p.slug, number)}, nil
+}
+
+// pulling makes p the pull requests of slug, written through the core that serves the checkout.
 func (f *fixture) pulling(p *fakePulls, slug string) {
-	prefix := "repos/" + slug + "/pulls"
-	f.runs.on(func(prog delivery.Program) bool { return gh("api")(prog) && strings.HasPrefix(apiPath(prog), prefix) },
-		func(prog delivery.Program) delivery.Done {
-			p.mu.Lock()
-			defer p.mu.Unlock()
-			method := argAfter(prog.Argv, "-X")
-			p.calls = append(p.calls, method+" "+apiPath(prog))
-			p.argv = append(p.argv, prog.Argv)
-			var input map[string]any
-			if file := argAfter(prog.Argv, "--input"); file != "" {
-				data, _ := os.ReadFile(file)
-				_ = json.Unmarshal(data, &input)
-			}
-			p.inputs = append(p.inputs, input)
-			pull := `{"number": 7, "html_url": "https://git.example/` + slug + `/pull/7"}`
-			switch method {
-			case "GET":
-				if p.state == "open" {
-					return answered("[" + pull + "]")
-				}
-				return answered("[]")
-			case "POST":
-				p.state = "open"
-			}
-			return answered(pull)
-		})
+	p.slug = slug
+	f.t.Cleanup(delivery.UseCore(p))
 }
 
 // syncing answers `work_tickets.py sync` as it merges: origin's main fetched and merged through the
@@ -384,7 +392,7 @@ func TestDeliverWritesTheReportIntoThePullRequestOnOriginAndFilesNoIssue(t *test
 				t.Fatalf("deliver exits %d: %s%s", code, out, errs)
 			}
 			created := pulls.written("POST")
-			if len(created) != 1 || created[0]["head"] != branch || created[0]["title"] != branch || argAfter(pulls.argv[len(pulls.argv)-1], "--hostname") != "source.example" {
+			if len(created) != 1 || created[0]["head"] != branch || created[0]["title"] != branch || argAfter(pulls.argv[len(pulls.argv)-1], "--repo") != "owner/source" {
 				t.Fatalf("pull requests %v %v", pulls.calls, created)
 			}
 			if body := pulls.last(t); !strings.Contains(body, frBegin) || !strings.Contains(body, "**Release kind:** minor") {
@@ -620,89 +628,6 @@ func TestDeliverRefusesARemovalFromSesSurfaceNotDeprecatedFirstBeforeAnyPush(t *
 		t.Fatalf("deliver exits %d: %s", code, errs)
 	}
 	noWrites(t, pulls, pushed)
-}
-
-// relayStep is the session's side of kern's relay for pull requests: each step it is asked, and the
-// pull requests it opened.
-type relayStep struct {
-	asked []string
-	input []map[string]any
-	open  []any
-}
-
-func (r *relayStep) step(_ context.Context, tool string, input map[string]any, _ string) (any, error) {
-	r.asked, r.input = append(r.asked, tool), append(r.input, input)
-	switch tool {
-	case "list_pull_requests":
-		return append([]any{}, r.open...), nil
-	case "create_pull_request":
-		r.open = append(r.open, map[string]any{"number": 12})
-		return map[string]any{"id": "1", "url": "https://git.example/owner/repo/pull/12"}, nil
-	case "update_pull_request":
-		return map[string]any{"number": input["pullNumber"]}, nil
-	}
-	return nil, &delivery.Refusal{Reason: "deliver asked an unexpected step: " + tool}
-}
-
-// relayDeliverer is a branch ready to deliver where gh is not usable (Claude's cloud): its git
-// side real, its GitHub side only kern's relay; a gh call fails the test.
-func relayDeliverer(t *testing.T) (*fixture, *fakePulls, *[]string) {
-	f, pulls, pushed := behindMain(t)
-	withoutGh(t)
-	f.runs.on(gh(), func(p delivery.Program) delivery.Done {
-		t.Errorf("gh was run: %v", p.Argv)
-		return delivery.Done{Code: 1}
-	})
-	return f, pulls, pushed
-}
-
-// test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_relay: each GitHub
-// write is a relay step, no hand-written GitHub call, and the pull request is kept for the Stop
-// hook.
-func TestDeliverWithoutGhOpensThenUpdatesItsPullRequestThroughKernsRelay(t *testing.T) {
-	f, _, pushed := relayDeliverer(t)
-	relay := &relayStep{}
-	t.Cleanup(delivery.UseStep(relay.step))
-	for range 2 {
-		if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, "field report in PR #12 for behind-main") {
-			t.Fatalf("deliver exits %d: %s%s", code, out, errs)
-		}
-	}
-	if strings.Join(relay.asked, " ") != "list_pull_requests create_pull_request list_pull_requests update_pull_request" {
-		t.Fatalf("asked %v", relay.asked)
-	}
-	if !reflect.DeepEqual(relay.input[0], map[string]any{"owner": "owner", "repo": "repo", "state": "open", "head": "owner:behind-main", "base": "main"}) {
-		t.Fatalf("listed %v", relay.input[0])
-	}
-	created, updated := relay.input[1], relay.input[3]
-	if created["head"] != "behind-main" || created["base"] != "main" || created["title"] != "behind-main" ||
-		!strings.Contains(created["body"].(string), frBegin) || updated["pullNumber"] != 12 || len(*pushed) != 2 {
-		t.Fatalf("created %v, updated %v, pushed %v", created, updated, *pushed)
-	}
-	var kept map[string]any
-	if err := json.Unmarshal([]byte(read(t, filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord))), &kept); err != nil {
-		t.Fatal(err)
-	}
-	if kept["number"] != float64(12) || kept["branch"] != "behind-main" || kept["body"] != updated["body"] {
-		t.Fatalf("kept %v", kept)
-	}
-	_, _, errs := f.deliver()
-	if !strings.Contains(errs, "GitHub step through kern's relay: list_pull_requests") {
-		t.Fatalf("no step announced: %s", errs)
-	}
-}
-
-// test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes.
-func TestDeliverWithoutGhOrKernsRelayRefusesBeforeItPushes(t *testing.T) {
-	f, pulls, pushed := relayDeliverer(t)
-	code, _, errs := f.deliver()
-	if code != 1 || !strings.Contains(errs, "nothing was pushed") || !strings.Contains(errs, "kern's GitHub relay") {
-		t.Fatalf("deliver exits %d: %s", code, errs)
-	}
-	noWrites(t, pulls, pushed)
-	if _, err := os.Stat(filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord)); err == nil {
-		t.Fatal("a pull request is kept")
-	}
 }
 
 // test_deliver_opens_no_pull_request_where_the_push_is_refused: deliver's pull request goes to

@@ -214,10 +214,11 @@ func checkShared(t *testing.T, w index.Wiring, comps []*index.Component, mods []
 }
 
 // kernGaps are the names of kern's GitHub component that SE reads and kern's own module does not
-// claim yet; none at kern's pin. kern's repository owns each fix (a claim of the family); the
-// check leaves each refusal naming one to it, and fails once kern meets it, so the gap closes here
-// too.
-var kernGaps []string
+// claim yet. kern's repository owns each fix (a claim of the name); the check leaves each refusal
+// naming one to it, and fails once kern meets it, so the gap closes here too.
+//   - github.backend, which the templates component reads to find a pull request by a step on the
+//     relay (components/template): kern writes it at start and its expect.toml claims it not.
+var kernGaps = []string{`name "github.backend"`}
 
 // kernGap is the gap of kernGaps a refusal names, "" for none.
 func kernGap(refusal string) string {

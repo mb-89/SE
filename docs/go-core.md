@@ -564,6 +564,10 @@ one I/O component with three backends, chosen at start; its output `backend` nam
   same tool names and arguments as today's hand-off plan. The agent runs it with its GitHub tools.
   The PostToolUse hook hands the tool's response to the core, which matches it to the entry,
   answers the request and runs the command's continuation.
+  - Right: a command that needs a GitHub answer before it writes asks it as a `github.step`, which
+    waits for the session, as `templates fill --head` lists the open pull requests on the relay.
+    Wrong: asking a read verb such as `pull-list` there, which answers what kern holds or fails at
+    once (`relay-wait`, 0 s), failing the whole command.
 
 `auto`, the default, takes them in that order. In a Claude Code cloud session
 (`CLAUDE_CODE_REMOTE=true`) it looks for no token, since the session's `GH_TOKEN` is the proxy's

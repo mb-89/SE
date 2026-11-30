@@ -631,8 +631,8 @@ func scriptCommand(root, words string) string {
 func deliveryProblem(ctx context.Context, out *Feedback, root, branch string) (string, error) {
 	reportFile := filepath.Join(work(root), "field-report.md")
 	check := scriptCommand(root, "field-report --check "+reportFile)
-	deliverLine := fmt.Sprintf("check it with `%s` and deliver with `%s`; without gh, open or update the pull request with your GitHub tools as %s says and record it with `%s`. A worker that cannot finish delivers what it has, naming the rest under Not delivered",
-		check, scriptCommand(root, "deliver"), WithoutGH, scriptCommand(root, "stop-check --pull <number> --pr-description <file>"))
+	deliverLine := fmt.Sprintf("check it with `%s` and deliver with `%s`, which opens or updates the pull request through kern's GitHub component, gh or none. A worker that cannot finish delivers what it has, naming the rest under Not delivered",
+		check, scriptCommand(root, "deliver"))
 	found, err := deliveredPull(ctx, out, root, branch)
 	if err != nil {
 		return "", err
