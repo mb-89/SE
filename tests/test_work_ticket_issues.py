@@ -1324,6 +1324,34 @@ def test_deliver_is_idempotent_and_prints_configured_notification(
 
 
 @pytest.mark.usefixtures("accepted")
+def test_deliver_writes_fixes_for_a_partial_on_every_delivery_and_warns_of_a_piece_naming_no_issue(
+        worktree, gh, monkeypatch, capsys, scripted_git):
+    """SE#2207: `deliver` derives the closing word: a partial whose pieces left have their homes
+    lands complete, so its description says `Fixes`, and a redelivery writes the same; a piece
+    naming no issue is warned about, as the landing refuses it, and still delivered."""
+    run(worktree, "intake", "--issue", "5")
+    gh.pull_request = None
+    report = draft_complete_field_report(worktree)
+    text = report.read_text(encoding="utf-8").replace("**Result:** complete", "**Result:** partial")
+    report.write_text(text.replace("## Not delivered\n\n", "## Not delivered\n\n- **R2:** blocked "
+                                   "by kern's release; its home is #12.\n- **R3:** left.\n\n", 1),
+                      encoding="utf-8")
+    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
+    monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.passing)
+
+    assert run(worktree, "deliver") == 0
+    out = capsys.readouterr().out
+    assert ("warning: deliver: the landing refuses this partial delivery until each piece left has "
+            "its home") in out and "these name no issue: R3." in out
+    description = gh.bodies[-1]
+    assert description.startswith(f"Fixes {URL}\n") and "**Result:** partial" in description
+
+    assert run(worktree, "deliver") == 0
+    assert any(call[:2] == ["pr", "edit"] for call in gh.calls)
+    assert gh.bodies[-1] == description
+
+
+@pytest.mark.usefixtures("accepted")
 def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
         worktree, gh, monkeypatch, capsys, scripted_git):
     """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
@@ -5007,48 +5035,49 @@ def test_integrate_read_back_names_commits_pushed_after_the_landing_and_closes_n
     assert (main_checkout / ".se" / "handoff" / "feature-worker.json").exists()
 
 
-def planned_split(report: str) -> str:
-    """`report` as a planned split's piece: partial, naming the pieces of its issue left."""
+def own_split(report: str) -> str:
+    """`report` as a worker's own split: partial, delivering piece 1 and naming its pieces left."""
     return report.replace("**Result:** complete", "**Result:** partial").replace(
         "## Not delivered\n\nNone", "## Not delivered\n\nResult partial for #5 overall; this is "
         "piece 1 of 3. What remains, in order:\n\n- **Piece 2, `tests/test_a.py` (12 sites):** "
         "the same pattern.\n- **Piece 3, kern:** a Go door.")
 
 
-def test_planned_pieces_are_a_partial_reports_named_pieces_left():
-    report = planned_split(COMPLETE_REPORT)
-    assert work_tickets.planned_pieces(report) == ["Piece 2, `tests/test_a.py` (12 sites)", "Piece 3, kern"]
-    # The last piece is complete; a partial report naming no piece is no planned split.
-    assert work_tickets.planned_pieces(report.replace("**Result:** partial", "**Result:** complete")) == []
-    unplanned = COMPLETE_REPORT.replace("**Result:** complete", "**Result:** partial").replace(
-        "## Not delivered\n\nNone", "## Not delivered\n\n- Requirement 2: blocked by the host.")
-    assert work_tickets.planned_pieces(unplanned) == []
+def test_a_workers_own_split_is_a_partial_like_any_other_and_its_description_says_fixes():
+    """SE#2207: a worker may split its work as it likes, but its own pieces left keep no issue
+    open: they are pieces left like any other, each needing its home, and the description closes
+    the work issue (`Fixes`); only acceptance seen after the merge writes `Refs`."""
+    report = own_split(COMPLETE_REPORT)
+    assert work_tickets.partial_left(report) == ["Piece 2, `tests/test_a.py` (12 sites)", "Piece 3, kern"]
+    assert not hasattr(work_tickets, "planned_pieces")
     issue = {"number": 5, "url": URL, "body": BODY}
-    assert work_tickets.pull_request_body(issue, report).startswith(f"Refs {URL}\n")
+    assert work_tickets.pull_request_body(issue, report).startswith(f"Fixes {URL}\n")
     assert work_tickets.pull_request_body(issue, COMPLETE_REPORT).startswith(f"Fixes {URL}\n")
+    post_merge = {**issue, "body": POST_MERGE_BODY}
+    assert work_tickets.pull_request_body(post_merge, report).startswith(f"Refs {URL}\n")
 
 
-def test_integrate_keeps_a_planned_splits_issue_open_and_comments_the_pieces_left(
+def test_integrate_without_gh_refuses_a_partial_as_its_homes_native_links_go_unread(
         main_checkout, monkeypatch, github, capsys):
-    """A piece of a planned split lands: the hand-off's close-out comments the pieces its field
-    report names as left and keeps the work issue open, so the integrator runs the plan unedited;
-    the last piece, complete, closes it (the read-back test above)."""
+    """A home is an issue natively blocked outside the batch (SE#2207), which only gh's REST reads
+    show: a handed-off integrate refuses a partial delivery before the merge, naming the rule and
+    the remedy, and lands nothing."""
     head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
-    saved = main_checkout.parent / "saved" / "pr.md"
-    saved.write_text(with_refs(planned_split(reported_at(head))), encoding="utf-8")
-    assert run(main_checkout, *arguments) == 0
-    commit = session_squash(main_checkout, "refs/heads/land/feature/worker")
-    capsys.readouterr()
+    (main_checkout.parent / "saved" / "pr.md").write_text(
+        with_refs(partial_without_pieces(reported_at(head),
+                                         "- **R8, the off switch:** kern cannot yet; filed as #12.")),
+        encoding="utf-8")
+    monkeypatch.setattr(work_tickets, "integration_escalation", lambda *args: None)
+    before = origin_main(main_checkout)
 
-    assert read_back(main_checkout, landing_as_read(main_checkout)) == 0
+    assert run(main_checkout, *arguments) == 1
 
-    out = capsys.readouterr().out
-    assert f"Landed: {commit[:12]} on main" in out
-    assert "GitHub plan: close out #5\n" in out
-    assert ("Stays open for the planned pieces left, as the field report names them: Piece 2, "
-            "`tests/test_a.py` (12 sites); Piece 3, kern") in out
-    assert '"state": "closed", "state_reason": "completed"' not in out
-    assert "#5 stays open for its planned pieces left; its last piece closes it" in out
+    err = capsys.readouterr().err
+    assert ("gives no home to: R8, the off switch (its homes' native links are read through gh, "
+            "which this run has not: integrate it where gh reaches GitHub)") in err
+    assert "the work model's \"Every piece is the worker's\"" in err
+    assert origin_main(main_checkout) == before
+    assert not (main_checkout / ".se" / "handoff" / "feature-worker.json").exists()
     assert github.calls == []
 
 
@@ -5058,7 +5087,7 @@ def partial_without_pieces(report: str, left: str = "- Requirement 2: blocked by
         "## Not delivered\n\nNone", "## Not delivered\n\n" + left)
 
 
-def test_partial_left_is_what_a_partial_without_planned_pieces_left():
+def test_partial_left_is_what_a_partial_left():
     def left(text: str) -> list[str]:
         return work_tickets.partial_left(partial_without_pieces(COMPLETE_REPORT, text))
 
@@ -5074,43 +5103,17 @@ def test_partial_left_is_what_a_partial_without_planned_pieces_left():
         "## Not delivered\n\nNone\n", "## Not delivered\n\n")) == [
         "nothing named under Not delivered"]
     assert work_tickets.partial_left(COMPLETE_REPORT) == []
-    assert work_tickets.partial_left(planned_split(COMPLETE_REPORT)) == []
+    assert work_tickets.partial_left(own_split(COMPLETE_REPORT))[0] == "Piece 2, `tests/test_a.py` (12 sites)"
 
 
-def test_pr_body_names_a_partial_without_planned_pieces_with_refs():
+def test_pr_body_names_a_partial_with_fixes_the_same_on_every_delivery():
+    """SE#2207: the closing word is derived, never typed: a partial whose pieces left have their
+    homes lands complete, so its description closes the work issue on each delivery."""
     issue = {"number": 5, "url": URL, "body": BODY}
-    body = work_tickets.pull_request_body(issue, partial_without_pieces(COMPLETE_REPORT))
-    assert body.startswith(f"Refs {URL}\n")
-
-
-def test_integrate_read_back_closes_a_partial_whose_every_piece_left_has_its_home(
-        main_checkout, monkeypatch, github, capsys):
-    """A partial naming no planned piece lands only with a home for each piece it left (SE#2006):
-    the close-out takes `ready` off and closes the issue, labelling nothing `escalated`, and the
-    comment names the pieces as a failure the next retro counts; no issue closes half done and
-    none stays open for a remainder."""
-    head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
-    (main_checkout.parent / "saved" / "pr.md").write_text(
-        with_refs(partial_without_pieces(reported_at(head),
-                                         "- **R8, the off switch:** kern cannot yet; filed as #12.")),
-        encoding="utf-8")
-    assert run(main_checkout, *arguments) == 0
-    handoff = main_checkout / ".se" / "handoff" / "feature-worker.json"
-    state = json.loads(handoff.read_text(encoding="utf-8"))
-    assert state["left"] == ["R8, the off switch"]
-    session_squash(main_checkout, "refs/heads/land/feature/worker")
-    capsys.readouterr()
-
-    assert read_back(main_checkout, landing_as_read(main_checkout)) == 0
-
-    out = capsys.readouterr().out
-    assert '"state": "closed", "state_reason": "completed"' in out
-    assert "<the issue's labels without in-progress>" in out
-    assert out.index("<the issue's labels without ready>") < out.index('"state_reason": "completed"')
-    assert "<the issue's labels with escalated>" not in out
-    assert ("A partial delivery, a failure the next retro counts; each piece it left has its home "
-            "under the field report's Not delivered: R8, the off switch") in out
-    assert github.calls == []
+    report = partial_without_pieces(COMPLETE_REPORT, "- **R2:** blocked by kern's release, home #12.")
+    first = work_tickets.pull_request_body(issue, report)
+    assert first.startswith(f"Fixes {URL}\n")
+    assert work_tickets.pull_request_body(issue, report) == first
 
 
 def test_a_handed_off_fast_forward_landing_plans_no_merge_and_its_read_back_pushes_main(
@@ -6962,11 +6965,70 @@ def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_g
     assert "Close #5 once its post-merge acceptance is seen" in output
 
 
+def home_reads(issues: dict[int, dict[str, object]]):
+    """A fake of the tracker's REST reads the home check makes (`issue_api`'s path): an issue of
+    `issues` (`state`, default open; `parent`), its native `blocked_by` and `blocking` lists, each
+    blocker's state its own entry's; an issue not in `issues` is not found."""
+    def answer(path: str) -> object:
+        number, _, rest = path.removeprefix("issues/").partition("/")
+        issue = issues.get(int(number))
+        if issue is None:
+            raise work_tickets.QueueError(f"gh api {path}: Not Found")
+        for kind in ("blocked_by", "blocking"):
+            if rest.startswith(f"dependencies/{kind}"):
+                return [{"number": other, "state": issues.get(other, {}).get("state", "open")}
+                        for other in issue.get(kind, [])]
+        parent = issue.get("parent")
+        return {"number": int(number), "state": issue.get("state", "open"),
+                **({"parent_issue_url": f"https://api.git.example/repos/o/r/issues/{parent}"}
+                   if parent else {})}
+    return answer
+
+
+def test_a_piece_left_is_homed_only_by_an_open_issue_natively_blocked_outside_the_batch():
+    """SE#2207: a piece's home is an open issue that holds its work and is natively blocked by an
+    open issue outside the worker's batch. The work issue, the issues its pull request closes, an
+    issue the work blocks, its parent, an issue its body names, a closed issue, one blocked only
+    by the worker's own split or a closed blocker, a comment and a label are no home."""
+    issues: dict[int, dict[str, object]] = {
+        5: {"blocking": [14], "parent": 3}, 12: {"blocked_by": [20]}, 13: {"blocked_by": [5]},
+        14: {"blocked_by": [20]}, 3: {"blocked_by": [20]}, 16: {"blocked_by": [20]},
+        15: {"state": "closed", "blocked_by": [20]}, 21: {"state": "closed"},
+        22: {"blocked_by": [21]}, 8: {}, 9: {"blocked_by": [7]}, 20: {}, 7: {}}
+
+    def unhomed(left: str) -> list[str]:
+        return work_tickets.unhomed_pieces(partial_without_pieces(COMPLETE_REPORT, left), 5,
+                                           home_reads(issues), (7,), "Came from #16.")
+
+    assert unhomed("- **R1:** kern's release blocks it; its home is #12.") == []
+    assert unhomed("- **R1:** blocked; #5 itself, then\n  #12 holds it.") == []
+    outside = "is not natively blocked by an open issue outside the worker's batch"
+    assert unhomed(
+        "- **R2:** my own split, #13.\n- **R3:** filed as #15.\n- **R4:** waits in #14.\n"
+        "- **R5:** from #3.\n- **R6:** see #16.\n- **R7:** stays on #5.\n"
+        "- **R8:** behind #22.\n- **R9:** left.\n"
+        "- **R10:** rides on https://git.example/o/r/issues/8#issuecomment-41, se-person.\n"
+        "- **R11:** blocked by #9.\n- **R12:** #404.") == [
+        f"R2 (#13 {outside})", "R3 (#15 is closed)",
+        "R4 (#14 waits on the work (the work issue blocks it))", "R5 (#3 is the work issue's parent)",
+        "R6 (#16 is where the work came from)", "R7 (#5 is in the worker's batch)",
+        f"R8 (#22 {outside})", "R9 (it names no issue)", f"R10 (#8 {outside})",
+        f"R11 (#9 {outside})", "R12 (#404 could not be read (gh api issues/404: Not Found))"]
+    assert unhomed("None") == ["nothing named under Not delivered (it names no issue)"]
+    assert work_tickets.unhomed_pieces(COMPLETE_REPORT, 5) == []
+    assert work_tickets.unhomed_pieces(own_split(COMPLETE_REPORT), 5) == [
+        f"Piece 2, `tests/test_a.py` (12 sites) ({work_tickets.NO_GH_HOMES})",
+        f"Piece 3, kern ({work_tickets.NO_GH_HOMES})"]
+    assert "Every piece is the worker's" in work_tickets.HOME_RULE
+
+
 def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one_with_homes(
         main_checkout, monkeypatch, capsys):
-    """SE#2006: a partial piece left with no home (a new work issue, a comment on a next issue, or
-    `se-person` with its issue) is refused before the merge and escalated, nothing merged; once
-    each piece names its home, the landing closes the issue."""
+    """SE#2207: a partial whose piece left has no home (an open issue natively blocked outside the
+    worker's batch) is refused before the merge and escalated, nothing merged: one naming no
+    issue, one blocked only by its own split, one naming a closed issue, one naming an issue the
+    work blocks. Once each piece has its home, the landing closes the issue its description
+    fixes, a worker's own pieces among them."""
     worker = main_checkout.parent / "worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
@@ -6979,6 +7041,9 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
     report = {"body": partial_without_pieces(reported_at(head))}
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: (
         {"body": BODY} if number == 5 else report))
+    tracker = home_reads({5: {"blocking": [14]}, 12: {"blocked_by": [5]}, 14: {"blocked_by": [20]},
+                          15: {"state": "closed", "blocked_by": [20]}, 9: {"blocked_by": [20]},
+                          10: {"blocked_by": [20]}, 20: {}})
     closed: set[str] = set()
     bodies: list[str] = []
 
@@ -6987,6 +7052,9 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
         if args[:2] == ["pr", "view"]:
             return json.dumps({"headRefName": "feature/worker", "headRefOid": head, "body": with_refs(report["body"]),
                                "url": "https://git.example/owner/repo/pull/7"})
+        if args[0] == "api":
+            assert args[1].startswith("repos/owner/tracker/") and args[2:] == ["--hostname", "git.example"]
+            return json.dumps(tracker(args[1].removeprefix("repos/owner/tracker/")))
         if args[:2] == ["issue", "close"]:
             closed.add(args[2])
         if args[:2] == ["issue", "view"]:
@@ -6997,43 +7065,39 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
                         lambda root, args, body: calls.append(args) or bodies.append(body) or "")
     before = origin_main(main_checkout)
 
-    with pytest.raises(work_tickets.QueueError, match=r"gives no home to: Requirement 2: blocked "
-                                                      r"by the host\.\. A landing closes"):
-        work_tickets.integrate(main_checkout, 7, None, None)
-    assert origin_main(main_checkout) == before
-    assert [call for call in calls if call[:2] == ["issue", "close"]] == []
-    assert ["5", "--add-label", "escalated"] in [call[2:5] for call in calls
-                                                 if call[:2] == ["issue", "edit"]]
-    assert len(bodies) == 1 and bodies[0].startswith("Integration stopped: pull request #7 is a "
-                                                     "partial delivery")
-    calls.clear()
-    bodies.clear()
+    for left, why in (
+            ("- Requirement 2: blocked by the host.", "Requirement 2: blocked by the host. (it names no issue)"),
+            ("- **Piece 2:** my own split, #12.", "Piece 2 (#12 is not natively blocked by an open "
+                                                  "issue outside the worker's batch)"),
+            ("- **R2:** filed as #15.", "R2 (#15 is closed)"),
+            ("- **R2:** waits in #14.", "R2 (#14 waits on the work (the work issue blocks it))")):
+        report["body"] = partial_without_pieces(reported_at(head), left)
+        with pytest.raises(work_tickets.QueueError) as refusal:
+            work_tickets.integrate(main_checkout, 7, None, None)
+        assert f"gives no home to: {why}. A landing closes its work issue, and a piece left is " \
+               "homed only by an open issue" in str(refusal.value)
+        assert "the work model's \"Every piece is the worker's\"" in str(refusal.value)
+        assert origin_main(main_checkout) == before
+        assert [call for call in calls if call[:2] == ["issue", "close"]] == []
+        assert ["5", "--add-label", "escalated"] in [call[2:5] for call in calls
+                                                     if call[:2] == ["issue", "edit"]]
+        assert len(bodies) == 1 and bodies[0].startswith("Integration stopped: pull request #7 is a "
+                                                         "partial delivery")
+        calls.clear()
+        bodies.clear()
 
-    line = ("Requirement 2: blocked by the host, flagged se-person on "
-            "https://git.example/owner/repo/issues/9")
-    report["body"] = partial_without_pieces(reported_at(head), "- " + line)
+    report["body"] = partial_without_pieces(
+        reported_at(head), "- **Piece 2, the door:** the planned pieces wait on kern's release, "
+        "#20; home https://git.example/owner/tracker/issues/9\n- **Piece 3:** home #10.")
     work_tickets.integrate(main_checkout, 7, None, None)
     assert [call[:3] for call in calls if call[:2] == ["issue", "close"]] == [["issue", "close", "5"]]
     edits = [call[2:5] for call in calls if call[:2] == ["issue", "edit"]]
     assert ["5", "--remove-label", "ready"] in edits and ["5", "--add-label", "escalated"] not in edits
-    assert len(bodies) == 1 and line in bodies[0]
+    assert len(bodies) == 1 and ("A partial delivery, a failure the next retro counts; each piece "
+                                 "it left has its home under the field report's Not delivered: "
+                                 "Piece 2, the door; Piece 3") in bodies[0]
+    assert "planned pieces left" not in bodies[0]
     assert "Issue #5: CLOSED on GitHub after the merge" in capsys.readouterr().out
-
-
-def test_each_piece_a_partial_leaves_names_one_of_three_homes():
-    """A fix rides as a comment on a named next issue, a feature as a new work issue, and what
-    needs the person as `se-person` on its issue; the work issue itself is no home."""
-    def unhomed(left: str) -> list[str]:
-        return work_tickets.unhomed_pieces(partial_without_pieces(COMPLETE_REPORT, left), 5)
-
-    assert unhomed("- **R1:** the fix rides on https://git.example/o/r/issues/8#issuecomment-41.\n"
-                   "- **R2:** the feature is #12.\n- **R3:** se-person on #13.") == []
-    assert unhomed("- **R1:** left.\n- **R2:** stays on #5.\n- **R3:** see\n  #14 below.") == [
-        "R1", "R2"]
-    assert unhomed("None") == ["nothing named under Not delivered"]
-    assert work_tickets.unhomed_pieces(COMPLETE_REPORT, 5) == []
-    assert work_tickets.unhomed_pieces(planned_split(COMPLETE_REPORT), 5) == []
-    assert work_tickets.piece_home("se-person, https://git.example/o/r/issues/13", 5) == "person"
 
 
 def test_integrate_leaves_an_issue_with_open_points_of_the_landed_head_open(
