@@ -22,6 +22,10 @@ func init() { startHandlers["message write"] = runMessageWrite }
 // seRootField is the field a session prompt names its SE checkout's root by.
 const seRootField = "se"
 
+// cloudSERoot is the SE root of a cloud session, where its plugin is installed: a prompt for a
+// session on a branch (`place` `branch`, the work model's Without gh) names it, not the writer's.
+const cloudSERoot = "~/.claude/skills/se"
+
 var placeholder = regexp.MustCompile(`\{([a-z_][a-z0-9_]*)\}`)
 
 // generatedInterface is interface template name's generated file in SE's checkout se.
@@ -346,7 +350,11 @@ func runMessageWrite(_ context.Context, env Env, a Args) (int, error) {
 	}
 	properties, _ := data.Get("schema").(*Obj).Get("properties").(*Obj)
 	if properties != nil && properties.Has(seRootField) && !truthy(values.Get(seRootField)) {
-		values = values.Copy().Set(seRootField, filepath.ToSlash(env.SE))
+		root := filepath.ToSlash(env.SE)
+		if place, ok := values.Get("place").(string); ok && place == "branch" {
+			root = cloudSERoot // a session on a branch is a cloud session, SE installed as its plugin
+		}
+		values = values.Copy().Set(seRootField, root)
 	}
 	written, err := writeMessage(data, name, values)
 	if err != nil {

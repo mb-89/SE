@@ -21,6 +21,29 @@ func claimRecordPath(root string, number int) string {
 	return filepath.Join(root, claimsFolder, itoa(number))
 }
 
+// claimedBranchHere is the branch this checkout's claim recorded for work issue number, the one
+// place a start here takes its branch from; "" where no claim is recorded.
+func claimedBranchHere(root string, number int) string {
+	data, err := os.ReadFile(claimRecordPath(root, number))
+	if err != nil {
+		return ""
+	}
+	fields := strings.Fields(string(data))
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[1]
+}
+
+// startBranch is the branch a start of work issue number takes: the one this checkout's claim
+// recorded, else the issue's title, as claim names it by default.
+func startBranch(root string, number int, issue *Obj) string {
+	if branch := claimedBranchHere(root, number); branch != "" {
+		return branch
+	}
+	return Str(issue.Get("title"))
+}
+
 // newestIntegrationCommit is the integration branch's newest commit on origin, fetched.
 func (env Env) newestIntegrationCommit(ctx context.Context) (string, error) {
 	if fetched := env.git(ctx, env.Root, "fetch", "origin"); fetched.code != 0 {
@@ -284,7 +307,10 @@ func runClaim(ctx context.Context, env Env, a Args) (int, error) {
 	if err := refuseLongQueue(env.Root, number, delivered); err != nil {
 		return 0, err
 	}
-	branch := Str(issue.Get("title"))
+	branch := a.Str("branch") // the branch the worker's session works on; the claim is the one place it is named
+	if branch == "" {
+		branch = Str(issue.Get("title"))
+	}
 	commit, err := env.newestIntegrationCommit(ctx)
 	if err != nil {
 		return 0, err

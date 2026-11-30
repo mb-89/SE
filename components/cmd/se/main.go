@@ -13,7 +13,9 @@ import (
 	"se/components/delegation"
 	"se/components/fleet"
 	"se/components/queue"
+	"se/components/render"
 	"se/components/template"
+	"se/components/wrapup"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/v4/components/clock"
 	_ "kern/v4/components/github"
@@ -49,12 +51,16 @@ func main() {
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
 	cli.Add(queue.Verb)
+	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delegation.Verb)
 	cli.Add(delegation.StartsVerb)
+	for _, verb := range wrapup.Verbs {
+		cli.Add(verb)
+	}
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

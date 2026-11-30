@@ -652,7 +652,7 @@ def test_field_report_refuses_unfilled_or_unmarked_reports(worktree, gh, monkeyp
 
     monkeypatch.setattr(work_tickets, "current_branch", lambda root: "main")
     assert run(worktree, "field-report", "--draft", str(worktree / "other.md")) == 1
-    assert "does not match the work issue title" in capsys.readouterr().err
+    assert "does not match the work issue's claimed branch" in capsys.readouterr().err
 
 
 def test_field_report_refuses_a_placeholder_added_to_its_template(
@@ -1958,7 +1958,7 @@ def main_checkout(tmp_path: Path) -> Path:
 
 def started(commit: str) -> str:
     """#5's Started comment, its claim, from integration commit `commit`."""
-    return work_tickets.started_comment(BRANCH, commit)
+    return interfaces.write("started-comment", {"branch": BRANCH, "commit": commit}) + "\n"
 
 
 @pytest.mark.parametrize("cloud", [False, True])

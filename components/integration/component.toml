@@ -92,7 +92,7 @@ help = "start a ready work issue: claim it by pushing its branch and posting its
 class = "batch"
 
 [commands."work_tickets.py claim"]
-usage = "work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE]\n                      [--delivered FILE]\n                      issue"
+usage = "work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE] [--branch NAME]\n                      [--delivered FILE]\n                      issue"
 summary = "claim a ready issue for a session-tool start: push its branch at the ..."
 group = "Integration"
 help = "claim a ready issue for a session-tool start: push its branch at the newest main, the claim, and post its Started comment; refused where another start holds it, its branch holds a worker's commits or the landing queue is full"
@@ -118,7 +118,7 @@ mcp = "Prints the title of a session a role starts, by the scheme SE/<project>/<
 usage = "work_tickets.py message write (--fields-json FIELDS_JSON | --fields FIELDS) template"
 summary = "print the text of an interface template from its fields, refused ..."
 group = "Integration"
-help = "print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root"
+help = "print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root, a cloud session's (~/.claude/skills/se) on a branch"
 class = "batch"
 
 [commands."work_tickets.py message read"]

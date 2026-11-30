@@ -1723,8 +1723,12 @@ def session_payload(cwd: Path, **given) -> str:
 
 
 def worker_prompt(**changes) -> str:
+    """The prompt `message write worker-prompt` writes: on a branch it names a cloud session's SE
+    root, in a worktree this checkout's (components/delegation/message.go)."""
+    place = changes.get("place", "branch")
+    se = "~/.claude/skills/se" if place == "branch" else work_tickets.SE_ROOT.as_posix()
     return interfaces.write("worker-prompt", {
-        "se": work_tickets.SE_ROOT.as_posix(), "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
+        "se": se, "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
         "place": "branch", "checkout": "templates-interfaces", "report_to": "session_0123", **changes})
 
 
@@ -1733,6 +1737,17 @@ def test_the_session_gate_passes_a_filled_prompt_whose_repository_the_call_start
     for source in ("https://example.com/alice/project", "https://example.com/Alice/project.git/"):
         assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=worker_prompt(), source_url=source)) == ""
     assert gate(capsys, monkeypatch, session_payload(tmp_path, title="no prompt")) == ""
+
+
+def test_a_prompt_for_a_session_on_a_branch_names_the_cloud_session_s_se_root(
+        capsys, monkeypatch, tmp_path):
+    source = "https://example.com/alice/project"
+    prompt = worker_prompt()  # written from this checkout, another SE root than a cloud session's
+    assert prompt.startswith("Act as the worker agent defined in ~/.claude/skills/se/agents/worker.md ")
+    assert work_tickets.SE_ROOT.as_posix() not in prompt
+    assert gate(capsys, monkeypatch, session_payload(tmp_path, prompt=prompt, source_url=source)) == ""
+    local = worker_prompt(place="worktree", checkout="/work/project.worktrees/12")
+    assert f"defined in {work_tickets.SE_ROOT.as_posix()}/agents/worker.md" in local
 
 
 def test_the_session_gate_denies_a_prompt_that_is_no_filled_session_prompt_template(

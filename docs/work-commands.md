@@ -8,8 +8,10 @@ deliveries and integrations. Each command's `--help` names its arguments in full
 The reference below renders from kern's catalog of SE's commands, the declarations of its
 components ([Commands as components](start.md#commands-as-components)), which `uv run python
 scripts/work_tickets.py docs` writes from each script's parser (`work_tickets.py`'s command
-registry, the argparse parser of `review.py`, `retro.py`, `overhaul.py`, `timeline.py`, `deck.py`
-and `se.py`); change a command there.
+registry, the argparse parser of `review.py`, `retro.py`, `overhaul.py` and `se.py`); change a
+command there.
+
+The pages and decks SE renders are the `se` binary's `se render` (components/render).
 
 Every SE command is listed there alone: the sections after it name a command and say what it does,
 its usage being the reference's.
@@ -87,7 +89,7 @@ settings checks and the generated docs.
 | Command | Usage | What it does |
 |---|---|---|
 | `work_tickets.py capacity` | `work_tickets.py capacity [--worktree WORKTREE] [--repo REPO] [--all-repos]` | show how many more workers may start: the worker limit ([workers] in se.toml), on a local device also its cores and memory, less those running |
-| `work_tickets.py claim` | `work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE] [--delivered FILE] issue` | claim a ready issue for a session-tool start: push its branch at the newest main, the claim, and post its Started comment; refused where another start holds it, its branch holds a worker's commits or the landing queue is full |
+| `work_tickets.py claim` | `work_tickets.py claim --worktree WORKTREE [--repo REPO] [--issue-body FILE] [--branch NAME] [--delivered FILE] issue` | claim a ready issue for a session-tool start: push its branch at the newest main, the claim, and post its Started comment; refused where another start holds it, its branch holds a worker's commits or the landing queue is full |
 | `work_tickets.py config` | `work_tickets.py config --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT] [--integrator-session INTEGRATOR_SESSION]` | show the repository and the machine-local settings in effect |
 | `work_tickets.py dispatch` | `work_tickets.py dispatch [--worktree WORKTREE] [--repo REPO] [--fire \| --dry-run]` | the dispatcher (docs/fleet.md "Dispatcher", components/delegation/dispatch.go): list the startable work issues (ready, not waiting on a person, no open blocker) and whether an integrator runs (an open landing pull request, or in-progress work that moved within the fleet lease), all read from GitHub with no model; with --fire it fires the scheduled task whose fire URL is in SE_DISPATCH_TRIGGER with the token in SE_DISPATCH_TOKEN once where startable work waits, none runs and the fleet is not paused; with --dry-run it prints that fire and makes none |
 | `work_tickets.py docs` | `work_tickets.py docs [--check]` | write the command groups' component declarations (components/<group>/component.toml) from this registry and the command reference in docs/work-commands.md from them; with --check, only refuse a declaration or a reference that differs |
@@ -97,7 +99,7 @@ settings checks and the generated docs.
 | `work_tickets.py integrate` | `work_tickets.py integrate --worktree WORKTREE [--repo REPO] [--pr-description FILE] [--issue-body FILE] [--branch BRANCH] [--pr-comments FILE] [--read-back BRANCH] [--record-fix BRANCH] [--landing {squash,fast-forward}] [--landing-pull LANDING_PULL] [--check-run CHECK_RUN] [--landing-description FILE] [--build-command BUILD_COMMAND] [--include-late REASON] [--check-command JSON] [--check-command-temporary-directory] [pull_request]` | validate the field report a pull request's description carries, merge it on land/<branch>, test, land it through a squash pull request once check passes, and close the work issue when one is named. An authorized fix without one still gets the same checks and closes only its pull request. Where gh is not signed in it pushes land/<branch> and prints the GitHub steps as a plan for the session's GitHub tools; --read-back <branch> then checks the landing through git and finishes the close-out |
 | `work_tickets.py leftovers` | `work_tickets.py leftovers [--worktree WORKTREE] [--repo REPO] [--sessions FILE]` | list what finished work left behind, unchanged for a day: origin's branches that no open pull request or in-progress issue holds, by kind (unmerged, of a closed pull request, merged, a session's), the checkout's integrated worktrees and, with --sessions, finished sessions not archived; each with its last commit and age, then the one ref-maintenance run that deletes every branch among them under its lease. 'No leftovers' and exit code 0 when there is none, exit code 1 otherwise. It only reads |
 | `work_tickets.py message read` | `work_tickets.py message read (--text TEXT \| --file FILE) template` | print the fields of the first text in a file or text that is the interface template's message, as JSON; exit 1 where none is |
-| `work_tickets.py message write` | `work_tickets.py message write (--fields-json FIELDS_JSON \| --fields FIELDS) template` | print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root |
+| `work_tickets.py message write` | `work_tickets.py message write (--fields-json FIELDS_JSON \| --fields FIELDS) template` | print the text of an interface template from its fields, refused where a field is missing or off its schema, naming it; a session prompt's `se` defaults to this SE's root, a cloud session's (~/.claude/skills/se) on a branch |
 | `work_tickets.py metrics` | `work_tickets.py metrics [--since DATE] [--file FILE]` | print what the commands cost, from the line every run of a command appends (docs/running.md "Metrics"): top spenders by total wall time and by GitHub calls, and each overrun of a declared budget (the suite's [tests] limit_seconds in se.toml) |
 | `work_tickets.py parity` | `work_tickets.py parity [--worktree WORKTREE] left right` | compare two commits' trees, such as one branch on two remotes: every tracked path that differs, apart from dependency lockfiles (se.lock and uv.lock at any depth), is listed as changed, only left or only right, and fails with exit code 1; lockfile differences are named and pass. It only reads |
 | `work_tickets.py queue` | `work_tickets.py queue [--worktree WORKTREE] [--repo REPO] [--all-repos]` | list delivered pull requests (open, to the integration branch, with a complete field report), escalations and startable work issues. Without gh it syncs the checkout and prints its reads as a plan for the session's GitHub tools |
@@ -137,7 +139,7 @@ finding's disposition, and due says whether a retro or an overhaul is due or ope
 |---|---|---|
 | `retro.py bless` | `retro.py bless [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | bless an answered draft, open the filing gate and close the retro in one call |
 | `retro.py collect` | `retro.py collect [--since DATE \| --retro ISSUE] [--out FILE] [--json] [--signals FILE [FILE ...]] [--transcripts PATH [PATH ...]] [--refusals] [--sessions FILE] [--answers DIR] [--worktree WORKTREE] [--repo REPO] retro` | read a retro's window from GitHub and write its draft |
-| `retro.py deck` | `retro.py deck [--draft FILE] --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] [--worktree WORKTREE] retro` | build the retro's one report, a deck, from its judged draft |
+| `retro.py deck` | `retro.py deck [--draft FILE] --destination HTML [--host HOST] [--answers FILE] [--worktree WORKTREE] retro` | build the retro's one report, a deck, from its judged draft |
 | `retro.py due` | `retro.py due [--json] [--file] [--answers DIR] [--worktree WORKTREE] [--repo REPO]` | say whether a retro or an overhaul is due or open |
 | `retro.py file` | `retro.py file [--draft FILE] [--worktree WORKTREE] [--repo REPO] retro` | check a judged retro draft and move the retro issue to report state |
 | `retro.py outcome` | `retro.py outcome (--issue ISSUE \| --declined REASON \| --merged-into FINDING) [--worktree WORKTREE] [--repo REPO] RUN:FINDING` | record a finding's issue, declined or merged outcome on its retro or overhaul |
@@ -153,22 +155,11 @@ facts, check refuses copies and dead code, and coverage measures the suite per t
 |---|---|---|
 | `overhaul.py check` | `overhaul.py check [--repo REPO]` | refuse a duplicate block or dead code in a checkout's scripts |
 | `overhaul.py coverage` | `overhaul.py coverage [--repo REPO] [--source SOURCE]` | measure the suite's coverage per test for the facts |
-| `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host {claude-app,claude-code,copilot,local}] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
+| `overhaul.py deck` | `overhaul.py deck --draft FILE --destination HTML [--host HOST] [--answers FILE] overhaul` | build the overhaul's one report, a deck, from its judged draft |
 | `overhaul.py facts` | `overhaul.py facts [--repo REPO] [--json]` | list the pruning facts of a checkout |
 | `overhaul.py file` | `overhaul.py file --draft FILE [--worktree WORKTREE] [--repo REPO] overhaul` | check a judged overhaul draft and post its report on the overhaul issue |
 | `overhaul.py new` | `overhaul.py new [--worktree WORKTREE] [--repo REPO]` | file the overhaul issue through work_tickets.py file |
 | `overhaul.py read` | `overhaul.py read [--out FILE] [--json] [--answers DIR] [--worktree WORKTREE] [--repo REPO] overhaul` | write an overhaul's draft |
-
-#### Render
-
-`components/render`: The pages SE renders: timeline.py builds the Timeline from GitHub, deck.py
-builds a deck of decisions and reads its answers.
-
-| Command | Usage | What it does |
-|---|---|---|
-| `deck.py answers` | `deck.py answers [--record FOLDER] [--destination DESTINATION] [--state {open,closed}] answers` | print what the answers ask the agent to act on |
-| `deck.py build` | `deck.py build --destination DESTINATION [--host {claude-app,claude-code,copilot,local}] [--state {open,closed}] [--answers ANSWERS] folder` | build a folder of decision notes into one deck |
-| `timeline.py` | `timeline.py --destination DESTINATION [--snapshot SNAPSHOT] [--save-snapshot SAVE_SNAPSHOT] [--config CONFIG]` | Build the Timeline: one obs table of the repositories in se.toml `[timeline]`, newest first. |
 
 #### Scaffold
 
@@ -415,7 +406,7 @@ Markdown report beside a separate decision deck. It checks the draft as
 
 The deck is a document of the retro-deck template
 ([templates/retro-deck.md](../templates/retro-deck.md)), built with obs
-(`scripts/retro_deck.py`):
+by the `se` binary's `se render run-deck` (components/render/report):
 
 - a title page with exactly two lines: `<repository name>: Retro #<n>` and its document type,
   `Retro report`, rendered once (a retro has no subtitle);
@@ -437,7 +428,7 @@ the templates, never from the judge.
 
 A time of day reads `22 Nov 20:16`, in UTC, as obs-html refuses an ISO timestamp in a page.
 
-`--host` names where the answers go back to, as [`deck.py build`](../src/skills/decision/SKILL.md#bringing-decisions-to-the-person)
+`--host` names where the answers go back to, as [`se render deck build`](../src/skills/decision/SKILL.md#bringing-decisions-to-the-person)
 takes it. It writes the one HTML file and nothing beside it, and never waits for the answers:
 the retro agent hands the deck over and ends its turn.
 

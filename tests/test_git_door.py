@@ -200,6 +200,22 @@ def test_a_conflicting_merge_fails_naming_the_file(door, tmp_path: Path) -> None
     git(root, "merge", "--abort")
 
 
+
+def test_a_merge_takes_a_file_one_side_deleted_and_the_other_left_alone(door, tmp_path: Path) -> None:
+    """A file one side deletes and the other leaves as it was is deleted by the merge, without a
+    conflict, on either side: a branch that moves a file lands (SE#2236)."""
+    root = project(tmp_path)
+    commit(root, {"kept.txt": "kept\n", "moved.txt": "moved\n", "ours.txt": "ours\n"})
+    git(root, "switch", "-q", "-c", "move")
+    git(root, "rm", "-q", "moved.txt")
+    side = commit(root, {"there/moved.txt": "moved\n"}, "move it")
+    git(root, "switch", "-q", "main")
+    git(root, "rm", "-q", "ours.txt")
+    commit(root, {"kept.txt": "kept\nmore\n"}, "drop ours")
+    git(root, "merge", "-q", "--no-ff", "-m", "merge", side)
+    assert sorted(git(root, "ls-files").split()) == ["kept.txt", "there/moved.txt"]
+    assert not (root / "moved.txt").exists() and not (root / "ours.txt").exists()
+
 # Remotes
 
 

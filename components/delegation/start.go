@@ -351,6 +351,29 @@ func (env Env) cloudStart(a Args) bool {
 	return strings.ToLower(env.getenv("GITHUB_ACTIONS")) == "true" || a.Given("cloud-agent")
 }
 
+// heldClaimIssue is work issue number as start takes it on this checkout's own open claim: the claim
+// counts whenever it was made, so the issue need not be labelled ready, only labelled work and none
+// of notStartable but in-progress, which an open claim may carry. Nil where this checkout holds no
+// open claim of it, and start reads the ready issues.
+func (env Env) heldClaimIssue(ctx context.Context, g gitHub, number int, repo Repo) (*candidate, error) {
+	branch := claimedBranchHere(env.Root, number)
+	if branch == "" {
+		return nil, nil
+	}
+	if _, _, own := env.ownClaim(ctx, number, repo, branch); !own {
+		return nil, nil
+	}
+	read, err := fetchIssue(g, number, false)
+	if err != nil {
+		return nil, err
+	}
+	issue := read.Record()
+	if !hasLabel(issue, []string{"work"}) || hasLabel(issue, []string{BacklogLabel, FleetLabel, OffTemplateLabel}) {
+		return nil, nil
+	}
+	return &candidate{item: issue}, nil
+}
+
 // start starts a startable work issue with gh, locally or with a cloud worker: its worktree, ""
 // for a cloud worker.
 func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string, error) {
@@ -363,20 +386,26 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		return "", err
 	}
 	create := !a.On("no-create")
-	candidates, _, err := env.readyAndClaimed(ctx, repo, false, !create || claimedHere(env.Root, number), true)
+	issue, err := env.heldClaimIssue(ctx, g, number, repo)
 	if err != nil {
 		return "", err
 	}
-	var issue *candidate
-	for i := range candidates {
-		if candidates[i].number() == number {
-			issue = &candidates[i]
-			break
+	if issue == nil {
+		candidates, _, err := env.readyAndClaimed(ctx, repo, false, !create || claimedHere(env.Root, number), true)
+		if err != nil {
+			return "", err
+		}
+		for i := range candidates {
+			if candidates[i].number() == number {
+				issue = &candidates[i]
+				break
+			}
 		}
 	}
 	if issue == nil {
 		return "", refuse("Issue #%d is not startable", number)
 	}
+	branch := startBranch(env.Root, number, issue.item)
 	separate := a.Str("separate")
 	if len(issue.shared) > 0 && separate == "" {
 		return "", sharedStartRefusal(number, issue.shared)
@@ -414,11 +443,11 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		if err != nil {
 			return "", err
 		}
-		if _, _, _, err := env.takeClaim(ctx, number, repo, issue.title(), commit); err != nil {
+		if _, _, _, err := env.takeClaim(ctx, number, repo, branch, commit); err != nil {
 			return "", err
 		}
 	} else {
-		if path, _, err = env.startWorktree(ctx, number, repo, issue.title(), a.Str("worktree-root"), create); err != nil {
+		if path, _, err = env.startWorktree(ctx, number, repo, branch, a.Str("worktree-root"), create); err != nil {
 			return "", err
 		}
 		agent = ""
@@ -531,7 +560,9 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	for _, l := range labelNames(issue) {
 		labels[l] = true
 	}
-	if !labels["work"] || !labels["ready"] {
+	branch := startBranch(env.Root, number, issue)
+	_, _, held := env.ownClaim(ctx, number, repo, branch) // an own claim counts, ready or not
+	if !labels["work"] || (!held && !labels["ready"]) {
 		named := "nothing"
 		if len(labels) > 0 {
 			named = strings.Join(sortedKeys(labels), ", ")
@@ -539,12 +570,14 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 		return "", "", "", refuse("Issue #%d is not startable: it is labelled %s, not work and ready", number, named)
 	}
 	var off []string
+	blocks := false
 	for _, l := range notStartable {
 		if labels[l] {
 			off = append(off, l)
+			blocks = blocks || !(held && l == InProgressLabel)
 		}
 	}
-	if len(off) > 0 {
+	if blocks {
 		set := map[string]bool{}
 		for _, l := range off {
 			set[l] = true
@@ -581,7 +614,6 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	if cloud && agent == "" {
 		return "", "", "", refuse("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
 	}
-	branch := Str(issue.Get("title"))
 	path, claimAt := "", ""
 	if cloud {
 		commit, err := env.newestIntegrationCommit(ctx)

@@ -1,0 +1,1 @@
+{"input": {"manifestFilename": "manifest.md", "projectConfigFilename": "cfg.json", "longParagraphs": {"warningLines": 30, "lineCharacters": 200}}, "execution": {"commandTimeoutSeconds": 15}}
