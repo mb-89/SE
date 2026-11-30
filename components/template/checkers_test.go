@@ -70,7 +70,6 @@ func fieldReport(t *testing.T, result string) string {
 **Tested against ` + "`main`" + `:** ` + "`0123456`" + `
 **Branch tip:** ` + "`abcdef1`" + `
 **Release kind:** patch — a fix
-**Re-integration kind:** patch
 
 ## User requirement (quoted back)
 

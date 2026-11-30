@@ -335,7 +335,6 @@ var (
 	htmlComment          = regexp.MustCompile(`(?s)<!--.*?-->`)
 	sectionLine          = regexp.MustCompile(`^##` + pyS + `+(.+?)` + pyS + `*$`)
 	resultLine           = regexp.MustCompile(`\*\*Result:\*\*` + pyS + `*(complete|partial)` + pyS + `*(?:\n|$)`)
-	reintegrationKind    = regexp.MustCompile(`\*\*Re-integration kind:\*\*[ \t]*([^\t-\r\x1c-\x20\x85\p{Z}<]*)`)
 	releaseKind          = regexp.MustCompile(`\*\*Release kind:\*\*[ \t]*([\p{L}\p{N}_]*)[ \t]*[—–:,-]*[ \t]*([^\n]*)`)
 	componentKinds       = regexp.MustCompile(`\*\*Component kinds:\*\*[ \t]*([^\n<]*)`)
 	breakingLine         = regexp.MustCompile(`^` + pyS + `*(?:[-*+]` + pyS + `+)?\*\*Breaking:\*\*`)
@@ -558,9 +557,6 @@ func fieldReportProblems(body string) ([]string, error) {
 	}
 	problems = append(problems, releaseKindProblems(body)...)
 	problems = append(problems, kindsProblems(body)...)
-	if m := reintegrationKind.FindStringSubmatch(header); m != nil && !in(m[1], releaseOrder) {
-		problems = append(problems, fmt.Sprintf("header (above the first section): Re-integration kind %s must be one of %s", repr(m[1]), joinStrings(releaseOrder)))
-	}
 	if m := resultLine.FindStringSubmatch(header); m == nil {
 		problems = append(problems, `header (above the first section): Result must be exactly complete or partial, as "**Result:** complete" or "**Result:** partial"`)
 	} else if authorizedFix {

@@ -190,6 +190,9 @@ its tools.
   - Start exactly one integrator session for each repository you dispatch into; its prompt is
     `templates/integrator-prompt.md` filled: the repository, the main checkout and your session
     (for escalations).
+  - Where the person scopes the work ("work on these three issues"), the prompt's `scope` holds
+    one row per issue they named, `Scope: #<n>`: the integrator passes them to every `integrate`
+    and `start` as `--scope <n>[,<n>...]`, so it starts nothing else.
   - Every role's prompt is its template filled, as `work_tickets.py message write <role>-prompt
     --fields-json '<fields>'` prints it; it refuses a prompt without its repository or its session
     to report to, naming the field.
