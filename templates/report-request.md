@@ -1,6 +1,6 @@
 ---
 # The message a retro sends each live integrator and SE session at its start: write a field report
-# with `se report` and keep working; no cleanup runs (src/skills/work-model/SKILL.md "Notes,
+# with `se report` and keep working; no cleanup runs (guidance/work/05-friction-and-observation.md "Notes,
 # reports and cleanup"). `se report request` writes one per session from the host's session list.
 # Its schema is generated into scripts/interfaces/. scripts/templates.py's docstring owns this
 # note's format.

@@ -6,7 +6,7 @@ decides nothing and `integrate` reads no review. `[integrate] review_gate_risky`
 of change count as risky, RISKS by default:
 
 - `major`: the landing releases a major version (its release trailer's kind);
-- `rule-book`: the change edits the rule book, AGENTS.md or the work model's rules.md;
+- `rule-book`: the change edits AGENTS.md, a note of the project's own guidance under `guidance/project/` or a rule's note under `guidance/rules/`;
 - `role-file`: the change edits an agent's role file, `src/agents/<name>.md`;
 - `history`: the change rewrites history: it edits the history rewrite,
   `components/public-check/rewrite.go`, or its work issue's Package kind says it rewrites history.
@@ -34,7 +34,7 @@ import git_door
 RISKS = ("major", "rule-book", "role-file", "history")
 #: The paths each path-borne kind of risk watches, from the checkout's root (`matches`).
 RISK_PATHS = {
-    "rule-book": ("AGENTS.md", "src/skills/work-model/references/rules.md"),
+    "rule-book": ("AGENTS.md", "guidance/project/*", "guidance/rules/*", "guidance/rules/*/*"),
     "role-file": ("src/agents/*.md",),
     "history": ("components/public-check/rewrite.go",),
 }

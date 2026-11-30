@@ -16,7 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 EVALS = ROOT / "tests" / "evals"
 TRIGGERS = EVALS / "triggers"
 OUTCOMES = EVALS / "outcomes"
-SKILLS = sorted(path.parent.name for path in (ROOT / "src" / "skills").glob("*/SKILL.md"))
+# Each skill a person calls by name, and the file it is written in: an authored skill's SKILL.md, or
+# the guidance note that opens the notes a skill became (the work model, the catch-up, the decision).
+SKILL_SOURCES = {**{path.parent.name: path for path in (ROOT / "src" / "skills").glob("*/SKILL.md")},
+                 "work-model": ROOT / "guidance" / "work" / "00-work-model.md",
+                 "catch-up": ROOT / "guidance" / "se" / "catch-up" / "00-catch-up.md",
+                 "decision": ROOT / "guidance" / "decision" / "00-decision.md"}
+SKILLS = sorted(SKILL_SOURCES)
 TRIGGER_FILES = sorted(TRIGGERS.glob("*.json"))
 CASES = sorted(path for path in OUTCOMES.iterdir() if path.is_dir())
 
@@ -42,7 +48,7 @@ def frontmatter(path: Path) -> tuple[dict, str]:
 
 
 def description_words(skill: str) -> set[str]:
-    meta, _ = frontmatter(ROOT / "src" / "skills" / skill / "SKILL.md")
+    meta, _ = frontmatter(SKILL_SOURCES[skill])
     return set(WORD.findall(meta["description"].lower()))
 
 

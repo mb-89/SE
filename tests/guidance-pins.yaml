@@ -14,6 +14,31 @@ claim-undone:
 decision:
   - discover-cheap-load-late
   - guidance-comes-first
+  - decision
+  - decision-ask-only-real-choices
+  - decision-the-decision-note
+  - decision-diagrams
+  - decision-the-checklist
+  - decision-your-own-decisions
+  - decision-one-level-up
+  - decision-interfaces
+  - decision-tasks-for-the-person
+  - decision-bringing-decisions-to-the-person
+  - decision-the-record
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
 delivery-notice:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -31,11 +56,36 @@ escalation:
 field-report:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
+  - rule-ids
   - checks-from-the-trees-binary
   - flake-at-base
   - platform-code-legs
   - test-paths-on-windows
   - tests-spawn-no-processes
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - tst-007
 finding-ref:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -55,15 +105,85 @@ go-package:
 handover:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-tools
+  - se-tools-2
+  - se-tools-3
+  - se-pause
+  - se-outside-issues
+  - catch-up
+  - catch-up-hard-rules
+  - catch-up-procedure
 housekeeping:
   - discover-cheap-load-late
   - guidance-comes-first
 integrator-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - generated-files-are-marked
+  - neutral-example-names
+  - parse-dont-validate
+  - python-ad-hoc-go-system
+  - readme-is-one-page
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
+  - work-copilot
+  - copilot-host-procedure-under-copilot
+  - work-delivery
+  - delivery-integration-branch
+  - delivery-release-kind
+  - delivery-suite-at-a-moved-pin
+  - integrator-procedure
+  - integrator-procedure-2
+  - integrator-release
+  - integrator-escalate-and-improve
+  - work-other-repositories
+  - other-repositories-outside-issues
+  - other-repositories-neutral-by-construction
+  - other-repositories-more-than-one-remote
+  - other-repositories-neutral-workflows
+  - work-provides
+  - provides-what-the-project-provides
+  - provides-adapter-sync-contract
+  - work-scheduling
+  - scheduling-pause
+  - scheduling-freshness-dependencies-and-scheduling
+  - scheduling-expectations-between-modules
+  - scheduling-atomic-issues-batched-boxes
+  - scheduling-unblock-others-first
+  - work-sessions
+  - sessions-session-messages
+  - sessions-visible-sessions
+  - work-without-gh
+  - without-gh-without-gh
+  - without-gh-without-gh-2
+  - without-gh-land
+  - work-worktrees
+  - worktrees-worktrees
+  - worktrees-local-tickets-and-notes
+  - worktrees-every-piece-is-the-worker-s
 landing:
   - discover-cheap-load-late
   - guidance-comes-first
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
 landing-report:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -79,6 +199,89 @@ overhaul:
 overhaul-judgment:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - tst-007
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
+  - wrk-012
+  - wrk-013
 overhaul-questions:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -88,6 +291,17 @@ planned-split:
 pugh:
   - discover-cheap-load-late
   - guidance-comes-first
+  - decision
+  - decision-ask-only-real-choices
+  - decision-the-decision-note
+  - decision-diagrams
+  - decision-the-checklist
+  - decision-your-own-decisions
+  - decision-one-level-up
+  - decision-interfaces
+  - decision-tasks-for-the-person
+  - decision-bringing-decisions-to-the-person
+  - decision-the-record
 python-component:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -131,9 +345,34 @@ research-done:
 research-report:
   - discover-cheap-load-late
   - guidance-comes-first
+  - decision
+  - decision-ask-only-real-choices
+  - decision-the-decision-note
+  - decision-diagrams
+  - decision-the-checklist
+  - decision-your-own-decisions
+  - decision-one-level-up
+  - decision-interfaces
+  - decision-tasks-for-the-person
+  - decision-bringing-decisions-to-the-person
+  - decision-the-record
 researcher-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - generated-files-are-marked
+  - neutral-example-names
+  - parse-dont-validate
+  - python-ad-hoc-go-system
+  - readme-is-one-page
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
+  - researcher-procedure
 retro:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -149,15 +388,202 @@ retro-due:
 retro-judgment:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - tst-007
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
+  - wrk-012
+  - wrk-013
 retro-part:
   - discover-cheap-load-late
   - guidance-comes-first
 retro-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - generated-files-are-marked
+  - neutral-example-names
+  - parse-dont-validate
+  - python-ad-hoc-go-system
+  - readme-is-one-page
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
+  - retro-procedure
 review:
   - discover-cheap-load-late
   - guidance-comes-first
+  - rule-ids
+  - dec-001
+  - dec-002
+  - dec-003
+  - dec-004
+  - dec-005
+  - dec-006
+  - dec-007
+  - dec-008
+  - dec-009
+  - dec-010
+  - dec-011
+  - dec-012
+  - rules-dec
+  - des-001
+  - des-002
+  - des-003
+  - des-004
+  - des-005
+  - des-006
+  - des-007
+  - des-008
+  - des-009
+  - des-010
+  - des-011
+  - des-012
+  - des-013
+  - des-014
+  - des-015
+  - des-016
+  - des-017
+  - des-018
+  - des-019
+  - des-020
+  - rules-des
+  - doc-001
+  - doc-002
+  - doc-003
+  - doc-004
+  - doc-005
+  - doc-006
+  - doc-007
+  - rules-doc
+  - gen-001
+  - gen-002
+  - gen-003
+  - gen-004
+  - gen-005
+  - gen-006
+  - rules-gen
+  - p-go-001
+  - rules-p-go
+  - pub-001
+  - pub-002
+  - pub-003
+  - pub-004
+  - pub-005
+  - pub-006
+  - pub-007
+  - pub-008
+  - rules-pub
+  - rules-tst
+  - tst-001
+  - tst-002
+  - tst-003
+  - tst-004
+  - tst-005
+  - tst-006
+  - tst-007
+  - rules-wrk
+  - wrk-001
+  - wrk-002
+  - wrk-003
+  - wrk-004
+  - wrk-005
+  - wrk-006
+  - wrk-007
+  - wrk-008
+  - wrk-009
+  - wrk-010
+  - wrk-011
+  - wrk-012
+  - wrk-013
 review-declined:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -167,6 +593,27 @@ review-done:
 reviewer-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - generated-files-are-marked
+  - neutral-example-names
+  - parse-dont-validate
+  - python-ad-hoc-go-system
+  - readme-is-one-page
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
+  - reviewer-procedure
 routed:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -230,6 +677,19 @@ work:
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
+  - se-tools
+  - se-tools-2
+  - se-tools-3
+  - se-pause
+  - se-outside-issues
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
 work-file:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -238,9 +698,71 @@ work-file:
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
 work-queue:
   - discover-cheap-load-late
   - guidance-comes-first
 worker-prompt:
   - discover-cheap-load-late
   - guidance-comes-first
+  - generated-files-are-marked
+  - neutral-example-names
+  - parse-dont-validate
+  - python-ad-hoc-go-system
+  - readme-is-one-page
+  - se-agent-guide
+  - se-agents-and-skills
+  - se-neutral-home
+  - se-public-check-lists
+  - se-public-safety
+  - se-repository-hygiene
+  - se-tests
+  - work-model
+  - work-roles-and-flow
+  - work-issues
+  - work-escalation-ladder
+  - work-rules-for-all-roles
+  - work-friction-and-observation
+  - work-tests
+  - work-commands-and-shell
+  - work-copilot
+  - copilot-host-procedure-under-copilot
+  - work-delivery
+  - delivery-integration-branch
+  - delivery-release-kind
+  - delivery-suite-at-a-moved-pin
+  - work-other-repositories
+  - other-repositories-outside-issues
+  - other-repositories-neutral-by-construction
+  - other-repositories-more-than-one-remote
+  - other-repositories-neutral-workflows
+  - work-provides
+  - provides-what-the-project-provides
+  - provides-adapter-sync-contract
+  - work-scheduling
+  - scheduling-pause
+  - scheduling-freshness-dependencies-and-scheduling
+  - scheduling-expectations-between-modules
+  - scheduling-atomic-issues-batched-boxes
+  - scheduling-unblock-others-first
+  - work-sessions
+  - sessions-session-messages
+  - sessions-visible-sessions
+  - work-without-gh
+  - without-gh-without-gh
+  - without-gh-without-gh-2
+  - without-gh-land
+  - worker-environment
+  - worker-procedure
+  - worker-procedure-2
+  - work-worktrees
+  - worktrees-worktrees
+  - worktrees-local-tickets-and-notes
+  - worktrees-every-piece-is-the-worker-s

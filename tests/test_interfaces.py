@@ -189,7 +189,7 @@ def test_the_schema_checks_lists_choices_and_an_interface_without_a_line_is_no_m
 
 
 def test_the_handover_is_the_local_file_its_template_claims_and_no_issue():
-    """The handover is .se/handover.md on the machine (src/skills/catch-up/SKILL.md "Close"): its
+    """The handover is .se/handover.md on the machine (guidance/se/catch-up/02-procedure.md "Close"): its
     template claims that file alone and shapes no issue."""
     applies = template_data("handover")["applies"]
     assert applies["actions"] == ["file.write"] and applies["paths"] == [".se/handover.md"]
@@ -204,7 +204,7 @@ def test_the_handover_is_the_local_file_its_template_claims_and_no_issue():
 
 def test_the_close_on_a_local_device_writes_the_ignored_handover_file_and_files_nothing(
         tmp_path, fake_git_door, fake_processes, capsys, monkeypatch):
-    """The catch-up's Close (src/skills/catch-up/SKILL.md) writes .se/handover.md with the fill it
+    """The catch-up's Close (guidance/se/catch-up/02-procedure.md) writes .se/handover.md with the fill it
     names, from templates/handover.md (`se templates fill handover --path .se/handover.md` writes
     the document the engine's fill makes): git ignores the file and nothing goes to GitHub; the
     next start names it (components/start/status_test.go)."""

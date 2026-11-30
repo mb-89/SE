@@ -1268,7 +1268,7 @@ def test_collect_fills_cells_from_the_older_retro_bullets_and_marks_the_rest_nee
 
 
 def test_the_retro_agent_fills_every_needs_reading_cell_and_takes_a_report_s_answer():
-    agent = (Path(__file__).resolve().parents[1] / "src" / "agents" / "retro.md").read_text(
+    agent = (Path(__file__).resolve().parents[1] / "guidance" / "work" / "retro" / "01-procedure.md").read_text(
         encoding="utf-8")
     assert "Fill every cell of the matrix before you judge." in agent
     assert "take it as it stands and do not redo\n   the analysis" in agent
@@ -1651,7 +1651,7 @@ def test_bless_closes_a_draft_without_findings_with_the_gate_open_in_one_call(
 def test_the_template_and_the_agent_ask_se_once_and_post_the_report_before_the_deck():
     root = Path(retro.__file__).resolve().parents[1]
     template = (root / "templates" / "retro.md").read_text(encoding="utf-8")
-    agent = (root / "src" / "agents" / "retro.md").read_text(encoding="utf-8")
+    agent = (root / "guidance" / "work" / "retro" / "01-procedure.md").read_text(encoding="utf-8")
     collect = template[template.index("<!-- collect:"):template.index("## 2.")]
     assert "top-level SE session" in collect and "does not wait" in collect
     assert "Ask SE for its input" in agent and "Do not wait for it" in agent
@@ -1817,7 +1817,7 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
     assert ("- **1. Refuse a landing whose work issue has no field report** (work, for SE to "
             "bundle; home `scripts/work_tickets.py`; check `field-report`)") in comment
     assert ("- **2. Make the field report a rule of the rule book** (decision, for the owner's "
-            "decision list: it changes a rule; home `src/skills/work-model/") in comment
+            "decision list: it changes a rule; home `guidance/rules") in comment
     assert "- The fake door kept the tests fast." in comment
     assert "The report is in; the retro stays open until every finding has an outcome." in comment
     assert "`retro #30 finding <k>`" in comment

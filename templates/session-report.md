@@ -3,7 +3,7 @@
 # reviewer's, which `se report` posts on the last issue the session closed (an SE, retro or
 # reviewer session that closed none: the last it filed or commented on), after the public check
 # passed on its text. A worker's field report is its pull request's description. The retro reads
-# these as it reads field reports (src/skills/work-model/SKILL.md "Notes, reports and cleanup").
+# these as it reads field reports (guidance/work/05-friction-and-observation.md "Notes, reports and cleanup").
 # Its schema is generated into scripts/interfaces/. scripts/templates.py's docstring owns this
 # note's format.
 name: session-report

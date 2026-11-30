@@ -1,4 +1,4 @@
-# SE's CI, the one check main's ruleset requires by its name `check` (AGENTS.md "Public safety"):
+# SE's CI, the one check main's ruleset requires by its name `check` (guidance/project/public-safety.md):
 # on every pull request and every push to the integration branch, every check the integration runs:
 # the public check's commit gate, the generated layout, the command reference, the
 # hygiene of SE's own checkout, a pull request's field report and the complete suite within its
@@ -63,7 +63,7 @@ jobs:
       - name: Build the se binary the commit gate runs
         if: github.event_name != 'schedule'
         run: go -C components build -o "$HOME/.se/bin/se" ./cmd/se
-      # The work model's issue rule (src/skills/work-model/references/delivery.md "Integration branch"): the
+      # The work model's issue rule (guidance/work/delivery/01-integration-branch.md "Integration branch"): the
       # description names an open work issue, a landing's through the work pull request it lands
       # (`se delivery pr-issues`, components/delivery).
       - name: The pull request names an open work issue

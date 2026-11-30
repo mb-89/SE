@@ -35,7 +35,7 @@ guide (`upgrade_guide.py show --json`).
     locks. It leaves every tracked file as it is and names the pins and locks a newer release
     waits for: the issue that owns a pin moves it, with `se update --pins`.
   - No agent runs it as a step of its own: a hook needs no permission of the session's, which may
-    refuse `/se:update` (rule book [wrk-003](../src/skills/work-model/references/rules.md#wrk-003-every-session-starts-at-the-newest-integration-branch)).
+    refuse `/se:update` (rule book [wrk-003](../guidance/rules/wrk/wrk-003.md)).
   - The binary is put in place for it first, as for the components step below; where it cannot
     be, the update fails open in one line.
   - A move of SE names the version and commit it moved from, `SE: <old> (<commit>) -> <newest>`,
@@ -100,7 +100,7 @@ guide (`upgrade_guide.py show --json`).
   - A listing that fails, prints no table or runs past 60 seconds is one warning line, and the
     greeting still appears; without the setting nothing runs and nothing prints.
 - The outside skills SE's agents rely on (`[roles]` of SE's `se.toml`,
-  [AGENTS.md "Agents and skills"](../AGENTS.md#agents-and-skills)): the greeting names, in one line,
+  [guidance/project/agents-and-skills.md](../guidance/project/agents-and-skills.md)): the greeting names, in one line,
   each one whose plugin the session lacks, with the roles that rely on it.
   - A plugin counts as present where Claude Code's record of the installed plugins names it with
     its marketplace, or where it is cloned into `~/.claude/skills/` (as the cloud's SE is).

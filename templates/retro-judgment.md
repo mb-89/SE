@@ -7,7 +7,7 @@ version: 1.0.0
 kind: block
 reader: fleet
 says: "A retro's judged block: the findings, the classes and what went well, as JSON under its marker."
-tags: ["retro"]
+tags: ["retro", "rules", "gen", "des", "tst", "doc", "wrk", "dec", "pub", "p-go"]
 checker: retro:judgment_problems
 adapter:
   json_after: <!-- se:retro-yaml -->

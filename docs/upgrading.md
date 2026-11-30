@@ -130,7 +130,7 @@ ignored without a word, so the checks catch them.
 
 - **Change:** `deck.py build` refuses a decision note (a note with a `pugh` fence) unless it has
   `## Current situation`, `## The problem` and `## What others do`, in that order, before the
-  fence ([decision skill](../src/skills/decision/SKILL.md)).
+  fence ([decision skill](../guidance/decision/00-decision.md)).
 - **Steps:** in each decision note, add `## What others do` between `## The problem` and the
   fence: at least two outside tools or conventions, each with what it does and an example.
 - **Check:** this prints nothing:
@@ -397,7 +397,7 @@ On main, released as 17.0.0 at the next release.
 
 - **Change:** CI's release-kind gate refuses a pull request into the integration branch whose
   description states no release kind: a field report's `**Release kind:** <kind> — <reason>`, or a
-  line `Release-kind: <patch|minor|major>` ([Release kind](../src/skills/work-model/references/delivery.md#release-kind)).
+  line `Release-kind: <patch|minor|major>` ([Release kind](../guidance/work/delivery/02-release-kind.md)).
   - The owner's housekeeping pull request is not exempt.
   - SE ships the gate as the action `release-kind`, which every project holds:
     `se_workflows.py check` fails while a project holding SE's copies lacks it.
@@ -821,8 +821,7 @@ On main, released as 17.0.0 at the next release.
 ### The public check is the se binary's
 
 - **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
-  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
-  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
+  `se public-check rewrite` (components/public-check, [guidance/project/public-safety.md](../guidance/project/public-safety.md)); the public list is the binary's own.
   - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
     them until the next major removes them; `scripts/public-check-terms.toml` is gone.
   - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
@@ -857,6 +856,25 @@ On main, released as 17.0.0 at the next release.
 - **Steps:** replace each call of `pr_issues.py` in the project's own scripts and workflows by
   `se delivery pr-issues`, with the same options.
 - **Check:** `git grep -n 'pr_issues\.py' -- . ':!*.md'` prints nothing.
+
+### The rules, the work model and SE's AGENTS.md are guidance notes
+
+- **Change:** every rule is the note `guidance/rules/<section>/<id>.md`, and the rule book file
+  `src/skills/work-model/references/rules.md` is gone ([Moving SE's guidance into
+  notes](guidance.md#moving-ses-guidance-into-notes)).
+  - The work model, catch-up and decision skills are notes under `guidance/work/`,
+    `guidance/se/catch-up/` and `guidance/decision/`; each skill keeps its name, as the note
+    that opens its parts. The agents keep their box; their procedures are notes too.
+  - `rule_book.py --book` is a deprecated alias until the next major; `--tree` checks the notes.
+  - The rules page counts one rule per guidance note: the interface template `rules-page` 2.0.0
+    takes `count` and `rows` alone.
+- **Steps:** in the project, rewrite each link into SE's rule book or work model to the note that
+  holds its text now: a rule's anchor `rules.md#<id>-<name>` to `guidance/rules/<section>/<id>.md`
+  of the se root, a work-model section to its note under `guidance/work/`.
+  - Move the guidance of the project's `AGENTS.md` into its own `guidance/project/` notes, and keep
+    in `AGENTS.md` the setup command and the line that the guidance command comes first.
+- **Check:** `git grep -nE 'references/rules\.md|work-model/SKILL\.md|work-model/references/'`
+  prints nothing, and `uv run --no-project python <se>/scripts/se_guidance.py check` exits 0.
 
 ## obs 6
 
@@ -1075,7 +1093,7 @@ kern names `kern/v4/`.
 
 - **Change:** every work issue is on exactly one part, a label `part:<name>` with a description
   (`work_tickets.py part add|list`), and a box owns parts through leases, refs
-  `refs/claims/part/<name>` ([Atomic issues, batched boxes](../src/skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+  `refs/claims/part/<name>` ([Atomic issues, batched boxes](../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)).
   - `work_tickets.py file` requires `--part` (but with `--not-ready`), takes `--fix`, and has no
     `--attach` or `--separate`; each draft of `file-drafts` names its `part`; `start` has no
     `--separate`.

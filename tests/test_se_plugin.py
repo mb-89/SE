@@ -30,6 +30,8 @@ def checkout(tmp_path_factory):
     shutil.copytree(ROOT / "guidance", root / "guidance")
     shutil.copytree(ROOT / "templates", root / "templates")
     shutil.copytree(ROOT / "docs", root / "docs")  # the pages the agents and skills link
+    (root / "components").mkdir()
+    shutil.copy(ROOT / "components" / "README.md", root / "components")  # the project guidance links it
     shutil.copytree(ROOT / "scripts", root / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / ".github" / "ISSUE_TEMPLATE", root / ".github" / "ISSUE_TEMPLATE")
     shutil.copy(ROOT / ".github" / "pull_request_template.md", root / ".github")
@@ -57,9 +59,9 @@ def _pages_before_templates(found) -> dict[PurePosixPath, bytes]:
         skills: page(skills, "Skills", f"The {len(found.skills)} skills SE loads, each by its name and when it "
                      "is used; each guidance note is a skill too, listed with the rules.",
                      ("Skill", "When it is used"), found.skills),
-        rules: page(rules, "Rules", f"The {found.rules} rules in force: the rule book's {len(found.book)} and "
-                    f"{len(found.notes)} guidance notes, the notes after the book.",
-                    ("Rule", "What it says"), [*found.book, *found.notes]),
+        rules: page(rules, "Rules", f"The {found.rules} rules in force, one per guidance note: each rule of "
+                    "the rule book (guidance/rules) and every other note.",
+                    ("Rule", "What it says"), found.notes),
         agents: page(agents, "Sub-agents", f"The {len(found.subagents)} sub-agents SE starts, every agent but "
                      "SE itself, each by its name and what it does.", ("Sub-agent", "What it does"),
                      found.subagents),
@@ -73,9 +75,9 @@ def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_by
     written = se_plugin.pages(found)
     before = _pages_before_templates(found)
     counts = {"skills-page": {"count": len(found.skills)},
-              "rules-page": {"count": found.rules, "book": len(found.book), "notes": len(found.notes)},
+              "rules-page": {"count": found.rules},
               "sub-agents-page": {"count": len(found.subagents)}}
-    rows = {"skills-page": found.skills, "rules-page": [*found.book, *found.notes],
+    rows = {"skills-page": found.skills, "rules-page": found.notes,
             "sub-agents-page": found.subagents}
     expected = se_plugin.expected(ROOT)
     assert sorted(se_plugin.PAGES.values()) == sorted(counts)
@@ -91,8 +93,7 @@ def test_each_layout_page_through_its_template_is_the_committed_page_byte_for_by
 
 
 def test_a_layout_page_escapes_a_bar_and_folds_whitespace_in_its_cells_as_before():
-    found = se_plugin.Inventory(skills=(("a|b", "one  |\n two"),), book=(("gen-001", "Mechanize first"),),
-                                notes=(), subagents=())
+    found = se_plugin.Inventory(skills=(("a|b", "one  |\n two"),), notes=(("gen-001", "Mechanize first"),), subagents=())
     assert se_plugin.pages(found) == _pages_before_templates(found)
     assert b"| `a\\|b` | one \\| two |" in se_plugin.pages(found)[PurePosixPath("docs/skills.md")]
     assert se_plugin.pages(found)[PurePosixPath("docs/sub-agents.md")].endswith(b"|---|---|\n")
@@ -127,7 +128,7 @@ def suite_run(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch, confte
         "from pathlib import Path\n"
         "def test_the_layout_has_the_change():\n"
         "    root = Path(__file__).resolve().parents[1]\n"
-        "    text = (root / 'skills' / 'work-model' / 'SKILL.md').read_text(encoding='utf-8')\n"
+        "    text = (root / 'skills' / 'update' / 'SKILL.md').read_text(encoding='utf-8')\n"
         "    assert 'unbuilt change' in text\n", encoding="utf-8", newline="\n")
     return pytester.runpytest_inprocess("-q", "-p", "no:cacheprovider", "tests/test_probe.py",
                                         plugins=[SuiteWiring(conftest)])
@@ -140,14 +141,14 @@ def test_the_suite_builds_an_unbuilt_source_change_before_its_tests(pytester, mo
                     ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy(ROOT / "se.toml", checkout)
     assert se_plugin.main(["build", "--root", str(checkout)]) == 0
-    source = checkout / "src" / "skills" / "work-model" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     source.write_text(source.read_text(encoding="utf-8") + "\nAn unbuilt change.\n", encoding="utf-8", newline="\n")
     assert se_plugin.differences(checkout)
     conftest = pytestconfig.pluginmanager.get_plugin(str(ROOT / "tests" / "conftest.py"))
     assert conftest is not None, "tests/conftest.py is this run's conftest"
     result = suite_run(pytester, monkeypatch, conftest)
     assert result.ret == 0, result.stdout.str() + result.stderr.str()
-    assert "se_plugin.py build: wrote skills/work-model/SKILL.md" in result.stdout.str()
+    assert "se_plugin.py build: wrote skills/update/SKILL.md" in result.stdout.str()
     assert se_plugin.differences(checkout) == []
 
 
@@ -350,19 +351,19 @@ def test_the_cloud_install_clones_the_plugin_and_each_role_prompt_names_a_built_
 @pytest.mark.parametrize("named", ("`uv run python scripts/deck.py build`", "<se checkout>/scripts/se_modules.py",
                                    "${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh"))
 def test_a_source_naming_a_script_without_ses_root_is_refused(checkout, capsys, named):
-    source = checkout / "src" / "skills" / "decision" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     original = source.read_text(encoding="utf-8")
     source.write_text(original + f"\nRun {named}.\n", encoding="utf-8", newline="\n")
     try:
         assert se_plugin.main(["check", "--root", str(checkout)]) == 2
-        assert "src/skills/decision/SKILL.md:" in capsys.readouterr().err
+        assert "src/skills/update/SKILL.md:" in capsys.readouterr().err
         assert se_plugin.main(["build", "--root", str(checkout)]) == 2
     finally:
         source.write_text(original, encoding="utf-8", newline="\n")
 
 
 def test_a_script_under_ses_root_a_relative_link_and_another_folder_pass(checkout):
-    source = checkout / "src" / "skills" / "decision" / "SKILL.md"
+    source = checkout / "src" / "skills" / "update" / "SKILL.md"
     original = source.read_text(encoding="utf-8")
     source.write_text(original + "\nRun `uv run --no-project python <se>/scripts/deck.py`, see "
                       "[it](../../../scripts/deck.py) and `src/scripts/`.\n", encoding="utf-8", newline="\n")

@@ -1,7 +1,10 @@
 package docs
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"se/components/render/pyjson"
@@ -205,4 +208,105 @@ func containsInt(list []int, item int) bool {
 		}
 	}
 	return false
+}
+
+// areas are the rule book's cross-cutting sections in their order; a project's section, `p-<name>`,
+// follows them by name (scripts/rule_book.py AREAS).
+var areas = []string{"gen", "des", "tst", "doc", "wrk", "dec", "pub"}
+
+// noteBody is a note's body lines after its frontmatter, the blank lines around it dropped.
+func noteBody(text string) []string {
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	start := 0
+	if len(lines) > 0 && lines[0] == "---" {
+		for n := 1; n < len(lines); n++ {
+			if lines[n] == "---" {
+				start = n + 1
+				break
+			}
+		}
+	}
+	for start < len(lines) && strings.TrimSpace(lines[start]) == "" {
+		start++
+	}
+	end := len(lines)
+	for end > start && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	return lines[start:end]
+}
+
+// AssembleRules is the book the rules' notes under tree make, as scripts/rule_book.py `assemble`
+// makes it: the note RuleHead first, then each section folder's note `rules-<prefix>.md`, its
+// heading `# ` one level down, and its rules in id order, each heading `# ` two levels down.
+func AssembleRules(tree string) (string, error) {
+	var out []string
+	add := func(lines []string) { out = append(append(out, lines...), "") }
+	read := func(path string) ([]string, error) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		return noteBody(string(data)), nil
+	}
+	head, err := read(filepath.Join(tree, RuleHead))
+	if err != nil {
+		return "", err
+	}
+	add(head)
+	entries, err := os.ReadDir(tree)
+	if err != nil {
+		return "", err
+	}
+	var folders []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			folders = append(folders, entry.Name())
+		}
+	}
+	rank := func(prefix string) int {
+		for n, area := range areas {
+			if area == prefix {
+				return n
+			}
+		}
+		return len(areas)
+	}
+	sort.SliceStable(folders, func(a, b int) bool {
+		if rank(folders[a]) != rank(folders[b]) {
+			return rank(folders[a]) < rank(folders[b])
+		}
+		return folders[a] < folders[b]
+	})
+	for _, prefix := range folders {
+		folder := filepath.Join(tree, prefix)
+		section := "rules-" + prefix + ".md"
+		lines, err := read(filepath.Join(folder, section))
+		if err != nil {
+			return "", err
+		}
+		if len(lines) > 0 && strings.HasPrefix(lines[0], "# ") {
+			lines = append([]string{"#" + lines[0]}, lines[1:]...)
+		}
+		add(lines)
+		names, err := filepath.Glob(filepath.Join(folder, "*.md"))
+		if err != nil {
+			return "", err
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if filepath.Base(name) == section {
+				continue
+			}
+			lines, err := read(name)
+			if err != nil {
+				return "", err
+			}
+			if len(lines) > 0 && strings.HasPrefix(lines[0], "# ") {
+				lines = append([]string{"##" + lines[0]}, lines[1:]...)
+			}
+			add(lines)
+		}
+	}
+	return strings.Join(out, "\n"), nil
 }

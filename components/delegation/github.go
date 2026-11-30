@@ -18,7 +18,7 @@ import (
 // reaches GraphQL. Tests answer it with a fake (Door).
 
 // WithoutGh is the work model's page on working without gh, which a refusal names.
-const WithoutGh = "src/skills/work-model/references/without-gh.md#without-gh"
+const WithoutGh = "guidance/work/without-gh/01-without-gh.md"
 
 // MissingGh is the refusal where gh is not usable; the command line names the command before it.
 type MissingGh struct{ Text string }

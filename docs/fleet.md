@@ -73,7 +73,7 @@ its order ([components/README.md](../components/README.md#the-work-queue)).
   [worker limit](settings.md#workers) leaves room. The person, only with `--role person`: Needs
   you, Owner steps. No agent role is offered what needs the person.
 - **Idle.** Once a role's places are empty its queue goes on with Clarify backlog, Open notes and
-  Not delivered; while the fleet is [paused](../src/skills/work-model/references/scheduling.md#pause)
+  Not delivered; while the fleet is [paused](../guidance/work/scheduling/01-pause.md)
   every agent role's one item is Paused.
 - **Order.** Within a place: most open issues unblocked first, then the oldest, then the
   repository's place in the work root, then the lowest number; each item's `why` names them.
@@ -87,7 +87,7 @@ greeting take their answers from it; a script asks `se work-queue answer` with w
 
 ## Leftovers
 
-Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../src/skills/work-model/SKILL.md#done-work-leaves-nothing-behind)).
+Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../guidance/work/05-friction-and-observation.md#done-work-leaves-nothing-behind)).
 `work_tickets.py leftovers` lists what is still there a day after it last changed, by kind, each
 with its last commit and age; it only reads. The start report names them in one line, `Leftovers:`,
 with the command.
@@ -119,7 +119,7 @@ costs no model tokens. It reads from GitHub alone:
   whose issue or branch moved within the [fleet lease](#fleet-check).
 
 - Where startable work waits, no integrator runs, the [worker limit](settings.md#workers) leaves room and the
-  fleet is not [paused](../src/skills/work-model/references/scheduling.md#pause), `--fire`
+  fleet is not [paused](../guidance/work/scheduling/01-pause.md), `--fire`
   fires the scheduled task whose session is a fresh integrator, once, and names its session;
   `--dry-run` prints that fire and makes none. Anything else fires nothing and says why.
 - The workflow [.github/workflows/dispatch.yml](../.github/workflows/dispatch.yml) runs it every four
@@ -130,7 +130,7 @@ costs no model tokens. It reads from GitHub alone:
   shows it (an https URL ending in `/trig_<id>/fire`, which names the task's id), and
   `SE_DISPATCH_TOKEN`, that trigger's token. While either is unset, the workflow runs `--dry-run`.
 - Setting them, and creating the scheduled task, are steps only the person takes
-  ([Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)).
+  ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
 - Switch it off by disabling the workflow (the Actions tab, or `gh workflow disable dispatch.yml`)
   or by deleting either secret; an open `pause` issue holds it with the rest of the fleet.
 
@@ -167,7 +167,7 @@ the label `repo:<name>`.
   each, which the workflow hands gh as its
   `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
   only the person takes
-  ([Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)).
+  ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
 - **A change:** a setting changes in `fleet/settings.toml`, and its landing on main applies it
   everywhere; `se new repo` applies the same file to a new repository
   ([New repository](applications.md#new-repository)).
@@ -175,7 +175,7 @@ the label `repo:<name>`.
 ## Source parity
 
 The same tree may be held by more than one remote or checkout
-([More than one remote](../src/skills/work-model/references/other-repositories.md#more-than-one-remote)).
+([More than one remote](../guidance/work/other-repositories/03-more-than-one-remote.md)).
 `work_tickets.py parity` compares two commits' trees, such as `origin/main` and
 `mirror/main`, path by path, by mode and object id, and only reads (`git ls-tree`).
 
@@ -193,7 +193,7 @@ The same tree may be held by more than one remote or checkout
 A bug fix is an atomic issue of its own, labelled `fix` beside its part (`work_tickets.py file
 --part <name> --fix`): the box that holds its part takes it at its next pull, and a fix starts a box
 of its own only where no other ready work exists (the work model's
-[Atomic issues, batched boxes](../src/skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+[Atomic issues, batched boxes](../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)).
 
 The person, 29 Nov, which the rule follows: "Bugfixes then could also be their own issues, right?
 The idea is just a bug fix just gets put onto an already running box. It doesn't start its new box."
@@ -206,7 +206,7 @@ an issue for a bug fix."
 
 A piece a partial landing leaves is no such fix: its home is an issue that holds its work,
 natively blocked outside the worker's batch
-([Every piece is the worker's](../src/skills/work-model/references/worktrees.md#every-piece-is-the-workers)).
+([Every piece is the worker's](../guidance/work/worktrees/03-every-piece-is-the-worker-s.md)).
 
 ## Retro due
 
@@ -430,7 +430,7 @@ whose work pull request has no reviewer's `pass` or `pass with open points` of t
 (`review.py file`'s comment), before anything is pushed, naming the risks and this setting.
 
 `review_gate_risky` lists the kinds that count as risky, all four built in: a major release, a
-change to the rule book (AGENTS.md, the work model's rules.md), to an agent's role file
+change to the rule book (AGENTS.md, a rule's note under `guidance/rules/`), to an agent's role file
 (`src/agents/`), or one that rewrites history. [scripts/review_gate.py](../scripts/review_gate.py)
 owns each kind and the decision.
 

@@ -31,17 +31,26 @@ def rule(rule_id="gen-001", name="A rule", statement="State the rule in one sent
                        implementation=implementation, related=related) + extra
 
 
-def book(*sections: tuple[str, list[str]]) -> str:
-    text = "# Rules\n\n"
+def book(*sections: tuple[str, list[str]], header: str = "# Rules\n") -> dict[str, str]:
+    """The rules' notes of `sections` (each its prefix and its rules' texts), each its path in the
+    tree and its text: the header note, each section's note and one note per rule, named by its id."""
+    notes = {rule_book.HEAD: f"---\nname: rule-ids\ndescription: 'Ids.'\n---\n\n{header}"}
     for prefix, rules in sections:
-        text += f"## {prefix}: a section\n\n" + "\n".join(rules) + "\n"
-    return text
+        notes[f"{prefix}/rules-{prefix}.md"] = (f"---\nname: rules-{prefix}\ndescription: 'A section.'\n---\n\n"
+                                                f"# {prefix}: a section\n")
+        for text in rules:
+            rule_id = text.split()[1]
+            notes[f"{prefix}/{rule_id}.md"] = (f"---\nname: {rule_id}\ndescription: 'A rule.'\n---\n\n"
+                                               + text.removeprefix("##"))
+    return notes
 
 
-def run(tmp_path, capsys, text: str) -> tuple[int, str]:
-    path = tmp_path / "rules.md"
-    path.write_text(text, encoding="utf-8")
-    code = rule_book.main(["--book", str(path)])
+def run(tmp_path, capsys, notes: dict[str, str]) -> tuple[int, str]:
+    tree = tmp_path / "rules"
+    for path, text in notes.items():
+        (tree / path).parent.mkdir(parents=True, exist_ok=True)
+        (tree / path).write_text(text, encoding="utf-8")
+    code = rule_book.main(["--tree", str(tree)])
     return code, capsys.readouterr().out
 
 
@@ -85,14 +94,14 @@ def test_a_rule_outside_its_section_is_refused(tmp_path, capsys):
 
 
 def test_a_duplicate_id_is_refused(tmp_path, capsys):
-    code, out = run(tmp_path, capsys, book(("gen", [rule(), rule(name="Another")])))
+    code, out = run(tmp_path, capsys, book(("gen", [rule()]), ("des", [rule(name="Another")])))
     assert code == 1
     assert "duplicate id gen-001" in out
 
 
 def test_a_reused_retired_id_is_refused(tmp_path, capsys):
     retired = rule(extra="- **Retired:** its intent no longer holds.\n")
-    code, out = run(tmp_path, capsys, book(("gen", [retired, rule(name="A new rule")])))
+    code, out = run(tmp_path, capsys, book(("gen", [retired]), ("des", [rule(name="A new rule")])))
     assert code == 1
     assert "gen-001 reuses a retired id" in out
 
@@ -114,8 +123,9 @@ def test_a_rule_missing_its_sentence_or_with_two_is_refused(tmp_path, capsys):
 
 
 def test_a_related_id_and_a_mapped_id_must_exist(tmp_path, capsys):
-    text = "| Principle | Rule |\n|---|---|\n| 1 | gen-009 |\n\n" + book(("gen", [rule(related="gen-002")]))
-    code, out = run(tmp_path, capsys, text)
+    notes = book(("gen", [rule(related="gen-002")]),
+                 header="# Rules\n\n| Principle | Rule |\n|---|---|\n| 1 | gen-009 |\n")
+    code, out = run(tmp_path, capsys, notes)
     assert code == 1
     assert "Related names 'gen-002'" in out
     assert "principle 1 maps to 'gen-009'" in out
@@ -141,9 +151,43 @@ def test_a_frozen_line_does_not_count_as_a_live_implementation(tmp_path, capsys)
     assert "p-go-001" not in out
 
 
-def test_a_missing_book_is_a_setup_error(tmp_path, capsys):
+def test_the_deprecated_book_still_checks_a_one_file_book(tmp_path, capsys):
+    book = tmp_path / "rules.md"
+    book.write_text("# Rules\n\n## gen: a section\n\n" + rule(statement=""), encoding="utf-8")
+    assert rule_book.main(["--book", str(book)]) == 1
+    captured = capsys.readouterr()
+    assert "--book is deprecated" in captured.err
+    assert "gen-001: missing the one sentence stating the rule" in captured.out
     assert rule_book.main(["--book", str(tmp_path / "none.md")]) == 2
-    assert "cannot read the rule book" in capsys.readouterr().err
+
+
+def test_a_missing_tree_is_a_setup_error(tmp_path, capsys):
+    assert rule_book.main(["--tree", str(tmp_path / "none")]) == 2
+    assert "there is no folder of rule notes" in capsys.readouterr().err
+
+
+def test_a_note_named_unlike_its_file_or_outside_a_section_folder_is_refused(tmp_path, capsys):
+    notes = book(("gen", [rule()]))
+    notes["gen/gen-001.md"] = notes["gen/gen-001.md"].replace("name: gen-001", "name: mechanize")
+    notes["gen/deep/gen-002.md"] = notes["gen/rules-gen.md"]
+    code, out = run(tmp_path, capsys, notes)
+    assert code == 1
+    assert "gen/gen-001.md:1: the note's name 'mechanize' is not its file's 'gen-001'" in out
+    assert "gen/deep/gen-002.md:0: a rule note stands in its section's folder" in out
+
+
+def test_a_section_folder_without_its_note_is_refused(tmp_path, capsys):
+    notes = book(("gen", [rule()]))
+    del notes["gen/rules-gen.md"]
+    code, out = run(tmp_path, capsys, notes)
+    assert code == 1
+    assert "the section 'gen' has no note rules-gen.md" in out
+
+
+def test_a_problem_names_the_note_and_its_line(tmp_path, capsys):
+    code, out = run(tmp_path, capsys, book(("gen", [rule(statement="")])))
+    assert code == 1
+    assert "rules/gen/gen-001.md:6: gen-001: missing the one sentence stating the rule" in out
 
 
 def test_se_rule_book_passes_and_lists_its_judgment_rules(capsys):

@@ -2,8 +2,8 @@
 // docs/documentation.md "Documentation" owns what it builds and where it is published.
 //
 // The build reads a copy of the manifest's folder (ReadingCopy): no dot entries, no `__pycache__`,
-// no note asking for a verdict (WithoutVerdict), the rule book shown as one table of its rules with a
-// note per rule (RuleTable), and, where the folder holds a RUNME.sh, that script run once in the copy
+// no note asking for a verdict (WithoutVerdict), the rules' notes shown as one table with a note per
+// rule (RuleTable), and, where the folder holds a RUNME.sh, that script run once in the copy
 // first, so the command fence's run of it there only hands `--help` on. obs then builds the copy
 // through its adapter with obs's default lints; every warning, long paragraphs, broken links and
 // missing notes included, fails the build. Exit code 0: built without a warning; 1: the build failed
@@ -25,8 +25,12 @@ import (
 // Manifest is the manifest note the build reads by default, in SE's checkout.
 const Manifest = "docs.md"
 
-// Book is the rule book's place in the manifest's folder; the build shows it as one table of its rules.
-var Book = filepath.Join("src", "skills", "work-model", "references", "rules.md")
+// RuleTree is the rules' notes in the manifest's folder, and RuleHead the note that opens them; the
+// build shows them as one table on RuleHead's page (scripts/rule_book.py, there is no book file).
+var RuleTree = filepath.Join("guidance", "rules")
+
+// RuleHead is the note of the rules' ids and shape, the page the table stands on.
+const RuleHead = "rule-ids.md"
 
 // coreConfig is obs's core configuration for the build: its lints at obs's defaults.
 func coreConfig(manifest string) string {
@@ -162,10 +166,37 @@ func ReadingCopy(folder, copy string) error {
 	return err
 }
 
-// eachNote calls change on the text of each Markdown note under root that is no symbolic link,
-// writing back what it changed.
-func eachNote(root string, change func(string) string) error {
-	return filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+// noteLink is a relative Markdown link to a note: its target, with no anchor.
+var noteLink = regexp.MustCompile(`(\]\()([^)\s#:]+\.md)(\))`)
+
+// RuleTable shows the copy's rules as one table: the note that opens them (RuleHead) becomes the
+// page of the book the notes make (RuleBook of AssembleRules), and each rule's note its
+// documentation form, its frontmatter its name, section and Why, in its own place; every link to a
+// rule's note is pointed at it by its path from the copy's root, the one form obs-html opens a note
+// by. A vault without the rules' notes is left as it is.
+func RuleTable(vault string) error {
+	tree := filepath.Join(vault, RuleTree)
+	if _, err := os.Stat(filepath.Join(tree, RuleHead)); err != nil {
+		return nil
+	}
+	text, err := AssembleRules(tree)
+	if err != nil {
+		return err
+	}
+	shown := RuleBook(text)
+	if err := os.WriteFile(filepath.Join(tree, RuleHead), []byte(shown.Page), 0o644); err != nil {
+		return err
+	}
+	rules := map[string]bool{}
+	for _, name := range shown.Order {
+		id := strings.TrimSuffix(name, ".md")
+		prefix := id[:strings.LastIndex(id, "-")]
+		if err := os.WriteFile(filepath.Join(tree, prefix, name), []byte(shown.Notes[name]), 0o644); err != nil {
+			return err
+		}
+		rules[filepath.ToSlash(filepath.Join(RuleTree, prefix, name))] = true
+	}
+	return filepath.Walk(vault, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !strings.HasSuffix(path, ".md") {
 			return err
 		}
@@ -173,50 +204,19 @@ func eachNote(root string, change func(string) string) error {
 		if err != nil {
 			return err
 		}
-		if changed := change(string(data)); changed != string(data) {
+		dir, _ := filepath.Rel(vault, filepath.Dir(path))
+		changed := noteLink.ReplaceAllStringFunc(string(data), func(found string) string {
+			m := noteLink.FindStringSubmatch(found)
+			target := filepath.ToSlash(filepath.Clean(filepath.Join(dir, m[2])))
+			if !rules[target] {
+				return found
+			}
+			return m[1] + target + m[3]
+		})
+		if changed != string(data) {
 			return os.WriteFile(path, []byte(changed), info.Mode().Perm())
 		}
 		return nil
-	})
-}
-
-// link is a Markdown link's target into the rule book: its path and its anchor.
-var link = regexp.MustCompile(`(\]\()([^)\s#]*rules\.md)#([^)\s]+)(\))`)
-
-// RuleTable shows the copy's rule book as one table of its rules: its page and a note per rule
-// beside it (RuleBook), and every link to a rule's heading pointed at that rule's note by its path
-// from the copy's root, the one form obs-html opens a note by. A vault without the book is left as
-// it is; a rule note that would overwrite a file is an error naming it.
-func RuleTable(vault string) error {
-	book := filepath.Join(vault, Book)
-	data, err := os.ReadFile(book)
-	if err != nil {
-		return nil
-	}
-	shown := RuleBook(string(data))
-	for _, name := range shown.Order {
-		if _, err := os.Lstat(filepath.Join(filepath.Dir(book), name)); err == nil {
-			return fmt.Errorf("the rule note %s would overwrite the file of that name beside the rule book; rename that file",
-				filepath.ToSlash(filepath.Join(filepath.Dir(Book), name)))
-		}
-	}
-	if err := os.WriteFile(book, []byte(shown.Page), 0o644); err != nil {
-		return err
-	}
-	for _, name := range shown.Order {
-		if err := os.WriteFile(filepath.Join(filepath.Dir(book), name), []byte(shown.Notes[name]), 0o644); err != nil {
-			return err
-		}
-	}
-	return eachNote(vault, func(text string) string {
-		return link.ReplaceAllStringFunc(text, func(found string) string {
-			m := link.FindStringSubmatch(found)
-			id, ok := shown.Anchors[m[3]]
-			if !ok {
-				return found
-			}
-			return m[1] + filepath.ToSlash(filepath.Join(filepath.Dir(Book), id+".md")) + m[4]
-		})
 	})
 }
 

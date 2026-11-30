@@ -169,7 +169,7 @@ func runnable(path string) bool {
 
 // HooksTest is whether the hooks hold: the project's checkout runs se's git hooks, its
 // core.hooksPath naming a folder that holds every file of `<se>/.githooks`, each executable
-// (AGENTS.md "Public safety", setup.sh sets it).
+// (guidance/project/public-safety.md, setup.sh sets it).
 func HooksTest(ctx context.Context, se, root string) SelfTest {
 	test := SelfTest{Name: "hooks"}
 	if root == "" || !exists(filepath.Join(root, ".git")) {

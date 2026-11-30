@@ -34,6 +34,12 @@ and git's first commit on `main` as the [project identity](settings.md#project-s
   `kern-release.yml` with its folder — the way SE builds `se` (`components/release.toml`,
   `se-release.yml`).
   - It calls that workflow's copy, which `se_workflows.py write` adds ([Workflows](running.md#workflows)).
+- **Its guidance:** the application's guidance lives in its own `guidance/` tree, never in its
+  `AGENTS.md`, which keeps only the setup command and the line that the guidance command comes
+  first ([Moving SE's guidance into notes](guidance.md#moving-ses-guidance-into-notes)).
+  - What is its repository's own (its commands, its tests) goes in `guidance/project/`, which a
+    project that uses it as a module does not read.
+  - `se component add` makes an ad hoc component's empty `guidance/` too.
 - **GitHub stays the owner's:** the last line names the owner's step, creating the repository with
   its ruleset and the first push. The command does nothing on GitHub.
 
@@ -99,7 +105,7 @@ It places it in the ad hoc wiring overlay `.se/wiring.toml` that the core reads 
 `wiring.toml`. Restart the core to run it, about 30 ms; it is never tracked.
 
 An ad hoc solution stays untracked until it earns its place
-([gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first)).
+([gen-001](../guidance/rules/gen/gen-001.md)).
 
 The core counts each call of an ad hoc component and each run of an untracked script into
 `.se/usage/adhoc.jsonl`, and `work_tickets.py`'s retro ([Retro due](fleet.md#retro-due)) lists a component

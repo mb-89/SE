@@ -819,7 +819,7 @@ class Start:
                                                       self.project.as_posix()))
 
     def hooks(self) -> None:
-        """The hooks (AGENTS.md "Public safety"): a checkout whose core.hooksPath is unset gets se's hooks,
+        """The hooks (guidance/project/public-safety.md): a checkout whose core.hooksPath is unset gets se's hooks,
         as setup.sh sets them; the se binary's start-hooks owns which (components/start)."""
         if not self.hook or self.compact or not self.manifest.is_file():
             return

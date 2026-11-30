@@ -27,7 +27,7 @@ def test_the_gate_is_off_without_its_setting_and_lands_everything():
 @pytest.mark.parametrize(("facts", "risks"), [
     (gate.facts("major", ["README.md"], ""), ("major",)),
     (gate.facts("minor", ["AGENTS.md"], ""), ("rule-book",)),
-    (gate.facts("patch", ["src/skills/work-model/references/rules.md"], ""), ("rule-book",)),
+    (gate.facts("patch", ["guidance/rules/pub/pub-001.md"], ""), ("rule-book",)),
     (gate.facts("minor", ["src/agents/worker.md"], ""), ("role-file",)),
     (gate.facts("minor", ["components/public-check/rewrite.go"], ""), ("history",)),
     (gate.facts("minor", ["README.md"], "Standard; it rewrites history on main"), ("history",)),

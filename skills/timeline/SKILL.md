@@ -42,4 +42,4 @@ each issue in the lane the work queue gives it:
   from GitHub, no table, artifact or page put together from issues to stand in for it.
 - A page that shows something wrong or misses something is a work issue for
   the render component's Timeline (components/render/timeline), filed as the work model's issues are
-  ([work-model](../work-model/SKILL.md)), never a page made by hand.
+  ([work-model](../../guidance/work/00-work-model.md)), never a page made by hand.

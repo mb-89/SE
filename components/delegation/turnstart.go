@@ -128,7 +128,7 @@ func (env Env) turnStartParts(ctx context.Context, repo Repo, allRepos bool) tur
 func errText(err error) string { return strings.TrimSpace(err.Error()) }
 
 // turnStartLines are the turn start's report: one heading line per part with its count or answer,
-// each item indented below it, in the order SE acts on them (src/agents/se.md "Turn-start check").
+// each item indented below it, in the order SE acts on them (guidance/se/01-tools.md "Turn-start check").
 func (env Env) turnStartLines(p turnParts, repo Repo, claims func([]*Obj) []string) []string {
 	var lines []string
 	section := func(title string, err error, items []string) {

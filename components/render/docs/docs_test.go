@@ -70,39 +70,48 @@ func TestADestinationInsideTheManifestFolderIsRefusedBeforeAnyCopy(t *testing.T)
 	}
 }
 
-func TestARuleNoteThatWouldOverwriteAFileFailsTheBuildNamingIt(t *testing.T) {
-	b, errs := builder(t)
-	vault := filepath.Join(t.TempDir(), "vault")
-	write(t, filepath.Join(vault, notes, "rules.md"), "# Rules\n\n## gen: everything\n\n### gen-001 A rule\n\nOne sentence.\n")
-	write(t, filepath.Join(vault, notes, "gen-001.md"), "mine\n")
-	write(t, filepath.Join(vault, "docs.md"), "---\ntitle: t\n---\n")
-	before := files(t, vault)
-	if code := b.Build(context.Background(), Options{Source: filepath.Join(vault, "docs.md"), Destination: filepath.Join(t.TempDir(), "out.html")}); code != 1 {
-		t.Fatalf("code %d", code)
-	}
-	if !strings.Contains(errs.String(), notes+"gen-001.md") {
-		t.Fatalf("said %q", errs)
-	}
-	if !reflect.DeepEqual(files(t, vault), before) {
-		t.Fatal("the vault changed")
-	}
+// ruleNotes writes a tree of rule notes: the note of ids and shape, a section and its one rule.
+func ruleNotes(t *testing.T, vault string) {
+	t.Helper()
+	tree := filepath.Join(vault, RuleTree)
+	write(t, filepath.Join(tree, RuleHead), "---\nname: rule-ids\ndescription: 'Ids.'\n---\n\n# Rules\n")
+	write(t, filepath.Join(tree, "gen", "rules-gen.md"), "---\nname: rules-gen\ndescription: 'Gen.'\n---\n\n# gen: everything\n\nAbout it.\n")
+	write(t, filepath.Join(tree, "gen", "gen-001.md"), "---\nname: gen-001\ndescription: 'A rule.'\n---\n\n# gen-001 A rule\n\nOne sentence.\n")
 }
 
-func TestALinkToARuleHeadingOpensTheRuleNoteAndOthersStay(t *testing.T) {
+func TestTheRuleNotesShowAsOneTableAndEachRuleNoteInItsPlace(t *testing.T) {
 	vault := t.TempDir()
-	write(t, filepath.Join(vault, notes, "rules.md"), "# Rules\n\n## gen: everything\n\nAbout it.\n\n### gen-001 A rule\n\nOne sentence.\n")
-	write(t, filepath.Join(vault, "README.md"), "[a]("+notes+"rules.md#gen-001-a-rule) [b]("+notes+"rules.md#gen-everything) [c]("+notes+"rules.md)\n")
+	ruleNotes(t, vault)
+	rule := "guidance/rules/gen/gen-001.md"
+	write(t, filepath.Join(vault, "README.md"), "[a]("+rule+")\n")
+	write(t, filepath.Join(vault, "docs", "other.md"), "[a](../"+rule+") [b](../README.md)\n")
 	if err := RuleTable(vault); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, filepath.Join(vault, "README.md")); got != "[a]("+notes+"gen-001.md) [b]("+notes+"rules.md#gen-everything) [c]("+notes+"rules.md)\n" {
+	if got := read(t, filepath.Join(vault, "README.md")); got != "[a]("+rule+")\n" {
 		t.Fatalf("%q", got)
 	}
-	if got := read(t, filepath.Join(vault, notes, "gen-001.md")); !strings.HasSuffix(got, "\nOne sentence.\n") {
+	if got := read(t, filepath.Join(vault, "docs", "other.md")); got != "[a]("+rule+") [b](../README.md)\n" {
 		t.Fatalf("%q", got)
 	}
-	if !strings.Contains(read(t, filepath.Join(vault, notes, "rules.md")), "```base") {
-		t.Fatal("no table")
+	note := read(t, filepath.Join(vault, filepath.FromSlash(rule)))
+	if !strings.HasSuffix(note, "\nOne sentence.\n") || !strings.Contains(note, "kind: rule") {
+		t.Fatalf("%q", note)
+	}
+	page := read(t, filepath.Join(vault, RuleTree, RuleHead))
+	if !strings.Contains(page, "```base") || !strings.Contains(page, "About it.") {
+		t.Fatalf("%q", page)
+	}
+}
+
+func TestAVaultWithoutRuleNotesIsLeftAsItIs(t *testing.T) {
+	vault := t.TempDir()
+	write(t, filepath.Join(vault, "README.md"), "x\n")
+	if err := RuleTable(vault); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(vault); len(entries) != 1 {
+		t.Fatalf("%v", entries)
 	}
 }
 
@@ -190,7 +199,10 @@ func TestAHeadingAnchorIsTheOneGitHubGives(t *testing.T) {
 }
 
 func TestSEsOwnBookShowsEveryRuleAsANoteWithItsWhy(t *testing.T) {
-	text := read(t, filepath.Join("..", "..", "..", Book))
+	text, err := AssembleRules(filepath.Join("..", "..", "..", RuleTree))
+	if err != nil {
+		t.Fatal(err)
+	}
 	shown := RuleBook(text)
 	headings := regexp.MustCompile(`(?m)^### (\S+-\d{3,}) `).FindAllStringSubmatch(text, -1)
 	if len(shown.Notes) != len(headings) || len(headings) == 0 {

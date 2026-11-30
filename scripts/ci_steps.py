@@ -6,8 +6,8 @@ Each step hands its inputs in the variables its `env:` block names and runs
 `python3 scripts/ci_steps.py <step>`; what the step decides and prints is here, so its tests run it
 in this process, and no step's logic is shell (the guidance note tests-spawn-no-processes).
 
-- `gate` (BASE_REF, BEFORE, AFTER, BRANCH, DEFAULT), the public check's commit gate, AGENTS.md
-  "Public safety". A pull request: its commits, those its head holds and its base branch does not,
+- `gate` (BASE_REF, BEFORE, AFTER, BRANCH, DEFAULT), the public check's commit gate,
+  guidance/project/public-safety.md. A pull request: its commits, those its head holds and its base branch does not,
   and the tree of the checked-out merge of its head into its base, the tree its landing lands,
   judged by that tree's allow list. A push: the pushed tree and the commits the check's
   `PushRange` takes. The check is the se binary's, `se public-check` (components/public-check),
@@ -49,7 +49,7 @@ import process_door
 import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
-REFUSED = ("::error::public-check (components/public-check, AGENTS.md 'Public safety') refused the commits it "
+REFUSED = ("::error::public-check (components/public-check, guidance/project/public-safety.md) refused the commits it "
            "names: amend each named commit as its line says (for a Co-authored-by line, without the line, and "
            "turn off the editor's co-author setting, docs/install.md 'Install'), then push again")
 FIELD_REPORT = "<!-- se:field-report -->"

@@ -575,7 +575,7 @@ def measure(record_property):
     return record
 
 
-# The suite builds the plugin layout from src/ before its tests (AGENTS.md "Agents and skills"), so
+# The suite builds the plugin layout from src/ before its tests (guidance/project/agents-and-skills.md), so
 # no run tests stale generated files and nobody has to remember `se_plugin.py build`; on the
 # controller only, before pytest-xdist starts its workers.
 built_layouts = pytest.StashKey[list[str]]()

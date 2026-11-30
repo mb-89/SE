@@ -569,7 +569,7 @@ func outsideCutoffs(ctx context.Context, root string) ([]cutoff, error) {
 	if err != nil {
 		return nil, err
 	}
-	remedy := fmt.Sprintf(`name each repository and its cut-off in %s, as [outside] "<repo>" (beside the checkout's origin) or "<host>/<owner>/<repo>" = <last issue number before the fleet marker> (the se checkout's src/skills/work-model/references/other-repositories.md#outside-issues)`, filepath.Join(root, "se.toml"))
+	remedy := fmt.Sprintf(`name each repository and its cut-off in %s, as [outside] "<repo>" (beside the checkout's origin) or "<host>/<owner>/<repo>" = <last issue number before the fleet marker> (the se checkout's guidance/work/other-repositories/01-outside-issues.md)`, filepath.Join(root, "se.toml"))
 	if len(table) == 0 {
 		return nil, refuse("intake --outside: no [outside] table; %s", remedy)
 	}
