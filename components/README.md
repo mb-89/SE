@@ -121,7 +121,9 @@ answer; `overhaul.py` and `retro.py` file their runs through `se issues file --n
 
 - **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
   calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
-  alike and nothing reaches GraphQL. Without gh a command reads the files the session's GitHub
+  alike and nothing reaches GraphQL. A path ends without a slash, `git/matching-refs/claims/part`,
+  never `.../part/`, which GitHub refuses (HTTP 400): a new path runs once against GitHub itself,
+  as its fake answers whatever it is asked. Without gh a command reads the files the session's GitHub
   tools' answers were saved to and prints its writes as a plan (`plan.go`).
 - **What Go still asks Python.** The template gate (a filing's body and check, the template parts
   of stamp and unhold, a routed body from fields) and the filing check and a finding's outcome,
@@ -139,6 +141,12 @@ The same package holds the starts, `se starts <command>` (`starts.go`): start, c
 ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which retired
 `scripts/dispatch.py`), turn-start, queue-plan (the queue's GitHub reads as a plan, which
 `work_tickets.py queue` prints without gh) and message write (an interface template's text).
+
+- **Boxes.** It holds the boxes too, the work model's "Atomic issues, batched boxes": `se box
+  start|end|sweep` (`box.go`) and `se queue pull --box <branch>` (`pull.go`), which `se queue`
+  routes here beside the ticket queue's commands.
+- **Leases.** A box owns a part, a label `part:<name>` (`parts.go`), while it holds its lease, the ref
+  `refs/claims/part/<name>` made through GitHub's create-reference API (`lease.go`).
 
 `work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
 landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and

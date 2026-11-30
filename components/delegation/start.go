@@ -406,15 +406,38 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 	return path, toPost, nil
 }
 
-// sharedStartRefusal refuses start of an issue on the part of the work in progress.
-func sharedStartRefusal(number int, found []shared) error {
-	return refuse("Issue #%d is not startable: it touches the same part as the work in progress, %s; send it to that worker, as work on one part goes to one worker (work model, Issues, \"Same part, one issue\"), or start it with --separate \"<why it stands alone>\"",
-		number, sharedLines(found))
+// heldPart refuses a start of issue number on a part another box than branch holds, naming it.
+func heldPart(number int, part, holder string) error {
+	return refuse("Issue #%d is not startable: its part %s is held by box %s (lease %s%s), so no second box runs on it; that box's next pull takes it (work model, \"Atomic issues, batched boxes\")", number, part, holder, leasePrefix, part)
 }
 
-// separateComment records why an issue stands alone although it shares a part.
-func separateComment(found []shared, reason string) string {
-	return "Stands alone although it touches the same part as " + sharedLines(found) + ": " + reason + "\n"
+// leasePart takes the lease of the issue's part for the box branch where the issue carries a part
+// label: whether this start took it now, so a start that fails after it releases it again; refused
+// where another box holds it. An issue on no part takes no lease: it goes to one box as it is
+// claimed.
+func (env Env) leasePart(ctx context.Context, g gitHub, number int, item *Obj, branch string) (string, error) {
+	parts := partsOf(item)
+	if len(parts) == 0 {
+		return "", nil
+	}
+	held, err := readLease(g, parts[0])
+	if err != nil {
+		return "", err
+	}
+	if held != nil {
+		if held.box != branch {
+			return "", heldPart(number, parts[0], held.box)
+		}
+		return "", nil
+	}
+	took, holder, err := takeLease(ctx, env, g, parts[0], branch)
+	if err != nil {
+		return "", err
+	}
+	if !took {
+		return "", heldPart(number, parts[0], holder)
+	}
+	return parts[0], nil
 }
 
 // cloudStart is whether the start is a cloud worker's: on a CI runner or for a named cloud agent.
@@ -477,9 +500,8 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		return "", refuse("Issue #%d is not startable", number)
 	}
 	branch := startBranch(env.Root, number, issue.item)
-	separate := a.Str("separate")
-	if len(issue.shared) > 0 && separate == "" {
-		return "", sharedStartRefusal(number, issue.shared)
+	if a.Str("branch") != "" {
+		branch = a.Str("branch")
 	}
 	delivered, err := env.deliveredPullRequests(ctx, repo)
 	if err != nil {
@@ -505,6 +527,20 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 	if agent == "" {
 		agent = env.getenv("SE_CLOUD_AGENT")
 	}
+	taken, err := env.leasePart(ctx, g, number, issue.item, branch)
+	if err != nil {
+		return "", err
+	}
+	path, err := env.startClaimed(ctx, g, number, repo, a, branch, cloud, agent)
+	if err != nil && taken != "" {
+		_ = releaseLease(g, taken)
+	}
+	return path, err
+}
+
+// startClaimed is start once the part is leased: the claim, the worktree, the label, the beat.
+func (env Env) startClaimed(ctx context.Context, g gitHub, number int, repo Repo, a Args, branch string, cloud bool, agent string) (string, error) {
+	var err error
 	path := ""
 	if cloud {
 		if agent == "" {
@@ -518,7 +554,7 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 			return "", err
 		}
 	} else {
-		if path, _, err = env.startWorktree(ctx, number, repo, branch, a.Str("worktree-root"), create); err != nil {
+		if path, _, err = env.startWorktree(ctx, number, repo, branch, a.Str("worktree-root"), !a.On("no-create")); err != nil {
 			return "", err
 		}
 		agent = ""
@@ -530,11 +566,6 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 		return "", err
 	}
 	forgetClaim(env.Root, number)
-	if len(issue.shared) > 0 {
-		if err := g.comment(number, separateComment(issue.shared, separate)); err != nil {
-			return "", err
-		}
-	}
 	return path, nil
 }
 
@@ -647,13 +678,12 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	if err != nil {
 		return "", "", "", err
 	}
-	read, err := env.refuseFullStart(ctx, number, repo, inCloud || cloud, a.Str("running"))
-	if err != nil {
+	if _, err := env.refuseFullStart(ctx, number, repo, inCloud || cloud, a.Str("running")); err != nil {
 		return "", "", "", err
 	}
-	unchecked, err := env.refuseSharedStart(ctx, number, issue, repo, a.Str("running"), a.Str("separate"), read)
-	if err != nil {
-		return "", "", "", err
+	unchecked := ""
+	if parts := partsOf(issue); len(parts) > 0 {
+		unchecked = fmt.Sprintf("Without gh no part's lease is taken: #%d is on part %s; where gh is usable, `se box sweep` lists the parts' boxes, and no second box may run on one (work model, \"Atomic issues, batched boxes\")", number, parts[0])
 	}
 	agent := a.Str("cloud-agent")
 	if agent == "" {
@@ -778,49 +808,12 @@ func (env Env) refuseFullStart(ctx context.Context, number int, repo Repo, cloud
 	return answer, nil
 }
 
-// refuseSharedStart refuses, without gh, an issue on a part an issue in progress touches unless
-// separate gives why it stands alone, which the session then records; read is the issues in
-// progress where the worker limit read them. Without them it gives the line that names the read.
-func (env Env) refuseSharedStart(ctx context.Context, number int, issue *Obj, repo Repo, file, separate string, read any) (string, error) {
-	answer := read
-	if answer == nil {
-		var err error
-		if answer, err = runningAnswer(file); err != nil {
-			return "", err
-		}
-	}
-	if answer == nil {
-		step := env.runningStep(ctx, repo)
-		return fmt.Sprintf("Before the steps above, list the issues in progress with your GitHub tools (%s, %s); where one touches a path #%d's Design owner names, send the work to its worker instead (work model, Issues, \"Same part, one issue\"); pass --running <file> to check it here (%s)",
-			step.Tool, Dumps(step.Arguments, false), number, WithoutGh), nil
-	}
-	issues := answer
-	if o, ok := answer.(*Obj); ok {
-		issues = o.Get("issues")
-	}
-	var active []*Obj
-	if list, ok := issues.([]any); ok {
-		for _, v := range list {
-			if o, ok := v.(*Obj); ok {
-				active = append(active, o)
-			}
-		}
-	}
-	found := sharedParts(Str(issue.Get("body")), active, number)
-	if len(found) > 0 && separate == "" {
-		return "", sharedStartRefusal(number, found)
-	}
-	if len(found) > 0 {
-		fmt.Fprintf(env.Stdout, "Comment on #%d (add_issue_comment): %s\n", number, strings.TrimSpace(separateComment(found, separate)))
-	}
-	return "", nil
-}
-
 // workerTitle is the title of a worker's session for project and its ticket name topic
-// (work_tickets.py session_title, its worker case).
+// (work_tickets.py session_title, its worker case): number is its issue's, or a box's issues joined
+// by `+`, `<n>+<m>`, the first issue's title its topic.
 func workerTitle(project, topic, number string) (string, error) {
-	if !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(number) {
-		return "", refuse("session-title: a worker needs its issue or pull request number: give --number with a positive integer (work model, Visible sessions)")
+	if !regexp.MustCompile(`^[1-9][0-9]*(\+[1-9][0-9]*)*$`).MatchString(number) {
+		return "", refuse("session-title: a worker needs its issue or pull request number, or a box's issue numbers joined by +: give --number with a positive integer, or `<n>+<m>` (work model, Visible sessions)")
 	}
 	if project == "" {
 		return "", refuse("session-title: a worker's title names its project: give the repository's name as GitHub spells it, such as `SE` or `obs` (work model, Visible sessions)")

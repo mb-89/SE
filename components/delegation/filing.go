@@ -3,7 +3,6 @@ package delegation
 import (
 	"context"
 	"fmt"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -29,13 +28,8 @@ var (
 	inputsPattern     = regexp.MustCompile(`(?m)^(?:<!-- se:inputs |se_inputs_)([\w-]+)(?: |: )(\{[^\n]*\})(?: -->)?\r?$\n?`)
 	routedPattern     = regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(HandledMarker) + `[ \t]*\r?\n(?:[ \t]*<!-- se:template [^\n]*-->[ \t]*\r?\n)?## ` + RoutingSection + `[ \t]*$`)
 	sectionHeading    = regexp.MustCompile(`^##\s+(.+?)\s*$`)
-	foreignShort      = regexp.MustCompile(`([\p{L}\p{N}_.-]+/[\p{L}\p{N}_.-]+)#\d+\b`)
-	foreignLinked     = regexp.MustCompile(`/([\p{L}\p{N}_.-]+/[\p{L}\p{N}_.-]+)/(?:issues|pull)/\d+\b`)
-	releaseVersion    = regexp.MustCompile(`v?\d+\.\d+\.\d+\b`)
 	premiseLine       = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?\**premise\**\s*:`)
 	premiseCheck      = regexp.MustCompile("(?i)\\bchecked\\s*:\\s*.*?(?:[\\w./-]+:\\d+|`[^`]+`)")
-	partPath          = regexp.MustCompile(`((?:\.?[\p{L}\p{N}_*-]+/)+(?:[\p{L}\p{N}_*-]*\.[\p{L}\p{N}_*]+|))`)
-	urlPattern        = regexp.MustCompile(`[\p{L}\p{N}_]+:/{2}\S+`)
 )
 
 // releaseKinds are the kinds of work route --type takes, in their order.
@@ -170,160 +164,8 @@ func fleetMarked(body string) string {
 	return FleetMarker + "\n" + body
 }
 
-// issueParts is the part an issue touches: the repository paths its Design owner names and the lines
-// of an older body's File ownership.
-func issueParts(body string) map[string]bool {
-	sections := issueSections(body)
-	owner := urlPattern.ReplaceAllString(section(sections, "design owner"), "")
-	parts := map[string]bool{}
-	runes := []rune(owner)
-	for _, loc := range partPath.FindAllStringIndex(owner, -1) {
-		start := len([]rune(owner[:loc[0]]))
-		end := start + len([]rune(owner[loc[0]:loc[1]]))
-		if start > 0 && (isWordRune(runes[start-1]) || strings.ContainsRune("/.<>-", runes[start-1])) {
-			continue
-		}
-		if end < len(runes) && (isWordRune(runes[end]) || runes[end] == '/') {
-			continue
-		}
-		parts[strings.TrimRight(owner[loc[0]:loc[1]], ".")] = true
-	}
-	for _, line := range splitLines(section(sections, "file ownership")) {
-		trimmed := strings.TrimSpace(line)
-		lower := strings.ToLower(trimmed)
-		if trimmed != "" && lower != "none" && lower != "n/a" {
-			parts[strings.Trim(trimmed, "` -")] = true
-		}
-	}
-	return parts
-}
-
-func globMatch(pattern, name string) bool {
-	ok, err := path.Match(pattern, name)
-	return err == nil && ok
-}
-
-// partsOverlap is whether two parts are one: the same path, one a folder holding the other, or a
-// glob that matches the other.
-func partsOverlap(one, other string) bool {
-	if one == other || fnmatch(one, other) || fnmatch(other, one) {
-		return true
-	}
-	return (strings.HasSuffix(one, "/") && strings.HasPrefix(other, one)) || (strings.HasSuffix(other, "/") && strings.HasPrefix(one, other))
-}
-
-// fnmatch is Python's fnmatch.fnmatchcase: `*` and `?` match any characters, `/` among them.
-func fnmatch(name, pattern string) bool {
-	var re strings.Builder
-	re.WriteString(`(?s)^`)
-	for i := 0; i < len(pattern); i++ {
-		switch c := pattern[i]; c {
-		case '*':
-			re.WriteString(`.*`)
-		case '?':
-			re.WriteString(`.`)
-		case '[':
-			j := strings.IndexByte(pattern[i+1:], ']')
-			if j < 0 {
-				re.WriteString(`\[`)
-				continue
-			}
-			class := pattern[i+1 : i+1+j]
-			if strings.HasPrefix(class, "!") {
-				class = "^" + class[1:]
-			}
-			re.WriteString("[" + strings.ReplaceAll(class, `\`, `\\`) + "]")
-			i += j + 1
-		default:
-			re.WriteString(regexp.QuoteMeta(string(c)))
-		}
-	}
-	re.WriteString(`$`)
-	matcher, err := regexp.Compile(re.String())
-	return err == nil && matcher.MatchString(name)
-}
-
-type shared struct {
-	number int
-	title  string
-	parts  []string
-}
-
-// sharedParts are the issues on the same part as body, lowest number first, without exclude.
-func sharedParts(body string, issues []*Obj, exclude int) []shared {
-	mine := issueParts(body)
-	var found []shared
-	for _, i := range issues {
-		n := Int(i.Get("number"))
-		if n == exclude {
-			continue
-		}
-		theirs := issueParts(Str(i.Get("body")))
-		var both []string
-		for part := range mine {
-			for other := range theirs {
-				if partsOverlap(part, other) {
-					both = append(both, part)
-					break
-				}
-			}
-		}
-		sort.Strings(both)
-		if len(both) > 0 {
-			found = append(found, shared{n, Str(i.Get("title")), both})
-		}
-	}
-	sort.Slice(found, func(a, b int) bool {
-		if found[a].number != found[b].number {
-			return found[a].number < found[b].number
-		}
-		return found[a].title < found[b].title
-	})
-	return found
-}
-
-func sharedLines(found []shared) string {
-	var lines []string
-	for _, s := range found {
-		lines = append(lines, fmt.Sprintf("#%d %s (%s)", s.number, s.title, strings.Join(s.parts, ", ")))
-	}
-	return strings.Join(lines, "; ")
-}
-
-// unreleasedBlockers are the lines of the body's Blocked by that name another repository's issue
-// and no release.
-func unreleasedBlockers(repo Repo, body string) []string {
-	own := strings.ToLower(repo.Slug())
-	var found []string
-	for _, line := range splitLines(section(markdownSections(body), "blocked by")) {
-		var foreign []string
-		runes := []rune(line)
-		for _, loc := range foreignShort.FindAllStringSubmatchIndex(line, -1) {
-			start := len([]rune(line[:loc[0]]))
-			if start > 0 && (isWordRune(runes[start-1]) || strings.ContainsRune("./-", runes[start-1])) {
-				continue
-			}
-			foreign = append(foreign, line[loc[2]:loc[3]])
-		}
-		for _, m := range foreignLinked.FindAllStringSubmatch(line, -1) {
-			foreign = append(foreign, m[1])
-		}
-		other := false
-		for _, name := range foreign {
-			other = other || strings.ToLower(name) != own
-		}
-		released := false
-		for _, loc := range releaseVersion.FindAllStringIndex(line, -1) {
-			if loc[0] == 0 || !(isWordRune([]rune(line[:loc[0]])[len([]rune(line[:loc[0]]))-1]) || line[loc[0]-1] == '.') {
-				released = true
-			}
-		}
-		if other && !released {
-			found = append(found, strings.TrimSpace(line))
-		}
-	}
-	return found
-}
+// blockedBySection finds a work body's Blocked by section, which the work template no longer has.
+var blockedBySection = regexp.MustCompile(`(?mi)^##[ \t]+blocked by[ \t]*$`)
 
 // uncheckedPremises are the `Premise:` lines of the body's Approach that name no check.
 func uncheckedPremises(body string) []string {
@@ -339,12 +181,13 @@ func uncheckedPremises(body string) []string {
 	return found
 }
 
-// refuseUncheckedFiling refuses a work issue whose Blocked by names another repository's issue
-// without its release, or whose Approach states a premise without its check.
-func refuseUncheckedFiling(repo Repo, command, body string) error {
+// refuseUncheckedFiling refuses a work issue whose body names its blockers in a Blocked by section,
+// as a native link is the one record of a blocker, or whose Approach states a premise without its
+// check.
+func refuseUncheckedFiling(command, body string) error {
 	var problems []string
-	for _, line := range unreleasedBlockers(repo, body) {
-		problems = append(problems, "  Blocked by: "+line+": another repository's issue blocks only through its release; name the release at a version the pin admits, `<owner>/<repository>#<n>, released in v<x.y.z>`, or split the requirement off as that repository's issue")
+	if blockedBySection.MatchString(body) {
+		problems = append(problems, "  Blocked by: a blocker is GitHub's native link alone, which always means the whole issue: drop the section and give --blocked-by <n> for each blocker; another repository's issue blocks through its release, which the Requirements name, or the requirement is that repository's issue")
 	}
 	for _, line := range uncheckedPremises(body) {
 		problems = append(problems, "  Approach: "+line+": name how the premise was checked, `(checked: <file>:<line> read)` or `(checked: `<command>` run)`")
