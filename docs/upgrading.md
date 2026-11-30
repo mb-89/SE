@@ -68,6 +68,11 @@ For a component, the same reader prints its sections from the guide it keeps, `s
 - **One heading once.** `deliver` and `integrate` also refuse a guide that holds a section
   heading twice, whatever the release kind, naming each line: two branches that each opened the
   next major's section join theirs into one.
+- **A release tells the open pull requests.** A release that moves the next major's section, such
+  as v24.0.0 from `## SE 24` to `## SE 25`, comments on each open pull request whose field report
+  states a major release kind and whose head lacks the new section
+  ([templates/section-moved.md](../templates/section-moved.md)), so its steps move before it
+  reaches the landing.
 - **Each component keeps its own.** obs, obs-html and kern each keep a `docs/upgrading.md` in this
   shape, and this guide links it rather than copying it. Until a component's own guide lands, its
   sections stand at the end of this guide under its name, and move out when it does.

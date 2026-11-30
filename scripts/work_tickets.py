@@ -7484,6 +7484,17 @@ class GitHub:
         found = self.api(f"pulls?state=open&head={owner}:{head}&base={base}")
         return found[0] if found else None
 
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, each with its body and its head's ref and sha."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = self.api(f"pulls?state=open&base={base}&per_page=100&page={page}")
+            found.extend(batch)
+            if len(batch) < 100:
+                return found
+            page += 1
+
     def create_pull(self, head: str, base: str, title: str, body: str) -> dict[str, object]:
         return self.api("pulls", "POST", {"head": head, "base": base, "title": title, "body": body})
 
@@ -9166,6 +9177,21 @@ class RelayDoor(Workflows):
             self.pull_number = int(found[0]["number"])
             return {**found[0], "html_url": found[0].get("html_url") or pull_url(self.repo, self.pull_number)}
         return None
+
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, with its body and its head's ref and sha; one the
+        listing gives without them is read whole (pull), one step each."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = tool_items(self.ask("list_pull_requests", {
+                "state": "open", "base": base, "perPage": 100, "page": page}), "pull_requests")
+            found.extend(listed if "body" in listed and isinstance(listed.get("head"), dict)
+                         else self.pull(int(listed["number"]), "its field report and head")
+                         for listed in batch)
+            if len(batch) < 100:
+                return found
+            page += 1
 
     def _written(self, data: object) -> dict[str, object]:
         self.pull_number = tool_number(data)
@@ -11610,6 +11636,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     feedback.phase(f"sync {target}")
     sync(root)
     base = checked_git(root, "rev-parse", "HEAD").strip()
+    before = project_version(root)
     if base != remote_head(root, target):
         raise QueueError(
             f"work_tickets.py release: {target} in {root} is not origin's {target}; a release "
@@ -11667,7 +11694,8 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     message = f"{packages}\n\n{release_kind_line(kind)}"
     verdict = status_verdict(root, remote, base, landed) if without_ci else None
     state = {"tag": tag, "landing": landing, "target": target, "base": base, "landed": landed,
-             "remote": remote, "landing_mode": mode}
+             "remote": remote, "landing_mode": mode,
+             "before": version_text(before) if before is not None else ""}
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
                         release_description(tag, packages, kind), then, tracker, mode,
@@ -11695,7 +11723,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     except Exception:
         abandon_landing(root, target, landing)
         raise
-    return finish_release(root, state, commit)
+    return finish_release(root, state, commit, door)
 
 
 def read_back_release(root: Path, tag: str) -> str:
@@ -11732,9 +11760,11 @@ def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
             "nothing was tagged:\n" + "\n".join(f"  {refusal}" for refusal in refusals))
 
 
-def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
+def finish_release(root: Path, state: dict[str, object], commit: str,
+                   door: GitHub | None = None) -> str:
     """After the read-back: the checkout at the landed release commit, its tag pushed or left to
-    the release workflow, the landing branch gone."""
+    the release workflow, the landing branch gone, and, where the release moves the next major's
+    upgrade section, each open major pull request told through `door` (section_moved_notices)."""
     target, landing, tag = str(state["target"]), str(state["landing"]), str(state["tag"])
     checked_git(root, "switch", "-q", target)
     checked_git(root, "merge", "-q", "--ff-only", commit)
@@ -11748,7 +11778,74 @@ def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     deleted = run_git(root, "push", "origin", f":refs/heads/{landing}")
     if deleted.returncode != 0:
         print(f"{landing} stays on origin: {failure_detail(deleted)}")
+    if state.get("before"):
+        section_moved_notices(root, door, sibling("upgrade_guide").parse(str(state["before"])), tag)
     return f"Released {tag} in {commit[:12]} on {target}"
+
+
+def section_moved_notices(root: Path, door: GitHub | None, before: tuple[int, int, int],
+                          tag: str) -> list[int]:
+    """Where the release `tag` after `before` moves the next major's upgrade section (`## SE 24` to
+    `## SE 25`), comment on each open pull request into the integration branch whose field report
+    states a major release kind and whose head's guide lacks the new section
+    (templates/section-moved.md): the major-guide gate refuses it at landing until its steps move
+    there. Returns the pull requests commented on. Without a door (the release's hand-off), the
+    line printed names the step for the session; a pull request whose head cannot be read is
+    named too. The release has landed: nothing here refuses it."""
+    guide = sibling("upgrade_guide")
+    following = released_version(guide.parse(tag), "major")
+    if guide.label(following) == guide.label(released_version(before, "major")):
+        return []
+    name = origin_repository_name(root) or root.name
+    section = f"## {name} {guide.label(following)}"
+    if door is None:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`: comment on each "
+              "open pull request whose field report states a major release kind and whose head's "
+              f"{guide.GUIDE.as_posix()} lacks it, as templates/section-moved.md words it")
+        return []
+    try:
+        pulls = door.open_pulls(integration_branch(root))
+    except QueueError as error:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`, but the open "
+              f"pull requests could not be read ({error}): comment on each major one whose head "
+              "lacks it by hand, as templates/section-moved.md words it")
+        return []
+    noticed = []
+    for pull in pulls:
+        number = int(pull["number"])
+        try:
+            report = report_in(str(pull.get("body") or ""), f"pull request #{number}")
+        except QueueError:
+            continue
+        kind = RELEASE_KIND_PATTERN.search(report)
+        if kind is None or kind[1] != "major":
+            continue
+        head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+        text = file_at_head(root, str(head.get("sha") or ""), str(head.get("ref") or ""),
+                            guide.GUIDE.as_posix())
+        if text is None:
+            print(f"Pull request #{number} states a major release kind, but its head cannot be "
+                  f"read here: check that it holds `{section}` and comment by hand")
+            continue
+        if guide.holds(text, name, following):
+            continue
+        door.comment(number, interface_message("section-moved", tag=tag, section=section))
+        print(f"Commented on pull request #{number}: its head holds no `{section}`")
+        noticed.append(number)
+    return noticed
+
+
+def file_at_head(root: Path, sha: str, ref: str, path: str) -> str | None:
+    """The text of `path` at the pull request head `sha`, fetched from origin's `ref` where the
+    checkout lacks it; empty where the head holds no such file, None where the head is unknown."""
+    if not sha:
+        return None
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0 and ref:
+        run_git(root, "fetch", "-q", "origin", f"+refs/heads/{ref}:refs/remotes/origin/{ref}")
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+        return None
+    shown = run_git(root, "show", f"{sha}:{path}")
+    return shown.stdout if shown.returncode == 0 else ""
 
 
 @command("release", "release when SE asks: raise project.version by the highest Release-kind "
