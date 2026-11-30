@@ -2,11 +2,12 @@
 # A Go library SE's projects take as a go.mod require, pinned to its release tag: what `se new repo
 # <owner>/<name> --kind go-library` scaffolds beside the template `software` (scripts/se_new.py), its
 # README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows,
-# and its empty `templates/` for the language's templates. Its go.mod is the template go-module's
+# and its empty `templates/` for the language's templates. Its package embeds `software`'s
+# release.toml as its Version, so it holds no copy of the version (docs/settings.md "Version copies"). Its go.mod is the template go-module's
 # shape, which claims every go.mod. components/template/scaffold.go owns this note's format;
 # docs/applications.md "New repository" owns what the command does.
 name: software-go-library
-version: 1.0.0
+version: 1.1.0
 kind: code
 reader: fleet
 says: "A Go library: its README, RUNME.conf, se.toml, Go module with one package and its test, check and hot workflows, and its templates folder."
@@ -114,8 +115,26 @@ go 1.24
 // Slot: say here what the package offers and who imports it.
 package {{package}}
 
-// Version is the library's version, release.toml's (version_test.go holds the two to one).
-const Version = "0.1.0"
+import (
+	_ "embed"
+	"regexp"
+)
+
+//go:embed release.toml
+var release string
+
+// Version is the library's version, read from release.toml, the one file that holds it, which
+// each landing raises and the release cuts as its tag: derived, never copied.
+var Version = version(release)
+
+// version is the value of release.toml's line version = "<major>.<minor>.<patch>".
+func version(text string) string {
+	found := regexp.MustCompile(`(?m)^version = "([^"]+)"`).FindStringSubmatch(text)
+	if found == nil {
+		panic(`release.toml names no version = "<major>.<minor>.<patch>"`)
+	}
+	return found[1]
+}
 ````
 
 ## version_test.go
@@ -133,13 +152,14 @@ import (
 	"{{name}}"
 )
 
-// The library's Version is the one release.toml names, which the release cuts as its tag.
+// The built package's Version is the one release.toml names on disk, which the release cuts as
+// its tag.
 func TestVersionIsTheOneReleaseTomlNames(t *testing.T) {
 	text, err := os.ReadFile("release.toml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := regexp.MustCompile(`(?m)^version = "([^"]+)"$`).FindSubmatch(text)
+	found := regexp.MustCompile(`(?m)^version = "([^"]+)"`).FindSubmatch(text)
 	if found == nil {
 		t.Fatal(`release.toml names no version = "<major>.<minor>.<patch>"`)
 	}

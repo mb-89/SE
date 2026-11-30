@@ -625,6 +625,156 @@ def version_text(version: tuple[int, int, int]) -> str:
     return ".".join(str(part) for part in version)
 
 
+#: The files at a repository's root that copy its version for a package manager (docs/settings.md
+#: "Version copies"), each where it holds one and git does not ignore it; go.mod's module path
+#: holds only the major, which version_problems checks and nothing writes.
+VERSION_COPIES = ("pyproject.toml", "uv.lock", "package.json")
+
+
+def owned_version(root: Path) -> tuple[str, tuple[int, int, int]] | None:
+    """The owner of the project's version and its version: the file project_version reads, else
+    the root release.toml that se.toml `[binary] release` names, a binary's whose version the
+    landing's component versions assign (kern's); None where the repository names none."""
+    if (version := project_version(root)) is not None:
+        return version_file(root).name, version
+    binary = se_table(root, "binary").get("release")
+    path = root / RELEASE_FILE
+    if not (isinstance(binary, str) and Path(binary) == Path(RELEASE_FILE) and path.is_file()):
+        return None
+    try:
+        configured = tomllib.loads(path.read_text(encoding="utf-8")).get("version")
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        raise QueueError(f"Cannot read {path}: {error}") from error
+    match = VERSION_PATTERN.fullmatch(configured) if isinstance(configured, str) else None
+    if match is None:
+        raise QueueError(f"version in {path} is {configured!r}, not MAJOR.MINOR.PATCH; "
+                         f"{RELEASE_FILE_REMEDY}")
+    return RELEASE_FILE, (int(match[1]), int(match[2]), int(match[3]))
+
+
+def _package_name(root: Path) -> str | None:
+    """pyproject.toml's [project].name as uv.lock writes it (lower case, runs of -_. as -)."""
+    try:
+        name = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8")) \
+            .get("project", {}).get("name")
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        return None
+    return re.sub(r"[-_.]+", "-", name).lower() if isinstance(name, str) else None
+
+
+def _lock_entry(name: str) -> re.Pattern[str]:
+    """uv.lock's entry of the project itself, `[[package]]` with `name` and then `version`."""
+    return re.compile(rf'(^\[\[package\]\]\r?\nname = "{re.escape(name)}"\r?\nversion = ")([^"\n]*)(")',
+                      re.MULTILINE)
+
+
+def copied_versions(root: Path) -> dict[str, str]:
+    """{file: the version it holds} of each VERSION_COPIES file at `root` that holds one and git
+    does not ignore: pyproject.toml's static [project].version, uv.lock's entry of that project,
+    package.json's top-level "version"."""
+    found: dict[str, str] = {}
+    for name in VERSION_COPIES:
+        path = root / name
+        if not path.is_file() or run_git(root, "check-ignore", "-q", "--", name).returncode == 0:
+            continue
+        text = path.read_bytes().decode("utf-8", errors="replace")
+        held: object = None
+        if name == "pyproject.toml":
+            with contextlib.suppress(tomllib.TOMLDecodeError):
+                held = tomllib.loads(text).get("project", {}).get("version")
+        elif name == "uv.lock":
+            package = _package_name(root)
+            match = _lock_entry(package).search(text) if package else None
+            held = match[2] if match else None
+        else:
+            with contextlib.suppress(ValueError):
+                loaded = json.loads(text)
+                held = loaded.get("version") if isinstance(loaded, dict) else None
+        if isinstance(held, str):
+            found[name] = held
+    return found
+
+
+def version_problems(root: Path) -> list[str]:
+    """Each version file at `root` that disagrees with the owner's version (owned_version), as
+    `<file> <version>`: a copy (copied_versions) at another version, and go.mod where its module
+    path's major suffix (`/v<n>`, none below 2) is not the version's major. Empty where they
+    agree or the repository names no version."""
+    owned = owned_version(root)
+    if owned is None:
+        return []
+    version = version_text(owned[1])
+    problems = [f"{name} {held}" for name, held in copied_versions(root).items() if held != version]
+    go_mod = root / "go.mod"
+    if go_mod.is_file():
+        module = re.search(r"^module\s+(\S+)", go_mod.read_text(encoding="utf-8", errors="replace"),
+                           re.MULTILINE)
+        suffix = re.search(r"/v([0-9]+)$", module[1]) if module else None
+        named = int(suffix[1]) if suffix and int(suffix[1]) >= 2 else None
+        wanted = owned[1][0] if owned[1][0] >= 2 else None
+        if module and named != wanted:
+            problems.append(f"go.mod module {module[1]}, whose path "
+                            + (f"names major {named}" if named else "names no major"))
+    return problems
+
+
+def version_disagreement(root: Path) -> str | None:
+    """The refusal where the version files at `root` disagree (version_problems), naming the owner
+    with its version and each file with its own; None where they agree."""
+    problems = version_problems(root)
+    if not problems:
+        return None
+    owner, version = owned_version(root)  # problems name none without an owner
+    return (f"the version files disagree: {owner} {version_text(version)} (the owner), "
+            + ", ".join(problems))
+
+
+def write_version_copies(root: Path, version: tuple[int, int, int]) -> list[str]:
+    """Write `version` into each copy at `root` (copied_versions) that holds another, only its
+    value replaced and the rest byte for byte, and return the files written. go.mod's major moves
+    with the module path and its imports in the branch that breaks, so nothing writes it here."""
+    text_version, written = version_text(version), []
+    for name, held in copied_versions(root).items():
+        if held == text_version:
+            continue
+        path = root / name
+        content = path.read_bytes().decode("utf-8")
+        if name == "pyproject.toml":
+            set_table_version(path, "project", text_version)
+            written.append(name)
+            continue
+        if name == "uv.lock":
+            content = _lock_entry(_package_name(root) or "").sub(
+                lambda match: f"{match[1]}{text_version}{match[3]}", content, count=1)
+        else:
+            content = re.sub(r'^(\s{0,4}"version"\s*:\s*")[^"\n]*(")',
+                             lambda match: f"{match[1]}{text_version}{match[2]}", content, count=1,
+                             flags=re.MULTILINE)
+        path.write_bytes(content.encode("utf-8"))
+        written.append(name)
+    left = [name for name, held in copied_versions(root).items() if held != text_version]
+    if left:
+        raise QueueError(f"Cannot write {text_version} into {', '.join(left)} at {root}: write it "
+                         "there by hand as the file's own version")
+    return written
+
+
+def sync_version_copies(root: Path, branch: str) -> list[str]:
+    """Write the owner's version (owned_version) into each copy of the merge of `branch` in `root`
+    and stage it, saying so; refused, nothing merged, where go.mod's major disagrees. The files
+    written. Each landing does it, so the copies follow the owner from the next landing on."""
+    owned = owned_version(root)
+    if owned is None:
+        return []
+    written = write_version_copies(root, owned[1])
+    if written:
+        checked_git(root, "add", "--", *written)
+        print(f"Version: {owned[0]} {version_text(owned[1])} written into {', '.join(written)}")
+    if (refusal := version_disagreement(root)) is not None:
+        raise QueueError(f"Cannot land {branch}: {refusal}; nothing was merged")
+    return written
+
+
 PUBLIC_CHECK = "se public-check"
 PUBLIC_CHECK_OPT_OUT = (
     "a project without a public check sets `public_check = false` in `[project]` of "
@@ -2714,20 +2864,25 @@ def integrated_packages(root: Path, tip: str, released: str,
 
 def set_project_version(root: Path, version: str) -> None:
     """Rewrite only the `version` value of `[project]` in se.toml, keeping the rest byte for byte."""
-    path = root / "se.toml"
+    set_table_version(root / "se.toml", "project", version)
+
+
+def set_table_version(path: Path, table: str, version: str) -> None:
+    """Rewrite only the `version` value of `[<table>]` in the TOML file `path`, keeping the rest
+    byte for byte."""
     lines = path.read_bytes().decode("utf-8").splitlines(keepends=True)
     inside = False
     for index, line in enumerate(lines):
         bare = line.rstrip("\r\n")
         if re.match(r"\s*\[", bare):
-            inside = re.match(r"\s*\[\s*project\s*\]\s*(?:#.*)?$", bare) is not None
+            inside = re.match(rf"\s*\[\s*{re.escape(table)}\s*\]\s*(?:#.*)?$", bare) is not None
             continue
         match = re.match(r"""(\s*version\s*=\s*)(["'])[^"']*\2""", bare) if inside else None
         if match:
             lines[index] = f"{match[1]}{match[2]}{version}{match[2]}{line[match.end():]}"
             path.write_bytes("".join(lines).encode("utf-8"))
             return
-    raise QueueError(f"{path}: write project.version as version = \"MAJOR.MINOR.PATCH\" inside [project]")
+    raise QueueError(f"{path}: write {table}.version as version = \"MAJOR.MINOR.PATCH\" inside [{table}]")
 
 
 def release_build(root: Path) -> list[str] | None:
@@ -2761,24 +2916,39 @@ def status_paths(status: str) -> set[str]:
     return paths
 
 
+def restored(paths: list[str]) -> str:
+    """`<paths> is restored` (`are` for more than one), as a refused release says it."""
+    return f"{', '.join(paths)} {'is' if len(paths) == 1 else 'are'} restored"
+
+
 def build_release(root: Path, tag: str) -> list[str]:
-    """Write `tag`'s version into se.toml and run `project.release_build`, if set; the paths the
-    release commit carries. A failing build restores se.toml and is refused with its output."""
+    """Write `tag`'s version into se.toml and each of its copies (write_version_copies), then run
+    `project.release_build`, if set; the paths the release commit carries. Files that still
+    disagree (version_disagreement, go.mod's major) or a failing build restore them and are
+    refused, the build with its output."""
     command = release_build(root)
     before = changed_paths(root)
     set_project_version(root, tag[1:])
+    written = ["se.toml", *write_version_copies(root, project_version(root))]
+    if (refusal := version_disagreement(root)) is not None:
+        checked_git(root, "checkout", "HEAD", "--", *written)
+        raise QueueError(f"Cannot release {tag}: {refusal}; {restored(written)} and nothing was "
+                         "committed")
+    if len(written) > 1:
+        print(f"Release: {tag[1:]} written into {', '.join(written[1:])} beside se.toml")
     if command is None:
-        return ["se.toml"]
+        return sorted(written)
     result = process_door.run(command, cwd=root, shell=False, capture_output=True, text=True,
                             encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
-        checked_git(root, "checkout", "HEAD", "--", "se.toml")
+        checked_git(root, "checkout", "HEAD", "--", *written)
         output = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
         raise QueueError(
             f"Cannot release {tag}: project.release_build ({' '.join(command)}) failed in {root}; "
-            f"se.toml is restored and nothing was committed. Fix the build and push again:\n{output}"
+            f"{restored(written)} and nothing was committed. Fix the build and push "
+            f"again:\n{output}"
         )
-    return sorted({"se.toml"} | (changed_paths(root) - before))
+    return sorted(set(written) | (changed_paths(root) - before))
 
 
 def release_tags(root: Path) -> dict[str, str]:
@@ -2813,6 +2983,9 @@ def release(root: Path, branch: str,
     current = f"v{version_text(version)}"
     released = tags.get(current)
     if released is None:
+        if (refusal := version_disagreement(root)) is not None:
+            raise QueueError(f"Cannot release {current}, the first tag of project.version: "
+                             f"{refusal}; write {version_text(version)} into each and push")
         print(f"Release: {current} carries no tag yet; it is released as it is, the first tag of "
               "project.version")
         return current, []
@@ -8163,6 +8336,7 @@ def integrate(
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
         raised = raise_release_file(root, target, branch, base, kind)
+        sync_version_copies(root, branch)
     except Exception:
         abandon_landing(root, target, landing)
         raise
@@ -8367,7 +8541,8 @@ def raise_release_file(root: Path, target: str, branch: str, base: str,
                        trailer: str) -> str | None:
     """Where release.toml owns the version (releases_by_landing), write into the merge in `root`
     the version the landing's kind (`trailer`, `Release-kind: <kind>`) gives after the
-    integration branch's at `base`, run `project.release_build` on it and stage both, and say so:
+    integration branch's at `base` and into each of its copies (write_version_copies), run
+    `project.release_build` on it and stage them, and say so:
     the push to the integration branch cuts that tag through the repository's own release
     workflow, and nothing calls `release`. A number the branch wrote itself gives way to it. The
     tag, `v<version>`; None where se.toml owns the version, whose release SE asks for. A failing
@@ -8389,7 +8564,10 @@ def raise_release_file(root: Path, target: str, branch: str, base: str,
     path = root / RELEASE_FILE
     path.write_bytes(component_versions.with_version(path.read_bytes().decode("utf-8"), new)
                      .encode("utf-8"))
-    checked_git(root, "add", "--", RELEASE_FILE)
+    copies = write_version_copies(root, new)
+    checked_git(root, "add", "--", RELEASE_FILE, *copies)
+    if copies:
+        how += f", written into {', '.join(copies)}"
     tag = f"v{version_text(new)}"
     command = release_build(root)
     try:
