@@ -84,3 +84,7 @@ An agent that writes generator-like output by hand, without a program, leaves no
 read: no marker, no declaration, no fresh run. So anything a program produces is a generator, and
 is declared, with the marker it writes. Output an agent would write twice by hand gets a program
 first, as the rule book's gen-001 says.
+- **The door's tool list is a Go golden.** Right: a change to a command component's description,
+  usage or read-only commands also runs `go -C components test ./cmd/se -run
+  TestTheCommittedToolListIsTheLiveOne -golden` and commits `components/cmd/se/testdata/tools.json`,
+  as `work_tickets.py format` does not write it. Wrong: finding it first red in the Go suite.
