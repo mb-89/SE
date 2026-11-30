@@ -2301,11 +2301,34 @@ def guard(root: Path, branch: str, report: str) -> list[str]:
     return [*removed_tests, *removed_sentences]
 
 
+def claimed_branch(issue: dict[str, object]) -> str | None:
+    """The branch the claim of `issue` names: its Started comment that holds the claim, the oldest
+    after the last `Claim undone:` answer (templates/started-comment.md); None where it has none."""
+    comments = [comment for comment in issue.get("comments") or [] if isinstance(comment, dict)]
+    bodies = [str(comment.get("body") or "").lstrip() for comment in comments]
+    undone = max((index for index, body in enumerate(bodies) if body.startswith(UNCLAIMED_MARK)),
+                 default=-1)
+    interfaces = sibling("interfaces")
+    for body in bodies[undone + 1:]:
+        if body.startswith(STARTED_PREFIX):
+            found = interfaces.find("started-comment", body)
+            if found is not None:
+                return str(found["branch"])
+    return None
+
+
+def work_branch(issue: dict[str, object]) -> str:
+    """The work branch of `issue`, from the one place that names it, its claim (`claimed_branch`),
+    else its title, as `claim` names it by default."""
+    return claimed_branch(issue) or str(issue.get("title") or "")
+
+
 def delivery_branch(root: Path, issue: dict[str, object]) -> str:
     branch = current_branch(root)
-    if branch != issue["title"]:
+    if branch != work_branch(issue):
         raise QueueError(
-            f"Branch {branch!r} does not match the work issue title {issue['title']!r}"
+            f"Branch {branch!r} does not match the work issue's claimed branch "
+            f"{work_branch(issue)!r}"
         )
     return branch
 
@@ -3059,10 +3082,10 @@ def guard_work_publication(root: Path, branch: str) -> None:
             )
         print(f"push: {branch} is an authorized fix without a work issue; publishing to origin/{origin}")
         return
-    if issue.get("title") != branch:
+    if work_branch(issue) != branch:
         raise QueueError(
-            f"push: the recorded work issue #{issue.get('number')} is titled "
-            f"{issue.get('title')!r}, not {branch!r}, so where {branch} belongs is unknown; "
+            f"push: the recorded work issue #{issue.get('number')} is claimed for branch "
+            f"{work_branch(issue)!r}, not {branch!r}, so where {branch} belongs is unknown; "
             f"{refused}. Push the branch of the recorded work issue, or run work_tickets.py "
             f"intake for {branch}'s work issue first")
     try:
@@ -4138,12 +4161,21 @@ def claimed_here(root: Path, number: int) -> bool:
     return claim_record_path(root, number).is_file()
 
 
+def claimed_branch_here(root: Path, number: int) -> str | None:
+    """The branch this checkout's `claim` recorded for work issue #`number`, the one place a start
+    here takes its branch from; None where no claim is recorded."""
+    try:
+        return claim_record_path(root, number).read_text(encoding="utf-8").split()[1]
+    except (OSError, UnicodeError, IndexError):
+        return None
+
+
 def own_claim(root: Path, number: int, repo: str, branch: str) -> tuple[str, str] | None:
     """This checkout's own claim of work issue #`number`, which `start` takes instead of claiming
-    again: where `claim` recorded it here for `branch` on the issue's remote, and that branch there
-    still holds the claimed commit (its tip, or behind the worker's commits). Its remote and the
-    commit it claimed from; None where no record names it or the branch there is no longer that
-    claim's."""
+    again, whenever it was made and whatever the issue's labels said then: where `claim` recorded
+    it here for `branch` on the issue's remote, and that branch there still holds the claimed
+    commit (its tip, or behind the worker's commits). Its remote and the commit it claimed from;
+    None where no record names it or the branch there is no longer that claim's."""
     try:
         remote, claimed, commit, _ = (
             claim_record_path(root, number).read_text(encoding="utf-8").split())
@@ -4462,6 +4494,28 @@ def beat(root: Path) -> str:
         claimed.unlink(missing_ok=True)
 
 
+def start_branch(root: Path, number: int, issue: dict[str, object]) -> str:
+    """The branch a start of work issue #`number` takes: the one this checkout's `claim` recorded
+    (`claimed_branch_here`), else the issue's title, as `claim` names it by default."""
+    return claimed_branch_here(root, number) or str(issue["title"])
+
+
+def held_claim_issue(root: Path, number: int, repo: str) -> dict[str, object] | None:
+    """Work issue #`number` as `start` takes it on this checkout's own open claim (`own_claim`):
+    the claim counts whenever it was made, so the issue need not be labelled ready, only open,
+    labelled work and none of NOT_STARTABLE_LABELS but in-progress, which an open claim may carry.
+    None where this checkout holds no open claim of it, and `start` reads the ready issues."""
+    branch = claimed_branch_here(root, number)
+    if branch is None or own_claim(root, number, repo, branch) is None:
+        return None
+    issue = fetch_issue(root, number, repo)
+    labels = issue_labels(issue)
+    if str(issue.get("state") or "OPEN").upper() != "OPEN" or "work" not in labels \
+            or labels & (NOT_STARTABLE_LABELS - {IN_PROGRESS_LABEL}):
+        return None
+    return issue
+
+
 def start(
     root: Path,
     number: int,
@@ -4476,14 +4530,17 @@ def start(
     stands alone: its work joins the running worker instead of a second one."""
     repo = resolve_repo(root, repo)
     refuse_while_paused("start", pause_issues(root, repo))
-    candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
-                              allow_shared=True)
-    issue = next(
-        (candidate for candidate in candidates if candidate["number"] == number),
-        None,
-    )
+    issue = held_claim_issue(root, number, repo)
+    if issue is None:
+        candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
+                                  allow_shared=True)
+        issue = next(
+            (candidate for candidate in candidates if candidate["number"] == number),
+            None,
+        )
     if issue is None:
         raise QueueError(f"Issue #{number} is not startable")
+    branch = start_branch(root, number, issue)
     shared = list(issue.get(SHARED_KEY) or [])
     if shared and not separate:
         raise shared_start_refusal(number, shared)
@@ -4498,7 +4555,7 @@ def start(
     if cloud:
         if not agent:
             raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-        take_claim(root, number, repo, str(issue["title"]), newest_integration_commit(root))
+        take_claim(root, number, repo, branch, newest_integration_commit(root))
         mark_in_progress(root, number, repo, agent)
         beat_action_gh(root, repo)({"issue_number": number}, "set")
         forget_claim(root, number)
@@ -4506,7 +4563,7 @@ def start(
             record_separate(root, repo, number, shared, str(separate))
         return None
 
-    path = start_worktree(root, number, repo, str(issue["title"]), worktree_root, create)[0]
+    path = start_worktree(root, number, repo, branch, worktree_root, create)[0]
     mark_in_progress(root, number, repo)
     beat_action_gh(root, repo)({"issue_number": number}, "set")
     forget_claim(root, number)
@@ -4802,10 +4859,12 @@ def start_handed_off(
     if int(issue.get("number") or 0) != number or not issue.get("title"):
         raise QueueError(f"start: the issue read is not #{number}: give issue_read's answer of it")
     labels = issue_labels(issue)
-    if not {"work", "ready"} <= labels:
+    branch = start_branch(root, number, issue)
+    held = own_claim(root, number, repo, branch) is not None  # an own claim counts, ready or not
+    if not ({"work"} if held else {"work", "ready"}) <= labels:
         raise QueueError(f"Issue #{number} is not startable: it is labelled "
                          f"{', '.join(sorted(labels)) or 'nothing'}, not work and ready")
-    if labels & NOT_STARTABLE_LABELS:
+    if labels & (NOT_STARTABLE_LABELS - ({IN_PROGRESS_LABEL} if held else set())):
         raise QueueError(f"Issue #{number} is not startable: it is labelled "
                          f"{', '.join(sorted(labels & NOT_STARTABLE_LABELS))}")
     refuse_held_start(number, issue, door, blockers_file)
@@ -4817,7 +4876,6 @@ def start_handed_off(
     agent = cloud_agent or os.environ.get("SE_CLOUD_AGENT", "")
     if cloud and not agent:
         raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-    branch = str(issue["title"])
     if cloud:
         path = None
         _, commit, post = take_claim(root, number, repo, branch, newest_integration_commit(root))
@@ -12262,6 +12320,10 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
          arg("--issue-body", type=Path, metavar="FILE",
              help="without gh, off kern's relay: the issue as your GitHub tools' issue_read "
                   "(method get) answered it, for its branch name and its labels"),
+         arg("--branch", metavar="NAME",
+             help="the branch the worker's session works on, such as a cloud session's outcome "
+                  "branch; default: the issue's title. The claim is the one place it is named: "
+                  "start here, the Started comment and the push gate take it from the claim"),
          DELIVERED)
 def run_claim(root: Path, args: argparse.Namespace) -> int:
     repo = resolve_repo(root, args.repo)
@@ -12269,7 +12331,7 @@ def run_claim(root: Path, args: argparse.Namespace) -> int:
     door = relay_door(root, repo) if hand_off() else None
     refuse_long_queue(root, args.issue, delivered_count(root, args.issue, repo, door,
                                                         args.delivered, "claim"))
-    branch, commit = str(issue["title"]), newest_integration_commit(root)
+    branch, commit = args.branch or str(issue["title"]), newest_integration_commit(root)
     remote, comment = claim(root, args.issue, repo, branch, commit,
                             reuse=IN_PROGRESS_LABEL not in issue_labels(issue))
     record_claim_here(root, args.issue, remote, branch, commit, comment)
@@ -12337,18 +12399,23 @@ MESSAGE = command_group(
     dest="message_action")
 #: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
 SE_ROOT_FIELD = "se"
+#: The SE root of a cloud session, where its plugin is installed: a prompt for a session on a
+#: branch (`place` `branch`, the work model's Without gh) names it, not the writer's own root.
+CLOUD_SE_ROOT = "~/.claude/skills/se"
 
 
 def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
-    """`given` with the SE root this script runs from as SE_ROOT_FIELD, where interface `template`
-    has that field and `given` leaves it out."""
+    """`given` with an SE root as SE_ROOT_FIELD, where interface `template` has that field and
+    `given` leaves it out: a cloud session's, CLOUD_SE_ROOT, for a prompt whose `place` is
+    `branch`, else the root this script runs from."""
     interfaces = sibling("interfaces")
     try:
         properties = interfaces.generated(template)["schema"].get("properties", {})
     except interfaces.InterfaceError as error:
         raise QueueError(str(error)) from error
     if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
-        return {**given, SE_ROOT_FIELD: SE_ROOT.as_posix()}
+        root = CLOUD_SE_ROOT if given.get("place") == "branch" else SE_ROOT.as_posix()
+        return {**given, SE_ROOT_FIELD: root}
     return given
 
 
@@ -12376,7 +12443,7 @@ def message_values(args: argparse.Namespace) -> dict[str, object]:
 
 @command("write", "print the text of an interface template from its fields, refused where a field "
                   "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
-                  "SE's root",
+                  "SE's root, a cloud session's (~/.claude/skills/se) on a branch",
          arg("template", help="the interface template, such as worker-prompt or landing-report"),
          Exclusive((arg("--fields-json", help="the fields as one JSON object"),
                     arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
