@@ -142,6 +142,14 @@ component = "render"
 "templates.fill-template" = "template.fill"
 "templates.file-issue" = "github.issue-create"
 "templates.file-comment" = "github.issue-comment"
+# With --head and --base, or --pull, the fill writes a pull request's description: deliver's one way to
+# open or update its pull request (components/delivery), on every backend.
+"templates.open-pull" = "github.pull-create"
+"templates.update-pull" = "github.pull-update"
+"templates.open-pulls" = "github.pull-list"
+# On the relay a read cannot wait for the session, so there the fill finds the open one by a step.
+"templates.find-pull" = "github.step"
+"templates.github-backend" = "github/backend"
 # The GitHub component's write verbs write only a filled template the template component accepts
 # (kern's components/github README "Writes: filled templates only").
 "github.template-accept" = "template.accept"

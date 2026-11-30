@@ -217,7 +217,7 @@ func TestStopCheckRefusesAWorkerWithoutAPullRequestNamingTheCommands(t *testing.
 		t.Fatalf("no block: %v", answer)
 	}
 	wants(t, reason(answer), "(1 of 5 in a row)", "Branch feat/example-20261112 has no open pull request to main",
-		"field-report --check", "deliver --worktree", "stop-check --pull <number> --pr-description <file>",
+		"field-report --check", "deliver --worktree", "which opens or updates the pull request through kern's GitHub component, gh or none",
 		"uv run --no-project python "+filepath.Join(seRoot(t), "scripts", "work_tickets.py"))
 }
 

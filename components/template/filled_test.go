@@ -57,6 +57,29 @@ func asRefusal(err error, out **Refusal) bool {
 	return ok
 }
 
+// An adapter has no fields: it fills from its whole body, which its checker decides, and the filled
+// template's document is that body as it stands; a body its checker refuses makes nothing.
+func TestAnAdapterFillsFromItsWholeBodyWhereItsCheckerPassesIt(t *testing.T) {
+	report := seTemplates(t)["field-report"]
+	title := "a-branch"
+	body := "Fixes #12\n\n" + fieldReport(t, "**Result:** complete")
+	filled, err := FillBody(report, body, "", &title)
+	if err != nil {
+		t.Fatalf("a field report its checker passes does not fill: %v", err)
+	}
+	if got, _ := filled.Title(); !filled.Valid() || filled.Template() != "field-report" || filled.Document() != body || got != title {
+		t.Fatalf("the filled field report is %+v, and wants its body as it stands under its title", filled)
+	}
+	refused, err := FillBody(report, "Fixes #12\n\n"+fieldReport(t, "**Result:** done"), "", &title)
+	var refusal *Refusal
+	if !asRefusal(err, &refusal) || refused.Valid() || !strings.Contains(err.Error(), "Result must be exactly complete or partial") {
+		t.Fatalf("a field report its checker refuses made %+v, %v", refused, err)
+	}
+	if _, err := Fill(report, Object{}, "", &title, ""); err == nil || !strings.Contains(err.Error(), "fill it from its whole body") {
+		t.Fatalf("an adapter filled from fields answers %v, and wants the refusal naming its body", err)
+	}
+}
+
 func TestATargetRefusesFreeTextWhereAFilledTemplateIsRequired(t *testing.T) {
 	work, fields, title := workFields(t)
 	filled, err := Fill(work, fields, raw, title, "")

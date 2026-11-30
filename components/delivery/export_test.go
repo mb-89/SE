@@ -77,12 +77,30 @@ func UseRelay(r Relay) (restore func()) {
 	return func() { relayFor = before }
 }
 
-// UseStep makes step the GitHub step of every call deliver runs in (nil: none), until the returned
-// restore.
-func UseStep(step Step) (restore func()) {
-	before := stepFor
-	stepFor = func(context.Context, string) Step { return step }
-	return func() { stepFor = before }
+// StartCoreWith makes start how deliver starts the core of a checkout where none runs, until the
+// returned restore.
+func StartCoreWith(start func(root string) error) (restore func()) {
+	before := startCore
+	startCore = start
+	return func() { startCore = before }
+}
+
+// realCoreFor is the core of a checkout as deliver finds or starts it, before any test sets one.
+var realCoreFor = coreFor
+
+// UseRealCore makes deliver find or start the core of a checkout as it does outside tests, until
+// the returned restore.
+func UseRealCore() (restore func()) {
+	before := coreFor
+	coreFor = realCoreFor
+	return func() { coreFor = before }
+}
+
+// UseCore makes core the core that serves every checkout (nil: none), until the returned restore.
+func UseCore(core Core) (restore func()) {
+	before := coreFor
+	coreFor = func(context.Context, string) Core { return core }
+	return func() { coreFor = before }
 }
 
 // DefaultReleaseKind is the release kind field-report --draft proposes.
