@@ -27,7 +27,8 @@ enabled = true
 prompt = "unchecked: not publishable"
 
 # The cloud environment the fleet's sessions run in, as get_environment reads it; <se-home> is SE's
-# home, which the check fills in from origin.
+# home, which the check fills in from origin. A session may run in another environment than this
+# one: read what a session runs in with get_environment, not from this record.
 [environment]
 name = "general"
 network = "unrestricted"
