@@ -193,7 +193,19 @@ type Scaffolded struct {
 // scaffoldVerb writes the files a code template makes at the path, each checked first against the
 // template that claims it, or refuses, writing nothing: a file that exists, or one the template
 // claiming it would refuse.
+//
+// It reads the checkout's templates from its working tree whatever --tree says, the tree the push
+// gate reads, so a branch that changes a template scaffolds with the change.
 func scaffoldVerb(_ context.Context, req ScaffoldRequest) (Scaffolded, error) {
+	s.mu.Lock()
+	tree := s.tree
+	s.tree = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.tree = tree
+		s.mu.Unlock()
+	}()
 	templates, err := catalog()
 	if err != nil {
 		return Scaffolded{}, err

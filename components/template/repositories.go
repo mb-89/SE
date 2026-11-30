@@ -67,8 +67,11 @@ func addTemplateFile(files map[string]string, folder, name string) error {
 	return nil
 }
 
+// templateFile is templates.py `_template_file`: whether a file of templates/ is read, a template
+// note or the term list; the folder's README (ReadmeFile) says what the folder is for and is no
+// template.
 func templateFile(name string) bool {
-	return strings.HasSuffix(name, templateSuffix) || name == TermsFile
+	return (strings.HasSuffix(name, templateSuffix) && name != ReadmeFile) || name == TermsFile
 }
 
 // templateFiles is templates.py `_template_files`: templates/ at origin's integration branch where
