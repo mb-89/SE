@@ -170,10 +170,10 @@ below, a positive number of hours, default 12; other keys are refused.
   with the claim, and the close-out removes it.
   - The worker's `intake` records its due time in `.se/work/beat.yaml`. On every tool call the
     session hook (`components/hook`) reads that file alone; once half the claim timeout has
-    passed it starts `work_tickets.py beat` in the background, which sets the line to now.
-  - A failed beat is due again 15 minutes later. Without gh, `beat` runs through kern's relay,
-    so the session runs its read and write when the hook tells it. The write carries the issue's
-    own labels, so the [template gate](templating.md#templates) judges it by the issue's own template.
+    passed it runs the beat in its own process (`se issues beat`, `components/delegation`), which
+    sets the line to now and appends what it says to `.se/work/beat.log`.
+  - The beat reaches GitHub through gh, as the issues group does; a failed beat, gh unusable
+    included, is due again 15 minutes later, its reason kept in the record.
   - The beat line is no change to the issue's text: refresh, the first hold, the body-read check
     and the template check ignore it.
 - **Live or stale.** `work_tickets.py ready` names each claimed issue live (beat younger than the

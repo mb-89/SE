@@ -2,6 +2,7 @@ package hook
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"se/components/delegation"
 	"se/components/template"
 	"se/components/wrapup"
 )
@@ -25,7 +27,16 @@ func Real(kern func(root, event string, payload []byte, stop bool) (string, int)
 		Gate: func(se string, payload []byte) string {
 			return template.Gate(string(payload), template.GateOptions{SE: se})
 		},
-		Wrapup: wrapup.HookEvent}
+		Wrapup: wrapup.HookEvent, Beat: beat}
+}
+
+// beat is one beat of the claim in root through gh, as `se issues beat` runs it.
+func beat(root string) string {
+	said, err := delegation.Beat(context.Background(), root, delegation.NewGh(root, io.Discard), time.Now())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return said
 }
 
 // environ is the hook's environment with the program's variables over it.

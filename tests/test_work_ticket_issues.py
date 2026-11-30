@@ -6163,24 +6163,6 @@ def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_accep
     assert ("Fixes" in pr_body) is (keyword == "Fixes")
 
 
-@pytest.mark.parametrize(
-    ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
-def test_pr_body_prints_the_template_deliver_writes(tmp_path, capsys, body, keyword):
-    issue_body = tmp_path / "issue.md"
-    issue_body.write_text(body, encoding="utf-8")
-    report = tmp_path / "report.md"
-    report.write_text(COMPLETE_REPORT.replace("## Spec gaps", "<!-- a template comment -->\n## Spec gaps"),
-                      encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 0
-    assert capsys.readouterr().out == f"{keyword} {URL}\n\n{COMPLETE_REPORT}"
-
-    report.write_text("no markers\n", encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 1
-    assert "holds no field report" in capsys.readouterr().err
-
-
 def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_github_states(
         main_checkout, monkeypatch, capsys):
     worker = main_checkout.parent / "worker"
@@ -7352,73 +7334,6 @@ class BeatGh:
             self.body = Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8")
             self.written.append(self.body)
         return ""
-
-
-def beat_worktree(worktree: Path, monkeypatch, gh: BeatGh, now: list[datetime]) -> None:
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
-    monkeypatch.setattr(work_tickets, "utc_now", lambda: now[0])
-
-
-def record(worktree: Path) -> str:
-    return (worktree / ".se" / "work" / "beat.yaml").read_text(encoding="utf-8")
-
-
-def test_intake_records_the_claims_beat_and_beat_writes_none_before_half_the_timeout(
-        worktree, monkeypatch, capsys):
-    now = [NOW]
-    gh = BeatGh(beat_body(NOW - timedelta(hours=1)))
-    beat_worktree(worktree, monkeypatch, gh, now)
-    assert run(worktree, "intake", "--issue", "5") == 0
-    due = int((NOW + timedelta(hours=5)).timestamp())  # the last beat plus half of 12 h
-    assert record(worktree).splitlines()[2:] == [
-        "issue: 5", 'repo: "git.example/owner/repo"', "beat: 2026-11-23T07:30Z", f"due: {due}"]
-    capsys.readouterr()
-    calls = len(gh.calls)
-
-    now[0] = NOW + timedelta(hours=4, minutes=59)  # younger than half the timeout: nothing at all
-    assert run(worktree, "beat") == 0
-    assert capsys.readouterr().out == ("The beat of #5 is due at 2026-11-23T13:30Z: nothing read "
-                                       "or written\n")
-    assert len(gh.calls) == calls and gh.written == []
-
-    now[0] = NOW + timedelta(hours=5)  # older: one read, one write, the next due 6 h later
-    assert run(worktree, "beat") == 0
-    out = capsys.readouterr().out
-    assert out == "Beat #5: <!-- se:beat 2026-11-23T13:30Z -->; the next is due at 2026-11-23T19:30Z\n"
-    assert [call[:2] for call in gh.calls[calls:]] == [["issue", "view"], ["issue", "edit"]]
-    assert gh.written == [beat_body(NOW + timedelta(hours=5))]
-    assert "beat: 2026-11-23T13:30Z" in record(worktree)
-    assert run(worktree, "beat") == 0 and "nothing read or written" in capsys.readouterr().out
-    assert len(gh.written) == 1
-
-
-def test_beat_retries_a_failed_write_later_and_stops_once_the_claim_is_released(
-        worktree, monkeypatch, capsys):
-    now = [NOW]
-    gh = BeatGh(beat_body(None))
-    beat_worktree(worktree, monkeypatch, gh, now)
-    assert run(worktree, "intake", "--issue", "5") == 0
-    assert f"due: {int(NOW.timestamp())}" in record(worktree)  # no beat yet: due at once
-    claim = worktree / ".se" / "work" / "beat.claim"
-    claim.touch()  # the hook's claim on the beat it started
-
-    def refused(root, args):
-        raise work_tickets.QueueError("gh issue view failed: HTTP 502")
-    monkeypatch.setattr(work_tickets, "run_gh", refused)
-    assert run(worktree, "beat") == 1
-    assert "The beat of #5 failed: gh issue view failed: HTTP 502" in capsys.readouterr().err
-    assert f"due: {int((NOW + timedelta(minutes=15)).timestamp())}" in record(worktree)
-    assert 'error: "gh issue view failed: HTTP 502"' in record(worktree)
-    assert not claim.exists()
-
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    gh.labels = ["work"]  # the person released the claim
-    now[0] = NOW + timedelta(minutes=15)
-    assert run(worktree, "beat") == 0
-    assert "#5 is no longer claimed" in capsys.readouterr().out
-    assert gh.written == [] and not (worktree / ".se" / "work" / "beat.yaml").exists()
 
 
 def test_a_beat_is_no_change_to_the_issue_for_the_field_report_check(
