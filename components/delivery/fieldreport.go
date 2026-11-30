@@ -319,7 +319,7 @@ func checkedReport(ctx context.Context, root, file string, issueBody *string) (s
 		return "", fieldReportError(filepath.Base(file), problems)
 	}
 	if branch != "" {
-		if err := guard(ctx, root, branch, report); err != nil {
+		if _, err := guard(ctx, root, branch, report); err != nil {
 			return "", err
 		}
 		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {

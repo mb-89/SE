@@ -205,6 +205,8 @@ func (s *gitSim) answer(dir string, args []string, env []string) (string, *refus
 		return s.lsTree(r, rest)
 	case "ls-files":
 		return s.lsFiles(r, rest)
+	case "ls-remote":
+		return s.lsRemote(r, rest)
 	case "symbolic-ref":
 		if r.head == "" {
 			return "", refusedWith(128, "fatal: ref HEAD is not a symbolic ref")

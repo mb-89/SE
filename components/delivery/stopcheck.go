@@ -683,7 +683,7 @@ func deliveryProblem(ctx context.Context, out *Feedback, root, branch string) (s
 		problems = append(problems, fmt.Sprintf("its Branch tip is not the branch's commit %s: a commit after delivery needs the check and the delivery again", short(tip)))
 	}
 	if len(problems) == 0 {
-		if err := guard(ctx, root, branch, report); err != nil {
+		if _, err := guard(ctx, root, branch, report); err != nil {
 			var r *Refusal
 			if !errors.As(err, &r) {
 				return "", err
