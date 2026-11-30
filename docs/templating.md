@@ -95,7 +95,7 @@ both.
 | `templates/ticket.md` | An issue the owner reads: what is, what is wrong, what should be, how, and how we know. |
 | `templates/work.md` | One package for one worker: the ticket's why, then numbered requirements and acceptance. |
 | `templates/work-file.md` | A work issue's body file, `.se/issues/<name>.md`. |
-| `templates/worker-prompt.md` | A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope. |
+| `templates/worker-prompt.md` | A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, the person's request to push the work branch and open the pull request, and an optional scope. |
 
 Templates nest ([docs/templates.md "Nesting"](templates.md#nesting)):
 
