@@ -35,5 +35,4 @@ RUNME.conf text eol=lf
 /components/*/component.toml merge=se-generated
 /scripts/interfaces/*.json merge=se-generated
 /tests/guidance-pins.yaml merge=se-generated
-/components/template/testdata/cases/*.json merge=se-generated
 /components/checks/testdata/fixture.json merge=se-generated

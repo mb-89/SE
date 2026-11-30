@@ -2191,6 +2191,31 @@ def test_a_local_term_in_a_built_page_attribute_is_named_by_line_and_column(
     assert " commits" not in result.stdout
 
 
+def test_a_session_report_holding_a_private_term_is_refused_before_se_report_posts_it(
+        repo: Path, local: Path, tmp_path: Path) -> None:
+    """`se report` (components/wrapup) runs this check on a session's field report, the template
+    session-report filled, before it posts it on an issue, as a pull request's description gets."""
+    local.write_text("# kept private\n\nexample-secret\\w*\n", encoding="utf-8")
+    commit(repo, {"README.md": "clean\n"})
+    report = built(tmp_path, {"report.md": work_tickets_message("session-report", {
+        "kind": "integrator", "session": "session_0123", "date": "2026-11-29",
+        "notes": [{"note": "clean"}, {"note": "Landed the Example-SecretCorp fix by hand."}]})})
+    result = run_check("--repo", str(repo), "--built", str(report / "report.md"))
+    assert result.returncode == 1, result.stdout
+    assert "built:report.md:3:" in result.stdout and "local-term:3" in result.stdout
+    assert "secret" not in result.stdout.lower()
+    (report / "report.md").write_text(work_tickets_message("session-report", {
+        "kind": "integrator", "session": "session_0123", "date": "2026-11-29",
+        "notes": [{"note": "clean"}]}), encoding="utf-8")
+    assert run_check("--repo", str(repo), "--built", str(report / "report.md")).returncode == 0
+
+
+def work_tickets_message(template: str, fields: dict) -> str:
+    """The text of interface `template` with `fields`, as SE's writers fill it."""
+    import interfaces
+    return interfaces.write(template, fields)
+
+
 def test_an_address_in_a_gzip_island_is_named_by_its_field_path(repo: Path, tmp_path: Path) -> None:
     commit(repo, {"README.md": "clean\n"})
     address = "alice" + AT + "corp.test"

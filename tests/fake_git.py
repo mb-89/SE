@@ -736,11 +736,12 @@ class FakeGit:
         merged, conflicts = {}, []
         for path in sorted(set().union(*trees)):
             old, mine, other = (tree.get(path) for tree in trees)
-            result = mine if mine == other or other == old else other if mine == old else \
-                merged_lines(old, mine, other)
-            if result is None:
+            if mine == other or other == old or mine == old:  # one side's change, a deletion too
+                result = mine if mine == other or other == old else other
+            elif (result := merged_lines(old, mine, other)) is None:
                 conflicts.append(path)
-            else:
+                continue
+            if result is not None:
                 merged[path] = result
         if conflicts:
             repository.conflicts = conflicts

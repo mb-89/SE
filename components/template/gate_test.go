@@ -146,6 +146,8 @@ func TestTheSessionGateTakesAWholePromptForItsRepository(t *testing.T) {
 	good := "Act as the worker agent defined in /se/agents/worker.md (read it first, plus the project's AGENTS.md).\n" +
 		"Work issue: https://example.com/issues/12\nRepository: o/r\nBranch: x\nIntegrator session to notify at delivery: s1"
 	wants(t, spawn(map[string]any{"prompt": good, "source_url": "https://example.com/o/r"}), "")
+	cloud := strings.Replace(good, "/se/agents/worker.md", "~/.claude/skills/se/agents/worker.md", 1) // a cloud session's SE root
+	wants(t, spawn(map[string]any{"prompt": cloud, "source_url": "https://example.com/o/r"}), "")
 	wants(t, spawn(map[string]any{"prompt": "Work on it."}), "deny", "this prompt is none of", "worker-prompt")
 	wants(t, spawn(map[string]any{"prompt": good}), "deny", "the prompt names o/r, and the call carries no source_url")
 	wants(t, spawn(map[string]any{"prompt": good, "source_url": "https://example.com/o/other"}), "deny", "source_url https://example.com/o/other another")

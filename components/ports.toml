@@ -79,6 +79,10 @@ original = ["scripts/se_component.py", "scripts/se_start.py:status", "scripts/se
             "scripts/se_start.py:boot", "scripts/se_start.py:update", "scripts/se_start.py:Cache",
             "scripts/se_start.py:full", "scripts/se_start.py:work_check"]
 
+[ports.wrapup]
+original = []
+why = "every session's notes, field report and cleanup (se note, se report, se cleanup), new in Go, ported from nothing"
+
 [ports.template]
 # scripts/templates.py and scripts/se_templates.py stand for one release as deprecated forwards to
 # `se templates` (docs/templating.md "Templates"); the originals are their engine, each named here so

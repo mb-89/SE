@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/components/template"
+	"se/components/wrapup"
 )
 
 // Real is the World of a hook the host runs: the process's environment and folders, the wall
@@ -23,7 +24,8 @@ func Real(kern func(root, event string, payload []byte, stop bool) (string, int)
 	return World{Env: os.LookupEnv, Pwd: pwd, Home: home, Now: time.Now, Kern: kern, Run: run, Start: start, Look: Look,
 		Gate: func(se string, payload []byte) string {
 			return template.Gate(string(payload), template.GateOptions{SE: se})
-		}}
+		},
+		Wrapup: wrapup.HookEvent}
 }
 
 // environ is the hook's environment with the program's variables over it.

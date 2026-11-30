@@ -47,6 +47,7 @@ type fake struct {
 	// programs on the path, by name, and what each run answers (by its last word)
 	tools   map[string]bool
 	answers map[string]string
+	wrapped []string // each event handed to the session's own end: event, project, SE, payload
 }
 
 func newFake(t *testing.T) *fake {
@@ -86,6 +87,9 @@ func (f *fake) world() hook.World {
 		Gate: func(se string, payload []byte) string { // recorded as a run of "<se> gate"
 			f.ran = append(f.ran, hook.Program{Argv: []string{se, "gate"}, Stdin: payload})
 			return f.answers["gate"]
+		},
+		Wrapup: func(event, root, se string, payload []byte) {
+			f.wrapped = append(f.wrapped, strings.Join([]string{event, root, se, string(payload)}, " | "))
 		},
 	}
 }
@@ -683,4 +687,28 @@ func TestAToolCallStartsTheClaimsBeatOnceItIsDueAndBeforeReadsTheRecordAlone(t *
 	equal(t, len(f.started), 2)
 	due, ok := hook.Due("due: 5\nbeat: x\ndue: 7\n")
 	equal(t, []any{due, ok}, []any{int64(7), true})
+}
+
+// Every event but a Stop and a SubagentStop goes to the session's own end in-process
+// (components/wrapup): a PostToolUse into its record, a SessionEnd to its cleanup, with the
+// project and SE's checkout, the scripts folder's parent; with the core off too, as it posts to
+// no core.
+func TestEveryEventButAStopGoesToTheSessionsOwnEnd(t *testing.T) {
+	f := newFake(t)
+	project := t.TempDir()
+	f.env["CLAUDE_PROJECT_DIR"] = project
+	closed := `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"mcp__github__issue_write","tool_input":{"method":"update","state":"closed","issue_number":12}}`
+	ended := `{"session_id":"s1","hook_event_name":"SessionEnd"}`
+	for _, e := range []struct{ name, payload string }{{"PostToolUse", closed}, {"Stop", stop}, {"SessionEnd", ended}} {
+		if r := f.hook(e.name, e.payload); e.name != "Stop" && (r.code != 0 || r.stdout != "" || r.stderr != "") {
+			t.Fatalf("%s: %+v", e.name, r)
+		}
+	}
+	f.hook("SessionEnd", ended, "SE_HOOK_CORE=off")
+	se := filepath.Dir(scripts)
+	want := []string{"PostToolUse | " + project + " | " + se + " | " + closed,
+		"SessionEnd | " + project + " | " + se + " | " + ended, "SessionEnd | " + project + " | " + se + " | " + ended}
+	if !reflect.DeepEqual(f.wrapped, want) {
+		t.Fatalf("handed %q, want %q", f.wrapped, want)
+	}
 }

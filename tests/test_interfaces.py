@@ -433,8 +433,11 @@ def test_a_worker_prompt_filled_without_its_repository_or_its_integrator_is_refu
         with pytest.raises(work_tickets.QueueError, match=f"worker-prompt .*refuses: {missing} is required"):
             work_tickets.message_text("worker-prompt", {key: value for key, value in values.items()
                                                         if key != missing})
-    filled = work_tickets.message_text("worker-prompt", {key: value for key, value in values.items() if key != "se"})
+    unrooted = {key: value for key, value in values.items() if key != "se"}
+    filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "worktree"})
     assert filled.startswith(f"Act as the worker agent defined in {work_tickets.SE_ROOT.as_posix()}/agents/worker.md")
+    filled = work_tickets.message_text("worker-prompt", {**unrooted, "place": "branch"})  # a cloud session's
+    assert filled.startswith(f"Act as the worker agent defined in {work_tickets.CLOUD_SE_ROOT}/agents/worker.md")
 
 
 def test_a_landing_report_filled_without_its_release_kind_is_refused():
