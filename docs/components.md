@@ -245,13 +245,13 @@ belong to (the person's decision of 22 Nov 2026, runtimes blessed).
   reads each placed component's `[runtimes]` from its release, the root's first. A runtime two
   components name must meet both ranges; where they admit no common version, the resolution fails
   naming both paths and both ranges.
-- **Got through RUNME**: a runtime the machine lacks is got by the `get` lines of that name in the
-  root's `RUNME.conf`, run by the root's own RUNME (`RUNME.sh`'s header owns the line kind), so a
-  machine gets a runtime one way whether RUNME or the tree asks for it.
-  - The check writes `.se/.runtime/runtimes/RUNME.conf` with the root's `path` lines, a `need` per
-    command that answers the runtime's version and those `get` lines, and runs `RUNME.sh` beside
+- **Got through RUNME**: a runtime the machine lacks is got by the `get` entries of that name in the
+  root's `se.toml` `[runme] lines`, run by the root's own RUNME (`RUNME.sh`'s header owns the entry
+  kind), so a machine gets a runtime one way whether RUNME or the tree asks for it.
+  - The check writes `.se/.runtime/runtimes/se.toml` with the root's `path` entries, a `need` per
+    command that answers the runtime's version and those `get` entries, and runs `RUNME.sh` beside
     it; a command line runs in the root, as RUNME runs it there.
-  - One line names each runtime got: `runtime go 1.23.0: got through RUNME.conf (for se -> lib)`.
+  - One line names each runtime got: `runtime go 1.23.0: got through RUNME (for se -> lib)`.
 - **Before any component runs**: the check runs once the tree is resolved and before its lock is
   written, so `sync` and the start of [Required and optional at start](#required-and-optional-at-start)
   stop before the core, or any component, starts. Where a runtime is still missing or found at a
@@ -260,7 +260,7 @@ belong to (the person's decision of 22 Nov 2026, runtimes blessed).
 
   ```text
   SE cannot start: the component tree needs 1 runtime this machine lacks; no component runs until each is present:
-    go ^1.22 (for se -> lib): missing; RUNME.conf names no way to get it: add a line get go <way> <what> (RUNME.sh's header), or install go yourself
+    go ^1.22 (for se -> lib): missing; se.toml [runme] names no way to get it: add an entry get go <way> <what> (RUNME.sh's header), or install go yourself
   ```
 
   RUNME's own last line is the remedy where its `get` lines failed (`go is missing; run: <command>`);
@@ -296,8 +296,8 @@ the checkout's lists:
   stand-in never replaces a locked component silently.
 - **What is due**: the greeting's lines for a component offered and not installed, or installed with
   a newer release, come from the project's own main command, `<main> components list --json`
-  ([The `components` verb](#the-components-verb)); the main command is the `run` line of the
-  project's `RUNME.conf`, so no setting names it.
+  ([The `components` verb](#the-components-verb)); the main command is the `run` entry of the
+  project's `se.toml` `[runme]`, so no other setting names it.
 
 obs and kern, run as roots of their own checkouts, check their own lists the same way, by the same
 rules ([The one owner](#the-one-owner)).
@@ -307,13 +307,13 @@ rules ([The one owner](#the-one-owner)).
 Every application, SE, obs, kern's bare core and each one `se new app` makes, keeps one shape, so a
 person who knows one knows all (the person's decision of 22 Nov 2026):
 
-- **RUNME**: `RUNME.sh`, `RUNME.ps1` and the project's `RUNME.conf`, the same RUNME in every
-  project (`RUNME.sh`'s header owns its format). `RUNME <arguments>` installs what the machine
-  lacks and runs the main command with them, so `./RUNME.sh components add obs-html` and `obs
-  components add obs-html` are the same call.
+- **RUNME**: `RUNME.sh` and `RUNME.ps1`, the same RUNME in every project, reading the project's
+  entries from its `se.toml` `[runme] lines` (`RUNME.sh`'s header owns their format). `RUNME
+  <arguments>` installs what the machine lacks and runs the main command with them, so `./RUNME.sh
+  components add obs-html` and `obs components add obs-html` are the same call.
 - **README**: `README.md` says what the application is, how to get it running (RUNME), and its
   commands, as the main command's `help` prints them.
-- **Few top-level files**: RUNME's three, `README.md`, `LICENSE`, `AGENTS.md`, `se.toml` and
+- **Few top-level files**: RUNME's two, `README.md`, `LICENSE`, `AGENTS.md`, `se.toml` and
   `se.lock`, `wiring.toml` for an application on kern, `docs.md` where documentation is built, and
   the language's own project files (`pyproject.toml` and `uv.lock`, `go.mod` and `go.sum`). Every
   other file lives in a folder.
@@ -325,13 +325,12 @@ person who knows one knows all (the person's decision of 22 Nov 2026):
   same, as RUNME owns no option.
 - **`components`**: every application has the verb below, with the same subcommands, output and exit
   codes ([The `components` verb](#the-components-verb)).
-- **Its dependencies in one list**: `RUNME.conf` declares everything the application needs on a
-  machine, GitHub among them ([GitHub, a hard dependency](#github-a-hard-dependency)), and how
-  the machine gets each runtime its component tree needs ([Runtimes](#runtimes)).
+- **Its dependencies in one list**: `se.toml` `[runme]` declares everything the application needs on
+  a machine, GitHub among them ([GitHub, a hard dependency](#github-a-hard-dependency)), and how the
+  machine gets each runtime its component tree needs ([Runtimes](#runtimes)).
 
-The one step outside the main command is placing the main command itself: `RUNME.conf`'s `get`
-line for it (SE's `bootstrap.sh --binary`) runs before the main command exists, and no person types
-it.
+The one step outside the main command is placing the main command itself: the `get` entry for it
+(SE's `bootstrap.sh --binary`) runs before the main command exists, and no person types it.
 
 ## The `components` verb
 
@@ -399,8 +398,8 @@ release, prepares its environment at once, then writes the list and the lock:
   - `go.mod`: `go build ./...` in the placed tree against the host's kern pin, which fetches its
     modules and shows a failure to build at once;
   - neither: nothing to prepare.
-- **Its runtimes**: the tree's [Runtimes](#runtimes) are checked, and what `RUNME.conf` gets got,
-  before anything is prepared; one still missing refuses.
+- **Its runtimes**: the tree's [Runtimes](#runtimes) are checked, and what `se.toml` `[runme]` gets
+  got, before anything is prepared; one still missing refuses.
 - **Output**: one line per component placed, with its version, pin, owner and what was prepared,
   `added obs-html 1.4.0 (^1.4) from github.com/<owner>/obs-html; prepared: uv sync --locked (2.1
   s)`.
@@ -418,7 +417,7 @@ release, prepares its environment at once, then writes the list and the lock:
 | the tree's pins admit no common release | both paths and both pins |
 | a runtime the tree needs is missing or outside its range | each runtime, its ranges, the components that need it and the remedy, as [Runtimes](#runtimes) says |
 | preparing failed | the step's command, its exit code and its output's last line |
-| GitHub cannot be reached | the remote, Git's message, and `RUNME.conf`'s line that declares GitHub |
+| GitHub cannot be reached | the remote, Git's message, and the `[runme]` entry that declares GitHub |
 
 ### remove
 
@@ -455,8 +454,8 @@ hosts call, listed apart in `help`.
 GitHub, its Git service and its REST API, is a hard dependency of every application with this verb
 (the person, 22 Nov 2026: "GitHub is going to be a hard dependency, right? That's okay").
 
-- **Declared once**, in the one list of what an application needs on a machine, its `RUNME.conf`,
-  by a new line kind `service <name> <url>`:
+- **Declared once**, in the one list of what an application needs on a machine, its `se.toml`
+  `[runme] lines`, by a new entry kind `service <name> <url>`:
 
   ```text
   service github https://api.github.com
@@ -464,7 +463,7 @@ GitHub, its Git service and its REST API, is a hard dependency of every applicat
 
   `RUNME.sh`'s header owns the kind. RUNME does not check it on each run, so a start with every
   component placed still works offline. The `components` verb and SE's `doctor` read it: a refusal
-  for want of GitHub names this line.
+  for want of GitHub names this entry.
 - **Who declares it**: every application, as each has the verb: SE's, obs's, kern's template (so
   each application `se new app` makes has it) and a component that runs by itself. A component that
   never runs by itself, such as an adapter, declares nothing: its host reads GitHub, not it.
@@ -529,7 +528,7 @@ built and changes:
 | `[components]` with `optional`, `url` refused, the lock check, one version per name | unchanged: kern's finder reads the same list and lock by the same rules | kern 1 |
 | the start's placed check, its stop message and its optional line | unchanged, but the message names the mark instead of the topic, and a lock that disagrees names `se components update <name>` | se 4 |
 | the start's finding of a missing component through `se_modules.py` | `se components sync`, with the binary placed in the foreground first ([The one owner](#the-one-owner)) | se 4 |
-| `[project] components`, the project's listing command, whose table the greeting parses | gone: the greeting reads `<main> components list --json`, the main command from `RUNME.conf` | se 4 |
+| `[project] components`, the project's listing command, whose table the greeting parses | gone: the greeting reads `<main> components list --json`, the main command from `se.toml` `[runme]` | se 4 |
 | `se component add`, which scaffolds an ad hoc component ([docs/applications.md "Ad hoc components"](applications.md#ad-hoc-components)) | `se components new <name>`, so one verb owns components and `add` means one thing, as `uv init` and `uv add` differ | se 4 |
 
 ## Steps only the person takes
@@ -559,8 +558,8 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
    [Listing every offer](#listing-every-offer), its cache, environment preparation and the tree's
    [Runtimes](#runtimes), whose check `scripts/se_runtimes.py` holds until then. kern's root
    gets its mark, `component.toml` with `name = "kern"`, which kern's own reader does not load as a
-   component. kern's template carries the verb's `help` lines and `RUNME.conf`'s `service github`
-   line, and `RUNME.sh`'s header the line kind. Tests on a fake listing and the fake Git door.
+   component. kern's template carries the verb's `help` lines and its RUNME entries' `service
+   github` entry, and `RUNME.sh`'s header the entry kind. Tests on a fake listing and the fake Git door.
 2. **obs-html: carries the mark** (obs-html's repository). `component.toml` at its root (`name =
    "obs-html"`, `help`), `uv.lock` committed for `add`'s `uv sync --locked`, releases tagged
    `v<version>`, and its one program `obs-html` with `help`. It lands before package 3, whose finder
@@ -569,7 +568,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
    of one program `obs`: `obs document` with today's `obs-document` options, `obs components` as
    [The `components` verb](#the-components-verb) says (`install` becomes `add`; `list`,
    `--nested`, `sync`, `path` are new).
-   - `RUNME.conf` runs `obs` and declares `service github`.
+   - obs's RUNME entries run `obs` and declare `service github`.
    - `src/obs/components.py` finds by the mark, not the topic `obs-component` or the tag form
      `obs-component/<kind>/<name>/v<version>`; `adapter.json` gives its `name` to the mark.
    - `add` prepares with `uv sync --locked`; obs's root gets its mark; `se.toml` `[components]`
@@ -582,7 +581,7 @@ person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3
      [The one owner](#the-one-owner) says.
    - The greeting reads `se components list --json`, and `[project] components` goes.
    - `se component add` becomes `se components new`; the render component adds the html adapter with
-     `obs components add obs-html` at obs's new major; `RUNME.conf` declares `service github`.
+     `obs components add obs-html` at obs's new major; its RUNME entries declare `service github`.
    - docs/modules.md "Modules", "Start and refresh", "Ad hoc components" and "Project settings";
      `tests/test_se_modules.py`, `tests/test_start_components.py`.
    - Removing `se_modules.py`'s commands and a setting breaks every project that calls them, so it

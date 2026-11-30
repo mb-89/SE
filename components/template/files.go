@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -116,19 +117,25 @@ func carriedClaim(templates Catalog) bool {
 }
 
 // changedFiles is every file under root that differs between base and the working tree, untracked
-// ones git does not ignore included; a deleted one is not among them.
+// ones git does not ignore included; a deleted one is not among them. It reads only what kern's git
+// door answers, its fake as real git: the commits since base, the tracked files the working tree
+// changes against HEAD, and the untracked ones.
 func changedFiles(ctx context.Context, root, base string) ([]string, error) {
-	top, err := git.Run(ctx, "", "-C", root, "rev-parse", "--show-toplevel")
-	if err != nil || strip(top) == "" {
+	prefix, err := git.Run(ctx, "", "-C", root, "rev-parse", "--show-prefix")
+	if err != nil {
 		return nil, fail("%s: %s is no git checkout; give --root", CheckFiles, root)
 	}
 	committed, err := git.Run(ctx, "", "-C", root, "diff", "--name-status", "-z", base+"..HEAD")
 	if err != nil {
 		return nil, fail("%s: git diff failed in %s: %s", CheckFiles, root, gitReason(err))
 	}
-	status, err := git.Run(ctx, "", "-C", root, "status", "--porcelain", "-z", "--untracked-files=all")
+	edited, err := git.Run(ctx, "", "-C", root, "diff", "--name-only", "--no-renames", "HEAD")
 	if err != nil {
-		return nil, fail("%s: git status failed in %s: %s", CheckFiles, root, gitReason(err))
+		return nil, fail("%s: git diff failed in %s: %s", CheckFiles, root, gitReason(err))
+	}
+	untracked, err := git.Run(ctx, "", "-C", root, "ls-files", "--others", "--exclude-standard", "--full-name")
+	if err != nil {
+		return nil, fail("%s: git ls-files failed in %s: %s", CheckFiles, root, gitReason(err))
 	}
 	var names []string
 	tokens := nonEmpty(strings.Split(committed, "\x00"))
@@ -143,18 +150,10 @@ func changedFiles(ctx context.Context, root, base string) ([]string, error) {
 		names = append(names, tokens[:count]...)
 		tokens = tokens[count:]
 	}
-	tokens = nonEmpty(strings.Split(status, "\x00"))
-	for len(tokens) > 0 {
-		entry := tokens[0]
-		tokens = tokens[1:]
-		if len(entry) > 3 {
-			names = append(names, entry[3:])
-		}
-		if (strings.HasPrefix(entry, "R") || strings.HasPrefix(entry, "C")) && len(tokens) > 0 {
-			names, tokens = append(names, tokens[0]), tokens[1:] // the origin of a rename, gone where it moved
-		}
+	for _, line := range nonEmpty(strings.Split(edited+untracked, "\n")) {
+		names = append(names, unquotedPath(strings.TrimRight(line, "\r")))
 	}
-	folder := strings.TrimRight(top, "\r\n")
+	folder := topOf(root, strip(prefix))
 	seen := map[string]bool{}
 	var found []string
 	for _, name := range names {
@@ -168,6 +167,29 @@ func changedFiles(ctx context.Context, root, base string) ([]string, error) {
 		}
 	}
 	return found, nil
+}
+
+// topOf is the top of the checkout root lies in, prefix being root's folder below that top as
+// `rev-parse --show-prefix` answers it ("" at the top).
+func topOf(root, prefix string) string {
+	top := root
+	for _, part := range strings.Split(prefix, "/") {
+		if part != "" {
+			top = filepath.Dir(top)
+		}
+	}
+	return top
+}
+
+// unquotedPath is a path as git names it on a line of its own: as it stands, or, where it holds a
+// character git quotes, in double quotes with C escapes, which Go's own escapes read alike.
+func unquotedPath(name string) string {
+	if strings.HasPrefix(name, `"`) {
+		if plain, err := strconv.Unquote(name); err == nil {
+			return plain
+		}
+	}
+	return name
 }
 
 func nonEmpty(list []string) []string {

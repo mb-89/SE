@@ -82,6 +82,11 @@ def test_it_fills_an_empty_repository_and_a_second_run_changes_nothing(remote: P
     assert ".github/settings.toml" not in files  # SE's fleet/settings.toml owns the settings
     assert main_text(remote, "RUNME.sh") == (ROOT / "RUNME.sh").read_text(encoding="utf-8")
     assert '<name> <name>' not in main_text(remote, "se.toml")
+    # RUNME's entries are se.toml's [runme] lines (RUNME.sh's header): no RUNME.conf beside them.
+    assert "RUNME.conf" not in files
+    entries = tomllib.loads(main_text(remote, "se.toml"))["runme"]["lines"]
+    assert len([line for line in entries if line.startswith("run ")]) == 1, entries
+    assert any(line.startswith("get git winget ") for line in entries), "RUNME.ps1 reads Git's winget id there"
     assert {"se.lock", "uv.lock"} <= set(main_text(remote, ".gitignore").split())
     if kind != "templates":
         assert "templates/README.md" in files

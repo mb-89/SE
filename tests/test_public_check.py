@@ -577,7 +577,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     if door == "real":
         stub_se(home)
         # se's hooks from a root of their own, which names no session binary: in a checkout whose
-        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        # session start named a binary (go_door.py `session_file`), se-check runs it before the stub.
         shadow = tmp_path / "se"
         shadow.mkdir()
         for entry in (".githooks", "scripts"):

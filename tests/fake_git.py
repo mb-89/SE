@@ -447,6 +447,9 @@ class FakeGit:
             if repository.bare:
                 raise Refusal(128, "fatal: this operation must be run in a work tree")
             return f"{repository.path.as_posix()}\n"
+        if "--show-prefix" in args:
+            prefix = call.where.resolve().relative_to(repository.path.resolve()).as_posix().removeprefix(".")
+            return f"{prefix}/\n" if prefix else "\n"
         if "--absolute-git-dir" in args or "--git-dir" in args:
             return f"{repository.git_dir}\n"
         if "--git-path" in args:
@@ -1031,11 +1034,18 @@ class FakeGit:
     def git_diff(self, call: Call) -> str:
         """`diff [--unified=<n>|-U<n>] <a>..<b>` (or `<a>...<b>`, from their merge base): git's
         unified diff of the two commits' files; `--name-status [-z]` the changed paths, a file moved
-        unchanged as `R100`; `--name-only --diff-filter=U` the paths a failed merge left conflicted."""
+        unchanged as `R100`; `--name-only --diff-filter=U` the paths a failed merge left conflicted;
+        `--name-only [--no-renames] <rev>` the tracked paths whose working tree differs from it."""
         repository = self.find(call.where)
         if "--diff-filter=U" in call.args:
             return "".join(f"{path}\n" for path in repository.conflicts)
         specs = [a for a in call.args if not a.startswith("-")]
+        if "--name-only" in call.args and len(specs) == 1 and ".." not in specs[0]:
+            committed = self.trees[self.commits[self.resolve(repository, specs[0])].tree]
+            present = self.on_disk(repository)
+            work = {path: present.get(path) for path in repository.index}
+            return "".join(f"{path}\n" for path in sorted(set(committed) | set(work))
+                           if committed.get(path) != work.get(path))
         if len(specs) != 1 or ".." not in specs[0] or "--name-only" in call.args:
             raise Refusal(129, f"fake git: no `diff {' '.join(call.args)}`; it answers a range "
                                "`<a>..<b>` and `--name-only --diff-filter=U`")

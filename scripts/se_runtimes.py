@@ -4,7 +4,7 @@
 docs/components.md "Runtimes" owns the rule: each component's `se.toml` lists the runtimes it needs
 under `[runtimes]`, with a version range each; the needs of an application are the union over its
 whole tree; the tree is placed only where the machine holds every one of them. A runtime the machine
-lacks is got through the root's `RUNME.conf`, by RUNME itself; one still missing, or present at a
+lacks is got through the root's `se.toml` `[runme]`, by RUNME itself; one still missing, or present at a
 version its range refuses, stops the sync and the start, naming it, who needs it and the remedy.
 
 The machine is one door: `Machine` probes a runtime's version and runs RUNME; `SE_RUNTIMES=fake:<file>`
@@ -19,6 +19,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,9 +41,11 @@ PROBES: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "python": (("python3", "python"), ("--version",), r"\bPython (\d+\.\d+\.\d+)"),
     "uv": (("uv",), ("--version",), r"\buv (\d+\.\d+\.\d+)"),
 }
-RUNME_CONF = "RUNME.conf"
+#: The file and table RUNME reads its entries from, one a string in `lines` (RUNME.sh's header).
+SETTINGS = "se.toml"
+RUNME_TABLE = "runme"
 RUNME_SH = "RUNME.sh"
-#: Where the check writes the RUNME that gets one runtime: RUNME.sh beside a RUNME.conf of that runtime.
+#: Where the check writes the RUNME that gets one runtime: RUNME.sh beside a se.toml of that runtime's entries.
 GET_DIR = Path(".se") / ".runtime" / "runtimes"
 PROBE_TIMEOUT = 20
 Version = tuple[int, int, int]
@@ -137,7 +140,7 @@ class Machine:
         return None
 
     def runme(self, root: Path, folder: Path) -> tuple[int, str]:
-        """Run the root's RUNME.sh beside the RUNME.conf in `folder`: its exit code and the last line it wrote."""
+        """Run the root's RUNME.sh beside the se.toml in `folder`: its exit code and the last line it wrote."""
         if not (root / RUNME_SH).is_file():
             return 2, f"no {RUNME_SH} in {root} gets it"
         shutil.copy2(root / RUNME_SH, folder / RUNME_SH)
@@ -163,7 +166,7 @@ class FakeMachine:
         return self.have.get(runtime)
 
     def runme(self, root: Path, folder: Path) -> tuple[int, str]:
-        lines = (folder / RUNME_CONF).read_text(encoding="utf-8").splitlines()
+        lines = runme_lines(folder)
         runtime = next(line.split()[1] for line in lines if line.startswith("need "))
         self.ran.append(runtime)
         if runtime in self.get:
@@ -175,35 +178,56 @@ class FakeMachine:
 
 def machine(environment: Mapping[str, str] | None = None, root: Path | None = None) -> Machine | FakeMachine:
     """The machine `SE_RUNTIMES` names: a fake where it is `fake:<file>`, else this one, with the
-    root's RUNME.conf `path` lines after PATH, as RUNME puts them."""
+    root's `path` entries after PATH, as RUNME puts them."""
     value = (os.environ if environment is None else environment).get(VARIABLE, "")
     if value.startswith("fake:"):
         return FakeMachine(Path(value[len("fake:"):]))
     path = os.environ.get("PATH", "")
     if root is not None:
-        extra = [str(_at(root, line.split()[1])) for line in _conf_lines(root) if line.split()[:1] == ["path"]
+        extra = [str(_at(root, line.split()[1])) for line in runme_lines(root) if line.split()[:1] == ["path"]
                  and len(line.split()) > 1]
         path = os.pathsep.join([path, *extra])
     return Machine(path)
 
 
-def _conf_lines(root: Path) -> list[str]:
-    conf = root / RUNME_CONF
-    return conf.read_text(encoding="utf-8").splitlines() if conf.is_file() else []
+def runme_lines(root: Path) -> list[str]:
+    """RUNME's entries in the se.toml of `root`, `[runme] lines`: none where the file or the table
+    is missing; a value of another shape refuses, naming the file."""
+    settings = root / SETTINGS
+    if not settings.is_file():
+        return []
+    try:
+        lines = tomllib.loads(settings.read_text(encoding="utf-8")).get(RUNME_TABLE, {}).get("lines", [])
+    except (tomllib.TOMLDecodeError, AttributeError) as error:
+        raise ModuleError(f"{settings}: [{RUNME_TABLE}] cannot be read: {error}") from error
+    if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
+        raise ModuleError(f"{settings}: [{RUNME_TABLE}] lines must be a list of strings, one entry each "
+                          f"(RUNME.sh's header)")
+    return lines
+
+
+def runme_settings(lines: list[str]) -> str:
+    """A se.toml holding `lines` as `[runme] lines`, one string a line as RUNME reads them: a literal
+    string, or a basic one with `\\` and `\"` escaped where the entry holds a quote."""
+    def string(line: str) -> str:
+        if "'" not in line:
+            return f"'{line}'"
+        return '"' + line.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return "\n".join([f"[{RUNME_TABLE}]", "lines = [", *(f"    {string(line)}," for line in lines), "]"]) + "\n"
 
 
 def _at(root: Path, place: str) -> Path:
-    """A RUNME.conf path as RUNME reads it: `~/` in the home, another relative one in the root."""
+    """A RUNME path entry as RUNME reads it: `~/` in the home, another relative one in the root."""
     if place.startswith("~/"):
         return Path.home() / place[2:]
     return Path(place) if Path(place).is_absolute() else root / place
 
 
-def get_conf(root: Path, runtime: str) -> str | None:
-    """The RUNME.conf that gets `runtime` alone: the root's `path` lines, made absolute; a `need` per
-    command that answers its version; the root's `get` lines of it, a command way run in the root as
-    RUNME runs it there; and `run true`. None where the root's RUNME.conf names no way to get it."""
-    lines = _conf_lines(root)
+def get_entries(root: Path, runtime: str) -> list[str] | None:
+    """RUNME's entries that get `runtime` alone: the root's `path` entries, made absolute; a `need`
+    per command that answers its version; the root's `get` entries of it, a command way run in the
+    root as RUNME runs it there; and `run true`. None where the root's entries name no way to get it."""
+    lines = runme_lines(root)
     gets = [line.split(None, 3) for line in lines if line.split()[:2] == ["get", runtime]]
     gets = [parts for parts in gets if len(parts) == 4]
     if not gets:
@@ -216,12 +240,12 @@ def get_conf(root: Path, runtime: str) -> str | None:
             what = f"cd {shlex.quote(root.as_posix())} && {what}"
         out.append(f"get {name} {way} {what}")
     out.append("run true")
-    return "\n".join(out) + "\n"
+    return out
 
 
 def check(root: Path, needs: list[Need], door: Machine | FakeMachine | None = None) -> list[str]:
     """Hold the machine to the tree's needs before any component runs: each runtime it lacks is got
-    through the root's RUNME.conf by RUNME; the lines say what was got. A runtime still missing, or
+    through the root's se.toml [runme] by RUNME; the lines say what was got. A runtime still missing, or
     present at a version a range refuses, raises `ModuleError` naming each, its range, the
     components that need it and the remedy."""
     if not needs:
@@ -233,22 +257,22 @@ def check(root: Path, needs: list[Need], door: Machine | FakeMachine | None = No
         who = ", ".join(_arrow(need.path) for need in group)
         found = door.version(runtime)
         if found is None:
-            conf = get_conf(root, runtime)
-            if conf is None:
-                refused.append(f"  {runtime} {ranges} (for {who}): missing; {RUNME_CONF} names no way to get it: "
-                               f"add a line get {runtime} <way> <what> (RUNME.sh's header), or install {runtime} "
-                               "yourself")
+            entries = get_entries(root, runtime)
+            if entries is None:
+                refused.append(f"  {runtime} {ranges} (for {who}): missing; {SETTINGS} [{RUNME_TABLE}] names no way "
+                               f"to get it: add an entry get {runtime} <way> <what> (RUNME.sh's header), or install "
+                               f"{runtime} yourself")
                 continue
             folder = root / GET_DIR
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / RUNME_CONF).write_text(conf, encoding="utf-8", newline="\n")
+            (folder / SETTINGS).write_text(runme_settings(entries), encoding="utf-8", newline="\n")
             code, last = door.runme(root, folder)
             found = door.version(runtime)
             if found is None:
                 remedy = last.removeprefix("RUNME: ") if last else f"RUNME exited {code}"
                 refused.append(f"  {runtime} {ranges} (for {who}): missing; RUNME could not get it: {remedy}")
                 continue
-            said.append(f"runtime {runtime} {found}: got through {RUNME_CONF} (for {who})")
+            said.append(f"runtime {runtime} {found}: got through RUNME (for {who})")
         if not admitted(group, _version(found)):
             refused.append(f"  {runtime} {ranges} (for {who}): found {found}, outside the range; install a "
                            f"{runtime} it admits")

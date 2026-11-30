@@ -467,26 +467,9 @@ def obs(se_binary) -> Path:
 
 @pytest.fixture(scope="session")
 def se_binary() -> Path:
-    """The se binary of this tree (tests/se_binary.py), which the complete suite's setup builds
-    (se.toml [tests] setup); a run without that setup builds it here, once per checkout at a time,
-    with the real go in the machine's home, under the checkout's lock as the obs fixture's build."""
-    binary = se_binary_build.path()
-    if binary.is_file():
-        return binary
-    if shutil.which("go") is None:
-        pytest.fail("no go to build the se binary from components/ (scripts/setup.sh runs it)")
-    with contextlib.ExitStack() as held:
-        try:
-            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
-        except TimeoutError as error:
-            pytest.fail(str(error))
-        if binary.is_file():
-            return binary
-        with pytest.MonkeyPatch.context() as patch, process_door.use(process_door.RealProcesses()):
-            use_machine_home(patch)
-            if error := se_binary_build.build(binary):
-                pytest.fail(error)
-    return binary
+    """The se binary of this tree (tests/se_binary.py), the one SE's door runs in SE's own checkout
+    (scripts/go_door.py `tree_binary`), which the suite's setup placed (`place_tree_builds`)."""
+    return se_binary_build.path()
 
 
 # kern, the Go core, at the pin se.toml [components.kern] reads from components/go.mod (docs/modules.md
@@ -527,27 +510,29 @@ def place_kern() -> None:
                   f"{result.stderr}{result.stdout}", file=sys.stderr)
 
 
-def place_template_engine() -> None:
-    """Build the template engine as a shared library of this tree where it is missing
-    (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
+def place_tree_builds() -> None:
+    """Build the se binary and the template engine as a shared library of this tree where they are
+    missing (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
     placement: the suite's setup, before any test collects, as modules ask the engine while they
-    are collected. The process door's fake loads it to answer `se template` in the test's own
-    process (tests/fake_processes.py `se_template`)."""
-    library = se_binary_build.library()
-    if library.is_file():
+    are collected. The process door's fake loads the library to answer `se template` in the test's
+    own process (tests/fake_processes.py `se_template`); SE's door runs the binary for every call a
+    test makes in SE's own checkout (scripts/go_door.py `binaries`), so none builds it under a fake."""
+    builds = ((se_binary_build.path(), se_binary_build.build),
+              (se_binary_build.library(), se_binary_build.build_library))
+    if all(target.is_file() for target, _ in builds):
         return
     if shutil.which("go") is None:
-        raise pytest.UsageError("no go to build the template engine from components/ (scripts/setup.sh runs it)")
+        raise pytest.UsageError("no go to build the se binary and the template engine from components/ "
+                                "(scripts/setup.sh runs it)")
     with contextlib.ExitStack() as held:
         try:
             held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             raise pytest.UsageError(str(error)) from None
-        if library.is_file():
-            return
         with process_door.use(process_door.RealProcesses()):
-            if error := se_binary_build.build_library(library):
-                raise pytest.UsageError(error)
+            for target, build in builds:
+                if not target.is_file() and (error := build(target)):
+                    raise pytest.UsageError(error)
 
 
 @pytest.fixture(scope="session")
@@ -606,7 +591,7 @@ def pytest_configure(config: pytest.Config) -> None:
     if not hasattr(config, "workerinput"):
         build_plugin_layouts(config)
         place_kern()  # on the controller, before pytest-xdist starts the workers that collect
-        place_template_engine()  # built from components/, with kern at its pin
+        place_tree_builds()  # built from components/, with kern at its pin
     fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
     config.pluginmanager.register(GuardReports(), "se-guard-reports")
     order_by_file_seconds(config)

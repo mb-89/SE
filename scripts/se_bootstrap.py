@@ -22,7 +22,7 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
   what changed under its session (docs/start.md "Clear and compact"): a core of another binary than
   this start's is stopped, and a session that ran on another SE is asked to reread what it loaded.
 - no mode (SE's first start elsewhere): the components step alone; its lines as plain lines.
-- `--binary` (RUNME.conf's `get se` line): the binary SE's own checkout pins, placed in the
+- `--binary` (the `get se` entry of se.toml `[runme]`): the binary SE's own checkout pins, placed in the
   foreground, linked as `~/.se/bin/<name>`, its version written to `<se>/.se/.runtime/runme-se`.
 - `--release-binary` (scripts/go_door.py `release_binary`): the same binary placed and linked
   nowhere; its path is the one line on stdout.
@@ -61,6 +61,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
+import go_door
 import hosts
 import process_door
 import se_modules
@@ -752,7 +753,7 @@ class Start:
             return
         off = core_switch(self.environment, self.home / ".se" / "local.toml")
         if off:
-            (self.runtime / "kern.path").unlink(missing_ok=True)
+            go_door.session_file(self.project).unlink(missing_ok=True)
             self.notes.append(f"SE: no core at this start: {off}; the hooks answer without one")
             self.kern_args += ["--kern-off", off]
             return
@@ -773,10 +774,10 @@ class Start:
         runtime = root / ".se" / ".runtime"
         runtime.mkdir(parents=True, exist_ok=True)
         try:
-            before = (runtime / "kern.path").read_text(encoding="utf-8").strip()
+            before = go_door.session_file(root).read_text(encoding="utf-8").strip()
         except OSError:
             before = ""
-        (runtime / "kern.path").write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
+        go_door.session_file(root).write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
         env_file = self.environment.get("CLAUDE_ENV_FILE")
         if env_file:
             with open(env_file, "a", encoding="utf-8", newline="\n") as lines:

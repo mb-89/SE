@@ -376,6 +376,21 @@ def test_ls_files_status_and_archive_read_the_tracked_files(door, tmp_path: Path
     assert files == {"kern/x.go": b"package x\n", "kern/t/y.go": b"package y\n"}
 
 
+def test_show_prefix_and_a_diff_against_a_commit_read_the_working_tree(door, tmp_path: Path) -> None:
+    root = project(tmp_path)
+    first = commit(root, {"a.txt": "a\n", "b.txt": "b\n", "kern/x.go": "package x\n"})
+    assert git_door.run("rev-parse", "--show-prefix", root=root).stdout == "\n"
+    assert git_door.run("rev-parse", "--show-prefix", root=root / "kern").stdout == "kern/\n"
+    (root / "a.txt").write_text("changed\n", encoding="utf-8")
+    (root / "b.txt").unlink()
+    (root / "kern" / "staged.go").write_text("package x\n", encoding="utf-8")
+    git(root, "add", "kern/staged.go")
+    (root / "new.txt").write_text("untracked\n", encoding="utf-8")
+    edited = ("diff", "--name-only", "--no-renames")
+    assert git(root, *edited, "HEAD").splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
+    assert git(root / "kern", *edited, first).splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
+
+
 def test_checkout_detach_and_reset_hard_move_head_and_the_files_to_a_commit(door, tmp_path: Path) -> None:
     root = project(tmp_path)
     first = commit(root, {"a.txt": "a\n"})
