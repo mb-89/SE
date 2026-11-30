@@ -45,7 +45,7 @@ one follows them by hand.
    - `uv run --no-project python <se>/scripts/se_modules.py sync` exits 0;
    - `uv run --no-project python <se>/scripts/se_modules.py breaking` prints `no breaking release beyond a pin`;
    - `se boot --se <se>; echo $?` prints no `Left:` line and `0` last;
-   - `uv run --no-project python <se>/scripts/public_check.py --repo .; echo $?` prints `0` or `1`, never `2`;
+   - `se public-check --repo .; echo $?` prints `0` or `1`, never `2`;
    - `se start-status --se <se> --root . --greeting` prints no line with
      `is outside` and none opening `SE cannot start`.
 
@@ -750,6 +750,43 @@ On main, released as 17.0.0 at the next release.
   list; `[timeline] ages` stays where it is.
 - **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
   `se work-queue --roots` prints each repository with its source.
+
+### A landing starts no worker, and keeps the integrator's scope
+
+- **Change:** `integrate`'s close-out claims and starts nothing itself, on a local device as in
+  the cloud: it lists the startable issues within capacity for the integrator to start, each with
+  `start` (in the cloud `claim`, then `start`) and its worker session at once, those that wait,
+  and those the scope left out.
+  - `integrate` and `start` take `--scope <n>[,<n>...]`, the issues the integrator was given;
+    `start` refuses another.
+- **Steps:** wherever the project's scripts read `Started: <count>` from `integrate`'s output,
+  read its line `Start each with ...: #<n>, ...` instead, and run `start` for each issue it names;
+  an integrator prompt with `Scope:` rows passes them as `--scope`.
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py integrate --help` lists `--scope`.
+
+### Every landing records its report's release kind
+
+- **Change:** the field report's `**Re-integration kind:**` and its `patch` default are gone: a
+  second round of a branch records the `**Release kind:**` its report states, as a first one
+  does ([docs/settings.md "Project settings"](settings.md#project-settings)). A report that still
+  carries the old line passes, and the line decides nothing.
+- **Steps:** remove `**Re-integration kind:** ...` from the project's pull request template, and
+  state each re-delivered branch's kind in its report's Release kind.
+- **Check:** `git grep -n "Re-integration kind" -- .github` prints nothing.
+
+### The public check is the se binary's
+
+- **Change:** the public check and the one-time history rewrite are Go, `se public-check` and
+  `se public-check rewrite` (components/public-check, [AGENTS.md "Public
+  safety"](../AGENTS.md#public-safety)); the public list is the binary's own.
+  - `scripts/public_check.py` and `scripts/rewrite_history.py` stand as deprecated forwards to
+    them until the next major removes them; `scripts/public-check-terms.toml` is gone.
+  - SE's hooks run the check through `.githooks/se-check`, which builds the binary from SE's
+    `components/` where no placed binary carries the verb.
+- **Steps:** replace each call of `public_check.py` and `rewrite_history.py` in the project's own
+  scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
+- **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
+  and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
 ## obs 6
 

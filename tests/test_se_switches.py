@@ -228,11 +228,11 @@ def test_a_wire_is_builtin_only_where_it_says_so():
 
 
 def test_no_local_list_switches_no_public_entry_off(tmp_path):
-    import public_check
+    import public_check_door
 
-    assert public_check.load_local(tmp_path) is None
-    (tmp_path / public_check.LOCAL_FILE).write_text("# nothing off\n", encoding="utf-8")
-    assert public_check.load_local(tmp_path).off == set()
+    assert public_check_door.local_off(tmp_path) is None
+    (tmp_path / public_check_door.LOCAL_FILE).write_text("# nothing off\n", encoding="utf-8")
+    assert public_check_door.local_off(tmp_path) == set()
     assert default_of("off:<label>").default == "off"
 
 

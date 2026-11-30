@@ -109,8 +109,8 @@ class FakeGit:
         """One git command; `hooked` once the hooks it runs have passed (StateFile), as the fake
         in memory runs none and refuses a command that would."""
         self.calls.append(list(argv))
-        call, command = self.parse(argv, cwd, env, stdin)
         try:
+            call, command = self.parse(argv, cwd, env, stdin)
             handler = getattr(self, "git_" + command.replace("-", "_"), None)
             if handler is None:
                 raise Refusal(129, f"fake git: no `{command}` (tests/fake_git.py answers only what the tests use)")
@@ -130,8 +130,10 @@ class FakeGit:
 
     def parse(self, argv: list[str], cwd: Path | None, env: dict[str, str] | None,
               stdin: bytes | None) -> tuple[Call, str]:
-        """The call and the command `git <argv>` makes, its `-C` and `-c` options applied."""
-        where, options, arguments = Path(cwd or Path.cwd()), {}, list(argv)
+        """The call and the command `git <argv>` makes, its `-C` and `-c` options applied over the
+        configuration its environment passes (`environment_options`), both the command line's."""
+        environment = dict(os.environ if env is None else env)
+        where, options, arguments = Path(cwd or Path.cwd()), environment_options(environment), list(argv)
         while arguments and arguments[0] in ("-C", "-c"):
             flag, value = arguments[0], arguments[1]
             arguments = arguments[2:]
@@ -141,7 +143,7 @@ class FakeGit:
                 key, _, setting = value.partition("=")
                 options[key.lower()] = setting
         command, *rest = arguments or ["help"]
-        return Call(where, options, dict(os.environ if env is None else env), rest, stdin), command
+        return Call(where, options, environment, rest, stdin), command
 
     # Hooks: what git runs from core.hooksPath (else <git dir>/hooks) before a commit or a push
 
@@ -331,10 +333,14 @@ class FakeGit:
         return ""
 
     def git_config(self, call: Call) -> str:
+        """`config [--local] [--get] <key> [<value>]`: a read answers the command line's value
+        (`-c`, the environment's configuration) over the repository's, the repository's alone with
+        `--local`; a write sets the repository's."""
         repository = self.find(call.where)
         args = [a for a in call.args if a not in ("--local", "--get")]
         if len(args) == 1:
-            value = repository.config.get(args[0].lower())
+            given = None if "--local" in call.args else call.options.get(args[0].lower())
+            value = given if given is not None else repository.config.get(args[0].lower())
             if value is None:
                 raise Refusal(1, "")
             return value + "\n"
@@ -1509,6 +1515,25 @@ def date(call: Call, role: str) -> datetime:
     return when if when.tzinfo else when.astimezone()
 
 
+def environment_options(env: dict[str, str]) -> dict[str, str]:
+    """The configuration `env` passes git, lowercased keys to values: GIT_CONFIG_COUNT entries of
+    GIT_CONFIG_KEY_<n> and GIT_CONFIG_VALUE_<n>, a later one winning, as git reads them; git
+    refuses a count that is no number or names a missing entry, and so does the fake."""
+    given = env.get("GIT_CONFIG_COUNT", "").strip()
+    if not given:
+        return {}
+    if not given.isdigit():
+        raise Refusal(128, f"fatal: bogus count in GIT_CONFIG_COUNT: {given}")
+    options = {}
+    for n in range(int(given)):
+        if f"GIT_CONFIG_KEY_{n}" not in env:
+            raise Refusal(128, f"fatal: missing config key GIT_CONFIG_KEY_{n}")
+        if f"GIT_CONFIG_VALUE_{n}" not in env:
+            raise Refusal(128, f"fatal: missing config value GIT_CONFIG_VALUE_{n}")
+        options[env[f"GIT_CONFIG_KEY_{n}"].lower()] = env[f"GIT_CONFIG_VALUE_{n}"]
+    return options
+
+
 def executable(path: Path) -> bool:
     """Whether git runs `path` as a hook: a file, executable where the platform marks it."""
     return path.is_file() and (os.name == "nt" or os.access(path, os.X_OK))
@@ -1727,8 +1752,8 @@ class StateFile:
         pre-push hook's output to stdout and stderr as it printed it, as git 2.43 does."""
         with self.locked():
             fake = self.load()
-            call, command = fake.parse(argv, cwd, env, stdin)
             try:
+                call, command = fake.parse(argv, cwd, env, stdin)
                 hooks = fake.hooks(call, command)
             except Refusal as refusal:
                 return subprocess.CompletedProcess(["git", *argv], refusal.code, b"", _bytes(refusal.message + "\n"))

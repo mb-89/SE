@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	publiccheck "se/components/public-check"
 	"strconv"
 	"strings"
 
@@ -67,13 +68,18 @@ func (e Env) Checked(ctx context.Context, text string) (string, error) {
 	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 		return "", err
 	}
-	out, errs, code, err := e.Run(ctx, e.Root, e.Python("public_check.py", "--repo", e.Root, "--built", file))
-	if err != nil {
-		return "", fmt.Errorf("the public check could not run: %w", err)
+	check := e.PublicCheck
+	if check == nil {
+		check = publiccheck.Main
 	}
-	if code != 0 {
+	var out strings.Builder
+	switch code := check(&publiccheck.Options{Repo: e.Root, SE: e.SE, Built: file}, &out); code {
+	case 0:
+	case 1:
 		return "", fmt.Errorf("the public check refuses the report, so nothing was posted: %s",
-			strings.TrimSpace(out+"\n"+errs))
+			strings.TrimSpace(out.String()))
+	default:
+		return "", fmt.Errorf("the public check could not run: %s", strings.TrimSpace(out.String()))
 	}
 	return file, nil
 }

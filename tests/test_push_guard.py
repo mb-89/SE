@@ -276,52 +276,6 @@ def test_accept_run_runs_only_the_checks_the_tree_misses(checkout, capsys, fake_
     assert len(ran) == 1
 
 
-@HOOKS_RUN
-@pytest.mark.parametrize("landing", ["squash", "fast-forward"])
-def test_a_published_commit_github_made_merged_in_passes_the_push_gates_a_new_one_does_not(
-        checkout, tmp_path, capfd, landing):
-    """A squash landing's commit on origin's main is GitHub's (web-flow committer, the account's
-    noreply author): the strict identity gate (fast-forward landings) refuses it, but a branch
-    that merges main pushes only its own commits, so `push` and the hook gate those no remote
-    holds yet."""
-    if landing == "fast-forward":
-        with (checkout / "se.toml").open("a", encoding="utf-8") as config:
-            config.write('\n[integrate]\nlanding = "fast-forward"\n')
-        git(checkout, "commit", "-qam", "Land by fast-forward")
-        git(checkout, "push", "-q", "origin", "main")
-    git(checkout, "switch", "-q", "-c", "topic")
-    accepted(checkout, name="topic.txt")
-    work_issue(checkout, "topic")
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
-    origin = tmp_path / "origin.git"
-    main = git(origin, "rev-parse", "refs/heads/main")
-    squash = git_door.run("commit-tree", f"{main}^{{tree}}", "-p", main, "-m", "Integrate x",
-                          root=origin, env=child_environment.environment({"GIT_AUTHOR_NAME": "owner",
-                                            "GIT_AUTHOR_EMAIL": "1+owner@users.noreply.github.com",
-                                            "GIT_COMMITTER_NAME": "GitHub",
-                                            "GIT_COMMITTER_EMAIL": "noreply" + "@github.com"}))
-    assert squash.returncode == 0, squash.stderr
-    git(origin, "update-ref", "refs/heads/main", squash.stdout.strip(), main)
-    git(checkout, "fetch", "-q", "origin")
-    git(checkout, "merge", "-q", "--no-edit", "origin/main")
-    accept_head(checkout)
-    git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
-    capfd.readouterr()
-
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0
-
-    assert "foreign-identity" not in capfd.readouterr().out
-    (checkout / "foreign.txt").write_text("foreign", encoding="utf-8")
-    git(checkout, "add", "foreign.txt")
-    foreign = git_door.run("commit", "-q", "-m", "Add foreign.txt", root=checkout,
-                           env=child_environment.environment({"GIT_AUTHOR_NAME": "bob", "GIT_AUTHOR_EMAIL": "bob"}))
-    assert foreign.returncode == 0, foreign.stderr
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
-    assert git_door.run("push", "-q", "origin", "topic", root=checkout).returncode != 0
-    out = capfd.readouterr()
-    assert "author: foreign-identity 'bob <bob>'" in out.out + out.err
-
-
 def verified(root: Path, ref: str = "refs/heads/main") -> int:
     return work_tickets.main(["verified", ref, "HEAD", "--worktree", str(root)])
 
@@ -399,7 +353,7 @@ def test_the_guard_needs_a_passing_public_check_on_the_tree(checkout, capsys, pu
     error = capsys.readouterr().err
     if not passes:
         assert "public-check: " in error and f"commit {head[:12]}" in error
-        assert "public_check.py --repo <checkout> --rev" in error
+        assert "se public-check --repo <checkout> --rev" in error
 
 
 def test_without_a_public_check_the_guard_needs_the_suite_only(checkout):
@@ -431,6 +385,15 @@ def test_the_suite_on_a_changed_checkout_records_nothing(checkout, capsys):
     assert "Suite verdict not recorded" in capsys.readouterr().out
 
 
+def test_the_suite_beside_se_s_own_untracked_lock_records_its_verdict(checkout, capsys):
+    """se.lock, which se writes, is no local change while untracked; any other untracked file is."""
+    commit(checkout)
+    (checkout / "se.lock").write_text("# written by se\n", encoding="utf-8")
+    run_suite(checkout)
+    assert verdicts.verdict(checkout, "suite", git(checkout, "rev-parse", "HEAD^{tree}"))["passed"]
+    assert "Suite verdict recorded: passed" in capsys.readouterr().out
+
+
 def test_a_suite_over_its_limit_records_a_pass(checkout, monkeypatch):
     """No time budget refuses (rule tst-003): a passing suite over its limit passes the push gate."""
     commit(checkout)
@@ -445,15 +408,6 @@ def test_a_worktree_shares_the_verdicts_of_its_repository(checkout, tmp_path):
     verdicts.record(checkout, "suite", head, True)
     git(checkout, "worktree", "add", "-q", str(tmp_path / "other"), head)
     assert verdicts.refusal(tmp_path / "other", "suite", head, "x") is None
-
-
-@pytest.mark.parametrize(("content", "passed"), [("clean\n", True), ("/" + "home/alice\n", False)])
-def test_the_public_check_of_a_rev_records_its_verdict(checkout, content, passed):
-    public_check = work_tickets.sibling("public_check")
-    commit(checkout, name="file.txt", text=content)
-    public_check.main(["--repo", str(checkout), "--rev", "HEAD", "--range", "HEAD~1..HEAD"])
-    recorded = verdicts.verdict(checkout, "public-check", git(checkout, "rev-parse", "HEAD^{tree}"))
-    assert recorded["passed"] is passed
 
 
 def test_a_release_commit_carries_its_parents_suite_verdict(checkout):
@@ -721,91 +675,6 @@ def origin_has(root: Path, branch: str) -> bool:
     return git_door.run("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}",
                         root=root.parent / "origin.git").returncode == 0
 
-
-
-TERM = "example-hush"  # the made-up term of the remote tests' local lists; no output may print it
-
-
-def with_a_mirror(checkout: Path, tmp_path: Path, local_list: str) -> str:
-    """A second made-up remote `mirror` beside origin, the local list `local_list` (ignored, as
-    setup ignores it), and branch `topic` with one commit whose file and message hold TERM;
-    se's hooks on. Returns that commit."""
-    fake_git.init(tmp_path / "mirror.git", "--bare", "-b", "main")
-    git(checkout, "remote", "add", "mirror", str(tmp_path / "mirror.git"))
-    git(checkout, "fetch", "-q", "mirror")
-    (checkout / ".git" / "info").mkdir(exist_ok=True)
-    (checkout / ".git" / "info" / "exclude").write_text(".public-check.local\n", encoding="utf-8")
-    (checkout / ".public-check.local").write_text(local_list, encoding="utf-8")
-    git(checkout, "switch", "-q", "-c", "topic")
-    (checkout / "topic.txt").write_text(f"built for {TERM}Corp\n", encoding="utf-8")
-    git(checkout, "add", "-A")
-    git(checkout, "commit", "-q", "-m", f"Port the {TERM} tool")
-    work_issue(checkout, "topic")
-    git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
-    verdicts.record(checkout, "suite", "HEAD", True)  # the public check's verdict is the push's own
-    return git(checkout, "rev-parse", "HEAD")
-
-
-def push_topic(checkout: Path, remote: str, capfd) -> tuple[int, str]:
-    pushed = git_door.run("push", "-q", remote, "topic", root=checkout)
-    captured = capfd.readouterr()
-    return pushed.returncode, pushed.stdout + pushed.stderr + captured.out + captured.err
-
-
-@HOOKS_RUN
-@pytest.mark.parametrize("pusher", ["push", "hook"])
-def test_a_remote_line_stops_a_push_to_its_remote_and_lets_the_commit_go_to_the_other(
-        checkout, tmp_path, capfd, pusher):
-    """`remote:mirror <term>` applies to pushes to mirror only: the commit reaches origin, and
-    once origin holds it, it is still checked on its way to mirror, which does not; the refusal
-    names the commit and the local list's line, never the term."""
-    head = with_a_mirror(checkout, tmp_path, f"# made up\nremote:mirror {TERM}\\w*\n")
-
-    if pusher == "push":
-        assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 0, capfd.readouterr()
-    else:
-        assert push_topic(checkout, "origin", capfd)[0] == 0
-    assert git(tmp_path / "origin.git", "rev-parse", "topic") == head
-    code, output = push_topic(checkout, "mirror", capfd)
-
-    assert code != 0
-    assert f"commit {head[:12]} topic.txt:1:11: local-term:2" in output
-    assert f"commit {head[:12]} message:1: local-term:2" in output
-    assert TERM not in output.lower()
-    assert git_door.run("rev-parse", "--verify", "--quiet", "refs/heads/topic",
-                        root=tmp_path / "mirror.git").returncode != 0
-
-
-@HOOKS_RUN
-@pytest.mark.parametrize("remote", ["origin", "mirror"])
-def test_a_line_without_remote_stops_the_push_to_every_remote(checkout, tmp_path, capfd, remote):
-    with_a_mirror(checkout, tmp_path, f"{TERM}\\w*\n")
-
-    code, output = push_topic(checkout, remote, capfd)
-
-    assert code != 0
-    assert "topic.txt:1:11: local-term:1" in output and TERM not in output.lower()
-
-
-def test_push_gates_its_branch_for_origin_with_the_remote_lines_for_origin(checkout, tmp_path,
-                                                                        capsys):
-    head = with_a_mirror(checkout, tmp_path, f"remote:origin {TERM}\\w*\n")
-
-    assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
-
-    error = capsys.readouterr().err
-    assert f"commit {head[:12]} topic.txt:1:11: local-term:1" in error and TERM not in error.lower()
-
-
-@pytest.mark.parametrize(("remote", "recorded"), [(None, True), ("origin", True), ("mirror", False)])
-def test_only_a_check_for_origin_records_the_verdict_origin_pushes_need(checkout, remote, recorded):
-    """A refusal for another remote's `remote:` term would otherwise stand as origin's verdict."""
-    public_check = work_tickets.sibling("public_check")
-    commit(checkout, name="file.txt", text="clean\n")
-    public_check.main(["--repo", str(checkout), "--rev", "HEAD", "--range", "HEAD~1..HEAD",
-                       *(["--remote", remote] if remote else [])])
-    tree = git(checkout, "rev-parse", "HEAD^{tree}")
-    assert (verdicts.verdict(checkout, "public-check", tree) is not None) is recorded
 
 
 def test_push_makes_a_shallow_clone_whole_first_and_says_so(checkout, tmp_path, capsys):

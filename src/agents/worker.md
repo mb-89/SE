@@ -186,7 +186,8 @@ report, and then we collect it in the retros."
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
-     through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
+     through the move: `move --id <ticket> --to done --checked <n> --evidence <line>`, the last
+     two repeatable.
    - Never edit a ticket by hand: the queue's guard refuses it. Then
      commit as the work model's
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
@@ -218,7 +219,7 @@ report, and then we collect it in the retros."
    - Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration
      branch>` and quote its verdict line in the evidence table.
    - Where the acceptance names the public check, run it on the branch's commits with
-     `public_check.py --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
+     `se public-check --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
      the integration branch as `sync` fetched it, since a cloud clone's local integration branch
      may be stale.
    - Before delivering, walk every numbered requirement and every acceptance line of the work issue.
