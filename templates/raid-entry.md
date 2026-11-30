@@ -1,6 +1,6 @@
 ---
 # One entry of a RAID register: its type, owner and status lines, then its text. The register
-# template's entries node names it. Its status is the status enum (scripts/enums.py). scripts/templates.py's docstring owns this note's format.
+# template's entries node names it. Its status is the status enum (scripts/enums.py). components/template's package doc owns this note's format.
 name: raid-entry
 version: 1.1.0
 kind: entry

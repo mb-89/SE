@@ -12,7 +12,7 @@ import (
 // pyJSON is Python's json.loads, as its C scanner reads a text: the same values (an Object keeps its
 // keys' order, an integer stays an integer, NaN and Infinity are numbers) and, where the text is no
 // JSON, the same error, `<what>: line <n> column <n> (char <n>)`, its places counted in characters.
-// An adapter's `json_after` refusal quotes that error (templates.py `_json_after`).
+// An adapter's `json_after` refusal quotes that error.
 func pyJSON(text string) (any, error) {
 	d := &jsonReader{s: []rune(text)}
 	if len(d.s) > 0 && d.s[0] == '\ufeff' {

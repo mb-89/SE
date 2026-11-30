@@ -337,7 +337,7 @@ func saysCreating(text string) bool {
 	return false
 }
 
-// fieldAt is templates.py `_field_at`: the field whose section holds a line of the document's text.
+// fieldAt is the field whose section holds a line of the document's text.
 func fieldAt(doc *Document, line int) string {
 	count := 1
 	for _, part := range doc.Parts {

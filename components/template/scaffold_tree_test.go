@@ -110,3 +110,17 @@ func TestALibraryRepositoryFromTheSoftwareTemplatesScaffoldsAModule(t *testing.T
 		t.Fatalf("scaffold in the library wrote %v, and wants src/se_pylib/x.py", made.Files)
 	}
 }
+
+// A templates/ folder's README says what the folder is for; no engine reads it as a template, so a
+// folder holding one loads, from a checkout and as --templates alike (SE#2180).
+func TestAReadmeBesideTheTemplatesIsNoTemplate(t *testing.T) {
+	root := t.TempDir()
+	note := "---\nname: one\nversion: 1.0.0\nkind: document\ntags: [\"test\"]\nreader: owner\nsays: A template.\n" +
+		"applies:\n  actions: [\"issue.create\"]\nfields:\n  - name: goal\n    kind: text\n    required: true\n---\n\n## Goal\n\n<!-- goal: The goal. -->\n"
+	writeFile(t, filepath.Join(root, "templates", "one.md"), note)
+	writeFile(t, filepath.Join(root, "templates", ReadmeFile), "# Templates\n\nNo front matter.\n")
+	catalog, err := LoadFolder(filepath.Join(root, "templates"), ProjectRepository)
+	if err != nil || len(catalog) != 1 || catalog["one"] == nil {
+		t.Fatalf("the folder loads %v, %v; want the template one alone", catalog, err)
+	}
+}

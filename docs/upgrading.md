@@ -195,7 +195,7 @@ Components are found by name under the owners of the checkout's remotes
 ### Only the fill writes a claimed path
 
 - **Change:** `[templates] files` is gone, and the file gate is always on: a path a template
-  claims (`applies.paths`) is written only by `templates.py fill`; a direct write of it is denied,
+  claims (`applies.paths`) is written only by `se templates fill`; a direct write of it is denied,
   naming the fill command.
 - **Steps:** delete the `files = ...` line from `[templates]`; write each claimed file through
   `uv run --no-project python <se>/scripts/templates.py fill <template> --path <file> --root .`; change any
@@ -276,7 +276,7 @@ Components are found by name under the owners of the checkout's remotes
   the line `## The template <name>`. The MCP door's `fill` moved from the tool `templates` to
   `templates_write` (`mcp__plugin_se_se__templates_write`).
 - **Steps:** a project script that reads `se_templates.py draft` as JSON calls
-  `templates.py draft <name> --json` instead; a `.claude/settings*.json` that allows the tool
+  `se templates draft <name> --json` instead; a `.claude/settings*.json` that allows the tool
   `templates` for fills also allows `templates_write`.
 - **Check:** `git grep -nE 'se_templates\.py (draft|fill).*\| *(jq|python)'` and
   `git grep -l 'plugin_se_se__templates\b' -- '.claude/*.json' | xargs -r grep -L templates_write`
@@ -287,7 +287,7 @@ Components are found by name under the owners of the checkout's remotes
 - **Change:** the door's `github_write` (`github issue-create`, `github issue-comment`) takes
   `--filled`, the answer of a template fill, in place of `--template` and `--fields`. SE builds on
   kern 2.1.0, written `require kern v2.1.0+incompatible`, which an SE before 12 cannot read.
-- **Steps:** replace each call with `--template`/`--fields` by `templates.py fill <template>
+- **Steps:** replace each call with `--template`/`--fields` by `se templates fill <template>
   --repo <owner>/<repository> ...`; remove `.se/templates/*.json`; then follow [kern 2](#kern-2)
   and [kern 2.1](#kern-21).
 - **Check:** `git grep -nE 'github (issue-create|issue-comment).*--(template|fields)\b'` prints
@@ -332,7 +332,7 @@ On main, released as 14.0.0 at the next release.
   ([docs/templates.md "The document"](templates.md#the-document)).
 - **Steps:** in every file a project template claims, replace the two lines `template: <name>` and
   `version: <version>` by the one line `derived_from: {template: <name>, version: "<version>"}`, or
-  fill the file again with `templates.py fill --path <file>`.
+  fill the file again with `se templates fill --path <file>`.
 - **Check:** `git grep -nE '^template: ' -- '*.md'` prints no file a project template claims.
 
 ## SE 15
@@ -740,6 +740,28 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE '(build_docs|deck|research_report|story_check|deck_look|timeline)\.py'`
   prints no command line, and `se render story-check --se <se> <se>/components/render/story/copilot-install/deck.md`
   prints `problems: none` last.
+
+### SE's Python template engine is gone: `se templates`
+
+- **Change:** the template engine is the `se` binary's alone (components/template, whose package
+  doc owns the template format); its commands are `se templates <command>` and its verbs
+  `se template <verb>`.
+  - `templates.py` and `se_templates.py` stood through SE 24's minor releases as deprecated
+    forwards to `se templates` and are gone in this release.
+  - `se_templates.py draft`, `check` and `fill` are `se templates draft --guidance`,
+    `check --filing` and `fill --filing`.
+  - `templates.py scaffold` is `se template scaffold`, and `templates.py interfaces` is
+    `interfaces.py write` (`--check`: `interfaces.py check`).
+  - A code template may claim new files only (`applies.new`): `python-test`, `go-package` and
+    `python-component` refuse a new test file, Go package or component written without its
+    marker, naming the scaffold call.
+- **Steps:** wherever the project's files name one of the two scripts (scripts, docs,
+  `AGENTS.md`, CI), replace the script's command line by `se templates <command> <arguments>`.
+  - A `draft` of `se_templates.py` takes `--guidance`, its `check` and `fill` take `--filing`.
+  - An se binary older than the SE 24 minor that made the engine Go's alone cannot load the new
+    templates, so update it first.
+- **Check:** `git grep -nE '(se_)?templates\.py'` prints no command line, and
+  `se templates list --owned` names `tests/test_*.py: python-test`.
 
 ### The work root is `[work] repositories`
 

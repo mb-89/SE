@@ -138,9 +138,6 @@ func (h *Hygiene) templateEngine() ([]string, error) {
 	}
 	var found []string
 	for _, name := range names {
-		if contains(TemplateEngine, name) {
-			continue
-		}
 		for _, line := range TemplateEngineLines(source.Facts[name]) {
 			found = append(found, fmt.Sprintf("%s:%d: imports the Python template engine; ask the Go engine through scripts/template_door.py", name, line))
 		}

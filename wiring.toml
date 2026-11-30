@@ -39,9 +39,10 @@ command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts
 component = "scaffold"
 command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "scaffold"]
 
+# SE's templates commands in Go (components/template, the templates component), compiled into the
+# `se` binary.
 [instances.templates]
 component = "templates"
-command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "templates"]
 
 [instances.guidance]
 component = "guidance"

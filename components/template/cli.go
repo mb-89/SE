@@ -12,7 +12,7 @@ import (
 	"kern/v4/cli"
 )
 
-// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers|scaffold|front>`: the request's JSON on
+// Verb is the command line's door to the engine, `se template <fill|check|parse|render|show|stamp|answers|scaffold|front|notes|report|enforcement|refusals|interfaces|files>`: the request's JSON on
 // stdin, of the shape the verb of that name takes (FillShape, CheckShape), and its answer's JSON on
 // stdout, as the bus carries them. A caller in another language, such as SE's Python scripts
 // through scripts/template_door.py, asks the Go engine through it and keeps no engine of its own.
@@ -20,7 +20,7 @@ import (
 // fill is never another run's filled template.
 var Verb = cli.Verb{
 	Name: "template",
-	Args: "fill|check|parse|render|show|stamp|answers|scaffold|front [--root DIR] [--repository NAME] [--se DIR] [--tree] [--at COMMIT] < request.json",
+	Args: "fill|check|parse|render|show|stamp|answers|scaffold|front|notes|report|enforcement|refusals|interfaces|files [--root DIR] [--repository NAME] [--se DIR] [--tree] [--at COMMIT] < request.json",
 	Doc:  "ask SE's template engine one verb: the request's JSON on stdin, its answer's JSON on stdout",
 	Lead: true,
 	Exit: "0 answered, 1 refused or failed (the reason on stderr), 2 a usage error",
@@ -62,7 +62,7 @@ func runVerb(c *cli.Call) int {
 }
 
 // Verbs are the verbs the command line answers.
-var Verbs = []string{"fill", "check", "parse", "render", "show", "stamp", "answers", "scaffold", "front"}
+var Verbs = []string{"fill", "check", "parse", "render", "show", "stamp", "answers", "scaffold", "front", "notes", "report", "enforcement", "refusals", "interfaces", "files"}
 
 type usageError string
 
@@ -109,6 +109,34 @@ func Ask(ctx context.Context, verb string, in io.Reader) (any, error) {
 			return nil, fmt.Errorf("the request is no template.front: %v", err)
 		}
 		return frontVerb(ctx, req)
+	case "report":
+		var req ReportRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.report: %v", err)
+		}
+		return reportVerb(ctx, req)
+	case "enforcement":
+		return enforcementVerb(ctx, struct{}{})
+	case "interfaces":
+		return interfacesVerb(ctx)
+	case "files":
+		var req FilesRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.files: %v", err)
+		}
+		return filesVerb(ctx, req)
+	case "refusals":
+		var req RefusalsRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.refusals: %v", err)
+		}
+		return refusalsVerb(ctx, req)
+	case "notes":
+		var req NotesRequest
+		if err := decoder.Decode(&req); err != nil {
+			return nil, fmt.Errorf("the request is no template.notes: %v", err)
+		}
+		return notesVerb(ctx, req)
 	case "scaffold":
 		var req ScaffoldRequest
 		if err := decoder.Decode(&req); err != nil {

@@ -1,7 +1,7 @@
 ---
 # The label each part of a retro report too long for one comment ends in (retro.py `parts`). Its
 # schema is generated into scripts/interfaces/, which retro.py writes it through.
-# scripts/templates.py's docstring owns this note's format.
+# components/template's package doc owns this note's format.
 name: retro-part
 version: 1.0.0
 kind: interface
