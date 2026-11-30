@@ -487,7 +487,8 @@ func blockedBody(body string, blocker int) string {
 	blocked := section(markdownSections(body), "blocked by")
 	var entries []string
 	for _, line := range strings.Split(blocked, "\n") {
-		if strings.TrimSpace(line) != "" {
+		// A section that reads "None" names no blocker: the blocker's line replaces it (SE#1869).
+		if trimmed := strings.TrimSpace(line); trimmed != "" && strings.ToLower(strings.TrimRight(trimmed, ".")) != "none" {
 			entries = append(entries, line)
 		}
 	}
