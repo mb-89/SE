@@ -21,6 +21,10 @@
 //   - The template gate (docs/templating.md "Templates"): a PreToolUse the triggers hand on
 //     (gate.go) runs `se_templates.py gate`, whose answer wins; where it answers nothing, kern's
 //     answer to the same call stands. SE_TEMPLATES_GATE=off skips the template layer only.
+//   - The session's own end (components/wrapup): every event but a Stop, a SubagentStop and a
+//     PreToolUse the gate answered goes to World.Wrapup in-process, whatever SE_HOOK_CORE says, as
+//     it posts to no core: a PostToolUse's issue and session writes go into the session's record,
+//     and a SessionEnd runs `se cleanup` as its hook.
 //   - kern's answer: the hook posts the event to the core in the project (kern's `hook`), where
 //     the session's start named a binary there (.se/.runtime/kern.path); a Stop or SubagentStop
 //     no command answers goes to `work_tickets.py stop-check` (docs/fleet.md "Stop hook").
@@ -86,6 +90,9 @@ type World struct {
 	Start func(p Program) error
 	// Look finds the program name on the search path given, "" where none.
 	Look func(name, path string) string
+	// Wrapup hands the event to the session's own end (components/wrapup HookEvent): the
+	// project, SE's checkout and the payload; nil hands it nothing.
+	Wrapup func(event, root, se string, payload []byte)
 }
 
 // Request is one hook event: its name, SE's scripts folder (the launcher's own, holding
@@ -166,6 +173,9 @@ func Serve(w World, r Request, stdout, stderr io.Writer) int {
 			}
 			return 0
 		}
+	}
+	if w.Wrapup != nil {
+		w.Wrapup(r.Event, h.project, filepath.Dir(r.Scripts), []byte(h.text))
 	}
 	if !h.posting {
 		return 0

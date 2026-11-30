@@ -149,7 +149,7 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
     GoDoorError where no binary answers."""
     data = "" if request is None else json.dumps(request)
     older, done = True, None
-    for engine in binaries(root):  # the next placed binary where one is older than the call
+    for engine in dict.fromkeys([binary(root), *binaries(root)]):  # the next where one is older than the call
         too_old = ""
         try:
             done = process_door.run([engine, *words], input=data,
@@ -192,6 +192,65 @@ def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[i
     """The answer of `se <words>` to `request`, the binary chosen for the checkout `root`;
     GoDoorError with the component's reason where it refuses or fails."""
     return json.loads(call(words, request, root=root, answered=answered)[1])
+
+
+#: The `render` component's verb (components/render): SE's pages and decks, built in Go.
+RENDER = "render"
+
+
+def render(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
+    """The run of `se render <words> --se <root>`, `request`'s JSON on its stdin: the pages and decks
+    SE builds (components/render), its output as it said it."""
+    return completed([RENDER, *words, "--se", str(root)], request, root=root)
+
+
+def deck_arguments(parser) -> None:
+    """The options of a command that builds a run's deck through `se render run-deck` (retro.py and
+    overhaul.py `deck`): its HTML file, the host its answers go back to and the answers it records."""
+    parser.add_argument("--destination", type=Path, required=True, metavar="HTML", help="the deck's HTML file")
+    parser.add_argument("--host", help="the host the person's answers go back to (se render deck build "
+                                       "--host; default: the one this runs under)")
+    parser.add_argument("--answers", type=Path, metavar="FILE",
+                        help="the person's answers (answers.json): build the deck as their record")
+
+
+def run_deck(kind, title: str, subtitle: str, steps: list[tuple[str, str]], decisions: list[tuple[str, str]],
+             destination: Path, host: str | None = None, answers: Path | None = None) -> tuple[int, str]:
+    """Build the deck of a run of `kind` (scripts/issue_kinds.py KINDS) from its parts into
+    `destination`, its one HTML file (`se render run-deck`): its exit code and what it said on stderr."""
+    words = ["run-deck", "--destination", str(Path(destination).resolve())]
+    words += ["--host", host] if host else []
+    words += ["--answers", str(Path(answers).resolve())] if answers else []
+    request = {"kind": {"noun": kind.noun, "document_type": kind.document_type or "",
+                        "anything_else": kind.anything_else},
+               "title": title, "subtitle": subtitle, "steps": [list(step) for step in steps],
+               "decisions": [list(decision) for decision in decisions]}
+    done = render(words, request)
+    return done.returncode, (done.stderr or "").strip()
+
+
+def finding_note(item: dict, problem: str, what: str, losses: str) -> str:
+    """A judged finding's decision chapter body, a note of the decision template (`se render
+    finding-note`); GoDoorError with the component's reason where it refuses."""
+    request = {"item": {key: item.get(key) for key in ("finding", "title", "body", "others")},
+               "problem": problem, "what": what, "losses": losses}
+    done = render(["finding-note"], request)
+    if done.returncode:
+        raise GoDoorError((done.stderr or done.stdout or "se render finding-note failed").strip()
+                          .removeprefix("render finding-note: "))
+    return json.loads(done.stdout)["body"]
+
+
+def deprecated(script: str, words: list[str], argv: list[str]) -> int:
+    """A deprecated script's forward to its `se render` verb: it says so in one line on stderr and
+    answers with the verb's output and exit code (docs/upgrading.md "SE 25")."""
+    command = [RENDER, *words, *argv]
+    print(f"{script} is deprecated and goes in the next major release; run: se {' '.join(command)} --se {ROOT}",
+          file=sys.stderr)
+    done = render([*words, *argv])
+    sys.stdout.write(done.stdout or "")
+    sys.stderr.write(done.stderr or "")
+    return done.returncode
 
 
 #: The flags whose value the command line makes absolute, as a binary built with `go run` runs in

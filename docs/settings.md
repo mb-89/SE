@@ -233,6 +233,10 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
    `Integrate <branch>` merge with its `Release-kind` trailer, which records its kind and moves no
    version), runs the complete suite, the output regeneration, the project checks and the public
    check.
+   - In SE's own checkout it runs its code from its starting tree, a detached worktree of the
+     commit the checkout stood at, which shares the checkout's `.se`; the merge, checks and
+     suites act on the checkout. A branch that moves a file that code reads still lands, and
+     keeps no old copy of it (`work_tickets.py` `from_starting_tree`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
      report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the

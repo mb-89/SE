@@ -13,7 +13,6 @@
   "tests/test_copilot_guards.py": 0.0,
   "tests/test_decision_rows.py": 0.0,
   "tests/test_deck.py": 15.3,
-  "tests/test_deck_look.py": 0.2,
   "tests/test_doc_coverage.py": 0.1,
   "tests/test_docs.py": 5.4,
   "tests/test_eval_data.py": 0.0,
