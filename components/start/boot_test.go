@@ -188,6 +188,7 @@ func TestTheBootListsSEAndEveryPinWithPinnedLockedAndNewestVersion(t *testing.T)
 	equal(t, lines[:3], []string{"SE boot of " + root + ", checking", "Checkout: main at " + r.git.repos[r.project].head[:7] + ", current with origin/main",
 		"SE: installed 1.0.0, newest 2.0.0: the upgrade takes 2.0.0"})
 	lineWith(t, lines, `  project pins lib ^1, locked 1.0.0, newest 2.0.0: the upgrade takes 1.1.0; breaking release 2.0.0 beyond the pin, not taken; to take it: set version = "^2.0" in [components.lib] of `+
+		// windows-parity: the line names the path with slashes, as the boot writes it (filepath.ToSlash)
 		root+"/se.toml, then run: se boot --se "+se+" --upgrade")
 	lineWith(t, lines, "  project pins tool ^1, locked 1.0.0, newest 1.0.0: current")
 	lineWith(t, lines, "  project pins mine ^0.1, locked none, newest none found: a local path, the boot never touches it")

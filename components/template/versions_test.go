@@ -2,6 +2,7 @@ package template
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -33,7 +34,7 @@ func TestEveryTemplateOfSEsCatalogCarriesAVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog, err := Load(Layer{SERepository, files, func(name string) string { return TemplatesFolder + "/" + name }})
+	catalog, err := Load(Layer{SERepository, files, func(name string) string { return path.Join(TemplatesFolder, name) }})
 	if err != nil {
 		t.Fatal(err)
 	}

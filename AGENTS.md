@@ -179,6 +179,13 @@
     [doc-006](src/skills/work-model/references/rules.md#doc-006-the-rule-of-five)); at `warn` it
     prints one line per crowded surface; the commit hook runs the same check (`se.toml`
     `[commit_checks]`).
+  - It also fails on a mistake that passes on Linux and fails on Windows (`se windows-parity`,
+    `components/checks/windows.go`, which owns its rules; its check `windows-parity`).
+    - Its rules: a `.gitattributes` without `* text=auto eol=lf` (`*.cmd` and `*.bat` kept CRLF),
+      a C-style escape or a `$` that starts no variable in a PowerShell string, and a test that
+      joins a path by text or strips `\r`.
+    - A line the rule is wrong about names its reason in a comment, `windows-parity: <why>`, on it
+      or the line above.
 - Dangling references:
   - A section reference, `<page>.md "<section>"` or `README "<section>"`, in any tracked text file
     whose page holds no such heading (the check `sections`).
@@ -321,6 +328,10 @@ pass it; they refuse:
   `.githooks`: pre-commit checks the staged content and then runs the project's own
   [commit checks](docs/settings.md#commit-checks) on the staged tree, commit-msg the message and
   identity, pre-push every pushed commit the destination remote does not hold yet.
+  - pre-commit and pre-push also run the windows-parity check in every repository they serve, on
+    the files the commit or the pushed commits change: a finding there refuses until it is fixed
+    or names its reason, a `.gitattributes` left alone only warns, and each finding is kept as the
+    session's local note (`se note --list`), which its report carries to the retro.
   - Each hands its steps to `scripts/se_setup.py`, whose docstring owns them.
   - They also set the merge driver of generated files, and post-merge regenerates them after a
     merge (the guidance note generated-files-are-marked, "The merge").

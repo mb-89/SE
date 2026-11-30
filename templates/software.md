@@ -1,15 +1,16 @@
 ---
 # What every repository SE serves holds, whatever its language: its agent guide, its upgrade guide,
-# its documentation, its ignore list, its release and the workflows that cut it and delete its spent
-# branches. Its GitHub settings are SE's own, fleet/settings.toml, which SE's workflow repo-settings
-# applies to every repository that holds an se.toml; this template writes none.
+# its documentation, its ignore list, its line endings, its release and the workflows that cut it
+# and delete its spent branches. Its GitHub settings are SE's own, fleet/settings.toml, which SE's
+# workflow repo-settings applies to every repository that holds an se.toml; this template writes
+# none.
 # `se new repo` (scripts/se_new.py) scaffolds it with the template of the repository's kind,
 # `software-<kind>`, which adds the README, RUNME.conf, se.toml, the check and hot workflows and the
 # code; the files every project shares as they are (RUNME.sh, RUNME.ps1, LICENSE,
 # the issue templates) are copied from SE's root, their one owner. components/template/scaffold.go
 # owns this note's format; docs/applications.md "New repository" owns what the command does.
 name: software
-version: 1.2.0
+version: 1.3.0
 kind: code
 reader: fleet
 says: "What every repository SE serves holds: its agent guide, documentation, ignore list, release and branch cleanup."
@@ -80,6 +81,16 @@ __pycache__/
 .public-check.local
 se.lock
 uv.lock
+````
+
+## .gitattributes
+
+````text
+# Every text file checks out with LF on every platform, as git stores it, and cmd.exe's scripts
+# with CRLF, which it reads (SE's check windows-parity).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
 ````
 
 ## release.toml
