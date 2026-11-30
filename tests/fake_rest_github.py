@@ -12,6 +12,11 @@ answered from them and each write changes them, so a command's reads after its w
 does not know answers 404, naming it. `signed_in=True` makes `gh auth status` pass, as a signed-in
 gh's; `rest=False` refuses `gh api` too, as a host with no account; `host` names the host its page
 addresses carry; a repository in `unreachable` answers 404 to every call.
+
+A repository's GitHub settings (scripts/fleet_settings.py) are filled with `repository`: its own
+settings, the files on its default branch, its rulesets and its workflow permissions, listed by
+`GET user/repos`; a path that starts with an entry of `refused` (`<owner>/<repo>/<route>`) answers
+HTTP 403, as a cloud session's proxy refuses Actions paths.
 """
 
 from __future__ import annotations
@@ -40,6 +45,11 @@ class RestGitHub:
     labels: dict[str, list[dict]] = field(default_factory=dict)
     pulls: dict[str, dict[int, dict]] = field(default_factory=dict)
     check_runs: dict[str, list[dict]] = field(default_factory=dict)
+    repositories: dict[str, dict] = field(default_factory=dict)
+    files: dict[str, set[str]] = field(default_factory=dict)
+    rulesets: dict[str, list[dict]] = field(default_factory=dict)
+    workflow_permissions: dict[str, dict] = field(default_factory=dict)
+    refused: set[str] = field(default_factory=set)
     calls: list[list[str]] = field(default_factory=list)
     writes: list[tuple[str, str, object]] = field(default_factory=list)
     next_id: int = 1000
@@ -97,6 +107,21 @@ class RestGitHub:
             self.issues[slug][number]["comments"] += 1
         return comment
 
+    def repository(self, slug: str, files=("se.toml",), archived: bool = False, **settings) -> dict:
+        """The repository `slug` as GitHub holds it before SE's settings: merge commits and rebases
+        allowed, a wiki, the default `bug` label, no ruleset, a token that may write."""
+        item = {"full_name": slug, "name": slug.split("/")[1], "owner": {"login": slug.split("/")[0]},
+                "default_branch": "main", "archived": archived, "has_wiki": True,
+                "allow_merge_commit": True, "allow_rebase_merge": True, **settings}
+        self.repositories[slug] = item
+        self.files[slug] = set(files)
+        self.labels.setdefault(slug, []).append(
+            {"name": "bug", "color": "d73a4a", "description": "Something isn't working"})
+        self.rulesets.setdefault(slug, [])
+        self.workflow_permissions[slug] = {"default_workflow_permissions": "write",
+                                           "can_approve_pull_request_reviews": True}
+        return item
+
     def label_names(self, slug: str, number: int) -> list[str]:
         return [label["name"] for label in self.issues[slug][number]["labels"]]
 
@@ -116,6 +141,9 @@ class RestGitHub:
         method, path, body, jq = parse_api(words[1:])
         try:
             answer = self.route(method, path, body)
+        except PermissionError as error:
+            return fake_programs.Answer(1, "", "gh: Resource not accessible by personal access token "
+                                               f"(HTTP 403): {error}\n")
         except LookupError as error:
             return fake_programs.Answer(1, "", f"gh: Not Found (HTTP 404): {error}\n")
         if jq:
@@ -131,14 +159,24 @@ class RestGitHub:
             return {"rate": {"limit": 5000, "remaining": 4999}}
         if segments == ["search", "issues"]:
             return {"items": self.search(query["q"])}
-        if segments[0] != "repos" or len(segments) < 4:
+        page = int(query.get("page", 1)), int(query.get("per_page", 30))
+        if segments == ["user", "repos"]:
+            return paged(list(self.repositories.values()), *page)
+        if segments[0] != "repos" or len(segments) < 3:
             raise LookupError(path)
         slug, rest = "/".join(segments[1:3]), segments[3:]
         if slug in self.unreachable:
             raise LookupError(path)
+        if any(f"{slug}/{'/'.join(rest)}".startswith(prefix) for prefix in self.refused):
+            raise PermissionError(path)
         if method != "GET":
             self.writes.append((method, "/".join(rest), body))
-        page = int(query.get("page", 1)), int(query.get("per_page", 30))
+        if slug in self.repositories:
+            found = self.settings_route(slug, method, rest, body)
+            if found is not None:
+                return found
+        if not rest:
+            raise LookupError(path)
         if rest == ["issues"]:
             if method == "POST":
                 number = max([*self.issues.get(slug, {}), *self.pulls.get(slug, {}), 0]) + 1
@@ -168,7 +206,9 @@ class RestGitHub:
                 return item
         if rest == ["labels"]:
             if method == "POST":
-                return self.label(slug, body["name"]) | {"color": body.get("color", "ededed")}
+                created = self.label(slug, body["name"])
+                created.update({key: body[key] for key in ("color", "description") if key in body})
+                return created
             return paged(self.labels.get(slug, []), *page)
         if rest == ["pulls"]:
             if method == "POST":
@@ -192,6 +232,41 @@ class RestGitHub:
         if rest[0] == "commits" and rest[2:] == ["check-runs"]:
             return {"check_runs": self.check_runs.get(rest[1], [])}
         raise LookupError(path)
+
+    def settings_route(self, slug: str, method: str, rest: list[str], body: dict | None) -> object:
+        """A repository's settings, files, rulesets and workflow permissions; None for any other
+        route of it."""
+        if rest == []:
+            if method == "PATCH":
+                self.repositories[slug].update(body)
+            return dict(self.repositories[slug])
+        if rest[0] == "contents":
+            if "/".join(rest[1:]) not in self.files[slug]:
+                raise LookupError("/".join(rest))
+            return {"name": rest[-1], "type": "file"}
+        if rest[0] == "labels" and len(rest) == 2 and method == "PATCH":
+            found = next(label for label in self.labels[slug] if label["name"] == rest[1])
+            found.update(body)
+            return found
+        if rest == ["rulesets"]:
+            if method == "POST":
+                self.rulesets[slug].append({"id": self.next_id, "source": slug, **body})
+                self.next_id += 1
+                return self.rulesets[slug][-1]
+            return [{"id": item["id"], "name": item["name"], "target": item["target"]}
+                    for item in self.rulesets[slug]]
+        if rest[0] == "rulesets" and len(rest) == 2:
+            found = next((item for item in self.rulesets[slug] if item["id"] == int(rest[1])), None)
+            if found is None:
+                raise LookupError("/".join(rest))
+            if method == "PUT":
+                found.update(body)
+            return found
+        if rest == ["actions", "permissions", "workflow"]:
+            if method == "PUT":
+                self.workflow_permissions[slug].update(body)
+            return dict(self.workflow_permissions[slug])
+        return None
 
     def issue_list(self, slug: str, query: dict[str, str]) -> list[dict]:
         wanted = [name for name in query.get("labels", "").split(",") if name]
