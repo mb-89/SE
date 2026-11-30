@@ -40,3 +40,25 @@ func TestTheStartRunsTheUpdateAcrossAMajorAndHandsTheGuideOverInAFile(t *testing
 	equal(t, again[len(again)-1], "Update at start: Upgrade guide: no section lies between the versions; the update is done")
 	lineWith(t, again, "Update at start: SE: 3.0.0, current")
 }
+
+func TestASnapshotsSEMajorsBehindMovesToTheNewestReleaseAtStartAndNamesTheVersionItMovedFrom(t *testing.T) {
+	// A cloud container restored from a cached snapshot (docs/install.md "Cloud sessions") holds
+	// the clone the setup script made of main back then: on main, majors behind the newest release,
+	// its origin/main as old as itself. The start alone moves it, no agent step, and its line names
+	// the version the session came up on.
+	r := updating(t)
+	se := r.git.repos[r.se]
+	old := r.upstream.tags["v1.0.0"]
+	se.tracked["origin/main"] = old
+	for tag := range se.tags {
+		if tag != "v1.0.0" {
+			delete(se.tags, tag)
+		}
+	}
+	lines, moved := start.StartUpdate(ctx, r.world(), r.request())
+	if !moved || version(t, r.se) != "3.0.0" {
+		t.Fatal(moved, lines)
+	}
+	lineWith(t, lines, "Update at start: SE: 1.0.0 ("+old[:7]+") -> 3.0.0")
+	equal(t, [2]string{se.branch, se.head}, [2]string{"main", r.upstream.tags["v3.0.0"]}) // fast-forwarded on main
+}

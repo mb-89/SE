@@ -323,15 +323,20 @@ func Refresh(ctx context.Context, w World, req Request) ([]string, bool) {
 	return out, !failed
 }
 
-// movedSE brings the se checkout to v<version> (RefreshSE) and names the move from its commit
-// before.
+// movedSE brings the se checkout to v<version> (RefreshSE) and names the move from the version
+// and the commit before, `SE: <old> (<commit>) -> <version>`, so a start report says which SE the
+// session came up on, such as a cloud snapshot's (docs/install.md "Cloud sessions").
 func movedSE(ctx context.Context, se, root string, version Version, run Run, fetch time.Duration) (string, error) {
-	old, err := gitDo(ctx, se, "rev-parse", "--short", "HEAD")
+	commit, err := gitDo(ctx, se, "rev-parse", "--short", "HEAD")
 	if err != nil {
 		return "", err
+	}
+	old := "of no version"
+	if v, ok, err := CheckoutVersion(se); err == nil && ok {
+		old = v.String()
 	}
 	if err := RefreshSE(ctx, se, root, version, run, fetch); err != nil {
 		return "", err
 	}
-	return "SE: " + old + " -> v" + version.String(), nil
+	return "SE: " + old + " (" + commit + ") -> " + version.String(), nil
 }

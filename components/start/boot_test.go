@@ -215,7 +215,7 @@ func TestTheUpgradeMovesSEAndEachLockWithinItsPinAndTakesNoBreakingRelease(t *te
 	if !ok {
 		t.Fatal(lines)
 	}
-	equal(t, lines[2], "SE: installed 1.0.0, newest 2.0.0: SE: "+r.upstream.tags["v1.0.0"][:7]+" -> v2.0.0")
+	equal(t, lines[2], "SE: installed 1.0.0, newest 2.0.0: SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 2.0.0")
 	equal(t, version(t, r.se), "2.0.0")
 	lineWith(t, lines, "  project pins lib ^1, locked 1.1.0, newest 2.0.0: moved 1.0.0 -> 1.1.0 (se.lock; commit it); breaking release 2.0.0 beyond the pin, not taken")
 	lock := r.lock()

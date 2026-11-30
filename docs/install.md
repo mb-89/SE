@@ -138,11 +138,20 @@ What a cloud session meets, whatever state its container comes up in.
   of sources a session starts with, and rebuilds it only when the environment's setup script is
   edited. A session with SE's repository among its sources can so come up with an older SE plugin,
   an older `se` binary and the standing file of a core that ended with the snapshot.
+  - The setup script's clone of `main` is the snapshot's `~/.claude/skills/se`: a session restored
+    from it starts on the SE of the day the snapshot was built (SE 13.2.0 on 29 Nov, ten majors
+    behind), not on `main`'s.
+  - From SE 24.0.0 on, the [update at start](start.md#start-and-refresh) moves that SE to the
+    newest release, across a major too, before the agent gets control, and its line names the
+    version the session came up on: `Update at start: SE: <old> (<commit>) -> <newest>`.
+  - A snapshot's SE from before 24.0.0 moves at most within its major at its start, and one as
+    old as 5.47.4 not at all: it runs its own old start, which no later release can change.
+  - Until such a snapshot is rebuilt, a session prompt's first line installs the newest release
+    by hand: `git -C ~/.claude/skills/se fetch --depth 1 origin tag v<newest>`, then `git -C
+    ~/.claude/skills/se checkout v<newest>` and `bash ~/.claude/skills/se/scripts/bootstrap.sh --binary`.
   - The greeting names an SE older than the checkout the session works on, in one line under its
     first: `SE <plugin> runs, older than this checkout's SE <checkout>: ...`; editing the
     environment's setup script rebuilds the snapshots.
-  - A plugin from before SE [refreshes at start](start.md#start-and-refresh) (5.47.4 was one) cannot move
-    itself, and one from before that line cannot say so.
   - A standing file that names no running core stops no start: kern takes it over
     (kern's README, "The standing file").
 - **A late checkout gets a core.** In a session without sources that clones a repository with an
