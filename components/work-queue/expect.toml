@@ -12,12 +12,17 @@ port = "issues"
 given = "issue 1 is read"
 value = { "owner.repo.1" = { repo = "owner/repo", number = 1, read = "2026-11-22T09:00:00Z", data = { title = "a title", state = "open" } } }
 
-# The open lists, the pull requests and the comments are families keyed by what they read; kern's
-# GitHub module sets up no read of them yet, so the queue states their shape alone until it does.
+# Once the open lists of owner/repo are read (work-root's command `work-root read` asks them), the
+# open-lists family holds them at owner.repo: the queue reads each item of both lists.
 [[expect]]
 name = "github.open-lists"
 port = "open-lists"
-value = {}
+given = "the open lists are read"
+value = { "owner.repo" = { repo = "owner/repo", read = "2026-11-22T09:00:00Z", issues = [{ number = 1 }], pulls = [{ number = 2 }] } }
+exact = ["value.owner.repo.repo", "value.owner.repo.issues[].number", "value.owner.repo.pulls[].number"]
+
+# The issue and pull lists, the pull requests and the comments are families keyed by what they
+# read; the queue states their shape.
 
 [[expect]]
 name = "github.issue-lists"
