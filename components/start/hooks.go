@@ -180,6 +180,40 @@ func SetHooks(ctx context.Context, seRoot, root string) string {
 	return StoppedLine(filepath.ToSlash(root), filepath.ToSlash(folder), stopped)
 }
 
+// The merge driver of generated files (`.gitattributes` `merge=se-generated`): it keeps our side,
+// as the merge's commit hooks regenerate the file. scripts/generated.py owns it (DRIVER,
+// DRIVER_COMMAND, DRIVER_NAME, `install_driver`); tests/test_generated.py holds these to it.
+const (
+	MergeDriver        = "se-generated"
+	MergeDriverCommand = "true"
+	MergeDriverName    = "a generated file: keep ours, the merge's commit hooks regenerate it"
+)
+
+// SetMergeDriver is the start's merge-driver step: it sets the merge driver of generated files in
+// a project checkout that lacks it, as setup and sync do, so a checkout restored without its git
+// config (a cloud snapshot) merges generated files without stopping on them. A driver someone set
+// stays, whatever it runs. It answers the line to show: empty where nothing changed; it fails
+// open.
+func SetMergeDriver(ctx context.Context, root string) string {
+	if root == "" || !isFile(filepath.Join(root, "se.toml")) {
+		return ""
+	}
+	key := "merge." + MergeDriver + ".driver"
+	if out, err := git.Run(ctx, root, "config", "--get", key); err == nil && strings.TrimSpace(out) != "" {
+		return ""
+	}
+	if _, err := git.Run(ctx, root, "rev-parse", "--show-prefix"); err != nil {
+		return "" // no work tree: nothing merges here
+	}
+	for _, pair := range [][2]string{{"merge." + MergeDriver + ".name", MergeDriverName}, {key, MergeDriverCommand}} {
+		if _, err := git.Run(ctx, root, "config", pair[0], pair[1]); err != nil {
+			return "SE: setting the merge driver " + MergeDriver + " of " + filepath.ToSlash(root) +
+				" failed; run: git -C " + filepath.ToSlash(root) + " config " + key + " " + MergeDriverCommand
+		}
+	}
+	return ""
+}
+
 // Project is the project the start runs for: given, else the nearest folder from
 // $CLAUDE_PROJECT_DIR (else the working folder) up that holds an se.toml, as se_modules.py
 // `find_root` finds it; empty where none does.

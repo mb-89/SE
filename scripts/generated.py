@@ -18,7 +18,8 @@ one check keeps that true (the guidance note `generated-files-are-marked`, which
   the command that writes its outputs afresh in the checkout, offline.
 - **The merge** (`regenerate`, `regenerable`): a merge never stops on a generated file. Each
   output of a generator with `regenerate` carries `merge=se-generated` in `.gitattributes`, the
-  merge driver SE's setup installs (`DRIVER`), which keeps our side; then the hooks run every
+  merge driver SE's setup installs and `sync` and the start set where it is missing (`DRIVER`,
+  `install_driver`), which keeps our side; then the hooks run every
   `regenerate`, as `integrate`'s merge does (scripts/work_tickets.py `regenerate_merge`):
   `.githooks/post-merge` after a merge that committed by itself, committing what they rewrote as
   its own commit (`COMMIT_MESSAGE`; git writes a merge commit's tree before any hook could stage
@@ -63,8 +64,13 @@ LINGUIST = "linguist-generated"
 MERGE = "merge"
 #: The merge driver of a regenerable output (`.gitattributes` `merge=se-generated`): it keeps our
 #: side, as the hooks regenerate the file after the merge. scripts/setup.sh and setup.ps1 install it
-#: as git config `merge.se-generated.driver`, the command `true`.
+#: as git config `merge.se-generated.driver`, the command `true` (DRIVER_COMMAND), named
+#: DRIVER_NAME; `work_tickets.py sync` (and so `integrate`) and the session's start
+#: (components/start `SetMergeDriver`, which holds the same two values) set it where it is missing
+#: (`install_driver`).
 DRIVER = "se-generated"
+DRIVER_COMMAND = "true"
+DRIVER_NAME = "a generated file: keep ours, the merge's commit hooks regenerate it"
 #: The commit post-merge makes of what it regenerated.
 COMMIT_MESSAGE = "Regenerate the generated files on the merge"
 
@@ -488,6 +494,22 @@ def regenerated_by(generators: list[Generator], path: str) -> Generator | None:
     """The generator of `generators` whose outputs hold `path`, if any."""
     return next((generator for generator in generators
                  if any(glob(output).match(path) for output in generator.outputs)), None)
+
+
+def install_driver(root: Path, replace: bool = False) -> bool:
+    """Set the merge driver DRIVER in the checkout at `root`'s git config: where it is missing, or
+    with `replace` (setup, run on purpose) also over one set; a driver someone set stays otherwise.
+    Whether it set it; raises RegenerateError where git config fails."""
+    import git_door
+
+    key = f"{MERGE}.{DRIVER}.driver"
+    if not replace and git_door.run("config", "--get", key, root=root).returncode == 0:
+        return False
+    for name, value in ((f"{MERGE}.{DRIVER}.name", DRIVER_NAME), (key, DRIVER_COMMAND)):
+        done = git_door.run("config", name, value, root=root)
+        if done.returncode != 0:
+            raise RegenerateError(f"git config {name} in {root.as_posix()}", done.stderr.strip())
+    return True
 
 
 def unstaged(root: Path) -> set[str]:
