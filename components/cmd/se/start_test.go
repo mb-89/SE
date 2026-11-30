@@ -15,7 +15,7 @@ import (
 var startVerbs sync.Once
 
 func TestTheChecksAndMovesRefuseWithoutSEsRoot(t *testing.T) {
-	verbs := []cli.Verb{startCheckVerb, refreshVerb, bootVerb, updateVerb}
+	verbs := []cli.Verb{startCheckVerb, refreshVerb, bootVerb, updateVerb, landingsSEVerb}
 	startVerbs.Do(func() {
 		for _, verb := range verbs {
 			cli.Add(verb)

@@ -341,6 +341,9 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 	case s.Newest != nil && (oldSE == nil || oldSE.less(*s.Newest)) && s.Stays == "":
 		moved, broke := upgradeSE(ctx, w, se, root, SEState{Item: s.Item, Newest: s.Newest, Due: s.Newest})
 		failed = failed || broke
+		if broke {
+			moved += landingNote(ctx, s, se, root)
+		}
 		out = append(out, moved)
 		if !broke {
 			newSE = s.Newest
@@ -349,11 +352,14 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 			failed = failed || broke
 		}
 	default:
-		verdict := "current"
-		if s.Stays != "" && s.Newest != nil && versionOr(oldSE).less(*s.Newest) {
-			verdict = s.Stays
+		line := "SE: " + vtext(oldSE) + ", current"
+		if s.Newest != nil {
+			line = "SE: " + vtext(oldSE) + ", newest " + s.Newest.String() + ": current"
+			if s.Stays != "" && versionOr(oldSE).less(*s.Newest) {
+				line = "SE: " + vtext(oldSE) + ", newest " + s.Newest.String() + ": " + s.Stays + s.Landing
+			}
 		}
-		out = append(out, "SE: "+vtext(oldSE)+", "+verdict)
+		out = append(out, line)
 	}
 	guide := filepath.Join(se, filepath.FromSlash(guideFile))
 	sections := between(ctx, w, se, guide, "SE", oldSE, newSE)
