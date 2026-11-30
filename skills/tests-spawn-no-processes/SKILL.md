@@ -39,6 +39,10 @@ The person's requirement of 23 Nov:
 - **One entry-point test.** A script or hook keeps one test that starts the real thing, to prove its
   wiring, marked `@pytest.mark.spawns("entry: <script>")`. A door's contract is marked
   `@pytest.mark.spawns("contract: <door>")`. No other reason lets a test start a process.
+- **No session state.** A contract or entry-point test that starts a project's real hooks or
+  scripts runs them from a root of its own, beside links to the code, never from the checkout: a
+  live session's state there (SE's `.se/.runtime/kern.path`) answers first in a session and is
+  absent on CI, so the test passes on one and fails on the other.
 - **The check.** SE's spawn guard, the pytest plugin `<se>/scripts/spawn_guard.py`, counts the
   processes each test starts and refuses each start outside a contract or entry-point test, and a
   shell outside the shell door's contract and a shell script's entry-point test, naming each call.
