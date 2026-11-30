@@ -14,6 +14,7 @@ import pytest
 import templates
 import se_templates
 import git_door
+import interfaces
 import version_control
 import work_tickets
 from test_work_ticket_issues import IDENTITY, FakeGh, templates_home, worktree  # noqa: F401 (fixtures)
@@ -236,7 +237,7 @@ GO_REFUSES = ("broken name", "dangling command")
 def gate_files(worktree: Path, title: str, body: Path) -> tuple[int, str]:
     """What `se issues file` asks the template gate for `body`: its body step, then its check step;
     exit code 1 and the refusal where a step refuses."""
-    text = work_tickets.FLEET_MARKER + "\n" + body.read_text(encoding="utf-8").strip() + "\n"
+    text = templates.FLEET_MARKER + "\n" + body.read_text(encoding="utf-8").strip() + "\n"
     try:
         made = work_tickets.filing_gate(worktree, "body", {"template": "work", "command": "file",
                                                            "fields": None, "text": text})
@@ -1722,8 +1723,8 @@ def session_payload(cwd: Path, **given) -> str:
 
 
 def worker_prompt(**changes) -> str:
-    return work_tickets.message_text("worker-prompt", {
-        "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
+    return interfaces.write("worker-prompt", {
+        "se": work_tickets.SE_ROOT.as_posix(), "issue": "https://example.com/alice/project/issues/12", "repository": "alice/project",
         "place": "branch", "checkout": "templates-interfaces", "report_to": "session_0123", **changes})
 
 

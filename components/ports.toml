@@ -28,9 +28,11 @@ original = []
 why = "the review filing stage's own command, for an se binary older than its verb (scripts/review_door.py)"
 
 [ports.delegation]
-# The issues group (`se issues <command>`); work_tickets.py keeps each command as a route to it, its
-# words for every prose caller, and the template gate and filing check it asks (filing-gate), whose
-# owners' Go ports take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
+# The issues group (`se issues <command>`) and the starts (`se starts <command>`, from the
+# `dispatch.py` line on); work_tickets.py keeps each command as a route to it, its
+# words for every prose caller, and the steps it asks (filing-gate): the template gate, the filing
+# check, the checkout's sync, the field report check and the fleet check, whose owners' Go ports
+# take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
 # other Python callers (the field-report check, retro.py, overhaul.py); delegation holds their Go ports.
 original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
             "scripts/work_tickets.py:escalate", "scripts/work_tickets.py:mark_failure", "scripts/work_tickets.py:file_work_issue",
@@ -38,7 +40,43 @@ original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh",
             "scripts/work_tickets.py:backlog_file", "scripts/work_tickets.py:backlog_list", "scripts/work_tickets.py:block",
             "scripts/work_tickets.py:stamp", "scripts/work_tickets.py:unhold", "scripts/work_tickets.py:filed_once",
             "scripts/work_tickets.py:planned_tickets",
-            "scripts/work_tickets.py:issue_changes", "scripts/work_tickets.py:same_part"]
+            "scripts/work_tickets.py:issue_changes", "scripts/work_tickets.py:same_part",
+            "scripts/dispatch.py", "scripts/work_tickets.py:Claim",
+            "scripts/work_tickets.py:blocker_answers", "scripts/work_tickets.py:blockers_of",
+            "scripts/work_tickets.py:branch_exists", "scripts/work_tickets.py:branch_worktree",
+            "scripts/work_tickets.py:capacity", "scripts/work_tickets.py:capacity_line",
+            "scripts/work_tickets.py:claim", "scripts/work_tickets.py:claim_door",
+            "scripts/work_tickets.py:claim_line", "scripts/work_tickets.py:claim_of",
+            "scripts/work_tickets.py:claim_record_path", "scripts/work_tickets.py:claim_step",
+            "scripts/work_tickets.py:claim_tips", "scripts/work_tickets.py:claimed_here",
+            "scripts/work_tickets.py:claimed_issue", "scripts/work_tickets.py:delivered_count",
+            "scripts/work_tickets.py:delivered_step", "scripts/work_tickets.py:forget_claim",
+            "scripts/work_tickets.py:gh_backend", "scripts/work_tickets.py:held_by",
+            "scripts/work_tickets.py:holding_blockers", "scripts/work_tickets.py:intake_outside",
+            "scripts/work_tickets.py:issue_parts", "scripts/work_tickets.py:issue_remote",
+            "scripts/work_tickets.py:local_branch", "scripts/work_tickets.py:mark_in_progress",
+            "scripts/work_tickets.py:merged_into", "scripts/work_tickets.py:message_fields",
+            "scripts/work_tickets.py:message_text", "scripts/work_tickets.py:message_values",
+            "scripts/work_tickets.py:newest_integration_commit", "scripts/work_tickets.py:outside_cutoffs",
+            "scripts/work_tickets.py:outside_issues", "scripts/work_tickets.py:outside_over_rest",
+            "scripts/work_tickets.py:outside_query", "scripts/work_tickets.py:own_claim",
+            "scripts/work_tickets.py:parts_overlap", "scripts/work_tickets.py:pushed_as",
+            "scripts/work_tickets.py:queue_plan", "scripts/work_tickets.py:ready_and_claimed",
+            "scripts/work_tickets.py:ready_issues", "scripts/work_tickets.py:record_claim_here",
+            "scripts/work_tickets.py:record_separate", "scripts/work_tickets.py:refuse_full_start",
+            "scripts/work_tickets.py:refuse_held_start", "scripts/work_tickets.py:refuse_long_queue",
+            "scripts/work_tickets.py:refuse_shared_start", "scripts/work_tickets.py:running_answer",
+            "scripts/work_tickets.py:running_in", "scripts/work_tickets.py:running_step",
+            "scripts/work_tickets.py:running_workers", "scripts/work_tickets.py:same_repo",
+            "scripts/work_tickets.py:separate_comment", "scripts/work_tickets.py:shared_lines",
+            "scripts/work_tickets.py:shared_parts", "scripts/work_tickets.py:shared_start_refusal",
+            "scripts/work_tickets.py:stale_claims_line", "scripts/work_tickets.py:start",
+            "scripts/work_tickets.py:start_handed_off", "scripts/work_tickets.py:start_plan",
+            "scripts/work_tickets.py:start_worktree", "scripts/work_tickets.py:started_comment",
+            "scripts/work_tickets.py:take_claim", "scripts/work_tickets.py:turn_start_lines",
+            "scripts/work_tickets.py:turn_start_parts", "scripts/work_tickets.py:unclaim",
+            "scripts/work_tickets.py:unused_claim", "scripts/work_tickets.py:waiting_on_person",
+            "scripts/work_tickets.py:worker_limit"]
 
 [ports.fleet]
 original = ["scripts/work_tickets.py:fleet_findings", "scripts/work_tickets.py:open_for"]

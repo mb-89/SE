@@ -35,7 +35,16 @@ var triggerPath = regexp.MustCompile(`^/\S*/trig_[A-Za-z0-9]+/fire$`)
 type Fire func(ctx context.Context, trigger, token, text string) (*Obj, error)
 
 // fireOverHTTPS is the Fire of the service itself: one POST of the text, its answer's JSON.
-func fireOverHTTPS(ctx context.Context, trigger, token, text string) (*Obj, error) {
+var fireOverHTTPS = fireThrough(&http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}})
+
+// fireThrough is the Fire through client; tests hand it a transport of their own.
+func fireThrough(client *http.Client) Fire {
+	return func(ctx context.Context, trigger, token, text string) (*Obj, error) {
+		return firePost(ctx, client, trigger, token, text)
+	}
+}
+
+func firePost(ctx context.Context, client *http.Client, trigger, token, text string) (*Obj, error) {
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, trigger, bytes.NewBufferString(Dumps(O("text", text), false)))
@@ -46,7 +55,7 @@ func fireOverHTTPS(ctx context.Context, trigger, token, text string) (*Obj, erro
 	request.Header.Set("anthropic-beta", "experimental-cc-routine-2026-04-01")
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+token)
-	response, err := (&http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment}}).Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, refuse("dispatch: firing the scheduled task failed: %v", err)
 	}

@@ -45,7 +45,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 - **Read whole, with their tests, templates and skill text** (they write or check a document,
   block, message or JSON a reader reads): `build_docs.py`, `ci_queue.py`, `ci_reuse.py`,
   `comment_authors.py`, `component_versions.py`, `decision_rows.py`, `deck.py`, `deck_look.py`,
-  `dispatch.py`, `generated.py`, `input_log.py`, `interfaces.py`, `late_push.py`,
+  `dispatch.py` (gone, ported to Go), `generated.py`, `input_log.py`, `interfaces.py`, `late_push.py`,
   `limit_restart.py`, `metrics.py`, `outside_text.py`, `overhaul.py`, `pr_issues.py`,
   `references.py`, `retro.py`, `review.py`, `review_gate.py`, `rule_book.py`,
   `se_components.py`, `se_doctor.py`, `se_guidance.py`, `se_new.py`, `se_plugin.py`,
@@ -193,7 +193,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 | F15 | The release's landing description | `work_tickets.py:12063-12070`, its title `:12155` | snippet `release-landing` | none | none pins it; a test is written first | No: a trailing newline (C9) and no test. |
 | F16 | The start report's neighbours: the session lines, the "for the session" block, the pin rows, the update lines | `scripts/se_start.py:645-855,1673-1832,1894-1975,2028-2061` (the report itself, `:579-642`, already goes through `boot-report`) | snippets `start-handover`, `boot` | the hook's JSON, `:2059-2060` | `tests/test_se_start.py:247,272,281,407,418` | No: switches and verdicts computed into rows (C3). |
 | F17 | The doctor's report | `scripts/se_doctor.py:893-902` | snippet `doctor` | `render_json`, `:905` | `tests/test_se_doctor.py:289`, `tests/test_recorded_outputs.py:76` | No: padding `{area:<8}` folds, text of several lines (C9), plurals. |
-| F18 | The dispatcher's report | `scripts/dispatch.py:145-167` | snippet | `json.dumps` at `:103` | `tests/test_dispatch.py:77,111` | No: "Startable: none" or rows (C3). |
+| F18 | The dispatcher's report | `components/delegation/dispatch.go` `runDispatch` (ported from `dispatch.py`) | snippet | `Dumps` in `firePost` | `components/delegation/starts_python_test.go` on `testdata/python-answers/starts-dispatch.json` | No: "Startable: none" or rows (C3). |
 | F19 | The outside-text envelope, also in `review.py:291-296` | `scripts/outside_text.py:24-26,76-86` | snippet, `> {line}` rows | none | `tests/test_outside_text.py:24,84` | No: an empty line becomes `>` and indentation folds (C9). |
 | F20 | The late-push line | `scripts/late_push.py:90-98` | interface, a case for error or warning | none | `test_work_ticket_issues.py:1527` | No: the case names fields that stand in another line, which the snippet rule refuses. |
 | F21 | The GitHub plan's text | `work_tickets.py:8430-8443` | snippet | `Plan.data()`, `:8423` | `test_work_ticket_issues.py:4757`, `test_rest_commands.py:325` | No: rows of several lines with JSON inside (C9). |

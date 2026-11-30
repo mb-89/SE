@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"se/components/template"
 )
@@ -123,5 +124,47 @@ func TestAWorkIssueRenderedFromFieldsReadsAsTheHandWrittenOne(t *testing.T) {
 	}
 	if got, want := plannedTickets(issue(rendered)), plannedTickets(issue(handWritten)); !reflect.DeepEqual(got, want) {
 		t.Fatalf("tickets differ:\n%v\nhand-written\n%v", got, want)
+	}
+}
+
+// Every body the starts send selects its template and passes it, as tests/test_templates.py's
+// contract held the Python original's senders: the Started comment (claim, start), the answer to
+// it (unclaim), the separate part's comment (start --separate) and the work issue's own body with
+// its beat line set (start) or removed (unclaim), under its own labels.
+func TestEveryBodyTheStartsSendSelectsItsTemplateAndPasses(t *testing.T) {
+	catalog := seCatalog(t)
+	se, _ := filepath.Abs(filepath.Join("..", ".."))
+	t.Chdir(se) // the engine's rule dangling reads SE's scripts from its root
+	env := Env{SE: se}
+	started, err := env.startedComment("feat-templates", "0123456789abcdef0123456789abcdef01234567")
+	if err != nil {
+		t.Fatal(err)
+	}
+	undone, err := interfaceMessage(se, "claim-undone", O("started", "https://github.com/alice/se/issues/5#issuecomment-1", "branch", "feat-templates"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	beaten := withBeat(workBody, time.Date(2026, 11, 23, 8, 30, 0, 0, time.UTC))
+	for _, c := range []struct {
+		action, body, template string
+		labels                 []string
+	}{
+		{"comment.create", started, "", nil},
+		{"comment.create", undone + "\n", "", nil},
+		{"comment.create", separateComment([]shared{{3, "other-work", []string{"scripts/work_tickets.py"}}}, "its own command"), "", nil},
+		{"issue.edit", beaten, "work", []string{"work", "ready"}},
+		{"issue.edit", withoutBeat(beaten), "work", []string{"work", "ready"}},
+	} {
+		chosen, found, err := template.Verdict(catalog, c.action, c.body, nil, template.Where{Labels: c.labels})
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := ""
+		if chosen != nil {
+			name = chosen.Name
+		}
+		if name != c.template || len(refusedRules(found)) > 0 {
+			t.Errorf("%s %q: template %q (want %q), refused %v", c.action, c.body, name, c.template, refusedRules(found))
+		}
 	}
 }

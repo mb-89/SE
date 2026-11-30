@@ -1964,18 +1964,6 @@ def beat_edit(catalog, monkeypatch) -> list[Case]:
             for body in (beaten, work_tickets.without_beat(beaten))]
 
 
-CLAIMED_AT = "0123456789abcdef0123456789abcdef01234567"  # the main commit a claim starts from
-
-
-def unclaimed(catalog, monkeypatch) -> list[Case]:
-    """What `unclaim` sends: the work issue's own body without its beat line, and its one-line
-    answer to the Started comment."""
-    beaten = work_tickets.with_beat(WORK_BODY, datetime(2026, 11, 24, 14, 50, tzinfo=timezone.utc))
-    return [Case("issue.edit", "work", work_tickets.without_beat(beaten), labels=WORK_LABELS),
-            Case("comment.create", FREE, work_tickets.interface_message(
-                "claim-undone", started=f"{ISSUE_URL}#issuecomment-1", branch="feature/example") + "\n")]
-
-
 def without_beats(plan):
     """`plan` without its beat steps, whose body stands for the issue's own (`beat_edit`)."""
     return work_tickets.Plan(plan.title, tuple(step for step in plan.steps
@@ -1985,22 +1973,10 @@ def without_beats(plan):
 #: Each function in scripts/ that sends a body, and what the command it serves sends.
 CONTRACT = {
     "work_tickets:delivered_pull_request": ("deliver", delivered),
-    "work_tickets:start_plan": ("start", plan_of(
-        lambda: without_beats(work_tickets.start_plan(REPO, 7, WORK_TITLE, "agent", False,
-                                                      CLAIMED_AT)),
-        {"assign": NO_BODY, "comment_issue": FREE})),
     "work_tickets:beat_step": ("start and integrate", beat_edit),
     "work_tickets:beat_action_gh.run": ("start and integrate", beat_edit),
     "work_tickets:beat_action_door.run": ("start and integrate", beat_edit),
     "work_tickets:beat": ("beat", beat_edit),
-    "work_tickets:start_handed_off.assign": ("start", no_body()),
-    "work_tickets:unclaim": ("unclaim", unclaimed),
-    "work_tickets:record_separate": ("file --separate and start --separate", comment(
-        work_tickets.separate_comment([(3, "other-work", ["scripts/work_tickets.py"])], "its own command"))),
-    "work_tickets:claim_step": ("claim and start", plan_of(
-        lambda: work_tickets.Plan("claim #7", (work_tickets.claim_step(REPO, 7, WORK_TITLE,
-                                                                       CLAIMED_AT),)),
-        {"comment_issue": FREE})),
     "work_tickets:escalation_plan": ("integrate", plan_of(
         lambda: work_tickets.escalation_plan(REPO, 7, "the suite failed"), {"comment_issue": FREE})),
     "work_tickets:label_step": ("start and integrate", no_body()),

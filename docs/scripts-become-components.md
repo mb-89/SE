@@ -70,7 +70,6 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/deck_answers.js` | the deck's host | the answers it sends | data: the deck's answers bundle, with `deck.py` |
 | `scripts/deck_look.js` | a built page in Chromium | what it measured | data: the browser half of `deck_look.py` |
 | `scripts/deck_look.py` | a built page, Playwright as a process | its findings at each width and theme | Python `render`: it judges a page |
-| `scripts/dispatch.py` | GitHub's issues and the scheduled tasks | the fired integrator task | Go `delegation`: the dispatcher |
 | `scripts/door_report.py` | the se binary | the deprecated forward to `se doors` | Go `checks`: ported (`components/checks/doors.go`); the forward goes with the next major |
 | `scripts/doors/` | | | data: the doors' declarations, which `se doors` reads (components/checks) |
 | `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
@@ -270,8 +269,10 @@ port whole with its tests and its callers moved, its original deleted:
    <command>`, `components/delegation`, held word for word to the Python original's answers,
    `testdata/python-answers/`; it asks `work_tickets.py filing-gate` for the template gate and the
    filing check until their owners' ports) and the starts of
-   `integration` (`start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`), with
-   `dispatch.py`, `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
+   `integration` (landed: `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch`, `turn-start`
+   and `message write`, `se starts <command>`, with `dispatch.py`, held to the original's answers
+   the same way; they ask `filing-gate` for the checkout's sync, the field report check and the
+   fleet check until their owners' ports), with `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
 5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
    `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.

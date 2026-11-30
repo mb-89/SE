@@ -8,11 +8,14 @@ import (
 	"strings"
 )
 
-// The filing gate: the steps of a filing whose owner's Go port is still missing, which the commands
-// ask SE's Python for through `work_tickets.py filing-gate <step>` (its request's JSON on stdin, its
-// answer's on stdout): the template gate (body, check, stamp, unhold, routed), which the Go template
-// engine's cut-over takes over, and the filing check and a finding's outcome (due, outcome), which the
-// port of retro.py takes over. Go asks Python only for these.
+// The gate: the steps whose owner's Go port is still missing, which the commands ask SE's Python
+// for through `work_tickets.py filing-gate <step>` (its request's JSON on stdin, its answer's on
+// stdout). For the issues commands' filings: the template gate (body, check, stamp, unhold, routed),
+// which the Go template engine's cut-over takes over, and the filing check and a finding's outcome
+// (due, outcome), which the port of retro.py takes over. For the starts: the checkout's sync (sync),
+// the field report check of the delivered pull requests (delivered), and the fleet check's findings
+// and plan (fleet, fleet-plan), which the ports of the delivery group and the fleet check take over.
+// Go asks Python only for these.
 
 // Gate answers one step of a filing: its answer, or its refusal.
 type Gate interface {

@@ -160,6 +160,14 @@ func runCapacity(ctx context.Context, env Env, a Args) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	if a.On("json") { // for a Python caller: null where nothing limits the workers
+		var answer any
+		if limited {
+			answer = slots
+		}
+		fmt.Fprintln(env.Stdout, Dumps(O("capacity", answer), false))
+		return 0, nil
+	}
 	fmt.Fprintln(env.Stdout, capacityLine(slots, limited))
 	return 0, nil
 }

@@ -1,6 +1,7 @@
 """Each command that hands off a plan or waits on kern's relay where gh has no account runs in one
-call where gh's REST API answers (issue #1844's requirement 2): `paused`, `queue`, `intake
---outside`, `fleet-check`, `ready` with its claims, `file`, `route`, `start` and `integrate`.
+call where gh's REST API answers (issue #1844's requirement 2): `queue`, `fleet-check` and
+`integrate`; the issues commands and the starts run in Go (components/delegation), whose
+recordings hold their REST calls.
 
 gh here is Claude Code's cloud's: `gh auth status` fails, `gh api` answers, and the porcelain that
 reaches GraphQL is refused (tests/fake_rest_github.py). Nothing patches `run_gh`, `gh_usable` or
@@ -49,30 +50,13 @@ def in_one_call(github: RestGitHub, out: str, root: Path | None = None) -> bool:
                                    for call in github.calls))
 
 
-def test_ready_with_its_claims_runs_over_rest(worktree, rest_gh, monkeypatch, capsys):
-    """`ready` over REST lists a filed and a routed work issue and names a stale claim; filing and
-    routing run in Go (`se issues file` and `route`, components/delegation), whose recordings hold
-    their REST calls."""
-    rest_gh.issue(SLUG, 1, "fix/routed-20261106", "Please fix it.", labels=["work", "ready", "repo:repo"])
-    rest_gh.issue(SLUG, 5, "feature/running-20261106", labels=["work", "ready", "repo:repo", "in-progress"])
-    rest_gh.issue(SLUG, 6, "feature/filed-20261106", "## Goal\n\nA filed package.\n",
-                  labels=["work", "ready", "repo:repo"])
-    monkeypatch.setattr(work_tickets, "branch_exists", lambda root, branch, repo: False)
-
-    assert run(worktree, "ready") == 0
-    out = capsys.readouterr().out
-    assert out == (
-        "#6 feature/filed-20261106\n#1 fix/routed-20261106\n"
-        "claimed #5 feature/running-20261106: stale, no beat, past the 12 h 00 min claim timeout\n"
-        "Stale claims for the person: #5. Nothing frees a claim on its own: releasing one "
-        "(deleting its branch, taking off in-progress and the beat line) is the person's step, "
-        "which SE prepares (work model, Issues)\n")
-    assert in_one_call(rest_gh, out, worktree)
-
-
 def test_queue_lists_delivered_escalated_and_ready_work_over_rest(worktree, rest_gh, monkeypatch, capsys):
+    """The queue's own reads over REST; the startable work and the capacity are the Go starts'
+    (`se starts ready --json`, `capacity --json`), whose recordings hold their REST calls."""
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "branch_exists", lambda root, branch, repo: False)
+    monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo, all_repos=False: [
+        {"number": 2, "title": "feature/ready-20261106"}])
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos=False: 2)
     rest_gh.issue(SLUG, 2, "feature/ready-20261106", labels=["work", "ready", "repo:repo"])
     rest_gh.issue(SLUG, 3, "feature/stuck-20261106", labels=["work", "escalated", "repo:repo"])
     rest_gh.pull(SLUG, 7, "feature/done-20261106", "feature/done-20261106", body=reported_at("abc1234"))
@@ -100,25 +84,6 @@ def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, c
 
     out = capsys.readouterr().out
     assert "#1" in out and "remedy:" in out and in_one_call(rest_gh, out)
-
-
-def test_start_creates_the_worktree_and_marks_the_issue_over_rest(
-        main_checkout, local_config, rest_gh, monkeypatch, capsys):
-    branch = "feature/example-20261104"
-    rest_gh.issue(SLUG, 5, branch, "## Goal\n\nStart it.\n", labels=["work", "ready", "repo:repo"])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
-    trees = main_checkout.parent / "trees"
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text(f'[worktree_roots]\n"{main_checkout.name}" = "{trees.as_posix()}"\n',
-                            encoding="utf-8")
-
-    assert run(main_checkout, "start", "5") == 0
-
-    out = capsys.readouterr().out
-    assert f"Launch worker: agent=worker issue=https://{HOST}/{SLUG}/issues/5" in out
-    assert git_run(trees / "feature-example-20261104", "branch", "--show-current").stdout.strip() == branch
-    assert rest_gh.label_names(SLUG, 5) == ["work", "repo:repo", "in-progress"]
-    assert in_one_call(rest_gh, out, main_checkout)
 
 
 @pytest.mark.parametrize("cloud", [False, True], ids=["local", "cloud"])
@@ -151,8 +116,8 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
             rest_gh.issue(SLUG, number, f"ready-{number}", "## Goal\n\nWait.\n",
                           labels=["work", "ready", "repo:repo"])
     else:
-        monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo: [])
-        monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 0)
+        monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
+        monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 0)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: {"body": report})
 
     assert run(main_checkout, "integrate", "7") == 0
@@ -174,117 +139,3 @@ def test_integrate_lands_and_closes_the_work_issue_over_rest(
     assert in_one_call(rest_gh, out, main_checkout)
 
 
-def test_unclaim_undoes_claims_no_worker_took_and_refuses_a_worker_s_branch_over_rest(
-        main_checkout, rest_gh, capsys):
-    """The claims a landing in the cloud made (SE#1881): #21 labelled ready again by hand, #22 still
-    in progress, each with a beat line and a Started comment; #23's branch holds a worker's commit."""
-    origin = main_checkout.parent / "origin.git"
-    git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
-    older = git_run(main_checkout, "rev-parse", "origin/main~1", check=True).stdout.strip()
-    beat = "<!-- se:fleet -->\n<!-- se:beat 2026-11-24T14:50Z -->\n\n## Goal\n\nWait.\n"
-    started = "Started: worker session on branch `{}`\n"
-    for number, labels in ((21, ["work", "ready"]), (22, ["work", "in-progress"]),
-                           (23, ["work", "in-progress"])):
-        rest_gh.issue(SLUG, number, f"claimed-{number}", beat, labels=[*labels, "repo:repo"],
-                      comments=["Filed.", started.format(f"claimed-{number}")])
-        git_ok("-C", str(main_checkout), "push", "-q", "origin", f"{older}:refs/heads/claimed-{number}")
-    worker = main_checkout.parent / "worker"
-    git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "work-23", str(worker), older)
-    git_ok("-C", str(worker), "commit", "-q", "--allow-empty", "-m", "A worker's commit")
-    git_ok("-C", str(worker), "push", "-q", "origin", "HEAD:refs/heads/claimed-23")
-
-    assert run(main_checkout, "unclaim", "21", "22", "23") == 1
-
-    captured = capsys.readouterr()
-    assert "Unclaimed #21: beat line removed, Started comment answered\n" in captured.out
-    assert "Unclaimed #22: beat line removed, ready again, Started comment answered\n" in captured.out
-    assert ("unclaim: #23's branch claimed-23 on origin holds commits beyond main, a worker's; its "
-            "claim is not undone and nothing was changed") in captured.err
-    for number in (21, 22):
-        assert rest_gh.issues[SLUG][number]["body"] == "<!-- se:fleet -->\n\n## Goal\n\nWait.\n"
-        assert sorted(rest_gh.label_names(SLUG, number)) == ["ready", "repo:repo", "work"]
-        answer = rest_gh.comments[(SLUG, number)][-1]["body"]
-        assert answer.startswith("Claim undone: https://git.example/owner/repo/issues/"
-                                 f"{number}#issuecomment-")
-        assert answer.endswith(f" started no worker; `ready`, `claim` and `start` take its branch "
-                               f"`claimed-{number}` again.\n") and answer.count("\n") == 1
-    assert rest_gh.issues[SLUG][23]["body"] == beat
-    assert rest_gh.label_names(SLUG, 23) == ["work", "in-progress", "repo:repo"]
-    assert len(rest_gh.comments[(SLUG, 23)]) == 2
-    assert git_run(origin, "rev-parse", "refs/heads/claimed-21", check=True).stdout.strip() == older
-
-    assert run(main_checkout, "unclaim", "21", "22") == 0  # once undone, nothing is left to do
-    assert capsys.readouterr().out == ("Unclaimed #21: nothing left to undo\n"
-                                       "Unclaimed #22: nothing left to undo\n")
-    assert [len(rest_gh.comments[(SLUG, number)]) for number in (21, 22)] == [3, 3]
-
-    assert run(main_checkout, "ready") == 0  # their branches are unused claims start takes
-    listed = capsys.readouterr().out
-    assert "#21 claimed-21\n" in listed and "#22 claimed-22\n" in listed
-    assert "#23 claimed-23\n" not in listed  # in progress: a claim, never startable
-
-
-def test_turn_start_prints_every_part_of_the_turn_s_start_from_one_call(
-        worktree, rest_gh, monkeypatch, capsys):
-    (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "branch_exists", lambda root, branch, repo: False)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos=False: None)
-    rest_gh.issue(SLUG, 2, "feature/ready-20261106", labels=["work", "ready", "repo:repo"])
-    rest_gh.issue(SLUG, 3, "feature/stuck-20261106", labels=["work", "escalated", "repo:repo"])
-    rest_gh.issue(SLUG, 4, "feature/running-20261106", labels=["work", "in-progress", "repo:repo"])
-    rest_gh.issue(SLUG, 14, "issue 14", "From the other side.")
-    rest_gh.pull(SLUG, 7, "feature/done-20261106", "feature/done-20261106", body=reported_at("abc1234"))
-
-    assert run(worktree, "turn-start") == 0
-
-    out = capsys.readouterr().out
-    lines = out.splitlines()
-    assert lines[:8] == [
-        f"Paused: no (no open issue labelled pause in {REPO})",
-        "Escalations: 1", f"  escalated #3 feature/stuck-20261106 https://{HOST}/{SLUG}/issues/3",
-        "Delivered pull requests: 1",
-        f"  delivered PR #7 feature/done-20261106 https://{HOST}/{SLUG}/pull/7",
-        "Capacity: unlimited (cloud)",
-        "Startable work: 1", "  ready #2 feature/ready-20261106"]
-    assert lines[8:10] == ["Claimed work: 2", lines[9]] and lines[9].startswith("  claimed #4 ")
-    assert "Outside issues: 1" in lines  # #14, above its cut-off; owner/other has none
-    assert f"  {REPO}#14 issue 14 https://{HOST}/{SLUG}/issues/14" in lines
-    assert any(line.startswith("Fleet: ") for line in lines)
-    assert in_one_call(rest_gh, out, worktree)
-
-
-def test_turn_start_names_a_part_it_could_not_read_and_exits_one_while_paused(
-        worktree, rest_gh, monkeypatch, capsys):
-    (worktree / "se.toml").write_text(OUTSIDE_CONFIG, encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos=False: 2)
-    rest_gh.issue(SLUG, 3, "Pause the fleet", labels=[work_tickets.PAUSE_LABEL])
-    rest_gh.unreachable.add("owner/other")  # outside this session's reach
-
-    assert run(worktree, "turn-start") == 1
-
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == (f"Paused: yes, by #3 Pause the fleet https://{HOST}/{SLUG}/issues/3: "
-                        "nothing starts, lands or is routed until the owner closes it")
-    assert "Capacity: 2" in lines and "Delivered pull requests: none" in lines
-    outside = next(line for line in lines if line.startswith("Outside issues: "))
-    assert outside.startswith("Outside issues: not read: gh api GET repos/owner/other/issues "
-                              "failed: gh: Not Found (HTTP 404)")
-
-
-def test_turn_start_without_gh_prints_the_queue_s_and_the_fleet_check_s_plans(
-        worktree, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: REPO)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: pytest.fail(f"gh {args}"))
-
-    assert run(worktree, "turn-start") == 2
-
-    out = capsys.readouterr().out
-    assert out.startswith(f"GitHub plan: queue of {REPO}\n1. list_issues ")
-    assert "GitHub plan: fleet check\n" in out and out.rstrip().endswith(
-        "Outside issues: read by hand, as the se checkout's src/skills/work-model/references/without-gh.md#without-gh says")

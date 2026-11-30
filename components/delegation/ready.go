@@ -336,6 +336,14 @@ func runReady(ctx context.Context, env Env, a Args) (int, error) {
 		if err != nil {
 			return 0, err
 		}
+		if a.On("json") { // for a Python caller, work_tickets.py's queue and a landing's next start
+			listed := []any{}
+			for _, c := range startable {
+				listed = append(listed, O("number", c.number(), "title", c.title()))
+			}
+			fmt.Fprintln(env.Stdout, Dumps(O("startable", listed), false))
+			return 0, nil
+		}
 		for _, c := range startable {
 			fmt.Fprintf(env.Stdout, "#%d %s\n", c.number(), c.title())
 		}
