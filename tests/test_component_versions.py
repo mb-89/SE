@@ -21,7 +21,7 @@ from test_work_ticket_issues import (  # noqa: F401  (the landing's fixtures: ch
     squashed_onto_origin, work_tickets,
 )
 
-pytestmark = pytest.mark.usefixtures("fake_git_door")
+pytestmark = pytest.mark.usefixtures("fake_git_door", "issue_rule_passes")  # its landings run the issue rule
 
 versions = work_tickets.component_versions
 

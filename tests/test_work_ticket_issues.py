@@ -35,7 +35,7 @@ REAL_HAND_OFF = work_tickets.hand_off
 
 # Every test's git is the door's fake (tests/fake_git.py), held to real git by tests/test_git_door.py,
 # and the scripts a test plants for a project's commands run in this process (`planted_scripts`).
-pytestmark = pytest.mark.usefixtures("fake_git_door", "planted_scripts")
+pytestmark = pytest.mark.usefixtures("fake_git_door", "planted_scripts", "issue_rule_passes")
 
 
 def script_path(invocation: fake_programs.Invocation) -> Path | None:
@@ -4783,8 +4783,19 @@ def test_integrate_read_back_refuses_a_landing_without_its_verdict_line(
 
 
 def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_checkout, monkeypatch):
-    """SE#1766: integrate runs CI's issue rule (pr_issues.py) on the work pull request, so no
-    project's CI needs to: a description that does not name its work issue lands nothing."""
+    """SE#1766: integrate runs CI's issue rule (`se delivery issue-rule`, whose Go tests hold what it
+    refuses) on the work pull request, so no project's CI needs to: a description it refuses lands
+    nothing, its refusal the integration's."""
+    asked = []
+
+    def refused_rule(invocation):
+        words = invocation.words
+        asked.append((words[3:], Path(words[words.index("--body-file") + 1]).read_text(encoding="utf-8")))
+        return fake_programs.Answer(1, "", "error: pull request #7's description fails the issue rule, which "
+                                    "deliver and integrate run for the project's CI (se delivery pr-issues): it "
+                                    "names no issue; name the work issue in the description's first line, `Refs "
+                                    "<issue url>` (work_tickets.py pr-body writes it); nothing was merged\n")
+    process_door.BACKEND.on(fake_programs.is_se_delivery, fake_programs.se_delivery({"issue-rule": refused_rule}))
     head, calls = delivered_worker(main_checkout, monkeypatch)
     report = reported_at(head)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
@@ -4799,6 +4810,10 @@ def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_che
     assert message.startswith("pull request #7's description fails the issue rule")
     assert "name the work issue in the description's first line, `Refs <issue url>`" in message
     assert "nothing was merged" in message and origin_main(main_checkout) == before
+    [(words, description)] = asked
+    assert description == report, "the rule judges the work pull request's description"
+    assert words[words.index("--what") + 1] == "pull request #7's description"
+    assert words[words.index("--done") + 1] == "nothing was merged"
     assert git_run(main_checkout.parent / "origin.git", "rev-parse", "--verify", "--quiet",
                    "refs/heads/land/feature/worker").returncode != 0, "nothing was pushed"
 

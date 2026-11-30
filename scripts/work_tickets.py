@@ -2555,7 +2555,8 @@ def stated_release_kinds(text: str) -> list[str]:
     trailer line, else the kind of a field report's `**Release kind:** <kind> — <reason>`; [] where
     it states none. HTML comments are no statement. The one reader of a stated kind for every way
     into the integration branch: a merge's message (merge_release_kind), CI's gate on a pull
-    request's description (pr_issues.py --release-kind) and the hook's judgment of a merge call."""
+    request's description (`se delivery pr-issues --release-kind`, through components/template's
+    StatedReleaseKinds) and the hook's judgment of a merge call."""
     text = HTML_COMMENT_PATTERN.sub("", text)
     kinds = RELEASE_TRAILER_PATTERN.findall(text)
     if kinds:
@@ -6700,8 +6701,9 @@ def landing_description(work_pull_url: str, work_pull_number: int, issue_url: st
     work issue and the work pull request whose description is the field report, the marker CI's
     field-report step reads that report by (.github/workflows/check.yml) and the landing's
     `Release-kind: <kind>` line, the kind its squash commit's trailer carries, so CI's release-kind
-    gate passes it (pr_issues.py --release-kind); it ends in the integration's metrics line, which
-    outlives a cloud integrator's container for `retro.py collect` (docs/running.md "Metrics").
+    gate passes it (`se delivery pr-issues --release-kind`); it ends in the integration's metrics
+    line, which outlives a cloud integrator's container for `retro.py collect` (docs/running.md
+    "Metrics").
     Before it stands the integrator's verdict line (`verdict_line`, `landing_verdict_line`): the
     method's checks integrate ran on the landing head, in place of a project CI's run of them."""
     return ((f"Refs {issue_url}\n\n" if issue_url is not None else "")
@@ -6721,7 +6723,7 @@ VERDICT_PATTERN = re.compile(r"^SE checks: se (?P<se>\S+) on tree (?P<tree>[0-9a
 
 def landing_issue_rule(pull: dict[str, object], pull_number: int, work_number: int | None,
                        work_issue: dict[str, object] | None, tracker: str) -> str:
-    """CI's issue rule (pr_issues.py, its one owner; the work model's "Integration branch"), run by
+    """CI's issue rule (`se delivery pr-issues`, its one owner; the work model's "Integration branch"), run by
     integrate on the work pull request, so no project's CI needs to: its description names its open
     work issue (the one its field report names) by `Refs`, `Closes` or `Fixes`, or declares an
     authorized fix. The verdict, or a refusal naming the remedy (issue_rule)."""
@@ -6735,29 +6737,21 @@ def issue_rule(body: str, what: str, work_number: int | None, work_issue: dict[s
     `work_issue` was read already: `deliver` runs it on the description it is about to post,
     integrate on the work pull request's. Its state and labels, where the read lacks them, are
     said, not assumed: a missing state is the open one intake took, a missing label list passes as
-    not read."""
-    issues = sibling("pr_issues")
-    host, repository = repo_host(tracker) or "github.com", api_repo(tracker)
+    not read. The rule is the Go delivery component's, `se delivery issue-rule` (components/delivery),
+    asked through scripts/go_door.py; its refusal is this QueueError."""
     labels = (work_issue or {}).get("labels")
-    state = str((work_issue or {}).get("state") or "open").lower()
-
-    class Known:  # the door pr_issues reads through: the work issue already read
-        def __init__(self) -> None:
-            self.repository, self.host = repository, host
-
-        def issue(self, wanted: int) -> dict | None:
-            if wanted != work_number:
-                return None
-            return {"state": state, "labels": labels if labels is not None else [{"name": issues.WORK_LABEL}]}
-
-    lines: list[str] = []
-    if issues.names_work_issue(Known(), body, lines, lands=False):
-        if work_number is None:
-            return "passed (authorized fix)"
-        return "passed" if labels is not None else "passed (its labels not read)"
-    raise QueueError(
-        f"{what} fails the issue rule, which deliver and integrate run for the project's CI "
-        f"(pr_issues.py):{' '.join(lines) or ' it names no issue'}; {issues.REMEDY}; {done}")
+    state = str((work_issue or {}).get("state") or "open")
+    with tempfile.TemporaryDirectory(prefix="se-issue-rule-") as folder:
+        description = Path(folder) / "description.md"
+        description.write_text(body, encoding="utf-8", newline="\n")
+        words = ["delivery", "issue-rule", "--body-file", str(description), "--tracker", tracker,
+                 "--state", state, "--what", what, "--done", done]
+        words += ["--work-number", str(work_number)] if work_number is not None else []
+        words += ["--labels", json.dumps(labels)] if labels is not None else []
+        try:
+            return go_door.call(words)[1].strip()
+        except go_door.GoDoorError as error:
+            raise QueueError(str(error).removeprefix("error: ")) from None
 
 
 def surface_proof(root: Path, report: str, base: str, done: str) -> str:
@@ -6923,7 +6917,7 @@ CHECK_NAME = "check"
 CHECK_POLL_SECONDS = 30
 CHECK_POLLS = 120  # an hour: the suite's limit is minutes, a queued runner may add some
 LANDING_PREFIX = "land/"
-RELEASE_LANDING = f"{LANDING_PREFIX}release-"  # land/release-v<version>, pr_issues.py's exemption
+RELEASE_LANDING = f"{LANDING_PREFIX}release-"  # land/release-v<version>, se delivery pr-issues' exemption
 HANDOFF_DIRECTORY = "handoff"
 # se.toml [integrate] landing (docs/settings.md "Landing on main"): how a landing reaches the integration
 # branch. "squash", built in: GitHub squash-merges the landing pull request and writes its own
@@ -11234,8 +11228,8 @@ def release_description(tag: str, packages: str, kind: str) -> str:
     """The release landing pull request's description: what the release raises the version by,
     the integrations since the last release with their kinds, and the release's
     `Release-kind: <kind>` line, the highest of them, so CI's release-kind gate passes it
-    (pr_issues.py --release-kind). It names no work issue: pr_issues.py exempts the owner's
-    `land/release-v<version>` (docs/settings.md "Project settings")."""
+    (`se delivery pr-issues --release-kind`). It names no work issue: the issue rule exempts the
+    owner's `land/release-v<version>` (docs/settings.md "Project settings")."""
     return (f"Release {tag}: `work_tickets.py release` raises the version by the highest "
             "Release-kind recorded since the last release, as SE asked (docs/settings.md \"Project "
             f"settings\").\n\nIntegrated since the last release:\n\n"

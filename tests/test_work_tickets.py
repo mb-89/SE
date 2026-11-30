@@ -782,7 +782,7 @@ def test_deliver_never_exits_non_zero_without_a_message(worktree, monkeypatch, c
     assert without_fell_back(capsys.readouterr().err, "deliver").startswith(said)
 
 
-@pytest.mark.usefixtures("accepted")
+@pytest.mark.usefixtures("accepted", "issue_rule_passes")
 def test_deliver_and_its_check_run_the_landing_guard_before_any_push_or_pull_request(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -923,7 +923,7 @@ def stub_delivery_outside_git(monkeypatch: pytest.MonkeyPatch, pushed: list[str]
     monkeypatch.setattr(work_tickets, "delivery_door", lambda root, remote: None)  # through gh
 
 
-@pytest.mark.usefixtures("accepted")
+@pytest.mark.usefixtures("accepted", "issue_rule_passes")
 def test_deliver_merges_current_main_first_so_a_stale_branch_passes_the_guard(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -1096,7 +1096,7 @@ def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -
 DELIVERY_DOOR = work_tickets.delivery_door
 
 
-@pytest.mark.usefixtures("accepted")
+@pytest.mark.usefixtures("accepted", "issue_rule_passes")
 def test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_relay(
     worktree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -1135,7 +1135,7 @@ def test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_re
     assert "GitHub step through kern's relay: create_pull_request" in capsys.readouterr().err
 
 
-@pytest.mark.usefixtures("accepted")
+@pytest.mark.usefixtures("accepted", "issue_rule_passes")
 def test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes(
     worktree: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

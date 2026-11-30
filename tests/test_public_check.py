@@ -735,13 +735,20 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
 
 
 def field_report(tmp_path: Path, fake_processes, body: str, answers: dict[str, str] | None = None,
-                 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+                 work: str | None = "7") -> tuple[subprocess.CompletedProcess[str], list[str]]:
     """The workflow's field-report step, `ci_steps.py field-report`, in this process, for the pull
     request description `body` of alice/example: `gh api` answers by its path from `answers` (else
-    "issue body"), and the scripts it hands the report to, work_tickets.py and api_surface.py, are
-    recorded. Its answer and the commands it ran, one a line."""
+    "issue body"), the issue rule's parser (`se delivery pr-issues --work-issue`, whose Go tests
+    hold what it reads, components/delivery) answers `work`, the work issue the description names
+    (None: it names none, exit code 1), and the scripts it hands the report to, work_tickets.py and
+    api_surface.py, are recorded. Its answer and the commands it ran, one a line."""
     import ci_steps
     made: list[str] = []
+
+    def named(invocation):
+        assert invocation.words[3:] == ["--work-issue", str(tmp_path / "pr-body.md"), "--repository", "alice/example"]
+        return fake_processes_module.Answer(1, "") if work is None else f"{work}\n"
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery({"pr-issues": named}))
 
     def gh(invocation):
         made.append(invocation.text())
@@ -796,7 +803,8 @@ def test_ci_checks_a_pull_requests_field_report_against_its_work_issue(
 def test_ci_checks_a_landing_pull_requests_field_report_in_the_work_pull_request(
         tmp_path: Path, fake_processes) -> None:
     report = "Fixes https://github.com/alice/example/issues/5\n\n<!-- se:field-report -->\nreport"
-    result, made = field_report(tmp_path, fake_processes, work_tickets_landing_description(), {"/pulls/7": report})
+    result, made = field_report(tmp_path, fake_processes, work_tickets_landing_description(), {"/pulls/7": report},
+                                work="5")
     assert result.returncode == 0, result.stdout + result.stderr
     assert made[:2] == [
         "gh api repos/alice/example/pulls/7 --jq .body",
@@ -820,9 +828,43 @@ def work_tickets_landing_description() -> str:
     "Refs https://github.com/bob/other/issues/7",  # another repository's issue
 ])
 def test_ci_refuses_a_field_report_that_names_no_work_issue(tmp_path: Path, fake_processes, first_line: str) -> None:
-    result, made = field_report(tmp_path, fake_processes, f"{first_line}\n<!-- se:field-report -->\nreport\n")
+    result, made = field_report(tmp_path, fake_processes, f"{first_line}\n<!-- se:field-report -->\nreport\n",
+                                work=None)
     assert result.returncode == 1 and made == []
     assert "::error::field-report: the description's first line must name a work issue" in result.stdout
+
+
+def test_pr_issues_py_is_a_deprecated_forward_to_se_delivery_pr_issues(tmp_path: Path, fake_processes,
+                                                                        monkeypatch, capsys) -> None:
+    """scripts/pr_issues.py stands for one release as a forward: its options, paths made absolute,
+    handed to `se delivery pr-issues` (components/delivery, whose Go tests hold the rule), one line
+    on stderr, and the command's output and exit code."""
+    import go_door
+    import pr_issues
+    monkeypatch.setattr(go_door, "binary", lambda root=None: "se")
+    fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 1, "refused\n", ""))
+    monkeypatch.chdir(tmp_path)
+    assert pr_issues.main(["--release-kind", "--work-issue", "body.md", "--repository", "alice/example"]) == 1
+    [call] = fake_processes.calls
+    assert call.words == ["se", "delivery", "pr-issues", "--repo", str(tmp_path.resolve()), "--work-issue",
+                          str((tmp_path / "body.md").resolve()), "--repository", "alice/example", "--release-kind"]
+    out, err = capsys.readouterr()
+    assert out == "refused\n"
+    assert err.startswith("pr_issues.py is deprecated and goes in the next major release; run: se delivery pr-issues ")
+
+
+def test_the_field_report_job_skips_issue_body_fetch_for_the_authorized_fix_sentinel(
+        tmp_path: Path, fake_processes) -> None:
+    """An authorized fix, which the issue rule's parser answers `none` for (components/delivery
+    TestTheFieldReportJobSkipsIssueBodyFetchForTheAuthorizedFixSentinel), fetches no issue body and
+    hands the check no --issue-body."""
+    body = ("Work issue: none, authorized fix\n\n<!-- se:field-report -->\n"
+            "**Work issue:** none, authorized fix  **Branch:** fix\n<!-- se:field-report:end -->\n")
+    result, made = field_report(tmp_path, fake_processes, body, work="none")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "field-report: authorized fix without a work issue" in result.stdout
+    assert [line.split()[0] for line in made] == ["uv", "uv"], "no gh api of an issue"
+    assert "--issue-body" not in made[0]
 
 
 # A push's range (push_range): a work branch is gated on what it brings past the integration
