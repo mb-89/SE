@@ -1334,21 +1334,27 @@ def test_deliver_writes_fixes_for_a_partial_on_every_delivery_and_warns_of_a_pie
     report = draft_complete_field_report(worktree)
     text = report.read_text(encoding="utf-8").replace("**Result:** complete", "**Result:** partial")
     report.write_text(text.replace("## Not delivered\n\n", "## Not delivered\n\n- **R2:** blocked "
-                                   "by kern's release; its home is #12.\n- **R3:** left.\n\n", 1),
-                      encoding="utf-8")
+                                   "by kern's release; its home is #12.\n\n", 1), encoding="utf-8")
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.passing)
 
     assert run(worktree, "deliver") == 0
-    out = capsys.readouterr().out
-    assert ("warning: deliver: the landing refuses this partial delivery until each piece left has "
-            "its home") in out and "these name no issue: R3." in out
+    assert "warning: deliver: the landing refuses" not in capsys.readouterr().out
     description = gh.bodies[-1]
     assert description.startswith(f"Fixes {URL}\n") and "**Result:** partial" in description
 
     assert run(worktree, "deliver") == 0
     assert any(call[:2] == ["pr", "edit"] for call in gh.calls)
     assert gh.bodies[-1] == description
+    capsys.readouterr()
+
+    report.write_text(report.read_text(encoding="utf-8").replace(
+        "its home is #12.\n", "its home is #12.\n- **R3:** left.\n", 1), encoding="utf-8")
+    assert run(worktree, "deliver") == 0
+    out = capsys.readouterr().out
+    assert ("warning: deliver: the landing refuses this partial delivery until each piece left has "
+            "its home") in out and "these name no issue: R3." in out
+    assert gh.bodies[-1].startswith(f"Fixes {URL}\n") and "- **R3:** left." in gh.bodies[-1]
 
 
 @pytest.mark.usefixtures("accepted")
