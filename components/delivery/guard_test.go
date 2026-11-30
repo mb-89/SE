@@ -89,7 +89,7 @@ func (c *repoCase) deleted(branch string) []string {
 	return found
 }
 
-func TestTheGuardReportsRemovedTestsUntilTheFieldReportNamesThem(t *testing.T) {
+func TestGuardReportsRemovedTestsUntilFieldReportNamesThem(t *testing.T) {
 	c := newRepoCase(t)
 	c.commit(map[string]string{
 		"test_example.py": "def test_removed_python():\n    pass\n\ndef test_kept_python():\n    pass\n",
@@ -109,7 +109,7 @@ func TestTheGuardReportsRemovedTestsUntilTheFieldReportNamesThem(t *testing.T) {
 
 // The guard compares the branch with origin's integration branch as sync fetched it, so a test the
 // integration branch removed is no removal of the branch's.
-func TestTheGuardComparesAgainstTheFetchedRemoteIntegrationBranch(t *testing.T) {
+func TestGuardComparesAgainstTheFetchedRemoteIntegrationBranch(t *testing.T) {
 	upstream := newRepoCase(t)
 	upstream.commit(map[string]string{"test_example.py": "def test_removed_upstream():\n    pass\n"})
 	clone := upstream.sim.clone(upstream.root, filepath.Join(t.TempDir(), "clone"))
@@ -136,7 +136,7 @@ func gitIn(c *repoCase, args ...string) (string, error) {
 
 // The guard reads a branch the clone only fetched (an integrator's cloud clone), and where neither
 // the branch nor origin's is there, names the fetch rather than git's bare error.
-func TestTheGuardReadsABranchTheCloneOnlyFetchedAndNamesTheFetchOtherwise(t *testing.T) {
+func TestGuardReadsABranchTheCloneOnlyFetchedAndNamesTheFetchOtherwise(t *testing.T) {
 	upstream := newRepoCase(t)
 	upstream.commit(map[string]string{"test_example.py": "def test_removed_on_feature():\n    pass\n"})
 	upstream.branch("feature")
@@ -154,7 +154,7 @@ func TestTheGuardReadsABranchTheCloneOnlyFetchedAndNamesTheFetchOtherwise(t *tes
 	}
 }
 
-func TestTheGuardReportsRemovedAuthoredSentencesUntilTheFieldReportNamesThem(t *testing.T) {
+func TestGuardReportsRemovedAuthoredSentencesUntilFieldReportNamesThem(t *testing.T) {
 	c := authoredCase(t, "remove-prose", "This sentence is removed.\nThis sentence is moved.\nThis sentence is retained.\n")
 	c.commit(map[string]string{"docs/guide.md": "This sentence is retained.\n", "docs/moved.md": "This sentence is moved.\n"})
 	code, _, errs := c.guardRun("remove-prose", removedReport())
@@ -167,7 +167,7 @@ func TestTheGuardReportsRemovedAuthoredSentencesUntilTheFieldReportNamesThem(t *
 	}
 }
 
-func TestTheGuardKeepsARemovedSentenceThatRemainsInAnUnchangedFile(t *testing.T) {
+func TestGuardKeepsRemovedAuthoredSentenceThatRemainsInAnUnchangedFile(t *testing.T) {
 	c := authoredCase(t, "remove-duplicate", "This sentence remains elsewhere.\n")
 	c.checkout("main")
 	c.commit(map[string]string{"docs/reference.md": "This sentence remains elsewhere.\n"})
@@ -181,7 +181,7 @@ func TestTheGuardKeepsARemovedSentenceThatRemainsInAnUnchangedFile(t *testing.T)
 
 // A branch that forked before main gained a sentence, and edits the same file, deletes nothing: the
 // guard compares it with its merge base, not with main's tip.
-func TestTheGuardReadsABranchBehindMainFromItsMergeBase(t *testing.T) {
+func TestGuardReadsABranchBehindMainFromItsMergeBase(t *testing.T) {
 	c := authoredCase(t, "behind-main", "This sentence stays.\n")
 	c.commit(map[string]string{"docs/guide.md": "This sentence stays.\nThe branch adds this one.\n"})
 	c.checkout("main")
@@ -191,7 +191,7 @@ func TestTheGuardReadsABranchBehindMainFromItsMergeBase(t *testing.T) {
 	}
 }
 
-func TestTheGuardKeepsDotsInProtectedContentWhole(t *testing.T) {
+func TestGuardKeepsDotsInProtectedContentWhole(t *testing.T) {
 	c := authoredCase(t, "remove-protected-content", "Deleting `pyproject.toml` keeps this sentence whole.\n"+
 		"Visit https://example.com/path.name before removal.\n\n```powershell\nuv run python scripts/work_tickets.py\n```\n"+
 		"The fenced block stays with this sentence.\n")
@@ -212,7 +212,7 @@ const obs627Inserted = "A paragraph between the block and the heading. It has tw
 
 // obs#627: a paragraph inserted between a fenced block and a heading removes nothing; the same
 // paragraph taken out again is reported alone.
-func TestTheGuardReportsOnlyTheParagraphChangedBetweenTwoUnchangedBlocks(t *testing.T) {
+func TestGuardReportsOnlyTheParagraphChangedBetweenTwoUnchangedBlocks(t *testing.T) {
 	inserted := strings.Replace(obs627Guide, "## Landing", obs627Inserted+"## Landing", 1)
 	for _, c := range []struct {
 		base, branch string
@@ -229,7 +229,7 @@ func TestTheGuardReportsOnlyTheParagraphChangedBetweenTwoUnchangedBlocks(t *test
 	}
 }
 
-func TestAuthoredSentencesEndAtFencesHeadingsAndBlockIDs(t *testing.T) {
+func TestAuthoredSentencesEndAtFencesHeadingsAndBlockIds(t *testing.T) {
 	text := "Before the fence has no dot\n~~~text\na. b\n~~~\nAfter the fence\n# A heading. With a dot\nUnder the heading\n^block-id-1\nAfter the block id.\n"
 	want := []string{"Before the fence has no dot", "~~~text a. b ~~~", "After the fence", "# A heading. With a dot", "Under the heading", "^block-id-1", "After the block id."}
 	if got := delivery.AuthoredSentences(text); !reflect.DeepEqual(got, want) {
@@ -251,7 +251,7 @@ func TestAuthoredSentencesSplitOnlyWhereASentenceEnds(t *testing.T) {
 	}
 }
 
-func TestTheGuardAcceptsTheWholeSentenceWithAPathQuotedAcrossLines(t *testing.T) {
+func TestGuardAcceptsTheWholeSentenceWithAPathQuotedAcrossLines(t *testing.T) {
 	sentence := "Each role follows its agent file (.github/agents/worker.agent.md) and the work model."
 	c := authoredCase(t, "remove-path-sentence", sentence+"\nThis sentence stays.\n")
 	c.commit(map[string]string{"docs/guide.md": "This sentence stays.\n"})
@@ -264,9 +264,8 @@ func TestTheGuardAcceptsTheWholeSentenceWithAPathQuotedAcrossLines(t *testing.T)
 	}
 }
 
-// What a generator wrote into an authored file is left out: a marked generated block, and a file
-// se_plugin.py's build generates whole.
-func TestTheGuardLeavesOutGeneratedText(t *testing.T) {
+// What a generator wrote into an authored file is left out: a marked generated block.
+func TestGuardLeavesOutARegeneratedCommandReference(t *testing.T) {
 	begin, end := "<!-- generated by `work_tickets.py docs`: begin -->", "<!-- generated by `work_tickets.py docs`: end -->"
 	stale := "# Guide\n\nThis sentence stays.\n\n" + begin + "\n```text\nwork_tickets.py gone\n    A command that is gone.\n```\n" + end + "\n\nThis sentence is removed.\n"
 	c := authoredCase(t, "regenerate-reference", stale)
@@ -274,7 +273,12 @@ func TestTheGuardLeavesOutGeneratedText(t *testing.T) {
 	if got := c.deleted("regenerate-reference"); !reflect.DeepEqual(got, []string{"docs/guide.md: This sentence is removed."}) {
 		t.Fatalf("the guard names %q", got)
 	}
-	c = authoredCase(t, "remove-generated-file", "---\nname: guide\n---\n<!-- Code generated by se_plugin.py build from src/guide.md. DO NOT EDIT. -->\nA generated sentence.\n")
+}
+
+// What a generator wrote into an authored file is left out: a file se_plugin.py's build generates
+// whole.
+func TestGuardLeavesOutAFileTheBuildGeneratesWhole(t *testing.T) {
+	c := authoredCase(t, "remove-generated-file", "---\nname: guide\n---\n<!-- Code generated by se_plugin.py build from src/guide.md. DO NOT EDIT. -->\nA generated sentence.\n")
 	c.commit(map[string]string{"docs/guide.md": "\x00delete"})
 	if got := c.deleted("remove-generated-file"); len(got) != 0 {
 		t.Fatalf("the guard names %q", got)
@@ -289,7 +293,7 @@ func TestTheBuildsNoticeIsTheOneTheGuardLeavesOut(t *testing.T) {
 	}
 }
 
-func TestTheGuardIgnoresARewrappedSentenceAndOneWhoseLinksOnlyPointElsewhere(t *testing.T) {
+func TestGuardIgnoresARewrappedSentenceAndOneWhoseLinksOnlyPointElsewhere(t *testing.T) {
 	for branch, change := range map[string][2]string{
 		"rewrap-prose":   {"This paragraph has the same words after it is rewrapped for Markdown readability.\n", "This paragraph has the same words after it is rewrapped for Markdown\nreadability.\n"},
 		"retarget-links": {"Read [the rule book](rules.md#use) before you start.\n", "Read [the rule book](../rules.md#use) before you start.\n"},
@@ -304,7 +308,7 @@ func TestTheGuardIgnoresARewrappedSentenceAndOneWhoseLinksOnlyPointElsewhere(t *
 
 // A page the branch adds outside the authored content keeps the words of a sentence moved there,
 // while one reworded or dropped is still named (SE#1796).
-func TestTheGuardKeepsASentenceMovedToAFileOutsideTheAuthoredContent(t *testing.T) {
+func TestGuardKeepsASentenceMovedToAFileOutsideTheAuthoredContent(t *testing.T) {
 	c := authoredCase(t, "move-across-files", "This sentence moves to the manual.\nThis sentence is reworded.\nThis sentence is dropped.\nSee [the rules](rules.md#use) first.\n")
 	c.commit(map[string]string{"docs/guide.md": "# Guide\n", "manual/install.md": "This sentence moves to the manual.\nThis sentence was reworded.\nSee [the rules](../docs/rules.md#use) first.\n"})
 	want := []string{"docs/guide.md: This sentence is reworded.", "docs/guide.md: This sentence is dropped."}
@@ -351,7 +355,7 @@ func movedFolderCase(t *testing.T, destinationTests, destinationGuide string) (*
 	return c, commit
 }
 
-func TestTheGuardPassesAMovedFolderWhoseTestsItsDestinationCommitHolds(t *testing.T) {
+func TestGuardPassesAMovedFolderWhoseTestsItsDestinationCommitHolds(t *testing.T) {
 	for _, abbreviated := range []bool{false, true} {
 		c, commit := movedFolderCase(t, movedTests, "")
 		named := commit
@@ -365,7 +369,7 @@ func TestTheGuardPassesAMovedFolderWhoseTestsItsDestinationCommitHolds(t *testin
 	}
 }
 
-func TestTheGuardRebasesAMovedFolderToItsAsPath(t *testing.T) {
+func TestGuardRebasesAMovedFolderToItsAsPath(t *testing.T) {
 	c, commit := movedFolderCase(t, movedTests, "")
 	if removed, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport("Moved: adapters/html/tests to html at "+commit+" as tests", "test_outside")); err != nil || len(removed) != 3 {
 		t.Fatalf("a move with its as path answers %q, %v", removed, err)
@@ -376,7 +380,7 @@ func TestTheGuardRebasesAMovedFolderToItsAsPath(t *testing.T) {
 	}
 }
 
-func TestTheGuardRefusesAMovedFolderWhoseDestinationLacksADeletedTest(t *testing.T) {
+func TestGuardRefusesAMovedFolderWhoseDestinationLacksADeletedTest(t *testing.T) {
 	c, commit := movedFolderCase(t, "def test_renders_a_page():\n    pass\n", "")
 	line := "Moved: adapters/html to html at " + commit
 	_, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport(line, "test_outside"))
@@ -390,7 +394,7 @@ func TestTheGuardRefusesAMovedFolderWhoseDestinationLacksADeletedTest(t *testing
 	}
 }
 
-func TestTheGuardStillRequiresByNameADeletedTestOutsideTheMovedFolder(t *testing.T) {
+func TestGuardStillRequiresByNameADeletedTestOutsideTheMovedFolder(t *testing.T) {
 	c, commit := movedFolderCase(t, movedTests, "")
 	_, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport("Moved: adapters/html to html at "+commit))
 	if err == nil || !strings.HasPrefix(err.Error(), "Field report must name each deleted or renamed test and authored sentence: test_outside, each compared") {
@@ -398,7 +402,7 @@ func TestTheGuardStillRequiresByNameADeletedTestOutsideTheMovedFolder(t *testing
 	}
 }
 
-func TestTheGuardPassesTheAuthoredSentencesOfAMovedFolderItsDestinationHolds(t *testing.T) {
+func TestGuardPassesTheAuthoredSentencesOfAMovedFolderItsDestinationHolds(t *testing.T) {
 	c, commit := movedFolderCase(t, movedTests, movedGuide)
 	removed, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport("Moved: adapters/html to html at "+commit, "test_outside"))
 	want := []string{"adapters/html/spec/guide.md: The adapter renders a page.", "adapters/html/spec/guide.md: It links each note."}
@@ -407,7 +411,7 @@ func TestTheGuardPassesTheAuthoredSentencesOfAMovedFolderItsDestinationHolds(t *
 	}
 }
 
-func TestTheGuardRefusesAMovedAuthoredSentenceItsDestinationLacks(t *testing.T) {
+func TestGuardRefusesAMovedAuthoredSentenceItsDestinationLacks(t *testing.T) {
 	c, commit := movedFolderCase(t, movedTests, "The adapter renders a page.\n")
 	line := "Moved: adapters/html to html at " + commit
 	_, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport(line, "test_outside"))
@@ -420,7 +424,7 @@ func TestTheGuardRefusesAMovedAuthoredSentenceItsDestinationLacks(t *testing.T) 
 	}
 }
 
-func TestTheGuardStillRequiresByNameAMovedFoldersSentenceWithoutAMoveLine(t *testing.T) {
+func TestGuardStillRequiresByNameAMovedFoldersSentenceWithoutAMoveLine(t *testing.T) {
 	c, _ := movedFolderCase(t, movedTests, movedGuide)
 	_, err := delivery.Guard(context.Background(), c.root, "move-html", removedReport("test_outside", "test_renders_a_page", "test_renders_a_link"))
 	if err == nil || !strings.Contains(err.Error(), "adapters/html/spec/guide.md: The adapter renders a page.") {
@@ -429,7 +433,7 @@ func TestTheGuardStillRequiresByNameAMovedFoldersSentenceWithoutAMoveLine(t *tes
 }
 
 // A repository that is missing, or that lacks the commit, passes no move.
-func TestTheGuardRefusesAMovedFolderWhoseDestinationCannotBeFetched(t *testing.T) {
+func TestGuardRefusesAMovedFolderWhoseDestinationCannotBeFetched(t *testing.T) {
 	for _, missing := range []string{"", "fedcba9876543210fedcba9876543210fedcba98"} {
 		tests := ""
 		if missing != "" {
@@ -480,7 +484,7 @@ func TestAuthoredTextKeepsMarkersQuotedInProse(t *testing.T) {
 }
 
 // The authored content is se.toml's `project.authored_content` alone: pyproject.toml's names none.
-func TestTheAuthoredContentIsSeTomlsAlone(t *testing.T) {
+func TestAuthoredContentGlobsIgnoresPyprojectSettings(t *testing.T) {
 	c := newRepoCase(t)
 	c.commit(map[string]string{"pyproject.toml": "[tool.se]\nauthored_content = [\"docs/**/*.md\"]\n", "docs/guide.md": "A sentence.\n"})
 	c.branch("drop")
