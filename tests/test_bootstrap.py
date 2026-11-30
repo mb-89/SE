@@ -279,6 +279,8 @@ def script_call(machine: Machine, name: str):
         machine.calls.append(f"{name} {words}")
         if name == "se_modules.py" and "kern-sync-fails" in machine.flags:
             return fake_programs.Answer(1, "error: module kern: git clone failed\n")
+        if name == "se_guidance.py" and "forget-fails" in machine.flags:
+            return 2
         return 0
     return answer
 
@@ -357,7 +359,7 @@ def machine(tmp_path, monkeypatch, fake_processes, fake_shell) -> Machine:
     monkeypatch.setattr(se_bootstrap, "download", download)
     monkeypatch.setattr(se_bootstrap, "detach", detach)
     fake_processes.on(lambda invocation: Path(invocation.words[0]).parent == found.bin.parent, se_binary(found))
-    for name in ("se_modules.py", "work_tickets.py", "se_templates.py"):
+    for name in ("se_modules.py", "work_tickets.py", "se_templates.py", "se_guidance.py"):
         fake_processes.on(name, script_call(found, name))
     fake_processes.on("go", go_build(found))
 
@@ -618,6 +620,38 @@ def test_a_start_after_a_compaction_skips_the_refresh_modules_identity_and_hooks
     assert result.returncode == 0 and result.stdout == GREETING
     assert start_steps(machine) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), False)
     assert greeting_call(machine)
+
+
+# The guidance record at a clear or a compaction (docs/start.md "Clear and compact"): the notes
+# printed to the session are gone from its context, so its start clears their record.
+
+def forget_calls(machine: Machine) -> list[str]:
+    return [line for line in machine.calls if line.startswith("se_guidance.py ")]
+
+
+@pytest.mark.parametrize("source", ("compact", "clear"))
+def test_a_clear_or_compaction_clears_the_sessions_guidance_record_after_the_core_starts(machine, source):
+    result = run(machine, "--hook", stdin=START.replace("}", f',"source":"{source}"}}'))
+    assert result.returncode == 0 and result.stdout == GREETING
+    assert forget_calls(machine) == [f"se_guidance.py forget --session s1 --root {machine.project}"]
+    starts = [index for index, line in enumerate(machine.calls) if line.startswith("kern start")]
+    assert starts and starts[0] < machine.calls.index(forget_calls(machine)[0]), \
+        "the record is cleared in the core this start started"
+
+
+@pytest.mark.distinct("asserts the session's own start keeps its record")
+def test_a_sessions_own_start_leaves_its_guidance_record(machine):
+    assert run(machine, "--hook", stdin=START).stdout == GREETING
+    assert forget_calls(machine) == []
+
+
+def test_a_record_not_cleared_after_a_compaction_is_said_with_the_command(machine):
+    machine.flags.add("forget-fails")
+    result = run(machine, "--hook", stdin=START.replace("}", ',"source":"compact"}'))
+    assert result.returncode == 0
+    assert any(line.startswith("greeting start-status ") and "the guidance record of session s1 was "
+               "not cleared after the compact; run: " in line and "se_guidance.py forget --session s1"
+               in line for line in machine.calls)
 
 
 # The reload at a clear or a compaction (docs/start.md "Clear and compact"): SE's version from its
