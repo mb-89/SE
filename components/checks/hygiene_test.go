@@ -73,7 +73,7 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		}
 	}
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, originals, scripts (") {
+	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, originals, scripts, windows-parity (") {
 		t.Errorf("the refusal names each check at error, not one at warn: %q", last)
 	}
 }

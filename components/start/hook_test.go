@@ -77,6 +77,7 @@ func contexts(root string, env map[string]string) map[string]map[string]any {
 
 func TestDefaultAgentSEEndsTheHandOverWithTheSentenceForBothHosts(t *testing.T) {
 	root := agentRoot(t)
+	// windows-parity: the sentence names the agent file with a slash, as the hand-over writes it
 	sentence := "This session acts as the se agent unless it was started as another agent (--agent, an agent picker) or its first message names another agent file, also where a compaction summarized that message: read " + root + "/agents/se.md first and act as it defines."
 	found := contexts(root, map[string]string{"SE_DEFAULT_AGENT": "se"})
 	for host, data := range found {
