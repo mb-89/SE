@@ -10927,21 +10927,7 @@ def run_verified(root: Path, args: argparse.Namespace) -> int:
          arg("--field-report", required=True, type=Path, metavar="FILE",
              help="the checked field report: " + PR_DESCRIPTION_HELP))
 def run_pr_body(root: Path, args: argparse.Namespace) -> int:
-    if args.issue_url is None:
-        if args.issue_body is not None:
-            raise QueueError("pr-body: --issue-body requires --issue-url")
-        issue = None
-    else:
-        number = re.search(r"/issues/(\d+)/?$", args.issue_url)
-        if number is None:
-            raise QueueError(f"pr-body: --issue-url {args.issue_url!r} does not end in /issues/<n>")
-        if args.issue_body is None:
-            raise QueueError("pr-body: --issue-url requires --issue-body")
-        body = issue_body_text(args.issue_body)
-        issue = {"number": number.group(1), "url": args.issue_url, "body": body}
-    report = report_in(read_file(args.field_report, "field report"), str(args.field_report))
-    print(pull_request_body(issue, report), end="")
-    return 0
+    return routed_to_go(args)
 
 
 @command("release-trailer", "print the Release-kind trailer an integration merge of <branch> "
@@ -12313,7 +12299,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity", "verified", "accept", "checks"})
+IN_GO = frozenset({"identity", "verified", "accept", "checks", "pr-body"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

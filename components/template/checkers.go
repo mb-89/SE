@@ -867,3 +867,11 @@ func checkedReport(given any, _ map[string]any) (any, error) {
 }
 
 func isString(v any) bool { _, ok := v.(string); return ok }
+
+// ReportIn is the field report a pull request description, or a file holding one, carries between
+// its markers; refused, naming where, where it carries none (work_tickets.py `report_in`).
+func ReportIn(text, where string) (string, error) { return reportIn(text, where) }
+
+// ReportIssue says whether a field report's header declares an authorized fix, and why it is
+// refused where it names neither a work issue nor one (work_tickets.py `field_report_issue`).
+func ReportIssue(body string) (authorizedFix bool, problem string) { return reportIssue(body) }

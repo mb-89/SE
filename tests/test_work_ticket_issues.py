@@ -6148,24 +6148,6 @@ def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_accep
     assert ("Fixes" in pr_body) is (keyword == "Fixes")
 
 
-@pytest.mark.parametrize(
-    ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
-def test_pr_body_prints_the_template_deliver_writes(tmp_path, capsys, body, keyword):
-    issue_body = tmp_path / "issue.md"
-    issue_body.write_text(body, encoding="utf-8")
-    report = tmp_path / "report.md"
-    report.write_text(COMPLETE_REPORT.replace("## Spec gaps", "<!-- a template comment -->\n## Spec gaps"),
-                      encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 0
-    assert capsys.readouterr().out == f"{keyword} {URL}\n\n{COMPLETE_REPORT}"
-
-    report.write_text("no markers\n", encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 1
-    assert "holds no field report" in capsys.readouterr().err
-
-
 def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_github_states(
         main_checkout, monkeypatch, capsys):
     worker = main_checkout.parent / "worker"

@@ -234,3 +234,11 @@ func oneLine(text string, limit int) string {
 	}
 	return cut + "..."
 }
+
+// IssueSection is the section of an issue's body whose heading starts with name, the routed
+// sections' text joined in (work_tickets.py `section(issue_sections(body), name)`), "" where none.
+func IssueSection(body, name string) string { return section(issueSections(body), name) }
+
+// IssueBodyText is the work issue's body in the file path: the body itself, or the issue as a
+// GitHub tool, the REST API or gh answers it, saved as JSON (work_tickets.py `issue_body_text`).
+func IssueBodyText(path string) (string, error) { return issueBodyText(path) }
