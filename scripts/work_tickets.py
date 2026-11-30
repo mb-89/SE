@@ -571,17 +571,53 @@ VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)
 VERSION_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" under [project], for example "1.0.0"'
 
 
+#: The file a repository made from the `software` template keeps its version in (templates/software.md
+#: "release.toml"): each landing raises it and its own release workflow cuts the tag.
+RELEASE_FILE = "release.toml"
+RELEASE_FILE_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" on a line of its own'
+
+
+def version_file(root: Path) -> Path:
+    """The one file that owns the project's version (docs/settings.md "Project settings"):
+    `release.toml` at the root where the repository keeps one, else se.toml [project].version. A
+    release.toml se.toml `[binary] release` names is that binary's, whose version the landing's
+    component versions assign (kern's), so it is no owner here. Refused where release.toml owns it
+    and se.toml sets [project].version too: two owners of one fact."""
+    release = root / RELEASE_FILE
+    binary = se_table(root, "binary").get("release")
+    if not release.is_file() or (isinstance(binary, str) and Path(binary) == Path(RELEASE_FILE)):
+        return root / "se.toml"
+    if project_config(root).get("version") is not None:
+        raise QueueError(
+            f"{release} and project.version in {root / 'se.toml'} both name the project's version; "
+            f"{RELEASE_FILE} owns it, so remove version from [project] in se.toml")
+    return release
+
+
+def releases_by_landing(root: Path) -> bool:
+    """Whether each landing raises the version and the repository's own release workflow cuts its
+    tag: where release.toml owns the version (version_file), the software template's release."""
+    return version_file(root).name == RELEASE_FILE
+
+
 def project_version(root: Path) -> tuple[int, int, int] | None:
-    """`project.version` in se.toml as (major, minor, patch), or None where the project sets none."""
-    configured = project_config(root).get("version")
+    """The project's version as (major, minor, patch), from the file that owns it (version_file),
+    or None where it names none."""
+    path = version_file(root)
+    if path.name == RELEASE_FILE:
+        try:
+            configured = tomllib.loads(path.read_text(encoding="utf-8")).get("version")
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+            raise QueueError(f"Cannot read {path}: {error}") from error
+        where, remedy = f"version in {path}", RELEASE_FILE_REMEDY
+    else:
+        configured = project_config(root).get("version")
+        where, remedy = f"project.version in {path}", VERSION_REMEDY
     if configured is None:
         return None
     match = VERSION_PATTERN.fullmatch(configured) if isinstance(configured, str) else None
     if match is None:
-        raise QueueError(
-            f"project.version in {root / 'se.toml'} is {configured!r}, not MAJOR.MINOR.PATCH; "
-            f"{VERSION_REMEDY}"
-        )
+        raise QueueError(f"{where} is {configured!r}, not MAJOR.MINOR.PATCH; {remedy}")
     return (int(match[1]), int(match[2]), int(match[3]))
 
 
@@ -6432,12 +6468,17 @@ def delete_merged_branch(root: Path, branch: str, head: str, landed: str | None 
         print("Cleanup: origin merged branch deleted")
 
 
-def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None) -> str:
+def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None,
+                 raised: str | None = None) -> str:
     """The closing comment's release: the release kind the landing recorded, which the release SE
-    asks for counts (docs/settings.md "Project settings"), and the release page of each of
-    `component_tags`, the component releases the landing cut (a kern release), beside the pull
-    request at `pull_url`; each tag alone without its URL."""
-    line = f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+    asks for counts (docs/settings.md "Project settings"), or, where the landing raised
+    release.toml to the tag `raised` (raise_release_file), that release; and the release page of
+    each of `component_tags`, the component releases the landing cut (a kern release), beside the
+    pull request at `pull_url`; each tag alone without its URL."""
+    line = (f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+            if raised is None else
+            f"Release kind: {kind}; the landing raised {RELEASE_FILE} to {raised}, which the push "
+            "to the integration branch cuts")
     if not component_tags:
         return line + "."
     project, separator, _ = pull_url.rpartition("/pull/")
@@ -8062,6 +8103,7 @@ def integrate(
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
+        raised = raise_release_file(root, target, branch, base, kind)
     except Exception:
         abandon_landing(root, target, landing)
         raise
@@ -8111,7 +8153,7 @@ def integrate(
               file=sys.stderr, flush=True)
         state = {
             "branch": branch, "landing": landing, "target": target, "base": base,
-            "landed": landed, "head": head, "component_tags": component_tags,
+            "landed": landed, "head": head, "component_tags": component_tags, "raised": raised,
             "release_kind": kind.partition(":")[2].strip(),
             "tracker": tracker, "remote": remote,
             "pull_number": pull_number, "pull_url": str(pull.get("url") or ""),
@@ -8260,6 +8302,49 @@ def assign_component_versions(root: Path, target: str, landing: str, base: str, 
         print(assignment.line())
     return [component_versions.tag_of(assignment.component, assignment.new)
             for assignment in assignments]
+
+
+def raise_release_file(root: Path, target: str, branch: str, base: str,
+                       trailer: str) -> str | None:
+    """Where release.toml owns the version (releases_by_landing), write into the merge in `root`
+    the version the landing's kind (`trailer`, `Release-kind: <kind>`) gives after the
+    integration branch's at `base`, run `project.release_build` on it and stage both, and say so:
+    the push to the integration branch cuts that tag through the repository's own release
+    workflow, and nothing calls `release`. A number the branch wrote itself gives way to it. The
+    tag, `v<version>`; None where se.toml owns the version, whose release SE asks for. A failing
+    build is refused with its output, and integrate abandons the landing."""
+    if not releases_by_landing(root):
+        return None
+    shown = run_git(root, "show", f"{base}:{RELEASE_FILE}")
+    main = tomllib.loads(shown.stdout).get("version") if shown.returncode == 0 else None
+    match = VERSION_PATTERN.fullmatch(main) if isinstance(main, str) else None
+    if match is None:  # the branch adds release.toml: its version is the first, released as it is
+        new = project_version(root)
+        if new is None:
+            return None
+        how = f"{version_text(new)}, the first version, released as it is"
+    else:
+        old, kind = (int(match[1]), int(match[2]), int(match[3])), trailer.partition(":")[2].strip()
+        new = released_version(old, kind)
+        how = f"{version_text(old)} -> {version_text(new)} ({kind})"
+    path = root / RELEASE_FILE
+    path.write_bytes(component_versions.with_version(path.read_bytes().decode("utf-8"), new)
+                     .encode("utf-8"))
+    checked_git(root, "add", "--", RELEASE_FILE)
+    tag = f"v{version_text(new)}"
+    command = release_build(root)
+    try:
+        done = generated_files.regenerate(
+            root, [("project.release_build", tuple(command))] if command is not None else [])
+    except generated_files.RegenerateError as error:
+        raise QueueError(f"Cannot raise {RELEASE_FILE} to {tag} on the merge of {branch}: "
+                         f"{error.what} failed; nothing was merged:\n{error.output}") from None
+    copied = sorted({path for _, paths in done for path in paths})
+    if copied:
+        how += f", release_build regenerated {', '.join(copied)}"
+    print(f"Version: {RELEASE_FILE} {how}; the push to {target} cuts {tag} through the "
+          "repository's release workflow")
+    return tag
 
 
 def regenerate_merge(root: Path, target: str, landing: str, branch: str) -> None:
@@ -8545,9 +8630,11 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
     if state.get("verdict_source"):
         waits = f"Verdict: the integrator's local suite, as {state['verdict_source']}.\n" + waits
+    released = release_line(landing_url, str(state.get("release_kind") or "patch"),
+                            list(state.get("component_tags") or []), state.get("raised"))
     comment = (
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
-        f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
+        f"{landing_url} (check: {run_url}). {released} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     partial = state.get("result") == "partial"
     # It closes exactly the issues the description names with Fixes or Closes, never one it names
@@ -11204,7 +11291,17 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     integrate lands (landing_plan), then tag it, or leave the tag to the release workflow. Where gh
     is not signed in and kern's relay serves no door, the plan is printed for the session and None
     returned: `release --read-back <tag>` finishes. A version without its tag is tagged as it is;
-    nothing integrated since the last release releases nothing."""
+    nothing integrated since the last release releases nothing. Where release.toml owns the
+    version (releases_by_landing), each landing was the release: it names the version and writes
+    nothing."""
+    if releases_by_landing(root):
+        version = project_version(root)
+        if version is None:
+            return (f"Release off: no version in {root / RELEASE_FILE}; {RELEASE_FILE_REMEDY}, "
+                    "for example version = \"0.1.0\", to release")
+        return (f"Nothing to release: {RELEASE_FILE} owns the version, v{version_text(version)}, "
+                "which each landing raises by its Release kind; the repository's release workflow "
+                f"cuts its tag on the push to {integration_branch(root)}")
     if project_version(root) is None:
         return (f"Release off: no project.version in {root / 'se.toml'}; {VERSION_REMEDY} to "
                 "release")
