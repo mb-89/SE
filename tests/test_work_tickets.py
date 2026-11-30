@@ -2449,9 +2449,9 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
     calls = pause_door(monkeypatch, paused, lambda arguments: "[]")  # no escalations
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets, "delivered_pull_requests", lambda root, repo: [])
-    monkeypatch.setattr(work_tickets, "ready_issues",
+    monkeypatch.setattr(work_tickets, "go_startable",
                         lambda root, repo, all_repos: [{"number": 1, "title": "feat/one"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos: 2)
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos: 2)
 
     code = work_tickets.main(["queue", "--worktree", str(worktree), "--repo", PAUSE_REPO])
 
@@ -2462,33 +2462,6 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
         assert "ready #1" not in captured.out  # nothing to start is offered
     else:
         assert code == 0 and "ready #1 feat/one" in captured.out
-
-
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
-    calls = pause_door(monkeypatch, paused,
-                       lambda arguments: "" if arguments[:2] in (["issue", "edit"], ["issue", "comment"])
-                       else '{"body": ""}' if arguments[:2] == ["issue", "view"]
-                       else "[]" if arguments[:2] == ["pr", "list"] else None)
-    read: list[int] = []
-    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, allow_shared=False:
-                        read.append(1) or [{"number": 5, "title": "feat/five"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
-    monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "claim",
-                        lambda root, number, repo, branch, commit, reuse=False: ("origin", "1"))
-
-    code = work_tickets.main(["start", "5", "--cloud-agent", "bot", "--worktree", str(worktree),
-                              "--repo", PAUSE_REPO])
-
-    captured = capsys.readouterr()
-    if paused:
-        assert_paused_refusal(code, captured.err, "start")
-        assert only_the_pause_search(calls) and read == []  # nothing read, nothing labelled
-    else:
-        assert code == 0 and "Started #5" in captured.out
-        assert ["issue", "edit", "5", "--add-assignee", "bot", "--remove-label", "ready",
-                "--add-label", "in-progress", "--repo", PAUSE_REPO] in calls
 
 
 @pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])

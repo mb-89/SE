@@ -92,18 +92,24 @@ type usageError struct{ text string }
 
 func (u usageError) Error() string { return u.text }
 
-// Parse parses a command's arguments, flags and positionals in any order as argparse takes them.
+// Parse parses an issues command's arguments, flags and positionals in any order as argparse takes
+// them.
 func Parse(command string, words []string) (Args, error) {
+	return parseIn("issues", specs, Commands, command, words)
+}
+
+// parseIn parses one command of the group whose commands specs declares and names lists.
+func parseIn(group string, specs map[string]spec, names []string, command string, words []string) (Args, error) {
 	sp, ok := specs[command]
 	if !ok {
-		return Args{}, usageError{fmt.Sprintf("issues: the commands are %s; not %q", strings.Join(Commands, ", "), command)}
+		return Args{}, usageError{fmt.Sprintf("%s: the commands are %s; not %q", group, strings.Join(names, ", "), command)}
 	}
 	kinds := map[string]string{}
 	for _, f := range sp.flags {
 		name, kind, _ := strings.Cut(strings.TrimSuffix(f, "!"), ":")
 		kinds[name] = kind
 	}
-	usage := "usage: issues " + command + " " + sp.usage
+	usage := "usage: " + group + " " + command + " " + sp.usage
 	a := Args{Command: command, text: map[string]string{}, given: map[string]bool{}, many: map[string][]string{}, pos: map[string]string{}}
 	var positional []string
 	for i := 0; i < len(words); i++ {
@@ -114,7 +120,7 @@ func Parse(command string, words []string) (Args, error) {
 		}
 		if !strings.HasPrefix(word, "--") || len(word) == 2 {
 			if strings.HasPrefix(word, "-") && len(word) > 1 && !isNumber(word) {
-				return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: unrecognized arguments: %s", usage, command, word)}
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: unrecognized arguments: %s", usage, group, command, word)}
 			}
 			positional = append(positional, word)
 			continue
@@ -122,24 +128,29 @@ func Parse(command string, words []string) (Args, error) {
 		name, value, inline := strings.Cut(word[2:], "=")
 		kind, ok := kinds[name]
 		if !ok {
-			return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: unrecognized arguments: %s", usage, command, word)}
+			return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: unrecognized arguments: %s", usage, group, command, word)}
 		}
 		if kind == "b" {
 			if inline {
-				return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: argument --%s: ignored explicit argument %q", usage, command, name, value)}
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: ignored explicit argument %q", usage, group, command, name, value)}
 			}
 			a.given[name] = true
 			continue
 		}
 		if !inline {
 			if i+1 >= len(words) {
-				return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: argument --%s: expected one argument", usage, command, name)}
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: expected one argument", usage, group, command, name)}
 			}
 			i++
 			value = words[i]
 		}
 		if (kind == "i" || kind == "n") && !isNumber(value) {
-			return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: argument --%s: invalid int value: %s", usage, command, name, pyRepr(value))}
+			return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: invalid int value: %s", usage, group, command, name, pyRepr(value))}
+		}
+		if kind == "c" {
+			if _, ok := issueScope(value); !ok {
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument --%s: expected issue numbers as <n>[,<n>...], not %s", usage, group, command, name, pyRepr(value))}
+			}
 		}
 		a.given[name] = true
 		if kind == "a" || kind == "n" {
@@ -148,8 +159,27 @@ func Parse(command string, words []string) (Args, error) {
 			a.text[name] = value
 		}
 	}
+	if n := len(sp.positional); n > 0 && strings.HasSuffix(sp.positional[n-1], "...") {
+		// a positional of one or more values, argparse's nargs="+": every value from its place on
+		name := strings.TrimSuffix(sp.positional[n-1], "...")
+		if len(positional) >= n {
+			a.many[name] = append([]string{}, positional[n-1:]...)
+			a.given[name] = true
+			positional = positional[:n-1]
+		}
+		for _, v := range a.many[name] {
+			if !isNumber(v) {
+				return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: argument %s: invalid int value: %s", usage, group, command, name, pyRepr(v))}
+			}
+		}
+		fixed := append([]string{}, sp.positional[:n-1]...)
+		if !a.given[name] {
+			fixed = append(fixed, name) // missing: named as argparse names it
+		}
+		sp.positional = fixed
+	}
 	if len(positional) > len(sp.positional) {
-		return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: unrecognized arguments: %s", usage, command, strings.Join(positional[len(sp.positional):], " "))}
+		return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: unrecognized arguments: %s", usage, group, command, strings.Join(positional[len(sp.positional):], " "))}
 	}
 	var missing []string
 	for i, name := range sp.positional {
@@ -168,9 +198,36 @@ func Parse(command string, words []string) (Args, error) {
 		}
 	}
 	if len(missing) > 0 {
-		return Args{}, usageError{fmt.Sprintf("%s\nissues %s: error: the following arguments are required: %s", usage, command, strings.Join(missing, ", "))}
+		return Args{}, usageError{fmt.Sprintf("%s\n%s %s: error: the following arguments are required: %s", usage, group, command, strings.Join(missing, ", "))}
 	}
 	return a, nil
+}
+
+// issueScope is an option's issue numbers, `<n>[,<n>...]`, each with or without its `#`, as
+// work_tickets.py's issue_scope read them: false for none, or for one that is no number of at
+// least 1.
+func issueScope(value string) ([]int, bool) {
+	var numbers []int
+	for _, part := range strings.Split(value, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(strings.TrimLeft(part, "#")))
+		if err != nil {
+			return nil, false
+		}
+		numbers = append(numbers, n)
+	}
+	if len(numbers) == 0 {
+		return nil, false
+	}
+	for _, n := range numbers {
+		if n < 1 {
+			return nil, false
+		}
+	}
+	return numbers, true
 }
 
 func isNumber(s string) bool {
@@ -187,6 +244,12 @@ type Env struct {
 	Now    func() time.Time
 	Stdout io.Writer
 	Stderr io.Writer
+	// Getenv reads the command's environment, os.Getenv where nil; Cores counts the device's
+	// cores, runtime.NumCPU where nil; Fire fires a scheduled task (dispatch), over HTTPS where
+	// nil. Tests set each.
+	Getenv func(string) string
+	Cores  func() int
+	Fire   Fire
 }
 
 // Root is the worktree a command names, resolved; refused where it is no directory.
@@ -213,19 +276,25 @@ func Root(worktree string) (string, error) {
 // handlers run each command once its arguments parsed: its exit code, or the error that ends it.
 var handlers = map[string]func(ctx context.Context, env Env, a Args) (int, error){}
 
-// Run runs one command with its arguments: its exit code, its answer and refusal written to env's
-// streams as work_tickets.py printed them (`error: <reason>`, exit code 1).
+// Run runs one issues command with its arguments: its exit code, its answer and refusal written to
+// env's streams as work_tickets.py printed them (`error: <reason>`, exit code 1).
 func Run(ctx context.Context, env Env, command string, words []string) int {
 	a, err := Parse(command, words)
 	if err != nil {
 		fmt.Fprintln(env.Stderr, err)
 		return 2
 	}
+	return runParsed(ctx, env, a, handlers[command], command == "paused")
+}
+
+// runParsed runs a parsed command in the worktree its --worktree names (where optional, the
+// current folder without one): its exit code, a refusal printed as `error: <reason>`, exit code 1.
+func runParsed(ctx context.Context, env Env, a Args, handler func(context.Context, Env, Args) (int, error), optional bool) int {
 	if env.Now == nil {
 		env.Now = time.Now
 	}
 	worktree := a.Str("worktree")
-	if !a.Given("worktree") && command == "paused" {
+	if !a.Given("worktree") && optional {
 		worktree = "."
 	}
 	root, err := Root(worktree)
@@ -235,14 +304,14 @@ func Run(ctx context.Context, env Env, command string, words []string) int {
 			env.Door = NewGh(root, env.Stderr)
 		}
 		var code int
-		code, err = handlers[command](ctx, env, a)
+		code, err = handler(ctx, env, a)
 		if err == nil {
 			return code
 		}
 	}
 	var missing *MissingGh
 	if errors.As(err, &missing) {
-		name := strings.SplitN(command, " ", 2)[0]
+		name := strings.SplitN(a.Command, " ", 2)[0]
 		fmt.Fprintf(env.Stderr, "error: work_tickets.py %s %s\n", name, missing.Text)
 		return 1
 	}

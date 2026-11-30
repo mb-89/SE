@@ -63,6 +63,7 @@ func main() {
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delegation.Verb)
+	cli.Add(delegation.StartsVerb)
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}

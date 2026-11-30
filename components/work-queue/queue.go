@@ -271,6 +271,21 @@ func Hold(i snap.Issue, s *State, open map[string]snap.Issue, known map[string]s
 	if why := Blocked(i, open, known); why != "" {
 		return why
 	}
+	if why := Startable(i); why != "" {
+		return why
+	}
+	if strings.EqualFold(i.Repo, s.Home) {
+		if _, ok := s.Branches[i.Title]; ok && !s.Unused[i.Title] {
+			return "origin has its branch " + i.Title + ": claimed"
+		}
+	}
+	return ""
+}
+
+// Startable is why an open issue's own labels and assignees keep it from starting, "" where they do
+// not: not labelled work and ready, labelled as not startable or waiting on the person, or
+// assigned. Hold asks it after Blocked; a start on its own claim asks it of the issue as claimed.
+func Startable(i snap.Issue) string {
 	switch {
 	case !has(i.Labels, WorkLabel) || !has(i.Labels, ReadyLabel):
 		return "not labelled work and ready"
@@ -281,13 +296,11 @@ func Hold(i snap.Issue, s *State, open map[string]snap.Issue, known map[string]s
 	case len(i.Assignees) > 0:
 		return "assigned to " + strings.Join(i.Assignees, ", ")
 	}
-	if strings.EqualFold(i.Repo, s.Home) {
-		if _, ok := s.Branches[i.Title]; ok && !s.Unused[i.Title] {
-			return "origin has its branch " + i.Title + ": claimed"
-		}
-	}
 	return ""
 }
+
+// Key is how Blocked's open and known issues are keyed: `<owner>/<repo>#<n>`, lower case.
+func Key(repo string, n int) string { return key(repo, n) }
 
 // Blocked is why a blocker holds an issue, "" where none does: GitHub's issue dependencies, an
 // issue its Blocked by names that is open, not read or closed as not planned, or another

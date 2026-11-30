@@ -42,11 +42,7 @@ type Request struct {
 	Capacity *int     `json:"capacity"`
 	Reviewed []string `json:"reviewed"`
 	// Delivered are the issues, <owner>/<repo>#<n>, a pull request the caller read delivers.
-	Delivered []string `json:"delivered"`
-	// Only names the one part of the queue to answer: "lanes" the lanes alone and "rules" their
-	// rules alone, as the Timeline asks them, "worker" the worker's items and the holds, as ready
-	// asks them, "holds" the holds alone, as start asks them; none, the whole queue.
-	Only      string     `json:"only"`
+	Delivered []string   `json:"delivered"`
 	Worktrees []Worktree `json:"worktrees"`
 }
 
@@ -109,21 +105,7 @@ func Answer(in io.Reader) (Queue, error) {
 			s.Pulls = append(s.Pulls, p)
 		}
 	}
-	q := Build(s)
-	switch req.Only {
-	case "":
-	case "lanes":
-		q.Entries, q.Holds, q.LaneRules = []Item{}, map[string]string{}, nil
-	case "rules":
-		q.Entries, q.Holds, q.Lanes = []Item{}, map[string]string{}, map[string]string{}
-	case Worker:
-		q.Entries, q.Lanes, q.LaneRules = Of(q, Worker), map[string]string{}, nil
-	case "holds":
-		q.Entries, q.Lanes, q.LaneRules = []Item{}, map[string]string{}, nil
-	default:
-		return Queue{}, fmt.Errorf("only %q is no part of the queue: lanes, rules, worker, holds, or none for the whole queue", req.Only)
-	}
-	return q, nil
+	return Build(s), nil
 }
 
 // The flags' view of the queue.

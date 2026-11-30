@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+import interfaces
+
 from test_push_guard import (  # noqa: F401  (the push gate's fixtures: checkout, its git and its suite)
     WORK_BRANCH, accept_head, accepted, checkout, commit, git, origin_has, origin_main, run_suite, save_snapshot,
     work_issue,
@@ -46,6 +48,12 @@ def test_deliver_opens_no_pull_request_where_the_push_is_refused(checkout, monke
     assert asked == [] and not origin_has(checkout, WORK_BRANCH)
 
 
+def started_comment(branch: str, commit: str) -> str:
+    """The Started comment of a worker on `branch` from integration commit `commit`, its claim
+    (templates/started-comment.md), as `se starts claim` posts it."""
+    return interfaces.write("started-comment", {"branch": branch, "commit": commit}) + "\n"
+
+
 UNRESOLVED = {
     "no work issue recorded": (None, "this checkout records no work issue and has no field report"),
     "another branch's work issue": (("other-branch", "repo:origin"),
@@ -58,11 +66,11 @@ UNRESOLVED = {
 def test_the_push_gate_takes_the_branch_its_claim_names_not_the_issue_s_title(checkout, capsys):
     """The reproduction (#1911): the push gate named the issue's title, not the claim's branch, which
     the oldest Started comment after the last `Claim undone:` answer names."""
-    claimed = work_tickets.started_comment(WORK_BRANCH, "0" * 40)
+    claimed = started_comment(WORK_BRANCH, "0" * 40)
     work_issue(checkout, "title-of-the-issue", comments=(
-        work_tickets.started_comment("an-undone-claim", "1" * 40),
+        started_comment("an-undone-claim", "1" * 40),
         work_tickets.UNCLAIMED_MARK + " no worker took it", claimed,
-        work_tickets.started_comment("a-later-start", "2" * 40)))
+        started_comment("a-later-start", "2" * 40)))
     work_tickets.guard_work_publication(checkout, WORK_BRANCH)
     assert "publishing" not in capsys.readouterr().out
     with pytest.raises(work_tickets.QueueError, match=f"is claimed for branch '{WORK_BRANCH}'"):
