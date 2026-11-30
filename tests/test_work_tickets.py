@@ -878,7 +878,8 @@ GUIDE = "First line.\nMiddle line one.\nMiddle line two.\nLast line.\n"
 def behind_main_repository(case: Path, main_text: str, branch_text: str) -> tuple[Path, Path]:
     """A clone on the branch `behind-main` that wrote docs/guide.md (first `GUIDE`) as
     `branch_text`, while main on origin has since landed it as `main_text`; its field report names
-    the first line as removed."""
+    the first line as removed. Its origin is a local path, so `sync` fetches it only where the test
+    stubs `remote_repo`, as stub_delivery_outside_git does; otherwise it merges the local main."""
     case.mkdir()
     origin = case / "origin.git"
     fake_git.init(origin, "--bare", "-b", "main")
