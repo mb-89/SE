@@ -46,7 +46,9 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   - A session prompt is its role's template filled (`templates/<role>-prompt.md`): the agent, the
     issue or authorized-fix request, the repository, and the worktree or branch.
 - **Authorized fix (issue-free)**: only work explicitly authorized without filing an issue may use
-  this path. Its field report says exactly `**Work issue:** none, authorized fix`.
+  this path, its one landing path. Its field report says exactly `**Work issue:** none, authorized
+  fix`. Filing a work issue for authorized work at its delivery stays the default; this path is
+  for what the person explicitly takes without one.
   - The report remains the evidence record, is complete with `None` under "Not delivered", and the
     pull request still passes the public check, suite, review and landing gates.
   - No other missing or unrecorded issue is accepted; partial work needs a work issue.
@@ -211,20 +213,11 @@ pull request carries its field report.
   - After filing it reads again: where a lower-numbered twin is open, two creators raced, and the
     new issue closes itself as its duplicate (state reason duplicate).
   - [Without gh](references/without-gh.md#without-gh) the same steps, the search and its conditions, are its plan.
-- **Same part, one issue**: findings or requests that touch the same part (the same files, command
-  or design owner) are filed as one issue, so one worker boots for them, not one per finding. The
-  part an issue touches is the repository paths its Design owner names (`issue_parts` in
-  `work_tickets.py` owns it).
-  - Before filing, SE checks the open work issues for one on the same part and adds to it instead.
-    `file` does it: it lists each open work issue on the same part and files nothing until it gets
-    `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
-    which files it and records why it stands alone on it.
-  - A retro or an overhaul groups its findings by part before filing.
-  - A new feature is never attached: issues are atomic, and a feature is its own issue
-    ([Unblock others first](references/scheduling.md#unblock-others-first)).
-  - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
-    each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
-    worker instead of a second one.
+- **Atomic issues, batched boxes**: every issue is atomic and on exactly one part, a label
+  `part:<name>` (`file --part`); a bug fix is its own issue too, labelled `fix`. A box owns parts
+  through their leases and works every ready issue on them on its one branch, so no box restarts
+  for small things ([Atomic issues, batched boxes](references/scheduling.md#atomic-issues-batched-boxes)).
+  - A retro or an overhaul files each finding as its own issue on its part.
 - **Planned**: optional. An open issue whose body has a line of its own `Planned: yyyy-mm-dd` is
   planned for that day; the Timeline (`se render timeline`, components/render/timeline) shows it on that day, or on Today
   marked late once the day has passed.
@@ -309,8 +302,8 @@ boundary.
 - **Two texts that contradict**: the person's decision wins, otherwise the newer, more specific
   text, otherwise the note that owns the rule; the change that finds a contradiction corrects the
   losing text.
-- Packages are worker-sized: one separately reviewable change. Larger work is split into issues
-  linked by "Blocked by", each owning its part of shared files.
+- Packages are worker-sized: one separately reviewable change. Larger work is split into atomic
+  issues natively linked as blocked by one another, each owning its part of shared files.
 - Packages that touch the same hot file get one owner or run one after the other; the next one
   merges `main` before touching that file.
 - Work issues quote the user's requirement word for word; the field report quotes it back.
@@ -329,7 +322,7 @@ boundary.
   possible, the remedy.
 - Inputs are frozen at the start of work, including template versions, nested templates and rules
   ([gen-006](references/rules.md#gen-006-frozen-inputs)). A reopen starts a new input phase;
-  `templates.py renew <template> --body-file <file>` also explicitly opts into newer inputs.
+  `se templates renew <template> --body-file <file>` also explicitly opts into newer inputs.
 - Work follows the user's priority order; no new investigation starts while a top-priority bug is
   open.
 - Workers run focused tests and what their issue's acceptance names, the complete suite only
@@ -340,12 +333,12 @@ boundary.
   next retro: ask forgiveness, not permission. Every such ask for forgiveness is named there, and
   the retro collects them.
 
-  No hard time boxes: workers deliver whole items, and a worker never
-  ends its turn without delivering.
+  No hard time boxes: workers deliver whole items, and a worker never ends its turn without delivering.
 
-  No work issue is too big for one pull request: a worker delivers its whole issue in one and
-  splits nothing off for size. The person, 29 Nov: "We don't have things that are too big for one
-  PR." Pushing the session's branch and opening its pull request are the worker's assigned job.
+  No work issue is too big for one pull request: a worker delivers its whole issue in one, every
+  piece itself ([Every piece is the worker's](references/worktrees.md#every-piece-is-the-workers)).
+  The person, 29 Nov: "We don't have things that are too big for one PR." Pushing the session's
+  branch and opening its pull request are the worker's assigned job.
 - **Quality before speed**: no role hurries or cuts a step to finish sooner. The person, 29 Nov:
   "I'm more interested in quality than in speed. I'm just saying 5 iterations means that our
   process doesn't work. It's not about the time. It's about failing repeatedly and not learning

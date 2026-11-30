@@ -1,9 +1,10 @@
 {
   "template": "se/worker-prompt",
-  "version": "1.0.0",
-  "says": "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, and an optional scope.",
-  "message": "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\n{scope}\n{notes}",
+  "version": "1.2.0",
+  "says": "A worker session's prompt: its agent file, the work issue, the repository, its worktree or branch, the integrator session to notify, the person's request to push the work branch and open the pull request, a box's branch and poll, and an optional scope.",
+  "message": "Act as the worker agent defined in {se}/agents/worker.md (read it first, plus the project's AGENTS.md).\nWork issue: {issue}\nRepository: {repository}\n{place}\nIntegrator session to notify at delivery: {report_to}\nThe person asks this session to push its work branch and open its pull request, whose description is its field report, as the work model's delivery says.\n{box}\n{scope}\n{notes}",
   "rows": {
+    "box": "Box: {branch}, this session's one branch, which names its box: work the work issue, then each Scope issue, in that order, each delivered before the next; then run `se queue pull --box` with this branch and work each issue it claims the same way, until it says the box is done.",
     "scope": "Scope: {item}",
     "notes": "Note: {note}"
   },
@@ -45,6 +46,22 @@
         "type": "string",
         "description": "The integrator session the worker sends its one delivery notice to."
       },
+      "box": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "branch": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "branch"
+          ],
+          "additionalProperties": false
+        },
+        "description": "Optional: one row, the box's branch, where `se box start` started this session on a batch of issues (the work model's \"Atomic issues, batched boxes\")."
+      },
       "scope": {
         "type": "array",
         "items": {
@@ -59,7 +76,7 @@
           ],
           "additionalProperties": false
         },
-        "description": "Optional: one row per issue, pull request or path the session's scope holds beyond what the lines above name, such as an issue grouped with the work issue."
+        "description": "Optional: one row per issue, pull request or path the session's scope holds beyond what the lines above name, such as each further issue of a box's batch, in its order."
       },
       "notes": {
         "type": "array",

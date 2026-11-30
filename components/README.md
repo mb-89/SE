@@ -7,7 +7,8 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   tickets, issues, delivery, integration, review, retro, overhaul and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
 - **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render and wrapup, and the
-  issues group's commands (delegation, [The issues group in Go](#the-issues-group-in-go)), SE's Go module
+  issues group's commands and the starts (delegation, [The issues group in Go](#the-issues-group-in-go),
+  [The starts in Go](#the-starts-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
   Beside them the binary carries kern's GitHub component and kern's clock, whose `clock/second`
@@ -17,9 +18,11 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 
 | component | reads | writes |
 |---|---|---|
-| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
+| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists`, `github/open-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy`; each finding names the `role` whose step its remedy is (`Remedier`) |
 | `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
+| `work-root` | the host's folders (`CLAUDE_PROJECT_DIR`, `CLAUDE_ADDITIONAL_DIRECTORIES`, a cloud session's sources beside the project), the checkout's `se.toml` and its worktrees through kern's git door, at start and after SessionStart, UserPromptSubmit, Stop and SubagentStop; it asks no read of GitHub | `work-root/roots`: the work root with each source, the checkout's repository and the worker limit; `work-root/local`: each worktree's held and todo tickets and notes |
+| `work-queue` | `github/open-lists`, `github/issue-lists`, `github/pull-lists`, `github/issues`, `github/pulls`, `github/comments` whole; `fleet/findings`, `origin/branches`, `retro-due/due`, `work-root/roots`, `work-root/local`; config `base` | `work-queue/queue`, served as `se work-queue` and the door's tool `work_queue`: every role's items in order, each issue's Timeline lane and hold ([The work queue](#the-work-queue)) |
 | `queue` | at each call, the ticket queue under the worktree `--worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn` built in, `error` in SE's wiring), `root` | the ticket queue, by its commands only: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; `se queue init`, `create`, `move`, `review-note`, `probe` and `close` write the queue and close the worktree (`tickets.go`); its guard refuses a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `warn` tells the agent after it ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
 | `wrapup` | at each call, the session's folder `.se/sessions/<session>/` under the checkout `--root` names (its notes and its record, which the session hook, `hook`, writes at each PostToolUse through `wrapup.HookEvent`); SE's templates `session-report` and `report-request`; the public check and a worker's `deliver` through the process door; git through kern's git door; gh where it is usable | nothing on the bus: its verbs answer. `se note` keeps a local note, `se report` posts the session's field report, `se report request` prints a retro's requests for them, `se cleanup` (which the session hook runs at SessionEnd) is the session's destructor (the work model's [Notes, reports and cleanup](../src/skills/work-model/SKILL.md#notes-reports-and-cleanup)) |
 | `render` | at each call, the files and folders its command names, SE's checkout its `--se` names (templates, host table, lock, module finder), obs through its one door (`render/obs`), GitHub's GraphQL API (`timeline`) and Chromium (`look`) | the page or deck its command names, and nothing beside it: `se render docs`, `deck build`, `deck answers`, `research-report build`, `run-deck`, `finding-note`, `story-check`, `look` and `timeline` (components/render/render.go); SE's Python asks `run-deck` and `finding-note` through scripts/go_door.py |
@@ -55,6 +58,31 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   the core starts them. [`release.toml`](release.toml) owns the binary's version and its release,
   `se-v<version>`.
 
+## The work queue
+
+`work-queue/` is the one answer to what is open and what each role does next (docs/fleet.md
+["Work queue"](../docs/fleet.md#work-queue)): `Build` over what was read, pure, with fixed keys and
+no weights. `places.go` is the table of places, each with its step, guidance and templates;
+`Hold` is the eligibility, `Startable` (labels and assignees) and `Blocked` its parts, which the Go
+starts ask directly (`delegation/queue.go`); `LaneRules` the Timeline's lanes, which its build and
+its live read both apply. `roots.go` derives the work root, `local.go` reads the local work.
+
+- **On the core.** `work-root` reads the work root and the local work; `work-queue` builds the
+  queue again whenever a name it reads changes (`index.Reacts`) and commits its one served output.
+  `se work-queue` reads it as it stands: complete where the core holds each repository's open
+  issues and pull requests whole (its open list, or an open issue list asking no label and an open
+  pull list, as the fleet counts them), else partial, saying how much and since when. No SE
+  component asks the open lists yet: kern's GitHub module meets no reader of them (a ticket for kern).
+- **For a caller.** `se work-queue answer` builds the queue from what a caller read, its request's
+  JSON on stdin (`Request`). Go's starts and turn-start call `Startable`, `Blocked` and `Answer` in
+  their own process (`delegation/queue.go`, `delegation/turnstart.go`).
+- **The person's page.** At a terminal, `se work-queue` for the person fills the template
+  `work-queue` with the queue (`PageFields`) through the Go template engine and builds one page
+  with obs-html through render's obs door, as the Timeline does (`cmd/se/page.go`), under the
+  system's temporary folder; `--text` and `--json` write no page.
+- **No writes.** An ask writes nothing on GitHub, in git or in a file, claims nothing and opens no
+  branch: the tests hold git to one `worktree list` and the checkout unchanged.
+
 ## The ports
 
 Each Go package here is a port of SE's Python or names why it is none, and
@@ -64,7 +92,7 @@ the GitHub list reads kern's GitHub component cannot make yet (kern-lists-on-pro
 goes when the port takes over, with no parallel fallback (work issue go-port-replaces-original).
 
 - **The rule.** hygiene's check `ports` refuses a Go package `ports.toml` does not declare, and
-  its check `originals` names each original still standing, a warning until the last one goes
+  its check `originals` refuses each original still standing, at `error` since the last one went
   (`checks/hygiene.go` `OriginalsLevel`).
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on
@@ -93,7 +121,9 @@ answer; `overhaul.py` and `retro.py` file their runs through `se issues file --n
 
 - **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
   calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
-  alike and nothing reaches GraphQL. Without gh a command reads the files the session's GitHub
+  alike and nothing reaches GraphQL. A path ends without a slash, `git/matching-refs/claims/part`,
+  never `.../part/`, which GitHub refuses (HTTP 400): a new path runs once against GitHub itself,
+  as its fake answers whatever it is asked. Without gh a command reads the files the session's GitHub
   tools' answers were saved to and prints its writes as a plan (`plan.go`).
 - **What Go still asks Python.** The template gate (a filing's body and check, the template parts
   of stamp and unhold, a routed body from fields) and the filing check and a finding's outcome,
@@ -104,6 +134,34 @@ answer; `overhaul.py` and `retro.py` file their runs through `se issues file --n
   `answers_python_test.go` holds every Go command to it word for word, and `difflib_test.go` the
   port of Python's difflib that refresh's diff stands on. A Python test that stands on intake's
   records answers `se issues intake`, `comments-read` and `body-read` with `tests/fake_processes.py`.
+
+## The starts in Go
+
+The same package holds the starts, `se starts <command>` (`starts.go`): start, claim, unclaim,
+ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which retired
+`scripts/dispatch.py`), turn-start, queue-plan (the queue's GitHub reads as a plan, which
+`work_tickets.py queue` prints without gh) and message write (an interface template's text).
+
+- **Boxes.** It holds the boxes too, the work model's "Atomic issues, batched boxes": `se box
+  start|end|sweep` (`box.go`) and `se queue pull --box <branch>` (`pull.go`), which `se queue`
+  routes here beside the ticket queue's commands.
+- **Leases.** A box owns a part, a label `part:<name>` (`parts.go`), while it holds its lease, the ref
+  `refs/claims/part/<name>` made through GitHub's create-reference API (`lease.go`).
+
+`work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
+landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and
+`capacity --json`.
+
+- **Doors.** GitHub over REST through the issues group's door (`github.go`), git through kern's git
+  door, the scheduled task's fire over HTTPS (`dispatch.go`), the host table through `hosts/`.
+- **What Go still asks Python.** Through the same gate: the checkout's sync (`sync`), the field
+  report check of the delivered pull requests (`delivered`) and the fleet check's findings and plan
+  (`fleet`, `fleet-plan`), whose owners' ports are the delivery group's and the fleet check's.
+- **In tests.** `testdata/python-answers/starts-*.json` holds what the Python original printed,
+  wrote, asked GitHub, git and the gate and fired, step by step on fixture checkouts over a fake
+  GitHub and the fake git, recorded once before it went; `starts_python_test.go` holds every Go start
+  to it word for word, its reads matched in any order as the starts read at once, and
+  `starts_test.go` what only Go does (the JSON answers, the fire over HTTPS).
 
 ## The start in Go
 
@@ -124,31 +182,27 @@ the upgrade guide (`upgrade_guide.py show --json`).
 execs it, and `hook.Serve` decides in-process, as its docstring says, then posts the event to the
 core with kern's own `hook` verb in the same process. What it runs and starts (the gate,
 `stop-check`, a late checkout's `bootstrap.sh --hook`, the claim's `beat`) goes through its `World`,
-which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which SE's
-Python tests hold to `se_templates.py`'s and the doors' block list. `hosts/` reads the host table,
+which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which
+`template`'s tests hold to its command layer and SE's Python tests to the doors' block list. `hosts/` reads the host table,
 `scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
 
 ## The template engine in Go
 
-`template/` is SE's template engine ported to Go (SE#1683): the same template notes and template
-manifests (`manifest.go`), checks and answers as [scripts/templates.py](../scripts/templates.py),
-whose docstring owns the format.
-`Load` reads the notes, `Parse`, `Render`, `Check`, `Select`, `Draft`, `Schema` and `FillDocument`
-answer as the Python functions of their names do; `Reasons` (`reasons.go`) is its `REASONS`, each
-rule's why, and `corrections.go` its correction pass (`Correct`, `CorrectBody`, `RecordCorrections`).
+`template/` is SE's template engine, the only one (SE#1683, work issue go-template-engine-only):
+template notes and template manifests (`manifest.go`), their checks and answers; its package doc
+(`doc.go`) owns the format.
+`Load` reads the notes, and `Parse`, `Render`, `Check`, `Select`, `Draft`, `Schema` and
+`FillDocument` answer for them; `Reasons` (`reasons.go`) holds each rule's why, and
+`corrections.go` the correction pass (`Correct`, `CorrectBody`, `RecordCorrections`).
 `Fill` and `FillBody`, by the fields or by the whole document, are the one constructor of a filled
 template, which carries the fill's corrections; the verb `fill` takes either.
 
-- **One set of cases.** [tests/template_cases.py](../tests/template_cases.py) writes
-  `template/testdata/cases/`: every SE template and its fixture sets, filled, read, checked,
-  selected, corrected and broken, each with the Python engine's answer, and the rules' reasons
-  (`reasons.json`). `cases_test.go` holds Go to every
-  answer, word for word; `tests/test_template_cases.py` fails where the committed cases lag the
-  Python engine, so a change to either engine or to `templates/` refreshes them with
-  `uv run python tests/template_cases.py`.
+- **Its tests.** The package's Go tests hold every rule on fixtures of their own
+  (`fixtures_test.go`, `testdata/`), and SE's Python tests ask the same engine in their own
+  process through the shared library `cmd/libse`, so the engine has one set of answers.
 - **Code a template names.** A template names Python as `<module>:<NAME>`; Go holds its port of
   each name SE's templates use in `References` (`references.go`), `Checkers` and `Extractors`
-  (`checkers.go`), and the cases hold each port to the Python one. A name Go holds no port of does
+  (`checkers.go`, `judgment.go`). A name Go holds no port of does
   not load; an adapter whose checker or reading Go does not hold fails its check, naming it.
 - **Where a name resolves.** `CatalogAt` (`repositories.go`) is `catalog`'s resolution: the
   checkout's own `templates/` at origin's integration branch (se.toml `[project]
@@ -157,15 +211,15 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   (with `se.lock`) or `go` and placed at its pin, or the machine's `~/.se/local.toml` `[paths]`
   checkout; then SE's own. A repository that does not resolve refuses the catalog with
   `se_modules.py`'s words; `overlays.go` applies each `<name>.overlay.md` and refuses one that
-  loosens its template. The cases hold checkouts with every kind of pin and refusal, their git
-  answered by a fake (`repositories.json`), and overlays that load and do not. A TOML file that
-  does not parse names go-toml's error, where Python names tomllib's.
+  loosens its template. The tests hold checkouts with every kind of pin and refusal, their git
+  answered by a fake (`testdata/repositories.json`), and overlays that load and do not. A TOML
+  file that does not parse names go-toml's error.
 - **The rule `dangling`.** An SE command or script a text names that does not exist
   (`dangling.go`, the port of `scripts/references.py` `dangling`): Go reads each script's
   subcommands from its source (`commands.go`: the parser `main` parses, its `add_parser` calls, a
   positional's `choices`, work_tickets.py's registry), where Python runs its argparse parser.
   The config `se` names SE's checkout whose scripts it reads. `agreement/` holds the Go reading
-  to Python's tree for every script of SE's checkout, and the cases hold texts naming what exists,
+  to Python's tree for every script of SE's checkout, and the tests hold texts naming what exists,
   what does not and what a Requirement creates.
 - **The adapters' checkers.** `checkers.go` ports each of SE's: the field report's structure
   (`work_tickets:field_report_problems`, against SE's `.github/pull_request_template.md` with the
@@ -174,8 +228,7 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   the Pugh fence (`deck:pugh_problems`), called as `adapter_findings` calls them: `extract`,
   `json_after` (read as Python's `json.loads` reads it, its error text included, `pyjson.go`),
   `drop`, `missing`, `with`, `none`, `text_as`, `title_as` and `result`. An adapter written wrong
-  for its checker fails the check with the Python engine's error. The cases hold each adapter's
-  texts: what its writer writes and every refusal.
+  for its checker fails the check, naming the error.
 - **The command line's door.** `se template <verb>` (`cli.go`, `verbs.go`, `scaffold.go`) answers
   one verb: the request's JSON on stdin, its answer's JSON on stdout. The verbs are `cli.go`
   `Verbs`: fill and check as on the bus, parse, render, show (a template's fields and sections),
@@ -186,9 +239,11 @@ template, which carries the fill's corrections; the verb `fill` takes either.
     and keeps no engine of its own; where the session's binary is older than the verb, the door
     runs it with `go run` from `components/`. `accept` stays on the bus, as a filled template's
     seal holds only in the process that made it.
-  - Hygiene's check `template-engine` warns at each script that still imports the Python engine
-    (work issue go-template-engine-only); a test answers the scaffold from the engine's recording
-    (`template/testdata/answers.json`, `tests/go_answers.py`).
+  - It is the only template engine (work issue go-template-engine-only): hygiene's checks
+    `template-engine` and `template-engine-tests` refuse an import of a Python engine
+    (`templates`, `se_templates`) in a script, a component or a test. A test asks the engine in its
+    own process: `cmd/libse` builds it as a shared library, which the process door's fake loads
+    (`tests/fake_processes.py` `se_template`, built by `tests/se_binary.py`).
 - **Where Go answers otherwise.** Python keeps a lone surrogate of a JSON string, Go reads it as
   U+FFFD.
 

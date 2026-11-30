@@ -10,10 +10,9 @@ import (
 )
 
 // The adapters' checkers in Go: the port of each check an adapter names (`checker: <module>:<name>`)
-// and of what reads the body for it (`extract`), called as templates.py `adapter_findings` calls the
-// Python one. A checker answers what its result is: a list of texts for `problems`, any value for
+// and of what reads the body for it (`extract`), called as the adapter says. A checker answers what its result is: a list of texts for `problems`, any value for
 // `truth`, and for `raises` nothing, its refusal the error. A *fault means the adapter is written
-// wrong for the checker, never that the text is (templates.py `_MISCONFIGURED`): the check fails,
+// wrong for the checker, never that the text is: the check fails,
 // naming it, as Python's raises its TemplateError.
 
 // Checker is an adapter's check, called with the value the body gives and the keywords the adapter
@@ -48,8 +47,8 @@ func (r *refusal) Error() string { return r.msg }
 
 func refuseWith(format string, args ...any) error { return &refusal{fmt.Sprintf(format, args...)} }
 
-// fault is a Python error templates.py counts as a misconfigured adapter (TypeError, AttributeError
-// and their kin): its type and its text.
+// fault is an adapter written wrong for its checker (Python's TypeError, AttributeError and their
+// kin): its type and its text.
 type fault struct{ kind, msg string }
 
 func (f *fault) Error() string { return f.kind + ": " + f.msg }
@@ -78,7 +77,7 @@ func unknownKeys(given Object, known ...string) []string {
 
 // The reading of an adapter's body.
 
-// jsonAfter is templates.py `_json_after`: the data of the last fenced block after the last line
+// jsonAfter is the data of the last fenced block after the last line
 // that is the marker; nil, false without the marker.
 func jsonAfter(body, marker string) (any, bool, error) {
 	lines := splitLines(body, true)
@@ -99,7 +98,7 @@ func jsonAfter(body, marker string) (any, bool, error) {
 	v, err := pyJSON(blocks[len(blocks)-1])
 	if err != nil {
 		// The parser's words and position differ between Python versions, so the finding
-		// names none, as the Python engine's does.
+		// names none.
 		return nil, true, refuseWith("the %s block is not JSON", marker)
 	}
 	return v, true, nil
@@ -151,7 +150,7 @@ func fencedBlocks(text string) []string {
 	return found
 }
 
-// dropped is templates.py `_dropped`: the value without the keys drop names, "." its own, a key its
+// dropped is the value without the keys drop names, "." its own, a key its
 // list's items'.
 func dropped(v any, drop Object) any {
 	o, ok := v.(Object)
@@ -197,13 +196,13 @@ func dropped(v any, drop Object) any {
 	return o
 }
 
-// checkerFindings is the checker part of templates.py `adapter_findings`, after the lines and the
+// checkerFindings is the checker part of an adapter's findings, after the lines and the
 // title rule: read the value as the adapter says, call the checker, and refuse with what it answers.
 // An error is the adapter written wrong (Python's TemplateError), or a reading Go holds no port of.
 func checkerFindings(t *Template, body string, title any, refuse func(rule, fix, severity string)) error {
 	spec := t.Adapter
 	noPort := func(name string) error {
-		return fail("%s: the Go engine holds no port of %s; check this text with scripts/templates.py", t.Path, name)
+		return fail("%s: the Go engine holds no port of %s; port it to components/template (checkers.go)", t.Path, name)
 	}
 	checker, held := Checkers[t.Checker]
 	if !held {
@@ -259,7 +258,13 @@ func checkerFindings(t *Template, body string, title any, refuse func(rule, fix,
 		value = dropped(value, drop)
 	}
 	if truthy(spec.Value("when")) {
-		return noPort(str(spec.Value("when")))
+		holds, ok := Whens[str(spec.Value("when"))]
+		if !ok {
+			return noPort(str(spec.Value("when")))
+		}
+		if !holds(value) {
+			return nil
+		}
 	}
 	kw := map[string]any{}
 	if with, ok := spec.Value("with").(Object); ok {
@@ -330,7 +335,6 @@ var (
 	htmlComment          = regexp.MustCompile(`(?s)<!--.*?-->`)
 	sectionLine          = regexp.MustCompile(`^##` + pyS + `+(.+?)` + pyS + `*$`)
 	resultLine           = regexp.MustCompile(`\*\*Result:\*\*` + pyS + `*(complete|partial)` + pyS + `*(?:\n|$)`)
-	reintegrationKind    = regexp.MustCompile(`\*\*Re-integration kind:\*\*[ \t]*([^\t-\r\x1c-\x20\x85\p{Z}<]*)`)
 	releaseKind          = regexp.MustCompile(`\*\*Release kind:\*\*[ \t]*([\p{L}\p{N}_]*)[ \t]*[—–:,-]*[ \t]*([^\n]*)`)
 	componentKinds       = regexp.MustCompile(`\*\*Component kinds:\*\*[ \t]*([^\n<]*)`)
 	breakingLine         = regexp.MustCompile(`^` + pyS + `*(?:[-*+]` + pyS + `+)?\*\*Breaking:\*\*`)
@@ -351,7 +355,7 @@ const (
 	questionsSection      = "Retro"
 )
 
-// standingQuestions is templates.py `own(STANDING_QUESTIONS)`: SE's own template, read from the
+// standingQuestions is SE's own template, read from the
 // working tree of SE's checkout.
 func standingQuestions() (*Template, error) {
 	own, err := LoadFolder(filepath.Join(seCheckout(), TemplatesFolder), SERepository)
@@ -365,7 +369,7 @@ func standingQuestions() (*Template, error) {
 	return block, nil
 }
 
-// sectionsOf is templates.py `sections`: a fielded template's sections at a heading level, each
+// sectionsOf is a fielded template's sections at a heading level, each
 // field's heading and its instruction comment.
 func sectionsOf(t *Template, level int) string {
 	var b strings.Builder
@@ -553,9 +557,6 @@ func fieldReportProblems(body string) ([]string, error) {
 	}
 	problems = append(problems, releaseKindProblems(body)...)
 	problems = append(problems, kindsProblems(body)...)
-	if m := reintegrationKind.FindStringSubmatch(header); m != nil && !in(m[1], releaseOrder) {
-		problems = append(problems, fmt.Sprintf("header (above the first section): Re-integration kind %s must be one of %s", repr(m[1]), joinStrings(releaseOrder)))
-	}
 	if m := resultLine.FindStringSubmatch(header); m == nil {
 		problems = append(problems, `header (above the first section): Result must be exactly complete or partial, as "**Result:** complete" or "**Result:** partial"`)
 	} else if authorizedFix {

@@ -387,7 +387,7 @@ func GitReasons(ctx context.Context, root, target string) []string {
 	switch {
 	case err != nil:
 		reasons = append(reasons, "Could not inspect Git worktree status")
-	case strings.TrimSpace(dirty) != "":
+	case LocalWork(dirty):
 		reasons = append(reasons, "Git worktree has dirty or untracked files")
 	}
 	if target == "" {
@@ -398,10 +398,66 @@ func GitReasons(ctx context.Context, root, target string) []string {
 	if errHead != nil || errTip != nil {
 		return append(reasons, "Could not resolve the worktree or integration target commit")
 	}
-	if _, err := git.Run(ctx, gitRoot, "merge-base", "--is-ancestor", strings.TrimSpace(head), strings.TrimSpace(tip)); err != nil {
+	if !integrated(ctx, gitRoot, strings.TrimSpace(head), strings.TrimSpace(tip)) {
 		reasons = append(reasons, "Worker commits are not integrated into the target")
 	}
 	return reasons
+}
+
+// OwnFiles are the files se itself writes into a checkout, which it never counts as a worker's
+// local work where they are untracked: the components' lock (se_modules.py LOCK).
+var OwnFiles = []string{"se.lock"}
+
+// LocalWork is whether `git status --porcelain=v1` output names a change of the worker's: any
+// changed path, and any untracked one but OwnFiles.
+func LocalWork(status string) bool {
+	for _, line := range strings.Split(status, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		if path, untracked := strings.CutPrefix(line, "?? "); untracked && in(OwnFiles, strings.Trim(path, `"`)) {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+func in(list []string, value string) bool {
+	for _, entry := range list {
+		if entry == value {
+			return true
+		}
+	}
+	return false
+}
+
+// integrated is whether the worktree's HEAD is in the target: an ancestor of its tip, or, as a
+// squash or a fast-forward landing writes new commits, its tree is that of a commit the target
+// gained since the two parted.
+func integrated(ctx context.Context, root, head, tip string) bool {
+	if _, err := git.Run(ctx, root, "merge-base", "--is-ancestor", head, tip); err == nil {
+		return true
+	}
+	tree, err := git.Run(ctx, root, "rev-parse", "--verify", head+"^{tree}")
+	if err != nil {
+		return false
+	}
+	base, err := git.Run(ctx, root, "merge-base", head, tip)
+	if err != nil {
+		return false
+	}
+	trees, err := git.Run(ctx, root, "log", "--format=%T", tip, "^"+strings.TrimSpace(base))
+	if err != nil {
+		return false
+	}
+	for _, landed := range strings.Fields(trees) {
+		if landed == strings.TrimSpace(tree) {
+			return true
+		}
+	}
+	return false
 }
 
 // PrimaryCheckout is the folder of `git worktree list --porcelain` that holds a .git folder, ""

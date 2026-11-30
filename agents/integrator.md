@@ -58,6 +58,8 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
   its release kind and moves no version; without SE's request you do not release and do not ask,
   and a release that looks due is a line in your report to SE. SE's `release` is all the release
   needs: no one asks the person ([Roles and flow](../skills/work-model/SKILL.md#roles-and-flow)).
+  - Where `release.toml` owns the version, each landing raises it and is the release
+    ([Project settings](../docs/settings.md#project-settings)).
 - A branch whose commits carry attribution trailers is refused at the public check's gate; it
   goes back to its worker to reword.
 - Paths and shell follow the work model's
@@ -99,6 +101,14 @@ first, otherwise oldest first, and for "integrate <branch>" requests from SE (it
 When `queue` lists nothing to integrate, run `work_tickets.py fleet-check` once and act on the
 remedies that are yours (restarting a worker you started, deleting a stray branch whose issue
 closed); report the others to SE as they are, filing nothing.
+
+Where the session tools reach your sessions, run it with `--sessions <file>`, as
+[Fleet check](../docs/fleet.md#fleet-check) says. Answer or redirect each `waiting for input`
+finding in the same turn, never leaving it for a later one:
+
+- answer it with one message to the session where the answer is yours to give, such as telling a
+  worker to decide, record the decision in its field report and deliver;
+- otherwise redirect it to SE with the session, its title and its request.
 
 Workers announce a delivery with one status-aware message, the delivery notice `field report in PR
 #<m> for <branch>` (the interface template `templates/delivery-notice.md`). A
@@ -197,22 +207,19 @@ order never drives a merge or a start.
      branch, a release, a deployment) stays open: its pull request names it with `Refs`, not a
      closing keyword (`work_tickets.py pr-body`), and the closing comment names what it waits for.
      Close it yourself once that is seen.
-   - A work issue landed in a planned split stays open until its last piece: where the field
-     report says `**Result:** partial` and its "Not delivered" names the pieces left, each a bullet
-     led by `**Piece <n>, …**`, `integrate` leaves it open and comments those pieces, and
-     `pr-body` names it with `Refs`. The complete piece closes it.
-   - Any other partial delivery is a failure, and its landing is the handling of that failure: no
-     issue closes half done, and none stays open for a remainder.
+   - A partial delivery, a worker's own split among them, is a failure, and its landing is the
+     handling of that failure: no issue closes half done, and none stays open for a remainder.
+     Its pull request names the work issue with `Fixes`, and `integrate` closes it.
 
-     `integrate` lands it only where
-     each piece its "Not delivered" left names its home: a new work issue for a feature, a comment
-     on a named next issue for a fix, or `se-person` with the issue it flags for what needs the
-     person. Its pull request names the work issue with `Refs`, so `integrate` comments the pieces
-     and leaves it open; close it yourself once no piece's home is the issue itself.
+     `integrate` lands it only where each piece its "Not delivered" left has its one home, as the
+     work model's
+     [Every piece is the worker's](../skills/work-model/references/worktrees.md#every-piece-is-the-workers)
+     says: an open issue that holds the piece's work, natively blocked by an open issue outside
+     the worker's batch. It reads those links through gh, so a run without gh refuses a partial.
 
-     A piece without a home is refused before the merge and escalated to SE, which gives it its
-     home in the description; integrate again then. The next retro counts each partial landing as
-     a failure.
+     A piece without a home is refused before the merge and escalated to SE, which files its home
+     with the native link and names it in the description; integrate again then. The next retro
+     counts each partial landing as a failure.
 6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
    retained worktree explicitly. Your own notes, field report and end are `se note`, `se report`
    (on the last issue you closed) and `se cleanup`
@@ -227,21 +234,34 @@ order never drives a merge or a start.
    absence rather than retry; the `branch-cleanup` workflow deletes it when its pull request closes.
 7. **Start what is unblocked**, after each landing, before the next delivered pull request.
 
-   A landing in the cloud starts nothing on its own: `integrate`'s close-out claims no issue
-   there and prints `Started: none here; start what is unblocked with the host's session tool`,
-   as a claim in the cloud starts no worker session. You start each worker yourself, as below.
+   A landing starts nothing on its own: `integrate`'s close-out claims no issue, anywhere, and
+   prints `Started: none here; start what is unblocked with the host's session tool`, then the
+   startable issues it lists for you within capacity, those that wait, and those your scope left
+   out.
+
+   A claim with no worker session is work nobody does, so you start each issue it lists
+   yourself, with `start` (in the cloud `claim`, then `start`) and its worker session at once.
+
+   Where your prompt holds `Scope:` rows, the person gave you those issues alone: pass them to
+   every `integrate` and `start` as `--scope <n>[,<n>...]`. `integrate` then lists only the
+   startable issues in it and names the ones it left out, and `start` refuses any other; report
+   the ones left out to SE, and start none of them.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
    `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
-   part a running worker touches) gets a fresh worktree from the newest
-   integration branch (`work_tickets.py start`, see
-   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)).
+   part a box leases) starts a box: `work_tickets.py box start --part <its part>`.
 
-   An issue on the part of a running worker is not started: `start` names the running issue, and
-   you send the new issue to that worker as a message
-   ([Session messages](../skills/work-model/references/sessions.md#session-messages)), or start it
-   with `--separate "<reason>"` where it stands alone
-   ([Issues](../skills/work-model/SKILL.md#issues), "Same part, one issue").
+   It takes the part's lease and claims every ready issue on it for one branch, the first in a
+   fresh worktree from the newest integration branch (see
+   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)), and prints the session
+   title and the prompt that names the rest as Scope rows.
+
+   An issue on a part a box leases is not started: `start` names the box, whose next
+   `se queue pull` takes it
+   ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+
+   The person, 29 Nov: "And I guess at no point can there be two boxes that own the same part
+   running at the same time."
 
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none

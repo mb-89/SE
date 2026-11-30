@@ -1222,7 +1222,7 @@ def test_docs_check_refuses_a_stale_reference_and_docs_rewrites_it(tmp_path, mon
 
 def test_format_applies_every_fix_the_check_job_checks_and_a_second_run_writes_nothing(
         tmp_path, capsys):
-    """format writes what se_plugin.py check, templates.py interfaces --check and docs --check
+    """format writes what se_plugin.py check, interfaces.py check and docs --check
     refuse: the generated layouts, the interfaces' schemas and the command reference, in
     a misformatted copy of the checkout."""
     root = tmp_path / "se"
@@ -1753,7 +1753,7 @@ def test_fleet_check_command_prints_findings_and_exits_one(tmp_path: Path, monke
     door = FakeFleet([fleet_issue(1, "feat/no-branch", "work", "in-progress")], branches={})
     monkeypatch.setattr(work_tickets, "Fleet", door)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     assert work_tickets.main(["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]) == 1
     assert "no branch #1" in capsys.readouterr().out
@@ -1793,11 +1793,58 @@ def test_fleet_check_reports_a_worker_stopped_on_a_usage_limit_and_restarts_it_o
     assert asked == [["fleet/findings"]]
 
 
+def test_fleet_check_names_the_blocked_se_session_waiting_for_input_with_its_request(
+        tmp_path: Path, monkeypatch, capsys) -> None:
+    """The acceptance of work issue fleet-check-names-blocked-sessions: of three SE sessions, one
+    blocked, one working and one completed, only the blocked one is named, with its request."""
+    door = FakeFleet([])
+    monkeypatch.setattr(work_tickets, "Fleet", door)
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
+    asked = []
+    monkeypatch.setattr(work_tickets.sibling("kern_names"), "read",
+                        lambda root, names: asked.append(names))
+
+    def listed(ident: str, title: str, bucket: str, **more: object) -> dict:
+        return {"id": ident, "title": title, "status_bucket": f"SESSION_STATUS_BUCKET_{bucket}",
+                "updated_at": "2026-11-29T21:54:02Z", "events": {"data": []}, **more}
+
+    sessions = tmp_path / "sessions.json"
+    sessions.write_text(json.dumps({"data": [
+        listed("session_b", "SE/repo/worker/105/hot-test", "BLOCKED",
+               post_turn_summary={"needs_action": "say \"deliver #105\""}),
+        listed("session_w", "SE/repo/worker/106/busy", "WORKING"),
+        listed("session_c", "SE/repo/worker/107/done", "COMPLETED")]}),
+        encoding="utf-8", newline="\n")
+    arguments = ["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo",
+                 "--sessions", str(sessions)]
+    assert work_tickets.main([*arguments, "--json"]) == 1
+    finding, = json.loads(capsys.readouterr().out)["findings"]
+    assert (finding["kind"], finding["issue"], finding["branch"]) == (
+        work_tickets.WAITING_KIND, 105, "hot-test")
+    assert finding["what"] == ("session session_b (SE/repo/worker/105/hot-test) waits for input "
+                               "since 2026-11-29T21:54Z: say \"deliver #105\"")
+    assert finding["remedy"].startswith("in this turn, answer it with one message to session session_b")
+    assert work_tickets.main(arguments) == 1
+    assert capsys.readouterr().out.splitlines()[0].startswith("waiting for input #105: session session_b")
+    assert asked == []  # the core holds no sessions: with --sessions it is not read
+
+
+def test_a_waiting_session_of_another_repository_names_no_issue_of_this_one() -> None:
+    found, = work_tickets.waiting_findings([{
+        "id": "session_k", "title": "SE/kern/worker/105/hot-test", "status_bucket": "blocked"}],
+        "repo")
+    assert (found["issue"], found["branch"]) == (0, None)
+    assert "SE/kern/worker/105/hot-test" in found["what"]
+    assert work_tickets.fleet_report([work_tickets.Finding(**{**found, "holds": ()})],
+                                     as_json=False).startswith("waiting for input: session session_k")
+
+
 def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
         tmp_path: Path, monkeypatch, capsys) -> None:
     kern_names = work_tickets.sibling("kern_names")
     finding = {"kind": "conflict", "issue": 6, "pull": 106, "branch": "feat/f", "what": "feat/f conflicts",
-               "remedy": "a worker on feat/f syncs", "holds": []}
+               "remedy": "a worker on feat/f syncs", "holds": [], "role": "integrator"}
     live = {"at": "2026-11-13T12:00:00Z", "issues": 12, "pulls": 3, "complete": True,
             "since": "2026-11-13T11:50:00Z", "findings": [finding]}
     asked = []
@@ -1808,7 +1855,8 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
     assert capsys.readouterr().out.splitlines() == [
         "live from kern over the 12 issues and 3 pull requests it has read, complete since "
         "2026-11-13T11:50:00Z, 2026-11-13T12:00:00Z",
-        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs"]
+        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs",
+        "  work queue: Stuck for integrator"]
     assert work_tickets.main([*arguments, "--json"]) == 1
     assert json.loads(capsys.readouterr().out) == {"healthy": False, "findings": [finding]}
     assert asked == [["fleet/findings"]] * 2
@@ -1829,7 +1877,7 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
 def test_fleet_check_without_gh_prints_its_plan_then_reads_the_answers(
         tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {"feat/landed": NOW})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {"feat/landed": NOW})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     arguments = ["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]
     assert work_tickets.main(arguments) == 0
@@ -2401,9 +2449,9 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
     calls = pause_door(monkeypatch, paused, lambda arguments: "[]")  # no escalations
     monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets, "delivered_pull_requests", lambda root, repo: [])
-    monkeypatch.setattr(work_tickets, "ready_issues",
+    monkeypatch.setattr(work_tickets, "go_startable",
                         lambda root, repo, all_repos: [{"number": 1, "title": "feat/one"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, all_repos: 2)
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos: 2)
 
     code = work_tickets.main(["queue", "--worktree", str(worktree), "--repo", PAUSE_REPO])
 
@@ -2414,33 +2462,6 @@ def test_queue_refuses_while_paused(worktree, monkeypatch, capsys, paused):
         assert "ready #1" not in captured.out  # nothing to start is offered
     else:
         assert code == 0 and "ready #1 feat/one" in captured.out
-
-
-@pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
-def test_start_refuses_while_paused(worktree, monkeypatch, capsys, paused):
-    calls = pause_door(monkeypatch, paused,
-                       lambda arguments: "" if arguments[:2] in (["issue", "edit"], ["issue", "comment"])
-                       else '{"body": ""}' if arguments[:2] == ["issue", "view"]
-                       else "[]" if arguments[:2] == ["pr", "list"] else None)
-    read: list[int] = []
-    monkeypatch.setattr(work_tickets, "ready_issues", lambda root, repo, allow_existing_branch=False, allow_shared=False:
-                        read.append(1) or [{"number": 5, "title": "feat/five"}])
-    monkeypatch.setattr(work_tickets, "capacity", lambda root, repo, **_: 1)
-    monkeypatch.setattr(work_tickets, "newest_integration_commit", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "claim",
-                        lambda root, number, repo, branch, commit, reuse=False: ("origin", "1"))
-
-    code = work_tickets.main(["start", "5", "--cloud-agent", "bot", "--worktree", str(worktree),
-                              "--repo", PAUSE_REPO])
-
-    captured = capsys.readouterr()
-    if paused:
-        assert_paused_refusal(code, captured.err, "start")
-        assert only_the_pause_search(calls) and read == []  # nothing read, nothing labelled
-    else:
-        assert code == 0 and "Started #5" in captured.out
-        assert ["issue", "edit", "5", "--add-assignee", "bot", "--remove-label", "ready",
-                "--add-label", "in-progress", "--repo", PAUSE_REPO] in calls
 
 
 @pytest.mark.parametrize("paused", [True, False], ids=["paused", "unpaused"])
@@ -2857,7 +2878,7 @@ def test_a_relay_landing_skips_cis_suite_time_and_says_so_once(worktree, monkeyp
 
 
 # Stop-check and push refuse a changed file a template claims that breaks it, wherever a template claims
-# a path (docs/templating.md "Templates", scripts/se_templates.py check-files).
+# a path (docs/templating.md "Templates", se templates check-files).
 
 NOTE_TEMPLATE = '''---
 name: note
@@ -2923,9 +2944,14 @@ def pushed(root: Path, monkeypatch) -> str:
 
 
 def check_files(root: Path, capsys) -> tuple[int, str]:
-    import se_templates
-    code = se_templates.main(["check-files", "--changed", "origin/main", "--root", str(root)])
-    return code, capsys.readouterr().out
+    """`se templates check-files --changed origin/main` of the checkout `root`: its exit code and
+    its lines, as the engine's verb files answers them."""
+    import template_door
+
+    answer = template_door.ask("files", {"changed": "origin/main", "se": str(PROJECT)}, root=root)
+    if not answer["carried"]:
+        return 0, "se templates check-files: no template claims a path outside .se/; nothing checked\n"
+    return answer["code"], "\n".join(answer["lines"]) + "\n"
 
 
 def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, monkeypatch, capsys):
@@ -2934,7 +2960,7 @@ def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, m
     assert answer["decision"] == "block"
     assert "(1 of 5 in a row)" in answer["reason"]
     assert "notes/a.md (note): Risks: empty" in answer["reason"]
-    assert "templates.py draft --path <file>" in answer["reason"]
+    assert "se templates draft --path <file>" in answer["reason"]
     advice = stop_hook(root, monkeypatch, capsys, se_host="copilot")
     assert "decision" not in advice
     assert advice["systemMessage"].startswith("se Stop hook, advice only under Copilot")
@@ -2951,7 +2977,7 @@ def test_claimed_files_on_template_let_stop_push_and_check_files_through(tmp_pat
     root = claimed_checkout(tmp_path, monkeypatch, ON_TEMPLATE_NOTE)
     assert stop_hook(root, monkeypatch, capsys) == {}
     assert pushed(root, monkeypatch) == "gated"
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: 1 claimed file passes its "
+    assert check_files(root, capsys) == (0, "se templates check-files: 1 claimed file passes its "
                                             "template\n")
 
 
@@ -2962,8 +2988,27 @@ def test_no_template_claiming_a_path_answers_stop_and_push_as_before(tmp_path, m
     assert pushed(root, monkeypatch) == "gated"
     # SE's own code templates claim scripts and every go.mod in every project, so check-files reads the
     # changes and finds no claimed file among them (docs/templates.md "Code templates")
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: no template claims a file "
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file "
                                             "checked\n")
+
+
+def test_check_files_refuses_a_test_file_the_change_adds_without_its_marker_and_leaves_one_that_stood(
+        tmp_path, monkeypatch, capsys):
+    # SE's code template python-test claims new test files only (applies.new): what stood at the merge
+    # base is not claimed, what the change adds is, named with its scaffold
+    root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE, claims=False)
+    (root / "tests").mkdir()
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    pass\n", encoding="utf-8", newline="\n")
+    assert git(root, "add", "tests").returncode == 0
+    assert git(root, "commit", "-q", "-m", "an old test").returncode == 0
+    assert git(root, "update-ref", "refs/remotes/origin/main", "HEAD").returncode == 0
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    assert True\n", encoding="utf-8", newline="\n")
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file checked\n")
+    (root / "tests" / "test_new.py").write_text("def test_new():\n    pass\n", encoding="utf-8", newline="\n")
+    code, out = check_files(root, capsys)
+    assert code == 1 and "tests/test_new.py (no template): body: tests/test_new.py: no template takes this file; " \
+                         "it carries no template marker: scaffold it, se template scaffold" in out
+    assert "(one of python-test)" in out and "test_old.py" not in out
 
 
 def test_claimed_files_are_read_from_origin_so_a_branch_cannot_drop_its_templates(

@@ -1,8 +1,8 @@
 package template
 
 // A snippet is a message of several lines (scripts/interfaces.py "A snippet"): a rows field is
-// written as one line per row, a case field as one of its lines. The Python engine owns the
-// format; this file answers as it does, held to its answers by the shared cases.
+// written as one line per row, a case field as one of its lines; scripts/interfaces.py writes and
+// reads the same format for SE's scripts.
 
 import (
 	"sort"

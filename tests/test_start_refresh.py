@@ -22,6 +22,7 @@ import pytest
 import fake_git
 import fake_processes as fake_programs
 import git_door
+import go_door
 import se_bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,8 +120,7 @@ def behind(tmp_path, fake_git_door, fake_processes, fake_shell, monkeypatch):
         fake.chmod(0o755)
     fake_processes.on(lambda invocation: Path(invocation.words[0]).parent == home / ".se" / "bin",
                       se_binary(home, calls))
-    for script in ("work_tickets.py", "se_templates.py"):  # their steps are tested in tests/test_bootstrap.py
-        fake_processes.on(script, lambda _invocation: 0)
+    fake_processes.on("work_tickets.py", lambda _invocation: 0)  # its steps are tested in tests/test_bootstrap.py
     fake_shell.on("bash", lambda invocation: fake_programs.run_main(
         lambda _: se_bootstrap.main(["--hook", "--se", str(Path(invocation.words[1]).parents[1])]), invocation))
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
@@ -173,14 +173,15 @@ def test_a_plugin_one_release_behind_moves_at_start_and_starts_the_core_from_the
     assert (f"\nUpdate at start: SE: 5.0.0 -> v5.0.1 ({plugin.resolve().as_posix()})\n"
             in data["hookSpecificOutput"]["additionalContext"])
     hooks = f"start-hooks --se {plugin.resolve()}"
-    assert calls == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
-    named = (project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
+    gate = f"se-0.2.0 templates gate --runtime {project} --se {plugin.resolve()}"  # the file gate's line
+    assert calls == [gate, "se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
+    named = go_door.session_file(project).read_text(encoding="utf-8").strip()
     assert Path(named).name.startswith("se-0.2.0")
     # The next start has nothing to move and says nothing of it.
     calls.clear()
     again = report(start(plugin))
     assert again[0] == "SE 5.0.1 started"
-    assert calls == ["se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
+    assert calls == [gate, "se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
 
 
 def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(behind, tmp_path):
@@ -191,4 +192,5 @@ def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(
     assert report(data)[0] == "SE 5.0.0 started"
     assert "\nUpdate at start: SE: cannot reach " in (
         data["hookSpecificOutput"]["additionalContext"])
-    assert calls == ["se-0.1.0 start", "se-0.1.0 hook SessionStart", f"se-0.1.0 start-hooks --se {plugin.resolve()}"]
+    assert calls == [f"se-0.1.0 templates gate --runtime {project} --se {plugin.resolve()}", "se-0.1.0 start",
+                     "se-0.1.0 hook SessionStart", f"se-0.1.0 start-hooks --se {plugin.resolve()}"]

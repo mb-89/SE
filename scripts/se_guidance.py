@@ -25,7 +25,7 @@ words of letters and digits joined by single dashes (TAG).
 
 **Templates.** Each template note `templates/<name>.md` of a source is the template `<name>`
 with the tags of its front matter's `tags` list (none where it sets none), read as
-`scripts/templates.py` reads the note (`templates.note_data`); a project's template replaces a
+the Go template engine reads the note (`se template notes`); a project's template replaces a
 module's of the same name.
 
 **Resolution.** A template gets every note whose tags it carries all of. A tag query
@@ -61,14 +61,15 @@ the generated ones (`pyproject.toml` beside `[tool.ruff]`).
   `se_guidance.py project`; for a `.toml` file, a projection that is no TOML.
 
 **Delivery** (`delivered`, which `collect` and the templates tool's `draft` and `fill` print
-through, scripts/se_templates.py):
+through, `se templates draft --guidance` and `fill --filing`):
 
 - *Once per session.* `--session ID` names the session (letters, digits, `.`, `_`, `-`); its
-  record is the file `.se/.runtime/sessions/<ID>/guidance.yaml` under the project, one
-  `<name>: "<sha256 of the note's text>"` a line (RECORD_FILE). A note the record holds with that
-  digest is not printed again: a run of them is the line `already printed this session: <name>,
-  <name>` where they would stand, and the first line counts them. Without `--session` nothing is
-  kept and every note prints.
+  record, each printed note's name with the sha256 of its text, is the core's name family
+  `session/<ID>/guidance` (GUIDANCE_CALL, through scripts/kern_names.py), ending with the lease;
+  without a core, or one that holds no lease of the session, the file RECORD_FILE under the
+  project, whose notes count beside the core's. A note the record holds with that digest is not
+  printed again: a run of them is the line `already printed this session: <name>, <name>`, and the
+  first line counts them. Without `--session` nothing is kept; `forget` clears the record.
 - *Pages.* An answer stays within kern's page limit (above): pages break between notes, never
   inside one, each full to the limit less PAGE_RESERVE, and the template comes on the last page
   (on a page of its own where it does not fit beside the last notes). A page that is not the last
@@ -78,7 +79,8 @@ through, scripts/se_templates.py):
   record as it is printed. `--page` with `--session` is refused.
 
 **Commands.** `collect` and `check` only read, but for a session's record; `project` writes only
-the generated files, `pin` only its table. None calls GitHub or starts a model.
+the generated files, `pin` only its table, `forget` only clears a session's record. None calls
+GitHub or starts a model.
 
 - `se_guidance.py collect (--template NAME | --tags A,B) [--session ID] [--page N] [--json]
   [--root ROOT]` prints the resolution as Delivery (below) pages it: a line naming what was
@@ -97,6 +99,8 @@ the generated files, `pin` only its table. None calls GitHub or starts a model.
   templates` or `<path>: up to date`, exit code 0. `pin_differences` names each template whose
   resolution differs from it; SE's test compares every resolution with it
   (docs/guidance.md "Resolution").
+- `se_guidance.py forget --session ID [--root ROOT]` clears the session's record in the core and
+  removes its file, printing where it cleared it or that the session keeps none, exit code 0.
 
 `--root` is the project (default: the folder holding se.toml at or above the working directory,
 else the working directory). Exit code 2 is a usage or setup error, named.
@@ -356,33 +360,29 @@ def read_note(source: Source, path: Path, findings: list[str]) -> Note | None:
 
 
 def read_templates(source: Source, templates: dict[str, Template], findings: list[str]) -> None:
+    """The templates of `source`'s templates/ folder, each by name with its tags (an overlay's
+    added), as the Go engine reads their notes (`se template notes`); a note that does not read is
+    a finding."""
     folder = source.root / TEMPLATES
     if not folder.is_dir():
         return
-    engine = sibling("templates")
-    for path in sorted(folder.glob(f"*{engine.TEMPLATE_SUFFIX}")):
-        if path.name.endswith(engine.OVERLAY_SUFFIX):
-            continue  # read with its template, whose tags it adds to
-        where = source.where(path.relative_to(source.root).as_posix())
-        try:
-            data = engine.note_data(path.read_text(encoding="utf-8"), where)
-            overlay = path.with_name(path.name.removesuffix(engine.TEMPLATE_SUFFIX) + engine.OVERLAY_SUFFIX)
-            if overlay.is_file() and isinstance(data.setdefault("tags", []), list):
-                data["tags"] += engine.overlay_tags(overlay.read_text(encoding="utf-8"),
-                                                    source.where(overlay.relative_to(source.root).as_posix()))
-        except UnicodeDecodeError as error:
-            findings.append(f"{where}: not UTF-8 ({error}); fix the template")
+    door = sibling("template_door")
+    try:
+        notes = door.ask("notes", {"folder": str(folder.resolve()), "where": source.where(f"{TEMPLATES}/")})["notes"]
+    except door.TemplateDoorError as error:
+        findings.append(f"{error}")
+        return
+    for note in notes:
+        if note.get("error"):
+            findings.append(note["error"])
             continue
-        except engine.TemplateError as error:
-            findings.append(f"{error}")
-            continue
-        tags = data.get("tags", [])
+        where = source.where(f"{TEMPLATES}/{note['file']}")
+        tags = note["tags"]
         if not isinstance(tags, list) or not all(isinstance(t, str) and TAG.match(t) for t in tags):
             findings.append(f"{where}: tags is no list of tags, lowercase words joined by "
                             "dashes; fix the template's tags")
             tags = []
-        name = data.get("name") if isinstance(data.get("name"), str) else path.stem
-        templates[name] = Template(name, frozenset(tags), where)
+        templates[note["name"]] = Template(note["name"], frozenset(tags), where)
 
 
 def load(root: Path) -> Loaded:
@@ -500,11 +500,17 @@ def pins(loaded: Loaded) -> dict[str, list[str]]:
             for name, template in sorted(loaded.templates.items())}
 
 
+#: A plain word YAML reads as an integer, and those another YAML reader takes for something else
+#: than a string: `yaml_word` quotes them.
+YAML_INT = re.compile(r"^-?(?:0|[1-9][0-9]*)$")
+YAML_AMBIGUOUS = re.compile(r"^(?:null|~|y|n|yes|no|on|off|true|false|-?[0-9][0-9_]*\.[0-9_]*"
+                            r"|[-+]?\.(?:inf|nan)|0[xo][0-9a-f]+)$", re.IGNORECASE)
+
+
 def yaml_word(word: str) -> str:
     """A template's or a note's name as a YAML scalar: plain, quoted where a reader may take it
     for something else than a string."""
-    engine = sibling("templates")
-    if engine.YAML_INT.match(word) or engine.YAML_AMBIGUOUS.match(word):
+    if YAML_INT.match(word) or YAML_AMBIGUOUS.match(word):
         return json.dumps(word)
     return word
 
@@ -522,12 +528,12 @@ def pin_differences(loaded: Loaded) -> list[str]:
     """Each template whose resolution differs from the committed table, naming both and the
     command that rewrites it; the table missing or not reading is one finding."""
     path = loaded.root / PINS
-    engine = sibling("templates")
+    door = sibling("template_door")
     try:
-        pinned = engine.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
+        pinned = door.front_data(path.read_text(encoding="utf-8"), PINS.as_posix(), 1)
     except OSError:
         return [f"{PINS.as_posix()}: missing; run `{PIN}`"]
-    except engine.TemplateError as error:
+    except door.TemplateDoorError as error:
         return [f"{error}; run `{PIN}`"]
     found = []
     resolved_now = pins(loaded)
@@ -609,7 +615,10 @@ def check(loaded: Loaded, limit: int) -> list[str]:
 PAGE_RESERVE = 400
 #: A session's id, as a file name may hold it.
 SESSION = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
-#: Without a core, a session's record is this file under the project's runtime folder.
+#: The core's call that reads a session's record and writes it, clearing it first where asked
+#: (kern's docs/host.md "The guidance record"); the record ends with the session's lease.
+GUIDANCE_CALL = "call.core.guidance"
+#: Without a core, or one that holds no lease of the session, its record is this file.
 RECORD_FOLDER = Path(".se") / ".runtime" / "sessions"
 RECORD_FILE = "guidance.yaml"
 RECORD_HEAD = ("# The guidance notes printed to this session by se_guidance.py, each name with the "
@@ -621,44 +630,87 @@ def digest(note: Note) -> str:
     return hashlib.sha256(note.body.encode("utf-8")).hexdigest()
 
 
+def session_id(session: str) -> str:
+    if not SESSION.match(session):
+        raise Usage(f"se_guidance.py: --session {session!r} is no session id; give letters, "
+                    "digits, dots, dashes and underscores")
+    return session
+
+
+def core_record(root: Path, body: dict) -> dict[str, str] | None:
+    """The session's record as the core answers `body` on GUIDANCE_CALL, by name; None where no
+    core runs in the checkout, it does not answer, or it refuses (kern_names.py, SE's door to it)."""
+    answer = sibling("kern_names").call(root, GUIDANCE_CALL, body)
+    if not isinstance(answer, dict) or answer.get("error") or not isinstance(answer.get("notes"), list):
+        return None
+    return {str(note.get("name")): str(note.get("digest")) for note in answer["notes"]
+            if isinstance(note, dict)}
+
+
 @dataclass
 class Record:
-    """The notes already printed to one session, by name and digest; without a session none, and
-    nothing is kept (docs/guidance.md "Once per session")."""
+    """The notes already printed to one session, by name and digest (docs/guidance.md "Once per
+    session"): in the core where it holds the session's lease, else in the file at `path`."""
 
+    root: Path
+    session: str | None
     path: Path | None
     seen: dict[str, str]
+    core: bool = False
 
     @classmethod
     def of(cls, root: Path, session: str | None) -> "Record":
         if session is None:
-            return cls(None, {})
-        if not SESSION.match(session):
-            raise Usage(f"se_guidance.py: --session {session!r} is no session id; give letters, "
-                        "digits, dots, dashes and underscores")
-        path = root / RECORD_FOLDER / session / RECORD_FILE
-        if not path.is_file():
-            return cls(path, {})
-        engine = sibling("templates")
-        try:
-            data = engine.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
-        except (OSError, UnicodeDecodeError, engine.TemplateError) as error:
-            raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
-                        f"({error}); delete it, and the next call prints every note again") from error
-        return cls(path, {str(name): str(value) for name, value in data.items()})
+            return cls(root, None, None, {})
+        path = root / RECORD_FOLDER / session_id(session) / RECORD_FILE
+        seen = read_record_file(path)
+        kept = core_record(root, {"session_id": session})
+        if kept is not None:
+            seen.update(kept)
+        return cls(root, session, path, seen, kept is not None)
 
     def holds(self, note: Note) -> bool:
         return self.seen.get(note.name) == digest(note)
 
     def add(self, notes: list[Note]) -> None:
-        """Record `notes` as printed, where a session keeps a record."""
+        """Record `notes` as printed: in the core, else (none, or it refuses) in the file."""
         if self.path is None or not notes:
             return
-        self.seen.update((note.name, digest(note)) for note in notes)
+        added = {note.name: digest(note) for note in notes}
+        self.seen.update(added)
+        if self.core and core_record(self.root, {
+                "session_id": self.session,
+                "notes": [{"name": name, "digest": value} for name, value in sorted(added.items())]}) is not None:
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(RECORD_HEAD + "".join(f"{name}: {json.dumps(value)}\n"
                                                    for name, value in sorted(self.seen.items())),
                              encoding="utf-8", newline="\n")
+
+
+def read_record_file(path: Path) -> dict[str, str]:
+    """The fallback file's record, by name; empty where there is none."""
+    if not path.is_file():
+        return {}
+    door = sibling("template_door")
+    try:
+        data = door.front_data(path.read_text(encoding="utf-8"), path.as_posix(), 1)
+    except (OSError, UnicodeDecodeError, door.TemplateDoorError) as error:
+        raise Usage(f"se_guidance.py: the session record {path.as_posix()} does not read "
+                    f"({error}); delete it, and the next call prints every note again") from error
+    return {str(name): str(value) for name, value in data.items()}
+
+
+def forget(root: Path, session: str) -> str:
+    """Clear the session's record, in the core and in the file, as a compaction asks
+    (docs/guidance.md "Once per session"): the next call prints every note again."""
+    path = root / RECORD_FOLDER / session_id(session) / RECORD_FILE
+    core = core_record(root, {"session_id": session, "clear": True}) is not None
+    had = path.is_file()
+    path.unlink(missing_ok=True)
+    where = [place for place, held in (("the core", core), (path.as_posix(), had)) if held]
+    return (f"cleared the guidance record of session {session} in {' and '.join(where)}" if where
+            else f"session {session} keeps no guidance record")
 
 
 def note_text(note: Note) -> str:
@@ -797,10 +849,14 @@ def run_collect(options: argparse.Namespace) -> int:
             raise Usage("se_guidance.py collect: --json lists every note and keeps no record; "
                         "drop --session and --page")
         print(json.dumps([{"name": note.name, "path": note.where, "depth": note.depth,
-                           "tags": sorted(note.tags)} for note in notes], indent=2))
+                           "tags": sorted(note.tags), "text": note.body.strip()} for note in notes], indent=2))
         return 0
+    try:
+        tail = options.tail_file.read_text(encoding="utf-8") if options.tail_file is not None else ""
+    except OSError as error:
+        raise Usage(f"se_guidance.py collect: cannot read --tail-file {options.tail_file} ({error})") from error
     print(delivered(root, notes, heading, session=options.session, page=options.page,
-                    before=before), end="")
+                    before=before, tail=tail), end="")
     return 0
 
 
@@ -846,15 +902,20 @@ def run_project(options: argparse.Namespace) -> int:
     return 0
 
 
+def run_forget(options: argparse.Namespace) -> int:
+    print(forget(project_root(options.root), options.session))
+    return 0
+
+
 #: se_guidance.py's commands as one kern component (docs/start.md "Commands as components"); each
 #: command's usage and help come from make_parser.
 COMPONENTS = (sibling("se_components").Group(
     "guidance", "Guidance",
     "SE's guidance: collect resolves the guidance trees of the project and its modules for a "
     "template or a set of tags, general before specific; project writes the tool files the notes "
-    "implement; pin writes every template's resolution to tests/guidance-pins.yaml; and check "
-    "finds what docs/guidance.md refuses in them.",
-    ("collect", "check", "project", "pin")),)
+    "implement; pin writes every template's resolution to tests/guidance-pins.yaml; check finds "
+    "what docs/guidance.md refuses in them; forget clears a session's record.",
+    ("collect", "check", "project", "pin", "forget")),)
 #: The commands that go through kern where it runs (se_components.routed): both only read.
 INTERACTIVE_COMMANDS = frozenset({"collect", "check"})
 #: The same two, each with when an agent uses it: kern's MCP door offers them as tools of
@@ -880,7 +941,7 @@ def make_parser() -> argparse.ArgumentParser:
         description="Print the notes a template gets, or those that carry every asked tag with "
                     "the notes at depth 0, by depth, tag count, modules first, then path.")
     asked = collecting.add_mutually_exclusive_group(required=True)
-    asked.add_argument("--template", help="a template, as se_templates.py list names it")
+    asked.add_argument("--template", help="a template, as se templates list names it")
     asked.add_argument("--tags", help="the tags, comma-separated: notes that carry all of them")
     collecting.add_argument("--json", action="store_true",
                             help="print the notes as JSON: name, path, depth and tags")
@@ -890,6 +951,9 @@ def make_parser() -> argparse.ArgumentParser:
     collecting.add_argument("--page", type=int, default=1,
                             help="without --session: the page of a longer answer (default: 1)")
     collecting.add_argument("--root", **root)
+    collecting.add_argument("--tail-file", type=Path,
+                            help="a text printed after the notes on the last page, such as the template "
+                            "a draft hands over (`se templates draft`)")
     checking = commands.add_parser(
         "check", help="find what docs/guidance.md refuses in the guidance trees",
         description="Check every note of the trees: front matter, keys, names, tags, orphans, "
@@ -905,6 +969,14 @@ def make_parser() -> argparse.ArgumentParser:
         description="Write the committed table of the notes each template gets, in order, which "
                     "tests/test_guidance.py compares every resolution with.")
     pinning.add_argument("--root", **root)
+    forgetting = commands.add_parser(
+        "forget", help="clear a session's guidance record, so the next call prints every note",
+        description="Clear the record of the notes printed to a session, in the core and in its "
+                    "file, as a compaction's start does: the notes are gone from the agent's "
+                    "context, so the next collect prints them again.")
+    forgetting.add_argument("--session", required=True, help="the session whose record to clear")
+    forgetting.add_argument("--root", **root)
+    forgetting.set_defaults(run=run_forget)
     pinning.set_defaults(run=run_pin)
     collecting.set_defaults(run=run_collect)
     checking.set_defaults(run=run_check)

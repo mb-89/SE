@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import child_environment
+from conftest import passed_git_config
 import fake_git
 import git_door
 import se_modules
@@ -31,7 +32,6 @@ SHA = re.compile(r"[0-9a-f]{40}")
 IDENTITY = ("alice", "alice@example.com")
 RUNNER_VARIABLES = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME",
                     "GIT_COMMITTER_EMAIL", "EMAIL", "GIT_DIR", "GIT_WORK_TREE")
-PASSED_CONFIG = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_PARAMETERS")
 
 
 def isolated_git(home: Path) -> git_door.RealGit:
@@ -44,7 +44,7 @@ def isolated_git(home: Path) -> git_door.RealGit:
     return git_door.RealGit({"HOME": str(home), "XDG_CONFIG_HOME": str(home),
                              "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(config),
                              **{name: None for name in RUNNER_VARIABLES},
-                             **{name: None for name in os.environ if name.startswith(PASSED_CONFIG)}})
+                             **{name: None for name in passed_git_config(os.environ)}})
 
 
 def test_the_isolated_git_drops_configuration_the_environment_passes(tmp_path, monkeypatch):
@@ -374,6 +374,21 @@ def test_ls_files_status_and_archive_read_the_tracked_files(door, tmp_path: Path
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         files = {member.name: tar.extractfile(member).read() for member in tar.getmembers() if member.isfile()}
     assert files == {"kern/x.go": b"package x\n", "kern/t/y.go": b"package y\n"}
+
+
+def test_show_prefix_and_a_diff_against_a_commit_read_the_working_tree(door, tmp_path: Path) -> None:
+    root = project(tmp_path)
+    first = commit(root, {"a.txt": "a\n", "b.txt": "b\n", "kern/x.go": "package x\n"})
+    assert git_door.run("rev-parse", "--show-prefix", root=root).stdout == "\n"
+    assert git_door.run("rev-parse", "--show-prefix", root=root / "kern").stdout == "kern/\n"
+    (root / "a.txt").write_text("changed\n", encoding="utf-8")
+    (root / "b.txt").unlink()
+    (root / "kern" / "staged.go").write_text("package x\n", encoding="utf-8")
+    git(root, "add", "kern/staged.go")
+    (root / "new.txt").write_text("untracked\n", encoding="utf-8")
+    edited = ("diff", "--name-only", "--no-renames")
+    assert git(root, *edited, "HEAD").splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
+    assert git(root / "kern", *edited, first).splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
 
 
 def test_checkout_detach_and_reset_hard_move_head_and_the_files_to_a_commit(door, tmp_path: Path) -> None:
@@ -826,8 +841,8 @@ def test_an_orphan_branch_starts_without_files_or_parents_and_takes_another_bran
     assert git(root, "rev-parse", f"{joined}^{{tree}}") == git(root, "rev-parse", "main^{tree}")
 
 
-# What the history rewrite asks of git (tests/test_rewrite_history.py): its checks of a clone, and
-# the stream itself, which only real git runs
+# What the history rewrite asks of git (components/public-check rewrite.go): its checks of a clone,
+# and the commits and tags it writes, which only real git writes
 
 
 def test_rev_parse_names_a_bare_repository_and_a_checkout(door, tmp_path: Path) -> None:
@@ -890,30 +905,48 @@ def se_like_history(origin: Path) -> None:
     git(origin, "tag", "v1")
 
 
-def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp_path: Path, capsys,
-                                                                            monkeypatch) -> None:
-    """scripts/rewrite_history.py's rewrite of a fresh clone, end to end: `fast-export` through its
-    filter into `fast-import` streams only in real git (the fake streams nothing), so its parts
-    are tests/test_rewrite_history.py's and this case holds the whole against real git."""
-    import rewrite_history  # scripts/ is on the path (tests/conftest.py)
+def rewritten(se_binary: Path, home: Path, clone: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """`se public-check rewrite --repo <clone>` (components/public-check rewrite.go) on real git
+    with nothing of the machine's configuration, as `isolated_git` runs it."""
+    config = home / "gitconfig"
+    passed = passed_git_config(os.environ)
+    env = child_environment.environment(home=home, unset=[*RUNNER_VARIABLES, *passed], XDG_CONFIG_HOME=home,
+                                        GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=config, SE_GIT_DOOR="real")
+    return subprocess.run([str(se_binary), "public-check", "rewrite", "--repo", str(clone), *options], env=env,
+                          capture_output=True, text=True, check=False)
 
+
+def census(clone: Path) -> tuple[int, int]:
+    """The addresses in every identity and message of the clone's branches and tags, and its
+    identities other than the project's `mb <mb>`, read apart from the rewrite's own census."""
+    identities = git(clone, "log", "--format=%an <%ae>%n%cn <%ce>", "--branches", "--tags").splitlines()
+    identities += git(clone, "for-each-ref", "--format=%(taggername) %(taggeremail)", "refs/tags").splitlines()
+    texts = git(clone, "log", "--format=%an %ae %cn %ce %B", "--branches", "--tags")
+    texts += git(clone, "for-each-ref", "--format=%(taggername) %(taggeremail) %(contents)", "refs/tags")
+    foreign = sum(line.strip() not in ("mb <mb>", "") for line in identities)
+    return texts.count("@"), foreign
+
+
+@pytest.mark.spawns("contract: git, the history rewrite of components/public-check on real git, run as the se binary")
+def test_the_history_rewrite_rewrites_every_branch_and_tag_commit_by_commit(tmp_path: Path, se_binary: Path) -> None:
+    """The history rewrite of a fresh clone, end to end: it writes commits and tags, which only real
+    git does, so this case of the door's contract suite holds the whole against real git, its parts
+    the component's Go tests (components/public-check rewrite_test.go)."""
     home = tmp_path / "home"
-    monkeypatch.setenv("HOME", str(home))  # no machine's ~/.se identity for the check
     with git_door.use(isolated_git(home)):
         se_like_history(tmp_path / "origin")
         clone = fake_git.clone(tmp_path / "origin", tmp_path / "clone", "--no-local")
         git(clone, "branch", "-q", "feature", "origin/feature")
-        gate = ["--repo", str(clone), "--range", "main feature"]
-        assert rewrite_history.public_check.main(gate) == 1  # the history as published fails the gates
+        before = census(clone)
+        assert before[0] and before[1]  # the history as published carries both
         old_head, old_tree = git(clone, "rev-parse", "main"), git(clone, "rev-parse", "main^{tree}")
         old_side_tree = git(clone, "rev-parse", "origin/side^{tree}")
         old_tags = {name: git(clone, "rev-parse", f"{name}^{{commit}}") for name in git(clone, "tag").split()}
-        capsys.readouterr()
+        done = rewritten(se_binary, home, clone)
+        assert done.returncode == 0, done.stdout + done.stderr
+        out = done.stdout
 
-        assert rewrite_history.main(["--repo", str(clone)]) == 0
-        out = capsys.readouterr().out
-
-        assert rewrite_history.public_check.main(gate) == 0, capsys.readouterr()
+        assert census(clone) == (0, 0), out
         messages = [m.lstrip("\n") for m in git(clone, "log", "--format=%B%x00", "main").split("\x00")]
         assert not any("co-authored-by" in m.lower() or "claude-session" in m.lower() for m in messages)
         assert "Add the feature (requirement 3)\n\nIt follows as asked.\n" in messages
@@ -926,7 +959,7 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
         assert git(clone, "rev-parse", "side^{tree}") == old_side_tree
         assert git(clone, "status", "--porcelain") == ""
         mapping = dict(line.split() for line in
-                       (clone / ".git" / rewrite_history.MAP_FILE).read_text().splitlines())
+                       (clone / ".git" / "rewrite-commit-map").read_text().splitlines())
         new_tags = {name: git(clone, "rev-parse", f"{name}^{{commit}}") for name in git(clone, "tag").split()}
         assert new_tags == {name: mapping[old] for name, old in old_tags.items()}
         assert new_tags["v0.1.0"] == old_tags["v0.1.0"]  # the clean root keeps its id
@@ -947,6 +980,28 @@ def test_the_history_rewrite_streams_every_branch_and_tag_through_its_filter(tmp
     assert f"main {old_head[:12]} -> {mapping[old_head][:12]} (same tree)" in out
     assert "3 of 4 tags moved to their rewritten commits" in out
     assert "main: .public-check-allow line 1: commit:" in out and "delete it" in out
+
+@pytest.mark.spawns("contract: git, the history rewrite's refusals on real git, run as the se binary")
+def test_the_history_rewrite_refuses_a_shallow_a_bare_or_a_changed_clone_and_moves_nothing(
+        tmp_path: Path, se_binary: Path) -> None:
+    home = tmp_path / "home"
+    with git_door.use(isolated_git(home)):
+        se_like_history(tmp_path / "origin")
+        clone = fake_git.clone(tmp_path / "origin", tmp_path / "clone", "--no-local")
+        shallow = fake_git.clone((tmp_path / "origin").as_uri(), tmp_path / "shallow", "--depth", "1")
+        fake_git.init(tmp_path / "bare.git", "--bare")
+        (clone / "se.toml").write_text("changed\n", encoding="utf-8")
+        head = git(clone, "rev-parse", "main")
+    for repo, said in ((shallow, "fetch --unshallow"), (tmp_path / "bare.git", "is a bare repository"),
+                       (clone, "has local changes")):
+        done = rewritten(se_binary, home, repo)
+        assert done.returncode == 2 and said in done.stderr, done.stderr
+    with git_door.use(isolated_git(home)):
+        assert git(clone, "rev-parse", "main") == head
+        git(clone, "checkout", "-q", "--", "se.toml")
+    done = rewritten(se_binary, home, clone, "--identity", "alice")
+    assert done.returncode == 2 and "no project identity" in done.stderr
+
 
 # What the public check and se's hooks ask of git (tests/test_public_check.py, tests/test_push_guard.py)
 
@@ -1088,8 +1143,44 @@ def test_git_runs_the_hooks_paths_hooks_with_their_arguments_and_stdin_and_a_ref
     assert log.read_text(encoding="utf-8").splitlines() == [
         "pre-push", f"origin {origin}", f"refs/heads/main {second} refs/heads/main {first}"]
     assert git(origin, "rev-parse", "main") == first
+
+    # A hooks path the environment passes wins over the clone's: its pre-push runs, and accepts.
+    accepting = tmp_path / "accepting"
+    accepting.mkdir()
+    (accepting / "pre-push").write_bytes((hooks / "pre-push").read_bytes())
+    (accepting / "pre-push").chmod(0o755)
+    log.unlink()
+    passed = git_door.configured_environment({"core.hooksPath": str(accepting)})
+    assert git_door.run("push", "-q", "origin", "main", root=root, env=passed).returncode == 0
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        "pre-push", f"origin {origin}", f"refs/heads/main {second} refs/heads/main {first}"]
+    assert git(origin, "rev-parse", "main") == second
+    assert git(root, "config", "--get", "core.hooksPath") == str(hooks)
+    git(origin, "update-ref", "refs/heads/main", first)
     assert git_door.run("push", "-q", "--no-verify", "origin", "main", root=root).returncode == 0
     assert git(origin, "rev-parse", "main") == second
+
+
+def test_configuration_the_environment_passes_wins_over_the_clones_and_writes_none(door, tmp_path: Path) -> None:
+    """git's environment configuration (GIT_CONFIG_COUNT with its keys and values, git_door
+    `configured_environment`) is the command line's: a read answers it over the clone's config, a
+    `--local` read the clone's, which nothing wrote; an entry it appends after one the environment
+    passes already wins, and a count git cannot read refuses the command."""
+    root = project(tmp_path)
+    git(root, "config", "core.hooksPath", ".githooks")
+    passed = git_door.configured_environment(
+        {"core.hooksPath": "elsewhere/hooks"},
+        child_environment.environment(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath",
+                                      GIT_CONFIG_VALUE_0="first"))
+    assert passed["GIT_CONFIG_COUNT"] == "2" and passed["GIT_CONFIG_KEY_0"] == "core.hooksPath"
+    assert git_door.run("config", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == "elsewhere/hooks"
+    assert git_door.run("config", "--local", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == ".githooks"
+    assert git(root, "config", "--get", "core.hooksPath") == ".githooks"
+    bogus = child_environment.environment(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath",
+                                          GIT_CONFIG_VALUE_0="x")
+    assert git_door.run("config", "--get", "core.hooksPath", root=root, env=bogus).returncode == 128
+    with pytest.raises(ValueError, match="GIT_CONFIG_COUNT is 'two'"):
+        git_door.configured_environment({"core.hooksPath": "x"}, {"GIT_CONFIG_COUNT": "two"})
 
 
 # The door's variable: one fake for a test and the processes it starts
@@ -1249,3 +1340,22 @@ def test_a_test_that_runs_git_through_the_state_file_and_starts_no_child_is_refu
     assert len(refused) == 1 and "test_planted.py::test_runs_git_in_process" in refused[0], output
     assert "fake_git_door" in output and "IN_PROCESS_STATE_FILE" in output
     assert "test_runs_git_and_a_child" not in output
+
+
+@pytest.mark.parametrize("args", [
+    ("show", "--name-only", "--format=", "HEAD"),
+    ("diff", "--name-only", "HEAD~1", "HEAD"),
+    ("diff", "HEAD~1", "HEAD"),
+])
+def test_the_fake_refuses_a_show_or_diff_form_it_does_not_answer_naming_it(fake_git_door, tmp_path, args):
+    """The fake answers only what the tests use and names the rest (tests/fake_git.py), never an
+    empty or misleading answer a test would read as git's."""
+    root = tmp_path / "repo"
+    fake_git.init(root, "-b", "main")
+    for text in ("one", "two"):
+        (root / "a.txt").write_text(text, encoding="utf-8")
+        assert git_door.run("add", "a.txt", root=root).returncode == 0
+        assert git_door.run("-c", "user.name=alice", "-c", "user.email=alice", "commit", "-q", "-m", text,
+                            root=root).returncode == 0
+    refused = git_door.run(*args, root=root)
+    assert refused.returncode == 129 and refused.stderr.startswith(f"fake git: no `{args[0]} "), refused.stderr

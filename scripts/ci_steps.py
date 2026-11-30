@@ -9,8 +9,10 @@ in this process, and no step's logic is shell (the guidance note tests-spawn-no-
 - `gate` (BASE_REF, BEFORE, AFTER, BRANCH, DEFAULT), the public check's commit gate, AGENTS.md
   "Public safety". A pull request: its commits, those its head holds and its base branch does not,
   and the tree of the checked-out merge of its head into its base, the tree its landing lands,
-  judged by that tree's allow list. A push: the pushed tree and the commits public_check.py's
-  `push_range` takes. A refusal ends with REFUSED, the remedy, and exit code 1.
+  judged by that tree's allow list. A push: the pushed tree and the commits the check's
+  `PushRange` takes. The check is the se binary's, `se public-check` (components/public-check),
+  asked through scripts/public_check_door.py. A refusal ends with REFUSED, the remedy, and exit
+  code 1.
 - `field-report` (PR_BODY, REPOSITORY, BASE_REF, RUNNER_TEMP, GITHUB_ENV): a work pull request
   carries its field report; it is checked against its work issue, the issue its first line
   `Fixes|Refs <issue url>` names (scripts/pr_issues.py owns how), or is explicitly declared an
@@ -21,6 +23,9 @@ in this process, and no step's logic is shell (the guidance note tests-spawn-no-
   GITHUB_ENV (docs/settings.md "Component versions"); a landing's release commit carries the
   versions, so it sets none. Then SE's own surface, its release proof (docs/modules.md "SE's own
   surface"): `api_surface.py check` against the base.
+- `claimed-files` (BASE_REF): a pull request's changed files that a template claims follow their
+  templates, as SE's Go template engine checks them (`se templates check-files --changed
+  origin/<base>`, through SE's door to its Go components, scripts/go_door.py).
 - `reused` (SOURCE, RESULT, WHY): a run that took an earlier run's result of this tree (the job
   trust's decision, scripts/ci_reuse.py) passes or fails as that run did, naming it.
 - `platforms` (PLATFORMS, SUITE): kern-platforms passed, or did not run as the trust job decided.
@@ -44,7 +49,7 @@ import process_door
 import se_script
 
 ROOT = Path(__file__).resolve().parents[1]
-REFUSED = ("::error::public-check (scripts/public_check.py, AGENTS.md 'Public safety') refused the commits it "
+REFUSED = ("::error::public-check (components/public-check, AGENTS.md 'Public safety') refused the commits it "
            "names: amend each named commit as its line says (for a Co-authored-by line, without the line, and "
            "turn off the editor's co-author setting, docs/install.md 'Install'), then push again")
 FIELD_REPORT = "<!-- se:field-report -->"
@@ -54,7 +59,7 @@ NO_WORK_ISSUE = ("::error::field-report: the description's first line must name 
 
 
 def gate(env: Mapping[str, str]) -> int:
-    import public_check
+    import public_check_door
     base, after = env.get("BASE_REF", ""), env.get("AFTER", "")
     if base:
         commits = f"refs/remotes/origin/{base}..{after}"
@@ -64,10 +69,8 @@ def gate(env: Mapping[str, str]) -> int:
     else:
         argv = ["--rev", after, "--push", env.get("BEFORE", ""), "--branch", env.get("BRANCH", ""),
                 "--default-branch", env.get("DEFAULT", "")]
-    try:
-        code = public_check.main(argv)
-    except SystemExit as exit:
-        code = exit.code if isinstance(exit.code, int) else 1
+    code, output = public_check_door.check(Path("."), argv)
+    print(output, end="", flush=True)
     if code:
         print(REFUSED)
         return 1
@@ -158,8 +161,24 @@ def showcase(env: Mapping[str, str]) -> int:
     return 0
 
 
-STEPS = {"gate": gate, "field-report": field_report, "reused": reused, "platforms": platforms,
-         "showcase": showcase}
+def claimed_files(env: Mapping[str, str]) -> int:
+    """The claimed files changed since the pull request's base follow their templates: the Go
+    engine's check-files lines, and its exit code."""
+    import go_door
+
+    words = ["templates", "check-files", "--changed", f"origin/{env.get('BASE_REF', '')}", "--root", str(ROOT),
+             "--se", str(ROOT)]
+    try:
+        code, out = go_door.call(words, None, root=ROOT, answered=(0, 1))
+    except go_door.GoDoorError as error:
+        print(f"::error::claimed-files: {error}")
+        return 1
+    print(out, end="")
+    return code
+
+
+STEPS = {"gate": gate, "field-report": field_report, "claimed-files": claimed_files, "reused": reused,
+         "platforms": platforms, "showcase": showcase}
 
 
 def main(argv: list[str] | None = None, environ: Mapping[str, str] | None = None) -> int:

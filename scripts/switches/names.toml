@@ -61,7 +61,7 @@ why = "a shell array in scripts/hosts.sh, not an environment variable: the paylo
 
 [[not_switch]]
 name = "SE_PRIVATE_TERMS"
-why = "a path of the retired machine-level list; scripts/public_check.py stops while one is set and names where its terms go"
+why = "a path of the retired machine-level list; the public check (components/public-check) stops while one is set and names where its terms go"
 
 [[not_switch]]
 name = "SE_PROJECT_VARIABLES"
@@ -92,8 +92,8 @@ name = "[binary] release"
 why = "a path: the release pin of the se binary"
 
 [[not_switch]]
-name = "[timeline] repositories"
-why = "a list: the repositories the Timeline reads"
+name = "[work] repositories"
+why = "a list: the work root where no host opens one, which the Timeline reads"
 
 [[not_switch]]
 name = "[project] version"

@@ -45,6 +45,10 @@ go-module:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+go-package:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - go-module-shape
 handover:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -90,6 +94,10 @@ python-module:
   - guidance-comes-first
   - python-script-shape
 python-script:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - python-script-shape
+python-test:
   - discover-cheap-load-late
   - guidance-comes-first
   - python-script-shape
@@ -211,6 +219,7 @@ work:
   - discover-cheap-load-late
   - guidance-comes-first
   - generated-files-are-marked
+  - neutral-example-names
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
@@ -218,9 +227,13 @@ work-file:
   - discover-cheap-load-late
   - guidance-comes-first
   - generated-files-are-marked
+  - neutral-example-names
   - parse-dont-validate
   - python-ad-hoc-go-system
   - readme-is-one-page
+work-queue:
+  - discover-cheap-load-late
+  - guidance-comes-first
 worker-prompt:
   - discover-cheap-load-late
   - guidance-comes-first

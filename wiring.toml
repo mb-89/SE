@@ -1,7 +1,7 @@
 # SE as an application on kern: the core the `se` binary serves in this checkout (bootstrap.sh
 # starts it, SE's docs/go-core.md "How the binary arrives") places and carries every one of SE's
 # components. SE's command groups are Python, placed in a process each (docs/start.md "Commands as
-# components"); SE's fleet, retro-due, origin, template, queue and render are Go, compiled into the `se` binary with kern's
+# components"); SE's fleet, retro-due, origin, template, queue, render and the work queue are Go, compiled into the `se` binary with kern's
 # GitHub component (components/README.md). The `se` binary carries the Go ones, so this wiring may
 # name them; the bare `kern` could not, which is why they lived in components/wiring.toml until SE's
 # start served `se`.
@@ -39,9 +39,10 @@ command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts
 component = "scaffold"
 command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "scaffold"]
 
+# SE's templates commands in Go (components/template, the templates component), compiled into the
+# `se` binary.
 [instances.templates]
 component = "templates"
-command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "templates"]
 
 [instances.guidance]
 component = "guidance"
@@ -68,6 +69,17 @@ config = { lease-hours = 3.0, repository = "SE", base = "main" }
 
 [instances.retro-due]
 component = "retro-due"
+config = { base = "main" }
+
+# SE's work queue (components/README.md "The work queue"): work-root reads the work root and this
+# machine's local work;
+# work-queue builds every role's queue from the names, served as `se work-queue` and the door's tool
+# work_queue.
+[instances.work-root]
+component = "work-root"
+
+[instances.work-queue]
+component = "work-queue"
 config = { base = "main" }
 
 # SE's template engine in Go (components/README.md "The template engine in Go"): its verb fill makes
@@ -103,9 +115,22 @@ component = "render"
 "fleet.pull-lists" = "github/pull-lists/<key>"
 "fleet.checks" = "github/checks/<key>"
 "fleet.branches" = "origin/branches"
+"fleet.open-lists" = "github/open-lists/<key>"
 "retro-due.issues" = "github/issues/<key>"
 "retro-due.pulls" = "github/pulls/<key>"
 "retro-due.tracker" = "origin/tracker"
+"github.open-lists" = "github/open-lists/<key>"
+"work-queue.open-lists" = "github/open-lists/<key>"
+"work-queue.issue-lists" = "github/issue-lists/<key>"
+"work-queue.pull-lists" = "github/pull-lists/<key>"
+"work-queue.issues" = "github/issues/<key>"
+"work-queue.pulls" = "github/pulls/<key>"
+"work-queue.comments" = "github/comments/<key>"
+"work-queue.findings" = "fleet/findings"
+"work-queue.branches" = "origin/branches"
+"work-queue.due" = "retro-due/due"
+"work-queue.roots" = "work-root/roots"
+"work-queue.local" = "work-root/local"
 # The streamed commands' GitHub steps (docs/settings.md "Hand-offs through the relay").
 "integration.step" = "github.step"
 "issues.step" = "github.step"

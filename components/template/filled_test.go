@@ -294,7 +294,7 @@ func TestTheComponentsVerbFillTakesAWholeDocumentAndAnswersItsCorrections(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := strings.Replace(strings.Replace(document, "## Goal\n", "## goal\n", 1), "## Blocked by\n", "### blocked by\n", 1)
+	body := strings.Replace(strings.Replace(document, "## Goal\n", "## goal\n", 1), "## Package kind\n", "### package kind\n", 1)
 	answer, err := Component.Serve(context.Background(), "fill", map[string]any{"template": "work", "body": body, "raw": raw, "title": *title})
 	if err != nil {
 		t.Fatalf("the verb refused a body that differs only in its headings: %v", err)
@@ -308,8 +308,8 @@ func TestTheComponentsVerbFillTakesAWholeDocumentAndAnswersItsCorrections(t *tes
 	for _, c := range got.Corrections() {
 		kinds = append(kinds, [2]string{c.Field, strings.Join(c.Kinds, " ")})
 	}
-	if asJSON(kinds) != `[["blocked_by","heading"],["goal","heading"]]` || !strings.Contains(got.Document(), "<!-- se:corrected heading -->\n") ||
-		!strings.Contains(got.Document(), "\n## Goal\n") || !strings.Contains(got.Document(), "\n## Blocked by\n") {
+	if asJSON(kinds) != `[["goal","heading"],["package_kind","heading"]]` || !strings.Contains(got.Document(), "<!-- se:corrected heading -->\n") ||
+		!strings.Contains(got.Document(), "\n## Goal\n") || !strings.Contains(got.Document(), "\n## Package kind\n") {
 		t.Fatalf("the verb answered %s and the document\n%s", asJSON(kinds), got.Document())
 	}
 	if _, err := Component.Serve(context.Background(), "fill", map[string]any{"template": "work", "body": body, "fields": fields, "raw": raw}); err == nil || !strings.Contains(err.Error(), "not both") {
@@ -320,7 +320,7 @@ func TestTheComponentsVerbFillTakesAWholeDocumentAndAnswersItsCorrections(t *tes
 // A template manifest (SE#1841) is filled on the same path: a fill something refuses makes no
 // filled template, by its fields or by its whole document, and each refusing line says why.
 func TestARefusedFillOfATemplateManifestMakesNothing(t *testing.T) {
-	catalog, err := loadFixture(fixtureFiles(readCases(t)["manifests.json"]))
+	catalog, err := loadFixture(fixtureFiles(fixture(t, "manifests")))
 	if err != nil {
 		t.Fatal(err)
 	}

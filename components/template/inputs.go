@@ -10,13 +10,13 @@ import (
 	"unicode/utf16"
 )
 
-// A document's recorded inputs (scripts/templates.py "Version"): the effective fields and rules of
+// A document's recorded inputs (the package doc, "Version"): the effective fields and rules of
 // the template it was filled from, as one line under its marker (`<!-- se:inputs <name> <json> -->`)
 // or, for a file, in its front matter (`se_inputs_<name>: <json>`). Parse reads a document with
 // them, so a template that moves on does not change what an existing document is checked against.
 var inputsPattern = regexp.MustCompile(`(?m)^(?:<!-- se:inputs |se_inputs_)([\w-]+)(?: |: )(\{[^\n]*\})(?: -->)?\r?$\n?`)
 
-// inputData is templates.py `input_data` of a template: each attribute that differs from its
+// inputData is the input data of a template: each attribute that differs from its
 // default, without the runtime ones (rule, path, source root, example, code).
 func inputData(t *Template) Object {
 	o := Object{}
@@ -129,7 +129,7 @@ func fieldData(f *Field) Object {
 	return o
 }
 
-// inputPayload is templates.py `input_payload`: Python's json.dumps of the input data with sorted
+// inputPayload is Python's json.dumps of the input data with sorted
 // keys, ASCII only and no spaces, `<` and `>` escaped so the line stays one HTML comment.
 func inputPayload(t *Template) string {
 	var b strings.Builder
@@ -145,7 +145,7 @@ func inputLine(t *Template) string {
 	return "<!-- se:inputs " + t.Name + " " + inputPayload(t) + " -->"
 }
 
-// recordInputs is templates.py `record_inputs`: body with the inputs line under the marker naming
+// recordInputs is body with the inputs line under the marker naming
 // the template, where the body records none yet.
 func recordInputs(t *Template, body string) string {
 	if t.IsAdapter() || t.Message != "" || t.writesFile() {
@@ -180,7 +180,7 @@ func markerOf(t *Template, body string) string {
 	return ""
 }
 
-// inputsFor is templates.py `inputs_for`: the template a body is read with, its recorded inputs
+// inputsFor is the template a body is read with, its recorded inputs
 // where they hold the version it records. The Go engine reads no template history, so a recorded
 // version without inputs reads against the template.
 func inputsFor(t *Template, body string) (*Template, error) {
@@ -206,12 +206,12 @@ func inputsFor(t *Template, body string) (*Template, error) {
 		if recorded == t.Version {
 			return t, nil
 		}
-		return nil, fail("templates: %s records %s, but its saved inputs are %s; restore that version or run `templates.py renew %s --body-file <file>`", t.Name, recorded, frozen.Version, t.Name)
+		return nil, fail("templates: %s records %s, but its saved inputs are %s; restore that version or run `se templates renew %s --body-file <file>`", t.Name, recorded, frozen.Version, t.Name)
 	}
 	return t, nil
 }
 
-// inputTemplate is templates.py `input_template`: the template recorded input data describes.
+// inputTemplate is the template recorded input data describes.
 func inputTemplate(data any) (*Template, error) {
 	o, ok := data.(Object)
 	if !ok {

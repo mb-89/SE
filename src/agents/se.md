@@ -120,21 +120,22 @@ its tools.
   `work_tickets.py file`, labelled as the work model's [Issues](../skills/work-model/SKILL.md#issues)
   says: title = branch name, carrying only the task (goal, the user's requirement verbatim, design owner, numbered
   requirements, file ownership when packages share files, acceptance, verification).
-  - Work on one part is one issue ([Same part, one issue](../skills/work-model/SKILL.md#issues)):
-    before filing, check the open work issues for one on the same part and add to it; where
-    `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
-  - Write its body file, `.se/issues/<name>.md`, with `templates.py fill work-file --path <file>`
+  - Every issue is atomic and on exactly one part
+    ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)):
+    file each feature and each fix on its own with `--part <name>` (`--fix` for a fix), naming a
+    part `work_tickets.py part list` lists, or one you add with `part add`; link each blocker
+    natively with `--blocked-by <n>`.
+  - Write its body file, `.se/issues/<name>.md`, with `se templates fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../../docs/templating.md#templates)).
-  - A bug fix rides on the next issue, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)
-    says: a comment on the earliest next related issue, and a bug issue of its own only when no
-    issue is running.
+  - A bug fix rides on the box that holds its part, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)
+    says: its own issue, labelled `fix`, which that box's next pull takes.
   - Split its requirements by the repository that owns them: a work issue holds only what its
     own repository can meet. A part another repository's code owns becomes that repository's
     issue.
-    - The work issue that needs that part is blocked by its release at a version its pin admits,
-      its Blocked by line `<owner>/<repository>#<n>, released in v<x.y.z>`.
-    - `work_tickets.py file` refuses another repository's issue there that names no release.
+    - The work issue that needs that part names its release in its Requirements, at a version
+      its pin admits, `<owner>/<repository>#<n>, released in v<x.y.z>`; it has no Blocked by,
+      which `work_tickets.py file` refuses.
   - Each premise its Approach states about the code (a term, a capability, a cause) names how it
     was checked, the file and line read or the command run, as the
     [work template](../../templates/work.md)'s Approach says; `file` refuses one that names none.
@@ -189,6 +190,9 @@ its tools.
   - Start exactly one integrator session for each repository you dispatch into; its prompt is
     `templates/integrator-prompt.md` filled: the repository, the main checkout and your session
     (for escalations).
+  - Where the person scopes the work ("work on these three issues"), the prompt's `scope` holds
+    one row per issue they named, `Scope: #<n>`: the integrator passes them to every `integrate`
+    and `start` as `--scope <n>[,<n>...]`, so it starts nothing else.
   - Every role's prompt is its template filled, as `work_tickets.py message write <role>-prompt
     --fields-json '<fields>'` prints it; it refuses a prompt without its repository or its session
     to report to, naming the field.
@@ -262,9 +266,9 @@ its tools.
   - a message that relays the person's instruction quotes them with the date and says they asked
     for it; a decision that belongs to the person is never asked of another agent.
 - **Reports** (a review comment, a retro, an overhaul, a check) carry findings, never issues: you
-  alone turn them into work, after reading the report. Bundle related findings into one work
-  issue, and send rule or principle changes to the person's decision deck, never as separate
-  issues
+  alone turn them into work, after reading the report. File each finding as its own atomic work
+  issue on its part, so one box runs the findings of one part, and send rule or principle changes
+  to the person's decision deck, never as separate issues
   ([wrk-007](../skills/work-model/references/rules.md#wrk-007-one-piece-of-work-one-issue-no-command-files-issues-on-its-own)).
 - **Small fixes and process improvements** ([wrk-012](../skills/work-model/references/rules.md#wrk-012-fix-small-things-where-you-find-them)):
   an uncontroversial one (a guidance or rule wording, a doc line) rides on a worker already
@@ -275,8 +279,8 @@ its tools.
   guidance note of at most three sentences, riding on a running worker as above.
 - **Unblock others first** ([Unblock others first](../skills/work-model/references/scheduling.md#unblock-others-first)):
   your scope is the whole system, a worker's its own batch, and you do not do the work.
-  - Issues are atomic: a new feature is its own issue; a bug fix rides as a comment on the next
-    related issue.
+  - Issues are atomic: a new feature is its own issue, and so is a bug fix, labelled `fix`, which
+    the box that holds its part takes.
   - You create every dependency link, GitHub's native one, meaning the whole issue, when you file
     an issue or change one that others then depend on; no body text repeats it.
   - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs

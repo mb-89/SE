@@ -67,16 +67,26 @@ between columns, as obs-components prints it. SE's start reports its offers
 ([`se.toml`](modules.md#setoml)). Nobody types it after the first, and a landing never moves it: each
 landing only records its release kind, and the version moves when SE asks for a release.
 
+A repository made from the `software` template keeps its version in `release.toml` at its root
+instead, its one owner: se.toml then names none, and each command that reads it refuses both.
+
+Each landing is the release there. Before the suite, it writes the version its kind gives after
+the integration branch's into the merge and runs `release_build`. The push cuts the tag through
+the repository's own `release.yml`, so nothing calls `release`, which only names the version.
+
+A `release.toml` that se.toml `[binary] release` names is that binary's, which
+[Component versions](#component-versions) assign, as kern's; se.toml stays the project's owner.
+
 Each integration is a first-parent commit whose message starts `Integrate <branch>` and states its
 kind in the trailer `Release-kind: major|minor|patch`: the merge `integrate` builds, and on the
 integration branch the one commit it lands as ([Landing on main](#landing-on-main)).
 `integrate` writes it, and `work_tickets.py release-trailer` prints it:
 
-- on a re-integration (an integration `Integrate <branch>` of the same branch is already on the
-  integration branch) the field report's "Re-integration kind", `patch` unless it says otherwise;
-- else the field report's "Release kind", which the
-  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns; a missing or unknown kind is
-  refused before anything is merged.
+- the field report's "Release kind", which the
+  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns, on every
+  landing, a second round of a branch that landed before too: what the landing changes decides
+  it, never whether its branch landed before; a missing or unknown kind is refused before
+  anything is merged.
   - `field-report --draft` only proposes it; the worker keeps or replaces it by what changed.
   - It proposes the kind a breaking change takes at the project's `version` where the work
     issue's "Package kind" says "breaking"; else by the kind of work it names (or an old name's
@@ -237,6 +247,9 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      commit the checkout stood at, which shares the checkout's `.se`; the merge, checks and
      suites act on the checkout. A branch that moves a file that code reads still lands, and
      keeps no old copy of it (`work_tickets.py` `from_starting_tree`).
+   - Its git runs the starting tree's hooks too: their `core.hooksPath` comes through git's
+     environment configuration, so a branch that changes a hook or what one reads lands like any
+     other, and the checkout's config is never written (`starting_tree_environment`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
      report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the
@@ -499,6 +512,27 @@ its own repository.
   the same merge, also where the branch moved it by hand.
   - `tests/test_component_versions.py` fails where a file pins a component's current tag and is
     not on the list.
+
+### Version copies
+
+A package manager reads the version from its own file, so beside its owner (se.toml, release.toml,
+or a binary's root release.toml where se.toml names none, as kern's) a project holds copies.
+
+They are one list, `scripts/work_tickets.py` `VERSION_COPIES`: pyproject.toml's static
+`[project].version`, uv.lock's entry of that project and package.json's top-level `"version"`,
+each at the root where it holds one and git does not ignore it.
+
+- **The release writes them:** `release` and each landing that raises release.toml write the new
+  version into every copy in the same commit, before `release_build` runs.
+- **Every landing writes them:** `integrate` writes the owner's version into each copy of the merge
+  before the suite, so a stale copy follows its owner from the next landing on.
+- **A disagreement is refused:** where the files still disagree after the write, the release and
+  the landing are refused, naming each file and its version, and so is a first tag whose copies
+  disagree, as it writes nothing.
+  - go.mod's module path names the major (`/v<n>` from 2, none below). It moves with the module
+    path and its imports in the branch that breaks, so nothing writes it.
+- **Derived, not copied:** a language that reads release.toml itself holds no copy: the
+  `software-go-library` template embeds it as its `Version`.
 
 ### Release tags
 

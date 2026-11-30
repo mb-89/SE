@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import child_environment
+import se_runtimes
 
 ROOT = Path(__file__).resolve().parents[1]
 # The decision skill's worked example, the one note that asks for a verdict (its decks build from it).
@@ -39,20 +40,19 @@ def build(se: Path, *arguments: str, env: dict[str, str] | None = None) -> subpr
 # tests/ holds its first line.
 FAKE_HELP = "fake se help, the stand-in of the suite for the help of se\nusage: fake\n"
 RUNTIME = ROOT / ".se" / ".runtime" / "runme-se"
-CONF = ROOT / "RUNME.conf"
 
 
 def fakes(folder: Path, log: Path) -> Path:
-    """Fill ``folder``, put first on PATH, with a fake for every need of SE's RUNME.conf, so the build's
+    """Fill ``folder``, put first on PATH, with a fake for every need of SE's RUNME entries, so the build's
     RUNME installs nothing and reaches no network: ``se`` prints FAKE_HELP; each other command need
     that PATH lacks exits 0. Returns the file to set as BASH_ENV, which every non-interactive bash
     reads first: where bash runs RUNME's ``get se`` line, it writes RUNME's se need in its working
     folder, records that folder in ``log`` and ends that bash; every other bash goes on. Not a fake
     ``bash`` on PATH: Git for Windows' sh puts its own /usr/bin before PATH."""
     folder.mkdir()
-    conf = CONF.read_text(encoding="utf-8")
+    conf = se_runtimes.runme_lines(ROOT)
     home = Path(os.environ.get("HOME", str(Path.home())))
-    extra = [str(home / line.split()[1][2:]) for line in conf.splitlines() if line.startswith("path ~/")]
+    extra = [str(home / line.split()[1][2:]) for line in conf if line.startswith("path ~/")]
     lookup = os.pathsep.join([os.environ.get("PATH", ""), *extra])
     assert shutil.which("bash", path=lookup), "the build's RUNME needs a bash on PATH"
 
@@ -61,7 +61,7 @@ def fakes(folder: Path, log: Path) -> Path:
         (folder / name).chmod(0o755)
 
     write("se", f"printf '%s' '{FAKE_HELP}'\n")
-    for name in sorted({line.split()[3] for line in conf.splitlines()
+    for name in sorted({line.split()[3] for line in conf
                         if line.startswith("need ") and line.split()[2] == "command"} - {"se", "bash"}):
         if not shutil.which(name, path=lookup):
             write(name, "exit 0\n")

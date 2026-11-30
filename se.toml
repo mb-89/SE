@@ -33,6 +33,34 @@ authored_content = [
     "docs.md",
 ]
 
+# SE's declaration for the generic RUNME: what SE needs on a machine with only its package manager,
+# and SE's command line, one entry a string. RUNME.sh's header owns the format.
+[runme]
+lines = [
+    'path ~/.local/bin',
+    'path ~/.se/bin',
+    'need git command git',
+    'get git winget Git.Git',
+    'get git apt git',
+    'get git dnf git',
+    'get git brew git',
+    'need curl command curl',
+    'get curl apt curl',
+    'get curl dnf curl',
+    'need bash command bash',
+    'get bash apt bash',
+    'get bash dnf bash',
+    'need claude command claude',
+    'get claude unix curl -fsSL https://claude.ai/install.sh | bash',
+    'get claude windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"',
+    'need uv command uv',
+    'get uv unix curl -LsSf https://astral.sh/uv/install.sh | sh',
+    'get uv windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"',
+    'need se file .se/.runtime/runme-se',
+    'get se any bash scripts/bootstrap.sh --binary',
+    'run se',
+]
+
 # SE builds its own binary, kern's core plus SE's Go components (components/README.md). This names
 # where that binary's release.toml lives; se_bootstrap.py fetches, builds and starts it instead of the
 # bare kern (SE's docs/go-core.md "How the binary arrives"). An application with no Go components
@@ -141,6 +169,13 @@ command = ["uv", "run", "pytest", "-q", "-n", "0", "tests/beside_new_app.py"]
 target_seconds = 30
 limit_seconds = 90
 
+# The Go library `se new repo --kind go-library` scaffolds (docs/settings.md "Version copies"): Go
+# formats, vets and tests it, and its built package reports the version a raised release.toml names.
+[tests.beside.new-library]
+command = ["uv", "run", "pytest", "-q", "-n", "0", "tests/beside_new_library.py"]
+target_seconds = 20
+limit_seconds = 60
+
 # SE's commands as components against the real core (docs/start.md "Commands as components"): it builds
 # kern's binary with Go's cache warm, places the four components and calls through them.
 [tests.beside.se-components]
@@ -195,8 +230,10 @@ version = "^0.6.0"
 [workers]
 local = 4
 
-[timeline]
-repositories = ["SE", "obs", "kern", "obs-html"]
+# The work root where no host opens one, as where CI builds the Timeline: the repositories being
+# worked on, each beside SE's home (components/README.md "The work queue"). A host's own folders win.
+[work]
+repositories = ["SE", "obs", "kern", "obs-html", "obs-html-style-generic"]
 
 # The repositories SE watches for outside issues, each with the last issue number that existed
 # before the fleet marked its own (work model "Outside issues"); a bare name lies beside SE's home.
@@ -247,24 +284,18 @@ subset_tests = "warn"
 # examines every one of them (templates/overhaul-questions.md).
 [long_files]
 "scripts/work_tickets.py" = "the work model's one command, nine jobs (tickets, issues, delivery, integration, the suite, upkeep, the GitHub core); its system jobs move to Go component by component (overhaul #1993 finding 9)"
-"scripts/templates.py" = "the Python template engine: parse, check, render, schema and its command line; the Go engine, components/template, takes its jobs over (overhaul #1993 finding 20)"
 "scripts/retro.py" = "the retro's collect, check, deck and file, its due asking the Go trigger (components/review-due); collect and file move out (overhaul #1993 finding 17)"
-"scripts/se_templates.py" = "SE's filing checks on the Python template engine; it goes with that engine (overhaul #1993 finding 20)"
 "scripts/se_modules.py" = "module sync, pins and locks, one job; it moves to Go with the start (overhaul #1993 finding 16)"
 "scripts/overhaul.py" = "the overhaul's read, facts, deck and file; facts stay Python, as they read the syntax tree, and the test and file scrutiny's facts are scripts/overhaul_scrutiny.py's; the rest moves with the retro's (overhaul #1993 finding 17)"
-"scripts/public_check.py" = "the public check's term lists, scan, range gates and allow list; the next overhaul examines it first, to move its term loading, git range reading and allow-list parsing where they belong (overhaul #1993 finding 15)"
 "scripts/se_components.py" = "places SE's commands as kern components, one job; it shrinks as the commands move to Go"
 "components/template/load.go" = "one job, loading a template document, in the Go engine; split if it grows"
 "components/template/check.go" = "one job, checking a template document, in the Go engine; split if it grows"
 "src/skills/work-model/references/rules.md" = "the rule book, one reference read on demand by its anchors, one rule per section"
+"docs/upgrading.md" = "the one upgrade guide, a section per breaking release and its steps, which upgrade_guide.py show prints by version; a past release's sections go once no supported SE upgrades from it"
 "docs/retro-*.md" = "a dated record of one retro's findings, kept whole (the owner's decision, 2026-11-24)"
 "tests/test_work_ticket_issues.py" = "the issue tests of scripts/work_tickets.py; they split with it"
 "tests/test_work_tickets.py" = "the tests of scripts/work_tickets.py's other jobs; they split with it"
-"tests/test_templates.py" = "the tests of scripts/templates.py; they go with the Python engine"
-"tests/test_se_templates.py" = "the tests of scripts/se_templates.py; they go with the Python engine"
-"tests/template_cases.py" = "the cases both template engines answer, one set so Python and Go cannot drift; it goes with the Python engine"
 "tests/test_retro.py" = "the tests of scripts/retro.py; they split with it"
-"tests/test_public_check.py" = "the tests of scripts/public_check.py and of the check workflow's jobs; they split with it"
 "tests/test_se_modules.py" = "the tests of scripts/se_modules.py; they move with it"
 "tests/fake_git.py" = "git's one fake, every git command SE runs answered in memory, held to real git by tests/test_git_door.py"
 "tests/test_git_door.py" = "the git door's contract suite: each command the fake answers, held to real git"

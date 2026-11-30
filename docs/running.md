@@ -164,12 +164,15 @@ uv run --no-project python <se>/scripts/se_workflows.py write <path>...
 ```
 
 - What SE ships: `.github/workflows/` `branch-cleanup.yml`, `kern-battery.yml`, `kern-release.yml`,
-  `release.yml` and `ref-maintenance.yml`, the action `kern-at-pin`, and `RUNME.sh` and `RUNME.ps1`
+  `release.yml`, `ref-maintenance.yml` and `ci-probe.yml`, the action `kern-at-pin`, and `RUNME.sh`
+  and `RUNME.ps1`
   (`SHIPPED` in `scripts/se_workflows.py`). None calls SE at run time, and SE ships no CI
   machinery: a project's CI runs its own tests its own way.
   - The files a project holds as SE has them keep their triggers (`WHOLE`): `RUNME.sh` and
-    `RUNME.ps1`, the installer beside the project's own `RUNME.conf`, and `ref-maintenance.yml`,
-    which its owner triggers by hand. Every other workflow keeps only its `workflow_call`.
+    `RUNME.ps1`, the installer that reads the project's own `se.toml` `[runme]`,
+    `ref-maintenance.yml`, which its owner triggers by hand, and `ci-probe.yml`, the job the
+    session's CI probe dispatches ([Landing without CI](tests.md#landing-without-ci)). Every other
+    workflow keeps only its `workflow_call`.
   - RUNME's logic stays shell: it runs before Python and uv are on the machine, uv among what it
     installs, and the same file serves projects that hold no Python. So each file of the pair keeps
     one entry-point test, which runs its table of cases (`tests/test_runme.py`).

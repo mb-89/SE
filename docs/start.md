@@ -67,8 +67,8 @@ guide (`upgrade_guide.py show --json`).
     the tree stops it the same way, such as a found release whose tag points elsewhere than
     `se.lock` records.
   - An optional component missing is one line naming its path, and the start goes on.
-  - A runtime the tree needs and the machine lacks after `RUNME.conf`'s ways stops it the same way,
-    naming the runtime, the components that need it and the remedy
+  - A runtime the tree needs and the machine lacks after `se.toml` `[runme]`'s ways stops it the
+    same way, naming the runtime, the components that need it and the remedy
     ([docs/components.md "Runtimes"](components.md#runtimes)).
 - `start-status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
   (`--cache`, or `SE_START_CACHE`), so it answers within a second. A check older than an hour, or
@@ -185,8 +185,9 @@ no Go components. The plugin's hooks start the binary and post every session eve
   - Where the binary is not in place yet, it sets nothing and says so in one line; the next start
     sets them. `setup.sh` and `setup.ps1`, through `se_setup.py`, name the stopped hooks with
     `se stopped-hooks`, placing the binary with `bootstrap.sh --binary` where it is missing.
-- **RUNME** places the binary once, with `bootstrap.sh --binary` (RUNME.conf's `get se` line): it
-  fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and starts nothing.
+- **RUNME** places the binary once, with `bootstrap.sh --binary` (the `get se` entry of `se.toml`
+  `[runme]`): it fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and
+  starts nothing.
 - **Every other event** (SessionEnd, SubagentStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop
   and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, a launcher that
   execs the named binary as `se session-hook <event>` with the host's JSON. The binary decides
@@ -225,6 +226,10 @@ installed now, as after an update ([The update](boot.md#the-update)); the greeti
   per kind of start, so a clear or a compaction is not taken for the session's own start again.
 - **A compaction** skips the steps that already ran: the refresh, the components, the commit
   identity, the hooks and the file gate. A clear runs every step, as a new start.
+- **The guidance record**: a compaction and a clear empty the agent's context, so each start of
+  either clears the session's record of the notes printed to it, in the core and in its file
+  (`se_guidance.py forget`), and the next guidance call prints them again
+  ([Once per session](guidance.md#once-per-session)).
 - **The binary**: where the binary the last start named for the checkout (`kern.path`) is another
   than this start's, as after an update moved its pin, its core is stopped and the new binary's
   core starts, so no hook or MCP call reaches the old one; one line says so.
@@ -344,7 +349,7 @@ as tools. The host spawns it as the session starts; nobody starts anything else.
 - **What the door does not cover.**
   - Where the `se` binary is not in place as the server starts (a fresh machine, or a cloud
     snapshot older than the pin), the door offers only `status` for that whole session; the way to
-    a template there is the command line, `templates.py draft <template> --json`.
+    a template there is the command line, `se templates draft <template> --json`.
   - In a claude.ai cloud session the plugin is the clone in `~/.claude/skills/se` (`se@skills-dir`,
     [Claude Code cloud](install.md#claude-code-cloud)); whether Claude Code starts that plugin's
     `mcpServers` is not measured.

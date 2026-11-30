@@ -28,6 +28,7 @@ import pytest
 
 import child_environment
 import fake_processes as fake_programs
+import go_door
 import se_bootstrap
 import se_modules
 from shell_paths import BASH, WINDOWS, drop_tool, link_tools, sh, tool_path
@@ -253,6 +254,9 @@ def se_binary(machine: Machine):
         if verb == "start-hooks":
             machine.calls.append(f"hooks {said}")
             return 0
+        if verb == "templates":
+            machine.calls.append(f"file gate {said}")
+            return 0
         if verb == "start-status":
             machine.calls.append(f"greeting {said}")
             return 1 if "status-fails" in machine.flags else fake_programs.Answer(0, GREETING)
@@ -279,6 +283,8 @@ def script_call(machine: Machine, name: str):
         machine.calls.append(f"{name} {words}")
         if name == "se_modules.py" and "kern-sync-fails" in machine.flags:
             return fake_programs.Answer(1, "error: module kern: git clone failed\n")
+        if name == "se_guidance.py" and "forget-fails" in machine.flags:
+            return 2
         return 0
     return answer
 
@@ -357,7 +363,7 @@ def machine(tmp_path, monkeypatch, fake_processes, fake_shell) -> Machine:
     monkeypatch.setattr(se_bootstrap, "download", download)
     monkeypatch.setattr(se_bootstrap, "detach", detach)
     fake_processes.on(lambda invocation: Path(invocation.words[0]).parent == found.bin.parent, se_binary(found))
-    for name in ("se_modules.py", "work_tickets.py", "se_templates.py"):
+    for name in ("se_modules.py", "work_tickets.py", "se_guidance.py"):
         fake_processes.on(name, script_call(found, name))
     fake_processes.on("go", go_build(found))
 
@@ -413,7 +419,7 @@ def start_steps(machine: Machine) -> dict[str, bool]:
             "modules": any(line.startswith("components start-components") for line in log),
             "identity": any(line.startswith("work_tickets.py identity ") for line in log),
             "hooks": any(line.startswith("hooks start-hooks") or "core.hooksPath of " in line for line in log),
-            "file gate": any(line.startswith("se_templates.py gate --runtime ") for line in log)}
+            "file gate": any(line.startswith("file gate templates gate --runtime ") for line in log)}
 
 
 def kern_calls(machine: Machine) -> list[str]:
@@ -571,7 +577,7 @@ def test_a_session_start_starts_the_kern_on_this_machine_and_hands_it_the_start(
     assert not any(line.startswith("download") for line in machine.calls), "a binary already here needs no network"
     assert "app-binary" in machine.calls
     # Every later hook finds the binary where the start named it (scripts/se_hook.sh).
-    assert (machine.project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
+    assert go_door.session_file(machine.project).read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
 
 
 def test_a_copilot_start_finds_the_project_by_its_cwd_greets_as_copilot_and_hands_kern_snake_case(machine, monkeypatch):
@@ -620,6 +626,38 @@ def test_a_start_after_a_compaction_skips_the_refresh_modules_identity_and_hooks
     assert greeting_call(machine)
 
 
+# The guidance record at a clear or a compaction (docs/start.md "Clear and compact"): the notes
+# printed to the session are gone from its context, so its start clears their record.
+
+def forget_calls(machine: Machine) -> list[str]:
+    return [line for line in machine.calls if line.startswith("se_guidance.py ")]
+
+
+@pytest.mark.parametrize("source", ("compact", "clear"))
+def test_a_clear_or_compaction_clears_the_sessions_guidance_record_after_the_core_starts(machine, source):
+    result = run(machine, "--hook", stdin=START.replace("}", f',"source":"{source}"}}'))
+    assert result.returncode == 0 and result.stdout == GREETING
+    assert forget_calls(machine) == [f"se_guidance.py forget --session s1 --root {machine.project}"]
+    starts = [index for index, line in enumerate(machine.calls) if line.startswith("kern start")]
+    assert starts and starts[0] < machine.calls.index(forget_calls(machine)[0]), \
+        "the record is cleared in the core this start started"
+
+
+@pytest.mark.distinct("asserts the session's own start keeps its record")
+def test_a_sessions_own_start_leaves_its_guidance_record(machine):
+    assert run(machine, "--hook", stdin=START).stdout == GREETING
+    assert forget_calls(machine) == []
+
+
+def test_a_record_not_cleared_after_a_compaction_is_said_with_the_command(machine):
+    machine.flags.add("forget-fails")
+    result = run(machine, "--hook", stdin=START.replace("}", ',"source":"compact"}'))
+    assert result.returncode == 0
+    assert any(line.startswith("greeting start-status ") and "the guidance record of session s1 was "
+               "not cleared after the compact; run: " in line and "se_guidance.py forget --session s1"
+               in line for line in machine.calls)
+
+
 # The reload at a clear or a compaction (docs/start.md "Clear and compact"): SE's version from its
 # manifest, as session_reload reads it.
 SE_VERSION = __import__("json").loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
@@ -635,7 +673,7 @@ def test_a_clear_or_compaction_after_an_update_reloads_the_core_and_the_guidance
     old.chmod(0o755)
     runtime = machine.project / ".se" / ".runtime"
     runtime.mkdir(parents=True)
-    (runtime / "kern.path").write_text(f"{P(old)}\n", encoding="utf-8", newline="\n")
+    (runtime / go_door.SESSION_FILE.name).write_text(f"{P(old)}\n", encoding="utf-8", newline="\n")
     record = machine.home / ".se" / ".runtime" / "sessions" / "s1"
     record.parent.mkdir(parents=True)
     record.write_text("SE 0.0.1 at /old/se\n", encoding="utf-8", newline="\n")
@@ -649,7 +687,7 @@ def test_a_clear_or_compaction_after_an_update_reloads_the_core_and_the_guidance
             "reread the agent file the hand-over names") in greeting
     assert greeting.endswith(f"--kern-bin {P(machine.bin)}")
     assert record.read_text(encoding="utf-8") == f"SE {SE_VERSION} at {P(ROOT)}\n"
-    assert (runtime / "kern.path").read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
+    assert (runtime / go_door.SESSION_FILE.name).read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
 
 
 def test_a_start_on_the_same_se_and_binary_reloads_nothing(machine):
@@ -721,20 +759,20 @@ def test_every_other_start_runs_every_step(machine, source):
     assert start_steps(machine) == dict.fromkeys(("refresh", "modules", "identity", "hooks", "file gate"), True)
 
 
-def test_the_start_writes_the_file_gates_line_through_se_templates_and_removes_it_without_se_toml(machine):
+def test_the_start_writes_the_file_gates_line_through_the_binary_and_removes_it_without_se_toml(machine):
     """se_hook.sh guards the file tools only where the start left templates-files (docs/templating.md
-    "Templates"): `se_templates.py gate --runtime` writes it where a template claims a path and removes
-    it otherwise (tests/test_se_templates.py); a project without se.toml loses a line an earlier start left."""
+    "Templates"): the binary's `se templates gate --runtime` writes it where a template claims a path and
+    removes it otherwise (components/template); a project without se.toml loses a line an earlier start left."""
     assert run(machine, "--hook", stdin=START).returncode == 0
-    assert [line for line in machine.calls if "se_templates.py" in line] == [
-        f"se_templates.py gate --runtime {machine.project}"]
+    assert [line for line in machine.calls if line.startswith("file gate ")] == [
+        f"file gate templates gate --runtime {machine.project} --se {ROOT}"]
     line = machine.project / ".se" / ".runtime" / "templates-files"
     line.parent.mkdir(parents=True, exist_ok=True)
     line.write_text("claimed\n", encoding="utf-8")
     (machine.project / "se.toml").unlink()
     machine.calls.clear()
     assert run(machine, "--hook", stdin=START).returncode == 0
-    assert not line.exists() and not any("se_templates.py" in line for line in machine.calls)
+    assert not line.exists() and not any(line.startswith("file gate ") for line in machine.calls)
 
 
 def test_the_session_finds_se_on_its_path_by_a_stable_name(machine, monkeypatch):
@@ -893,8 +931,8 @@ def test_a_start_outside_a_git_checkout_starts_the_core_for_ses_root(machine, mo
     result = run(machine, "--hook", "--se", str(se), stdin=START)
     assert result.returncode == 0 and result.stdout == GREETING
     assert kern_calls(machine) == [f"kern start --root {se} --home {se}", f"kern hook SessionStart --root {se} <<{START}"]
-    assert (se / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
-    assert not (machine.project / ".se" / ".runtime" / "kern.path").exists(), "the project's hooks fail open"
+    assert go_door.session_file(se).read_text(encoding="utf-8") == f"{P(machine.bin)}\n"
+    assert not go_door.session_file(machine.project).exists(), "the project's hooks fail open"
     assert greeting_call(machine).endswith(f"--kern-bin {P(machine.bin)}")
     assert (f'export PATH="{se_bootstrap.bash_path(machine.home)}/.se/bin:$PATH"'
             in env_file.read_text(encoding="utf-8").splitlines())
@@ -969,7 +1007,7 @@ def test_the_switch_rows_default_is_the_starts_behaviour(machine):
     [row] = [switch for switch in se_switches.load().switches if switch.name == "SE_HOOK_CORE"]
     assert (row.default, row.reader) == ("on", "scripts/se_bootstrap.py")
     assert run(machine, "--hook", stdin=START).returncode == 0
-    assert kern_calls(machine) and (machine.project / ".se" / ".runtime" / "kern.path").exists()
+    assert kern_calls(machine) and go_door.session_file(machine.project).exists()
 
 
 def test_an_empty_hook_core_variable_starts_as_unset(machine, monkeypatch):
@@ -1010,7 +1048,7 @@ def test_hook_core_off_starts_no_core_and_says_so(machine, monkeypatch, variable
         monkeypatch.setenv(name, value)
     runtime = machine.project / ".se" / ".runtime"
     runtime.mkdir(parents=True)
-    (runtime / "kern.path").write_text(f"{P(machine.bin)}\n", encoding="utf-8")  # an earlier session's
+    (runtime / go_door.SESSION_FILE.name).write_text(f"{P(machine.bin)}\n", encoding="utf-8")  # an earlier session's
     env_file = machine.home / "env"
     monkeypatch.setenv("CLAUDE_ENV_FILE", str(env_file))
     result = run(machine, "--hook", stdin=START)
@@ -1020,7 +1058,7 @@ def test_hook_core_off_starts_no_core_and_says_so(machine, monkeypatch, variable
     assert machine.locates == 1
     assert not any(line.startswith("download") for line in machine.calls)
     assert any(line.startswith("hooks start-hooks ") for line in machine.calls)
-    assert not (runtime / "kern.path").exists() and not (runtime / "kern-session-start.json").exists()
+    assert not (runtime / go_door.SESSION_FILE.name).exists() and not (runtime / "kern-session-start.json").exists()
     assert not env_file.exists() or "/.se/bin" not in env_file.read_text(encoding="utf-8")
     greeting = greeting_call(machine)
     reason = note.removeprefix("SE: no core at this start: ").removesuffix("; the hooks answer without one")
@@ -1046,14 +1084,14 @@ def test_a_local_file_that_does_not_say_off_leaves_the_hooks_on(machine, text):
     assert kern_calls(machine) and "no core at this start" not in greeting_call(machine)
 
 
-# --binary (RUNME.conf's `get se` line): the binary placed and linked, nothing started. It writes
+# --binary (the `get se` entry of se.toml's [runme]): the binary placed and linked, nothing started. It writes
 # into the SE it runs from (.se/.runtime/runme-se), so these run with an SE of their own.
 def placed(machine: Machine, root: Path) -> None:
     """The binary in place and linked as its stable name, RUNME's record written, nothing started."""
     assert os.access(machine.bin, os.X_OK)
     assert machine.bin.with_name(NAME + EXE).exists()
     assert (root / ".se" / ".runtime" / "runme-se").read_text(encoding="utf-8") == f"{APP_VERSION}\n"
-    assert not (root / ".se" / ".runtime" / "kern.path").exists()
+    assert not go_door.session_file(root).exists()
     assert not kern_calls(machine), "--binary starts nothing"
     assert not any(" sync" in line or " identity " in line or "start-hooks" in line for line in machine.calls)
 

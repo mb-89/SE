@@ -28,12 +28,12 @@ generators:
       - components/*/component.toml
     check: ["uv", "run", "python", "scripts/work_tickets.py", "docs", "--check"]
     regenerate: ["uv", "run", "python", "scripts/work_tickets.py", "docs"]
-  - generator: templates.py interfaces
+  - generator: interfaces.py write
     source: templates/
     outputs:
       - scripts/interfaces/*.json
-    check: ["uv", "run", "python", "scripts/templates.py", "interfaces", "--check"]
-    regenerate: ["uv", "run", "python", "scripts/templates.py", "interfaces"]
+    check: ["uv", "run", "python", "scripts/interfaces.py", "check"]
+    regenerate: ["uv", "run", "python", "scripts/interfaces.py", "write"]
   - generator: api_surface.py write
     source: scripts/*.py
     outputs:
@@ -56,12 +56,6 @@ generators:
     outputs:
       - tests/recorded/*.txt
     held_by: tests/test_recorded_outputs.py
-  - generator: tests/template_cases.py
-    source: scripts/templates.py
-    outputs:
-      - components/template/testdata/cases/*.json
-    held_by: tests/test_template_cases.py
-    regenerate: ["uv", "run", "python", "tests/template_cases.py"]
   - generator: tests/checks_cases.py
     source: its FILES and PLANTED, and scripts/python_syntax.py
     outputs:
@@ -92,9 +86,16 @@ generators:
   - generator: issues-group-to-go recording
     source: scripts/work_tickets.py's issues commands over a fake GitHub REST API, before they went; Python's difflib
     outputs:
-      - components/delegation/testdata/python-answers/*.json
+      - components/delegation/testdata/python-answers/simple.json
+      - components/delegation/testdata/python-answers/intake.json
+      - components/delegation/testdata/python-answers/filing.json
       - components/delegation/testdata/difflib.json
     unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/delegation/answers_python_test.go and difflib_test.go hold the Go port to them"
+  - generator: starts-to-go recording
+    source: scripts/work_tickets.py's starts over a fake GitHub REST API and the fake git, before they went
+    outputs:
+      - components/delegation/testdata/python-answers/starts-*.json
+    unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/delegation/starts_python_test.go holds the Go port to them"
   - generator: mcp_surface_test.go -golden
     source: SE's live tool list
     outputs:

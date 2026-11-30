@@ -138,6 +138,7 @@ def test_the_launcher_is_named_from_home_where_it_lies_there():
     assert h.launcher_text((home / "se" / "scripts" / "se_mcp.sh").as_posix(), home.as_posix()) == \
         "$HOME/se/scripts/se_mcp.sh"
     windows_home = "\\".join(("C:", "Users", "alice"))  # joined, so the public check sees no profile path
+    # windows-parity: a Windows home's launcher path, as a Windows host registers it
     assert h.launcher_text(windows_home + "\\se\\scripts\\se_mcp.ps1", windows_home) == "$HOME/se/scripts/se_mcp.ps1"
     assert h.launcher_text("/opt/se/scripts/se_mcp.sh", home.as_posix()) == "/opt/se/scripts/se_mcp.sh"
 

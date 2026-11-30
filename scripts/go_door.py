@@ -7,18 +7,24 @@ binary here and keeps no implementation of its own (work issue "go-port-replaces
 Each call runs `se <verb> <lead> <flags>` through the process door, the request's JSON on its
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`), `se queue <command>` (scripts/work_tickets.py
-`queue_status` and `queue_command`, a command line whose answer is its stdout, stderr and exit code). The binary is the session's: the one its
-start named (`.se/.runtime/kern.path` of SE's checkout), else `~/.se/bin/se`, else `se` on the
-PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
+`queue_status` and `queue_command`, a command line whose answer is its stdout, stderr and exit
+code).
+
+In SE's own checkout (`own_checkout`: the call is for this SE and made inside it) the binary is
+the one built from its tree (`tree_binary`, rebuilt where the tree changed), so a check there runs
+the checks of the tree it checks, as CI does. Elsewhere it is the session's: the one its start
+named (`.se/.runtime/kern.path` of SE's checkout, `session_file`), else `~/.se/bin/se`, else `se`
+on the PATH. Where that binary is older than the verb (it answers a usage error, exit code 2: no such
 verb, or no such lead of it), or there is none, the door builds the binary from SE's own
-`components/` with `go run`, so a caller never falls back to a Python original. So it does
+`components/` with `go run`, so a caller never falls back to a Python original; first it asks the
+next binary of that order, which may carry the verb. So it does
 where the binary is older than the checkout's templates: it refuses to load them over an action, a
 kind or a field key a later release added (OLDER_THAN_TREE), as a released binary does until the
 release that carries them reaches the session.
 
 `go_door.py <verb> [<arguments>]` runs `se <verb>` so, for a command line that names no binary
 (se.toml `[tests.checks]`, `[commit_checks]`, as `<se>/scripts/go_door.py`): the value of each of
-PATH_FLAGS made absolute, its stdout printed, its exit code 0 or 1 returned, 2 where it could not
+PATH_FLAGS made absolute, its stdout and stderr printed, its exit code 0 or 1 returned, 2 where it could not
 answer.
 
 Tests answer it through the process door's fake (`tests/fake_processes.py`).
@@ -27,6 +33,8 @@ Tests answer it through the process door's fake (`tests/fake_processes.py`).
 from __future__ import annotations
 
 import argparse
+import functools
+import hashlib
 import json
 import os
 import re
@@ -95,18 +103,112 @@ def older_engine(binary_path: str, stderr: str, root: Path = ROOT) -> str:
             f"to update: {PINNED_REMEDY}")
 
 
-def binary(root: Path = ROOT) -> str:
-    """The `se` binary the door runs: the session's (`kern.path`), else `~/.se/bin/se`, else PATH's."""
+#: The file a session's start names its binary in, below the checkout it started for.
+SESSION_FILE = Path(".se") / ".runtime" / "kern.path"
+#: The folder the binary built from SE's own tree is kept in, one folder per build key (`tree_key`).
+TREE_FOLDER = Path(".se") / ".runtime" / "tree-se"
+
+
+def session_file(root: Path = ROOT) -> Path:
+    """The file in which the session's start named its `se` binary for the checkout `root`."""
+    return Path(root) / SESSION_FILE
+
+
+def own_checkout(root: Path = ROOT) -> bool:
+    """Whether a call for the checkout `root` is made in SE's own checkout: `root` is this SE, its
+    tree holds the binary's source (`components/cmd/se`), and the working directory lies in it. A
+    project's calls, made in the project, keep the session's binary."""
+    here = ROOT.resolve()
     try:
-        named = (root / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
+        return (Path(root).resolve() == here and (here / "components" / "cmd" / "se").is_dir()
+                and Path.cwd().resolve().is_relative_to(here))
+    except OSError:  # a working directory that is gone
+        return False
+
+
+@functools.cache
+def tree_key(root: Path = ROOT) -> str:
+    """What the binary of `root`'s tree is built from, as one digest: every Go source, go.mod and
+    go.sum under components/ but its tests and testdata, and the commit of kern's clone
+    (se_modules.py `kern_dir`). Once per process: no call changes the tree it runs in."""
+    import se_modules
+
+    digest = hashlib.sha256()
+    components = Path(root) / "components"
+    for path in sorted(components.rglob("*")):
+        name = path.relative_to(components).as_posix()
+        if (path.suffix in (".go", ".mod", ".sum") and not name.endswith("_test.go")
+                and "/testdata/" not in f"/{name}" and path.is_file()):
+            digest.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
+    try:
+        digest.update((se_modules.kern_dir(Path(root)) / ".git" / "HEAD").read_bytes())
+    except OSError:
+        pass
+    return digest.hexdigest()[:16]
+
+
+def tree_path(root: Path = ROOT) -> Path:
+    """Where the binary of `root`'s tree is kept: a folder of its build key, so a changed tree
+    builds anew and an unchanged one builds nothing."""
+    return Path(root) / TREE_FOLDER / tree_key(root) / ("se.exe" if os.name == "nt" else "se")
+
+
+def go_build(target: Path, package: str, *flags: str, root: Path = ROOT) -> str:
+    """Build `package` of `root`'s components/ into `target` with go, through a part file the
+    finished build replaces it by, so no reader runs half a binary; the error where it failed,
+    else ""."""
+    part = target.with_name(f"part{os.getpid()}-{target.name}")
+    part.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        built = process_door.run(["go", "build", *flags, "-o", str(part), package], cwd=Path(root) / "components",
+                                 capture_output=True, text=True, check=False)
+    except (OSError, subprocess.SubprocessError) as error:
+        return f"go build {package} failed: {error}"
+    if built.returncode:
+        return f"go build {package} failed:\n{built.stderr}"
+    part.replace(target)
+    part.with_suffix(".h").unlink(missing_ok=True)  # the C header c-shared writes beside it
+    return ""
+
+
+def tree_binary(root: Path = ROOT) -> str | None:
+    """The `se` binary built from `root`'s tree (`tree_path`), built with go where it is missing and
+    the build folders of earlier trees removed; None where go cannot build it, so the door runs the
+    session's binary, saying why."""
+    built = tree_path(root)
+    if built.is_file():
+        return str(built)
+    if shutil.which("go") is None:
+        return None
+    if error := go_build(built, "./cmd/se", root=root):
+        print(f"go_door: the binary of this tree could not be built, so the session's runs: {error}", file=sys.stderr)
+        return None
+    for earlier in built.parent.parent.iterdir():
+        if earlier != built.parent:
+            shutil.rmtree(earlier, ignore_errors=True)  # one a running process holds stays
+    return str(built)
+
+
+def binaries(root: Path = ROOT) -> list[str]:
+    """The `se` binaries the door may run, in its order: in SE's own checkout the binary of its tree
+    alone (`own_checkout`, `tree_binary`); else the session's (`session_file`), `~/.se/bin/se`,
+    PATH's; each once, `se` alone where none is placed."""
+    if own_checkout(root) and (tree := tree_binary(root)):
+        return [tree]
+    try:
+        named = session_file(root).read_text(encoding="utf-8").strip()
     except OSError:
         named = ""
-    if named and Path(named).is_file():
-        return named
     installed = Path.home() / ".se" / "bin" / "se"
-    if installed.is_file():
-        return str(installed)
-    return shutil.which("se") or "se"
+    found = [named if named and Path(named).is_file() else "", str(installed) if installed.is_file() else "",
+             shutil.which("se") or ""]
+    return list(dict.fromkeys(item for item in found if item)) or ["se"]
+
+
+def binary(root: Path = ROOT) -> str:
+    """The `se` binary the door runs first (`binaries`): in SE's own checkout its tree's, else the
+    session's, else `~/.se/bin/se`, else PATH's."""
+    return binaries(root)[0]
 
 
 def release_binary(root: Path = ROOT) -> str | None:
@@ -138,23 +240,28 @@ def start_binary(root: Path = ROOT) -> str:
     return release_binary(root) or binary(root)
 
 
-def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT) -> subprocess.CompletedProcess:
-    """The run of `se <words>`, `request`'s JSON on its stdin (none: empty), the binary chosen for the
-    checkout `root`, built from SE's own `components/` where that binary is older than the call;
-    GoDoorError where no binary answers."""
-    data = "" if request is None else json.dumps(request)
-    engine, too_old = binary(root), ""
-    try:
-        done = process_door.run([engine, *words], input=data,
-                                capture_output=True, text=True, encoding="utf-8")
-        # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
-        if done.returncode != 0 and older_than_tree(done.stderr or ""):
-            too_old = older_engine(engine, done.stderr, ROOT)
-        # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
-        # is no usage error)
-        older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
-    except FileNotFoundError:
-        older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+def completed(words: list[str], request: dict | None = None, *, root: Path = ROOT,
+              stdin: str | None = None) -> subprocess.CompletedProcess:
+    """The run of `se <words>`, `request`'s JSON on its stdin (none: `stdin`, else empty), the binary
+    chosen for the checkout `root`, built from SE's own `components/` where that binary is older than
+    the call; GoDoorError where no binary answers."""
+    data = (stdin or "") if request is None else json.dumps(request)
+    older, done = True, None
+    for engine in dict.fromkeys([binary(root), *binaries(root)]):  # the next where one is older than the call
+        too_old = ""
+        try:
+            done = process_door.run([engine, *words], input=data,
+                                    capture_output=True, text=True, encoding="utf-8")
+            # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
+            if done.returncode != 0 and older_than_tree(done.stderr or ""):
+                too_old = older_engine(engine, done.stderr, ROOT)
+            # (a verb that answers exit code 2 with its answer on stdout, such as `se issues paused`'s plan,
+            # is no usage error)
+            older = (done.returncode == 2 and not (done.stdout or "").strip()) or bool(too_old)
+        except FileNotFoundError:
+            older, done = True, None  # no se binary on this machine, as on a fresh CI runner
+        if not older:
+            break
     if too_old and not (ROOT / "components" / "go.mod").is_file():
         raise GoDoorError(f"{too_old}; the gate refuses rather than skip the check: {done.stderr.strip()}")
     if too_old:
@@ -233,12 +340,29 @@ def finding_note(item: dict, problem: str, what: str, losses: str) -> str:
 
 
 def deprecated(script: str, words: list[str], argv: list[str]) -> int:
-    """A deprecated script's forward to its `se render` verb: it says so in one line on stderr and
-    answers with the verb's output and exit code (docs/upgrading.md "SE 25")."""
-    command = [RENDER, *words, *argv]
-    print(f"{script} is deprecated and goes in the next major release; run: se {' '.join(command)} --se {ROOT}",
-          file=sys.stderr)
-    done = render([*words, *argv])
+    """A deprecated script's forward to its `se render` verb (`forward`)."""
+    return forward(script, [RENDER, *words, *argv, "--se", str(ROOT)])
+
+
+def deprecation(script: str, command: str) -> str:
+    """The line a deprecated script says on stderr: that it goes, and the `command` to run instead."""
+    return f"{script} is deprecated and goes in the next major release; run: {command}"
+
+
+def forward(script: str, words: list[str], *, root: Path = ROOT) -> int:
+    """A deprecated script's forward to `se <words>` (`completed`): it says so in one line on stderr,
+    hands on this process's stdin where it is no terminal, and answers with the verb's output and
+    exit code (docs/upgrading.md "SE 25")."""
+    print(deprecation(script, f"se {' '.join(words)}"), file=sys.stderr)
+    try:
+        stdin = None if sys.stdin is None or sys.stdin.isatty() else sys.stdin.read()
+    except (OSError, ValueError):  # a stdin that cannot be read, as under a test runner
+        stdin = None
+    try:
+        done = completed(words, root=root, stdin=stdin)
+    except GoDoorError as error:
+        print(error, file=sys.stderr)
+        return 2
     sys.stdout.write(done.stdout or "")
     sys.stderr.write(done.stderr or "")
     return done.returncode
@@ -259,12 +383,17 @@ def main(argv: list[str] | None = None) -> int:
     words = [str(Path(word).resolve()) if before in PATH_FLAGS else word
              for before, word in zip(["", *args.words], args.words)]
     try:
-        code, out = call(words, answered=(0, 1))
+        done = completed(words, root=ROOT)
     except GoDoorError as error:
         print(f"go_door.py: se {' '.join(args.words[:1])}: {error}", file=sys.stderr)
         return 2
-    print(out, end="")
-    return code
+    sys.stderr.write(done.stderr or "")  # the verb's warnings, as it said them
+    if done.returncode not in (0, 1):
+        print(f"go_door.py: se {' '.join(args.words[:1])}: exit code {done.returncode}", file=sys.stderr)
+        sys.stdout.write(done.stdout or "")
+        return 2
+    sys.stdout.write(done.stdout or "")
+    return done.returncode
 
 
 if __name__ == "__main__":

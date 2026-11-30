@@ -2,7 +2,7 @@
 # The session's start up to an interpreter; safe to run again after an interruption.
 #
 # Run at every session start by the Claude Code plugin and by Copilot's hooks (.github/hooks/se.json)
-# with --hook, by SE on its first start elsewhere, and with --binary by RUNME (RUNME.conf), which
+# with --hook, by SE on its first start elsewhere, and with --binary by RUNME (se.toml [runme]), which
 # places `se` once. It holds only what runs before Python exists (docs/install.md "Install"):
 #   git      required; cannot be installed without admin rights, so it names the one line to run
 #   uv       installed into the user's home (~/.local/bin) from astral.sh when missing

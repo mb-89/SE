@@ -19,8 +19,9 @@ healthy, until the lease has passed since its newest `Started:` comment; then it
 Where the issue has no such comment, or its comments were not read, the lease cannot be counted:
 it is `no branch` at once, saying why.
 
-Blocks are the `## Blocked by` section of each open issue's body, where `work_tickets.py block`
-writes them.
+Blocks are the lines a routed issue's routing section names under `### Blocked by`; a work issue's
+blockers are GitHub's native links alone, which `work_tickets.py block` and `file --blocked-by`
+make, and the work template has no Blocked by.
 
 Where the core running in the checkout carries SE's fleet component and has read the open issues
 and the open pull requests each as a whole list, it answers from the core's `fleet/findings`
@@ -40,13 +41,47 @@ lists as JSON (each in-progress issue with its comments) and passes them as `--o
 turn's start ([se agent "Turn-start check"](../src/agents/se.md)).
 
 With `--sessions <file>` it also reports each worker session stopped on a usage limit before it
-delivered: the session tools' answers, the sessions `list_sessions` lists, each with the
-`list_events` answer of its `result` and `rate_limit_event` events as `"events"`. The core holds no
-sessions, so the check then reads the fleet itself.
+delivered, and each SE session waiting for input. The file holds the session tools' answers: the
+sessions `list_sessions` lists, each with the `list_events` answer of its `result`,
+`rate_limit_event`, `control_request` and `control_response` events as `"events"`.
+
+The core holds no sessions, so the check then reads the fleet itself.
+
+A session titled `SE/...` whose status bucket is `blocked` is `waiting for input`, named with its
+title and the newest request it waits on: an unanswered permission prompt, else its summary's
+`needs_action`, else the refused tool calls and last paragraph of its newest result. The remedy
+is to answer it, or redirect it to SE, in the same turn
+([integrator](../src/agents/integrator.md)).
 
 `restart_after_limit` is off, built in: the report is all that happens. On, the remedy is to
 resume the session once the limit lifts and comment on its issue the line it quotes, which
-`templates/limit-restart.md` writes, at most once per issue. [scripts/limit_restart.py](../scripts/limit_restart.py) owns what counts.
+`templates/limit-restart.md` writes, at most once per issue. [scripts/limit_restart.py](../scripts/limit_restart.py) owns what counts, for both kinds.
+
+## Work queue
+
+`se work-queue` answers what each role does next, from what is open in the work root: one ordered
+queue per role, `--head` the one next item, with nothing written, claimed or branched. The
+component `work-queue` owns its places, their steps, guidance and templates, its eligibility and
+its order ([components/README.md](../components/README.md#the-work-queue)).
+
+- **The work root** is the repositories the host opened: under Claude Code the project and its
+  added folders, in a cloud session also the sources checked out beside it, each by its origin.
+  Where a host opens none, as on CI, `se.toml` `[work] repositories` names them. `--roots` prints
+  each with its source.
+- **Roles and places.** The worker: its held tickets, then Next. The integrator: Waiting for the
+  integrator, Stuck, Next. The reviewer: Review. SE: Escalations, Stuck, Due, Next where the
+  [worker limit](settings.md#workers) leaves room. The person, only with `--role person`: Needs
+  you, Owner steps. No agent role is offered what needs the person.
+- **Idle.** Once a role's places are empty its queue goes on with Clarify backlog, Open notes and
+  Not delivered; while the fleet is [paused](../src/skills/work-model/references/scheduling.md#pause)
+  every agent role's one item is Paused.
+- **Order.** Within a place: most open issues unblocked first, then the oldest, then the
+  repository's place in the work root, then the lowest number; each item's `why` names them.
+- **Reads.** A partial read says how much it read and since when, never "nothing to do". `--json`
+  is what the MCP tool `work_queue` answers; at a person's terminal it opens one page.
+
+`ready`, `start`, `dispatch`, `queue`, `turn-start`, `fleet-check`, the Timeline and the start
+greeting take their answers from it; a script asks `se work-queue answer` with what it read.
 
 ## Leftovers
 
@@ -76,8 +111,8 @@ lists, each under its lease, which the person starts from the repository's Actio
 `work_tickets.py dispatch` starts a fleet that stopped, with no model: an hour with nothing to start
 costs no model tokens. It reads from GitHub alone:
 
-- the startable work issues, as `ready` lists them: labelled `work` and `ready`, not waiting on a
-  person (labelled `se-person` or `escalated`, or assigned to someone), with no open blocker;
+- the startable work issues, as `ready` lists them: the worker's Next of the
+  [work queue](#work-queue);
 - whether an integrator runs: an open landing pull request (`land/<branch>`), or in-progress work
   whose issue or branch moved within the [fleet lease](#fleet-check).
 
@@ -125,16 +160,23 @@ The same tree may be held by more than one remote or checkout
 
 ## Bug fixes ride along
 
-A bug fix gets no issue of its own: SE adds it as a comment on the earliest next related issue,
-naming the fix and its test, and that issue's worker fixes it on its branch and names it in the
-field report's Delivered table. SE files a bug issue only when no issue is running.
+A bug fix is an atomic issue of its own, labelled `fix` beside its part (`work_tickets.py file
+--part <name> --fix`): the box that holds its part takes it at its next pull, and a fix starts a box
+of its own only where no other ready work exists (the work model's
+[Atomic issues, batched boxes](../src/skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+
+The person, 29 Nov, which the rule follows: "Bugfixes then could also be their own issues, right?
+The idea is just a bug fix just gets put onto an already running box. It doesn't start its new box."
+
+Before it, 27 Nov:
 
 The person, 27 Nov: "In the future, I don't want you to file any more issues for bug fixes. I just want to add bug
 fixes as a comment to one of the next issues. And really only if no issue is running, then you file
 an issue for a bug fix."
 
-The same holds for the fix a partial landing leaves: it rides as a comment on a named next issue
-([integrator](../src/agents/integrator.md)).
+A piece a partial landing leaves is no such fix: its home is an issue that holds its work,
+natively blocked outside the worker's batch
+([Every piece is the worker's](../src/skills/work-model/references/worktrees.md#every-piece-is-the-workers)).
 
 ## Retro due
 

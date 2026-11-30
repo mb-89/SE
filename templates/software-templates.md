@@ -1,15 +1,15 @@
 ---
 # A template repository, found and pinned as SE's template repositories are: what `se new repo
 # <owner>/<name> --kind templates` scaffolds beside the template `software` (scripts/se_new.py), its
-# README, RUNME.conf, se.toml, `templates/` and the test that holds each template there to the
+# README, se.toml, `templates/` and the test that holds each template there to the
 # shape the engines load, and its check and hot workflows. It holds the language-neutral templates;
 # a language's own live in that language's library. components/template/scaffold.go owns this
 # note's format; docs/applications.md "New repository" owns what the command does.
 name: software-templates
-version: 1.0.0
+version: 1.1.0
 kind: code
 reader: fleet
-says: "A template repository: its README, RUNME.conf, se.toml, templates folder with the test of its shape, and its check and hot workflows."
+says: "A template repository: its README, se.toml, templates folder with the test of its shape, and its check and hot workflows."
 tags: ["code", "python"]
 applies:
   actions: ["file.write"]
@@ -50,24 +50,6 @@ SE's engine resolves a template's name there after the project's own.
 License: MIT, see [LICENSE](LICENSE).
 ````
 
-## RUNME.conf
-
-````text
-# {{name}}'s declaration for the generic RUNME: what it needs on a machine with only its package
-# manager, and its command line, the check of its templates' shape. RUNME.sh's header owns the
-# format.
-path ~/.local/bin
-need git command git
-get git winget Git.Git
-get git apt git
-get git dnf git
-get git brew git
-need uv command uv
-get uv unix curl -LsSf https://astral.sh/uv/install.sh | sh
-get uv windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"
-run uv run --quiet --project "$RUNME_ROOT" pytest -q "$RUNME_ROOT/tests"
-````
-
 ## se.toml
 
 ````toml
@@ -80,6 +62,23 @@ identity = "<name> <name>"
 integration_branch = "main"
 # Every push to the integration branch runs SE's public check first.
 public_check = true
+
+# {{name}}'s declaration for the generic RUNME: what it needs on a machine with only its package
+# manager, and its command line, the check of its templates' shape. RUNME.sh's header owns the
+# format.
+[runme]
+lines = [
+    'path ~/.local/bin',
+    'need git command git',
+    'get git winget Git.Git',
+    'get git apt git',
+    'get git dnf git',
+    'get git brew git',
+    'need uv command uv',
+    'get uv unix curl -LsSf https://astral.sh/uv/install.sh | sh',
+    'get uv windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"',
+    'run uv run --quiet --project "$RUNME_ROOT" pytest -q "$RUNME_ROOT/tests"',
+]
 
 # A landing moves main to the tested landing commit, the integrator's own.
 [integrate]

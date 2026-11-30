@@ -32,8 +32,9 @@ Where a package is worked and how its local tickets and notes are kept. Part of 
 - One worktree per local worker, created when its work starts, from the newest `main`, by
   `work_tickets.py start <issue> --worktree <main checkout>`:
   - it refuses an issue that is not startable (including open blockers, an existing branch that
-    is no unused claim, a part a running worker touches unless `--separate "<reason>"` records why
-    it stands alone, or exhausted capacity, the worker limit among it);
+    is no unused claim, a part another box leases, naming that box, or exhausted capacity, the
+    worker limit among it); on a part it leases the part for the issue's branch
+    ([Atomic issues, batched boxes](scheduling.md#atomic-issues-batched-boxes));
   - it claims the issue, then runs
     `git worktree add -b <branch> <worktree-root>/<branch-with-slashes-replaced> <claimed commit>`
     and changes the issue's `ready` label to `in-progress`;
@@ -116,9 +117,8 @@ A worker splits its work issue into local tickets in its worktree:
     and, from the landing that raises its level, refuses it, naming the command to use.
 - An acceptance item of the form "`git grep X` finds nothing" excludes the history records
   `docs/retro-*`, which quote what was true when they were written.
-- A partial-delivery blocker is only work outside the worker's box: another package's file, a
-  user decision, or missing access. Tests of the package's own code are never blockers, including
-  failure paths exercised with the doors' fakes.
+- A piece is left only where something outside the worker's box blocks it
+  ([Every piece is the worker's](#every-piece-is-the-workers)).
 - **Workers never open issues.** A worker keeps its findings in local notes, puts them into its
   field report (future work as a ticket under "Tickets for other repositories", or under "Not
   delivered"), and messages one level up, its integrator; SE alone files issues from them.
@@ -126,3 +126,25 @@ A worker splits its work issue into local tickets in its worktree:
     the decision. Only unresolved notes block worktree removal.
 - Rebuilds use the latest integrated state through the project's build command; every integrated
   package that changes output includes a fresh build and a check of the affected output.
+
+## Every piece is the worker's
+
+A worker may split its work into pieces as it likes, and delivers every piece itself: its own
+split never leaves a piece for another box.
+
+The person, 29 Nov: "A worker itself can organize its work however it wants. If it wants to split
+work into 7 pieces, it can do that. But it still has to do all of them itself. It does not split
+work into 7 pieces and then only do one of them. That's illegal."
+
+- A piece is left only where something outside the worker's issues blocks it: another open
+  issue's work, a user decision, or missing access. Size, convenience, a planned order and tests
+  of the package's own code (failure paths through the doors' fakes included) never block one.
+- The worker names such a piece under "Not delivered" with its outside blocker. SE files the
+  issue that holds the piece's work, natively linked as blocked by that blocker, and names it in
+  that piece of the description ([Unblock others first](scheduling.md#unblock-others-first)).
+- That issue is the piece's one home: open, other than the work issue and the issues its pull
+  request closes, and natively blocked by an open issue outside them. An issue the work issue
+  blocks, its parent, an issue its body names, a closed issue, a comment and a label are no home.
+- The description says `Fixes` all the same (`work_tickets.py pr-body`), so the landing closes
+  the work issue; `integrate` refuses, before the merge, a partial delivery whose piece left has
+  no home, and the next retro counts each partial landing as a failure.

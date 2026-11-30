@@ -125,10 +125,16 @@ def test_finished_sessions_of_se_s_work_are_leftovers_past_a_day():
          "updated_at": "2026-11-20T10:00:00Z"},
         {"id": "s5", "title": "SE/SE/retro/9/r", "status_bucket": "completed", "status": "archived",
          "updated_at": "2026-11-20T10:00:00Z"},
+        # the session tools' own spelling (list_sessions)
+        {"id": "s6", "title": "SE/SE/worker/6/old-thing", "status_bucket": "SESSION_STATUS_BUCKET_COMPLETED",
+         "session_status": "SESSION_STATUS_IDLE", "updated_at": "2026-11-25T09:00:00Z"},
+        {"id": "s7", "title": "SE/SE/worker/5/gone", "status_bucket": "SESSION_STATUS_BUCKET_COMPLETED",
+         "session_status": "SESSION_STATUS_ARCHIVED", "updated_at": "2026-11-20T10:00:00Z"},
     ]
     door = FakeLeftovers({"main": (sha(1), OLD)})
     found = work_tickets.find_leftovers(door, NOW, sessions=sessions)
     assert [(item.kind, item.name, item.sha) for item in found] == [
+        ("finished session", "SE/SE/worker/6/old-thing", "s6"),
         ("finished session", "SE/SE/worker/7/done-thing", "s1")]
     assert work_tickets.leftover_report(found, NOW).splitlines()[-1].startswith(
         "Archive each finished session")
@@ -185,12 +191,17 @@ def test_with_gh_each_part_of_the_work_check_keeps_its_answer_when_the_other_fai
         raise work_tickets.QueueError("gh api issues failed: HTTP 502")
 
     monkeypatch.setattr(retro, "GhDoor", no_door)
+    monkeypatch.setattr(work_tickets, "ci_probe", lambda root, say=True: work_tickets.trust.Probe(
+        False, "run run/1: no job got a runner", "github.com"))
     # The overhaul countdown is on by default: a failed read names both countdowns.
     assert work_tickets.work_check(project) == {"retro": {"error": "gh api issues failed: HTTP 502"},
                                                 "overhaul": {"error": "gh api issues failed: HTTP 502"},
                                                 "fleet": {"findings": [{"kind": "stray branch", "issue": 3}]},
                                                 "leftovers": {"found": [{"kind": "unmerged branch",
-                                                                         "name": "feat/y"}]}}
+                                                                         "name": "feat/y"}]},
+                                                "ci": {"ci": False, "result": "none on github.com",
+                                                       "detail": "landing on the local suite verdict "
+                                                                 "(run run/1: no job got a runner)"}}
     (project / "se.toml").write_text("[overhaul]\ndue_after = 0\ndays = 0\n", encoding="utf-8")
     assert "overhaul" not in work_tickets.work_check(project)  # off: read not, named not
     (project / "se.toml").unlink()

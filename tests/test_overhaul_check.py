@@ -102,7 +102,7 @@ PLUGIN = Plugin()
 
 
 def test_a_pytest_hook_and_a_templates_script_reference_reach_their_definitions(tmp_path, capsys):
-    """pytest's plugin manager calls a plugin's `pytest_<hook>` by name, and templates.py resolves a
+    """pytest's plugin manager calls a plugin's `pytest_<hook>` by name, and the template engine resolves a
     template's `<script>:<name>`: neither is dead code, nor is what they call."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "plugin.py").write_text(PLUGIN, encoding="utf-8")

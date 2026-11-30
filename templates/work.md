@@ -1,8 +1,9 @@
 ---
 # A work issue: one package for one worker, its title a name under the name rule and its branch
-# that name. It extends the ticket template; scripts/templates.py's docstring owns this note's format.
+# that name. It extends the ticket template; components/template's package doc owns this note's format.
+# A blocker is GitHub's native link alone (`file --blocked-by`, `block`): the body names none.
 name: work
-version: 1.4.0
+version: 2.0.0
 kind: document
 reader: fleet
 says: "One package for one worker: the ticket's why, then numbered requirements and acceptance."
@@ -18,7 +19,6 @@ order:
   - base_branch
   - reproduction
   - package_kind
-  - blocked_by
   - user_requirement
   - design_owner
   - interfaces
@@ -68,11 +68,6 @@ fields:
       - minor
       - major
       - work_tickets:RELEASE_KINDS
-  - name: blocked_by
-    kind: issue
-    exact_heading: true
-    required: true
-    none_ok: true
   - name: user_requirement
     kind: text
     verbatim: true
@@ -112,7 +107,6 @@ example:
     goal: Every issue title says in plain words what changes.
     approach: "SE writes the title from the Goal.\nNot picked: a separate summary field, because the title is what the list shows."
     package_kind: standard
-    blocked_by: ["None"]
     user_requirement: "> Titles I can read."
     requirements: ["`file` writes the plain title.", "`route` keeps it."]
     acceptance:
@@ -140,10 +134,6 @@ example:
 ## Package kind
 
 <!-- package_kind: standard, discovery (read-only research), breaking (a major release, minor below 1.0.0), or a kind of work, as `route --type` takes it. -->
-
-## Blocked by
-
-<!-- blocked_by: The issues that must be closed first, one `#n` or link per line, or None. -->
 
 ## User requirement (verbatim)
 

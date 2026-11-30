@@ -12,15 +12,16 @@ import (
 	"se/components/checks"
 	"se/components/delegation"
 	"se/components/fleet"
-	"se/components/queue"
+	"se/components/origin"
+	publiccheck "se/components/public-check"
 	"se/components/render"
 	"se/components/template"
+	workqueue "se/components/work-queue"
 	"se/components/wrapup"
 	// kern's shared components and SE's own, one blank import each.
 	_ "kern/v4/components/clock"
 	_ "kern/v4/components/github"
 	_ "kern/v4/components/session"
-	_ "se/components/origin"
 	_ "se/components/retro-due"
 )
 
@@ -47,19 +48,27 @@ func main() {
 	cli.Add(mcpLaunchVerb)
 	cli.Add(sessionHookVerb)
 	cli.Add(template.Verb)
+	cli.Add(template.Commands)
 	cli.Add(reviewDueVerb)
 	cli.Add(reviewFilingVerb)
 	cli.Add(fleet.Verb)
-	cli.Add(queue.Verb)
+	cli.Add(origin.Verb)
+	workqueue.Page = queuePage
+	cli.Add(workqueue.Verb)
+	cli.Add(delegation.QueueVerb)
 	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.WindowsParityVerb)
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delegation.Verb)
+	cli.Add(delegation.StartsVerb)
+	cli.Add(delegation.BoxVerb)
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}
+	cli.Add(publiccheck.Verb)
 	cli.Bare = bareVerb
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
 }

@@ -58,7 +58,7 @@ branch that would fail at landing fails before it leaves the machine, and its wo
   It records its verdict on the tree of the commit it ran on, where the checkout holds exactly
   that commit; a failure records a failure, and a suite over its
   [budget](../../../../docs/tests.md#test-budget) passes, its time recorded.
-- `public_check.py --rev <commit>` records its verdict on that commit's tree; `push` runs it.
+- `se public-check --rev <commit>` records its verdict on that commit's tree; `push` runs it.
 - Every branch is held to it: a work branch, a landing branch and the integration branch alike.
   The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
 - `deliver` runs what the tree misses after it merges the newest integration branch
@@ -102,7 +102,8 @@ kind, which the worker keeps or replaces by what changed.
   renaming a public command, option, field or format, or making an optional field required,
   breaks what depends on it.
 - **Below 1.0.0, breaking means minor**, as its item 4 allows: while `se.toml`'s
-  `[project] version` is 0.y.z, a breaking change raises y, and only the person sets 1.0.0, by hand.
+  `[project] version` (or `release.toml`'s, where it owns the version) is 0.y.z, a breaking
+  change raises y, and only the person sets 1.0.0, by hand.
 - **The check**: such a report lists each as a `**Breaking:**` line under "Removed behaviour", and
   `field-report --check` refuses it, or a work issue whose "Package kind" says "breaking", as
   patch or minor. Below 1.0.0 it refuses only patch.
@@ -119,7 +120,7 @@ kind, which the worker keeps or replaces by what changed.
     own action `release-kind`), so GitHub's merge button cannot land it either; a project's own CI
     runs no SE check, so there `integrate` is the one that writes and states the kind.
   - SE's hook judges every merge call against the template `merge-message`, a call without a
-    message as the description GitHub takes (`<se>/scripts/se_templates.py`, Merges).
+    message as the description GitHub takes (the template gate, components/template's package doc, Merges).
   - A landing whose kind is major is refused unless its tree holds the upgrade guide's section for
     the next major version, naming the section to write; `release` refuses the same.
   - No command defaults a kind: `release` refuses an integration that states none and takes a kind

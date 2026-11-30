@@ -47,17 +47,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Gate the commits
-        # A scheduled run gates nothing new: its commits were gated when they were pushed.
-        if: github.event_name != 'schedule'
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
-        # scripts/ci_steps.py owns what the gate checks and prints.
-        run: python3 scripts/ci_steps.py gate
       # The work model's issue rule (src/skills/work-model/references/delivery.md "Integration branch"): the
       # description names an open work issue, a landing's through the work pull request it lands.
       - name: The pull request names an open work issue
@@ -78,6 +67,26 @@ jobs:
       # suite read it.
       - name: kern at the pin components/go.mod requires
         run: uv run python scripts/se_modules.py sync --fresh kern
+      # SE's Go components, on the Go their go.mod pins: the commit gate below is one of them.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: components/go.mod
+          cache-dependency-path: components/go.sum
+      - name: Build the se binary the commit gate runs
+        if: github.event_name != 'schedule'
+        run: go -C components build -o "$HOME/.se/bin/se" ./cmd/se
+      - name: Gate the commits
+        # A scheduled run gates nothing new: its commits were gated when they were pushed.
+        if: github.event_name != 'schedule'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.event.pull_request.base.ref || github.ref_name }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        # scripts/ci_steps.py owns what the gate checks and prints; the check is the se binary's
+        # (components/public-check), built above where scripts/go_door.py finds it.
+        run: python3 scripts/ci_steps.py gate
       - name: The pull request's field report follows the template
         if: github.event_name == 'pull_request'
         env:
@@ -94,13 +103,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: uv run python scripts/se_templates.py check-files --changed "origin/$BASE_REF"
-      # SE's Go components, on the Go their go.mod pins.
-      - if: needs.reuse.outputs.suite == 'run'
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: components/go.mod
-          cache-dependency-path: components/go.sum
+        run: python3 scripts/ci_steps.py claimed-files
       # The budget's reference run (docs/tests.md "Test budget"): over a limit here, check fails. The
       # nightly run is full: it runs every suite beside, also one whose paths the change does not
       # touch.

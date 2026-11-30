@@ -142,9 +142,9 @@ project's commands and hot files by the project's `AGENTS.md`.
      [Issues](../work-model/SKILL.md#issues) says.
      - Generic rules (the box, paths, delivery, the field report's template) live in the worker definition
        and are never repeated in issues.
-     - Name blockers in its "Blocked by" field and pass each as `--blocked-by <m>`, so `file`
-       links them as native dependencies before it adds `ready`; then notify that repository's
-       integrator.
+     - Give it its part with `--part <name>` and pass each blocker as `--blocked-by <m>`, so
+       `file` links them as native dependencies before it adds `ready`; the body names none.
+       Then notify that repository's integrator.
      - The integrator starts workers for unblocked packages in fresh worktrees from the newest
        `main` (the work model's [Worktrees](../work-model/references/worktrees.md#worktrees)).
    - Tell the user in one table: repository → integrator session → work issue.
@@ -168,7 +168,7 @@ project's commands and hot files by the project's `AGENTS.md`.
    (version, tag, push).
    - On a local device, write the handover, the untracked file `.se/handover.md` in the main
      checkout (state, open issues, running and unintegrated branches, parked decisions, how to
-     resume), with `templates.py fill handover --path .se/handover.md`: the template gate checks its
+     resume), with `se templates fill handover --path .se/handover.md`: the template gate checks its
      sections on every write.
    - The handover is private: never commit it, file it or copy it into an issue. Write it also
      whenever the user is about to leave or switch the machine off; the next SE start on this

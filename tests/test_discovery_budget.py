@@ -27,8 +27,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "se_components.py"
 NOTE = ROOT / "guidance" / "discover-cheap-load-late.md"
-BUDGET = tomllib.loads(re.search(r"^```toml\n(.*?)^```$",  # a CRLF checkout reads as LF
-                                 NOTE.read_text(encoding="utf-8").replace("\r\n", "\n"),
+BUDGET = tomllib.loads(re.search(r"^```toml\n(.*?)^```$", NOTE.read_text(encoding="utf-8"),
                                  re.MULTILINE | re.DOTALL).group(1))
 RUNS = 3
 SECONDS = BUDGET["budget_seconds"]
@@ -138,7 +137,7 @@ def test_the_list_names_each_command_with_its_usage_summary_and_kind(capsys):
     assert entries["se_guidance.py collect"] == {
         "command": "se_guidance.py collect", "component": "guidance", "group": "Guidance",
         "usage": "se_guidance.py collect (--template TEMPLATE | --tags TAGS) [--json] [--session SESSION]\n"
-                 "                       [--page PAGE] [--root ROOT]",
+                 "                       [--page PAGE] [--root ROOT] [--tail-file TAIL_FILE]",
         "summary": "print the guidance a template or a set of tags gets, general first",
         "class": "interactive"}
     assert se_components.main(["commands", "--root", str(ROOT)]) == 0

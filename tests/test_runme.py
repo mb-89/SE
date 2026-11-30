@@ -1,10 +1,10 @@
-"""RUNME.sh and RUNME.ps1, the generic pair every tool has (des-016), and the RUNME.conf each
-project declares.
+"""RUNME.sh and RUNME.ps1, the generic pair every tool has (des-016), and the entries each project
+declares in its se.toml, `[runme] lines`.
 
 RUNME runs before anything else is on the machine, Python and uv among what it installs, and is the
 same file in projects that hold no Python, so its logic stays shell and each file of the pair keeps
 one entry-point test (the guidance note tests-spawn-no-processes), which runs every case of its
-table in turn. The real RUNME.sh runs from a copy in a temporary folder, beside a RUNME.conf of
+table in turn. The real RUNME.sh runs from a copy in a temporary folder, beside a se.toml of
 the case's own, with fakes of `uname`, `id`, `sudo`, the package managers and the installers on a
 PATH that holds nothing else, each recording its call: every route runs on every leg, the Windows
 one in Git's bash. RUNME.ps1 runs only where PowerShell is (`-k powershell`, the Windows leg's own
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAIR = ("RUNME.sh", "RUNME.ps1")
 # kern's application template, in the clone of kern se.toml pins (tests/conftest.py places it).
 TEMPLATE = se_modules.kern_dir(ROOT) / "template"
-CEILINGS = {"RUNME.sh": 60, "RUNME.ps1": 40}
+CEILINGS = {"RUNME.sh": 70, "RUNME.ps1": 40}
 # The tools RUNME.sh runs besides the fakes; nothing else is on the case's PATH.
 TOOLS = ("sh", "awk", "sed", "dirname", "cat", "chmod", "mkdir", "touch", "tr", "printf")
 
@@ -84,7 +84,8 @@ def make_box(folder: Path) -> tuple[Path, Path, Path]:
 
 
 def conf(project: Path, *lines: str) -> None:
-    (project / "RUNME.conf").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    """The project's se.toml holding `lines` as RUNME's entries, as the runtime check writes them."""
+    (project / "se.toml").write_text(se_runtimes.runme_settings(list(lines)), encoding="utf-8", newline="\n")
 
 
 def fake(fakes: Path, *names: str) -> None:
@@ -216,7 +217,7 @@ def case_a_need_no_way_fits_says_so_and_never_runs_the_tool(box, folder):
     conf(project, "need hello command hello", "get hello windows nothing-here", 'run "$RUNME_ROOT/tool"')
     result = runme(box)
     assert result.returncode == 1 and result.stdout == ""
-    assert result.stderr == "RUNME: hello is missing; run: what installs it here (RUNME.conf names no way)\n"
+    assert result.stderr == "RUNME: hello is missing; run: what installs it here (se.toml [runme] names no way)\n"
 
 
 def case_a_command_way_runs_in_the_projects_folder(box, folder):
@@ -251,13 +252,48 @@ def case_path_lines_come_after_the_callers_path_and_a_tilde_is_the_home(box, fol
     assert path.endswith(f":{sh(home)}/tools:{sh(project)}/inside")
 
 
-def case_without_a_conf_or_a_run_line_runme_says_so_and_exits_2(box, folder):
+def case_without_a_se_toml_or_a_run_line_runme_says_so_and_exits_2(box, folder):
     project, _, _ = box
     result = runme(box)
-    assert result.returncode == 2 and result.stderr == f"RUNME: no RUNME.conf in {sh(project)}\n"
+    assert result.returncode == 2 and result.stderr == f"RUNME: no se.toml in {sh(project)}\n"
+    (project / "se.toml").write_text('[project]\nversion = "1.0.0"\n', encoding="utf-8", newline="\n")
+    result = runme(box)
+    assert result.returncode == 2 and result.stderr == "RUNME: se.toml [runme] lines hold no run line\n"
     conf(project, "need sh command sh")
     result = runme(box)
-    assert result.returncode == 2 and result.stderr == "RUNME: RUNME.conf has no run line\n"
+    assert result.returncode == 2 and result.stderr == "RUNME: se.toml [runme] lines hold no run line\n"
+
+
+# A se.toml as a person writes it: other tables, another `lines`, comments, CRLF line ends, a
+# literal string holding `#`, a basic one holding both escapes RUNME reads.
+SETTINGS = (
+    '[project]\r\nlines = ["run false"]  # not RUNME\'s\r\n\r\n'
+    "[runme]   # RUNME's own\r\n"
+    "lines = [ 'path ~/x # not a comment', # a comment\r\n"
+    '  # a comment line\r\n'
+    '  "run \\"$RUNME_ROOT/tool\\" \'a \\\\ \\"b\\"\' \'#c\'"\r\n'
+    ']\r\n[tests]\r\nlines = ["run false"]\r\n')
+
+
+def case_runme_reads_its_entries_as_toml_reads_them(box, folder):
+    project, home, _ = box
+    (project / "se.toml").write_text(SETTINGS, encoding="utf-8", newline="")
+    entries = se_runtimes.runme_lines(project)
+    assert entries == ["path ~/x # not a comment", """run "$RUNME_ROOT/tool" 'a \\ "b"' '#c'"""]
+    result = runme(box, "d")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [f"pwd={shown(project)}", '[a \\ "b"]', "[#c]", "[d]"]
+
+
+def case_an_entry_runme_cannot_read_refuses_naming_its_line(box, folder):
+    project, _, _ = box
+    for text, why in (('[runme]\nlines = [\n  "run \\t"\n]\n',
+                       'line 3: RUNME reads no escape in a string but \\" and \\\\'),
+                      ("[runme]\nlines = ['run true\n]\n", "line 2: a string does not end on its line")):
+        (project / "se.toml").write_text(text, encoding="utf-8", newline="\n")
+        result = runme(box)
+        assert result.returncode == 2 and result.stdout == "", text
+        assert result.stderr == f"RUNME: se.toml [runme] lines, {why}\n", text
 
 
 def case_on_windows_winget_installs_and_path_is_read_again_from_the_registry(box, folder):
@@ -279,9 +315,9 @@ def case_on_windows_winget_installs_and_path_is_read_again_from_the_registry(box
 
 
 def case_with_an_older_se_in_the_home_runme_places_the_pinned_one_once_then_runs_it(box, folder):
-    """SE's own RUNME.conf: its file need is placed once, by the bootstrap way."""
+    """SE's own entries: its file need is placed once, by the bootstrap way."""
     project, home, fakes = box
-    shutil.copy2(ROOT / "RUNME.conf", project / "RUNME.conf")
+    shutil.copy2(ROOT / "se.toml", project / "se.toml")
     for name in "git curl claude uv".split():
         script(fakes / name, "#!/bin/sh\n")
     script(fakes / "bash", f'#!/bin/sh\nexec "{sh(Path(BASH))}" "$@"\n')
@@ -303,43 +339,43 @@ mkdir -p .se/.runtime && echo 1.0.0 > .se/.runtime/runme-se
 
 
 # The runtime check's machine door (scripts/se_runtimes.py `Machine.runme`) runs the real RUNME.sh
-# beside the RUNME.conf the check writes: tests/test_se_runtimes.py holds the door in this process
+# beside the se.toml the check writes: tests/test_se_runtimes.py holds the door in this process
 # with the shell door's fake, and these two cases hold it to the real RUNME.sh. Windows skips them:
 # the sealed PATH holds shell shims and the runtime got is a shell script, neither of which Windows
 # starts as a command.
 RUNTIME_TOOLS = ("sh", "awk", "sed", "dirname", "cat", "chmod", "mkdir", "printf", "uname", "id")
 
 
-def runtime_root(folder: Path, conf_text: str) -> Path:
-    """An application's root holding RUNME.sh beside `conf_text`, and a sealed PATH of RUNME's tools
-    alone in `folder`/runtime-bin, so no runtime of the machine answers."""
+def runtime_root(folder: Path, *entries: str) -> Path:
+    """An application's root holding RUNME.sh beside a se.toml of `entries`, and a sealed PATH of
+    RUNME's tools alone in `folder`/runtime-bin, so no runtime of the machine answers."""
     root = folder / "app"
     root.mkdir()
     link_tools(folder / "runtime-bin", RUNTIME_TOOLS)
     shutil.copy2(ROOT / "RUNME.sh", root / "RUNME.sh")
-    (root / "RUNME.conf").write_text(conf_text, encoding="utf-8", newline="\n")
+    conf(root, *entries)
     return root
 
 
-def case_runme_gets_a_missing_runtime_from_the_conf_the_runtime_check_writes(box, folder):
+def case_runme_gets_a_missing_runtime_from_the_entries_the_runtime_check_writes(box, folder):
     if WINDOWS:
         return
-    root = runtime_root(folder, "path runtimes\n"
+    root = runtime_root(folder, "path runtimes",
                         "get node unix mkdir -p runtimes && printf '#!/bin/sh\\necho v20.11.1\\n' > runtimes/node"
-                        " && chmod +x runtimes/node\n"
-                        "run true\n")
+                        " && chmod +x runtimes/node",
+                        "run true")
     needs = [se_runtimes.Need("node", "^20", ("app", "lib"))]
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("PATH", str(folder / "runtime-bin"))
         said = se_runtimes.check(root, needs, se_runtimes.machine({}, root))
-    assert said == ["runtime node 20.11.1: got through RUNME.conf (for app -> lib)"]
+    assert said == ["runtime node 20.11.1: got through RUNME (for app -> lib)"]
     assert (root / "runtimes" / "node").is_file(), "the get line ran in the root, as RUNME runs it there"
 
 
 def case_runmes_own_remedy_names_a_runtime_the_runtime_check_could_not_get(box, folder):
     if WINDOWS:
         return
-    root = runtime_root(folder, "get node unix exit 3\nrun true\n")
+    root = runtime_root(folder, "get node unix exit 3", "run true")
     with pytest.MonkeyPatch.context() as patch, pytest.raises(se_runtimes.ModuleError) as refused:
         patch.setenv("PATH", str(folder / "runtime-bin"))
         se_runtimes.check(root, [se_runtimes.Need("node", "^20", ("app",))], se_runtimes.machine({}, root))
@@ -352,7 +388,7 @@ CASES = [value for name, value in list(globals().items()) if name.startswith("ca
 
 @pytest.mark.skipif(BASH is None, reason="RUNME.sh runs in sh")
 @pytest.mark.spawns("entry: RUNME.sh")
-def test_runme_sh_installs_what_its_conf_declares_and_runs_the_tool(tmp_path):
+def test_runme_sh_installs_what_its_se_toml_declares_and_runs_the_tool(tmp_path):
     """RUNME.sh's one entry-point test: every case above, each in a folder of its own, against the
     real RUNME.sh in sh."""
     assert CASES
@@ -365,38 +401,49 @@ def test_runme_sh_installs_what_its_conf_declares_and_runs_the_tool(tmp_path):
 
 
 # SE's own declaration.
-def needs(text: str) -> list[str]:
+def needs(entries: list[str]) -> list[str]:
     seen: list[str] = []
-    for line in text.splitlines():
+    for line in entries:
         parts = line.split()
         if parts[:1] == ["need"] and parts[1] not in seen:
             seen.append(parts[1])
     return seen
 
 
-def test_ses_conf_declares_what_se_needs_in_order_and_runs_se():
-    text = (ROOT / "RUNME.conf").read_text(encoding="utf-8")
-    assert needs(text) == "git curl bash claude uv se".split()
-    assert [line for line in text.splitlines() if line.startswith("run ")] == ["run se"]
-    assert "need se file .se/.runtime/runme-se" in text.splitlines()
-    assert "get se any bash scripts/bootstrap.sh --binary" in text.splitlines()
+def test_ses_entries_declare_what_se_needs_in_order_and_run_se():
+    entries = se_runtimes.runme_lines(ROOT)
+    assert needs(entries) == "git curl bash claude uv se".split()
+    assert [line for line in entries if line.startswith("run ")] == ["run se"]
+    assert "need se file .se/.runtime/runme-se" in entries
+    assert "get se any bash scripts/bootstrap.sh --binary" in entries
 
 
-# The pair itself, the same in every project.
-def confs() -> list[Path]:
-    """Every RUNME.conf of SE's checkout and of kern's template (in .se/, which the walk skips)."""
-    found = []
-    for folder, dirs, files in [*os.walk(ROOT), *os.walk(TEMPLATE)]:
+def test_se_holds_no_runme_conf():
+    """RUNME reads se.toml alone: no RUNME.conf anywhere in SE's checkout (the walk skips dot folders)."""
+    for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "__pycache__")]
-        found += [Path(folder) / name for name in files if name == "RUNME.conf"]
-    return found
+        assert "RUNME.conf" not in files, Path(folder) / "RUNME.conf"
 
 
-def test_every_runme_conf_names_gits_winget_id():
-    found = confs()
-    assert {ROOT / "RUNME.conf", TEMPLATE / "RUNME.conf"} <= set(found)
-    for path in found:
-        assert re.search(r"(?m)^get git winget \S+$", path.read_text(encoding="utf-8")), path
+# The pair itself, the same in every project. kern's template carries a copy with its own entries;
+# while the template at SE's kern pin still holds the RUNME.conf the former pair read, its copy is
+# that former pair, and the ticket to kern in the field report of the change that moved RUNME's
+# entries into se.toml moves it (docs/components.md "The application contract").
+KERN_FOLLOWS = not (TEMPLATE / "RUNME.conf").exists()
+
+
+def declarations() -> dict[Path, list[str]]:
+    """RUNME's entries by the file that holds them: SE's se.toml, and kern's template's se.toml or,
+    while it holds one, its RUNME.conf."""
+    template = (TEMPLATE / "se.toml", se_runtimes.runme_lines(TEMPLATE)) if KERN_FOLLOWS else (
+        TEMPLATE / "RUNME.conf", [line for line in (TEMPLATE / "RUNME.conf").read_text(encoding="utf-8").splitlines()
+                                  if line and not line.startswith("#")])
+    return {ROOT / "se.toml": se_runtimes.runme_lines(ROOT), template[0]: template[1]}
+
+
+def test_every_declaration_names_gits_winget_id():
+    for path, entries in declarations().items():
+        assert any(re.fullmatch(r"get git winget \S+", line) for line in entries), path
 
 
 # The marker kern's copies of the pair still carry from when SE regenerated them; a project's copy
@@ -406,7 +453,7 @@ OLD_MARKER = "se_workflows.py write"
 
 def unmarked(text: str) -> str:
     """kern's copy of a file of the pair without the old generated marker, where it has one."""
-    text = text.replace("\r\n", "\n")
+    text = text.replace("\r\n", "\n")  # windows-parity: kern's clone checks out by kern's own attributes
     marker = generated.marker_at(text, "hash")
     if marker is None or marker.generator != OLD_MARKER:
         return text
@@ -417,26 +464,30 @@ def unmarked(text: str) -> str:
 
 def test_the_templates_pair_is_ses_byte_for_byte_and_names_no_project():
     named: set[str] = set()
-    for path in confs():
-        for line in path.read_text(encoding="utf-8").splitlines():
+    for entries in declarations().values():
+        for line in entries:
             parts = line.split(None, 3)
             if parts[:1] == ["get"] and len(parts) == 4 and parts[2] == "winget":
                 named.add(parts[3])
             named.update(re.findall(r"https?://\S+", line))
     for name in PAIR:
         data = (ROOT / name).read_bytes()
-        # Line endings are the checkout's (git's autocrlf on Windows), not the file's; kern's copy is
-        # SE's file, with the old marker where kern still carries it.
-        assert unmarked((TEMPLATE / name).read_text(encoding="utf-8")) == data.decode("ascii").replace("\r\n", "\n"), (
-            f"kern's template/{name}, without its marker, differs from {name}")
+        # kern's copy is SE's file, with the old marker where kern still carries it.
+        copy = unmarked((TEMPLATE / name).read_text(encoding="utf-8"))
+        if KERN_FOLLOWS:
+            assert copy == data.decode("ascii"), f"kern's template/{name}, without its marker, differs from {name}"
+        else:
+            assert "RUNME.conf" in copy and "RUNME.conf" not in data.decode("ascii"), (
+                f"kern's template/{name} reads the RUNME.conf its template holds, and {name} se.toml")
         text = data.decode("ascii")  # ASCII, for Windows PowerShell 5.1
         assert len(text.splitlines()) <= CEILINGS[name]
         if name == "RUNME.sh":  # sh reads LF only (.gitattributes); PowerShell reads either
             assert b"\r" not in data
-        for word in (r"\bse\b", r"\bSE\b", r"\bapp\b"):
+        # se.toml is every project's settings file, which the pair reads, not a project's name.
+        for word in (r"\bse\b(?!\.toml)", r"\bSE\b", r"\bapp\b"):
             assert not re.search(word, text), f"{name} holds {word}"
         for term in named:
-            assert term not in text, f"{name} names {term}, which a RUNME.conf owns"
+            assert term not in text, f"{name} names {term}, which a project's entries own"
     if not WINDOWS:
         assert os.access(ROOT / "RUNME.sh", os.X_OK) and os.access(TEMPLATE / "RUNME.sh", os.X_OK)
 

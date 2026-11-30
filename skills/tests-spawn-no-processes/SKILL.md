@@ -28,6 +28,11 @@ The person's requirement of 23 Nov:
   contract test, `@pytest.mark.spawns("contract: <tool>, <what it proves>")`. Cases that read one
   real run share it in a module-scoped fixture. A browser that Playwright launches from its own
   driver counts too: the guard refuses it outside `contract: browser, <what it proves>`.
+- **Fake data is copied from a real answer.** What a fake hands in for a service it does not
+  start, such as the session tools' JSON, keeps the spellings and wrappers of one real answer of
+  that service. Right: `"status_bucket": "SESSION_STATUS_BUCKET_BLOCKED"`, as `list_sessions`
+  answers; wrong: `"status_bucket": "blocked"`, which no answer holds and which hid that the
+  check never matched one.
 - **One environment builder.** A test that starts a child with a changed environment builds it
   with the suite's one helper (in SE, `tests/child_environment.py`), from the test's own
   environment, never from scratch: a child built by hand loses the doors' fakes. SE's conftest
@@ -39,6 +44,10 @@ The person's requirement of 23 Nov:
 - **One entry-point test.** A script or hook keeps one test that starts the real thing, to prove its
   wiring, marked `@pytest.mark.spawns("entry: <script>")`. A door's contract is marked
   `@pytest.mark.spawns("contract: <door>")`. No other reason lets a test start a process.
+- **No session state.** A contract or entry-point test that starts a project's real hooks or
+  scripts runs them from a root of its own, beside links to the code, never from the checkout: a
+  live session's state there (SE's `.se/.runtime/kern.path`) answers first in a session and is
+  absent on CI, so the test passes on one and fails on the other.
 - **The check.** SE's spawn guard, the pytest plugin `<se>/scripts/spawn_guard.py`, counts the
   processes each test starts and refuses each start outside a contract or entry-point test, and a
   shell outside the shell door's contract and a shell script's entry-point test, naming each call.

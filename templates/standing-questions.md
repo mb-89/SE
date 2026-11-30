@@ -1,7 +1,7 @@
 ---
 # The standing questions, asked alike by the retro, the overhaul and the field report: each one
-# a section, its heading the question. The three templates nest this block; scripts/templates.py's
-# docstring owns this note's format. The last three, the tooling questions, are the owner's of 26 Nov:
+# a section, its heading the question. The three templates nest this block; components/template's
+# package doc owns this note's format. The last three, the tooling questions, are the owner's of 26 Nov:
 # "all agents that provide a field report, no matter what they use, need to answer that"; every role
 # answers them in every report, in any project, and "None" does not answer them.
 name: standing-questions

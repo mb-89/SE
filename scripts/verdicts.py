@@ -1,7 +1,7 @@
 # se:template se/python-module 1.0.0
 """The verdicts of se's checks on a tree, recorded in the checkout's git directory.
 
-`work_tickets.py suite` and `public_check.py --rev` record theirs; `work_tickets.py` `acceptance`, the
+`work_tickets.py suite` and `se public-check --rev` (components/public-check) record theirs; `work_tickets.py` `acceptance`, the
 one decision whether a tree is acceptable on the integration branch, reads them before any branch is
 pushed: nothing is pushed without a passing verdict of each check on exactly the tree pushed. A release commit carries its parent's suite
 verdict. A verdict is keyed by tree hash, so every worktree of a repository shares it; the suite's

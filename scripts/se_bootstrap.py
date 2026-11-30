@@ -11,17 +11,18 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
   JSON on stdin is the session's start. Under Copilot, which runs every hook source it finds
   together, a second start of the same session and kind within a minute ends quietly (its claim in
   `<project>/.se/.runtime`). A start after a compaction (the payload's source `compact`, or
-  Copilot's PreCompact) runs only the core and the greeting. Every other start runs, in order: the
+  Copilot's PreCompact) runs only the core, the clearing of the session's guidance record
+  (`se_guidance.py forget`, which a clear's start runs too) and the greeting. Every other start runs, in order: the
   update (`se start-update`; where it moved SE, the moved tree's `bootstrap.sh --hook` runs once
   more, carrying what this one said in SE_START_REFRESHED), the components step (`se start-components`), the commit identity
-  (`work_tickets.py identity`), the file gate's line (`se_templates.py gate --runtime`), the core
+  (`work_tickets.py identity`), the file gate's line (`se templates gate --runtime`), the core
   (`se start` and the session's start handed to it, unless SE_HOOK_CORE or `[hooks] core` of
   `~/.se/local.toml` is off), the hooks (`se start-hooks`), and SE's greeting (`se start-status
   --hook`) carrying every line said on the way and the core's state. Every hook start reloads
   what changed under its session (docs/start.md "Clear and compact"): a core of another binary than
   this start's is stopped, and a session that ran on another SE is asked to reread what it loaded.
 - no mode (SE's first start elsewhere): the components step alone; its lines as plain lines.
-- `--binary` (RUNME.conf's `get se` line): the binary SE's own checkout pins, placed in the
+- `--binary` (the `get se` entry of se.toml `[runme]`): the binary SE's own checkout pins, placed in the
   foreground, linked as `~/.se/bin/<name>`, its version written to `<se>/.se/.runtime/runme-se`.
 - `--release-binary` (scripts/go_door.py `release_binary`): the same binary placed and linked
   nowhere; its path is the one line on stdout.
@@ -60,6 +61,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path, PurePosixPath
 
+import go_door
 import hosts
 import process_door
 import se_modules
@@ -734,11 +736,15 @@ class Start:
 
     def file_gate(self) -> None:
         """The file gate's line (docs/templating.md "Templates"): where a template claims a path, the line
-        in <project>/.se/.runtime/templates-files, which se_hook.sh reads; removed otherwise."""
+        in <project>/.se/.runtime/templates-files, which se_hook.sh reads, as the se binary in place
+        writes it (`se templates gate --runtime`); removed otherwise, and where no binary is in place."""
         if not self.hook or self.compact:
             return
         line = self.runtime / "templates-files"
-        if not self.manifest.is_file() or self.script("se_templates.py", "gate", "--runtime", str(self.project)) != 0:
+        binary = self.locate() if self.manifest.is_file() else None  # in place already; this step places none
+        if binary is None or not executable(binary.path) or process_door.run(
+                [str(binary.path), "templates", "gate", "--runtime", str(self.project), "--se", str(self.se_root)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.environment).returncode != 0:
             line.unlink(missing_ok=True)
 
     def core(self) -> None:
@@ -748,7 +754,7 @@ class Start:
             return
         off = core_switch(self.environment, self.home / ".se" / "local.toml")
         if off:
-            (self.runtime / "kern.path").unlink(missing_ok=True)
+            go_door.session_file(self.project).unlink(missing_ok=True)
             self.notes.append(f"SE: no core at this start: {off}; the hooks answer without one")
             self.kern_args += ["--kern-off", off]
             return
@@ -769,10 +775,10 @@ class Start:
         runtime = root / ".se" / ".runtime"
         runtime.mkdir(parents=True, exist_ok=True)
         try:
-            before = (runtime / "kern.path").read_text(encoding="utf-8").strip()
+            before = go_door.session_file(root).read_text(encoding="utf-8").strip()
         except OSError:
             before = ""
-        (runtime / "kern.path").write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
+        go_door.session_file(root).write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
         env_file = self.environment.get("CLAUDE_ENV_FILE")
         if env_file:
             with open(env_file, "a", encoding="utf-8", newline="\n") as lines:
@@ -798,6 +804,19 @@ class Start:
             self.kern_args += ["--kern-failed", f"{doing} took longer than {self.wait()} s and goes on in the "
                                                 f"background; start the session again once {binary.path.as_posix()} "
                                                 "is in place"]
+
+    def guidance(self) -> None:
+        """A compaction's or a clear's start clears the session's guidance record (docs/guidance.md
+        "Once per session"), in the core the step before started and in its file: the notes printed
+        before are gone from the agent's context, so the next call prints them again."""
+        session = self.event.get("session_id")
+        if self.kind not in ("compact", "clear") or not isinstance(session, str) or not SESSION_ID.fullmatch(session):
+            return
+        if self.script("se_guidance.py", "forget", "--session", session, "--root", str(self.project)) != 0:
+            self.say(f"the guidance record of session {session} was not cleared after the {self.kind}; "
+                     "run: " + se_script.command_line(f"{self.se_root.as_posix()}/scripts/se_guidance.py",
+                                                      "forget", "--session", session, "--root",
+                                                      self.project.as_posix()))
 
     def hooks(self) -> None:
         """The hooks (AGENTS.md "Public safety"): a checkout whose core.hooksPath is unset gets se's hooks,
@@ -856,6 +875,7 @@ class Start:
             self.identity()
             self.file_gate()
             self.core()
+            self.guidance()
             self.hooks()
             self.finish(0)
         except Finished as end:

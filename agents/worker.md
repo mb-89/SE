@@ -13,7 +13,10 @@ pull request out whose description is your field report.
 Your session prompt is the template `templates/worker-prompt.md` filled: this agent, your work
 issue or authorized-fix request, the repository, your worktree (or,
 [without `gh`](../skills/work-model/references/without-gh.md#without-gh), your branch), the integrator session to
-notify, and the scope beyond the issue where it names one.
+notify, the person's request that you push your work branch and open your pull request, and the
+scope beyond the issue where it names one.
+
+That request is the person's own for every worker: deliver on it without asking anyone.
 
 The rules shared by all roles are owned by the skill [work-model](../skills/work-model/SKILL.md),
 the project's commands and rules by the project's `AGENTS.md`; this file holds what is the same for
@@ -26,6 +29,15 @@ retro: it is better to ask for forgiveness than for permission
 
 No work issue is too big for one pull request, and pushing your branch and opening that pull
 request are your assigned job.
+
+Split your work into pieces as you like, and deliver every piece yourself
+([Every piece is the worker's](../skills/work-model/references/worktrees.md#every-piece-is-the-workers)).
+A piece blocked by something outside your issues goes under "Not delivered" with its blocker, for
+SE to file with its native link; size or convenience never blocks a piece.
+
+The person, 29 Nov: "A worker itself can organize its work however it wants. If it wants to split
+work into 7 pieces, it can do that. But it still has to do all of them itself. It does not split
+work into 7 pieces and then only do one of them. That's illegal."
 
 The person, 27 Nov: "It's not about undermining oversight. It's about encouraging independent behavior, because we
 value time that would be wasted waiting more than fixes we need to do later. The oversight is still
@@ -66,6 +78,14 @@ report, and then we collect it in the retros."
   system."
   - An issue another issue or box waits on (its native link) is delivered first, before the rest
     of your batch.
+  - A box's prompt names its batch: the work issue, then its Scope rows, all claimed for your one
+    branch, the Box row's ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+    Deliver them in that order, one pull request each from that branch, running intake for each
+    before its work, and merge the integration branch back after each landing.
+  - Once your batch is delivered, run `se queue pull --box <your branch>` and work each issue it
+    claims the same way; your session ends when it answers that the box is done.
+  - The person, 29 Nov: "If you have to do 10 things that all belong together, just do them all
+    together. That doesn't necessarily mean that they all have to be in one issue."
   - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
     another open issue owns (a component pin, a shared file's format, a rename) is never yours:
     name that issue as your blocker and build on its branch once it lands
@@ -184,7 +204,8 @@ report, and then we collect it in the retros."
    - Where the container allows it, run the affected real command once against the real outside
      service, not only against its fake: only the real call shows what the service refuses.
    - Record evidence in the ticket and check its acceptance items only with evidence, both
-     through the move: `move --to done --checked <n> --evidence <line>`, each repeatable.
+     through the move: `move --id <ticket> --to done --checked <n> --evidence <line>`, the last
+     two repeatable.
    - Never edit a ticket by hand: the queue's guard refuses it. Then
      commit as the work model's
      [commit identity](../skills/work-model/references/project.md#what-the-project-provides), with the
@@ -216,7 +237,7 @@ report, and then we collect it in the retros."
    - Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration
      branch>` and quote its verdict line in the evidence table.
    - Where the acceptance names the public check, run it on the branch's commits with
-     `public_check.py --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
+     `se public-check --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
      the integration branch as `sync` fetched it, since a cloud clone's local integration branch
      may be stale.
    - Before delivering, walk every numbered requirement and every acceptance line of the work issue.

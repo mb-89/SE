@@ -6,6 +6,9 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"se/components/snap"
+	workqueue "se/components/work-queue"
 )
 
 // The labels the places come from.
@@ -84,29 +87,11 @@ func Deliveries(r Repository) map[int]PullRequest {
 	return found
 }
 
-// PlaceOf is where an issue goes: done, backlog, waiting, today, needs-you, next, or "" (hidden).
-// delivered is whether an open pull request delivered it.
+// PlaceOf is where an issue goes: done, backlog, waiting, today, needs-you, next, or "" (hidden),
+// the lane the work queue gives it (components/work-queue Lane); delivered is whether an open pull
+// request delivered it.
 func PlaceOf(i Issue, delivered bool) string {
-	switch {
-	case has(i.Labels, FieldReport):
-		return ""
-	case i.State == "closed":
-		if has(HiddenReasons, i.StateReason) {
-			return ""
-		}
-		return "done"
-	case has(i.Labels, Backlogged):
-		return "backlog"
-	case delivered:
-		return "waiting"
-	case has(i.Labels, InProgress):
-		return "today"
-	case has(i.Labels, Ready):
-		return "next"
-	case has(i.Labels, Person):
-		return "needs-you"
-	}
-	return ""
+	return workqueue.Lane(snap.Issue{State: i.State, Reason: i.StateReason, Labels: i.Labels}, delivered)
 }
 
 // NeedsYou is whether an issue is open, labelled se-person and not backlogged.

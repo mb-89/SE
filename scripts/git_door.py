@@ -210,6 +210,26 @@ def identity_environment(identity: tuple[str, str], base: dict[str, str] | None 
             "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": email}
 
 
+# Configuration through the environment
+
+
+def configured_environment(settings: dict[str, str], base: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment that hands every git command run with it `settings` (key -> value), by
+    git's environment configuration (GIT_CONFIG_COUNT with GIT_CONFIG_KEY_<n> and
+    GIT_CONFIG_VALUE_<n>): its scope is the command line's, so it wins over every config file and
+    writes none. The entries `base` (else the process's environment) passes already stay, the new
+    ones after them; a count git would refuse raises ValueError, naming it."""
+    env = dict(os.environ if base is None else base)
+    given = env.get("GIT_CONFIG_COUNT", "").strip() or "0"
+    if not given.isdigit():
+        raise ValueError(f"GIT_CONFIG_COUNT is {given!r}, no count of configuration entries git reads")
+    count = int(given)
+    for offset, (key, value) in enumerate(settings.items()):
+        env[f"GIT_CONFIG_KEY_{count + offset}"], env[f"GIT_CONFIG_VALUE_{count + offset}"] = key, value
+    env["GIT_CONFIG_COUNT"] = str(count + len(settings))
+    return env
+
+
 def set_identity(root: Path, identity: tuple[str, str]) -> subprocess.CompletedProcess[str] | None:
     """Set the checkout's user.name and user.email, and commit.gpgsign false; the first failed
     `git config`, or None. A host that turns signing on globally signs with its own key, which

@@ -183,7 +183,12 @@ func checkShared(t *testing.T, w index.Wiring, comps []*index.Component, mods []
 	}
 	var kept []error
 	left := map[string]bool{}
+	gapped := map[string]bool{}
 	for _, e := range leaves(kerntest.CheckShared(w, mods...)) {
+		if gap := kernGap(e.Error()); gap != "" {
+			gapped[gap] = true
+			continue
+		}
 		prefix := ""
 		for p := range kerns {
 			if strings.HasPrefix(e.Error(), p) {
@@ -200,7 +205,28 @@ func checkShared(t *testing.T, w index.Wiring, comps []*index.Component, mods []
 			t.Errorf("kern now pools %q: CheckShared's answer stands whole, so drop checkShared's filter of kern's readers", strings.TrimSuffix(strings.TrimPrefix(p, "unpooled: "), ", and "))
 		}
 	}
+	for _, gap := range kernGaps {
+		if !gapped[gap] {
+			t.Errorf("kern now meets %q: drop it from kernGaps, so the check holds it", gap)
+		}
+	}
 	return errors.Join(kept...)
+}
+
+// kernGaps are the names of kern's GitHub component that SE reads and kern's own module does not
+// claim yet; none at kern's pin. kern's repository owns each fix (a claim of the family); the
+// check leaves each refusal naming one to it, and fails once kern meets it, so the gap closes here
+// too.
+var kernGaps []string
+
+// kernGap is the gap of kernGaps a refusal names, "" for none.
+func kernGap(refusal string) string {
+	for _, gap := range kernGaps {
+		if strings.Contains(refusal, gap) {
+			return gap
+		}
+	}
+	return ""
 }
 
 // leaves answers the errors err joins, each one of its own.
@@ -238,6 +264,10 @@ func TestEveryNameSEsComponentsReadIsMetByItsWriter(t *testing.T) {
 // expectation fails SE's check, naming the name and the reader's file.
 func TestAWriterThatNoLongerMeetsAReadersExpectationFailsTheCheck(t *testing.T) {
 	t.Cleanup(git.Use(gitfake.New()))
+	// The origin it breaks on purpose leaves every reader's expectation of origin's branches
+	// unmet; one the integration branch does not hold yet would read as pending, so the run's
+	// report of pending expectations hears nothing of this case.
+	t.Setenv(kerntest.ReportVariable, "")
 	w, comps := sharedWiring(t)
 	mods := sharedModules(t, comps)
 	for i := range mods {

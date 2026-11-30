@@ -41,13 +41,16 @@ SHIPPED = (
     ".github/workflows/kern-release.yml",
     ".github/workflows/release.yml",
     ".github/workflows/ref-maintenance.yml",
+    ".github/workflows/ci-probe.yml",
     ".github/actions/kern-at-pin/action.yml",
     "RUNME.sh",
     "RUNME.ps1",
 )
-# The shipped files a project holds whole, its own triggers and all: the installer beside the
-# project's RUNME.conf, and the ref maintenance its owner triggers by hand.
-WHOLE = (".github/workflows/ref-maintenance.yml", "RUNME.sh", "RUNME.ps1")
+# The shipped files a project holds whole, its own triggers and all: the installer that reads the
+# project's se.toml [runme], the ref maintenance its owner triggers by hand, and the CI probe's job the
+# session's probe dispatches (scripts/ci_trust.py).
+WHOLE = (".github/workflows/ref-maintenance.yml", ".github/workflows/ci-probe.yml", "RUNME.sh",
+         "RUNME.ps1")
 
 # The action each workflow calls by `uses: ./.github/actions/<name>`, so a project that takes the
 # workflow takes the action beside it.

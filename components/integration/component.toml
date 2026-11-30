@@ -4,7 +4,7 @@ contract = 1
 help = "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the generated docs."
 
 [commands."work_tickets.py integrate"]
-usage = "work_tickets.py integrate --worktree WORKTREE [--repo REPO] [--pr-description FILE]\n                          [--issue-body FILE] [--branch BRANCH] [--pr-comments FILE]\n                          [--read-back BRANCH] [--record-fix BRANCH]\n                          [--landing {squash,fast-forward}] [--landing-pull LANDING_PULL]\n                          [--check-run CHECK_RUN] [--landing-description FILE]\n                          [--build-command BUILD_COMMAND] [--include-late REASON]\n                          [--check-command JSON] [--check-command-temporary-directory]\n                          [pull_request]"
+usage = "work_tickets.py integrate --worktree WORKTREE [--repo REPO] [--pr-description FILE]\n                          [--issue-body FILE] [--branch BRANCH] [--pr-comments FILE]\n                          [--read-back BRANCH] [--record-fix BRANCH]\n                          [--landing {squash,fast-forward}] [--scope N[,N...]]\n                          [--landing-pull LANDING_PULL] [--check-run CHECK_RUN]\n                          [--landing-description FILE] [--build-command BUILD_COMMAND]\n                          [--include-late REASON] [--check-command JSON]\n                          [--check-command-temporary-directory]\n                          [pull_request]"
 summary = "validate the field report a pull request's description carries, ..."
 group = "Integration"
 help = "validate the field report a pull request's description carries, merge it on land/<branch>, test, land it through a squash pull request once check passes, and close the work issue when one is named. An authorized fix without one still gets the same checks and closes only its pull request. Where gh is not signed in it pushes land/<branch> and prints the GitHub steps as a plan for the session's GitHub tools; --read-back <branch> then checks the landing through git and finishes the close-out"
@@ -28,7 +28,7 @@ class = "batch"
 usage = "work_tickets.py release-trailer [--worktree WORKTREE] --issue-body ISSUE_BODY\n                                [--pr-description FILE] [--include-late REASON]\n                                branch"
 summary = "print the Release-kind trailer an integration merge of <branch> ..."
 group = "Integration"
-help = "print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind (a re-integration's from its Re-integration kind); push requires it"
+help = "print the Release-kind trailer an integration merge of <branch> carries, from its field report's Release kind, a re-integration's too; push requires it"
 class = "batch"
 
 [commands."work_tickets.py refs request"]
@@ -85,7 +85,7 @@ read-only = true
 mcp = "Shows the repository's and the machine-local settings in effect for a worktree. Use it when a command does not behave as expected, to see which settings it read."
 
 [commands."work_tickets.py start"]
-usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--separate REASON]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
+usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
 summary = "start a ready work issue: claim it by pushing its branch and posting ..."
 group = "Integration"
 help = "start a ready work issue: claim it by pushing its branch and posting its Started comment, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
@@ -103,6 +103,27 @@ usage = "work_tickets.py unclaim --worktree WORKTREE [--repo REPO] issue [issue 
 summary = "undo claims no worker took"
 group = "Integration"
 help = "undo claims no worker took"
+class = "batch"
+
+[commands."work_tickets.py box start"]
+usage = "work_tickets.py box start --worktree WORKTREE [--repo REPO] [--part PART] [--box BRANCH]\n                          [--report-to SESSION] [--worktree-root WORKTREE_ROOT] [--no-create]\n                          [--cloud-agent CLOUD_AGENT]"
+summary = "start a box: take the parts' leases (given, or the oldest ready ..."
+group = "Integration"
+help = "start a box: take the parts' leases (given, or the oldest ready issue's), claim every ready issue on them for its one branch, blockers first, the first as start starts it, and print its launch line and worker prompt"
+class = "batch"
+
+[commands."work_tickets.py box end"]
+usage = "work_tickets.py box end --worktree WORKTREE [--repo REPO] --box BRANCH"
+summary = "end a box: release the leases of its parts"
+group = "Integration"
+help = "end a box: release the leases of its parts"
+class = "batch"
+
+[commands."work_tickets.py box sweep"]
+usage = "work_tickets.py box sweep --worktree WORKTREE [--repo REPO]"
+summary = "free the leases of boxes that ended or whose last renewal is past ..."
+group = "Integration"
+help = "free the leases of boxes that ended or whose last renewal is past the claim timeout, and list the parts' boxes"
 class = "batch"
 
 [commands."work_tickets.py session-title"]
@@ -162,16 +183,16 @@ class = "batch"
 
 [commands."work_tickets.py dispatch"]
 usage = "work_tickets.py dispatch [--worktree WORKTREE] [--repo REPO] [--fire | --dry-run]"
-summary = "the dispatcher (docs/fleet.md \"Dispatcher\", scripts/dispatch.py): ..."
+summary = "the dispatcher (docs/fleet.md \"Dispatcher\", ..."
 group = "Integration"
-help = "the dispatcher (docs/fleet.md \"Dispatcher\", scripts/dispatch.py): list the startable work issues (ready, not waiting on a person, no open blocker) and whether an integrator runs (an open landing pull request, or in-progress work that moved within the fleet lease), all read from GitHub with no model; with --fire it fires the scheduled task whose fire URL is in SE_DISPATCH_TRIGGER with the token in SE_DISPATCH_TOKEN once where startable work waits, none runs and the fleet is not paused; with --dry-run it prints that fire and makes none"
+help = "the dispatcher (docs/fleet.md \"Dispatcher\", components/delegation/dispatch.go): list the startable work issues (ready, not waiting on a person, no open blocker) and whether an integrator runs (an open landing pull request, or in-progress work that moved within the fleet lease), all read from GitHub with no model; with --fire it fires the scheduled task whose fire URL is in SE_DISPATCH_TRIGGER with the token in SE_DISPATCH_TOKEN once where startable work waits, none runs and the fleet is not paused; with --dry-run it prints that fire and makes none"
 class = "batch"
 
 [commands."work_tickets.py fleet-check"]
 usage = "work_tickets.py fleet-check [--worktree WORKTREE] [--repo REPO] [--json]\n                            [--open-issues OPEN_ISSUES] [--closed-issues CLOSED_ISSUES]\n                            [--pulls PULLS] [--sessions FILE]"
 summary = "list every stuck or stray piece of work, each with its issue, pull ..."
 group = "Integration"
-help = "list every stuck or stray piece of work, each with its issue, pull request and remedy: in-progress work without a branch once the lease has passed since its Started comment (listed as starting before) or without a push within the lease, a delivered pull request whose check failed or that conflicts, a branch of a closed issue, a block by an issue closed as not planned or by itself, an se-person issue and what it holds up, and with --sessions a worker session stopped on a usage limit without delivering; 'healthy' and exit code 0 when there is none, exit code 1 otherwise. It only reads. Without gh it prints its GitHub plan and takes the answers from files"
+help = "list every stuck or stray piece of work, each with its issue, pull request and remedy: in-progress work without a branch once the lease has passed since its Started comment (listed as starting before) or without a push within the lease, a delivered pull request whose check failed or that conflicts, a branch of a closed issue, a block by an issue closed as not planned or by itself, an se-person issue and what it holds up, and with --sessions a worker session stopped on a usage limit without delivering and an SE session waiting for input; 'healthy' and exit code 0 when there is none, exit code 1 otherwise. It only reads. Without gh it prints its GitHub plan and takes the answers from files"
 class = "interactive"
 read-only = true
 mcp = "Lists every stuck or stray piece of work, each with its issue, pull request and remedy, or says healthy. Use it to see what needs attention across the fleet."
@@ -187,7 +208,7 @@ class = "batch"
 usage = "work_tickets.py work-check [--worktree WORKTREE]"
 summary = "print what is due in the work as JSON, for the se binary's start- ..."
 group = "Integration"
-help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings and the leftovers, each part with its error where its read failed; null without gh. It only reads"
+help = "print what is due in the work as JSON, for the se binary's start-check, which caches it for the start report: the retro and overhaul countdowns, the fleet check's stuck findings, the leftovers and the session's CI probe, each part with its error where its read failed; null without gh. It only reads, but for the probe's one job where the repository has no run to read"
 class = "batch"
 
 [commands."work_tickets.py settings-check"]
@@ -219,7 +240,7 @@ class = "batch"
 usage = "work_tickets.py format [--root ROOT]"
 summary = "apply the fix of every check the check job runs that a fix can ..."
 group = "Integration"
-help = "apply the fix of every check the check job runs that a fix can satisfy: write the generated layout (se_plugin.py build), the interface templates' generated schemas (templates.py interfaces) and the command reference with its declarations (docs); a second run writes nothing"
+help = "apply the fix of every check the check job runs that a fix can satisfy: write the generated layout (se_plugin.py build), the interface templates' generated schemas (interfaces.py write) and the command reference with its declarations (docs); a second run writes nothing"
 class = "batch"
 
 [requests.step]

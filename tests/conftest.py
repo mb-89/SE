@@ -72,6 +72,15 @@ HOME_VARIABLES = ("HOME", "USERPROFILE")
 WINDOWS_HOME_VARIABLES = ("APPDATA", "LOCALAPPDATA")
 XDG_VARIABLES = ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME")
 GIT_CONFIG_VARIABLES = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
+#: The configuration an environment passes git, as a host's (a cloud runner's URL rewrites) or a
+#: landing's (the starting tree's core.hooksPath, scripts/work_tickets.py `starting_tree_environment`):
+#: the machine's, like its config files, so no test's git reads it.
+PASSED_GIT_CONFIG = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_PARAMETERS")
+
+
+def passed_git_config(environ: Mapping[str, str]) -> list[str]:
+    """The variables of `environ` that pass git configuration (PASSED_GIT_CONFIG)."""
+    return [name for name in environ if name.startswith(PASSED_GIT_CONFIG)]
 
 
 def machine_caches(environ: Mapping[str, str], platform: str = sys.platform) -> dict[str, str]:
@@ -104,7 +113,8 @@ for _name, _place in machine_caches(os.environ).items():
 # The machine's home as the session found it, for the suite's setup that fetches and builds its
 # modules through the machine's git, uv and gh (the obs fixture), and for nothing else.
 MACHINE_HOME = {name: os.environ.get(name) for name in
-                (*HOME_VARIABLES, *WINDOWS_HOME_VARIABLES, *XDG_VARIABLES, *GIT_CONFIG_VARIABLES)}
+                (*HOME_VARIABLES, *WINDOWS_HOME_VARIABLES, *XDG_VARIABLES, *GIT_CONFIG_VARIABLES,
+                 *passed_git_config(os.environ))}
 
 # obs's machine folder, where its components are installed (obs's `local_folder`, which reads this
 # variable): the suite's own, in the checkout beside its obs module, never the developer's
@@ -114,7 +124,8 @@ os.environ["OBS_LOCAL_FOLDER"] = str(ROOT / ".se" / "obs-local")
 
 
 def use_home(patch: pytest.MonkeyPatch, home: Path) -> None:
-    """Point `patch`'s environment at `home`, with isolated tool settings and no system git config."""
+    """Point `patch`'s environment at `home`, with isolated tool settings, no system git config and
+    none the environment passes (PASSED_GIT_CONFIG)."""
     for name in HOME_VARIABLES:
         patch.setenv(name, str(home))
     if os.name == "nt":
@@ -128,6 +139,8 @@ def use_home(patch: pytest.MonkeyPatch, home: Path) -> None:
         patch.delenv(name, raising=False)
     patch.delenv("GIT_CONFIG_GLOBAL", raising=False)
     patch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in passed_git_config(os.environ):
+        patch.delenv(name)
 
 
 def use_machine_home(patch: pytest.MonkeyPatch) -> None:
@@ -454,26 +467,9 @@ def obs(se_binary) -> Path:
 
 @pytest.fixture(scope="session")
 def se_binary() -> Path:
-    """The se binary of this tree (tests/se_binary.py), which the complete suite's setup builds
-    (se.toml [tests] setup); a run without that setup builds it here, once per checkout at a time,
-    with the real go in the machine's home, under the checkout's lock as the obs fixture's build."""
-    binary = se_binary_build.path()
-    if binary.is_file():
-        return binary
-    if shutil.which("go") is None:
-        pytest.fail("no go to build the se binary from components/ (scripts/setup.sh runs it)")
-    with contextlib.ExitStack() as held:
-        try:
-            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
-        except TimeoutError as error:
-            pytest.fail(str(error))
-        if binary.is_file():
-            return binary
-        with pytest.MonkeyPatch.context() as patch, process_door.use(process_door.RealProcesses()):
-            use_machine_home(patch)
-            if error := se_binary_build.build(binary):
-                pytest.fail(error)
-    return binary
+    """The se binary of this tree (tests/se_binary.py), the one SE's door runs in SE's own checkout
+    (scripts/go_door.py `tree_binary`), which the suite's setup placed (`place_tree_builds`)."""
+    return se_binary_build.path()
 
 
 # kern, the Go core, at the pin se.toml [components.kern] reads from components/go.mod (docs/modules.md
@@ -512,6 +508,31 @@ def place_kern() -> None:
         if result.returncode:  # fails open: a test that reads kern then fails, naming the file
             print(f"warning: se_modules.py sync kern failed, so the tests that read kern fail:\n"
                   f"{result.stderr}{result.stdout}", file=sys.stderr)
+
+
+def place_tree_builds() -> None:
+    """Build the se binary and the template engine as a shared library of this tree where they are
+    missing (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
+    placement: the suite's setup, before any test collects, as modules ask the engine while they
+    are collected. The process door's fake loads the library to answer `se template` in the test's
+    own process (tests/fake_processes.py `se_template`); SE's door runs the binary for every call a
+    test makes in SE's own checkout (scripts/go_door.py `binaries`), so none builds it under a fake."""
+    builds = ((se_binary_build.path(), se_binary_build.build),
+              (se_binary_build.library(), se_binary_build.build_library))
+    if all(target.is_file() for target, _ in builds):
+        return
+    if shutil.which("go") is None:
+        raise pytest.UsageError("no go to build the se binary and the template engine from components/ "
+                                "(scripts/setup.sh runs it)")
+    with contextlib.ExitStack() as held:
+        try:
+            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+        except TimeoutError as error:
+            raise pytest.UsageError(str(error)) from None
+        with process_door.use(process_door.RealProcesses()):
+            for target, build in builds:
+                if not target.is_file() and (error := build(target)):
+                    raise pytest.UsageError(error)
 
 
 @pytest.fixture(scope="session")
@@ -570,6 +591,8 @@ def pytest_configure(config: pytest.Config) -> None:
     if not hasattr(config, "workerinput"):
         build_plugin_layouts(config)
         place_kern()  # on the controller, before pytest-xdist starts the workers that collect
+        place_tree_builds()  # built from components/, with kern at its pin
+    fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
     config.pluginmanager.register(GuardReports(), "se-guard-reports")
     order_by_file_seconds(config)
     reports = os.environ.get(REPORTS_VARIABLE)
