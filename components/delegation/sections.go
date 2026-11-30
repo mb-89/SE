@@ -229,6 +229,10 @@ func slug(text string, limit int) string {
 	return result
 }
 
+// OneLine is text on one line without bold markers, cut at a word to limit characters
+// (work_tickets.py `one_line`).
+func OneLine(text string, limit int) string { return oneLine(text, limit) }
+
 // oneLine is text on one line without bold markers, cut at a word to limit characters.
 func oneLine(text string, limit int) string {
 	line := strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "**", "")

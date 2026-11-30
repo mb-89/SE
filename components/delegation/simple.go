@@ -136,6 +136,11 @@ const (
 	rereadRecord  = "reread-before-hold.json"
 )
 
+// WorkRecords are the records that make a checkout's queue one for a work issue: intake's
+// snapshot, and what the worker recorded as read of it without gh (work_tickets.py
+// `has_work_issue`).
+var WorkRecords = []string{issueSnapshot, commentsRead, bodyRead}
+
 // records is the folder of the queue's records, made where it is missing.
 func records(root string) (string, error) {
 	folder := filepath.Join(root, ".se", "work")

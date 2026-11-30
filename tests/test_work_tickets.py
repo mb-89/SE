@@ -1890,350 +1890,6 @@ def test_fleet_check_without_gh_prints_its_plan_then_reads_the_answers(
         "no branch feat/fresh yet"]
 
 
-# The Stop hook: `stop-check` holds a worker's turn to a delivered pull request.
-
-def stop_checkout(case_root: Path, monkeypatch, *, queue: bool = True) -> Path:
-    """A worker's checkout on its branch, its ticket queue for a work issue unless `queue` is
-    false; gh is not usable until a test fakes it."""
-    root = case_root / "stop"
-    root.mkdir(parents=True)
-    fake_git.init(root, "-b", "main")
-    for key, value in (("user.name", "Worker test"), ("user.email", "worker-test@example.invalid")):
-        assert git(root, "config", key, value).returncode == 0
-    (root / ".gitignore").write_text("/.se/\n", encoding="utf-8", newline="\n")
-    assert git(root, "add", ".").returncode == 0
-    assert git(root, "commit", "-q", "-m", "baseline").returncode == 0
-    assert git(root, "checkout", "-q", "-b", "feat/example-20261112").returncode == 0
-    if queue:
-        (root / ".se" / "work").mkdir(parents=True)
-        (root / ".se" / "work" / "body-read.json").write_text('{"sha256": "0"}\n', encoding="utf-8", newline="\n")
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-    monkeypatch.setattr(work_tickets, "_stop_gh_unusable_at", [])
-    return root
-
-
-def stop_hook(root: Path, monkeypatch, capsys, event: str = "Stop", **extra: str) -> dict:
-    """Run stop-check as the plugin's hook runs it in `root`; its JSON answer, {} for none."""
-    payload = {"hook_event_name": event, "cwd": str(root), "stop_hook_active": False, **extra}
-    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(json.dumps(payload)))
-    assert work_tickets.main(["stop-check"]) == 0
-    output = capsys.readouterr().out.strip()
-    return json.loads(output) if output else {}
-
-
-def delivered_description(root: Path) -> str:
-    """A pull request description whose field report passes field-report --check at the tip."""
-    from test_work_ticket_issues import COMPLETE_REPORT
-    tip = git(root, "rev-parse", "HEAD").stdout.strip()
-    return "Fixes https://git.example/owner/repo/issues/5\n\n" + COMPLETE_REPORT.replace(
-        "**Branch tip:** `abc1234`", f"**Branch tip:** `{tip}`")
-
-
-def fake_pull_requests(monkeypatch, root: Path, body: str | None) -> list[list[str]]:
-    """gh signed in, answering one open pull request with `body`, or none where it is None."""
-    calls: list[list[str]] = []
-
-    def gh(_: Path, arguments: list[str]) -> str:
-        calls.append(arguments)
-        if arguments[:2] == ["pr", "list"]:
-            return json.dumps([] if body is None else [{"number": 7, "url": "u"}])
-        if arguments[:2] == ["pr", "view"]:
-            return json.dumps({"body": body})
-        raise AssertionError(arguments)
-
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
-    monkeypatch.setattr(work_tickets, "_stop_gh_unusable_at", [])
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda _: "git.example/owner/repo")
-    return calls
-
-
-@pytest.mark.distinct("asserts the refusal's reason and commands")
-def test_stop_check_refuses_a_worker_without_a_pull_request_naming_the_commands(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, None)
-    answer = stop_hook(root, monkeypatch, capsys)
-    assert answer["decision"] == "block"
-    reason = answer["reason"]
-    assert "(1 of 5 in a row)" in reason
-    assert "Branch feat/example-20261112 has no open pull request to main" in reason
-    assert "field-report --check" in reason and "deliver --worktree" in reason
-    assert "stop-check --pull <number> --pr-description <file>" in reason
-
-
-def test_stop_check_passes_a_worker_whose_pull_request_carries_a_passing_report(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    calls = fake_pull_requests(monkeypatch, root, delivered_description(root))
-    assert stop_hook(root, monkeypatch, capsys) == {}
-    assert [call[:2] for call in calls] == [["pr", "list"], ["pr", "view"]]
-
-
-def fake_landed_pull_requests(monkeypatch, root: Path, work_state: str, landing_body: str | None,
-                              head: str | None = None) -> list[list[str]]:
-    """gh signed in, the branch holding no open pull request but pull request #7 in `work_state`
-    (MERGED or CLOSED) at `head`, by default the branch's tip, and the merged landing pull request
-    #8 of `land/<branch>` with `landing_body`, or none where it is None."""
-    calls: list[list[str]] = []
-    tip = head or git(root, "rev-parse", "HEAD").stdout.strip()
-
-    def gh(_: Path, arguments: list[str]) -> str:
-        calls.append(arguments)
-        assert arguments[:2] == ["pr", "list"], arguments
-        branch, state = (arguments[arguments.index(flag) + 1] for flag in ("--head", "--state"))
-        if state == "open":
-            return "[]"
-        if branch == "feat/example-20261112":
-            return json.dumps([{"number": 7, "state": work_state, "headRefOid": tip}])
-        assert branch == "land/feat/example-20261112", arguments
-        return json.dumps([] if landing_body is None else
-                          [{"number": 8, "state": "MERGED", "body": landing_body}])
-
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
-    monkeypatch.setattr(work_tickets, "_stop_gh_unusable_at", [])
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda _: "git.example/owner/repo")
-    return calls
-
-
-def test_stop_check_passes_a_worker_whose_pull_request_was_merged_at_the_branch_tip(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_landed_pull_requests(monkeypatch, root, "MERGED", None)
-    assert stop_hook(root, monkeypatch, capsys) == {}
-    assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()
-
-
-def test_stop_check_passes_a_worker_whose_pull_request_its_landing_pull_request_closed(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    landing = work_tickets.landing_description("u/pull/7", 7, None, "patch")
-    calls = fake_landed_pull_requests(monkeypatch, root, "CLOSED", landing)
-    assert stop_hook(root, monkeypatch, capsys) == {}
-    assert [call[call.index("--head") + 1] for call in calls] == [
-        "feat/example-20261112", "feat/example-20261112", "land/feat/example-20261112"]
-
-
-def test_stop_check_refuses_a_closed_pull_request_no_landing_took_or_one_behind_the_branch(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_landed_pull_requests(monkeypatch, root, "CLOSED", None)  # closed unlanded
-    reason = stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "Branch feat/example-20261112 has no open pull request to main" in reason
-    other = work_tickets.landing_description("u/pull/6", 6, None, "patch")  # lands another one
-    fake_landed_pull_requests(monkeypatch, root, "CLOSED", other)
-    assert "has no open pull request to main" in stop_hook(root, monkeypatch, capsys)["reason"]
-    landed = git(root, "rev-parse", "HEAD").stdout.strip()
-    (root / "late.txt").write_text("late\n", encoding="utf-8", newline="\n")
-    assert git(root, "add", ".").returncode == 0
-    assert git(root, "commit", "-q", "-m", "late").returncode == 0
-    fake_landed_pull_requests(monkeypatch, root, "MERGED", None, head=landed)
-    reason = stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "(3 of 5 in a row)" in reason
-    assert f"Pull request #7 of branch feat/example-20261112 landed at {landed[:12]}" in reason
-    assert "commits after it are not delivered" in reason and "deliver --worktree" in reason
-
-
-def test_stop_check_refuses_a_report_that_fails_the_check_or_lags_the_branch(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, "Fixes the issue, no report")
-    reason = stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "holds no field report" in reason
-    fake_pull_requests(monkeypatch, root, delivered_description(root))
-    (root / "late.txt").write_text("late\n", encoding="utf-8", newline="\n")
-    assert git(root, "add", ".").returncode == 0
-    assert git(root, "commit", "-q", "-m", "late").returncode == 0
-    reason = stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "(2 of 5 in a row)" in reason
-    assert "a commit after delivery needs the check and the delivery again" in reason
-
-
-def test_stop_check_without_gh_judges_by_the_recorded_pull_request_and_else_fails_open(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    answer = stop_hook(root, monkeypatch, capsys)
-    assert "decision" not in answer
-    assert "cannot judge" in answer["systemMessage"] and "gh is not usable" in answer["systemMessage"]
-
-    description = tmp_path / "description.md"
-    description.write_text("Fixes it\n", encoding="utf-8", newline="\n")
-    assert work_tickets.main(["stop-check", "--pull", "7", "--pr-description", str(description),
-                              "--worktree", str(root)]) == 1
-    assert "the Stop hook would refuse" in capsys.readouterr().err
-    assert stop_hook(root, monkeypatch, capsys)["decision"] == "block"
-
-    description.write_text(delivered_description(root), encoding="utf-8", newline="\n")
-    assert work_tickets.main(["stop-check", "--pull", "7", "--pr-description", str(description),
-                              "--worktree", str(root)]) == 0
-    assert "the Stop hook passes" in capsys.readouterr().out
-    assert stop_hook(root, monkeypatch, capsys) == {}
-    assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()  # a pass resets the count
-    # docs/fleet.md "Late push": the delivery without gh records its Branch tip as deliver does
-    recorded = fake_processes_module.delivered_tip(root / ".se" / "work")
-    assert recorded is not None and recorded["branch"] == work_tickets.current_branch(root)
-    assert recorded["tip"] == work_tickets.BRANCH_TIP_PATTERN.search(delivered_description(root))[1]
-
-
-def test_stop_check_never_refuses_without_a_work_issue_queue_or_for_other_agents(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch, queue=False)
-    fake_pull_requests(monkeypatch, root, None)
-    assert stop_hook(root, monkeypatch, capsys) == {}  # SE's or a person's session
-    (root / ".se" / "work" / "todo").mkdir(parents=True)
-    assert stop_hook(root, monkeypatch, capsys) == {}  # a queue, but for no work issue
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    assert stop_hook(outside, monkeypatch, capsys) == {}  # no checkout at all
-
-    worker = stop_checkout(tmp_path / "worker", monkeypatch)
-    fake_pull_requests(monkeypatch, worker, None)
-    assert stop_hook(worker, monkeypatch, capsys, "SubagentStop", agent_type="Explore") == {}
-    assert stop_hook(worker, monkeypatch, capsys, "SubagentStop") == {}  # an unnamed sub-agent
-    blocked = stop_hook(worker, monkeypatch, capsys, "SubagentStop", agent_type="se:worker")
-    assert blocked["decision"] == "block"
-    assert git(worker, "checkout", "-q", "main").returncode == 0
-    assert stop_hook(worker, monkeypatch, capsys) == {}  # the integration branch: no worker's
-
-
-def test_stop_check_refuses_at_most_its_cap_in_a_row(tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    (root / "se.toml").write_text("[stop]\nrefusals = 2\n", encoding="utf-8", newline="\n")
-    fake_pull_requests(monkeypatch, root, None)
-    assert "(1 of 2 in a row)" in stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "(2 of 2 in a row)" in stop_hook(root, monkeypatch, capsys)["reason"]
-    released = stop_hook(root, monkeypatch, capsys)
-    assert "decision" not in released
-    assert "refused 2 times in a row; the turn may end undelivered" in released["systemMessage"]
-    assert "(1 of 2 in a row)" in stop_hook(root, monkeypatch, capsys)["reason"]  # counted afresh
-    (root / "se.toml").unlink()
-    assert work_tickets.stop_refusals(root) == 5  # built in
-
-
-@pytest.mark.parametrize("marked", ({"se_host": "copilot"}, {"sessionId": "s1"}))
-def test_under_copilot_the_stop_check_never_refuses_and_names_what_is_undelivered(
-        tmp_path, monkeypatch, capsys, marked):
-    """docs/copilot.md "What a session costs": each refusal is a model turn the person pays for, so
-    under Copilot, by se_hook.sh's host field or a camelCase payload, the check only advises."""
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, None)
-    for _ in range(7):
-        answer = stop_hook(root, monkeypatch, capsys, **marked)
-        assert "decision" not in answer
-        note = answer["systemMessage"]
-        assert note.startswith("se Stop hook, advice only under Copilot ([copilot] refuse_stop = true refuses)")
-        assert "Branch feat/example-20261112 has no open pull request to main" in note
-    assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()
-
-
-@pytest.mark.parametrize("setting", ("true", '"yes"'))
-def test_under_copilot_refuse_stop_true_brings_the_refusal_back_and_a_bad_value_keeps_the_guard(
-        tmp_path, monkeypatch, capsys, setting):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, None)
-    (root / "se.toml").write_text(f"[copilot]\nrefuse_stop = {setting}\n", encoding="utf-8", newline="\n")
-    answer = stop_hook(root, monkeypatch, capsys, se_host="copilot")
-    if setting == "true":
-        assert answer["decision"] == "block" and "(1 of 5 in a row)" in answer["reason"]
-    else:
-        assert "decision" not in answer and "advice only under Copilot" in answer["systemMessage"]
-
-
-def test_under_claude_code_the_copilot_setting_changes_nothing(tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, None)
-    for text in ("", "[copilot]\nrefuse_stop = false\n"):
-        (root / "se.toml").write_text(text, encoding="utf-8", newline="\n")
-        (root / ".se" / "work" / work_tickets.STOP_COUNT).unlink(missing_ok=True)
-        assert "(1 of 5 in a row)" in stop_hook(root, monkeypatch, capsys)["reason"]
-
-
-def subagent_transcript(path: Path, prompt: str, *commands: str) -> Path:
-    """A sub-agent's transcript: its prompt, then one Bash call per command."""
-    entries = [{"type": "user", "message": {"role": "user", "content": prompt}}]
-    entries += [{"type": "assistant", "message": {"role": "assistant", "content": [
-        {"type": "tool_use", "name": "Bash", "input": {"command": command}}]}}
-                for command in commands]
-    path.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8", newline="\n")
-    return path
-
-
-def test_stop_check_judges_the_hook_kern_hands_it_as_the_one_on_stdin(
-        tmp_path, monkeypatch, capsys):
-    root = stop_checkout(tmp_path, monkeypatch)
-    fake_pull_requests(monkeypatch, root, None)
-    payload = {"hook_event_name": "Stop", "cwd": str(root), "stop_hook_active": False}
-    monkeypatch.setattr(sys, "stdin", __import__("io").StringIO(""))
-    assert work_tickets.main(["stop-check", "--hook", json.dumps(payload)]) == 0
-    from_kern = json.loads(capsys.readouterr().out)
-    (root / ".se" / "work" / work_tickets.STOP_COUNT).unlink()
-    assert from_kern == stop_hook(root, monkeypatch, capsys)
-    assert from_kern["decision"] == "block"
-
-
-def test_stop_check_holds_an_unusable_gh_a_while_and_a_usable_one_for_the_process(monkeypatch):
-    asked: list[bool] = []
-    usable = [False]
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: asked.append(True) or usable[0])
-    monkeypatch.setattr(work_tickets, "_stop_gh_unusable_at", [])
-    clock = [1000.0]
-    monkeypatch.setattr(work_tickets.time, "monotonic", lambda: clock[0])
-    assert (work_tickets.stop_gh_usable(), work_tickets.stop_gh_usable()) == (False, False)
-    assert len(asked) == 1
-    usable[0] = True
-    clock[0] += work_tickets.STOP_GH_UNUSABLE_FOR
-    assert work_tickets.stop_gh_usable() and len(asked) == 2
-
-
-def test_stop_check_judges_a_worker_sub_agent_in_the_worktree_its_prompt_names(
-        tmp_path, monkeypatch, capsys):
-    worktree = stop_checkout(tmp_path / "worktree", monkeypatch)
-    session = stop_checkout(tmp_path / "session", monkeypatch, queue=False)  # the hook's cwd
-    other = stop_checkout(tmp_path / "other", monkeypatch)
-    fake_pull_requests(monkeypatch, worktree, None)
-    transcript = subagent_transcript(
-        tmp_path / "agent.jsonl", f"Work issue #5. Your worktree: {worktree}.",
-        f"cat {other}/.se/work/todo/1.md")
-    answer = stop_hook(session, monkeypatch, capsys, "SubagentStop", agent_type="se:worker",
-                       agent_transcript_path=str(transcript))
-    assert answer["decision"] == "block"
-    assert f"--worktree {worktree}" in answer["reason"]
-    assert (worktree / ".se" / "work" / work_tickets.STOP_COUNT).exists()
-    assert not (other / ".se" / "work" / work_tickets.STOP_COUNT).exists()
-
-
-def test_stop_check_judges_a_worker_sub_agent_in_the_queue_its_transcript_last_touched(
-        tmp_path, monkeypatch, capsys):
-    first = stop_checkout(tmp_path / "first", monkeypatch)
-    last = stop_checkout(tmp_path / "last", monkeypatch)
-    session = stop_checkout(tmp_path / "session", monkeypatch, queue=False)
-    fake_pull_requests(monkeypatch, last, None)
-    transcript = subagent_transcript(
-        tmp_path / "agent.jsonl", "Work issue #5, no path named.",
-        f"uv run python scripts/work_tickets.py status --worktree {first}",
-        f"ls {last}/.se/work/todo", "git status")
-    answer = stop_hook(session, monkeypatch, capsys, "SubagentStop", agent_type="worker",
-                       agent_transcript_path=str(transcript))
-    assert f"--worktree {last}" in answer["reason"]
-
-
-def test_stop_check_falls_back_to_the_cwd_and_says_why_it_cannot_judge_a_worker_sub_agent(
-        tmp_path, monkeypatch, capsys):
-    cwd = stop_checkout(tmp_path / "cwd", monkeypatch)
-    fake_pull_requests(monkeypatch, cwd, None)
-    transcript = subagent_transcript(tmp_path / "agent.jsonl", "Work in /nowhere/at/all.", "ls /tmp")
-    event = {"agent_type": "se:worker", "agent_transcript_path": str(transcript)}
-    assert stop_hook(cwd, monkeypatch, capsys, "SubagentStop", **event)["decision"] == "block"
-    session = stop_checkout(tmp_path / "session", monkeypatch, queue=False)
-    note = stop_hook(session, monkeypatch, capsys, "SubagentStop", **event)["systemMessage"]
-    assert "cannot judge the worker sub-agent's delivery" in note
-    assert "neither its prompt nor its transcript names a checkout" in note and str(session) in note
-    missing = {**event, "agent_transcript_path": str(tmp_path / "gone.jsonl")}
-    assert "cannot judge" in stop_hook(session, monkeypatch, capsys, "SubagentStop", **missing)[
-        "systemMessage"]
-
-
 # Metrics (docs/running.md "Metrics")
 
 
@@ -2889,10 +2545,20 @@ ON_TEMPLATE_NOTE = "---\nderived_from: {template: note, version: \"1.0.0\"}\n---
 
 
 def claimed_checkout(tmp_path: Path, monkeypatch, note: str, claims: bool = True) -> Path:
-    """A checkout, no worker's, whose origin/main holds the template `note` claiming notes/*.md
-    (none of its own where `claims` is false, so SE's, which claim no path outside .se/); notes/a.md
-    untracked."""
-    root = stop_checkout(tmp_path, monkeypatch, queue=False)
+    """A checkout, no worker's, on its branch, whose origin/main holds the template `note` claiming
+    notes/*.md (none of its own where `claims` is false, so SE's, which claim no path outside .se/);
+    notes/a.md untracked; gh not usable. The Stop hook's half of these tests is Go's
+    (components/delivery stopcheck_test.go)."""
+    root = tmp_path / "stop"
+    root.mkdir(parents=True)
+    fake_git.init(root, "-b", "main")
+    for key, value in (("user.name", "Worker test"), ("user.email", "worker-test@example.invalid")):
+        assert git(root, "config", key, value).returncode == 0
+    (root / ".gitignore").write_text("/.se/\n", encoding="utf-8", newline="\n")
+    assert git(root, "add", ".").returncode == 0
+    assert git(root, "commit", "-q", "-m", "baseline").returncode == 0
+    assert git(root, "checkout", "-q", "-b", "feat/example-20261112").returncode == 0
+    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
     if claims:
         (root / "templates").mkdir()
         (root / "templates" / "note.md").write_text(NOTE_TEMPLATE, encoding="utf-8", newline="\n")
@@ -2936,17 +2602,8 @@ def check_files(root: Path, capsys) -> tuple[int, str]:
     return answer["code"], "\n".join(answer["lines"]) + "\n"
 
 
-def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, monkeypatch, capsys):
+def test_claimed_files_off_template_refuse_push_and_check_files(tmp_path, monkeypatch, capsys):
     root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE)
-    answer = stop_hook(root, monkeypatch, capsys)
-    assert answer["decision"] == "block"
-    assert "(1 of 5 in a row)" in answer["reason"]
-    assert "notes/a.md (note): Risks: empty" in answer["reason"]
-    assert "se templates draft --path <file>" in answer["reason"]
-    advice = stop_hook(root, monkeypatch, capsys, se_host="copilot")
-    assert "decision" not in advice
-    assert advice["systemMessage"].startswith("se Stop hook, advice only under Copilot")
-    assert "notes/a.md (note): Risks" in advice["systemMessage"]
     refusal = pushed(root, monkeypatch)
     assert refusal.startswith("push: A changed file a template claims breaks its template")
     assert "notes/a.md (note): Risks" in refusal
@@ -2954,19 +2611,15 @@ def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, m
     assert code == 1 and "notes/a.md (note): Risks" in out
 
 
-def test_claimed_files_on_template_let_stop_push_and_check_files_through(tmp_path, monkeypatch,
-                                                                     capsys):
+def test_claimed_files_on_template_let_push_and_check_files_through(tmp_path, monkeypatch, capsys):
     root = claimed_checkout(tmp_path, monkeypatch, ON_TEMPLATE_NOTE)
-    assert stop_hook(root, monkeypatch, capsys) == {}
     assert pushed(root, monkeypatch) == "gated"
     assert check_files(root, capsys) == (0, "se templates check-files: 1 claimed file passes its "
                                             "template\n")
 
 
-def test_no_template_claiming_a_path_answers_stop_and_push_as_before(tmp_path, monkeypatch, capsys):
+def test_no_template_claiming_a_path_answers_push_as_before(tmp_path, monkeypatch, capsys):
     root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE, claims=False)
-    assert stop_hook(root, monkeypatch, capsys) == {}
-    assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()
     assert pushed(root, monkeypatch) == "gated"
     # SE's own code templates claim scripts and every go.mod in every project, so check-files reads the
     # changes and finds no claimed file among them (docs/templates.md "Code templates")
@@ -2993,30 +2646,6 @@ def test_check_files_refuses_a_test_file_the_change_adds_without_its_marker_and_
     assert "(one of python-test)" in out and "test_old.py" not in out
 
 
-def test_claimed_files_are_read_from_origin_so_a_branch_cannot_drop_its_templates(
-        tmp_path, monkeypatch, capsys):
-    root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE)
-    (root / "templates" / "note.md").unlink()
-    assert stop_hook(root, monkeypatch, capsys)["decision"] == "block"
-
-
-def test_claimed_files_join_a_workers_undelivered_refusal_and_an_error_lets_the_turn_end(
-        tmp_path, monkeypatch, capsys):
-    root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE)
-    (root / ".se" / "work").mkdir(parents=True, exist_ok=True)
-    (root / ".se" / "work" / "body-read.json").write_text('{"sha256": "0"}\n', encoding="utf-8", newline="\n")
-    fake_pull_requests(monkeypatch, root, None)
-    reason = stop_hook(root, monkeypatch, capsys)["reason"]
-    assert "has no open pull request to main" in reason and "notes/a.md (note): Risks" in reason
-
-    def broken(*_):
-        raise RuntimeError("the templates broke")
-
-    monkeypatch.setattr(work_tickets, "claimed_files_problem", broken)
-    other = claimed_checkout(tmp_path / "other", monkeypatch, OFF_TEMPLATE_NOTE)
-    answer = stop_hook(other, monkeypatch, capsys)
-    assert "decision" not in answer
-    assert answer["systemMessage"].startswith("se Stop hook: cannot check the claimed files")
 
 
 def test_a_projects_suite_runs_with_ses_scripts_first_on_its_path(tmp_path, monkeypatch, fake_processes):

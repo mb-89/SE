@@ -231,11 +231,50 @@ func (s *gitSim) archive(r *simRepo, args []string) (string, *refusal) {
 	return b.String(), nil
 }
 
+// lsTree is `ls-tree [-r] [--name-only] <rev> [--] [<path>...]`: the names of the files under the
+// paths (every file without one), or without -r the entries right below each, as git names them.
 func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
-	rev := args[len(args)-1]
+	recursive := false
+	var rev string
+	var paths []string
+	for _, a := range args {
+		switch {
+		case a == "-r":
+			recursive = true
+		case a == "--" || strings.HasPrefix(a, "-"):
+		case rev == "":
+			rev = a
+		default:
+			paths = append(paths, strings.TrimSuffix(a, "/"))
+		}
+	}
 	id, ok := s.resolve(r, rev)
 	if !ok {
 		return "", refusedWith(128, "fatal: not a tree object")
 	}
-	return lines(sortedKeys(s.files(id))), nil
+	if len(paths) == 0 && recursive {
+		return lines(sortedKeys(s.files(id))), nil
+	}
+	if len(paths) == 0 {
+		paths = []string{""}
+	}
+	found := map[string]bool{}
+	for _, name := range sortedKeys(s.files(id)) {
+		for _, path := range paths {
+			rest, under := name, path == ""
+			if !under {
+				rest, under = strings.CutPrefix(name, path+"/")
+			}
+			switch {
+			case name == path:
+				found[name] = true
+			case under && recursive:
+				found[name] = true
+			case under:
+				first, _, _ := strings.Cut(rest, "/")
+				found[strings.TrimPrefix(path+"/"+first, "/")] = true
+			}
+		}
+	}
+	return lines(sortedKeys(boolKeys(found))), nil
 }

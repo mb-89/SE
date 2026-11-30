@@ -3609,127 +3609,9 @@ def delivered_pull_request(root: Path, remote: str, branch: str, body: str,
     return pr
 
 
-# The Stop hook: a worker's turn ends only with its work issue delivered (docs/fleet.md "Stop hook").
-STOP_REFUSALS = 5
-STOP_COUNT = "stop-refusals.json"
+# The Stop hook's answer file without gh (`se delivery stop-check --pull`, docs/fleet.md "Stop
+# hook"), which deliver keeps too: the pull request it opened.
 DELIVERED_PULL = "pull-request.json"
-WORKER_AGENT = "worker"
-
-
-class CannotJudge(QueueError):
-    """The Stop hook cannot tell whether the work is delivered; it lets the turn end."""
-
-
-@dataclass(frozen=True)
-class StopVerdict:
-    """What the Stop hook answers: `block`, the reason the agent reads, or a pass; `note` says
-    why a pass let the turn end where that needs saying."""
-
-    block: str | None = None
-    note: str | None = None
-
-    def hook_output(self) -> str:
-        """The hook's JSON on stdout: a block with its reason, a pass with its note, or nothing."""
-        if self.block is not None:
-            return json.dumps({"decision": "block", "reason": self.block})
-        return json.dumps({"systemMessage": self.note}) if self.note else ""
-
-
-def stop_refusals(root: Path) -> int:
-    """`[stop] refusals` in se.toml: how often in a row the Stop hook refuses; built in 5."""
-    value = se_table(root, "stop").get("refusals", STOP_REFUSALS)
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise QueueError(f"stop.refusals in {root / 'se.toml'} must be a positive whole number; "
-                         f"fix it or remove it for the built-in {STOP_REFUSALS}")
-    return value
-
-
-def checkout_top(path: Path) -> Path | None:
-    """The top of the git checkout holding `path`; None outside one."""
-    if not path.is_dir():
-        return None
-    result = run_git(path, "rev-parse", "--show-toplevel")
-    return Path(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip() else None
-
-
-def has_work_issue(root: Path) -> bool:
-    """Whether the checkout's ticket queue is for a work issue: intake's snapshot, or what the
-    worker recorded as read of it without gh (comments-read, body-read)."""
-    work = root / ".se" / "work"
-    return any((work / name).is_file() for name in (ISSUE_SNAPSHOT, COMMENTS_READ, BODY_READ))
-
-
-def is_worker_agent(event: dict[str, object]) -> bool:
-    """Whether a SubagentStop's sub-agent is a worker (`worker`, `se:worker`); a sub-agent the
-    event does not name is not judged."""
-    agent = event.get("agent_type")
-    return isinstance(agent, str) and agent.rsplit(":", 1)[-1] == WORKER_AGENT
-
-
-# Where a worker sub-agent works: the checkout its prompt names, else the one whose ticket queue its
-# transcript last touched (a path into `.se/work/`, or `--worktree <path>`).
-PROMPT_PATH = re.compile(r"(?:[A-Za-z]:)?[\\/][^\s\"'`<>|*?()\[\]{},;]+")
-QUEUE_TOUCH = re.compile(
-    r"((?:[A-Za-z]:)?[\\/][^\s\"'`<>|*?]*?)[\\/]\.se[\\/]work(?![\w.-])"
-    r"|--worktree[= ]+[\"']?((?:[A-Za-z]:)?[\\/][^\s\"'`<>|*?]+)")
-
-
-def transcript_entries(path: object) -> list[dict[str, object]]:
-    """The entries of a Claude Code transcript (JSON lines); [] where it cannot be read."""
-    if not isinstance(path, str) or not path:
-        return []
-    try:
-        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return []
-    entries = []
-    for line in lines:
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(entry, dict):
-            entries.append(entry)
-    return entries
-
-
-def texts_of(value: object) -> list[str]:
-    """Every string in a JSON value, in order."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [text for item in value.values() for text in texts_of(item)]
-    if isinstance(value, list):
-        return [text for item in value for text in texts_of(item)]
-    return []
-
-
-def work_checkout(candidate: str) -> Path | None:
-    """The checkout holding `candidate` where its ticket queue is for a work issue."""
-    path = Path(candidate.rstrip(".:"))
-    try:
-        top = checkout_top(path) if path.is_absolute() else None
-    except OSError:
-        return None
-    return top if top is not None and has_work_issue(top) else None
-
-
-def subagent_checkout(event: dict[str, object]) -> Path | None:
-    """The checkout a worker sub-agent works in, from the sub-agent itself: a checkout its prompt
-    (its transcript's first user entry) names, else the one whose ticket queue its transcript last
-    touched; None where neither names a checkout whose queue is for a work issue."""
-    entries = transcript_entries(event.get("agent_transcript_path"))
-    prompt = next((entry for entry in entries if entry.get("type") == "user"), None)
-    for text in texts_of((prompt or {}).get("message")):
-        for candidate in PROMPT_PATH.findall(text):
-            if (found := work_checkout(candidate)) is not None:
-                return found
-    for entry in reversed(entries):
-        for text in reversed(texts_of(entry.get("message"))):
-            for queue_path, worktree in reversed(QUEUE_TOUCH.findall(text)):
-                if (found := work_checkout(queue_path or worktree)) is not None:
-                    return found
-    return None
 
 
 def delivered_pull_path(root: Path) -> Path:
@@ -3751,173 +3633,16 @@ def restore_delivered_tip(root: Path, before: str | None) -> None:
         delivery_answer(root, ["delivered-tip", "--restore", before])
 
 
-def record_delivered_pull(root: Path, number: int, description: Path) -> None:
-    """Keep the pull request the session's GitHub tools opened, the Stop hook's answer file
-    without gh: its number, its description as they read it, and the branch it is from."""
-    keep_delivered_pull(root, number, read_file(description, "pull request description"))
-
-
 def keep_delivered_pull(root: Path, number: int, body: str) -> None:
     """Keep pull request #`number` of the current branch with its description `body`, the Stop
-    hook's answer file without gh, and the delivered tip its Branch tip names."""
+    hook's answer file without gh (as `se delivery stop-check --pull` keeps it), and the delivered
+    tip its Branch tip names."""
     path = delivered_pull_path(root)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"number": number, "branch": current_branch(root), "body": body},
                                indent=2) + "\n", encoding="utf-8", newline="\n")
     tip = BRANCH_TIP_PATTERN.search(body)
     record_delivered_tip(root, current_branch(root), tip[1] if tip else branch_tip(root))
-
-
-#: How long a stop-check trusts a gh it found unusable, in a process that judges many stops (kern's
-#: delivery component, docs/fleet.md "Stop hook"): `gh auth status` costs 0.25 s of each judgement.
-STOP_GH_UNUSABLE_FOR = 60.0
-_stop_gh_unusable_at: list[float] = []
-
-
-def stop_gh_usable() -> bool:
-    """gh_usable, a refusal held STOP_GH_UNUSABLE_FOR seconds (a pass holds for the process)."""
-    now = time.monotonic()
-    if _stop_gh_unusable_at and now - _stop_gh_unusable_at[0] < STOP_GH_UNUSABLE_FOR:
-        return False
-    _stop_gh_unusable_at.clear()
-    if gh_usable():
-        return True
-    _stop_gh_unusable_at.append(now)
-    return False
-
-
-def delivered_pull(root: Path, branch: str) -> tuple[int, str] | None:
-    """The branch's open pull request to the integration branch and its description: read with
-    gh, or without gh from the answer file `stop-check --pull` keeps; None where there is none.
-    Refused as unjudgeable without gh and without an answer file for the branch."""
-    if stop_gh_usable():
-        remote = remote_repo(root)
-        if remote is None:
-            raise CannotJudge(f"{root} has no origin remote to look for the pull request on")
-        number = open_pull_request_number(root, remote, branch)
-        if number is None:
-            return None
-        data = json.loads(run_gh(root, ["pr", "view", str(number), "--json", "body",
-                                        *repo_arguments(remote)]))
-        return number, str(data.get("body") or "")
-    path = delivered_pull_path(root)
-    try:
-        recorded = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
-    except (OSError, UnicodeError, json.JSONDecodeError):
-        recorded = None
-    if not isinstance(recorded, dict) or recorded.get("branch") != branch:
-        raise CannotJudge(
-            "gh is not usable and no pull request is recorded for this branch (stop-check --pull "
-            "<number> --pr-description <file> records the one your GitHub tools opened)")
-    return int(recorded["number"]), str(recorded.get("body") or "")
-
-
-def landed_pull(root: Path, branch: str) -> tuple[int, str] | None:
-    """The branch's pull request to the integration branch that landed, with its head: merged
-    itself, or closed by the merged landing pull request of `land/<branch>` whose description
-    names it (FIELD_REPORT_IN, `landing_description`); the newest such, None where none landed
-    or gh is not usable (without gh the answer file stays the judge, `delivered_pull`)."""
-    remote = remote_repo(root) if stop_gh_usable() else None
-    if remote is None:
-        return None
-    def pulls(head: str, fields: str) -> list[dict[str, object]]:
-        return json.loads(run_gh(root, [
-            "pr", "list", "--head", head, "--base", integration_branch(root), "--state", "all",
-            "--json", fields, *repo_arguments(remote)]) or "[]")
-    closed = [pull for pull in pulls(branch, "number,state,headRefOid")
-              if pull.get("state") in ("MERGED", "CLOSED")]
-    landings = [] if all(pull["state"] == "MERGED" for pull in closed) else [
-        str(pull.get("body") or "") for pull in pulls(f"{LANDING_PREFIX}{branch}", "state,body")
-        if pull.get("state") == "MERGED"]
-    for pull in sorted(closed, key=lambda pull: -int(pull["number"])):
-        number = int(pull["number"])
-        if pull["state"] == "MERGED" or any(FIELD_REPORT_IN.format(number=number) in body
-                                            for body in landings):
-            return number, str(pull.get("headRefOid") or "")
-    return None
-
-
-def script_command(root: Path, words: str) -> str:
-    """`words` as the command line that runs this script on the checkout `root`."""
-    return se_script.command_line(Path(__file__).resolve(), words, "--worktree", root)
-
-
-def delivery_problem(root: Path, branch: str) -> str | None:
-    """What keeps the branch from being delivered, with the commands that deliver it; None where an
-    open pull request carries a field report that passes field-report --check at the branch tip, or
-    where none is open and one landed at the branch tip (`landed_pull`): a landed box is done."""
-    report_file = root / ".se" / "work" / "field-report.md"
-    check = script_command(root, f"field-report --check {report_file}")
-    deliver_line = (
-        f"check it with `{check}` and deliver with `{script_command(root, 'deliver')}`; without "
-        f"gh, open or update the pull request with your GitHub tools as {WITHOUT_GH} says and "
-        f"record it with `{script_command(root, 'stop-check --pull <number> --pr-description <file>')}`."
-        " A worker that cannot finish delivers what it has, naming the rest under Not delivered"
-    )
-    pull = delivered_pull(root, branch)
-    if pull is None:
-        landed = landed_pull(root, branch)
-        tip = branch_tip(root) if landed is not None else None
-        if landed is not None and tip is not None and git_door.same_commit(landed[1], tip):
-            return None
-        if landed is not None:
-            return (f"Pull request #{landed[0]} of branch {branch} landed at {landed[1][:12]}; the "
-                    f"branch is at {(tip or '')[:12]}, and its commits after it are not delivered. "
-                    f"Complete {report_file}, {deliver_line}.")
-        return (f"Branch {branch} has no open pull request to {integration_branch(root)}: the work "
-                f"issue is not delivered. Complete {report_file}, {deliver_line}.")
-    number, body = pull
-    try:
-        report = report_in(body, f"Pull request #{number}'s description")
-    except QueueError as error:
-        return f"{error}. Complete {report_file}, {deliver_line}."
-    snapshot = load_snapshot(root)
-    problems = field_report_problems(report, None if snapshot is None else str(snapshot["body"]),
-                                     project_version(root))
-    match = BRANCH_TIP_PATTERN.search(report)
-    tip = branch_tip(root)
-    if match is None or tip is None or not git_door.same_commit(match[1], tip):
-        problems.append(f"its Branch tip is not the branch's commit {(tip or '')[:12]}: "
-                        "a commit after delivery needs the check and the delivery again")
-    if not problems:
-        try:
-            guard(root, branch, report)
-        except QueueError as error:
-            problems.append(str(error))
-    if not problems:
-        return None
-    return (f"Pull request #{number}'s field report does not pass field-report --check:\n"
-            + "\n".join(f"- {problem}" for problem in problems)
-            + f"\nFix {report_file}, {deliver_line}.")
-
-
-def stop_count_path(root: Path) -> Path:
-    return root / ".se" / "work" / STOP_COUNT
-
-
-def stop_count(root: Path) -> int:
-    try:
-        value = json.loads(stop_count_path(root).read_text(encoding="utf-8")).get("refused", 0)
-    except (OSError, UnicodeError, ValueError, AttributeError):
-        return 0
-    return value if isinstance(value, int) and value > 0 else 0
-
-
-def set_stop_count(root: Path, count: int) -> None:
-    path = stop_count_path(root)
-    if count <= 0:
-        path.unlink(missing_ok=True)
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"refused": count}) + "\n", encoding="utf-8", newline="\n")
-
-
-def copilot_advises(root: Path, event: dict[str, object]) -> bool:
-    """Whether the Stop hook advises rather than refuses: the event is Copilot's (scripts/hosts.py)
-    and se.toml `[copilot] refuse_stop` is not true, so no refusal costs the person a model turn
-    (scripts/copilot_guards.py)."""
-    return (sibling("hosts").payload_host(event) == "copilot"
-            and sibling("copilot_guards").guarded(root, "refuse_stop"))
 
 
 def claimed_files_problem(root: Path) -> str | None:
@@ -3937,87 +3662,6 @@ def claimed_files_problem(root: Path) -> str | None:
         return None
     return ("A changed file a template claims breaks its template; fix every finding:\n"
             + "\n".join(answer["lines"]))
-
-
-def stop_verdict(path: Path, event: dict[str, object], count: bool = True) -> StopVerdict:
-    """The Stop hook's verdict for the checkout holding `path`: refuse while a worker's work issue
-    is not delivered, or while a changed file a template claims breaks it in any checkout it
-    judges, at most `[stop] refusals` times in a row; under Copilot only advise (copilot_advises);
-    everywhere else, and where it cannot judge, let the turn end (advice fails open). `count` false judges without counting."""
-    if event.get("hook_event_name") == "SubagentStop" and not is_worker_agent(event):
-        return StopVerdict()
-    root = checkout_top(path)
-    files: str | None = None
-    notes: list[str] = []
-    if root is not None:
-        try:
-            files = claimed_files_problem(root)
-        except Exception as error:  # advice fails open, whatever broke
-            notes.append(f"se Stop hook: cannot check the claimed files, so the turn may end: "
-                         f"{one_line(str(error), 300)}")
-    problem: str | None = None
-    if root is None or not has_work_issue(root):
-        if event.get("hook_event_name") == "SubagentStop":
-            notes.append(
-                "se Stop hook: cannot judge the worker sub-agent's delivery, so it may end: "
-                "neither its prompt nor its transcript names a checkout whose ticket queue is for "
-                f"a work issue, and its working directory {path} holds none")
-        if files is None:
-            return StopVerdict(note="; ".join(notes) or None)
-        try:
-            cap = stop_refusals(root)
-        except Exception as error:
-            return StopVerdict(note=f"se Stop hook: cannot judge the claimed files, so the turn "
-                                    f"may end: {one_line(str(error), 300)}")
-    else:
-        try:
-            branch = current_branch(root)
-            if branch and branch != integration_branch(root):
-                problem = delivery_problem(root, branch)
-            cap = stop_refusals(root)
-        except Exception as error:  # advice fails open, whatever broke
-            if files is None:
-                return StopVerdict(note=f"se Stop hook: cannot judge the delivery, so the turn may "
-                                        f"end: {one_line(str(error), 300)}")
-            problem, cap = None, STOP_REFUSALS
-    both = "\n\n".join(part for part in (problem, files) if part) or None
-    if not count:
-        return StopVerdict(block=both)
-    if both is None:
-        set_stop_count(root, 0)
-        return StopVerdict(note="; ".join(notes) or None)
-    if copilot_advises(root, event):
-        set_stop_count(root, 0)
-        said = "\n\n".join(part for part in (problem and f"undelivered: {problem}", files) if part)
-        return StopVerdict(note=f"se Stop hook, advice only under Copilot ([copilot] refuse_stop = "
-                                f"true refuses): {said}")
-    refused = stop_count(root) + 1
-    if refused > cap:
-        set_stop_count(root, 0)
-        how = "undelivered" if problem else "with claimed files off their templates"
-        return StopVerdict(note=f"se Stop hook: refused {cap} times in a row; the turn may end "
-                                f"{how}: {one_line(both, 300)}")
-    set_stop_count(root, refused)
-    return StopVerdict(block=f"se Stop hook ({refused} of {cap} in a row): {both}")
-
-
-def hook_event() -> dict[str, object]:
-    """The hook's JSON on stdin; {} where there is none."""
-    try:
-        if sys.stdin is None or sys.stdin.isatty():
-            return {}
-        return hook_event_of(sys.stdin.read())
-    except OSError:
-        return {}
-
-
-def hook_event_of(text: str) -> dict[str, object]:
-    """The hook's JSON from its text; {} where it is none."""
-    try:
-        data = json.loads(text or "{}")
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 def issue_api(root: Path, repo: str, path: str) -> dict[str, object]:
@@ -12099,31 +11743,7 @@ def run_beat(root: Path, args: argparse.Namespace) -> int:
              help="the hook's JSON, as kern's core hands it to the command its wiring binds to "
                   "the event; default: stdin"))
 def run_stop_check(root: Path | None, args: argparse.Namespace) -> int:
-    if args.pull is not None:
-        if args.pr_description is None:
-            raise QueueError("stop-check --pull needs --pr-description <file>")
-        path = root or Path.cwd()
-        top = checkout_top(path)
-        if top is None:
-            raise QueueError(f"stop-check --pull: {path} is not in a git checkout")
-        record_delivered_pull(top, args.pull, args.pr_description)
-        verdict = stop_verdict(top, {}, count=False)
-        if verdict.block is not None:
-            print(f"Recorded pull request #{args.pull}; the Stop hook would refuse:\n"
-                  f"{verdict.block}", file=sys.stderr)
-            return 1
-        print(f"Recorded pull request #{args.pull}; the Stop hook passes"
-              + (f" ({verdict.note})" if verdict.note else ""))
-        return 0
-    event = hook_event() if args.hook is None else hook_event_of(args.hook)
-    cwd = event.get("cwd")
-    own = (subagent_checkout(event) if root is None and event.get("hook_event_name") ==
-           "SubagentStop" and is_worker_agent(event) else None)
-    path = root or own or (Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd())
-    output = stop_verdict(path, event).hook_output()
-    if output:
-        print(output)
-    return 0
+    return routed_to_go(args)
 
 
 #: Source parity's one lockfile rule (docs/fleet.md "Source parity"): a tracked file whose name, its last
@@ -12410,7 +12030,7 @@ def with_command_reference(text: str, root: Path | None = None) -> str:
 #: The commands whose implementation is the Go delivery component (components/delivery,
 #: components/ports.toml `[ports.delivery]`): main routes each, its arguments as given, to
 #: `se delivery <command>` (go_door.route), which prints and exits as the command did.
-IN_GO = frozenset({"identity", "verified", "accept", "checks", "pr-body", "field-report"})
+IN_GO = frozenset({"identity", "verified", "accept", "checks", "pr-body", "field-report", "stop-check"})
 
 
 def routed_to_go(args: argparse.Namespace) -> int:

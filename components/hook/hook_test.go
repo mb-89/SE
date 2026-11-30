@@ -3,6 +3,7 @@ package hook_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -31,45 +32,50 @@ type kernCall struct {
 	stop                 bool
 }
 
-// fake is a machine: its environment, kern's answer and exit code, what each program answers,
-// and every call.
+// fake is a machine: its environment, kern's answer and exit code, what each in-process check
+// answers, and every call.
 type fake struct {
 	t       *testing.T
 	env     map[string]string
-	home    string
 	now     time.Time
 	answer  string
 	code    int
 	kerned  []kernCall
-	ran     []hook.Program
+	ran     []ran
 	started []hook.Program
 	beats   []string
 	stdin   []string // the stdin file of each start, read as it starts
-	// programs on the path, by name, and what each run answers (by its last word)
+	// programs on the path, by name, and what each in-process check answers (by its last word)
 	tools   map[string]bool
 	answers map[string]string
 	wrapped []string // each event handed to the session's own end: event, project, SE, payload
 }
 
+// ran is one in-process check the hook ran, `<se> gate` or `<se> stop-check`, and the payload it
+// was handed.
+type ran struct {
+	Argv  []string
+	Stdin []byte
+}
+
 func newFake(t *testing.T) *fake {
-	return &fake{t: t, env: map[string]string{"PATH": "/usr/bin:/bin"}, home: t.TempDir(), now: time.Now(),
-		tools: map[string]bool{"uv": true, "bash": true}, answers: map[string]string{
+	return &fake{t: t, env: map[string]string{"PATH": "/usr/bin:/bin"}, now: time.Now(),
+		tools: map[string]bool{"bash": true}, answers: map[string]string{
 			"stop-check": `{"decision": "block", "reason": "from the fallback"}` + "\n"}}
 }
 
 func (f *fake) world() hook.World {
 	return hook.World{
-		Env:  func(name string) (string, bool) { v, ok := f.env[name]; return v, ok },
-		Pwd:  "/pwd",
-		Home: f.home,
-		Now:  func() time.Time { return f.now },
+		Env: func(name string) (string, bool) { v, ok := f.env[name]; return v, ok },
+		Pwd: "/pwd",
+		Now: func() time.Time { return f.now },
 		Kern: func(root, event string, payload []byte, stop bool) (string, int) {
 			f.kerned = append(f.kerned, kernCall{root, event, string(payload), stop})
 			return f.answer, f.code
 		},
-		Run: func(p hook.Program) (string, int, error) {
-			f.ran = append(f.ran, p)
-			return f.answers[p.Argv[len(p.Argv)-1]], 0, nil
+		Stop: func(se string, payload []byte, _ io.Writer) (string, int) { // recorded as a run of "<se> stop-check"
+			f.ran = append(f.ran, ran{Argv: []string{se, "stop-check"}, Stdin: payload})
+			return f.answers["stop-check"], 0
 		},
 		Start: func(p hook.Program) error {
 			f.started = append(f.started, p)
@@ -86,7 +92,7 @@ func (f *fake) world() hook.World {
 			return ""
 		},
 		Gate: func(se string, payload []byte) string { // recorded as a run of "<se> gate"
-			f.ran = append(f.ran, hook.Program{Argv: []string{se, "gate"}, Stdin: payload})
+			f.ran = append(f.ran, ran{Argv: []string{se, "gate"}, Stdin: payload})
 			return f.answers["gate"]
 		},
 		Beat: func(root string) string {
@@ -120,9 +126,9 @@ func (f *fake) hook(name, payload string, env ...string) result {
 	return result{code, out.String(), errs.String()}
 }
 
-// fallbacks are the stop-check runs, gates the gate's.
-func (f *fake) runsOf(word string) []hook.Program {
-	var found []hook.Program
+// runsOf are the stop checks (stop-check) or the gates (gate) the hook ran.
+func (f *fake) runsOf(word string) []ran {
+	var found []ran
 	for _, p := range f.ran {
 		if p.Argv[len(p.Argv)-1] == word {
 			found = append(found, p)
@@ -160,8 +166,9 @@ func equal(t *testing.T, got, want any) {
 	}
 }
 
+// stopCheck is the stop check the hook runs in its process, by the launcher's SE.
 func stopCheck() []string {
-	return []string{"/tools/uv", "run", "--no-project", "--python", ">=3.11", "python", scripts + "/work_tickets.py", "stop-check"}
+	return []string{filepath.Dir(scripts), "stop-check"}
 }
 
 // kern
@@ -211,7 +218,9 @@ func TestAStopKernAnswersIsItsOutputAndRunsNoFallback(t *testing.T) {
 	equal(t, len(f.ran), 0)
 }
 
-func TestAStopNoCommandAnswersFallsBackToStopCheckWithTheHooksJSON(t *testing.T) {
+// A stop no command answers goes to the stop check in the hook's own process (components/delivery
+// StopCheck), by the launcher's SE, with the hook's JSON; it starts no program.
+func TestAStopNoCommandAnswersGoesToTheStopCheckInProcessWithTheHooksJSON(t *testing.T) {
 	f, p := newFake(t), project(t)
 	f.env["CLAUDE_PROJECT_DIR"] = p
 	block := `{"decision": "block", "reason": "from the fallback"}` + "\n"
@@ -224,8 +233,8 @@ func TestAStopNoCommandAnswersFallsBackToStopCheckWithTheHooksJSON(t *testing.T)
 	for _, c := range checks {
 		equal(t, c.Argv, stopCheck())
 		equal(t, string(c.Stdin), stop)
-		equal(t, c.Env, []string{"PATH=" + filepath.Join(f.home, ".local", "bin") + string(os.PathListSeparator) + "/usr/bin:/bin"})
 	}
+	equal(t, len(f.started), 0)
 }
 
 // Copilot's payloads (scripts/hosts.sh): camelCase, and its CLI hooks may set no project variable.

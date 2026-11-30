@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"se/components/delegation"
 	publiccheck "se/components/public-check"
 )
 
@@ -14,8 +15,43 @@ import (
 // PATH.
 func ForgetGh() {
 	ghMu.Lock()
-	defer ghMu.Unlock()
 	ghChecked = map[string]error{}
+	ghMu.Unlock()
+	stopGhMu.Lock()
+	stopGhUnusableAt = time.Time{}
+	stopGhMu.Unlock()
+}
+
+// StopClock makes now the stop check's clock, until the returned restore.
+func StopClock(now func() time.Time) (restore func()) {
+	before := stopClock
+	stopClock = now
+	return func() { stopClock = before }
+}
+
+// StopGhUsable is the stop check's word on gh: a refusal held a minute, a pass for the process.
+func StopGhUsable() bool { return stopGhUsable(context.Background(), nil) }
+
+// StopGhUnusableFor is how long the stop check trusts a gh it found unusable.
+const StopGhUnusableFor = stopGhUnusableFor
+
+// ClaimedFilesFail makes the stop check's check of the claimed files fail with err, until the
+// returned restore.
+func ClaimedFilesFail(err error) (restore func()) {
+	before := claimedFiles
+	claimedFiles = func(context.Context, string) (string, error) { return "", err }
+	return func() { claimedFiles = before }
+}
+
+// StopCount is the refusals in a row the stop check counted in the checkout root.
+func StopCount(root string) int { return stopCount(root) }
+
+// StopRefusals is se.toml `[stop] refusals` of root.
+func StopRefusals(root string) (int, error) { return stopRefusals(root) }
+
+// TranscriptCheckout is the checkout the transcript at path says a worker sub-agent works in.
+func TranscriptCheckout(path string) string {
+	return subagentCheckout(context.Background(), delegation.O("agent_transcript_path", path))
 }
 
 // NoWait makes a poll's wait return at once, noting each, until the returned restore.
