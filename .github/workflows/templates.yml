@@ -1,6 +1,6 @@
 # The templates backstop (docs/templating.md "Templates"): a fleet issue or a marked comment whose text breaks its template
 # is marked by the run its write starts, whatever wrote it: an issue gets the label off-template, a
-# comment a failed run, and the run's summary lists the findings. se_templates.py backstop reads the
+# comment a failed run, and the run's summary lists the findings. se templates backstop reads the
 # event file and decides, by se.toml [templates] backstop on the default branch; it never calls GitHub.
 # Anyone can open an issue, so no event text reaches a run: line through an expression: the command
 # reads the event file, and only the plan's number, template name and labels are passed on.
@@ -27,10 +27,17 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
       - uses: astral-sh/setup-uv@v7
+      # SE's Go template engine (components/template), built at the kern its go.mod pins.
+      - run: uv run python scripts/se_modules.py sync --frozen kern
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: components/go.mod
+          cache-dependency-path: components/go.sum
+      - run: cd components && go build -o "$RUNNER_TEMP/se" ./cmd/se
       - name: Check the text against its template
         run: |
-          uv run python scripts/se_templates.py backstop --event-name "$GITHUB_EVENT_NAME" \
-            --event "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/plan.json"
+          "$RUNNER_TEMP/se" templates backstop --event-name "$GITHUB_EVENT_NAME" \
+            --event "$GITHUB_EVENT_PATH" --worktree . --se . > "$RUNNER_TEMP/plan.json"
           cat "$RUNNER_TEMP/plan.json"
       - name: Mark what breaks its template
         env:
@@ -42,7 +49,7 @@ jobs:
           if [ -n "$template" ]; then
             [[ "$number" =~ ^[0-9]+$ && "$template" =~ ^[a-z0-9-]+$ ]] || { echo "templates: malformed renewal" >&2; exit 1; }
             gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' > "$RUNNER_TEMP/body.md"
-            uv run python scripts/templates.py renew "$template" --body-file "$RUNNER_TEMP/body.md"
+            "$RUNNER_TEMP/se" templates renew "$template" --body-file "$RUNNER_TEMP/body.md" --se .
             gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
           fi
           while read -r label; do

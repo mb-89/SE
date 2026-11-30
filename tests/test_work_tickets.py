@@ -1222,7 +1222,7 @@ def test_docs_check_refuses_a_stale_reference_and_docs_rewrites_it(tmp_path, mon
 
 def test_format_applies_every_fix_the_check_job_checks_and_a_second_run_writes_nothing(
         tmp_path, capsys):
-    """format writes what se_plugin.py check, templates.py interfaces --check and docs --check
+    """format writes what se_plugin.py check, interfaces.py check and docs --check
     refuse: the generated layouts, the interfaces' schemas and the command reference, in
     a misformatted copy of the checkout."""
     root = tmp_path / "se"
@@ -2904,7 +2904,7 @@ def test_a_relay_landing_skips_cis_suite_time_and_says_so_once(worktree, monkeyp
 
 
 # Stop-check and push refuse a changed file a template claims that breaks it, wherever a template claims
-# a path (docs/templating.md "Templates", scripts/se_templates.py check-files).
+# a path (docs/templating.md "Templates", se templates check-files).
 
 NOTE_TEMPLATE = '''---
 name: note
@@ -2970,9 +2970,14 @@ def pushed(root: Path, monkeypatch) -> str:
 
 
 def check_files(root: Path, capsys) -> tuple[int, str]:
-    import se_templates
-    code = se_templates.main(["check-files", "--changed", "origin/main", "--root", str(root)])
-    return code, capsys.readouterr().out
+    """`se templates check-files --changed origin/main` of the checkout `root`: its exit code and
+    its lines, as the engine's verb files answers them."""
+    import template_door
+
+    answer = template_door.ask("files", {"changed": "origin/main", "se": str(PROJECT)}, root=root)
+    if not answer["carried"]:
+        return 0, "se templates check-files: no template claims a path outside .se/; nothing checked\n"
+    return answer["code"], "\n".join(answer["lines"]) + "\n"
 
 
 def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, monkeypatch, capsys):
@@ -2981,7 +2986,7 @@ def test_claimed_files_off_template_refuse_stop_push_and_check_files(tmp_path, m
     assert answer["decision"] == "block"
     assert "(1 of 5 in a row)" in answer["reason"]
     assert "notes/a.md (note): Risks: empty" in answer["reason"]
-    assert "templates.py draft --path <file>" in answer["reason"]
+    assert "se templates draft --path <file>" in answer["reason"]
     advice = stop_hook(root, monkeypatch, capsys, se_host="copilot")
     assert "decision" not in advice
     assert advice["systemMessage"].startswith("se Stop hook, advice only under Copilot")
@@ -2998,7 +3003,7 @@ def test_claimed_files_on_template_let_stop_push_and_check_files_through(tmp_pat
     root = claimed_checkout(tmp_path, monkeypatch, ON_TEMPLATE_NOTE)
     assert stop_hook(root, monkeypatch, capsys) == {}
     assert pushed(root, monkeypatch) == "gated"
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: 1 claimed file passes its "
+    assert check_files(root, capsys) == (0, "se templates check-files: 1 claimed file passes its "
                                             "template\n")
 
 
@@ -3009,8 +3014,27 @@ def test_no_template_claiming_a_path_answers_stop_and_push_as_before(tmp_path, m
     assert pushed(root, monkeypatch) == "gated"
     # SE's own code templates claim scripts and every go.mod in every project, so check-files reads the
     # changes and finds no claimed file among them (docs/templates.md "Code templates")
-    assert check_files(root, capsys) == (0, "se_templates.py check-files: no template claims a file "
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file "
                                             "checked\n")
+
+
+def test_check_files_refuses_a_test_file_the_change_adds_without_its_marker_and_leaves_one_that_stood(
+        tmp_path, monkeypatch, capsys):
+    # SE's code template python-test claims new test files only (applies.new): what stood at the merge
+    # base is not claimed, what the change adds is, named with its scaffold
+    root = claimed_checkout(tmp_path, monkeypatch, OFF_TEMPLATE_NOTE, claims=False)
+    (root / "tests").mkdir()
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    pass\n", encoding="utf-8", newline="\n")
+    assert git(root, "add", "tests").returncode == 0
+    assert git(root, "commit", "-q", "-m", "an old test").returncode == 0
+    assert git(root, "update-ref", "refs/remotes/origin/main", "HEAD").returncode == 0
+    (root / "tests" / "test_old.py").write_text("def test_old():\n    assert True\n", encoding="utf-8", newline="\n")
+    assert check_files(root, capsys) == (0, "se templates check-files: no template claims a file checked\n")
+    (root / "tests" / "test_new.py").write_text("def test_new():\n    pass\n", encoding="utf-8", newline="\n")
+    code, out = check_files(root, capsys)
+    assert code == 1 and "tests/test_new.py (no template): body: tests/test_new.py: no template takes this file; " \
+                         "it carries no template marker: scaffold it, se template scaffold" in out
+    assert "(one of python-test)" in out and "test_old.py" not in out
 
 
 def test_claimed_files_are_read_from_origin_so_a_branch_cannot_drop_its_templates(

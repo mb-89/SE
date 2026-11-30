@@ -1,7 +1,7 @@
 ---
 # A routed outside issue: only the routing block `route` appends after the handled marker is
-# checked; everything above it is the outside author's data. scripts/templates.py's docstring owns
-# this note's format.
+# checked; everything above it is the outside author's data. components/template's package doc
+# owns this note's format.
 name: routed
 version: 1.0.0
 kind: block

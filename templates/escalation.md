@@ -3,8 +3,8 @@
 # labelled the work issue and commented its question (src/agents/integrator.md "Escalate and
 # improve"): the question, the options and the recommendation, and who decides, so no message
 # asks another agent for a decision that belongs to the person. Its schema is generated into
-# scripts/interfaces/, which work_tickets.py escalate writes it through. scripts/templates.py's
-# docstring owns this note's format.
+# scripts/interfaces/, which work_tickets.py escalate writes it through. components/template's
+# package doc owns this note's format.
 name: escalation
 version: 2.0.0
 kind: interface

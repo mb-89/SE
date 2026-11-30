@@ -1,0 +1,234 @@
+package template
+
+import (
+	"bytes"
+	"flag"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"kern/v4/cli"
+	"kern/v4/index"
+)
+
+// The templates component: SE's templates commands as kern's MCP door serves them (docs/start.md
+// "Commands as components"). Its commands run the
+// same code as `se templates` (commandline.go) in its filing modes: list names the templates,
+// draft hands a template's guidance and its fields, check finds everything SE's filing commands
+// would refuse, and fill fills a template from the raw input and, with --repo, files the document
+// it checked through kern's GitHub component: it asks this binary's template component for the
+// filled template (the request port fill-template), then the GitHub component's write verb with it,
+// never a body; a refused request fails the command with its reason, and nothing is filed.
+
+// TemplatesName is the component's name, which the wiring's instance names.
+const TemplatesName = "templates"
+
+var (
+	fillTemplatePort = index.JSONRequest("fill-template", "Makes the filled template of a fill it checked through SE's template component: the template's name, the fields and the raw input.", FillShape, FilledShape)
+	fileIssuePort    = index.JSONRequest("file-issue", "Files the issue a fill checked through kern's GitHub component: the filled template the template component made, never a body.", "github.issue-create", "github.written")
+	fileCommentPort  = index.JSONRequest("file-comment", "Comments on an issue or a pull request from a fill it checked, through kern's GitHub component: the filled template the template component made, never a body.", "github.issue-comment", "github.written")
+)
+
+// parsed is a command of Commands read from args, run by nothing yet: its flags and its words.
+func parsed(lead string, args []string, stdout, stderr io.Writer) (*command, error) {
+	fs := flag.NewFlagSet("se templates "+lead, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	Commands.Flags(fs)
+	c := &command{name: lead, call: &cli.Call{Name: "se", Verb: "templates", Lead: lead, Flags: fs, Stdout: stdout, Stderr: stderr},
+		flagged: map[string]bool{}, stdout: stdout, stderr: stderr}
+	rest := args
+	for len(rest) > 0 {
+		if strings.HasPrefix(rest[0], "-") && rest[0] != "-" {
+			if err := fs.Parse(rest); err != nil {
+				return nil, commandError(fmt.Sprintf("se templates %s: %v", lead, err))
+			}
+			rest = fs.Args()
+			continue
+		}
+		c.positional = append(c.positional, rest[0])
+		rest = rest[1:]
+	}
+	fs.Visit(func(f *flag.Flag) { c.flagged[f.Name] = true })
+	return c, nil
+}
+
+// answered runs the command lead of args, as `se templates` would: its output, stdout then stderr,
+// and an error where it is a usage error.
+func answered(lead string, args []string) (string, error) {
+	var out, errText bytes.Buffer
+	c, err := parsed(lead, args, &out, &errText)
+	if err != nil {
+		return "", err
+	}
+	code, err := c.run()
+	if err != nil {
+		return out.String() + errText.String(), err
+	}
+	text := out.String() + errText.String()
+	if code == 2 {
+		return text, commandError(strings.TrimRight(text, "\n"))
+	}
+	return text, nil
+}
+
+// withSE is args with --se naming SE's checkout, the core's root, where they name none.
+func withSE(args []string) []string {
+	for _, arg := range args {
+		if arg == "--se" || strings.HasPrefix(arg, "--se=") {
+			return args
+		}
+	}
+	s.mu.Lock()
+	root := s.root
+	s.mu.Unlock()
+	absolute, _ := filepath.Abs(root)
+	return append([]string{"--se", absolute}, args...)
+}
+
+func templatesCommand(lead, mode, usage, summary, mcp string, readOnly bool) index.Part {
+	decl := index.CommandDecl{Name: "templates " + lead, Usage: "templates " + lead + " " + usage, Summary: summary,
+		Group: "Templates", Class: index.Interactive, Help: summary, MCP: mcp, ReadOnly: readOnly, Writes: !readOnly}
+	return index.Command(decl, func(_ struct{}, args []string) (index.Result, error) {
+		args = withSE(args)
+		if mode != "" {
+			args = append([]string{mode}, args...)
+		}
+		if lead == "fill" {
+			return filingFill(args)
+		}
+		text, err := answered(lead, args)
+		return index.Result{Text: text}, err
+	})
+}
+
+// filingFill is the component's fill: checked as `se templates fill --filing` checks it, then, with
+// --repo, filed through the request ports.
+func filingFill(args []string) (index.Result, error) {
+	var out, errText bytes.Buffer
+	c, err := parsed("fill", args, &out, &errText)
+	if err != nil {
+		return index.Result{}, err
+	}
+	if !c.set("repo") {
+		text, err := answered("fill", args)
+		return index.Result{Text: text}, err
+	}
+	var kept []string // the same call without filing, whose check decides
+	for i := 0; i < len(args); i++ {
+		switch word := args[i]; {
+		case word == "--repo" || word == "--number" || word == "--label":
+			i++
+		case strings.HasPrefix(word, "--repo=") || strings.HasPrefix(word, "--number=") || strings.HasPrefix(word, "--label="):
+		default:
+			kept = append(kept, word)
+		}
+	}
+	templates, err := c.catalog()
+	if err != nil {
+		return index.Result{}, err
+	}
+	if len(c.positional) != 1 {
+		return index.Result{}, c.fail("name the template to fill")
+	}
+	t, err := c.template(templates, c.positional[0])
+	if err != nil {
+		return index.Result{}, err
+	}
+	action, err := c.filingAction(t)
+	if err != nil {
+		return index.Result{}, err
+	}
+	text, err := answered("fill", kept)
+	if err != nil || !strings.HasPrefix(text, Passes+"\n") {
+		return index.Result{Text: text}, err
+	}
+	request := map[string]any{"template": t.Name}
+	switch {
+	case c.set("input"):
+		raw, err := RawInput(c.str("input"))
+		if err != nil {
+			return index.Result{}, c.fail("%v", err)
+		}
+		request["raw"] = raw
+	default:
+		request["raw"] = c.str("input-text")
+	}
+	if c.set("body-file") {
+		body, _, err := c.text("body-file", "body-file")
+		if err != nil {
+			return index.Result{}, err
+		}
+		request["body"] = body
+	} else {
+		source, given := c.str("fields-json"), "--fields-json"
+		if c.set("fields") {
+			text, _, err := c.text("fields", "fields")
+			if err != nil {
+				return index.Result{}, err
+			}
+			source, given = text, "--fields "+c.str("fields")
+		}
+		values, err := c.fieldValues(source, given)
+		if err != nil {
+			return index.Result{}, err
+		}
+		request["fields"] = values
+	}
+	if c.set("title") {
+		request["title"] = c.str("title")
+	}
+	owner, name, _ := strings.Cut(c.str("repo"), "/")
+	write := map[string]any{"owner": owner, "repo": name}
+	port := fileIssuePort
+	if action == "comment.create" {
+		write["number"], port = c.call.Int("number"), fileCommentPort
+	} else if given := c.call.Flags.Lookup("label").Value.(flag.Getter).Get().([]string); len(given) > 0 {
+		write["labels"] = given
+	}
+	return index.Result{Requests: []index.Ask{fillTemplatePort.Ask(request)}, Then: func(answers []any) (index.Result, error) {
+		write["filled"] = answers[0]
+		return index.Result{Requests: []index.Ask{port.Ask(write)}, Then: func(answers []any) (index.Result, error) {
+			written, _ := answers[0].(map[string]any)
+			what := "filed"
+			if action == "comment.create" {
+				what = "commented on"
+			}
+			repo, number := written["repo"], written["number"]
+			if repo == nil {
+				repo = c.str("repo")
+			}
+			if number == nil {
+				number = c.call.Int("number")
+			}
+			url, _ := written["url"].(string)
+			return index.Result{Text: fmt.Sprintf("%s\n%s %v#%v: %s\n", Passes, what, repo, number, url)}, nil
+		}, Stop: func(string) {}}, nil
+	}}, nil
+}
+
+// TemplatesComponent is the templates component the binary carries.
+var TemplatesComponent = index.Declare(TemplatesName, "SE's templates: list names them, draft gives a template's fields, their instructions and their shape, check finds everything SE's filing commands would refuse in a text, or gives the Markdown to file, and fill checks an agent's fields against the raw input and gives the document.",
+	index.IO(),
+	index.Config("root", ".", "SE's checkout, whose templates the commands read; a detached core runs in its root."),
+	templatesCommand("list", "", "[--tree]", "name every template with its actions",
+		"Lists SE's templates with the actions each shapes. Use it to find the template for a text before writing it.", true),
+	templatesCommand("draft", "--guidance", "[--markdown] [--worktree WORKTREE] [--tree] [--session SESSION] [--page PAGE] template",
+		"print a template's fields, their instructions, their shape and its schema",
+		"Gives a template's guidance first, once per session (--session) and in pages, then on the last page its fields, what belongs in each (field_says), their shape and a JSON Schema of them. Use it before writing an issue, a pull request or a report SE checks.", true),
+	templatesCommand("check", "--filing", "(--body-file BODY_FILE | --fields FIELDS | --body BODY | --fields-json FIELDS_JSON) [--title TITLE] [--render] [--action ACTION] [--repo REPO] [--labels LABELS] [--base BASE] [--worktree WORKTREE] [--tree] [template]",
+		"check a text against a template as SE's filing commands would",
+		"Checks a text or a fields object against a template as SE's filing commands would: its first line is passes or refused, then every finding or, with --render, the Markdown to file. Use it before filing; it files nothing.", true),
+	templatesCommand("fill", "--filing", "[--prompt PROMPT] [--input INPUT | --input-text INPUT_TEXT] [--fields FIELDS | --fields-json FIELDS_JSON | --body-file BODY_FILE] [--title TITLE] [--repo OWNER/REPO] [--number NUMBER] [--label LABEL] [--worktree WORKTREE] [--templates TEMPLATES] [--tree] [--session SESSION] [--page PAGE] template",
+		"fill a template from the raw input: the instructions, or the checked document",
+		"Fills a template from the raw input: without fields it gives the template's guidance first, once per session (--session) and in pages, then its instructions and empty draft; with fields (or the whole document as --body-file) and the raw input its first line is passes, then the document, or refused, then every finding with its fix and why; trivial deviations are corrected and listed. With --repo it files the document it checked through kern's GitHub component: an issue, or with --number a comment, and answers its link. Use it to write any text a template shapes, and to file an issue or a comment.", false),
+	fillTemplatePort, fileIssuePort, fileCommentPort,
+	index.Inlet(func(_ string, read index.Reader, _ index.Commit) error {
+		if root, ok := read(index.ConfigPrefix + "root").(string); ok && root != "" {
+			s.mu.Lock()
+			s.root = root
+			s.mu.Unlock()
+		}
+		return nil
+	}),
+)

@@ -1,16 +1,19 @@
 ---
-# An ad hoc Python component over NATS, under the ignored .se/components/: what `se component add
-# <name>` scaffolds through this template (components/start/adhoc.go), its component.toml and its
-# __init__.py. components/template/scaffold.go owns this note's format.
+# A Python component over NATS: an ad hoc one under the ignored .se/components/, what `se component
+# add <name>` scaffolds through this template (components/start/adhoc.go), or a tracked one under
+# components/; its component.toml and its __init__.py. SE's hook refuses a new __init__.py there
+# written without its marker, and keeps holding one that carries it (applies.new).
+# components/template/scaffold.go owns this note's format.
 name: python-component
 version: 1.0.0
 kind: code
 reader: fleet
-says: "An ad hoc Python component: its component.toml with one command, and its __init__.py answering it."
+says: "A Python component: its component.toml with one command, and its __init__.py answering it."
 tags: ["code", "python"]
 applies:
   actions: ["file.write"]
-  paths: [".se/components/*/__init__.py"]
+  paths: [".se/components/*/__init__.py", "components/*/__init__.py"]
+  new: file
   marker_pattern: "# se:template [\\w.-]+/python-component \\d+\\.\\d+\\.\\d+"
 adapter:
   lines:

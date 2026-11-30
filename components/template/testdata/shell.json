@@ -1,0 +1,551 @@
+{
+ "cases": [
+  {
+   "command": "gh issue create -t x --body-file C:\\Users\\me\\body.md; gh pr create -F 'D:\\a b\\r.md'",
+   "powershell": true,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "--body-file",
+      "C:\\Users\\me\\body.md"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "--body-file",
+      "C:\\Users\\me\\body.md"
+     ]
+    },
+    {
+     "words": [
+      "gh",
+      "pr",
+      "create",
+      "-F",
+      "D:\\a b\\r.md"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "pr",
+      "create",
+      "-F",
+      "D:\\a b\\r.md"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue create -t x --body-file C:\\Users\\me\\body.md",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "--body-file",
+      "C:Usersmebody.md"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "--body-file",
+      "C:Usersmebody.md"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue create --title \"A title\" --body \"B $(date)\" && echo ok",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "--title",
+      "A title",
+      "--body",
+      "B (date)"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "--title",
+      "A title",
+      "--body",
+      "B (date)"
+     ]
+    },
+    {
+     "words": [
+      "echo",
+      "ok"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "echo",
+      "ok"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue comment 5 --body-file - <<'EOF'\nline $x\nEOF\n",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ],
+     "stdin": [
+      "text",
+      "line $x\n"
+     ],
+     "unprefixed": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue comment 5 --body-file - <<EOF\nline $x\nEOF\n",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ],
+     "stdin": [
+      "unread",
+      "an unquoted heredoc holding $ or a backtick"
+     ],
+     "unprefixed": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue comment 5 --body-file - <<-EOF\n\tplain\n\tEOF\n",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ],
+     "stdin": [
+      "text",
+      "plain\n"
+     ],
+     "unprefixed": [
+      "gh",
+      "issue",
+      "comment",
+      "5",
+      "--body-file",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "cat f | gh issue create -F -",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "cat",
+      "f"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "cat",
+      "f"
+     ]
+    },
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-F",
+      "-"
+     ],
+     "stdin": [
+      "pipe",
+      ""
+     ],
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-F",
+      "-"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue edit 7 -b \"x\" 2>/dev/null || true",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "edit",
+      "7",
+      "-b",
+      "x"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "edit",
+      "7",
+      "-b",
+      "x"
+     ]
+    },
+    {
+     "words": [
+      "true"
+     ],
+     "stdin": [
+      "pipe",
+      ""
+     ],
+     "unprefixed": [
+      "true"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "env A=1 timeout 5 gh pr comment 3 -b hi # trailing",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "env",
+      "A=1",
+      "timeout",
+      "5",
+      "gh",
+      "pr",
+      "comment",
+      "3",
+      "-b",
+      "hi"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "pr",
+      "comment",
+      "3",
+      "-b",
+      "hi"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh api repos/o/r/issues -f title=T -f body=@file.md <<< \"here\"",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "api",
+      "repos/o/r/issues",
+      "-f",
+      "title=T",
+      "-f",
+      "body=@file.md"
+     ],
+     "stdin": [
+      "file",
+      "0"
+     ],
+     "unprefixed": [
+      "gh",
+      "api",
+      "repos/o/r/issues",
+      "-f",
+      "title=T",
+      "-f",
+      "body=@file.md"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "git commit -m \"a;b\" && git push",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "git",
+      "commit",
+      "-m",
+      "a;b"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "git",
+      "commit",
+      "-m",
+      "a;b"
+     ]
+    },
+    {
+     "words": [
+      "git",
+      "push"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "git",
+      "push"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "echo \"a \\\" b\" ; gh pr merge 3 --subject 'x y'",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "echo",
+      "a \" b"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "echo",
+      "a \" b"
+     ]
+    },
+    {
+     "words": [
+      "gh",
+      "pr",
+      "merge",
+      "3",
+      "--subject",
+      "x y"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "pr",
+      "merge",
+      "3",
+      "--subject",
+      "x y"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "bash -c \"gh issue create -t t -b b\"",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "bash",
+      "-c",
+      "gh issue create -t t -b b"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "bash",
+      "-c",
+      "gh issue create -t t -b b"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue create -t x\\\n -b y",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "-b",
+      "y"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "x",
+      "-b",
+      "y"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "A=b gh issue create -t \"unclosed",
+   "powershell": false,
+   "error": "an unclosed \" quote"
+  },
+  {
+   "command": "(gh issue create -t a -b b)",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "a",
+      "-b",
+      "b"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "a",
+      "-b",
+      "b"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue create -t a -b b & gh pr create -t c -b d",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "a",
+      "-b",
+      "b"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "a",
+      "-b",
+      "b"
+     ]
+    },
+    {
+     "words": [
+      "gh",
+      "pr",
+      "create",
+      "-t",
+      "c",
+      "-b",
+      "d"
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "pr",
+      "create",
+      "-t",
+      "c",
+      "-b",
+      "d"
+     ]
+    }
+   ]
+  },
+  {
+   "command": "gh issue create -t `whoami` -b \"\"",
+   "powershell": false,
+   "parts": [
+    {
+     "words": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "whoami",
+      "-b",
+      ""
+     ],
+     "stdin": null,
+     "unprefixed": [
+      "gh",
+      "issue",
+      "create",
+      "-t",
+      "whoami",
+      "-b",
+      ""
+     ]
+    }
+   ]
+  }
+ ]
+}

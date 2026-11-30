@@ -2,7 +2,7 @@
 # The words of the marker every generated file opens with (the guidance note
 # generated-files-are-marked): scripts/generated.py writes them through the schema generated into
 # scripts/interfaces/, inside the file's comment syntax (`SYNTAXES`), and reads them with its own
-# stricter `PATTERNS`. scripts/templates.py's docstring owns this note's format.
+# stricter `PATTERNS`. components/template's package doc owns this note's format.
 name: generated-marker
 version: 1.0.0
 kind: interface

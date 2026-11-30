@@ -6,10 +6,9 @@ import (
 	"strings"
 )
 
-// The correction pass, as scripts/templates.py's docstring (Corrections) owns it: before it checks,
-// a fill corrects what cannot change the document's meaning, and nothing else, reports each change
-// and records the kinds made in the document. The shared cases hold it to the Python engine's
-// (testdata/cases/corrections.json).
+// The correction pass, as the package doc (Corrections) owns it: before it checks, a fill corrects
+// what cannot change the document's meaning, and nothing else, reports each change and records the
+// kinds made in the document; its cases are testdata/corrections.json.
 
 // Corrections are the kinds of correction, in the order the pass applies them.
 var Corrections = []string{"line-ending", "whitespace", "heading", "list-marker", "quote-marker", "none", "not-in-input"}
@@ -71,7 +70,7 @@ func correctLine(line string, kinds map[string]bool) string {
 	return text
 }
 
-// proseStep is templates.py `_fence_state`: the fence state after line, and whether line is text
+// proseStep is the fence state after line, and whether line is text
 // outside a fence (not code, no fence line).
 func proseStep(state, line string) (string, bool) {
 	m := fence.FindStringSubmatch(line)
@@ -87,7 +86,7 @@ func proseStep(state, line string) (string, bool) {
 	return "", true
 }
 
-// CorrectedText is templates.py `corrected_text`: text with the corrections that cannot change its
+// CorrectedText is text with the corrections that cannot change its
 // meaning, and the kinds made. With whole (a line, a choice, an entry of a list or an object's
 // value) the spaces and tabs before the text go too.
 func CorrectedText(text string, whole bool) (string, []string) {
@@ -132,12 +131,12 @@ func CorrectedText(text string, whole bool) (string, []string) {
 	return text, orderedKinds(kinds)
 }
 
-// correctable is templates.py `_correctable`: whether the pass touches the field's value.
+// correctable is whether the pass touches the field's value.
 func correctable(item *Field) bool {
 	return !(item.Source == "title" || item.Verbatim || item.Fence != "" || in(item.Kind, uncorrectedSet))
 }
 
-// Correct is templates.py `correct`: the values with each correctable field's texts corrected, and
+// Correct is the values with each correctable field's texts corrected, and
 // one Correction for each text that changed.
 func Correct(t *Template, values Object) (Object, []Correction) {
 	given := values.Copy()
@@ -197,7 +196,7 @@ func proseLine(lines []string, start int, wanted string) int {
 	return -1
 }
 
-// CorrectBody is templates.py `correct_body`: a whole document corrected, and a Correction for each
+// CorrectBody is a whole document corrected, and a Correction for each
 // change: its line endings, each section heading that names a field but for its case or level, and
 // each line of a correctable field's section outside a fence.
 func CorrectBody(t *Template, body string) (string, []Correction) {
@@ -282,7 +281,7 @@ func CorrectBody(t *Template, body string) (string, []Correction) {
 	return strings.Join(lines, "\n"), found
 }
 
-// RecordCorrections is templates.py `record_corrections`: the document recording the kinds of the
+// RecordCorrections is the document recording the kinds of the
 // corrections made, and no earlier record: a file in its front matter, any other document in a
 // marker line after its template marker; a message and an adapter record none.
 func RecordCorrections(t *Template, text string, corrections []Correction) string {
