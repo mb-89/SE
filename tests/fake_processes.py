@@ -243,7 +243,8 @@ def joined(*answers: Answer) -> Answer:
 def hook_check(verb: str, arguments: list[str], invocation: Invocation) -> Answer:
     """The hooks' `se-check <verb> <arguments>`: `se <verb>` through the process door (the public
     check with `--se`), so the test's fake answers it (`public_check`, `windows_parity`, or the
-    test's own handler)."""
+    test's own handler). Which binary runs is go_door's and se-check's own choice, which
+    tests/test_go_door.py holds; a test's repository is no checkout of SE, so se-check's order."""
     import process_door
 
     lead = ["--se", str(SCRIPTS.parent)] if verb == "public-check" else []
@@ -361,7 +362,7 @@ def se_review(invocation: Invocation) -> Answer:
 
 
 #: The template engine's shared library of this tree, which tests/conftest.py builds and names here
-#: before any test collects (`place_template_engine`, tests/se_binary.py).
+#: before any test collects (`place_tree_builds`, tests/se_binary.py).
 TEMPLATE_ENGINE: Path | None = None
 _engine: Any = None
 
@@ -374,7 +375,7 @@ def template_engine() -> Any:
 
         if TEMPLATE_ENGINE is None:
             raise RuntimeError("se template: the template engine is not built; tests/conftest.py "
-                               "`place_template_engine` builds it before the tests collect")
+                               "`place_tree_builds` builds it before the tests collect")
         library = ctypes.CDLL(str(TEMPLATE_ENGINE))
         library.SERun.restype = ctypes.c_void_p
         library.SERun.argtypes = [ctypes.c_char_p, TEMPLATE_GIT]
