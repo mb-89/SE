@@ -1,7 +1,7 @@
 ---
 # What `retro.py due` prints: one countdown line per kind, the retro's and the overhaul's. A
 # snippet, which retro.py's countdown_lines fills and scripts/interfaces.py writes through the
-# schema generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
+# schema generated into scripts/interfaces/. components/template's package doc owns this note's format.
 name: retro-due
 version: 1.0.0
 kind: interface

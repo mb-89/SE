@@ -2,8 +2,8 @@
 # The one message a researcher sends SE's session once its report's deck is published
 # (src/agents/researcher.md step 7): a relay, never a question, as the person decides the
 # recommendation and SE brings it to them. Its schema is generated into scripts/interfaces/;
-# `work_tickets.py message write research-done` writes it. scripts/templates.py's docstring owns
-# this note's format.
+# `work_tickets.py message write research-done` writes it. components/template's package doc
+# owns this note's format.
 name: research-done
 version: 1.0.0
 kind: interface

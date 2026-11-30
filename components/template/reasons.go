@@ -5,8 +5,7 @@ import (
 	"fmt"
 )
 
-// Reasons say why each rule holds, stated once per rule as scripts/templates.py's REASONS states
-// them, which the shared cases hold this table to (testdata/cases/reasons.json): every finding of a
+// Reasons say why each rule holds, stated once per rule: every finding of a
 // rule carries its reason beside its fix, so an agent refused learns the cause, not only the symptom.
 var Reasons = map[string]string{
 	"required":       "a reader acts on every required section; an empty one or a placeholder leaves them guessing, where `Not in input` shows the gap honestly",

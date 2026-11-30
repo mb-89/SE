@@ -668,7 +668,7 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # and the one acceptance reads the verdicts after it.
     steps = ["scripts/se_modules.py sync --frozen kern", "build -o \"$HOME/.se/bin/se\" ./cmd/se",
              "scripts/ci_steps.py gate", "scripts/ci_steps.py field-report",
-             "scripts/se_templates.py check-files --changed",
+             "scripts/ci_steps.py claimed-files",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]
     assert [workflow.index(step) for step in steps] == sorted(workflow.index(step) for step in steps)
     checks = tomllib.loads((SE_ROOT / "se.toml").read_text(encoding="utf-8"))["tests"]["checks"]

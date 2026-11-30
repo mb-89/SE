@@ -84,6 +84,10 @@ func (f *fake) world() hook.World {
 			}
 			return ""
 		},
+		Gate: func(se string, payload []byte) string { // recorded as a run of "<se> gate"
+			f.ran = append(f.ran, hook.Program{Argv: []string{se, "gate"}, Stdin: payload})
+			return f.answers["gate"]
+		},
 		Wrapup: func(event, root, se string, payload []byte) {
 			f.wrapped = append(f.wrapped, strings.Join([]string{event, root, se, string(payload)}, " | "))
 		},
@@ -562,9 +566,8 @@ func TestTheGatesDenyIsTheWholeOutputAndKernStillGetsThePayload(t *testing.T) {
 	write := fileEvent("mcp__github__issue_write", map[string]any{"method": "create", "body": "thin"})
 	equal(t, f.hook("PreToolUse", write), result{0, deny + "\n", ""})
 	equal(t, f.kerned[0].payload, write)
-	gate := f.runsOf("gate")[0]
-	equal(t, gate.Argv, []string{"/tools/uv", "run", "--no-project", "--no-python-downloads", "--python", ">=3.11", "python",
-		scripts + "/se_templates.py", "gate"})
+	gate := f.runsOf("gate")[0] // in this process, by the templates of the launcher's SE
+	equal(t, gate.Argv, []string{filepath.Dir(scripts), "gate"})
 	equal(t, string(gate.Stdin), write)
 	// the host's create_session goes to the session gate as well, whatever its server
 	spawned := fileEvent("mcp__claude-code-remote__create_session", map[string]any{"prompt": "Work on the issue."})
@@ -637,20 +640,14 @@ func TestABashPatternMatchesAsBashDoes(t *testing.T) {
 	}
 }
 
-func TestWithoutUvAPython311RunsTheGateElseItPassesAndLogs(t *testing.T) {
+func TestTheGateNeedsNoPython(t *testing.T) {
 	f, p := newFake(t), project(t)
 	f.env["CLAUDE_PROJECT_DIR"] = p
-	f.tools = map[string]bool{"python3": true}
-	shell := fileEvent("Bash", map[string]any{"command": "gh pr merge 5"})
-	f.hook("PreToolUse", shell)
-	equal(t, f.ran[0].Argv[0:2], []string{"/tools/python3", "-c"})
-	equal(t, f.ran[1].Argv, []string{"/tools/python3", scripts + "/se_templates.py", "gate"})
 	f.tools = map[string]bool{}
-	equal(t, f.hook("PreToolUse", shell), result{0, "", ""})
-	log, _ := os.ReadFile(filepath.Join(p, ".se", ".runtime", "templates-gate.log"))
-	if !strings.HasSuffix(string(log), " passed unjudged: no Python 3.11 or later (uv or python3)\n") {
-		t.Fatal(string(log))
-	}
+	shell := fileEvent("Bash", map[string]any{"command": "gh pr merge 5"})
+	f.answers["gate"] = `{"deny": 1}` + "\n"
+	equal(t, f.hook("PreToolUse", shell), result{0, `{"deny": 1}` + "\n", ""})
+	equal(t, len(f.ran), 1)
 }
 
 // The claim's heartbeat (docs/settings.md "Workers")

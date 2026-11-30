@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"se/components/template"
 	"se/components/wrapup"
 )
 
@@ -21,6 +22,9 @@ func Real(kern func(root, event string, payload []byte, stop bool) (string, int)
 	pwd, _ := os.Getwd()
 	home, _ := os.UserHomeDir()
 	return World{Env: os.LookupEnv, Pwd: pwd, Home: home, Now: time.Now, Kern: kern, Run: run, Start: start, Look: Look,
+		Gate: func(se string, payload []byte) string {
+			return template.Gate(string(payload), template.GateOptions{SE: se})
+		},
 		Wrapup: wrapup.HookEvent}
 }
 

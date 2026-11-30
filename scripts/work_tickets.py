@@ -1697,8 +1697,6 @@ def outside_over_rest(root: Path, cutoffs: dict[str, int]) -> dict[str, object]:
     return {"data": data}
 
 
-
-
 def template_name(name: str) -> str:
     """An issue template as messages name it: relative to the se checkout, never absolute."""
     return f"the se checkout's {TEMPLATE_DIRECTORY}/{name}.md"
@@ -3171,7 +3169,7 @@ def push(root: Path, branch: str | None = None) -> None:
     target = integration_branch(root)
     try:
         files = claimed_files_problem(root)
-    except sibling("templates").TemplateError as error:
+    except QueueError as error:
         raise QueueError(f"push: {error}") from error
     if files is not None:
         raise QueueError(f"push: {files}")
@@ -3896,14 +3894,22 @@ def copilot_advises(root: Path, event: dict[str, object]) -> bool:
 
 
 def claimed_files_problem(root: Path) -> str | None:
-    """What the claimed files refuse in the checkout `root`: the lines of `se_templates.py
-    check-files --changed origin/<integration branch>`; None where no template claims a path
-    outside .se/ or every changed claimed file passes. Errors raise."""
-    lines = sibling("se_templates").changed_refusal(root, f"origin/{integration_branch(root)}")
-    if lines is None:
+    """What the claimed files refuse in the checkout `root`, as the Go engine checks the files
+    changed since origin's integration branch (`se template files`, the lines of `se templates
+    check-files --changed origin/<integration branch>`); None where no template claims a path
+    outside .se/, where that ref shares no merge base with HEAD (no such ref yet: a checkout with
+    nothing published to compare with, whose pull request CI's check job checks against its base),
+    or where every changed claimed file passes. An error is a QueueError."""
+    door = sibling("template_door")
+    try:
+        answer = door.ask("files", {"changed": f"origin/{integration_branch(root)}", "se": str(SE_ROOT)},
+                          root=root)
+    except door.TemplateDoorError as error:
+        raise QueueError(str(error)) from error
+    if not answer["carried"] or answer.get("unbased") or not answer["code"]:
         return None
     return ("A changed file a template claims breaks its template; fix every finding:\n"
-            + "\n".join(lines))
+            + "\n".join(answer["lines"]))
 
 
 def stop_verdict(path: Path, event: dict[str, object], count: bool = True) -> StopVerdict:
@@ -5782,15 +5788,6 @@ def session_title(role: str, project: str | None = None, topic: str | None = Non
     return f"{SESSION_TAG}/{project}/{role}/{suffix}"
 
 
-
-
-def unhold_hint(number: int | None) -> str:
-    """The way back of a held issue (docs/templating.md "Templates"): its text fixed on the issue itself, since
-    filing it again only comments on it, then `unhold`."""
-    return ("fix its title or body on the issue itself, then run work_tickets.py unhold "
-            + (str(number) if number is not None else "<its number>"))
-
-
 SE_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -5801,37 +5798,24 @@ def own_scripts(repo: str) -> bool:
     return own is not None and api_repo(own).lower() == api_repo(repo).lower()
 
 
-def refuse_dangling(repo: str, command: str, body: str) -> None:
-    """Refuse an issue body that names a missing se command or subcommand, unless one of its
-    Requirements says it is new work of that issue (one owner: references.dangling); a bare
-    `scripts/…` path counts as described at `own_scripts`."""
-    found = sibling("references").dangling(
-        body, SE_ROOT, paths=False, created=True, bare_scripts=own_scripts(repo))
-    if found:
-        raise QueueError(
-            f"{command}: the body names what se does not have; correct it, or say in its "
-            "Requirements that it is new work of this issue (\"new\", \"add\" or \"create\"):\n"
-            + "\n".join(f"  {finding}" for finding in found))
-
-
-
-
-def template_of(name: str):
-    """The template `name` of SE's templates (`templates.load`), a QueueError where they do not load."""
-    templates = sibling("templates")
+def template_of(name: str) -> dict:
+    """The template `name` of SE's templates as the Go engine shows it (`template_door.show`): its
+    `template` name, `version`, `marker` line, `actions` and whether it is an `adapter`; a QueueError
+    where they do not load."""
+    door = sibling("template_door")
     try:
-        return templates.load(SE_ROOT)[name]
-    except templates.TemplateError as error:
+        return door.show(name, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
-def enforcement(root: Path):
-    """se.toml `[templates]` as `templates.enforcement` reads it for `root`, a QueueError where it is
-    wrong."""
-    templates = sibling("templates")
+def enforcement(root: Path) -> dict:
+    """se.toml `[templates]` of `root` as the Go engine reads it at origin's integration branch
+    (`template_door.enforcement`), a QueueError where it is wrong."""
+    door = sibling("template_door")
     try:
-        return templates.enforcement(root)
-    except templates.TemplateError as error:
+        return door.enforcement(root)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
@@ -5839,85 +5823,104 @@ def template_body(root: Path, template: str, command: str, file: Path | None, fi
               read: Callable[[Path], str]) -> tuple[str, str]:
     """The body a filing command files and the body as given (what `--hold` files): from
     `fields` always rendered through the template; from `file` (`read` reads it) as it stands with
-    `[templates] enforce` off, else parsed and rendered again (docs/templating.md "Templates"). Every
-    body it gives carries the template's marker: the body as given is stamped with it
-    (`templates.stamped`), so even an unchecked or a held filing names the template it derives
-    from (docs/templates.md "The filled template is a type")."""
-    templates = sibling("templates")
+    `[templates] enforce` off, else read and rendered again through it (docs/templating.md
+    "Templates"). Every body it gives carries the template's marker: the body as given is stamped
+    with it (`template_door.stamp`), so even an unchecked or a held filing names the template it
+    derives from (docs/templates.md "The filled template is a type")."""
+    door = sibling("template_door")
     if (file is None) == (fields is None):
         raise QueueError(f"{command} takes exactly one of --body-file and --fields")
     try:
         if fields is not None:
-            rendered = templates.render(template_of(template), templates.fields_file(fields, command))
+            rendered = door.render(template, door.fields_file(fields, command), root=SE_ROOT)
             return rendered, rendered
-        given = templates.stamped(template_of(template), read(file))
-        gate = enforcement(root)
-        if gate.enforce == templates.OFF:
+        given = door.stamp(template, read(file), root=SE_ROOT)
+        if enforcement(root)["enforce"] == door.OFF:
             return given, given
-        return templates.filled(template_of(template), body=given, enforce=gate.enforce), given
-    except templates.TemplateError as error:
+        return door.render_body(template, given, root=SE_ROOT), given
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
-def template_findings(root: Path, repo: str, chosen, title: str, body: str,
-                  given: str | None = None, recorded: str | None = None) -> tuple[list, list]:
-    """The checks a filing runs against the template `chosen` (docs/templating.md "Templates"), one owner for
-    `template_check` and `unhold`: the private terms of the title and the body (and of the text as
-    `given`, where it is another), then the template's own checks of the body, and the version the
-    text as `recorded` was filled from, where it is another than the body that `render` marked
-    with the template's version now (`templates.provenance`). Gives the private findings and every
-    finding."""
-    templates = sibling("templates")
+def template_findings(root: Path, repo: str, chosen: dict, title: str, body: str,
+                  given: str | None = None, recorded: str | None = None) -> tuple[list[dict], list[dict]]:
+    """The checks a filing runs against the template `chosen` (`template_of`; docs/templating.md
+    "Templates"), one owner for `template_check`, `stamp_template` and `unhold_template`: the private
+    terms of the title and the body (and of the text as `given`, where it is another), then the Go
+    engine's check of the body, which reads first the version the text as `recorded` was filled
+    from, where it is another than the body the engine marked with the template's version now.
+    Gives the private findings and every finding, each a finding as the engine answers one."""
+    door, check = sibling("template_door"), sibling("public_check")
+    name = chosen["template"]
     try:
-        chosen = templates.inputs_for(chosen, body)
-        private = templates.private_findings(chosen, title, body, root)
+        private = door.private_findings(name, title, body, root, root=SE_ROOT)
         if given is not None:
-            private += [finding for finding in templates.private_findings(chosen, title, given, root)
+            private += [finding for finding in door.private_findings(name, title, given, root, root=SE_ROOT)
                         if finding not in private]
-        moved = (templates.provenance(chosen, templates.parse(chosen, recorded, title))
-                 if recorded is not None and without_beat(recorded) != without_beat(body)
-                 and not chosen.is_adapter else [])  # a beat is no change to the text
-        return private, private + moved + templates.check(
-            chosen, templates.parse(chosen, body, title), root=SE_ROOT,
-            bare_scripts=own_scripts(repo))
-    except templates.TemplateError as error:
+        moved = (recorded is not None and without_beat(recorded) != without_beat(body)
+                 and not chosen["adapter"])  # a beat is no change to the text
+        checked = door.check(body, template=name, title=title, recorded=recorded if moved else None,
+                             bare_scripts=own_scripts(repo), root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
+    except check.SetupError as error:
+        raise QueueError(f"templates: {error}") from error
+    return private, private + checked["findings"]
+
+
+def template_report(command: str, chosen: dict, found: list[dict], *, refused: bool, hold: str = "") -> str:
+    """The text a filing prints for `found` against the template `chosen`, as the Go engine writes
+    it (`template_door.report`); a QueueError where it cannot."""
+    door = sibling("template_door")
+    try:
+        return door.report(chosen["template"], command, found, refused=refused, hold=hold, root=SE_ROOT)
+    except door.TemplateDoorError as error:
+        raise QueueError(str(error)) from error
+
+
+def refuses(found: list[dict]) -> bool:
+    """Whether a finding of `found` refuses."""
+    return any(finding["severity"] == sibling("template_door").REFUSE for finding in found)
 
 
 def stamp_template(root: Path, repo: str, number: int, title: str, body: str, labels: list[str],
                    template: str | None) -> dict[str, str]:
     """The template part of `stamp` (the filing gate's step `stamp`, which the Go commands ask): the
     marker the body names already (`named`), else the body stamped with the marker of the template it
-    derives from and that marker, refused where the stamped body does not pass that template's check."""
-    templates = sibling("templates")
-    named = templates.TEMPLATE_MARKER_PATTERN.search(body)
+    derives from (`template`, else the one a new issue with `labels` would take, the Go engine's check
+    by the action `issue.edit`) and that marker, refused where the stamped body does not pass that
+    template's check (`template_door.stamp`)."""
+    door = sibling("template_door")
+    named = door.TEMPLATE_MARKER_PATTERN.search(body)
     if named:
         return {"named": named.group(0).strip()}
     if template is None:
-        chosen = templates.select(templates.load(SE_ROOT), "issue.edit", body, title,
-                                  labels=labels).template
-        if chosen is None:
+        try:
+            template = door.check(body, action="issue.edit", title=title, labels=sorted(labels),
+                                  root=SE_ROOT)["template"]
+        except door.TemplateDoorError as error:
+            raise QueueError(str(error)) from error
+        if not template:
             raise QueueError(f"stamp: no template takes #{number}: name the one it derives from "
                              "with --template")
-    else:
-        chosen = template_of(template)
-    if "issue.edit" not in chosen.actions or chosen.is_adapter:
-        raise QueueError(f"stamp: the {chosen.name} template does not shape an issue's body "
+    chosen = template_of(template)
+    if "issue.edit" not in chosen["actions"] or chosen["adapter"]:
+        raise QueueError(f"stamp: the {chosen['template']} template does not shape an issue's body "
                          "with its marker; name the template the issue derives from with --template")
     try:
-        stamped = templates.stamped(chosen, body)
-    except templates.TemplateError as error:
+        stamped = door.stamp(chosen["template"], body, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(f"stamp: #{number}: {error}") from error
     checked_name("stamp", title)
     _, found = template_findings(root, repo, chosen, title, stamped)
-    if any(finding.severity == templates.REFUSE for finding in found):
-        raise QueueError(templates.report(f"stamp #{number}", chosen, found, refused=True)
+    if refuses(found):
+        raise QueueError(template_report(f"stamp #{number}", chosen, found, refused=True)
                          + f"\nNothing was stamped: fix the issue's body until it passes, then stamp it")
-    return {"stamped": stamped, "marker": chosen.marker_line}
+    return {"stamped": stamped, "marker": chosen["marker"]}
 
 
 # The routing `routed_body` writes: HANDLED_MARKER on a line of its own, then the routed template's
-# marker where the filing stamped or rendered it (`templates.stamped`, `templates.render`), then the
+# marker where the filing stamped or rendered it (`template_door.stamp`, `template_door.render`), then the
 # Routing heading; a body that names the marker in prose (in a code span, say) is not routed.
 ROUTED_PATTERN = re.compile(
     rf"^{re.escape(HANDLED_MARKER)}[ \t]*\r?\n(?:[ \t]*<!-- se:template [^\n]*-->[ \t]*\r?\n)?"
@@ -5928,13 +5931,12 @@ def unhold_template(root: Path, repo: str, template: str, title: str, body: str)
     """The template part of `unhold` (the filing gate's step `unhold`, which the Go commands ask):
     the held issue checked against `template` with the checks a filing runs, refused where one
     refuses; a finding that only warns is printed on stderr."""
-    templates = sibling("templates")
     chosen = template_of(template)
     _, found = template_findings(root, repo, chosen, title, body)
-    if any(finding.severity == templates.REFUSE for finding in found):
-        raise QueueError(templates.report("unhold", chosen, found, refused=True))
+    if refuses(found):
+        raise QueueError(template_report("unhold", chosen, found, refused=True))
     if found:
-        print(templates.report("unhold", chosen, found, refused=False).replace(
+        print(template_report("unhold", chosen, found, refused=False).replace(
             "([templates] enforce = warn); filed anyway", "(none refuses); unheld"), file=sys.stderr)
 
 
@@ -5944,45 +5946,50 @@ def template_check(root: Path, repo: str, command: str, title: str, body: str, t
     enforce` off nothing; `warn` prints the findings on stderr; `refuse` raises the refusal and
     counts it for this session. Gives whether the issue is filed held: `hold` past the count of
     refusals, never with a private term in the title, the body or the text as `given`."""
-    templates = sibling("templates")
+    door = sibling("template_door")
     gate = enforcement(root)
-    if gate.enforce == templates.OFF:
+    if gate["enforce"] == door.OFF:
         if hold:
-            raise QueueError(f"{command} --hold: [templates] enforce is off in {gate.where}, so "
+            raise QueueError(f"{command} --hold: [templates] enforce is off in {gate['where']}, so "
                              "nothing refuses; run it without --hold")
         return False
     chosen = template_of(template)
     private, found = template_findings(root, repo, chosen, title, body,
                                    given if hold and given != body else None, recorded=given)
-    refused = [finding for finding in found if finding.severity == templates.REFUSE]
-    if gate.enforce == templates.WARN:
+    if gate["enforce"] == door.WARN:
         if found:
-            print(templates.report(command, chosen, found, refused=False), file=sys.stderr)
+            print(template_report(command, chosen, found, refused=False), file=sys.stderr)
         if hold:
-            raise QueueError(f"{command} --hold: [templates] enforce is warn in {gate.where}, so "
+            raise QueueError(f"{command} --hold: [templates] enforce is warn in {gate['where']}, so "
                              "nothing refuses; run it without --hold")
         return False
-    if not refused:
+    if not refuses(found):
         if hold:
             raise QueueError(f"{command} --hold: the {template} template refuses nothing here; run it "
                              "without --hold")
         if found:
-            print(templates.report(command, chosen, found, refused=False).replace(
+            print(template_report(command, chosen, found, refused=False).replace(
                 "([templates] enforce = warn); filed anyway", "(none refuses); filed"),
                 file=sys.stderr)
         return False
     action = "issue.edit" if existing is not None else "issue.create"
-    key = templates.target(template, api_repo(repo), action, number=existing, title=title)
-    if hold and not private and templates.refusals(key) >= gate.refusals:
+
+    def refusals(count: bool = False) -> int:
+        try:
+            return door.refusal_count(template, api_repo(repo), action, number=existing, title=title, count=count)
+        except door.TemplateDoorError as error:
+            raise QueueError(str(error)) from error
+
+    if hold and not private and refusals() >= gate["refusals"]:
         return True
     if hold:
         why = ("--hold never files a text with a private term" if private else
                "--hold opens only after this issue was refused more than once in this session")
         raise QueueError(f"{command} --hold: {why}; fix it first.\n"
-                         + templates.report(command, chosen, found, refused=True))
-    count = templates.count_refusal(key)
-    offer = OFF_TEMPLATE_LABEL if count >= gate.refusals and not private else ""
-    raise QueueError(templates.report(command, chosen, found, refused=True, hold=offer))
+                         + template_report(command, chosen, found, refused=True))
+    count = refusals(count=True)
+    offer = OFF_TEMPLATE_LABEL if count >= gate["refusals"] and not private else ""
+    raise QueueError(template_report(command, chosen, found, refused=True, hold=offer))
 
 
 class ReviewDueError(QueueError):
@@ -6079,14 +6086,14 @@ def routed_fields(body: str, title: str, fields: Path, kind: str) -> str:
     """The body unchanged, then the routing block rendered through the routed template from `fields`:
     "Routed from" the original title and, where the fields name none, the Package kind `kind`,
     as `routed_body` states them."""
-    templates = sibling("templates")
+    door = sibling("template_door")
     try:
-        values = templates.fields_file(fields, "route")
+        values = door.fields_file(fields, "route")
         values.setdefault("routed_from", title.strip())
         if not values.get("package_kind"):
             values["package_kind"] = kind
-        return f"{body.rstrip()}\n\n" + templates.render(template_of("routed"), values)
-    except templates.TemplateError as error:
+        return f"{body.rstrip()}\n\n" + door.render("routed", values, root=SE_ROOT)
+    except door.TemplateDoorError as error:
         raise QueueError(str(error)) from error
 
 
@@ -11105,7 +11112,6 @@ def run_intake(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "intake", (("issue", "--issue", "v"), ("issue_body", "--issue-body", "p"), ("outside", "--outside", "s"), ("comments_file", "--comments-file", "p"), ("repo", "--repo", "v"), ("discovery", "--discovery", "s"), ("probe_root", "--probe-root", "v"),))
 
 
-
 @command("probe", "append a command and output path to the discovery evidence index, as se queue "
                   "probe does it (components/queue)",
          WORKTREE,
@@ -11125,7 +11131,6 @@ def run_refresh(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "refresh", (("issue", "--issue", "v"), ("repo", "--repo", "v"), ("json", "--json", "s"),))
 
 
-
 @command("comments-read",
          "record the work issue's comments as read: their count and the newest one's id "
          "(intake records them; field-report --check and deliver refuse comments after it)",
@@ -11134,7 +11139,6 @@ def run_refresh(root: Path, args: argparse.Namespace) -> int:
          arg("--newest", required=True, help="id of the newest comment ('' for none)"))
 def run_comments_read(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "comments-read", (("count", "--count", "v"), ("newest", "--newest", "v"),))
-
 
 
 @command("body-read",
@@ -11241,7 +11245,6 @@ def run_escalate(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "escalate", (("issue", "--issue", "v"), ("file", "--file", "p"), ("options", "--option", "m"), ("recommend", "--recommend", "v"), ("decides", "--decides", "v"), ("repo", "--repo", "v"),))
 
 
-
 @command("mark", "for the integrator: mark a work issue with a failure the retro counts, "
                  "red-main where its landing's post-merge check on the integration branch failed, "
                  "limit-stop where its worker stopped on a usage limit before delivering; labels it "
@@ -11257,7 +11260,6 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "mark", (("issue", "--issue", "v"), ("failure", "--failure", "v"), ("why", "--why", "v"), ("repo", "--repo", "v"),))
 
 
-
 @command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
                  "--blocked-by, ready only once its blockers are linked",
          WORKTREE,
@@ -11267,7 +11269,7 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
          Exclusive((
              arg("--body-file", type=Path, help="the filled .github/ISSUE_TEMPLATE/work.md body"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the work template's fields (templates.py draft work --json), "
+                 help="instead: JSON with the work template's fields (se templates draft work --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -11288,7 +11290,6 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("attach", "--attach", "v"), ("separate", "--separate", "v"), ("repo", "--repo", "v"),))
-
 
 
 @command("checks", "wait for a pull request's check runs as one background operation: one line "
@@ -11317,9 +11318,6 @@ def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "file-drafts", (("drafts", "", "pp"), ("repo", "--repo", "v"),))
 
 
-
-
-
 @command("route", "for SE: route a checked outside issue as a work issue in one edit: retitle it "
                   "to its name, label it work, ready and repo:<name>, and append the "
                   "routing section with the handled record to its body",
@@ -11335,7 +11333,7 @@ def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
                  help="the work.md sections the issue lacks, completed, appended to its body under "
                       f"## {ROUTING_SECTION} with the handled marker"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the routed template's fields (templates.py draft routed --json), "
+                 help="instead: JSON with the routed template's fields (se templates draft routed --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -11363,7 +11361,7 @@ BACKLOG = command_group(
          Exclusive((
              arg("--body-file", type=Path, help="Markdown body"),
              arg("--fields", type=Path, metavar="FILE",
-                 help="instead: JSON with the ticket template's fields (templates.py draft ticket --json), "
+                 help="instead: JSON with the ticket template's fields (se templates draft ticket --json), "
                       "rendered through it")), required=True),
          arg("--hold", action="store_true",
              help="after [templates] refusals of this issue in this session: file the text as given, "
@@ -11371,7 +11369,6 @@ BACKLOG = command_group(
          REPO, parent=BACKLOG)
 def run_backlog_file(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "backlog file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("repo", "--repo", "v"),))
-
 
 
 @command("list", "list the open backlog issues, or those whose title or body matches --search",
@@ -11900,7 +11897,7 @@ def run_deliver(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-@command("push", "se_templates.py check-files --changed origin/<integration branch> first; "
+@command("push", "se templates check-files --changed origin/<integration branch> first; "
                  "a shallow clone fetches its whole history and a work branch merges current "
                  "origin/<integration branch> where it lags, each named; "
                  "public check's push gate; a work branch only where origin is the repository "
@@ -12723,7 +12720,6 @@ def run_block(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "block", (("issue", "", "pos"), ("blocker", "--by", "v"), ("repo", "--repo", "v"),))
 
 
-
 @command("stamp", "for SE: give an unmarked issue its template's marker, where it passes that "
                   "template's check",
          WORKTREE,
@@ -12736,7 +12732,6 @@ def run_block(root: Path, args: argparse.Namespace) -> int:
          REPO, arg("issue", type=int))
 def run_stamp(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "stamp", (("issue", "", "pos"), ("template", "--template", "v"), ("issue_body", "--issue-body", "p"), ("repo", "--repo", "v"),))
-
 
 
 @command("unhold", "for SE: check an issue filed with --hold against its template again and, where "
@@ -12883,7 +12878,6 @@ def run_queue(root: Path, args: argparse.Namespace) -> int:
                    "session's GitHub tools, exit code 2", OPTIONAL_WORKTREE, REPO)
 def run_paused(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "paused", (("repo", "--repo", "v"),))
-
 
 
 def turn_start_parts(root: Path, repo: str, all_repos: bool = False) -> dict[str, object]:
@@ -13254,7 +13248,7 @@ def run_beat(root: Path, args: argparse.Namespace) -> int:
                        "commands; at most [stop] refusals times in a row (se.toml, built in 5); "
                        "under Copilot it only says what is undelivered unless [copilot] "
                        "refuse_stop is true. It also refuses, in any checkout, while a changed file a template claims breaks it "
-                       "(se_templates.py check-files). "
+                       "(se templates check-files). "
                        "Anywhere else, for a sub-agent that is no worker, and where it cannot "
                        "judge (no gh and no recorded pull request) it lets the turn end. It reads "
                        "the hook's JSON on stdin and answers the hook's JSON on stdout",
@@ -13498,10 +13492,9 @@ def run_docs(root: None, args: argparse.Namespace) -> int:
     return 0
 
 
-
 @command("format", "apply the fix of every check the check job runs that a fix can satisfy: write "
                    "the generated layout (se_plugin.py build), the interface templates' "
-                   "generated schemas (templates.py interfaces) and the command reference with "
+                   "generated schemas (interfaces.py write) and the command reference with "
                    "its declarations (docs); a second run writes nothing",
          arg("--root", type=Path, default=CHECKOUT,
              help="the se checkout to write; default: the one this script runs from"))
@@ -13512,9 +13505,13 @@ def run_format(root: None, args: argparse.Namespace) -> int:
     except se_plugin.SourceError as error:
         raise QueueError(f"format: se_plugin.py build: {error}") from error
     if (args.root / "templates").is_dir():
-        templates = sibling("templates")
-        written += [f"scripts/interfaces/{name}" for name in templates.write_interfaces(
-            templates.load(args.root, tree=True), args.root / "scripts" / "interfaces")]
+        interfaces, door = sibling("interfaces"), sibling("template_door")
+        try:
+            files = interfaces.wanted(args.root)
+        except door.TemplateDoorError as error:
+            raise QueueError(f"format: interfaces.py write: {error}") from error
+        written += [f"scripts/interfaces/{name}" for name in interfaces.write_files(
+            files, args.root / "scripts" / "interfaces")]
     written += write_command_reference(args.root)
     for path in written:
         print(f"wrote {path}")

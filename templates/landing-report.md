@@ -2,7 +2,7 @@
 # The message an integrator sends SE once a work issue has landed (src/agents/integrator.md,
 # Procedure): a report, never a request for a decision that belongs to the person. SE reads its
 # fields with `work_tickets.py message read landing-report`, never its prose. Its schema is
-# generated into scripts/interfaces/. scripts/templates.py's docstring owns this note's format.
+# generated into scripts/interfaces/. components/template's package doc owns this note's format.
 name: landing-report
 version: 1.0.0
 kind: interface

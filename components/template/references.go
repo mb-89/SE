@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-// A template names code as "<module>:<NAME>", a script beside scripts/templates.py (its docstring,
-// "Fields" and "Adapters"). The Go engine holds the Go port of each name SE's templates use here;
-// the shared cases hold each to the Python one it ports. A name it does not hold does not load.
+// A template names code as "<module>:<NAME>" (the package doc, "Fields" and "Adapters"), the name
+// of the Python function it was; the Go engine holds each name SE's templates use here. A name it
+// does not hold does not load.
 
 // ShapeFunc is a title's shape that is a function: its answer, where not empty, is the warning.
 type ShapeFunc func(title string) string
@@ -98,7 +98,7 @@ func nameRefusal(name string) string {
 
 var fenceItem = regexp.MustCompile(`^([ \t]*)- `)
 
-// pughProblems is the pugh block's checker `deck:pugh_problems` (scripts/templates.py `pugh_problems`): what SE asks of a pugh fence.
+// pughProblems is the pugh block's checker `deck:pugh_problems` (templates/pugh.md): what SE asks of a pugh fence.
 func pughProblems(text string) []string {
 	start, end, ok := fenceSpan(text, "pugh")
 	if !ok {
@@ -127,7 +127,7 @@ func pughProblems(text string) []string {
 	return problems
 }
 
-// fenceItems is scripts/templates.py `_pugh_items`: how many items the top-level key of a fence's YAML lists.
+// fenceItems is how many items the top-level key of a fence's YAML lists.
 func fenceItems(lines []string, key string) (int, bool) {
 	keyLine := regexp.MustCompile(`^` + regexp.QuoteMeta(key) + `[ \t]*:`)
 	start := -1

@@ -1,8 +1,8 @@
 ---
 # The comment review.py writes on the work issue of a pull request its cold review declines
 # (src/agents/reviewer.md). Its schema is generated into scripts/interfaces/, which review.py
-# writes it through; retro.py's DECLINED finds it by its start. scripts/templates.py's docstring
-# owns this note's format.
+# writes it through; retro.py's DECLINED finds it by its start. components/template's package
+# doc owns this note's format.
 name: review-declined
 version: 1.0.0
 kind: interface
