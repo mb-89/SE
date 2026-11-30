@@ -608,6 +608,21 @@ scope-order:
 skills-page:
   - discover-cheap-load-late
   - guidance-comes-first
+software:
+  - discover-cheap-load-late
+  - guidance-comes-first
+software-go-library:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - go-module-shape
+software-python-library:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - python-script-shape
+software-templates:
+  - discover-cheap-load-late
+  - guidance-comes-first
+  - python-script-shape
 standing-questions:
   - discover-cheap-load-late
   - guidance-comes-first
