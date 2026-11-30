@@ -34,7 +34,9 @@ const (
 	quoteRule         = "quote"
 	slotRule          = "slot"
 	manifestFile      = "manifest.md"
-	slot              = "{{slot}}"
+	// ReadmeFile is the README a templates/ folder may hold, which no engine reads as a template.
+	ReadmeFile = "README.md"
+	slot       = "{{slot}}"
 )
 
 var (

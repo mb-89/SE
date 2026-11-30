@@ -173,7 +173,7 @@ func LoadFolder(folder, repository string) (Catalog, error) {
 	files := map[string]string{}
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || !(strings.HasSuffix(name, templateSuffix) || name == TermsFile) {
+		if entry.IsDir() || !templateFile(name) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(folder, name))
