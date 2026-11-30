@@ -170,9 +170,8 @@ class SlowDoor:
     by then (`shown`). With `rounds` (the calls of each round, e.g. "1,6,5") a call ends only once
     every call of its round has started, so calls made one after the other wait in sequence."""
 
-    def __init__(self, rounds: str = "", blockers: bool = False,
-                 shown: Callable[[], str] = lambda: "") -> None:
-        self.rounds, self.blockers, self.shown = rounds, blockers, shown
+    def __init__(self, rounds: str = "", shown: Callable[[], str] = lambda: "") -> None:
+        self.rounds, self.shown = rounds, shown
         self.events: list[dict] = []
         self.changed = threading.Condition()
 
@@ -196,8 +195,7 @@ class SlowDoor:
     def answer(self, a: list[str]) -> str:
         if a[:2] == ["issue", "list"]:
             labels = [a[i + 1] for i, x in enumerate(a) if x == "--label"]
-            return json.dumps([{"number": n, "title": f"feat/candidate-{n}",  # candidate n names #1n and #20
-                                "body": f"## Blocked by\n\n- #{10 + n}\n- #20\n" if self.blockers else "",
+            return json.dumps([{"number": n, "title": f"feat/candidate-{n}", "body": "",
                                 "labels": [{"name": "work"}, {"name": "ready"}]} for n in range(1, 6)]
                               if "ready" in labels else [])
         if a[:2] == ["pr", "list"]:
@@ -324,16 +322,13 @@ def test_a_command_whose_first_line_comes_after_its_door_call_fails_the_check(
                                           monkeypatch, fake_processes)
 
 
-# The queue's rounds of door calls: the sign-in check, the listings, then the reads of the
-# candidates (and, with blockers, of the blockers they name).
-QUEUE_ROUNDS = "1,6,5"
-BLOCKER_ROUNDS = "1,6,11"
+# The queue's rounds of door calls: the sign-in check, then its listings.
+QUEUE_ROUNDS = "1,3"
 
 
 def queue_checkout(tmp_path: Path, monkeypatch) -> Path:
     """A checkout of the fake door whose origin holds main, as the queue's merge of main needs;
     its origin, a local path, stands for the remote that hosts the issues' repository."""
-    monkeypatch.setattr(work_tickets, "issue_remote", lambda root, repo: "origin")
     origin, checkout = tmp_path / "origin.git", tmp_path / "checkout"
     fake_git.init(origin, "--bare", "-b", "main")
     fake_git.clone(origin, checkout)
@@ -349,39 +344,25 @@ def queue(checkout: Path) -> Command:
 
 def test_queue_reads_the_door_at_once_and_declares_its_budget(slow_door, tmp_path, fake_git_door,
                                                               fake_processes, monkeypatch):
-    """The queue's twelve door calls (the sign-in check, then six listings at once, then the
-    blockers at once) wait for the door in three rounds, not twelve: proven by the door's own
-    log, as a call ends only once its whole round has started. No wall time is checked."""
+    """The queue's own four door calls (the sign-in check, then its three listings at once: the pause
+    search, the escalations and the delivered pull requests) wait for the door in two rounds, not
+    four: proven by the door's own log, as a call ends only once its whole round has started. The
+    startable work and the capacity are the Go starts' (`se starts ready --json`, `capacity --json`),
+    whose own reads at once components/delegation starts_test.go proves. No wall time is checked."""
     door = SlowDoor(rounds=QUEUE_ROUNDS)
     fake_processes.on("gh", door)
+    monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo, all_repos=False: [
+        {"number": number, "title": f"work-{number}"} for number in range(1, 6)])
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos=False: 2)
     slow_door["metrics"].unlink(missing_ok=True)
     checkout = queue_checkout(tmp_path, monkeypatch)
     result = run_in_process(queue(checkout), slow_door["env"], monkeypatch)
     assert result.returncode == 0, result.stderr
     assert result.stdout.count("ready #") == 5
     line = json.loads(slow_door["metrics"].read_text(encoding="utf-8").splitlines()[-1])
-    assert line["command"] == "work_tickets.py queue" and line["gh_calls"] == 11
-    assert door.starts() == 12
-    assert door_depth(door.events) == 3
+    assert line["command"] == "work_tickets.py queue" and line["gh_calls"] == 3
+    assert door.starts() == 4
+    assert door_depth(door.events) == 2
     assert line["budget_seconds"] == feedback.INTERACTIVE_SECONDS
-
-
-def test_queue_reads_the_blockers_its_candidates_name_with_their_own_reads(
-        slow_door, tmp_path, fake_git_door, fake_processes, monkeypatch):
-    """Candidates whose Blocked by names issues outside the listings: each blocker is read once,
-    at once with the candidates' own reads, so the queue still waits for the door in three
-    rounds."""
-    door = SlowDoor(rounds=BLOCKER_ROUNDS, blockers=True)
-    fake_processes.on("gh", door)
-    checkout = queue_checkout(tmp_path, monkeypatch)
-    result = run_in_process(queue(checkout), slow_door["env"], monkeypatch)
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.count("ready #") == 5
-    reads = [event["argv"][1] for event in door.events
-             if event["event"] == "start" and event["argv"][:1] == ["api"]]
-    blockers = [path.rsplit("/", 1)[-1] for path in reads if path.rsplit("/", 1)[-1] in
-                {"11", "12", "13", "14", "15", "20"}]
-    assert sorted(blockers) == ["11", "12", "13", "14", "15", "20"]
-    assert door_depth(door.events) == 3
 
 
