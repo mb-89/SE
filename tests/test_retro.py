@@ -736,6 +736,7 @@ def test_no_absolute_local_path_or_address_appears_in_a_collected_draft(checkout
     home = str(Path.home())
     other = "/".join(("", "Users", "alice", "x"))  # built here, as the public check refuses it
     address = "@".join(("alice", "corp-mail.net"))
+    # windows-parity: a field report's text, which quotes a path as its machine wrote it
     quoted = (f"Ran `{home}/SE/scripts/x.py`, then `/home/user/SE` and `{other}`; "
               f"mailed {address}.")
     given = answers(checkout)

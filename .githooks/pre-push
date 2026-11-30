@@ -2,7 +2,9 @@
 # Public-safety check of every pushed commit the destination remote does not hold yet: the pushed
 # tree, messages and identities, with the local list's `remote:<name>` lines for that remote
 # (se public-check --remote, through se-check). git names the remote as $1, so a commit fetched from another remote
-# is checked on its way here; a URL with a space names no remote's refs and excludes none. A push
+# is checked on its way here; a URL with a space names no remote's refs and excludes none. The
+# windows-parity check reads the files those commits change, at the pushed commit (se
+# windows-parity --rev --range). A push
 # of a branch also needs a passing suite and public check recorded on the pushed
 # tree (work_tickets.py verified, the same guard work_tickets.py push runs). Its git goes through
 # se's git door (scripts/git_door.py), as every git command se runs does.
@@ -19,7 +21,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     else
         range="$local_sha$held"
     fi
-    "$check" --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
+    "$check" public-check --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
+    "$check" windows-parity --rev "$local_sha" --range "$range" </dev/null || status=1
     "$script" work_tickets.py verified "$remote_ref" "$local_sha" </dev/null || status=1
 done
 exit $status
