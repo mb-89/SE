@@ -45,7 +45,7 @@ delivery path below. The same rules apply to local sessions and cloud agents.
   - The field report holds what was not done, decisions with confidence, spec gaps, its answers
     to the standing questions (its Retro section) and tickets for other repositories.
     Every agent records all friction there, or in its equivalent final report, following
-    [Friction and observation](../../guidance/work/04-rules-for-all-roles.md#friction-and-observation).
+    [Friction and observation](../../guidance/work/05-friction-and-observation.md).
   - Each "Tickets for other repositories" entry is one reusable capability and lists every source
     file it replaces.
 - **Integrator**: a subtype of worker and the only writer of the integration branch.

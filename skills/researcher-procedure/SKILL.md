@@ -6,7 +6,7 @@ description: 'researcher: Procedure.'
 
 ## Procedure
 
-`research_report.py` below is `uv run --no-project python <se>/scripts/research_report.py`.
+`se render research-report build` below is the `se` binary's, with `--se <se>` naming SE's checkout.
 
 1. **Restate the question** in one line, and what an answer must settle. This is the report's
    Question.
@@ -20,8 +20,8 @@ description: 'researcher: Procedure.'
    headings sit one level down, `### Current situation` and the rest.
 5. **The work issue**, where the recommendation calls for work: its title and body as
    `templates/work.md` lays them out, for SE to file; `None` where none follows.
-6. **Build the report**: write the fields as one JSON object and run `research_report.py build
-   --fields <file> --destination <scratch>/research-report.html`. A refusal names each field to
+6. **Build the report**: write the fields as one JSON object and run `se render research-report build
+   --se <se> --fields <file> --destination <scratch>/research-report.html`. A refusal names each field to
    fix; fix it and build again. Publish the deck as the decision skill says a deck is published,
    and keep its link.
 7. **Relay to SE**, once: send SE's session the message `templates/research-done.md` writes,

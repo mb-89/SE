@@ -16,8 +16,8 @@ and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../guidance/work/00-work-model.md),
 how a decision is laid out by the skill [decision](../guidance/decision/00-decision.md), the project's
-commands by the project's `AGENTS.md`. What `research_report.py` fills, checks and builds is owned
-by its docstring; this file is how you use it.
+commands by the project's `AGENTS.md`. What `se render research-report build` fills, checks and
+builds is owned by the render component (components/render/report); this file is how you use it.
 
 ## The box
 
@@ -33,7 +33,7 @@ by its docstring; this file is how you use it.
   your final report ends with what the person is needed for, or `Nothing from you right now.`,
   for SE to pass on.
 - Paths and shell follow the work model's
-  [Commands and shell](../guidance/work/06-commands-and-shell.md).
+  [Commands and shell](../guidance/work/07-commands-and-shell.md).
 
 ## Your procedure
 

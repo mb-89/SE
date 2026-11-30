@@ -15,8 +15,8 @@ it, how others solve it, and which solutions there are.
 - **People:** name people only by their role, never by name; names are private data
   ([pub-008](../rules/pub/pub-008.md)).
 - **`## Current situation`:** what exists today and who uses it, in plain technical English,
-  with no stock first sentence: the note opens on the situation itself (`deck.py build` refuses a
-  chapter that opens with one of its `STOCK_OPENINGS`). The person: "Just write the current
+  with no stock first sentence: the note opens on the situation itself (`se render deck build` refuses
+  a chapter that opens with one of its stock openings). The person: "Just write the current
   situation in simple technical English. As goes for everything."
 - **Plain technical English throughout:** every section says what it means in the words an
   engineer outside SE would use; a term of SE's own is explained where it first appears, or
@@ -66,7 +66,7 @@ it, how others solve it, and which solutions there are.
 Nothing else goes before the fence: its options are the list of solutions the reader expands.
 Any longer material goes in `##` sections after it, which obs shows as tabs.
 
-`<se>/scripts/deck.py build` refuses a decision note without the three sections, in order, before
+`se render deck build` refuses a decision note without the three sections, in order, before
 its fence, so the deck shows them above the options. It warns of an option without `success`, a
 mark without `because`, or an option whose text names another's key or short name.
 

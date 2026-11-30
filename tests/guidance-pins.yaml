@@ -128,6 +128,7 @@ integrator-prompt:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
   - work-copilot
@@ -318,6 +319,9 @@ release-trailer:
 reopen:
   - discover-cheap-load-late
   - guidance-comes-first
+report-request:
+  - discover-cheap-load-late
+  - guidance-comes-first
 requirement:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -350,6 +354,7 @@ researcher-prompt:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
   - researcher-procedure
@@ -473,6 +478,7 @@ retro-prompt:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
   - retro-procedure
@@ -587,6 +593,7 @@ reviewer-prompt:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
   - reviewer-procedure
@@ -603,6 +610,9 @@ scope-change:
   - discover-cheap-load-late
   - guidance-comes-first
 scope-order:
+  - discover-cheap-load-late
+  - guidance-comes-first
+session-report:
   - discover-cheap-load-late
   - guidance-comes-first
 skills-page:
@@ -655,6 +665,7 @@ work:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
 work-file:
@@ -669,6 +680,7 @@ work-file:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
 worker-prompt:
@@ -690,6 +702,7 @@ worker-prompt:
   - work-issues
   - work-escalation-ladder
   - work-rules-for-all-roles
+  - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
   - work-copilot

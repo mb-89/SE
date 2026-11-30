@@ -75,6 +75,10 @@ original = ["scripts/se_component.py", "scripts/se_start.py:status", "scripts/se
             "scripts/se_start.py:boot", "scripts/se_start.py:update", "scripts/se_start.py:Cache",
             "scripts/se_start.py:full", "scripts/se_start.py:work_check"]
 
+[ports.wrapup]
+original = []
+why = "every session's notes, field report and cleanup (se note, se report, se cleanup), new in Go, ported from nothing"
+
 [ports.template]
 original = ["scripts/templates.py", "scripts/se_templates.py"]
 
@@ -85,6 +89,43 @@ why = "the session hook's decisions, ported from the shell of scripts/se_hook.sh
 [ports.hosts]
 original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
+
+# SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
+# forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,
+# each named here so none comes back.
+[ports.render]
+original = []
+why = "the render component and its verb, se render"
+
+[ports."render/obs"]
+original = ["scripts/build_docs.py:obs_dir", "scripts/build_docs.py:obs_document", "scripts/build_docs.py:ready_adapter",
+            "scripts/build_docs.py:install_adapter", "scripts/build_docs.py:locked_components",
+            "scripts/build_docs.py:child_environment", "scripts/build_docs.py:obs_warnings"]
+
+[ports."render/docs"]
+original = ["scripts/build_docs.py:build", "scripts/build_docs.py:reading_copy", "scripts/build_docs.py:rule_table",
+            "scripts/build_docs.py:without_verdict", "scripts/build_docs.py:runme", "scripts/rule_book.py:documentation",
+            "scripts/rule_book.py:anchor"]
+
+[ports."render/deck"]
+original = ["scripts/deck.py:build", "scripts/deck.py:summary", "scripts/deck.py:answers", "scripts/deck.py:brief_notice",
+            "scripts/deck.py:default_host", "scripts/deck.py:sections", "scripts/deck.py:_refusal"]
+
+[ports."render/report"]
+original = ["scripts/retro_deck.py", "scripts/research_report.py:build", "scripts/research_report.py:vault"]
+
+[ports."render/story"]
+original = ["scripts/story_check.py:check", "scripts/story_check.py:halves", "scripts/story_check.py:slides"]
+
+[ports."render/look"]
+original = ["scripts/deck_look.js", "scripts/deck_look.py:judge", "scripts/deck_look.py:look"]
+
+[ports."render/timeline"]
+original = ["scripts/timeline.py:read", "scripts/timeline.py:rows", "scripts/timeline.py:vault", "scripts/timeline.py:build"]
+
+[ports."render/pyjson"]
+original = []
+why = "Python's json as the render component's decks and settings write it, for the bytes the Python build wrote"
 
 [ports.checks]
 # scripts/hygiene.py and scripts/door_report.py stand for SE 24 as deprecated forwards to its verbs

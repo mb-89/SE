@@ -50,7 +50,7 @@ resume the session once the limit lifts and comment on its issue the line it quo
 
 ## Leftovers
 
-Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../guidance/work/04-rules-for-all-roles.md#done-work-leaves-nothing-behind)).
+Done work leaves nothing behind ([work model "Done work leaves nothing behind"](../guidance/work/05-friction-and-observation.md#done-work-leaves-nothing-behind)).
 `work_tickets.py leftovers` lists what is still there a day after it last changed, by kind, each
 with its last commit and age; it only reads. The start report names them in one line, `Leftovers:`,
 with the command.

@@ -14,5 +14,5 @@ Every option says what marks it successful once it is done.
   should achieve.
 - **Implementations:**
   - se: each option's `success` field ([decision note](../../guidance/decision/02-the-decision-note.md)),
-    which `deck.py build` warns of when missing.
+    which `se render deck build` warns of when missing.
 - **Related:** dec-007

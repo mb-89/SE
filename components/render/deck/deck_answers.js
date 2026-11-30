@@ -1,6 +1,6 @@
-// se's trusted answers bundle for a decision deck: `scripts/deck.py build` embeds it in every deck
+// se's trusted answers bundle for a decision deck: `se render deck build` (components/render/deck) embeds it in every deck
 // (obs-html's --trusted-runtime-bundle). It sends the answers through the adapter of the host the deck was
-// built for, `globalThis.seDeck.host` (deck.py's `--host`, HOSTS there), one adapter per host (ADAPTERS):
+// built for, `globalThis.seDeck.host` (the deck build's `--host`, Hosts there), one adapter per host (ADAPTERS):
 //
 //   claude-app   the Claude app (cloud and mobile): its runtime (`claude.use`); the sink names "Claude".
 //   claude-code  standalone HTML: rejects with "Claude Code", so obs-html offers the answers to copy.
@@ -11,8 +11,8 @@
 // names a host the bundle does not know registers no sink and says so on the console. The adapter registers
 // obs-html's answers sink `obsHtml.answers` when the bundle first runs and looks for the Claude app's
 // runtime only at Send, so a runtime that appears after the bundle's first run still takes the answers.
-// scripts/deck.py's docstring owns the capabilities a deck is published with, the decision skill
-// (guidance/decision/) how the session reads what arrives.
+// components/render/deck's package doc owns the capabilities a deck is published with, the decision skill
+// (src/skills/decision/SKILL.md) how the session reads what arrives.
 //
 // Through the Claude app's runtime the answers leave two ways, one after the other:
 //   (b) first, a comment to Claude through the `comments` capability's `sendToClaude`, anchored to the page:
@@ -37,7 +37,7 @@
 // which reaches the browser console in obs's warning, while obs's error entries tell the reader in their own
 // words, with the answers to copy. The codes go to the console, as one `se-answers:` warning.
 //
-// The deck's state, `globalThis.seDeck.state` (deck.py's `--state`, STATES there), shows on every page as one
+// The deck's state, `globalThis.seDeck.state` (the deck build's `--state`, States there), shows on every page as one
 // entry of obs-html's notice center, `se-deck-state`, whose icon sits in the top band beside Send: `open`, an
 // information entry naming where Send's answers go; `closed`, a warning entry saying that the deck is decided,
 // its pages show the recorded answers and answers given there reach no one. A closed deck registers its own
@@ -46,8 +46,8 @@
 // built before the state was written); one that names a state the bundle does not know is open and says so on
 // the console.
 //
-// The deck's title, decisions, host and state come from `globalThis.seDeck`, which deck.py writes in front of this
-// file (scripts/deck.py's `_bundle` owns its fields), never from obs-html's embedded page data.
+// The deck's title, decisions, host and state come from `globalThis.seDeck`, which the deck build writes in front of this
+// file (components/render/deck `BundleText` owns its fields), never from obs-html's embedded page data.
 //
 // The drafts are obs-html's: it keeps each chapter's verdict, pick and comment in sessionStorage and
 // restores them at load, until a sink confirms the send (obs's adapters/html/spec/capabilities/bless.md,
@@ -60,7 +60,7 @@
     const document = root.document;
     artifact.registerApplication({id: "se-answers", actions: []});
 
-    // The deck's own data, which `scripts/deck.py build` writes in front of this bundle: its title and its
+    // The deck's own data, which `se render deck build` writes in front of this bundle: its title and its
     // decisions (the chapter ids with a pugh fence). Without it the bundle says so once and keeps working,
     // with the page's title and no decisions.
     const deck = root.seDeck;
@@ -69,7 +69,7 @@
     if (!readable) {
         root.console?.warn("se-answers: this deck carries no readable deck data (globalThis.seDeck); " +
             "the comment to Claude names the page's title and lists no unanswered decisions. " +
-            "Build the deck with scripts/deck.py build.");
+            "Build the deck with se render deck build.");
     }
     const deckTitle = readable ? deck.title : document.title;
     const decisions = readable ? deck.decisions : [];
@@ -219,7 +219,7 @@
     if (!Object.hasOwn(ADAPTERS, host)) {
         root.console?.warn(`se-answers: this deck names the host "${host}", which has no adapter here ` +
             `(${Object.keys(ADAPTERS).join(", ")}); obs-html's own sinks take the answers. Build it with ` +
-            "scripts/deck.py build --host.");
+            "se render deck build --host.");
     }
     const adapter = ADAPTERS[host];
 
@@ -228,7 +228,7 @@
     const named = readable && typeof deck.state === "string" ? deck.state : "open";
     if (!STATES.includes(named)) {
         root.console?.warn(`se-answers: this deck names the state "${named}", which is none of ` +
-            `${STATES.join(", ")}; it shows as open. Build it with scripts/deck.py build --state.`);
+            `${STATES.join(", ")}; it shows as open. Build it with se render deck build --state.`);
     }
     const closed = named === "closed";
     const STATE = "se-deck-state";

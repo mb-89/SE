@@ -16,6 +16,7 @@ RUNME.conf text eol=lf
 /components/checks/testdata/fixture.json linguist-generated generated-by=tests/checks_cases.py
 /components/checks/testdata/python-findings.json linguist-generated generated-by=hygiene.py:and:door_report.py
 /components/queue/testdata/python-answers.json linguist-generated generated-by=tickets-commands-to-go:recording
+/components/render/timeline/testdata/python/*.json linguist-generated generated-by=timeline-to-go:recording
 /components/delegation/testdata/python-answers/*.json linguist-generated generated-by=issues-group-to-go:recording
 /components/delegation/testdata/difflib.json linguist-generated generated-by=issues-group-to-go:recording
 /components/cmd/se/testdata/tools.json linguist-generated generated-by=mcp_surface_test.go:-golden

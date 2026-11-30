@@ -8,23 +8,23 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-import deck
+import child_environment
+
 import public_check
 import recorded as r
 import se_doctor
 import test_se_doctor
-import timeline
 
 WORKED_EXAMPLE = r.ROOT / "docs" / "decision-deck.md"
-TIMELINE_FIXTURE = r.ROOT / "tests" / "fixtures" / "timeline-planned.json"
 
 
-def decision_deck(tmp_path: Path) -> str:
-    """The obs Document of the deck `deck.py build` makes from the decision skill's worked example, its two
+def decision_deck(tmp_path: Path, se: Path) -> str:
+    """The obs Document of the deck `se render deck build` makes from the decision skill's worked example, its two
     independent pages (the deck's HTML is obs-html's bundle around it, 0.8 MB of obs's own code)."""
     folder = tmp_path / "decisions"
     folder.mkdir()
@@ -33,8 +33,10 @@ def decision_deck(tmp_path: Path) -> str:
     (folder / "manifest.md").write_text("---\ntitle: Decisions\n---\n\n- [[decision-deck|How decisions reach the person]]\n"
                                         "- [[deck-state|Whether a deck still listens]]\n", encoding="utf-8")
     destination = tmp_path / "deck.html"
-    assert deck.build(folder, destination) == 0
-    return _drawn(deck.document_path(destination).read_text(encoding="utf-8"))
+    built = subprocess.run([str(se), "render", "deck", "build", str(folder), "--destination", str(destination),
+                            "--host", "local", "--se", str(r.ROOT)], capture_output=True, text=True, env=child_environment.environment())
+    assert built.returncode == 0, built.stderr
+    return _drawn((tmp_path / "deck.document.json").read_text(encoding="utf-8"))
 
 
 DRAWN = "<svg the build machine drew from the source>"
@@ -65,29 +67,23 @@ def _drawn(document: str) -> str:
     return json.dumps(found, indent=2, ensure_ascii=False) + "\n"
 
 
-def timeline_page(_: Path) -> str:
-    """The notes obs builds the Timeline from, made from the tracked snapshot of planned days (the page is
-    obs-html's bundle around them)."""
-    files = timeline.vault(json.loads(TIMELINE_FIXTURE.read_text(encoding="utf-8")))
-    return "".join(f"=== {path}\n{text}" for path, text in files.items())
-
-
 def doctor_report(_: Path) -> str:
     """The doctor's default report on the clean box its own tests start from."""
     return se_doctor.render_text(se_doctor.diagnose(test_se_doctor.clean_facts()))
 
 
-# name: what builds it from a tracked fixture. One line per registered output.
+# name: what builds it from a tracked fixture. One line per registered output. The Timeline's notes,
+# tests/recorded/timeline.txt, are held by the render component's Go test
+# (components/render/timeline/recorded_test.go), as the Timeline is built in Go.
 RECORDINGS = {
     "decision-deck": decision_deck,
-    "timeline": timeline_page,
     "doctor": doctor_report,
 }
 NEEDS_OBS = {"decision-deck"}
-# A recording obs builds runs obs-document, an outside program in obs's own environment (`uv run
-# --project <obs>`, scripts/build_docs.py), so its test starts processes.
-OBS_RUNS = pytest.mark.spawns("contract: obs, obs-document builds each recorded deck as its recording holds it, "
-                              "in obs's own environment (scripts/build_docs.py)")
+# A recording obs builds runs the se binary's render component, which runs obs-document, an outside
+# program in obs's own environment (components/render/obs), so its test starts processes.
+OBS_RUNS = pytest.mark.spawns("contract: obs, the se binary's render component builds each recorded deck as its "
+                              "recording holds it, through obs-document in obs's own environment")
 
 
 @pytest.mark.parametrize("name", [name for name in RECORDINGS if name not in NEEDS_OBS])
@@ -97,13 +93,13 @@ def test_the_output_is_its_recording(name, tmp_path):
 
 @OBS_RUNS
 @pytest.mark.parametrize("name", sorted(NEEDS_OBS))
-def test_the_output_obs_builds_is_its_recording(name, tmp_path, obs):
+def test_the_output_obs_builds_is_its_recording(name, tmp_path, obs, se_binary):
     """A recording obs builds takes the suite's `obs`, so its time bound counts obs's setup
     (tests/time_bound.py)."""
-    r.recorded(name, RECORDINGS[name](tmp_path))
+    r.recorded(name, RECORDINGS[name](tmp_path, se_binary))
 
 
-@pytest.mark.parametrize("name", RECORDINGS)
+@pytest.mark.parametrize("name", [*RECORDINGS, "timeline"])
 def test_a_recording_passes_the_public_check(name):
     text = (r.RECORDINGS / f"{name}.txt").read_text(encoding="utf-8")
     assert public_check.find(text, public_check.load_public_terms()) == []

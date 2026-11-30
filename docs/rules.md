@@ -2,7 +2,7 @@
 
 # Rules
 
-The 168 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 169 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -145,6 +145,7 @@ The 168 rules in force, one per guidance note: each rule of the rule book (guida
 | `work-copilot` | The work model's Host procedure under Copilot: How each step runs under Copilot. |
 | `work-delivery` | The work model's delivery: Where delivered work lands: the integration branch, its one acceptance, the release kind and the suite at a moved pin. |
 | `work-escalation-ladder` | The work model: Escalation ladder. |
+| `work-friction-and-observation` | The work model: Rules for all roles, Friction and observation. |
 | `work-issues` | The work model: Issues. |
 | `work-model` | The shared rules of how we work, for every role (SE, worker, integrator): one work issue in, a pull request out whose description is the field report; the box; escalation; freshness, dependencies and scheduling; worktrees; local tickets and notes; what a project provides. Load it whenever you act as SE, worker or integrator, write or read work or retro issues or field reports, or use <se>/scripts/work_tickets.py. |
 | `work-other-repositories` | The work model's other repositories: Work for other repositories, and how SE stays neutral to where it lives. |

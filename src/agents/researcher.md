@@ -15,8 +15,8 @@ and SE's session.
 
 The rules shared by all roles are owned by the skill [work-model](../../guidance/work/00-work-model.md),
 how a decision is laid out by the skill [decision](../../guidance/decision/00-decision.md), the project's
-commands by the project's `AGENTS.md`. What `research_report.py` fills, checks and builds is owned
-by its docstring; this file is how you use it.
+commands by the project's `AGENTS.md`. What `se render research-report build` fills, checks and
+builds is owned by the render component (components/render/report); this file is how you use it.
 
 ## The box
 

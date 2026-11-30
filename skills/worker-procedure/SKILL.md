@@ -66,7 +66,7 @@ description: 'worker: Procedure.'
      branch is fine"—a failure at base still blocks delivery; use
      [`flake-at-base`](../../guidance/pull-request/field-report/flake-at-base.md) to diagnose it,
      never to excuse it.
-   - Tests follow the work model's [test rules](../../guidance/work/05-tests.md). A worker
+   - Tests follow the work model's [test rules](../../guidance/work/06-tests.md). A worker
      never runs the suite to time it: the integrator's landing measures it against its budget.
    - A new test that builds a path follows the guidance note
      [`test-paths-on-windows`](../../guidance/pull-request/field-report/test-paths-on-windows.md).

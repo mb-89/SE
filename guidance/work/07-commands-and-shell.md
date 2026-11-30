@@ -13,7 +13,7 @@ description: 'The work model: Commands and shell.'
 - Use a background process's completion notification, not a polling loop. With no event interface,
   a bounded fallback queries only its process id (`Get-Process -Id <pid>`), never a name pattern
   that might match the waiting shell; record the reason, impact and outcome
-  ([Friction and observation](04-rules-for-all-roles.md#friction-and-observation)).
+  ([Friction and observation](05-friction-and-observation.md)).
 - Windows PowerShell 5.1: judge native commands by exit code only; pass every issue, comment and
   pull-request body with `--body-file` (quotes or spaces inside native arguments break the call);
   no inline jq expressions with spaces (use `--json` and `ConvertFrom-Json`).

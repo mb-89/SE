@@ -520,6 +520,8 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/housekeeping.md` | `housekeeping` | document | SE |
 | `templates/merge-message.md` | `merge-message` | interface | SE |
 | `templates/delivery-notice.md` | `delivery-notice`: a worker's message to its integrator | interface | SE |
+| `templates/session-report.md` | `session-report`: a session's field report on an issue (`se report`) | interface | SE |
+| `templates/report-request.md` | `report-request`: a retro's request to a live session for a report | interface | SE |
 | `templates/escalation.md` | `escalation`: an integrator's message to SE | interface | SE |
 | `templates/handover.md` | `handover`: the local file `.se/handover.md` | document | SE |
 | `templates/boot-report.md` | `boot-report`: SE's start report, a snippet | interface | SE |

@@ -42,5 +42,5 @@ Its parts are guidance notes beside this one, printed in this order by
 - [Issues](../../guidance/work/02-issues.md)
 - [Escalation ladder](../../guidance/work/03-escalation-ladder.md)
 - [Rules for all roles](../../guidance/work/04-rules-for-all-roles.md)
-- [Tests](../../guidance/work/05-tests.md)
-- [Commands and shell](../../guidance/work/06-commands-and-shell.md)
+- [Tests](../../guidance/work/06-tests.md)
+- [Commands and shell](../../guidance/work/07-commands-and-shell.md)

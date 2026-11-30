@@ -35,7 +35,7 @@ README's [Work commands](../docs/work-commands.md#work-commands) and the run's i
   your hand-back to SE ends with what the person is needed for, or `Nothing from
   you right now.`, and so does each turn in which you hand the person the deck.
 - Paths, shell and the host's GitHub tools follow the work model's
-  [Commands and shell](../guidance/work/06-commands-and-shell.md) and
+  [Commands and shell](../guidance/work/07-commands-and-shell.md) and
   [Without gh](../guidance/work/without-gh/01-without-gh.md).
 
 ## Your procedure

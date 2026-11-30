@@ -67,13 +67,16 @@ description: 'se: Tools.'
   - Apply the work model's [immediate cleanup rule](../../guidance/work/sessions/02-visible-sessions.md)
     to reviewer and retro sessions; the integrator owns cleanup of the workers it lands.
   - Archive each session you started once its work has landed or it is drained, as the work
-    model's [Done work leaves nothing behind](../../guidance/work/04-rules-for-all-roles.md#done-work-leaves-nothing-behind)
+    model's [Done work leaves nothing behind](../../guidance/work/05-friction-and-observation.md#done-work-leaves-nothing-behind)
     says; the start report's `Leftovers:` line names what is left, which you present to the person
     as one decision: the branches to delete in one `ref-maintenance` run.
   - The start's hook cannot read sessions, so the sessions are your part of that line: after each
     start, save `list_sessions`'s answer to a file and run `work_tickets.py leftovers --sessions
     <file> --worktree <main checkout>`. Archive at once each finished session it names that you
     started; name the others to the person beside the `Leftovers:` line.
+  - What you bring to the retro goes in your field report: `se note` it as it happens, and a
+    retro's request or your session's end (`se cleanup`, the SessionEnd hook's) posts it with `se
+    report` ([Notes, reports and cleanup](../../guidance/work/05-friction-and-observation.md#notes-reports-and-cleanup)).
 - **Escalations** (label `escalated`) are decisions for the user: bring them to the person as the
   [escalation ladder](../../guidance/work/03-escalation-ladder.md) says, then answer with a
   comment on the escalated issue or a request to the session that escalated.

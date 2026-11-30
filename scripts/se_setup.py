@@ -18,7 +18,7 @@ that uses se as a module. In order:
 - it sets the repository's commit identity as `work_tickets.py sync` does, so its first commit
   already carries it;
 - in se's own checkout it installs obs's adapter component obs-html where it is missing
-  (`build_docs.py --install-html`), which the docs and decks build with;
+  (`se render docs --install-html`, scripts/go_door.py), which the docs and decks build with;
 - with `--copilot` (opt-in) it then installs SE for GitHub Copilot there (`copilot.py install`,
   docs/copilot.md "Another repository").
 
@@ -121,10 +121,12 @@ def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
     except work_tickets.QueueError as error:
         raise SetupError(str(error)) from error
     if repo == se_root:
-        import build_docs
-        code = build_docs.install_html(build_docs.obs_dir())
-        if code:
-            return code
+        import go_door
+        done = go_door.render(["docs", "--install-html"], root=se_root)
+        sys.stdout.write(done.stdout or "")
+        sys.stderr.write(done.stderr or "")
+        if done.returncode:
+            return done.returncode
     if copilot:
         import copilot as copilot_install
         return copilot_install.install(repo)

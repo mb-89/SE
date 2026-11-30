@@ -39,7 +39,7 @@ description: 'worker: Procedure.'
        "Removed behaviour, deleted or weakened tests, and authored prose"; do not split its words
        across lines or replace them with a paraphrase.
      - A folder the branch moves with its tests to another repository is named there once, as
-       the work model's [Tests](../../guidance/work/05-tests.md) says (`Moved: <folder> to
+       the work model's [Tests](../../guidance/work/06-tests.md) says (`Moved: <folder> to
        <repository> at <commit>`), never test by test.
    - **Platform code**: a branch that changes code Windows or macOS runs differently is
      delivered as the guidance note
@@ -73,6 +73,10 @@ description: 'worker: Procedure.'
    It is `field report in PR #<m> for <branch>`, the interface template
    `templates/delivery-notice.md`. No questions, no other messages. A worker whose prompt names
    none sends nothing: the integrator's `queue` lists the delivered pull request.
+
+   What you want the retro to read goes in your field report; `se note` keeps a note until you
+   write it there. Your session's end runs `se cleanup` (the SessionEnd hook), which removes what
+   you left ([Notes, reports and cleanup](../../guidance/work/05-friction-and-observation.md#notes-reports-and-cleanup)).
 
 Every push goes through `work_tickets.py push` (`deliver` runs it): it runs the public check's push
 gate and retries a transient GitHub refusal once a minute, ten attempts. Never `git push` by hand.

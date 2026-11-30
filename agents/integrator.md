@@ -61,7 +61,7 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
 - A branch whose commits carry attribution trailers is refused at the public check's gate; it
   goes back to its worker to reword.
 - Paths and shell follow the work model's
-  [Commands and shell](../guidance/work/06-commands-and-shell.md); where the host offers no
+  [Commands and shell](../guidance/work/07-commands-and-shell.md); where the host offers no
   `gh`, its [Without gh](../guidance/work/without-gh/01-without-gh.md) says how each step below runs.
 - In a cloud session, run SE's commands with kern, never with `SE_KERN=off`: a command through
   kern's relay, `integrate` among them, runs in the background, and after each step call

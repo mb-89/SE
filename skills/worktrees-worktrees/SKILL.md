@@ -44,8 +44,15 @@ description: 'worktrees: Worktrees.'
   - A worker started with the session tool (`create_session`) is claimed first with
     `work_tickets.py claim <issue>`, which records the claim in the checkout
     (`.se/claims/<issue>`).
+    - The claim is the one place the branch is named: `claim --branch <name>` for a session
+      created with its own outcome branch, else the issue's title. `start` here, the Started
+      comment and the push gate (`push`, `deliver`) all take that branch.
+    - A cloud session pushes only to the branch it was created with. So related issues are
+      grouped on one branch when the worker starts (its prompt's `Scope:` rows), other work gets
+      a fresh session per branch, and a live worker is never moved onto a new branch.
     - `start` of that issue in the same checkout takes it as its own claim while its branch on
       the issue's remote still holds the claimed commit, and runs its worktree and label steps.
+      The own open claim counts whenever it was made: the issue needs no `ready` label for it.
     - In a cloud session, or with `--no-create`, `start` creates no worktree for its own claim
       and changes only the labels: the worker's session starts on the claimed branch in a
       container of its own.
