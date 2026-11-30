@@ -166,12 +166,29 @@ func TestTheKernSelfTestSaysWhetherItsCoreRuns(t *testing.T) {
 	}
 }
 
-func TestTheReportRunsBothSelfTestsInItsLastPart(t *testing.T) {
+func TestTheCISelfTestShowsTheSessionsProbe(t *testing.T) {
+	for _, c := range []struct {
+		part any
+		line string
+	}{
+		{map[string]any{"ci": true, "result": "cloud", "detail": "run r/1: job check ran on GitHub Actions 2"},
+			"- CI: cloud, run r/1: job check ran on GitHub Actions 2"},
+		{map[string]any{"ci": false, "result": "none on github.com", "detail": "landing on the local suite verdict (run r/1: no job got a runner)"},
+			"- CI: none on github.com, landing on the local suite verdict (run r/1: no job got a runner)"},
+		{nil, "- CI: not run, the work check probes it in the background; the next start shows it"},
+	} {
+		test := start.CITest(start.Object{"ci": c.part})
+		equal(t, "- "+test.Name+": "+test.Result+", "+test.Detail, c.line)
+	}
+}
+
+func TestTheReportRunsItsSelfTestsInItsLastPart(t *testing.T) {
 	f := setup(t)
 	bareKern(t, f.se)
 	lines := f.startReport(runningCore, nil, "--kern-bin", "/k/kern-0.2.0")
 	tests := section(t, lines, "Self-tests:")
-	equal(t, []string{strings.Split(tests[0], ":")[0], strings.Split(tests[1], ":")[0]}, []string{"- hooks", "- kern"})
+	equal(t, []string{strings.Split(tests[0], ":")[0], strings.Split(tests[1], ":")[0], strings.Split(tests[2], ":")[0]},
+		[]string{"- hooks", "- kern", "- CI"})
 	equal(t, tests[1], "- kern: pass, its core answers running, kern 0.2.0")
 	equal(t, lines[len(lines)-len(tests)-1:], append([]string{"Self-tests:"}, tests...))
 }

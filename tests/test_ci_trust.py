@@ -232,3 +232,89 @@ def test_accepts_reads_the_heads_on_stdin_and_answers_json(repo: Path, monkeypat
     assert ci_trust.main(["accepts", "--worktree", str(repo), "--commit", head, "--owner", OWNER]) == 0
     answer = json.loads(capsys.readouterr().out)
     assert answer["accepted"] is True and answer["why"].endswith(f"(on {head[:12]})")
+
+
+# The CI probe (SE#1867): the host's own answers, cheapest first, recorded per session.
+
+NOW = 1_800_000_000.0
+DISABLED = "The job was not started because hosted runners are disabled for this repository."
+
+
+def host(runs: list[dict], jobs: dict[int, list[dict]], notes: dict[int, list[dict]] | None = None):
+    """A read of GitHub's REST paths the probe asks: the newest runs, each run's jobs and each
+    job's annotations; with the paths read, in order."""
+    read: list[str] = []
+
+    def answer(path: str) -> object:
+        read.append(path)
+        if path.startswith("actions/runs?"):
+            return {"workflow_runs": runs}
+        if path.startswith("actions/runs/"):
+            return {"jobs": jobs[int(path.split("/")[2])]}
+        if path.startswith("check-runs/"):
+            return (notes or {}).get(int(path.split("/")[1]), [])
+        if path.startswith(f"actions/workflows/{ci_trust.PROBE_WORKFLOW}/runs"):
+            return {"workflow_runs": runs}
+        raise AssertionError(path)
+    return answer, read
+
+
+def no_dispatch(path: str, data: dict) -> None:
+    raise AssertionError(f"dispatched {path} where a run was there to read")
+
+
+def test_a_run_whose_jobs_never_got_a_runner_means_no_ci():
+    read, _ = host([{"id": 1, "status": "completed", "html_url": "run/1"}],
+                   {1: [{"id": 11, "name": "check", "status": "completed", "steps": [], "runner_name": None}]},
+                   {11: [{"message": DISABLED}]})
+    found = ci_trust.probe(read, no_dispatch, "main", NOW, lambda seconds: None, "github.com", "s1")
+    assert found.ci is False
+    assert found.line() == ("CI: none on github.com, landing on the local suite verdict "
+                            "(run run/1: no job got a runner)")
+
+
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+def test_a_job_that_ran_steps_means_ci_whether_it_passed_or_failed(conclusion):
+    """A run that reached a runner and failed is a failure, never a fallback to the local verdict."""
+    read, _ = host([{"id": 1, "status": "completed", "conclusion": conclusion, "html_url": "run/1"}],
+                   {1: [{"id": 11, "name": "check", "status": "completed", "conclusion": conclusion,
+                         "steps": [{"name": "Set up job"}], "runner_name": "GitHub Actions 2"}]})
+    found = ci_trust.probe(read, no_dispatch, "main", NOW, lambda seconds: None, "github.com", "s1")
+    assert found.ci is True and found.line().startswith("CI: cloud (run run/1: job check ran on")
+
+
+def test_a_run_queued_past_the_limit_means_no_ci():
+    read, _ = host([{"id": 2, "status": "queued", "html_url": "run/2",
+                     "created_at": "2027-01-15T07:00:00Z"}], {})
+    found = ci_trust.probe(read, no_dispatch, "main", NOW, lambda seconds: None)
+    assert found.ci is False and "queued" in found.evidence and "without a runner" in found.evidence
+
+
+def test_without_a_run_to_read_the_probe_job_is_dispatched_and_waited_for_bounded():
+    runs: list[dict] = []
+    read, _ = host(runs, {5: [{"id": 51, "name": "probe", "status": "completed", "steps": [{"name": "os"}],
+                               "runner_name": "GitHub Actions 9"}]})
+    dispatched, waits = [], []
+
+    def dispatch(path, data):
+        dispatched.append((path, data))
+    def wait(seconds):  # the runner takes the job on the second poll
+        waits.append(seconds)
+        if len(waits) == 2:
+            runs.append({"id": 5, "status": "completed", "html_url": "run/5",
+                         "created_at": "2027-01-15T08:00:00Z"})
+    found = ci_trust.probe(read, dispatch, "main", NOW, wait)
+    assert dispatched == [(f"actions/workflows/{ci_trust.PROBE_WORKFLOW}/dispatches", {"ref": "main"})]
+    assert found.ci is True and found.evidence.startswith("the probe's run run/5")
+    runs.clear()
+    waits.clear()
+    nobody = ci_trust.probe(read, dispatch, "main", NOW, lambda seconds: None)
+    assert nobody.ci is False and "no runner took the probe job within 5 minutes" in nobody.evidence
+
+
+def test_the_record_holds_for_its_session_alone(tmp_path):
+    found = ci_trust.Probe(False, "run run/1: no job got a runner", "github.com", "s1", "2027-01-15T08:00:00Z")
+    ci_trust.write_record(tmp_path, found)
+    assert ci_trust.read_record(tmp_path, "s1") == found
+    assert ci_trust.read_record(tmp_path, "s2") is None  # a new session probes again
+    assert ci_trust.read_record(tmp_path, "unknown") is None

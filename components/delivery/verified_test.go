@@ -283,6 +283,39 @@ func TestWithoutCITheGuardAsksCiTrustOfTheStatusesOfEachHead(t *testing.T) {
 
 // With CI the guard reads no status and refuses as before; nor can a pushed commit turn CI off for
 // itself, as the setting is read from its parent.
+// This session's recorded CI probe (scripts/ci_trust.py `PROBE_RECORD`) that found no runner lands
+// the integration branch without CI too, as `[tests] ci = false` does: the guard then reads the
+// integrator's status. A record of another session, one where CI runs or one that decided nothing
+// leaves CI's check, and a malformed `[tests]` setting reads no record: the local verdicts decide.
+func TestASessionsProbeWithoutCILetsTheGuardReadTheIntegratorsStatus(t *testing.T) {
+	for name, c := range map[string]struct {
+		record, setting string
+		reads           bool
+	}{
+		"no runner":        {`{"ci": false, "session": "s1"}`, "", true},
+		"no runner, ci on": {`{"ci": false, "session": "s1"}`, "[tests]\nci = true\n", true},
+		"cloud CI":         {`{"ci": true, "session": "s1"}`, "", false},
+		"nothing decided":  {`{"ci": null, "session": "s1"}`, "", false},
+		"another session":  {`{"ci": false, "session": "s0"}`, "", false},
+		"malformed":        {`{"ci": false, "session": "s1"}`, "[tests]\nci = \"no\"\n", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, "")
+			if c.setting != "" {
+				f.commit(map[string]string{"se.toml": identityToml + c.setting}, "Setting")
+			}
+			f.commit(map[string]string{"later.txt": "later"}, "Later")
+			t.Setenv("SE_SESSION", "s1")
+			write(t, filepath.Join(f.root, ".se", ".runtime", "ci-probe.json"), c.record+"\n")
+			code, _, errs := verified(f, "refs/heads/main")
+			reads := strings.Contains(errs, "the integrator's status se integrator verdict could not be read")
+			if code != 1 || !strings.Contains(errs, "Refusing to push HEAD") || reads != c.reads {
+				t.Fatalf("verified exits %d, reading the status %v (want %v): %s", code, reads, c.reads, errs)
+			}
+		})
+	}
+}
+
 func TestWithCITheGuardReadsNoStatus(t *testing.T) {
 	for name, setting := range map[string]func(f *fixture){
 		"ci on": func(f *fixture) { f.commit(map[string]string{"later.txt": "later"}, "Later") },

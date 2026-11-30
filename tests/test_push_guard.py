@@ -325,6 +325,15 @@ def test_the_suite_on_a_changed_checkout_records_nothing(checkout, capsys):
     assert "Suite verdict not recorded" in capsys.readouterr().out
 
 
+def test_the_suite_beside_se_s_own_untracked_lock_records_its_verdict(checkout, capsys):
+    """se.lock, which se writes, is no local change while untracked; any other untracked file is."""
+    commit(checkout)
+    (checkout / "se.lock").write_text("# written by se\n", encoding="utf-8")
+    run_suite(checkout)
+    assert verdicts.verdict(checkout, "suite", git(checkout, "rev-parse", "HEAD^{tree}"))["passed"]
+    assert "Suite verdict recorded: passed" in capsys.readouterr().out
+
+
 def test_a_suite_over_its_limit_records_a_pass(checkout, monkeypatch):
     """No time budget refuses (rule tst-003): a passing suite over its limit passes the push gate."""
     commit(checkout)

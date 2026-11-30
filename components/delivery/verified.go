@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -38,32 +39,82 @@ func IntegratedAt(ctx context.Context, root, commit string) (string, error) {
 	return "", nil
 }
 
-// landingWithoutCI says whether se.toml at rev sets `[tests] ci = false` (docs/tests.md "Landing
-// without CI"): the integrator's status is then the verdict, not CI's check. A setting that does
-// not read says no: the local verdicts decide.
+// landingWithoutCI says whether a landing from rev (the integration branch it starts from) lands on
+// the integrator's status, not CI's check (docs/tests.md "Landing without CI"): se.toml at rev sets
+// `[tests] ci = false`, which forces it, or this session's recorded CI probe found that no runner
+// takes the repository's jobs (recordedProbe; the pre-push gate reads the record only, as
+// scripts/work_tickets.py `landing_without_ci(probe=False)` does). A malformed `[tests]` setting
+// says no: the local verdicts decide.
 func landingWithoutCI(ctx context.Context, root, rev string) bool {
-	text, err := git.Run(ctx, root, "show", rev+":se.toml")
-	if err != nil {
-		return false
+	tests := map[string]any{}
+	if text, err := git.Run(ctx, root, "show", rev+":se.toml"); err == nil {
+		doc := map[string]any{}
+		if toml.Unmarshal([]byte(text), &doc) != nil {
+			return false
+		}
+		if table, ok := doc["tests"].(map[string]any); ok {
+			tests = table
+		}
 	}
-	doc := map[string]any{}
-	if toml.Unmarshal([]byte(text), &doc) != nil {
-		return false
+	if integrator, has := tests["integrator"]; has {
+		if name, ok := integrator.(string); !ok || strings.TrimSpace(name) == "" {
+			return false
+		}
 	}
-	tests, _ := doc["tests"].(map[string]any)
-	ci, has := tests["ci"]
-	if !has {
-		return false
+	if ci, has := tests["ci"]; has {
+		on, ok := ci.(bool)
+		if !ok {
+			return false
+		}
+		if !on {
+			return true
+		}
 	}
-	on, ok := ci.(bool)
-	return ok && !on
+	found, ok := recordedProbe(root)
+	return ok && !found
 }
 
-// GuardIntegrationPush is GuardPushedTree for a push of the integration branch itself. Where
-// se.toml on the commit's first parent sets `[tests] ci = false`, the integrator's status, accepted
-// on the commit or on the head of the pull request that landed it, stands in for missing local
-// verdicts: the line naming it. "" where the local verdicts passed; with the setting off no status
-// is read.
+// probeRecord is where scripts/ci_trust.py records this session's CI probe (`PROBE_RECORD`), and
+// sessionVariables name the session it was recorded in (`SESSION_VARIABLES`).
+var (
+	probeRecord      = filepath.Join(".se", ".runtime", "ci-probe.json")
+	sessionVariables = []string{"SE_SESSION", "CLAUDE_CODE_SESSION_ID"}
+)
+
+// recordedProbe is this session's recorded CI probe: whether cloud CI runs, and whether the record
+// says so at all (ci_trust.py `read_record`): none where no record is this session's, where no
+// session is known, or where the probe decided nothing.
+func recordedProbe(root string) (ci bool, decided bool) {
+	session := ""
+	for _, name := range sessionVariables {
+		if value := os.Getenv(name); value != "" {
+			session = value
+			break
+		}
+	}
+	if session == "" {
+		return false, false
+	}
+	data, err := os.ReadFile(filepath.Join(root, probeRecord))
+	if err != nil {
+		return false, false
+	}
+	var record struct {
+		CI      any    `json:"ci"`
+		Session string `json:"session"`
+	}
+	if json.Unmarshal(data, &record) != nil || record.Session != session {
+		return false, false
+	}
+	ci, decided = record.CI.(bool)
+	return ci, decided
+}
+
+// GuardIntegrationPush is GuardPushedTree for a push of the integration branch itself. Where a
+// landing from the commit's first parent lands without CI (landingWithoutCI), the integrator's
+// status, accepted on the commit or on the head of the pull request that landed it, stands in for
+// missing local verdicts: the line naming it. "" where the local verdicts passed; with CI no
+// status is read.
 func GuardIntegrationPush(ctx context.Context, root, commit string, out *Feedback) (string, error) {
 	refusals, err := Acceptance(ctx, root, commit)
 	if err != nil || len(refusals) == 0 {

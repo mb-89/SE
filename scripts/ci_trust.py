@@ -23,7 +23,9 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import git_door
@@ -138,6 +140,129 @@ def judge_status(status: dict | None, *, tree_hash: str, suite: str,
                        f"{suite[:12]}: stale")
     return True, (f"the integrator {integrator}'s status {STATUS_CONTEXT}: tree {tree_hash[:12]} "
                   f"passed with suite {suite[:12]}")
+
+
+# The CI probe (SE#1867): whether cloud CI runs for the repository, measured once per session from
+# the host's own answers, cheapest first. The newest workflow runs and their jobs: a job that ran
+# steps or names its runner means CI, failed or not; one that never got a runner (no runner, no
+# steps, an annotation that hosted runners are disabled), or a run queued past QUEUED_LIMIT, means
+# none. Only where the repository has no run to read, the probe workflow (PROBE_WORKFLOW, one job
+# that prints the runner's OS) is dispatched and waited for, bounded; it never runs the suite. The
+# answer is recorded per session (PROBE_RECORD), which every later command of the session reads.
+
+PROBE_RECORD = Path(".se") / ".runtime" / "ci-probe.json"
+PROBE_WORKFLOW = "ci-probe.yml"
+QUEUED_LIMIT_SECONDS = 30 * 60  # a run still queued after it took no runner
+PROBE_POLLS, PROBE_POLL_SECONDS = 20, 15  # five minutes for a runner to take the probe job
+NO_RUNNER = re.compile(r"hosted runners? (?:are|is) disabled|no runner|runners? (?:are )?not available",
+                       re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Probe:
+    """The probe's answer: `ci` True (cloud CI runs), False (no runner takes a job) or None (the
+    host's answer decided nothing, so the landing keeps CI's `check`), with its evidence."""
+
+    ci: bool | None
+    evidence: str
+    host: str = ""
+    session: str = ""
+    at: str = ""
+
+    def line(self) -> str:
+        """The greeting's line and the landing's: `CI: cloud` or `CI: none on <host>, ...`."""
+        if self.ci is None:
+            return f"CI: not known ({self.evidence}); landing on CI's check"
+        if self.ci:
+            return f"CI: cloud ({self.evidence})"
+        return f"CI: none on {self.host or 'the host'}, landing on the local suite verdict ({self.evidence})"
+
+
+def _stamp(value: object) -> float | None:
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def job_verdict(job: dict, annotations: list[dict]) -> bool | None:
+    """One job's evidence: True where it ran (steps, or a runner named), False where it never got a
+    runner (completed without either, or an annotation saying no runner takes it), else None."""
+    if job.get("steps") or job.get("runner_name"):
+        return True
+    if any(NO_RUNNER.search(str(note.get("message") or "")) for note in annotations):
+        return False
+    return False if job.get("status") == "completed" else None
+
+
+def run_verdict(read: Callable[[str], object], run: dict) -> tuple[bool | None, str]:
+    """A workflow run's evidence (job_verdict over its jobs): CI where one job ran."""
+    jobs = (read(f"actions/runs/{run.get('id')}/jobs") or {}).get("jobs") or []
+    url = str(run.get("html_url") or run.get("id"))
+    verdicts = []
+    for job in jobs:
+        notes = read(f"check-runs/{job.get('id')}/annotations") if not job.get("steps") else []
+        verdict = job_verdict(job, notes if isinstance(notes, list) else [])
+        if verdict:
+            return True, f"run {url}: job {job.get('name')} ran on {job.get('runner_name') or 'a runner'}"
+        verdicts.append(verdict)
+    if verdicts and all(verdict is False for verdict in verdicts):
+        return False, f"run {url}: no job got a runner"
+    return None, f"run {url}: its jobs show no runner either way"
+
+
+def probe(read: Callable[[str], object], dispatch: Callable[[str, dict], object], ref: str,
+          now: float, wait: Callable[[float], None], host: str = "", session_id: str = "") -> Probe:
+    """Probe whether cloud CI runs for the repository `read` and `dispatch` reach (GitHub REST
+    paths under `repos/<owner>/<repository>/`), at `now` (seconds since the epoch)."""
+    def answer(ci: bool | None, evidence: str) -> Probe:
+        return Probe(ci, evidence, host, session_id,
+                     datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    runs = (read("actions/runs?per_page=10") or {}).get("workflow_runs") or []
+    for run in runs:
+        created = _stamp(run.get("created_at"))
+        if run.get("status") == "queued" and created is not None and now - created > QUEUED_LIMIT_SECONDS:
+            return answer(False, f"run {run.get('html_url') or run.get('id')} queued "
+                                 f"{int((now - created) // 60)} minutes without a runner")
+    completed = [run for run in runs if run.get("status") == "completed"]
+    if completed:
+        return answer(*run_verdict(read, completed[0]))
+    try:
+        dispatch(f"actions/workflows/{PROBE_WORKFLOW}/dispatches", {"ref": ref})
+    except Exception as error:  # a repository without the probe workflow: nothing decided
+        return answer(None, f"no run to read and the probe workflow {PROBE_WORKFLOW} could not be "
+                            f"dispatched: {error}")
+    for _ in range(PROBE_POLLS):
+        wait(PROBE_POLL_SECONDS)
+        found = (read(f"actions/workflows/{PROBE_WORKFLOW}/runs?per_page=1") or {}).get("workflow_runs") or []
+        if found and (_stamp(found[0].get("created_at")) or 0) >= now - 60:
+            ci, evidence = run_verdict(read, found[0])
+            if ci is not None:
+                return answer(ci, f"the probe's {evidence}")
+    return answer(False, f"no runner took the probe job within "
+                         f"{PROBE_POLLS * PROBE_POLL_SECONDS // 60} minutes")
+
+
+def read_record(root: Path, session_id: str) -> Probe | None:
+    """This session's recorded probe (PROBE_RECORD), None where none was recorded in it."""
+    try:
+        data = json.loads((root / PROBE_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or data.get("session") != session_id or session_id == "unknown":
+        return None
+    ci = data.get("ci")
+    return Probe(ci if isinstance(ci, bool) else None, str(data.get("evidence") or ""),
+                 str(data.get("host") or ""), session_id, str(data.get("at") or ""))
+
+
+def write_record(root: Path, found: Probe) -> None:
+    """Record `found` for its session, which every later command of the session reads."""
+    path = root / PROBE_RECORD
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"ci": found.ci, "evidence": found.evidence, "host": found.host,
+                                "session": found.session, "at": found.at}, indent=2) + "\n",
+                    encoding="utf-8", newline="\n")
 
 
 class Api:
