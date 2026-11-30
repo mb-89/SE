@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -371,7 +372,7 @@ func measured(t *testing.T, root string, cases map[string]ran) {
 	}
 	junit.WriteString("</testsuite></testsuites>")
 	data, _ := json.Marshal(map[string]any{"files": map[string]any{"scripts/app.py": map[string]any{"contexts": contexts}}})
-	write(t, root, map[string]string{CoverageDir + "/" + CoverageJSON: string(data), CoverageDir + "/" + JUnit: junit.String()})
+	write(t, root, map[string]string{path.Join(CoverageDir, CoverageJSON): string(data), path.Join(CoverageDir, JUnit): junit.String()})
 }
 
 func TestFactsNameTheTestsThatRepeatAnothersLinesWithTheirSeconds(t *testing.T) {
