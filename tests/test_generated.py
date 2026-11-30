@@ -235,6 +235,16 @@ def test_a_regenerable_output_carries_the_merge_driver_and_only_it(tmp_path: Pat
         generated.load(root)
 
 
+def test_the_starts_merge_driver_is_the_one_generated_py_owns() -> None:
+    """The session's start sets the merge driver in Go (components/start `SetMergeDriver`), setup
+    and sync through `install_driver`: the Go constants hold the values generated.py owns, so every
+    way a checkout gets the driver gives it the same one."""
+    source = (ROOT / "components" / "start" / "hooks.go").read_text(encoding="utf-8")
+    constants = dict(re.findall(r'^\s*(MergeDriver\w*)\s*=\s*"([^"]*)"', source, re.MULTILINE))
+    assert constants == {"MergeDriver": generated.DRIVER, "MergeDriverCommand": generated.DRIVER_COMMAND,
+                         "MergeDriverName": generated.DRIVER_NAME}
+
+
 FAILING = "import sys\nprint('the source does not parse')\nsys.exit(3)\n"
 
 

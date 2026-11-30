@@ -738,7 +738,7 @@ class FakeGit:
             old, mine, other = (tree.get(path) for tree in trees)
             if mine == other or other == old or mine == old:  # one side's change, a deletion too
                 result = mine if mine == other or other == old else other
-            elif (result := merged_lines(old, mine, other)) is None:
+            elif (result := self.merge_driver(repository, path, old, mine, other)) is None:
                 conflicts.append(path)
                 continue
             if result is not None:
@@ -760,6 +760,22 @@ class FakeGit:
             self.commit_tree(call, repository, self.store_tree(merged), (ours, theirs), message)
         self.move_to(repository, self.commits[ours].tree, self.commits[self.commit_of(repository, "HEAD")].tree)
         return ""
+
+    def merge_driver(self, repository: Repository, path: str, old: bytes | None, mine: bytes | None,
+                     other: bytes | None) -> bytes | None:
+        """What a merge makes of a path both sides changed: the merge driver the working tree's
+        `.gitattributes` gives it (`merge=<name>`) where the config names its command
+        (`merge.<name>.driver`), of which the fake knows `true`, keeping ours; else git's own line
+        merge, None on a conflict. A driver runs only on a file both sides hold."""
+        import generated
+
+        name = generated.attributes_of(path, generated.attributes(repository.path)).get(generated.MERGE)
+        command = repository.config.get(f"merge.{name}.driver".lower()) if name else None
+        if command is None or mine is None or other is None:
+            return merged_lines(old, mine, other)
+        if command != "true":
+            raise Refusal(129, f"fake git: no merge driver `{command}`, only `true`")
+        return mine
 
     def move_to(self, repository: Repository, old: str, new: str) -> None:
         """Bring the working tree and the index from tree `old` to tree `new` as a merge does: only

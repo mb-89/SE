@@ -56,8 +56,10 @@ has `regenerate` in `generated.yaml`, the command that writes its outputs afresh
 - **On the landing.** `integrate`'s merge runs every `regenerate` and stages what it rewrote; a
   conflict only in such files takes the integration branch's side, which the run then replaces.
 - **On a worker's merge.** `.gitattributes` gives each such output `merge=se-generated`, the merge
-  driver SE's setup installs, which keeps our side. The hook `post-merge` then regenerates and
-  commits what changed; `pre-commit` regenerates into a merge that stopped on another conflict.
+  driver that keeps our side. SE's setup installs it; `sync`, so `integrate`, and the session's
+  start set it where a checkout lacks it, as one restored without its git config. The hook
+  `post-merge` then regenerates and commits what changed; `pre-commit` regenerates into a merge
+  that stopped on another conflict.
 - **What a hook cannot run.** A generator that fails in a hook is a warning, and the merge goes
   on with our side, which the check names stale; `integrate` stops instead.
 - **Not rerun.** A generator that needs the network, a measurement or a build has no `regenerate`,
