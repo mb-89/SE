@@ -270,6 +270,23 @@ def queue_status(root: Path, integration_target: str | None = None, *, text: boo
         raise QueueError(str(error)) from error
 
 
+def landings_se(root: Path | None, command: str) -> None:
+    """Refuse `command` where the SE that runs it is older than the newest SE release, the one every
+    landing checks with, naming both versions and the one line that brings it current: `se
+    landings-se` (components/start, docs/start.md "The SE landings check with"). Where the newest
+    release cannot be read it says so on stderr and refuses nothing."""
+    words = ["landings-se", "--se", str(SE_ROOT)] + ([] if root is None else ["--root", str(root)])
+    try:
+        code, said = go_door.call(words, answered=(0, 1))
+    except go_door.GoDoorError as error:
+        raise QueueError(f"{command}: the SE that runs here could not be compared with the one "
+                         f"landings check with: {error}") from error
+    if code == 1:
+        raise QueueError(f"{command}: {said.strip()}")
+    if "not compared" in said:
+        print(f"{command}: {said.strip()}", file=sys.stderr)
+
+
 GH_ENVIRONMENT = {"GH_PROMPT_DISABLED": "1"}
 # GitHub's refusal of a call for its primary or secondary rate limit, as gh reports it.
 RATE_LIMITED = re.compile(r"rate limit|HTTP 429|abuse detection", re.IGNORECASE)
@@ -10502,6 +10519,7 @@ PR_DESCRIPTION_HELP = ("file holding the pull request description, or the worker
                   "$GITHUB_ENV (docs/settings.md \"Component versions\")"))
 def run_field_report(root: Path | None, args: argparse.Namespace) -> int:
     if args.check is not None:
+        landings_se(root, "field-report --check")
         if (args.comment_count is None) != (args.newest_comment is None):
             raise QueueError(
                 "field-report --check: --comment-count and --newest-comment go together")
@@ -11226,6 +11244,7 @@ def run_guard(root: Path, args: argparse.Namespace) -> int:
          WORKTREE,
          arg("--integrator-session", help=f"{SESSION_HELP} to notify"))
 def run_deliver(root: Path, args: argparse.Namespace) -> int:
+    landings_se(root, "deliver")
     issue = load_snapshot(root)
     session = config_value(
         "integrator_session", str(issue["repo"]) if issue is not None else remote_repo(root),
@@ -11251,6 +11270,7 @@ def run_deliver(root: Path, args: argparse.Namespace) -> int:
                   "delivered first, so the pre-push hook's late-push line stays quiet (docs/fleet.md "
                   "\"Late push\"); deliver does this itself"))
 def run_push(root: Path, args: argparse.Namespace) -> int:
+    landings_se(root, "push")
     if not args.redeliver:
         push(root, args.branch)
         return 0
