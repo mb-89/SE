@@ -226,6 +226,10 @@ installed now, as after an update ([The update](boot.md#the-update)); the greeti
   per kind of start, so a clear or a compaction is not taken for the session's own start again.
 - **A compaction** skips the steps that already ran: the refresh, the components, the commit
   identity, the hooks and the file gate. A clear runs every step, as a new start.
+- **The guidance record**: a compaction and a clear empty the agent's context, so each start of
+  either clears the session's record of the notes printed to it, in the core and in its file
+  (`se_guidance.py forget`), and the next guidance call prints them again
+  ([Once per session](guidance.md#once-per-session)).
 - **The binary**: where the binary the last start named for the checkout (`kern.path`) is another
   than this start's, as after an update moved its pin, its core is stopped and the new binary's
   core starts, so no hook or MCP call reaches the old one; one line says so.

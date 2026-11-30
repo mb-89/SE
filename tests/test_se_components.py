@@ -42,7 +42,7 @@ def test_every_command_is_declared_once_and_the_wiring_places_every_group() -> N
         "overhaul.py file",
         "overhaul.py facts", "overhaul.py check", "overhaul.py coverage", "se.py new app", "se.py new repo", "se.py component add",
         "se_guidance.py collect",
-        "se_guidance.py check", "se_guidance.py project", "se_guidance.py pin"])
+        "se_guidance.py check", "se_guidance.py project", "se_guidance.py pin", "se_guidance.py forget"])
     wiring = (ROOT / "wiring.toml").read_text(encoding="utf-8")
     for group in GROUPS:
         assert f'[instances.{group}]\ncomponent = "{group}"\n' in wiring

@@ -11,7 +11,8 @@ docs/start.md "Start and refresh" and docs/install.md "Install"; this file owns 
   JSON on stdin is the session's start. Under Copilot, which runs every hook source it finds
   together, a second start of the same session and kind within a minute ends quietly (its claim in
   `<project>/.se/.runtime`). A start after a compaction (the payload's source `compact`, or
-  Copilot's PreCompact) runs only the core and the greeting. Every other start runs, in order: the
+  Copilot's PreCompact) runs only the core, the clearing of the session's guidance record
+  (`se_guidance.py forget`, which a clear's start runs too) and the greeting. Every other start runs, in order: the
   update (`se start-update`; where it moved SE, the moved tree's `bootstrap.sh --hook` runs once
   more, carrying what this one said in SE_START_REFRESHED), the components step (`se start-components`), the commit identity
   (`work_tickets.py identity`), the file gate's line (`se templates gate --runtime`), the core
@@ -802,6 +803,19 @@ class Start:
                                                 f"background; start the session again once {binary.path.as_posix()} "
                                                 "is in place"]
 
+    def guidance(self) -> None:
+        """A compaction's or a clear's start clears the session's guidance record (docs/guidance.md
+        "Once per session"), in the core the step before started and in its file: the notes printed
+        before are gone from the agent's context, so the next call prints them again."""
+        session = self.event.get("session_id")
+        if self.kind not in ("compact", "clear") or not isinstance(session, str) or not SESSION_ID.fullmatch(session):
+            return
+        if self.script("se_guidance.py", "forget", "--session", session, "--root", str(self.project)) != 0:
+            self.say(f"the guidance record of session {session} was not cleared after the {self.kind}; "
+                     "run: " + se_script.command_line(f"{self.se_root.as_posix()}/scripts/se_guidance.py",
+                                                      "forget", "--session", session, "--root",
+                                                      self.project.as_posix()))
+
     def hooks(self) -> None:
         """The hooks (AGENTS.md "Public safety"): a checkout whose core.hooksPath is unset gets se's hooks,
         as setup.sh sets them; the se binary's start-hooks owns which (components/start)."""
@@ -859,6 +873,7 @@ class Start:
             self.identity()
             self.file_gate()
             self.core()
+            self.guidance()
             self.hooks()
             self.finish(0)
         except Finished as end:

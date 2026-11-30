@@ -73,7 +73,7 @@ def test_generate_refuses_a_file_se_does_not_ship() -> None:
 def test_the_runme_copies_and_ref_maintenance_are_held_whole() -> None:
     for name in ("RUNME.sh", "RUNME.ps1"):
         text = (ROOT / name).read_text(encoding="utf-8")
-        assert se_workflows.generate(text, name) == text.replace("\r\n", "\n")
+        assert se_workflows.generate(text, name) == text
     path = ".github/workflows/ref-maintenance.yml"
     data = loaded(se_workflows.generate((ROOT / path).read_text(encoding="utf-8"), path))
     assert set(data["on"]) == {"workflow_dispatch"}
