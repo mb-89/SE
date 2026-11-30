@@ -109,7 +109,7 @@ func fileWorkIssue(ctx context.Context, env Env, w workFiling) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := refuseUncheckedFiling(repo, "file", body); err != nil {
+	if err := refuseUncheckedFiling("file", body); err != nil {
 		return "", err
 	}
 	if w.finding != "" && w.hold {

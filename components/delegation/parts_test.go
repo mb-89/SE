@@ -127,3 +127,25 @@ func TestBlockedByMakesTheNativeLinkAndNoBodyText(t *testing.T) {
 		t.Fatalf("the body or labels name the blocker: %q %v", filed.body, filed.labels)
 	}
 }
+
+// Requirement 15: the work template has no Blocked by, and a body that brings one is refused,
+// naming --blocked-by, as the native link is the one record of a blocker.
+func TestAWorkBodyWithABlockedBySectionIsRefusedNamingTheNativeLink(t *testing.T) {
+	hub := newFakeHub(func() time.Time { return hubNow })
+	hub.labels["part:queue"] = "the work queue"
+	base := t.TempDir()
+	body := base + "/body.md"
+	if err := os.WriteFile(body, []byte("## Goal\n\nIt works.\n\n## Blocked by\n\n#1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	env := Env{SE: "../..", Door: hub, Gate: &fakeGate{}, Stdout: &stdout, Stderr: &stderr, Getenv: func(string) string { return "" }}
+	code := Run(context.Background(), env, "file", []string{"--worktree", base, "--repo", "alice/se", "--title", "old-shape", "--body-file", body, "--part", "queue"})
+	if code != 1 || !strings.Contains(stderr.String(), "give --blocked-by <n> for each blocker") || len(hub.issues) != 0 {
+		t.Fatalf("file: %d %q, %d issues", code, stderr.String(), len(hub.issues))
+	}
+	work, err := os.ReadFile("../../templates/work.md")
+	if err != nil || strings.Contains(string(work), "blocked_by") || strings.Contains(string(work), "## Blocked by") {
+		t.Fatalf("the work template still holds its Blocked by (%v)", err)
+	}
+}

@@ -20,7 +20,6 @@ example:
     goal: "Only the fill writes a work issue's body file."
     approach: "The work-file template claims the file.\nNot picked: a review after filing, because it comes too late."
     package_kind: "standard"
-    blocked_by: ["None"]
     user_requirement: "> The templater has its hands on a few things."
     requirements: ["The template claims the file.", "The hook refuses a direct edit."]
     acceptance: [{"done": false, "text": "A test edits the file and is refused."}]
