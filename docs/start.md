@@ -114,7 +114,7 @@ guide (`upgrade_guide.py show --json`).
   [`update`](running.md#commands) moves it.
 - `refresh` takes no choices. It checks now, then moves each due item: it checks the new version
   out into a temporary worktree first, checks that it starts (its `se.toml` names that version) and
-  only then switches. A module's lock moves in `se.lock`; commit it.
+  only then switches. A module's lock moves in `se.lock`, a local cache no repository commits.
   - For SE, the trial start is the new release's own entrance, `se_start.py --cache <file>
     [--root <project>] status --offline`, which every released SE runs and which answers through
     that release's own binary, never the running one; it must greet `SE <version> started`.

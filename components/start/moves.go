@@ -254,7 +254,7 @@ func refreshModule(ctx context.Context, w World, se, root, localConfig, name str
 		}
 		return "", errors.New(refused(out, errs, code))
 	}
-	return fmt.Sprintf("%s: %s -> %s (se.lock; commit it)", name, old, version), nil
+	return fmt.Sprintf("%s: %s -> %s (se.lock, a local cache)", name, old, version), nil
 }
 
 // takeOutsideLine is the line of a version outside an item's range, never applied.

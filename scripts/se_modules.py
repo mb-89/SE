@@ -24,16 +24,11 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
-import generated
 import git_door
 import se_home
 import se_script
 MANIFEST = "se.toml"
 LOCK = "se.lock"
-# A lock-only install's remedy where the lock is stale (docs/modules.md "Lock-only installs").
-FROZEN_REMEDY = "the install is lock-only (sync --frozen): run se_modules.py update {name} and commit " + LOCK
-# The generator se.lock's marker names (scripts/generated.py); `update` writes it the same way.
-LOCK_GENERATOR = "se_modules.py sync"
 MODULES_DIR = Path(".se") / "modules"
 #: The se.toml table of a host's components (docs/modules.md "Modules"); se 6 renamed it from [modules].
 COMPONENTS = "components"
@@ -65,6 +60,9 @@ COMPONENT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,31}$")
 COMPONENT_KEYS = {"ref", "version", "path", "go", "optional"}
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 RANGE_RE = re.compile(r"^([\^~=]?)(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?$")
+#: A range as pyproject.toml declares one: `>=1.2,<2` (docs/modules.md "Modules").
+_PART = r"(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?(?:\.(0|[1-9][0-9]*))?"
+BOUNDS_RE = re.compile(rf"^>={_PART}\s*,\s*<{_PART}$")
 VERSION_REMEDY = 'set version = "MAJOR.MINOR.PATCH" under [project] (docs/settings.md "Project settings")'
 Version = tuple[int, int, int]
 LOCAL_CONFIG_KEYS = {
@@ -131,11 +129,19 @@ def version_text(version: Version) -> str:
 
 
 def version_bounds(name: str, text: str) -> tuple[Version, Version]:
-    """The versions `[low, high)` a range admits: `^1.4`, `~1.4.2`, `1.4` (any 1.4.x) or `1.4.2`."""
+    """The versions `[low, high)` a range admits: `^1.4`, `~1.4.2`, `1.4` (any 1.4.x), `1.4.2`, or
+    `>=1.2,<2` as pyproject.toml declares one."""
+    if bounds := BOUNDS_RE.match(text):
+        parts = [int(part or 0) for part in bounds.groups()]
+        low, high = (parts[0], parts[1], parts[2]), (parts[3], parts[4], parts[5])
+        if not low < high:
+            raise ModuleError(f"module {name}: version {text!r} admits no release; its upper bound must exceed its lower")
+        return low, high
     match = RANGE_RE.match(text)
     if not match:
         raise ModuleError(
-            f"module {name}: version must be a semver range such as ^1.4, ~1.4.2 or 1.4.2, got {text!r}"
+            f"module {name}: version must be a semver range such as ^1.4, ~1.4.2, 1.4.2 or >=1.2,<2, "
+            f"got {text!r}"
         )
     operator, major, minor, patch = match[1], int(match[2]), match[3], match[4]
     low = (major, int(minor or 0), int(patch or 0))
@@ -208,9 +214,8 @@ def write_lock(root: Path, entries: dict[str, tuple[str, str]]) -> None:
 
 def lock_text(entries: dict[str, tuple[str, str]]) -> str:
     """`se.lock`'s text for (version, commit) per component, as sync writes it."""
-    lines = [generated.line(LOCK_GENERATOR, MANIFEST, "hash"),
-             f"# The commits scripts/se_modules.py resolved for the version ranges and go.mod pins of the "
-             f"components {MANIFEST} lists, and of theirs; sync and update write it, commit it."]
+    lines = [f"# The commits scripts/se_modules.py resolved for the version ranges and go.mod pins of the "
+             f"components {MANIFEST} lists, and of theirs: a local cache, never committed; every suite run resolves it again."]
     for key in sorted(entries):
         locked_version, locked_ref = entries[key]
         lines += ["", f"[{COMPONENTS}.{key}]", f'version = "{locked_version}"', f'ref = "{locked_ref}"']
@@ -1056,11 +1061,11 @@ class Tree:
     placed as a clone in `.se/modules/<name>` (or used from its local path)."""
 
     def __init__(self, root: Path, local: LocalConfig, finder: Finder | None = None,
-                 unlock: frozenset[str] = frozenset(), frozen: bool = False) -> None:
+                 unlock: frozenset[str] = frozenset(), fresh: bool = False) -> None:
         self.root, self.local = root, local
         self.finder = finder or Finder(root, local)
         self.unlock = unlock
-        self.frozen = frozen  # lock-only: every range and go.mod pin takes the release se.lock records
+        self.fresh = fresh  # every range takes its newest admitted release, whatever se.lock caches
         self.lock = read_lock(root)
         self.name = root_name(root)
 
@@ -1135,16 +1140,12 @@ class Tree:
 
         clone, name = source.checkout, module.name
         locked = self.lock.get(name) if module.version else None
-        keep = name not in self.unlock
+        keep = name not in self.unlock and not self.fresh
         if not module.version:  # a ref pin: its commit
             if keep and holds(clone, module.ref):
                 return self._placed(module, path, source, "", module.ref, {}, pins)
             finding = self.finder.find(name, lambda offer: True)
             want = None
-        elif self.frozen and not (locked and ok(parse_version(locked[0]), locked[1])):
-            found = (f"records v{locked[0]}, which {module.pin} no longer admits" if locked
-                     else f"records no release for {module.pin}")
-            raise ModuleError(f"component {_arrow(path, name)}: {LOCK} {found}; {FROZEN_REMEDY.format(name=name)}")
         elif keep and locked and ok(parse_version(locked[0]), locked[1]):
             if holds(clone, locked[1]):
                 return self._placed(module, path, source, locked[0], locked[1], clone_releases(clone), pins)
@@ -1188,25 +1189,25 @@ class Tree:
 
 def sync_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
               finder: Finder | None = None, unlock: frozenset[str] = frozenset(),
-              frozen: bool = False) -> list[str]:
+              fresh: bool = False) -> list[str]:
     """`sync`: the line of each placed component (`place_tree`), then what the run says besides."""
-    placed, said = place_tree(root, local, names, finder, unlock, frozen)
+    placed, said = place_tree(root, local, names, finder, unlock, fresh)
     return [*placed, *said]
 
 
 def place_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
                finder: Finder | None = None, unlock: frozenset[str] = frozenset(),
-               frozen: bool = False) -> tuple[list[str], list[str]]:
+               fresh: bool = False) -> tuple[list[str], list[str]]:
     """Resolve the tree (the root's components named in `names`, default all, and theirs), check each
     placed one out at its release, hold the machine to the tree's runtimes (`se_runtimes.check`),
     lock what ranges and go.mod pins chose: one line per placed component, and what the run says
     besides, the finder's notes, the optional components missing and the runtimes got. A placed
     clone at its pin is used without asking any remote; a required component missing raises
     `ModuleError` with `missing`'s message, a runtime missing with `se_runtimes.check`'s, before the
-    lock is written. `frozen` installs only what the lock records and writes none: a range or go.mod
-    pin it records no admitted release for, or an entry the tree no longer reaches, raises
-    `ModuleError` naming `FROZEN_REMEDY` (docs/modules.md "Lock-only installs")."""
-    tree = Tree(root, local, finder, unlock, frozen)
+    lock is written. The lock is a local cache, never committed (docs/modules.md "The lock"):
+    `fresh` resolves every range at the newest release it admits, whatever the cache records, as
+    every suite run does; without it a cached release the pin still admits is kept."""
+    tree = Tree(root, local, finder, unlock, fresh)
     placed, missing_lines = tree.resolve(names)
     import se_runtimes  # it reads this module's version ranges
 
@@ -1220,13 +1221,7 @@ def place_tree(root: Path, local: LocalConfig, names: list[str] | None = None,
             entries[name] = (item.version, item.commit)
         elif item.source.kind == "local" and name in tree.lock:
             entries[name] = tree.lock[name]  # a local checkout leaves its lock as it is
-    if frozen:
-        stale = sorted(set(tree.lock) - set(entries)) if not names else []
-        if stale:
-            raise ModuleError(f"{LOCK} records {', '.join(stale)}, which the tree no longer reaches; "
-                              f"the install is lock-only (sync --frozen): run se_modules.py sync and commit {LOCK}")
-    else:
-        write_lock(root, entries)
+    write_lock(root, entries)
     return lines, [*tree.finder.notes, *missing_lines, *got]
 
 
@@ -1601,7 +1596,7 @@ def update_module(root: Path, module: Module, local: LocalConfig, to: str | None
 def tree_module(root: Path, local: LocalConfig, name: str) -> Module:
     """The component `name` as se.lock locks it in the root's tree, nested ones included; refused
     where the tree does not reach it."""
-    for item in Tree(root, local, frozen=True).resolve()[0]:
+    for item in Tree(root, local).resolve()[0]:
         if item.module.name.lower() == name.lower():
             return item.module
     raise ModuleError(f"component {name}: the tree of {root_name(root)} does not reach it; name one of its components")
@@ -1663,9 +1658,11 @@ def build_parser() -> argparse.ArgumentParser:
     sync = commands.add_parser("sync", help="find the components and theirs by name, place each at its pin, "
                                "or use their local paths")
     sync.add_argument("names", nargs="*", help="components of the root's list; default: all")
-    sync.add_argument("--frozen", action="store_true", help=f"install exactly what {LOCK} records and write "
-                      f"no lock: refuse a range or go.mod pin it records no admitted release for, or an entry "
-                      "the tree no longer reaches (CI, docs/modules.md \"Lock-only installs\")")
+    sync.add_argument("--frozen", action="store_true", help="Deprecated: a no-op until the next major, as no "
+                      f"repository commits {LOCK} (docs/modules.md \"The lock\"); use --fresh")
+    sync.add_argument("--fresh", action="store_true", help=f"resolve every range at the newest release it "
+                      f"admits, whatever the local cache {LOCK} records, and cache that: every suite run "
+                      "and CI (docs/modules.md \"The lock\")")
     sync.add_argument("--unlock", action="append", default=[], metavar="NAME", help="lock this "
                       "component of the tree at the newest release its pin admits, whatever se.lock "
                       "records; repeated (the se binary's boot --upgrade and update)")
@@ -1777,8 +1774,8 @@ def main(argv: list[str] | None = None) -> int:
             select(modules, names)
             unlock = frozenset(args.unlock)
             if not args.quiet:
-                print("\n".join(sync_tree(root, local, names, frozen=args.frozen, unlock=unlock)))
-            elif said := place_tree(root, local, names, frozen=args.frozen, unlock=unlock)[1]:
+                print("\n".join(sync_tree(root, local, names, fresh=args.fresh, unlock=unlock)))
+            elif said := place_tree(root, local, names, fresh=args.fresh, unlock=unlock)[1]:
                 print("\n".join(said))
             return 0
         finder = Finder(root, local)

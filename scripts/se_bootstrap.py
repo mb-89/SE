@@ -597,7 +597,8 @@ class Start:
     def kern_place(self) -> None:
         """kern for the installed SE (its se.toml [components.kern], docs/modules.md "Modules"), which a
         build of its binary builds on: synced where its clone in .se/modules/kern is missing or not at
-        the commit se.lock locks, both read from the files alone. Where that fails, the start goes on
+        the commit the local cache se.lock records (none on a fresh install, as no repository commits
+        it: docs/modules.md "The lock"), both read from the files alone. Where that fails, the start goes on
         without it and the greeting names the cause. Once per start."""
         if self.kern_placed:
             return

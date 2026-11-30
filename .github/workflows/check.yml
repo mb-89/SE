@@ -62,11 +62,11 @@ jobs:
         uses: ./.github/actions/release-kind
       - uses: astral-sh/setup-uv@v7
       # kern at the version components/go.mod requires (se.toml [components.kern], docs/modules.md "Modules"),
-      # in .se/modules/kern, which go.mod's replace names; lock-only (docs/modules.md "Lock-only
-      # installs"), so a committed se.lock that lags the require fails here, naming the remedy.
-      # First, as the command reference (kern's SDK) and the suite read it.
+      # in .se/modules/kern, which go.mod's replace names; resolved afresh, as no repository commits
+      # se.lock (docs/modules.md "The lock"). First, as the command reference (kern's SDK) and the
+      # suite read it.
       - name: kern at the pin components/go.mod requires
-        run: uv run python scripts/se_modules.py sync --frozen kern
+        run: uv run python scripts/se_modules.py sync --fresh kern
       # SE's Go components, on the Go their go.mod pins: the commit gate below is one of them.
       - uses: actions/setup-go@v6
         with:
@@ -117,7 +117,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OBS_LOCAL_FOLDER: ${{ github.workspace }}/.se/obs-local
-        run: uv run python scripts/se_modules.py sync --frozen kern && cd components && go run ./cmd/se render docs --se .. --install-html
+        run: uv run python scripts/se_modules.py sync --fresh kern && cd components && go run ./cmd/se render docs --se .. --install-html
       # It runs se.toml [tests.checks] first: the layout before the suite's start regenerates it.
       - name: The complete suite and the suites beside it, within their budgets
         if: needs.reuse.outputs.suite == 'run'

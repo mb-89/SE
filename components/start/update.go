@@ -206,10 +206,11 @@ func heldPins(se string, pins []Pin, locked map[string][2]string) []string {
 		"file as it is; the issue that owns a pin moves it, run: " + command(se, "update") + " --pins"}, held...)
 }
 
-// placeLocked places each component at what se.lock records for the session, writing no lock: the
-// finder's `sync --frozen`, as CI installs.
+// placeLocked places each component for the session at what the local cache se.lock records,
+// where its pin still admits that release, and changes no tracked file: the finder's `sync`, as no
+// repository commits the cache (docs/modules.md "The lock").
 func placeLocked(ctx context.Context, w World, se, root, localConfig string) error {
-	code, out, errs := within(ctx, w.Run, root, finder(se, root, localConfig, "sync", "--quiet", "--frozen"), LoadTimeout)
+	code, out, errs := within(ctx, w.Run, root, finder(se, root, localConfig, "sync", "--quiet"), LoadTimeout)
 	if code != 0 {
 		return errors.New(refused(out, errs, code))
 	}
@@ -438,7 +439,7 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 		if shown == "" {
 			shown = "none"
 		}
-		out = append(out, name+": "+shown+" -> "+version+" (se.lock; commit it)")
+		out = append(out, name+": "+shown+" -> "+version+" (se.lock, a local cache)")
 		sections = append(sections, between(ctx, w, se, ownGuide(ctx, w, se, root, name), name, parseVersion(was), parseVersion(version))...)
 	}
 	out = append(out, left...)
