@@ -1,12 +1,13 @@
 #!/bin/sh
 # Public-safety check of every pushed commit the destination remote does not hold yet: the pushed
 # tree, messages and identities, with the local list's `remote:<name>` lines for that remote
-# (public_check.py --remote). git names the remote as $1, so a commit fetched from another remote
+# (se public-check --remote, through se-check). git names the remote as $1, so a commit fetched from another remote
 # is checked on its way here; a URL with a space names no remote's refs and excludes none. A push
 # of a branch also needs a passing suite and public check recorded on the pushed
 # tree (work_tickets.py verified, the same guard work_tickets.py push runs). Its git goes through
 # se's git door (scripts/git_door.py), as every git command se runs does.
 script="$(dirname "$0")/se-script"
+check="$(dirname "$0")/se-check"
 remote="$1"
 case "$remote" in *[[:space:]]*) held="" ;; *) held=" --not --remotes=$remote" ;; esac
 status=0
@@ -18,7 +19,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     else
         range="$local_sha$held"
     fi
-    "$script" public_check.py --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
+    "$check" --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
     "$script" work_tickets.py verified "$remote_ref" "$local_sha" </dev/null || status=1
 done
 exit $status

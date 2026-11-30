@@ -219,7 +219,7 @@ report, and then we collect it in the retros."
    - Where the issue asks for "not slower", run `work_tickets.py suite --compare <integration
      branch>` and quote its verdict line in the evidence table.
    - Where the acceptance names the public check, run it on the branch's commits with
-     `public_check.py --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
+     `se public-check --repo <worktree> --range origin/<integration branch>..HEAD`: the base is
      the integration branch as `sync` fetched it, since a cloud clone's local integration branch
      may be stale.
    - Before delivering, walk every numbered requirement and every acceptance line of the work issue.
