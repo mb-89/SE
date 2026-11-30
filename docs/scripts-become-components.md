@@ -72,7 +72,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/doors/` | | | data: the doors' declarations, which `se doors` reads (components/checks) |
 | `scripts/enums.py` | the enum notes under `templates/enums/`, the tree's front matter | each field outside its enum | Go `checks`: the enums check |
 | `scripts/feedback.py` | the commands' time budgets | progress words | Go `delivery`: the feedback budgets, beside the commands they time |
-| `scripts/fleet_settings.py` | `fleet/settings.toml`, the live settings | the differences | Go `fleet`: settings-check |
+| `scripts/fleet_settings.py` | `fleet/settings.toml`, the live settings | the differences, SE's GitHub settings applied | Go `fleet`: settings-check and settings-apply |
 | `scripts/generated.py` | `generated.yaml`, git, each generator's fresh run | the markers' verdict | Go `checks`: generated files |
 | `scripts/gh_rest.py` | GitHub's REST API | gh's porcelain answers | Go `delegation`: through kern's GitHub component, its REST backend ([The order](#the-order), kern's ticket) |
 | `scripts/git_door.py` | git | git's answers | door: git's, kern's `kern/git` in Go |
@@ -161,7 +161,7 @@ run them today.
 | `tickets` | `components/tickets/component.toml` | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close` |
 | `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation of #1838: it reaches GitHub only through kern's GitHub component |
 | `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery` |
-| `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check` and `parity` to `fleet` |
+| `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`, `settings-apply`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check`, `settings-apply` and `parity` to `fleet` |
 
 The other scripts' groups (`review`, `retro`, `overhaul`, `scaffold`, `guidance`) go as their rows in
 [The inventory](#the-inventory) say.
@@ -279,7 +279,7 @@ port whole with its tests and its callers moved, its original deleted:
    release as deprecated forwards.
 7. **`integration`:** the rest of the `integration` group, `ci_*.py`, `component_versions.py`,
    `metrics.py`, `suite_runs.py`, `verdicts.py`, `adapter_sync.py`; `work_tickets.py` is gone.
-8. **`fleet`:** `fleet-check`, `leftovers`, `settings-check`, `parity`, `fleet_settings.py`,
+8. **`fleet`:** `fleet-check`, `leftovers`, `settings-check`, `settings-apply`, `parity`, `fleet_settings.py`,
    `limit_restart.py` move whole into the component that already computes the findings.
 9. **`review` and `retro`:** `review.py`, `review_gate.py`, then `retro.py`, `decision_rows.py`,
    `input_log.py`, `se_usage.py`.
