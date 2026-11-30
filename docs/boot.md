@@ -213,7 +213,8 @@ is behind. It runs its steps in order, each decided from versions alone, and rep
    - A release beyond a pin is listed as `breaking` or `newer`, with what moving the pin needs.
      The boot never takes it; the update does.
 3. **The upgrade**, with `--upgrade` only: SE and every lock moved within the pins, as `refresh`
-   moves them, trial start included; a development checkout stays. Commit `se.lock`.
+   moves them, trial start included; a development checkout stays. `se.lock` is a local cache,
+   never committed ([The lock](modules.md#the-lock)).
 4. **The report**: the rows, then `Moved: <n> items` after an upgrade, else the items there are to
    take, and `Left: <n> releases beyond a pin` where there are.
 
@@ -228,15 +229,20 @@ each named in its line.
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
    a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
-   - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
+   - Once SE moved, the binary its pins name for the session's checkout is placed first, by
+     `bootstrap.sh --release-binary` where missing, and `~/.se/bin/<name>`, the `se` the
+     session's shells run, then names it, as the start's core step links it; one that cannot be
+     placed fails the update, naming why, and no core restarts.
+   - Then each core that stands for the project or SE's root is stopped with the binary
      it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
      `bootstrap.sh --release-binary` where missing.
    - Never the installed `se` nor the binary an earlier start named. The core is handed the
      session's start, so no component answers with the code it loaded before.
    - One line each; a core that does not come back fails the update, and one whose pinned binary
      cannot be placed keeps running, named.
-3. **The session's components at their locks**: each placed as `se.lock` records it
-   (`se_modules.py sync --frozen`, as CI installs).
+3. **The session's components at their locks**: each placed as the local cache `se.lock` records
+   it where its pin still admits that release (`se_modules.py sync`; no repository commits the
+   cache, [The lock](modules.md#the-lock)).
    - The update changes the session, never the branch: it leaves every tracked file as it is.
    - It names each pin whose newest release lies beyond it and each lock below the newest release
      its pin admits, with the command that moves them.
@@ -245,8 +251,8 @@ each named in its line.
 4. **With `--pins`, the issue that owns a pin, every pin the newest releases need.**
    - Each of the project's own pins whose newest release lies beyond it moves to that release: a
      range to `^<newest>` in `se.toml`, a go pin's require in its `go.mod`.
-   - Every lock moves to the newest release its pin admits; commit `se.toml`, `se.lock` and
-     `go.mod`.
+   - Every lock moves to the newest release its pin admits, in the local cache `se.lock`; commit
+     `se.toml` and `go.mod`.
    - A component's own pin is a ticket for its repository; a commit pin is named with the command
      that moves it.
 5. **The upgrade guide's steps between the versions**: the sections of `docs/upgrading.md` from the

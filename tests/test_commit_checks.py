@@ -157,3 +157,17 @@ def test_a_projects_check_names_ses_scripts_by_se_and_gets_ses_path(tmp_path, fa
     assert readme_call.cwd != root  # the staged tree's copy
     assert readme_call.env["PYTHONPATH"].split(commit_checks.os.pathsep)[0] == str(PROJECT / "scripts")
     assert "commit check readme: passed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("lock", ["se.lock", "uv.lock", "sub/app/uv.lock"])
+def test_a_commit_that_adds_a_dependency_lock_file_is_refused_naming_it(lock, tmp_path, fake_git_door, capsys):
+    root = repository(tmp_path, '[project]\nversion = "1.0.0"\n')
+    (root / lock).parent.mkdir(parents=True, exist_ok=True)
+    (root / lock).write_text("version = 1\n", encoding="utf-8")
+    git(root, "add", "-A", "-f")
+    assert commit_checks.run(root) == 1
+    err = capsys.readouterr().err
+    assert f"commit check lock-files: {lock}: a dependency lock file is an ignored local cache" in err
+    assert f"`git rm --cached {lock}`" in err
+    git(root, "rm", "--cached", lock)
+    assert commit_checks.run(root) == 0

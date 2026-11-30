@@ -107,7 +107,7 @@ type repos struct {
 	upstream, lib             *simRepo
 	programs                  *mover
 	env                       map[string]string
-	frozen                    int // the finder's `sync --frozen` runs
+	atLock                    int // the finder's `sync --quiet` runs, which places the cached locks
 }
 
 func newRepos(t *testing.T) *repos {
@@ -195,7 +195,7 @@ func TestRefreshMovesOnlyWhatIsDueAndTwiceIsANoOp(t *testing.T) {
 		"SE: 1.0.0 (" + r.upstream.tags["v1.0.0"][:7] + ") -> 1.1.0",
 		`lib: 2.0.0 is outside ^1; not applied; to take it, set version = "^2.0" in [components.lib] of ` + filepath.ToSlash(filepath.Join(r.project, "se.toml")) +
 			", then run: uv run --no-project python " + filepath.ToSlash(r.se) + "/scripts/se_modules.py update lib",
-		"lib: 1.0.0 -> 1.1.0 (se.lock; commit it)",
+		"lib: 1.0.0 -> 1.1.0 (se.lock, a local cache)",
 		"mine: local, not touched"})
 	lock := r.lock()
 	equal(t, lock["lib"], [2]string{"1.1.0", r.lib.tags["v1.1.0"]})

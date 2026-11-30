@@ -1073,9 +1073,9 @@ def test_deliver_and_integrate_run_every_check_of_cis_check_job() -> None:
         for in_deliver, in_integrate in how:
             assert in_deliver in by_deliver, f"{name}: deliver never reaches {in_deliver}"
             assert in_integrate in by_integrate, f"{name}: integrate never reaches {in_integrate}"
-    # kern's lock-only sync is the suite's: its tree check go-vet syncs kern --frozen first.
+    # kern's sync is the suite's: its tree check go-vet places kern first.
     tests = tomllib.loads((PROJECT / "se.toml").read_text(encoding="utf-8"))["tests"]
-    assert "--frozen" in tests["checks"]["go-vet"]["setup"]
+    assert tests["checks"]["go-vet"]["setup"][-2:] == ["sync", "kern"]
 
 
 def relay_delivery(monkeypatch: pytest.MonkeyPatch, worktree: Path, case: str) -> tuple[Path, list[str]]:

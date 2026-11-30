@@ -103,10 +103,11 @@
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
   `uv run python scripts/work_tickets.py file-seconds`, and that run names each file that drifted.
-- kern: the `check` job syncs kern at its pin and fails where the committed `se.lock` lags
-  `components/go.mod`'s `require kern`; the job `kern-platforms` runs the tests of SE's start and
-  hook scripts on Windows, with those of `setup.ps1` (`tests/test_public_check.py -k powershell`);
-  darwin is built, not tested. kern's vet, gofmt and Windows run are kern's repository's `check`.
+- kern: the `check` job syncs kern afresh at the `require kern` of `components/go.mod`, as no
+  repository commits `se.lock` ([The lock](docs/modules.md#the-lock)).
+  - The job `kern-platforms` runs the tests of SE's start and hook scripts on Windows, with those
+    of `setup.ps1` (`tests/test_public_check.py -k powershell`); darwin is built, not tested.
+  - kern's vet, gofmt and Windows run are kern's repository's `check`.
 - Repository hygiene:
   - It fails on a tracked binary file, a tracked file over 200 KB, or a `TODO`/`FIXME` in
     `scripts/` or `tests/` naming no issue; a file that must break the first two goes in its allow

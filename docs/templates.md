@@ -567,6 +567,7 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/review-declined.md` | `review-declined`: the comment a declined review writes on the work issue | interface | SE |
 | `templates/limit-restart.md` | `limit-restart`: the comment that says a worker session was resumed after a usage limit | interface | SE |
 | `templates/release-trailer.md` | `release-trailer`: the one trailer of an integration merge, its release kind | interface | SE |
+| `templates/section-moved.md` | `section-moved`: a release's comment on an open major pull request whose head lacks the next major's upgrade section | interface | SE |
 | `templates/review-done.md` | `review-done`: a cold reviewer's end message to SE | interface | SE |
 | `templates/run-closed.md` | `run-closed`: a retro's or an overhaul's hand-back to SE | interface | SE |
 | `templates/worker-prompt.md` | `worker-prompt`: a worker session's prompt | interface | SE |

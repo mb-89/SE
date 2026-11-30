@@ -13,6 +13,7 @@ se start-check --se <se>
 se refresh --se <se>
 se boot --se <se> [--upgrade]
 se update --se <se>
+se landings-se --se <se>
 ```
 
 Each also takes `--root <project>` (default: `$CLAUDE_PROJECT_DIR` or the nearest folder up with an
@@ -116,7 +117,7 @@ guide (`upgrade_guide.py show --json`).
   [`update`](running.md#commands) moves it.
 - `refresh` takes no choices. It checks now, then moves each due item: it checks the new version
   out into a temporary worktree first, checks that it starts (its `se.toml` names that version) and
-  only then switches. A module's lock moves in `se.lock`; commit it.
+  only then switches. A module's lock moves in `se.lock`, a local cache no repository commits.
   - For SE, the trial start is the new release's own entrance, `se_start.py --cache <file>
     [--root <project>] status --offline`, which every released SE runs and which answers through
     that release's own binary, never the running one; it must greet `SE <version> started`.
@@ -139,6 +140,32 @@ guide (`upgrade_guide.py show --json`).
     component of it, and an SE 8 refuses a `[modules]` table, naming the rename.
   - The remedy is a newer installed SE: `se refresh --se <se>`, or a new session, whose start
     moves it.
+
+### The SE landings check with
+
+Every landing is judged by the newest SE release, the one its integrator runs, so a writer that
+checks with an older SE passes work the landing refuses; kern's retro #97 wrote its report on SE
+13.2.0, and the integrator on 23.0.2 refused it twice.
+
+`se landings-se --se <se>` ([components/start](../components/start/landings.go)) compares the SE
+at `<se>` with the newest release of its remote, in one read of its tags, and prints one line;
+exit code 1 where it is older.
+
+- `work_tickets.py deliver`, `field-report --check` and `push` ask it first and refuse in a session
+  whose SE is older, naming both versions and the line that brings it current, before they read
+  GitHub or push anything.
+- The line for a git checkout of SE installs the newest release from any older SE, 13.x included,
+  as only git and the release's own `bootstrap.sh` run:
+  `git -C <se> fetch --depth 1 origin tag v<newest> && git -C <se> checkout v<newest> && bash
+  <se>/scripts/bootstrap.sh --binary`.
+- A checkout someone works in (SE's own, a local path, a branch of its own) merges the newest
+  integration branch instead, with `work_tickets.py sync --worktree <se>`; a copy that is no git
+  checkout runs `se update --se <se>`.
+- Where the newest release cannot be read, the line says so on stderr and nothing is refused, as a
+  check that cannot compare has nothing to refuse.
+- The start's update names the session's SE against the newest release (`SE: <in use>, newest
+  <newest>: <verdict>`); where SE stays older, a development checkout or a move that failed, the
+  line ends with the release landings check with and the same remedy.
 
 ### Boot
 

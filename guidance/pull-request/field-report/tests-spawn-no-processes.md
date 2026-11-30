@@ -40,6 +40,10 @@ The person's requirement of 23 Nov:
   the interpreter, and handing over); its decisions are code the tests call in-process.
 - **No repository per test.** A test builds its repositories on the fake git door, or shares one
   session-scoped repository built once.
+- **One fake per door.** A test that answers its programs itself wraps its stand-in for
+  `process_door.run` in `tests/fake_processes.py` `templates_or`, so the Go verbs a command asks on
+  the way keep their fake's answers. Wrong: a stand-in that answers every other program with exit code 1, as
+  the next verb a command learns to ask then fails tests that never meant it.
 - **One entry-point test.** A script or hook keeps one test that starts the real thing, to prove its
   wiring, marked `@pytest.mark.spawns("entry: <script>")`. A door's contract is marked
   `@pytest.mark.spawns("contract: <door>")`. No other reason lets a test start a process.

@@ -72,6 +72,8 @@ SWITCHES = (("block_deletion", "deletion"), ("block_force_push", "non_fast_forwa
             ("linear_history", "required_linear_history"))
 #: How GitHub's door says a path holds nothing (gh: `Not Found (HTTP 404)`).
 NOT_FOUND = "HTTP 404"
+#: The answers of a read the token may not make: a repository outside the token's access.
+OUTSIDE = ("HTTP 403", NOT_FOUND)
 
 
 class SettingsError(ValueError):
@@ -84,7 +86,8 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Line:
-    """One line of the report: `kind` is `same`, `difference` or `unchecked`; `where` names the
+    """One line of the report: `kind` is `same`, `difference` or `unchecked`, and in an apply
+    `changed` or `refused`; `outside` names a repository outside the token; `where` names the
     setting (`ruleset.strict`, `scheduled_tasks."<name>".model`); `text` says what was found."""
 
     kind: str
@@ -234,10 +237,12 @@ def for_repository(settings: dict[str, object], name: str) -> dict[str, dict]:
     return {part: fill(settings[part]) for part in PLACES}
 
 
-def repositories(api, owner: str) -> list[str]:
+def repositories(api, owner: str) -> tuple[list[str], list[tuple[str, str]]]:
     """The full names of `owner`'s repositories that work with SE, in order: each one the door
-    lists that is not archived and holds an `se.toml` on its default branch (an empty repository
-    holds none)."""
+    lists that is not archived and holds an `se.toml` on its default branch the token can read;
+    then each listed one whose `se.toml` the token cannot read (HTTP 403 or 404, an empty
+    repository among them), with that answer: the token's own repository access is the list of
+    repositories SE manages (docs/fleet.md "Repository settings")."""
     listed: list[str] = []
     page = 1
     while True:
@@ -248,16 +253,19 @@ def repositories(api, owner: str) -> list[str]:
         if len(chunk) < PAGE:
             break
         page += 1
-    found = []
+    found: list[str] = []
+    outside: list[tuple[str, str]] = []
     for full in sorted(set(listed), key=str.lower):
         try:
             api("GET", f"repos/{full}/contents/{SE_FILE}", None)
         except Refused as error:
-            if NOT_FOUND in str(error):
-                continue
-            raise
+            status = next((code for code in OUTSIDE if code in str(error)), None)
+            if status is None:
+                raise
+            outside.append((full, status))
+            continue
         found.append(full)
-    return found
+    return found, outside
 
 
 def ruleset_body(recorded: dict[str, object]) -> dict[str, object]:
@@ -462,17 +470,21 @@ def environment_lines(recorded: dict[str, object], answer: object | None, missin
 
 def github_lines(api, owner: str, settings: dict[str, object], apply: bool) -> list[Line]:
     """Every repository of `owner` that works with SE against the recorded GitHub settings, each
-    line led by the repository's full name; where `apply`, each difference applied. A refused
-    query is one line: unchecked when comparing, refused when applying."""
+    line led by the repository's full name; where `apply`, each difference applied; then one
+    `outside` line for each repository whose se.toml the token cannot read, which is skipped. A
+    refused query is one line: unchecked when comparing, refused when applying."""
     try:
-        found = repositories(api, owner)
+        found, outside = repositories(api, owner)
     except Refused as error:
         return [Line("refused" if apply else "unchecked", "repositories",
                      f"could not list {owner}'s repositories that hold {SE_FILE}: {error}")]
+    skipped = [Line("outside", full, f"outside the token: its {SE_FILE} answers {status}")
+               for full, status in outside]
     if not found:
-        return [Line("unchecked", "repositories", f"none of {owner}'s holds {SE_FILE}")]
-    return [line for full in found for line in named(full, repository_lines(api, full, settings,
-                                                                             apply))]
+        return [Line("unchecked", "repositories", f"none of {owner}'s holds {SE_FILE} the token "
+                                                  "can read"), *skipped]
+    return [*(line for full in found for line in named(full, repository_lines(api, full, settings,
+                                                                               apply))), *skipped]
 
 
 def check(settings: dict[str, object], github: list[Line],
@@ -502,11 +514,15 @@ def applied(lines: list[Line]) -> tuple[str, str]:
     counts = {kind: sum(line.kind == kind for line in lines)
               for kind in ("same", "changed", "refused", "unchecked")}
     repositories = sorted({line.where.split(": ", 1)[0] for line in lines if ": " in line.where})
+    outside = [line.where for line in lines if line.kind == "outside"]
     verdict = (f"{counts['changed']} setting(s) changed, {counts['refused']} could not be applied, "
-               f"{counts['same']} already set, in {len(repositories)} repositories")
+               f"{counts['same']} already set, in {len(repositories)} repositories"
+               + (f", {len(outside)} outside the token" if outside else ""))
     kept = [line for line in lines if line.kind != "same"]
     summary = ["## SE's GitHub settings", "", verdict, ""]
     summary += [f"- **{line.kind}** `{line.where}`" + (f": {line.text}" if line.text else "")
                 for line in kept] or ["Every setting was already SE's."]
     summary += ["", "Repositories: " + (", ".join(f"`{name}`" for name in repositories) or "none")]
+    if outside:
+        summary += ["", "Outside the token: " + ", ".join(f"`{name}`" for name in outside)]
     return "\n".join([*(line.render() for line in kept), verdict]), "\n".join(summary) + "\n"

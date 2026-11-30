@@ -704,19 +704,19 @@ components.
 
 **Pinning it.** An application pins the core in `se.toml [components.kern]` with `go`, the `go.mod`
 that requires it ([Modules](modules.md#modules)): the version that `go.mod` requires of
-`kern` is the pin, resolved to the tag `v<version>` and locked in `se.lock`, so the pin has one
+`kern` is the pin, resolved to the tag `v<version>` and cached in `se.lock`, so the pin has one
 owner. SE's is `components/go.mod`, which requires `kern/v4 v<version>` and replaces it by
 `../.se/modules/kern`: from kern 4 on, kern's module path carries its major (`kern/v<major>`), and
 every import names it (`kern/v4/<package>`). A kern 2 or 3 was required as `kern
 v<version>+incompatible`, as Go spells a major above 1 of a module path without `/v<major>`; either
-way the pin is the plain version (`se_modules.go_version`, `names_module`). CI's `check` syncs kern and fails where the committed `se.lock` lags the
-require. Every session hook runs `scripts/se_hook.sh <event>`, which execs the `se` binary's
+way the pin is the plain version (`se_modules.go_version`, `names_module`). CI's `check` syncs kern afresh at the require, as no
+repository commits `se.lock` ([The lock](modules.md#the-lock)). Every session hook runs `scripts/se_hook.sh <event>`, which execs the `se` binary's
 `session-hook`, whose decisions are Go: bash builtins up to one exec, not Python, whose interpreter start alone costs about twice kern's whole
 hook, and through `uv` six to ten times ([Kern](start.md#kern) owns the measurements).
 
 **When kern is released.** kern's repository cuts its release where a push to its `main` changes
 `release.toml`'s `version` (kern's README "Release"). SE takes it by moving `components/go.mod`'s
-`require kern` and running `se_modules.py sync kern`, which writes `se.lock`. That move changes an
+`require kern` and running `se_modules.py sync kern`, which writes the local cache `se.lock`. That move changes an
 input of `se`: the release guard refuses it without `**Component kinds:** se <kind>`, and the
 landing gives `se` its next version, so a new kern reaches sessions only in a new `se`
 ([Component versions](settings.md#component-versions)).

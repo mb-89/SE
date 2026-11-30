@@ -39,6 +39,7 @@ import subprocess
 import re
 import sys
 import threading
+import tomllib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -581,6 +582,26 @@ def windows_parity(findings: list[str] | None = None) -> Handler:
     return answer
 
 
+def landings_se(installed: str | None = None, newest: str | None = None) -> Handler:
+    """A handler answering `se landings-se` as the comparison does for an SE at `installed` whose
+    newest release is `newest` (default: the SE that runs, current): its line, exit code 1 where the
+    SE is older, the remedy a git checkout gets. The comparison and its remedies are its Go tests'
+    (components/start/landings_test.go)."""
+    def answer(invocation: Invocation) -> Answer:
+        words = invocation.words
+        se = words[words.index("--se") + 1].replace("\\", "/")
+        here = installed or tomllib.loads((Path(se) / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
+        top = newest or here
+        if tuple(map(int, here.split("."))) >= tuple(map(int, top.split("."))):
+            return Answer(0, f"SE {here} runs here; landings check with the newest release, {top}\n")
+        install = (f"git -C {se} fetch --depth 1 origin tag v{top} && git -C {se} checkout v{top} && "
+                   f"bash {se}/scripts/bootstrap.sh --binary")
+        return Answer(1, f"SE {here} runs here, older than {top}, the newest release, which every landing "
+                         f"checks with; what passes here can be refused at review, so bring it current "
+                         f"first: run: {install}\n")
+    return answer
+
+
 def is_queue_status(invocation: Invocation) -> bool:
     """A call of the Go ticket queue's report, `se queue status` or `se queue close` (components/queue),
     which answers the same report with whether it removed the worktree."""
@@ -843,6 +864,8 @@ class FakeProcesses:
             return public_check()
         if is_se_verb("windows-parity")(invocation):
             return windows_parity()
+        if is_se_verb("landings-se")(invocation):
+            return landings_se()
         if is_se(invocation) and invocation.words[1:3] == ["public-check", "text"]:
             return se_public_check_text
         hook = se_hook(invocation) if self.hooks else None
@@ -922,14 +945,17 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
 
 def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[..., subprocess.CompletedProcess]:
     """A stand-in for `process_door.run` that a test sets to answer its programs with `other`: the
-    Go template engine's calls still get its fake's answers (`se_template`), as a script's own reads
-    depend on them."""
+    Go template engine's calls still get its fake's answers (`se_template`), and the comparison of
+    the SE that runs with the newest release its default one (`landings_se`), as a script's own
+    reads depend on them."""
     def run(arguments, **options) -> subprocess.CompletedProcess:
         invocation = Invocation(arguments, dict(options))
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return completed(invocation, se_recorded(invocation))
         if is_se_template(invocation):
             return completed(invocation, se_template(invocation))
+        if is_se_verb("landings-se")(invocation):
+            return completed(invocation, landings_se()(invocation))
         return other(arguments, **options)
     return run
 

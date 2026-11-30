@@ -38,7 +38,28 @@ func TestTheStartRunsTheUpdateAcrossAMajorAndHandsTheGuideOverInAFile(t *testing
 		t.Fatal(again)
 	}
 	equal(t, again[len(again)-1], "Update at start: Upgrade guide: no section lies between the versions; the update is done")
-	lineWith(t, again, "Update at start: SE: 3.0.0, current")
+	lineWith(t, again, "Update at start: SE: 3.0.0, newest 3.0.0: current")
+}
+
+func TestTheStartNamesTheSessionsSEAgainstTheNewestReleaseAndTheLineThatBringsItCurrent(t *testing.T) {
+	// kern retro #97: a session ran SE 13.2.0 while landings checked with 23.0.2. Where the start
+	// cannot move SE, it says which release landings check with and the one line that installs it.
+	r := updating(t)
+	r.git.fail["fetch --quiet origin refs/tags/v3.0.0"] = "fatal: unable to access"
+	lines, moved := start.StartUpdate(ctx, r.world(), r.request())
+	if moved || version(t, r.se) != "1.0.0" {
+		t.Fatal(moved, lines)
+	}
+	se := filepath.ToSlash(r.se)
+	lineWith(t, lines, "Update at start: SE: not moved, 1.0.0 stays in use: fetching v3.0.0 failed: fatal: unable to access; "+
+		"landings check with 3.0.0, so bring it current first: run: git -C "+se+" fetch --depth 1 origin tag v3.0.0 && git -C "+se+
+		" checkout v3.0.0 && bash "+se+"/scripts/bootstrap.sh --binary")
+	delete(r.git.fail, "fetch --quiet origin refs/tags/v3.0.0")
+	r.git.repos[r.se].branch = "work-branch" // a development checkout, which the start leaves
+	lines, _ = start.StartUpdate(ctx, r.world(), r.request())
+	lineWith(t, lines, "Update at start: SE: 1.0.0, newest 3.0.0: a development checkout, the boot leaves it; landings check with 3.0.0, "+
+		"so bring it current first: merge the newest integration branch into it, run: uv run --no-project python "+se+
+		"/scripts/work_tickets.py sync --worktree "+se)
 }
 
 func TestASnapshotsSEMajorsBehindMovesToTheNewestReleaseAtStartAndNamesTheVersionItMovedFrom(t *testing.T) {

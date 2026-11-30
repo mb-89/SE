@@ -165,6 +165,7 @@ type SEState struct {
 	Newest, Due  *Version
 	Stays, Error string
 	Ahead        *Ahead
+	Landing      string // where SE stays older than its newest release: landingNote's remedy
 }
 
 // otherRemotes is each remote of SE's checkout but origin, with its url: a mirror's origin may lag
@@ -246,7 +247,22 @@ func seState(ctx context.Context, w World, se, root string, paths map[string]str
 	if due != nil && exists(filepath.Join(se, ".git")) && ((root != "" && same(root, se)) || Development(ctx, se)) {
 		stays = "a development checkout, the boot leaves it"
 	}
-	return SEState{Item: item, Newest: newest, Due: due, Stays: stays, Ahead: ahead(ctx, se, newest)}
+	state := SEState{Item: item, Newest: newest, Due: due, Stays: stays, Ahead: ahead(ctx, se, newest)}
+	if stays != "" {
+		state.Landing = landingNote(ctx, state, se, root)
+	}
+	return state
+}
+
+// landingNote is what the start says where SE stays older than its newest release: landings check
+// with that release (docs/start.md "The SE landings check with"), and the one line that brings it
+// current.
+func landingNote(ctx context.Context, s SEState, se, root string) string {
+	if s.Newest == nil {
+		return ""
+	}
+	return "; landings check with " + s.Newest.String() + ", so bring it current first: " +
+		landingRemedy(ctx, s.Item, se, root, *s.Newest)
 }
 
 // seLine is the boot's line of SE, moved naming the move where the upgrade made one.
@@ -267,7 +283,7 @@ func seLine(s SEState, moved string) string {
 	switch {
 	case verdict != "":
 	case s.Due != nil && s.Stays != "":
-		verdict = s.Stays
+		verdict = s.Stays + s.Landing
 	case s.Due != nil:
 		verdict = "the upgrade takes " + s.Due.String()
 	default:
@@ -293,7 +309,7 @@ func upgradeSE(ctx context.Context, w World, se, root string, s SEState) (string
 		line = refreshCopy(se, s.Item, *s.Due)
 	}
 	if err != nil {
-		return fmt.Sprintf("not moved, %s stays in use: %v", vtext(s.Item.Version), err), true
+		return fmt.Sprintf("SE: not moved, %s stays in use: %v", vtext(s.Item.Version), err), true
 	}
 	return line, false
 }
@@ -477,7 +493,7 @@ func movedLocks(before, after map[string][2]string) map[string]string {
 			if was == "" {
 				was = "none"
 			}
-			moved[name] = was + " -> " + entry[0] + " (se.lock; commit it)"
+			moved[name] = was + " -> " + entry[0] + " (se.lock, a local cache)"
 		}
 	}
 	return moved

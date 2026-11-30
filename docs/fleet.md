@@ -77,8 +77,10 @@ its order ([components/README.md](../components/README.md#the-work-queue)).
   every agent role's one item is Paused.
 - **Order.** Within a place: most open issues unblocked first, then the oldest, then the
   repository's place in the work root, then the lowest number; each item's `why` names them.
-- **Reads.** A partial read says how much it read and since when, never "nothing to do". `--json`
-  is what the MCP tool `work_queue` answers; at a person's terminal it opens one page.
+- **Reads.** Where the core holds a repository's open lists only in part, `se work-queue` asks
+  them itself (`work-root read`). A partial read says how much it read and since when, never
+  "nothing to do". `--json` is what the MCP tool `work_queue` answers; at a person's terminal it
+  opens one page.
 
 `ready`, `start`, `dispatch`, `queue`, `turn-start`, `fleet-check`, the Timeline and the start
 greeting take their answers from it; a script asks `se work-queue answer` with what it read.
@@ -153,11 +155,16 @@ the label `repo:<name>`.
 
 - **The workflow:** `.github/workflows/repo-settings.yml` runs `work_tickets.py settings-apply` on
   every push to main, daily and by hand. It applies the settings to every repository of SE's owner
-  that holds an `se.toml`, found by query, and leaves every other alone.
-- **The summary:** the run's summary names each change and each setting it could not apply, with
-  where on GitHub the owner sets it; one it could not apply fails the run.
-- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token with
-  Administration read and write on the owner's repositories, which the workflow hands gh as its
+  whose `se.toml` the token reads, found by query, and leaves every other alone.
+- **The managed repositories:** the token's own repository access is their list. A repository whose
+  `se.toml` the token cannot read (HTTP 403 or 404) is listed as outside the token and skipped,
+  and the run goes on with the rest.
+- **The summary:** the run's summary names each change, each setting it could not apply, with
+  where on GitHub the owner sets it, and each repository outside the token. Only a setting of a
+  reachable repository that could not be applied fails the run.
+- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token whose repository
+  access is the repositories SE manages, with Administration read and write and Contents read on
+  each, which the workflow hands gh as its
   `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
   only the person takes
   ([Steps only the person approves](../src/skills/work-model/SKILL.md#steps-only-the-person-approves)).

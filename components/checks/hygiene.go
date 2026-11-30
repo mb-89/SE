@@ -23,6 +23,9 @@ import (
 //
 //   - binary: no tracked binary file (a NUL byte in its first BinaryPeek bytes, git's own test)
 //     outside BinaryAllowed;
+//   - lock-files: no tracked dependency lock file (LockFiles, at any depth), the rule the commit
+//     hook holds every repository to (`scripts/commit_checks.py` LOCK_FILES; docs/modules.md "The
+//     lock");
 //   - large: no tracked file over MaxBytes outside LargeAllowed and LargeReports;
 //   - marker: no marker of unfinished work in `scripts/` or `tests/` that names no issue;
 //   - git-door: git runs only through its door (rule book des-004): `scripts/git_door.py` runs every
@@ -126,6 +129,10 @@ var LargeAllowed = map[string]string{
 // LargeReports are dated reports that only list what one run found, kept whole however large (the
 // owner's decision, 2026-11-24).
 var LargeReports = []string{"docs/retro-*.md"}
+
+// LockFiles are the dependency lock files no repository commits: ignored local caches every suite
+// run resolves again, as `scripts/commit_checks.py` LOCK_FILES names them for the commit hook.
+var LockFiles = map[string]bool{"se.lock": true, "uv.lock": true}
 
 // BinaryPeek is how many bytes git reads to tell a binary file.
 const BinaryPeek = 8000
@@ -246,6 +253,7 @@ type Check struct {
 // registry a count of them is read from (rule book tst-005).
 var Checks = []Check{
 	{"binary", func(h *Hygiene) ([]string, error) { return h.binary(BinaryAllowed) }},
+	{"lock-files", (*Hygiene).lockFiles},
 	{"large", func(h *Hygiene) ([]string, error) { return h.large(LargeAllowed, MaxBytes) }},
 	{"marker", (*Hygiene).markers},
 	{"git-door", func(h *Hygiene) ([]string, error) { return h.gitDoor(GitAllowed) }},

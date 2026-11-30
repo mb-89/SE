@@ -4,6 +4,7 @@ package workqueue
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -83,14 +84,57 @@ func refreshRoot() error {
 	return commit(rootOut.Set(ReadRoot(dir)), localOut.Set(local))
 }
 
+// ReadCommand is work-root's command that reads the work root again and asks the open lists of
+// each of its repositories, which `se work-queue` runs where the queue is partial.
+const ReadCommand = "work-root read"
+
+// openPort asks one repository's open issues and open pull requests, every page of each; the
+// wiring binds it to the GitHub component's verb open-list, which lands them in open-lists.
+var openPort = index.Request[github.OpenRef, github.Open]("open", "Lists a repository's open issues and open pull requests, through the GitHub component's verb open-list.")
+
+// read is the command ReadCommand: the work root read again, committed, and one ask of the open
+// lists for each of its repositories, in its order; its answer names what each list holds.
+func read(_ struct{}, _ []string) (index.Result, error) {
+	rs.mu.Lock()
+	dir := rs.dir
+	rs.mu.Unlock()
+	r := ReadRoot(dir)
+	if r.Error != "" {
+		return index.Result{}, fmt.Errorf("%s: %s", ReadCommand, r.Error)
+	}
+	asks := make([]index.Ask, 0, len(r.Roots))
+	for _, root := range r.Roots {
+		owner, repo, ok := strings.Cut(root.Repo, "/")
+		if !ok {
+			return index.Result{}, fmt.Errorf("%s: the work root's repository %q is no <owner>/<repository>", ReadCommand, root.Repo)
+		}
+		asks = append(asks, openPort.Ask(github.OpenRef{Owner: owner, Repo: repo}))
+	}
+	return index.Result{Writes: []index.Write{rootOut.Set(r)}, Requests: asks, Then: func(answers []any) (index.Result, error) {
+		lines := make([]string, 0, len(answers))
+		for i, a := range answers {
+			o := openPort.Answer(a)
+			lines = append(lines, fmt.Sprintf("%s: %d open issues and %d open pull requests, read %s", r.Roots[i].Repo,
+				len(o.Issues), len(o.Pulls), o.Read.UTC().Format(time.RFC3339)))
+		}
+		return index.Result{Text: strings.Join(lines, "\n")}, nil
+	}}, nil
+}
+
 // RootComponent reads the work root and the local work: an I/O component whose outside things
 // are the host's folders, the checkout's se.toml and this machine's worktrees, read at start and
-// after the host's events; it writes nothing. It asks no read of GitHub: the queue is complete
-// from the whole open lists the core holds (Derive).
+// after the host's events; it writes nothing outside. Its command ReadCommand asks the GitHub component
+// for each repository's open lists, from which the queue is complete (Derive).
 var RootComponent = index.Declare(RootName, "The work root and this machine's local work, which the work queue reads.",
 	index.IO(),
 	index.Config("dir", ".", "The checkout whose work root and worktrees it reads; a detached core runs in its root."),
-	rootOut, localOut,
+	rootOut, localOut, openPort,
+	index.Command(index.CommandDecl{
+		Name: ReadCommand, Usage: ReadCommand, Summary: "Read the open lists of the work root's repositories.", Group: "Work",
+		Class: index.Batch,
+		Help: "Reads the work root again and asks the GitHub component for the open issues and open pull requests of each of its " +
+			"repositories, every page of each, so the work queue is complete; it prints how many of each it read. `se work-queue` runs it where the queue is partial.",
+	}, read),
 	index.Inlet(func(_ string, read index.Reader, commit index.Commit) error {
 		dir, _ := read(index.ConfigPrefix + "dir").(string)
 		rs.mu.Lock()

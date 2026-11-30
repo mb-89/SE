@@ -1,11 +1,13 @@
 # SE's GitHub settings (docs/fleet.md "Repository settings"): on every push to main, daily and by
 # hand, one SE command applies fleet/settings.toml, the settings every repository that works with
 # SE needs (the merge options, main's ruleset, the Actions permissions and the labels), to every
-# repository of SE's owner that holds an se.toml, found by query. The run's summary lists each
-# change and each setting it could not apply; one it could not apply fails the run.
+# repository of SE's owner whose se.toml the token reads, found by query. The run's summary lists
+# each change, each setting it could not apply and each repository outside the token; only a
+# setting of a reachable repository it could not apply fails the run.
 #
-# The token is the repository secret SE_SETTINGS_TOKEN, a fine-grained token with Administration
-# read and write on the owner's repositories, read only as gh's GH_TOKEN and never printed. While
+# The token is the repository secret SE_SETTINGS_TOKEN, a fine-grained token whose repository
+# access is the repositories SE manages, with Administration read and write and Contents read on
+# each, read only as gh's GH_TOKEN and never printed. While
 # it is unset the run fails, naming it. No model runs here.
 name: repo-settings
 

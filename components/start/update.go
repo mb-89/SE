@@ -206,10 +206,11 @@ func heldPins(se string, pins []Pin, locked map[string][2]string) []string {
 		"file as it is; the issue that owns a pin moves it, run: " + command(se, "update") + " --pins"}, held...)
 }
 
-// placeLocked places each component at what se.lock records for the session, writing no lock: the
-// finder's `sync --frozen`, as CI installs.
+// placeLocked places each component for the session at what the local cache se.lock records,
+// where its pin still admits that release, and changes no tracked file: the finder's `sync`, as no
+// repository commits the cache (docs/modules.md "The lock").
 func placeLocked(ctx context.Context, w World, se, root, localConfig string) error {
-	code, out, errs := within(ctx, w.Run, root, finder(se, root, localConfig, "sync", "--quiet", "--frozen"), LoadTimeout)
+	code, out, errs := within(ctx, w.Run, root, finder(se, root, localConfig, "sync", "--quiet"), LoadTimeout)
 	if code != 0 {
 		return errors.New(refused(out, errs, code))
 	}
@@ -244,6 +245,54 @@ func PinnedBinary(ctx context.Context, w World, se, root string) (string, error)
 			name, version, filepath.ToSlash(placed), filepath.ToSlash(app))
 	}
 	return placed, nil
+}
+
+// PlaceSessionBinary puts the binary the moved SE pins for the session's checkout in place
+// (PinnedBinary) and points `~/.se/bin/<name>`, the `se` the session's shells run, at it, as the
+// start's core step does (se_bootstrap.py `link`), before any core restarts on it: an update that
+// left the old binary there sent `se boot` to it (SE#2229). Its line, and whether it is in place.
+func PlaceSessionBinary(ctx context.Context, w World, se, root string) (string, bool) {
+	binary, err := PinnedBinary(ctx, w, se, kernRoot(se, root))
+	if err != nil {
+		return "se: the session's se and its core stay on the binary they run, as the moved SE's pinned binary is not in place: " + err.Error(), false
+	}
+	stable, err := LinkBinary(binary)
+	if err != nil {
+		return "se: " + filepath.Base(binary) + " is in place, but " + filepath.ToSlash(stable) + " could not name it: " + err.Error(), false
+	}
+	return "se: ~/.se/bin/" + filepath.Base(stable) + " runs " + filepath.Base(binary) + ", the binary the moved SE pins", true
+}
+
+// versionSuffix is where `<name>-<version>[.exe]` begins its version.
+var versionSuffix = regexp.MustCompile(`-[0-9]`)
+
+// LinkBinary points `<dir>/<name>[.exe]` at binary `<dir>/<name>-<version>[.exe]`: a relative link
+// where the file system makes one, else a copy (se_bootstrap.py `link`). The stable path.
+func LinkBinary(binary string) (string, error) {
+	base := filepath.Base(binary)
+	ext := ""
+	if strings.HasSuffix(base, ".exe") {
+		ext = ".exe"
+	}
+	name := base
+	if at := versionSuffix.FindStringIndex(base); at != nil {
+		name = base[:at[0]]
+	}
+	stable := filepath.Join(filepath.Dir(binary), name+ext)
+	if stable == binary {
+		return stable, fmt.Errorf("%s names no version", base)
+	}
+	if err := os.Remove(stable); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return stable, err
+	}
+	if os.Symlink(base, stable) == nil {
+		return stable, nil
+	}
+	data, err := os.ReadFile(binary)
+	if err != nil {
+		return stable, err
+	}
+	return stable, os.WriteFile(stable, data, 0o755)
 }
 
 // PlaceWait bounds the placement of a pinned binary: a fetch, else a build with go.
@@ -340,19 +389,30 @@ func Update(ctx context.Context, w World, req Request) ([]string, bool) {
 	case s.Newest != nil && (oldSE == nil || oldSE.less(*s.Newest)) && s.Stays == "":
 		moved, broke := upgradeSE(ctx, w, se, root, SEState{Item: s.Item, Newest: s.Newest, Due: s.Newest})
 		failed = failed || broke
+		if broke {
+			moved += landingNote(ctx, s, se, root)
+		}
 		out = append(out, moved)
 		if !broke {
 			newSE = s.Newest
-			restarted, broke := RestartCores(ctx, w, se, root)
-			out = append(out, restarted...)
-			failed = failed || broke
+			line, placed := PlaceSessionBinary(ctx, w, se, root)
+			out = append(out, line)
+			failed = failed || !placed
+			if placed {
+				restarted, broke := RestartCores(ctx, w, se, root)
+				out = append(out, restarted...)
+				failed = failed || broke
+			}
 		}
 	default:
-		verdict := "current"
-		if s.Stays != "" && s.Newest != nil && versionOr(oldSE).less(*s.Newest) {
-			verdict = s.Stays
+		line := "SE: " + vtext(oldSE) + ", current"
+		if s.Newest != nil {
+			line = "SE: " + vtext(oldSE) + ", newest " + s.Newest.String() + ": current"
+			if s.Stays != "" && versionOr(oldSE).less(*s.Newest) {
+				line = "SE: " + vtext(oldSE) + ", newest " + s.Newest.String() + ": " + s.Stays + s.Landing
+			}
 		}
-		out = append(out, "SE: "+vtext(oldSE)+", "+verdict)
+		out = append(out, line)
 	}
 	guide := filepath.Join(se, filepath.FromSlash(guideFile))
 	sections := between(ctx, w, se, guide, "SE", oldSE, newSE)
@@ -438,7 +498,7 @@ func updateComponents(ctx context.Context, w World, req Request, paths map[strin
 		if shown == "" {
 			shown = "none"
 		}
-		out = append(out, name+": "+shown+" -> "+version+" (se.lock; commit it)")
+		out = append(out, name+": "+shown+" -> "+version+" (se.lock, a local cache)")
 		sections = append(sections, between(ctx, w, se, ownGuide(ctx, w, se, root, name), name, parseVersion(was), parseVersion(version))...)
 	}
 	out = append(out, left...)

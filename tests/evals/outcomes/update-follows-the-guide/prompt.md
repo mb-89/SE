@@ -19,7 +19,7 @@ SE update of project
 Checkout: main current with origin/main
 SE: 12.0.1 -> v13.0.0
 obs: pin ^10.3.2 -> ^11.0.0 (se.toml; commit it)
-obs: 10.3.2 -> 11.0.0 (se.lock; commit it)
+obs: 10.3.2 -> 11.0.0 (se.lock, a local cache)
 Upgrade guide: follow 2 sections in this order, every step and then its check, and commit after each:
 
 ## SE 13
