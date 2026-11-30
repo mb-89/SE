@@ -653,49 +653,34 @@ def tracker_references(text: str) -> list[tuple[int, str]]:
 SUITE_VERDICT, PUBLIC_CHECK_VERDICT = "suite", "public-check"
 
 
-def acceptance(root: Path, commit: str) -> list[str]:
-    """The one decision whether `commit`'s tree is acceptable on the integration branch: why not,
-    one line per check, or none. Each check needs a passing verdict recorded on exactly its tree
-    (scripts/verdicts.py): the suite (`work_tickets.py suite`: se.toml `[tests] checks`, the
-    complete suite and the suites beside it) and the public check unless se.toml turns it off.
-    `deliver`, every `push` (work, landing and integration branch alike), the pre-push hook
-    (`verified`), `integrate` and CI's `check` job (`accept`) call it; nothing else decides it
-    (work model "One acceptance")."""
-    verdicts = sibling("verdicts")
+def delivery_answer(root: Path, words: list[str]) -> str:
+    """The stdout of `se delivery <words> --worktree <root>` (components/delivery); its refusal
+    as a QueueError."""
     try:
-        commit = verdicts.git(root, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
-        refusals = [verdicts.refusal(
-            root, SUITE_VERDICT, commit,
-            f"check out {commit[:12]} clean and run work_tickets.py suite --worktree <checkout> "
-            "until it passes (deliver runs it), then push again; there is no other way past",
-        )]
-        if public_check_enabled(root):
-            refusals.append(verdicts.refusal(
-                root, PUBLIC_CHECK_VERDICT, commit,
-                f"run se public-check --repo <checkout> --rev {commit[:12]} until it passes "
-                "(deliver runs it), then push again",
-            ))
-    except ValueError as error:
-        return [f"cannot read the verdicts of {commit}: {error}"]
-    return [refusal for refusal in refusals if refusal]
+        return go_door.call(["delivery", words[0], "--worktree", str(root), *words[1:]])[1]
+    except go_door.GoDoorError as error:
+        raise QueueError(str(error).removeprefix("error: ")) from None
 
 
-def guard_pushed_tree(root: Path, commit: str) -> None:
-    refusals = acceptance(root, commit)
-    if refusals:
-        refuse_push(root, commit, refusals)
+def tree_refusals(root: Path, commit: str) -> list[str]:
+    """Why `commit`'s tree is not acceptable on the integration branch, one line per check, or
+    none: the one acceptance (`se delivery accept`, components/delivery/acceptance.go), which
+    `deliver`, every `push`, the pre-push hook, `integrate`, `release` and CI's `check` job ask;
+    nothing else decides it (work model "One acceptance")."""
+    return json.loads(delivery_answer(root, ["accept", "--json", "--rev", commit]))["refusals"]
 
 
-def refuse_push(root: Path, commit: str, refusals: list[str]) -> NoReturn:
-    raise QueueError(
-        f"Refusing to push {commit}: its tree is not acceptable on the integration branch "
-        f"{integration_branch(root)}; nothing was pushed:\n"
-        + "\n".join(f"  {refusal}" for refusal in refusals)
-    )
+def guard_push(root: Path, commit: str, integration: bool = False) -> str | None:
+    """Refuse a push of `commit` whose tree is not acceptable on the integration branch (`se
+    delivery guard-push`); with `integration`, a push of the integration branch itself, whose
+    landing without CI lets the integrator's status stand in: the line naming it, None where the
+    local verdicts passed."""
+    line = delivery_answer(root, ["guard-push", *(["--integration"] if integration else []), commit])
+    return line.strip() or None
 
 
 def misses(refusals: list[str], check: str) -> bool:
-    """Whether `acceptance`'s refusals name `check` (SUITE_VERDICT, PUBLIC_CHECK_VERDICT)."""
+    """Whether `tree_refusals` names `check` (SUITE_VERDICT, PUBLIC_CHECK_VERDICT)."""
     return any(refusal.startswith(f"{check}:") for refusal in refusals)
 
 
@@ -708,7 +693,7 @@ CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
     "The pull request names an open work issue": (("issue_rule", "landing_issue_rule"),),
     "The pull request states its release kind": (("release_kind_problems", "release_trailer"),),
     # The suite's tree check go-vet syncs kern lock-only first (se.toml [tests.checks.go-vet]).
-    "kern at the pin components/go.mod requires": (("run_suite", "run_suite"),),
+    "kern at the pin components/go.mod requires": (("run_acceptance", "run_suite"),),
     "Build the se binary the commit gate runs": "setup: builds the se binary the commit gate runs",
     "Gate the commits": (("push_gate", "push_gate"),),
     "The pull request's field report follows the template": (
@@ -716,8 +701,8 @@ CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
     "The changed files a template claims follow their templates": (
         ("claimed_files_problem", "claimed_files_problem"),),
     "Install obs's adapter component obs-html": "setup: installs what the suite's docs build reads",
-    "The complete suite and the suites beside it, within their budgets": (("run_suite", "run_suite"),),
-    "The tree is acceptable on main": (("guard_pushed_tree", "guard_pushed_tree"),),
+    "The complete suite and the suites beside it, within their budgets": (("run_acceptance", "run_suite"),),
+    "The tree is acceptable on main": (("run_acceptance", "guard_push"),),
     "Keep the suite's file seconds": "keeps the run's file seconds; checks nothing",
     "Keep the suite's test reports": "keeps the run's test reports; checks nothing",
     "The suite, the Go checks and kern-platforms of an earlier run of this tree":
@@ -731,61 +716,13 @@ CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
 
 
 def run_acceptance(root: Path) -> None:
-    """Run each check `acceptance` misses on HEAD, so its verdict is recorded on HEAD's tree, then
-    refuse what still fails: `deliver` calls it after merging the newest integration branch, whose
-    merge makes a tree no check has seen yet. A check that passed on exactly this tree runs no
-    second time."""
-    head = checked_git(root, "rev-parse", "HEAD").strip()
-    missing = acceptance(root, head)
-    if misses(missing, SUITE_VERDICT):
-        feedback.phase(f"acceptance: the suite on {head[:12]}")
-        run_suite(root)
-    if misses(missing, PUBLIC_CHECK_VERDICT):
-        feedback.phase(f"acceptance: the public check on {head[:12]}")
-        print(sibling("public_check_door").check(root, ["--rev", head])[1], end="")
-    guard_pushed_tree(root, head)
-
-
-def guard_integration_push(root: Path, commit: str) -> str | None:
-    """guard_pushed_tree for a push of the integration branch itself. Where se.toml on the
-    commit's first parent sets `[tests] ci = false` (docs/tests.md "Landing without CI"), the
-    integrator's status, accepted on the commit or on the head of the pull request that landed it,
-    stands in for missing local verdicts: the line naming it. None where the local verdicts
-    passed; with the setting off no status is read."""
-    refusals = acceptance(root, commit)
-    if not refusals:
-        return None
-    try:
-        without_ci = landing_without_ci(root, f"{commit}^", probe=False)
-    except QueueError:
-        without_ci = False  # a malformed setting accepts nothing: the local verdicts decide
-    if not without_ci:
-        refuse_push(root, commit, refusals)
-    try:
-        return f"Verified: {commit[:12]} carries {status_on_pushed(root, commit)}"
-    except QueueError as error:
-        refuse_push(root, commit, [*refusals, str(error)])
-
-
-def status_on_pushed(root: Path, commit: str) -> str:
-    """Why the integrator's status accepts `commit` for the integration branch: its own, or that
-    of the head of the pull request that landed it, for exactly its tree and suite hash."""
-    remote = remote_repo(root)
-    if remote is None or hand_off():
-        raise QueueError(f"the integrator's status {trust.STATUS_CONTEXT} could not be read: "
-                         "gh is not signed in or origin is missing")
-    sha = checked_git(root, "rev-parse", f"{commit}^{{commit}}").strip()
-    door = GitHub(root, remote)
-    integrator = trust.trust_settings(root, f"{sha}^").integrator or owner_repo(remote)["owner"]
-    tree, suite = tree_of(root, sha), trust.suite_hash(root, sha)
-    reasons = []
-    for head in dict.fromkeys([sha, *door.merged_heads(sha)]):
-        accepted, why = trust.judge_status(trust.newest_status(door.statuses(head)),
-                                           tree_hash=tree, suite=suite, integrator=integrator)
-        if accepted:
-            return f"{why} (on {head[:12]})"
-        reasons.append(f"{head[:12]}: {why}")
-    raise QueueError(f"no accepted status {trust.STATUS_CONTEXT}: " + "; ".join(reasons))
+    """Run each check the one acceptance misses on HEAD, so its verdict is recorded on HEAD's tree,
+    then refuse what still fails (`se delivery accept --run`): `deliver` calls it after merging the
+    newest integration branch, whose merge makes a tree no check has seen yet. A check that passed
+    on exactly this tree runs no second time."""
+    if go_door.route(["delivery", "accept", "--run", "--worktree", str(root)]) != 0:
+        raise QueueError("the one acceptance refused HEAD (se delivery accept --run; its reasons "
+                         "above); nothing was pushed")
 
 
 def run_public_check(root: Path, previous: str) -> None:
@@ -3043,10 +2980,10 @@ def push(root: Path, branch: str | None = None) -> None:
         guard_work_publication(root, branch)
         if merge_current_base(root, branch):
             push_gate(root, branch)  # the merge commit is gated as every pushed commit is
-    if branch == target and (accepted := guard_integration_push(root, branch)):
+    if branch == target and (accepted := guard_push(root, branch, integration=True)):
         print(accepted)
     elif branch != target:
-        guard_pushed_tree(root, branch)
+        guard_push(root, branch)
     git_push(root, ["-u", "origin", branch])
 
 
@@ -3465,7 +3402,7 @@ def deliver(root: Path) -> int:
     try:
         return delivered_pull_request(root, remote, branch, pull_request_body(issue, report), door)
     except BaseException:
-        sibling("late_push").restore(root / ".se" / "work", before)
+        restore_delivered_tip(root, before)
         raise
 
 
@@ -3640,11 +3577,19 @@ def delivered_pull_path(root: Path) -> Path:
     return root / ".se" / "work" / DELIVERED_PULL
 
 
-def record_delivered_tip(root: Path, branch: str, tip: str | None) -> dict[str, str] | None:
-    """Record `tip` as the delivered commit of `branch` (late_push.py); the record it replaced."""
+def record_delivered_tip(root: Path, branch: str, tip: str | None) -> str | None:
+    """Record `tip` as the delivered commit of `branch` (`se delivery delivered-tip`,
+    components/delivery/latepush.go): the record it replaced, as restore_delivered_tip takes it;
+    None where no tip is known, which records nothing."""
     if not tip:
-        return sibling("late_push").load(root / ".se" / "work")
-    return sibling("late_push").record(root / ".se" / "work", branch, tip)
+        return None
+    return delivery_answer(root, ["delivered-tip", "--branch", branch, "--tip", tip]).strip()
+
+
+def restore_delivered_tip(root: Path, before: str | None) -> None:
+    """Put back the record record_delivered_tip replaced (`before`); nothing where it recorded none."""
+    if before is not None:
+        delivery_answer(root, ["delivered-tip", "--restore", before])
 
 
 def record_delivered_pull(root: Path, number: int, description: Path) -> None:
@@ -7625,7 +7570,7 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
 
     def write_status(arguments: dict[str, object], _: str) -> None:
         sha = str(arguments["sha"])
-        refusals = acceptance(root, sha)
+        refusals = tree_refusals(root, sha)
         if verdict is None or sha != verdict["sha"] or refusals:
             raise QueueError(f"No verdict written on {sha[:12]}: the suite and the checks have not "
                              "passed on exactly its tree here; nothing was merged"
@@ -8087,7 +8032,7 @@ def integrate(
         landed = checked_git(root, "rev-parse", "HEAD").strip()
         feedback.phase(f"push {landing}")
         push_gate(root, landing)
-        guard_pushed_tree(root, landing)
+        guard_push(root, landing)
         git_push(root, ["--force", "origin", f"{landing}:refs/heads/{landing}"])
         # Said now, while kern still listens: once the core gives a relay step up, the client stops
         # listening, and the except's line below would be lost.
@@ -8479,7 +8424,7 @@ def record_fix(root: Path, branch: str) -> str:
         if public_check_enabled(root):
             feedback.phase("public check")
             run_public_check(root, old)
-        guard_pushed_tree(root, new)
+        guard_push(root, new)
     finally:
         run_git(root, "switch", "-q", "--discard-changes", target)
     old_plan = state.get("plan") if isinstance(state.get("plan"), dict) else {}
@@ -10897,7 +10842,7 @@ def run_push(root: Path, args: argparse.Namespace) -> int:
     try:
         push(root, branch)
     except BaseException:
-        sibling("late_push").restore(root / ".se" / "work", before)
+        restore_delivered_tip(root, before)
         raise
     return 0
 
@@ -11229,7 +11174,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     landing = f"{RELEASE_LANDING}{tag}"
     checked_git(root, "switch", "-q", "-C", landing)
     try:
-        if misses(acceptance(root, "HEAD"), SUITE_VERDICT):
+        if misses(tree_refusals(root, "HEAD"), SUITE_VERDICT):
             feedback.phase("the complete suite: no suite verdict on the base to carry")
             run_suite(root, read_ci=True)
         if public_check_enabled(root):
@@ -11238,7 +11183,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
         landed = checked_git(root, "rev-parse", "HEAD").strip()
         feedback.phase(f"push {landing}")
         push_gate(root, landing)
-        guard_pushed_tree(root, landing)
+        guard_push(root, landing)
         git_push(root, ["--force", "origin", f"{landing}:refs/heads/{landing}"])
     except Exception:
         abandon_landing(root, target, landing)
@@ -11306,9 +11251,9 @@ def read_back_release(root: Path, tag: str) -> str:
 
 def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
     """Refuse to tag `commit` as `tag` unless its exact tree carries the passing verdicts the one
-    acceptance logic asks (`acceptance`), however the release is called: a release chained after a
+    acceptance logic asks (`tree_refusals`), however the release is called: a release chained after a
     failed landing tags nothing (SE#2116, v23.0.0)."""
-    refusals = acceptance(root, commit)
+    refusals = tree_refusals(root, commit)
     if refusals:
         raise QueueError(
             f"Cannot release {tag}: the tree of {commit[:12]}, which it would tag, is not accepted; "

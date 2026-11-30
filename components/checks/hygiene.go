@@ -204,11 +204,10 @@ type KnownFact struct {
 }
 
 // KnownFacts are the known facts, by name. A fact joins at "warn" where a second computation
-// stands, and its landing that removes the last sets "error".
-var KnownFacts = map[string]KnownFact{
-	"acceptance": {"scripts/work_tickets.py:acceptance", []string{"verdicts.refusal"}, levelError,
-		`whether a tree is acceptable on the integration branch (work model "One acceptance")`},
-}
+// stands, and its landing that removes the last sets "error". The one acceptance left the list
+// when its computation moved to Go (components/delivery/acceptance.go `Acceptance`), which the
+// scripts ask through `se delivery accept` and `guard-push` and compute nowhere.
+var KnownFacts = map[string]KnownFact{}
 
 var registryName = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
 

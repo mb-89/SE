@@ -210,16 +210,84 @@ var publicCheck = publiccheck.Main
 
 func init() {
 	add("accept", command{
-		usage: "--worktree WORKTREE [--rev REV] [--run]",
+		usage: "--worktree WORKTREE [--rev REV] [--run | --json]",
 		doc: "say whether a commit's tree is acceptable on the integration branch, the one decision deliver, push, the pre-push hook, integrate and " +
 			`CI's check job read (work model "One acceptance"): exit code 0 with one line, 1 naming each verdict it misses and its remedy`,
 		flags: func(fs *flag.FlagSet) {
 			worktreeFlag(fs, true)
 			fs.String("rev", "HEAD", "the commit judged (default HEAD)")
 			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD, as deliver does")
+			fs.Bool("json", false, `print {"refusals": [...]}, each verdict the tree misses with its remedy (none where it is accepted), exit code 0: integrate's and release's read`)
 		},
 		run: runAccept,
 	})
+	add("guard-push", command{
+		usage: "--worktree WORKTREE [--integration] COMMIT",
+		doc: "refuse a push of COMMIT whose tree is not acceptable on the integration branch, as push, integrate and release guard their pushes; " +
+			"with --integration, a push of the integration branch itself, where a landing without CI lets the integrator's status stand in, " +
+			"the line naming it printed: exit code 0, else 1 naming each verdict it misses",
+		flags: func(fs *flag.FlagSet) {
+			worktreeFlag(fs, true)
+			fs.Bool("integration", false, "the push is of the integration branch itself")
+		},
+		run: runGuardPush,
+	})
+	add("delivered-tip", command{
+		usage: "--worktree WORKTREE (--branch BRANCH --tip TIP | --restore JSON)",
+		doc: "record TIP as the delivered commit of BRANCH, the record a later push of the branch is judged by (docs/fleet.md \"Late push\"), " +
+			"printing the record it replaced as JSON (null for none); --restore puts a printed record back",
+		flags: func(fs *flag.FlagSet) {
+			worktreeFlag(fs, true)
+			fs.String("branch", "", "the delivered branch")
+			fs.String("tip", "", "its delivered commit")
+			fs.String("restore", "", "a record delivered-tip printed, to put back")
+		},
+		run: runDeliveredTip,
+	})
+}
+
+func runGuardPush(ctx context.Context, c *call) error {
+	root, err := c.root("guard-push")
+	if err != nil {
+		return err
+	}
+	if c.fs.NArg() != 1 {
+		return usage(c, "guard-push: the following arguments are required: COMMIT")
+	}
+	commit := c.fs.Arg(0)
+	if !c.boolean("integration") {
+		return GuardPushedTree(ctx, root, commit)
+	}
+	line, err := GuardIntegrationPush(ctx, root, commit, NewFeedback(c.stderr))
+	if err == nil && line != "" {
+		fmt.Fprintln(c.stdout, line)
+	}
+	return err
+}
+
+func runDeliveredTip(_ context.Context, c *call) error {
+	root, err := c.root("delivered-tip")
+	if err != nil {
+		return err
+	}
+	work := filepath.Join(root, ".se", "work")
+	if c.set("restore") {
+		var before *Delivered
+		if err := json.Unmarshal([]byte(c.str("restore")), &before); err != nil {
+			return refuse("delivered-tip: --restore %q is no record delivered-tip printed: %v", c.str("restore"), err)
+		}
+		return RestoreDelivered(work, before)
+	}
+	if c.str("branch") == "" || c.str("tip") == "" {
+		return usage(c, "delivered-tip: the following arguments are required: --branch and --tip, or --restore")
+	}
+	before, err := RecordDelivered(work, c.str("branch"), c.str("tip"))
+	if err != nil {
+		return err
+	}
+	data, _ := json.Marshal(before)
+	fmt.Fprintln(c.stdout, string(data))
+	return nil
 }
 
 func runAccept(ctx context.Context, c *call) error {
@@ -243,6 +311,11 @@ func runAccept(ctx context.Context, c *call) error {
 		refusals, err := Acceptance(ctx, root, rev)
 		if err != nil {
 			return err
+		}
+		if c.boolean("json") {
+			data, _ := json.Marshal(map[string][]string{"refusals": append([]string{}, refusals...)})
+			fmt.Fprintln(c.stdout, string(data))
+			return nil
 		}
 		if len(refusals) > 0 {
 			lines := make([]string, len(refusals))

@@ -388,8 +388,7 @@ def test_the_suite_notes_its_time_and_limit_in_the_metrics_line(checkout, tmp_pa
     assert 0 < line["suite_seconds"] <= line["wall_seconds"]
 
 
-# A push of the work branch after its delivery (docs/fleet.md "Late push", scripts/late_push.py).
-late_push = work_tickets.sibling("late_push")
+# A push of the work branch after its delivery (docs/fleet.md "Late push", components/delivery/latepush.go).
 WORK_BRANCH = "fix/topic-20261114"
 
 
@@ -420,7 +419,7 @@ def test_push_redeliver_records_its_tip_first_so_even_the_refusing_setting_lets_
     git(checkout, "config", "core.hooksPath", str(PROJECT / ".githooks"))
     assert work_tickets.main(["push", "--redeliver", "--worktree", str(checkout)]) == 0
     assert "late push" not in "".join(capfd.readouterr())
-    assert late_push.load(checkout / ".se" / "work") == {"branch": WORK_BRANCH, "tip": later}
+    assert fake_processes_module.delivered_tip(checkout / ".se" / "work") == {"branch": WORK_BRANCH, "tip": later}
 
 
 def test_a_failed_redelivery_push_puts_the_record_back(checkout, monkeypatch):
@@ -432,7 +431,7 @@ def test_a_failed_redelivery_push_puts_the_record_back(checkout, monkeypatch):
 
     monkeypatch.setattr(work_tickets, "push", refused)
     assert work_tickets.main(["push", "--redeliver", "--worktree", str(checkout)]) == 1
-    assert late_push.load(checkout / ".se" / "work") == {"branch": WORK_BRANCH, "tip": tip}
+    assert fake_processes_module.delivered_tip(checkout / ".se" / "work") == {"branch": WORK_BRANCH, "tip": tip}
 
 
 # Landing without CI (docs/tests.md "Landing without CI"): where se.toml on the pushed commit's parent sets
@@ -488,9 +487,14 @@ def without_ci(root: Path) -> str:
     return commit(root, name="later.txt")
 
 
-def test_without_ci_push_accepts_the_status_as_the_hook_does(checkout, host, capfd):
+def test_without_ci_push_accepts_the_status_as_the_hook_does(checkout, host, capfd, fake_processes):
+    """push prints the line by which the guard of an integration-branch push accepts the
+    integrator's status and pushes; which status it accepts is the Go guard's tests'
+    (components/delivery/verified_test.go TestWithoutCITheGuardAsksCiTrustOfTheStatusesOfEachHead)."""
     head = without_ci(checkout)
     host.write(checkout, head)
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery({
+        "guard-push": f"Verified: {head[:12]} carries the integrator alice's status {CONTEXT}: tree x passed\n"}))
     pushed, output = push_main(checkout, capfd)
     assert pushed, output
     assert origin_main(checkout) == git(checkout, "rev-parse", "HEAD")

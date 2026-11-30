@@ -339,3 +339,64 @@ func TestWithCITheGuardReadsNoStatus(t *testing.T) {
 		})
 	}
 }
+
+// `accept --json` lists each verdict a tree misses, none where it is accepted, exit code 0: the
+// answer integrate's and release's checks read.
+func TestAcceptJSONListsWhatATreeMissesAndNothingOnceAccepted(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	code, out, errs := f.run("accept", "--json", "--rev", head, "--worktree", f.root)
+	var answer struct{ Refusals []string }
+	if code != 0 || json.Unmarshal([]byte(out), &answer) != nil || len(answer.Refusals) != 2 ||
+		!strings.HasPrefix(answer.Refusals[0], "suite: no verdict is recorded for commit "+head[:12]) {
+		t.Fatalf("accept --json of an unchecked tree exits %d: %q%s", code, out, errs)
+	}
+	f.accepted(head)
+	if code, out, _ := f.run("accept", "--json", "--rev", head, "--worktree", f.root); code != 0 || out != `{"refusals":[]}`+"\n" {
+		t.Fatalf("accept --json of an accepted tree exits %d: %q", code, out)
+	}
+}
+
+// `guard-push` refuses a push whose tree misses a verdict, naming it, and lets an accepted one
+// through; with --integration, a landing without CI asks the integrator's status (verified.go).
+func TestGuardPushRefusesAnUnacceptedTreeAndLetsAnAcceptedOneThrough(t *testing.T) {
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	code, _, errs := f.run("guard-push", "--worktree", f.root, head)
+	if code != 1 || !strings.Contains(errs, "Refusing to push "+head) || !strings.Contains(errs, "suite: no verdict is recorded") {
+		t.Fatalf("an unaccepted push exits %d: %s", code, errs)
+	}
+	f.accepted(head)
+	for _, args := range [][]string{{"guard-push", "--worktree", f.root, head}, {"guard-push", "--integration", "--worktree", f.root, head}} {
+		if code, out, errs := f.run(args...); code != 0 || out != "" {
+			t.Fatalf("%v exits %d: %q%s", args, code, out, errs)
+		}
+	}
+	if code, _, _ := f.run("guard-push", "--worktree", f.root); code != 2 {
+		t.Fatalf("guard-push without a commit exits %d, want the usage error's 2", code)
+	}
+}
+
+// `delivered-tip` records a branch's delivered tip, printing the record it replaced (null for
+// none), and `--restore` puts that record back, removing the file where there was none.
+func TestDeliveredTipRecordsAndRestores(t *testing.T) {
+	root := t.TempDir()
+	code, out, errs := run(t, "delivered-tip", "--worktree", root, "--branch", "topic", "--tip", "abc")
+	if code != 0 || out != "null\n" {
+		t.Fatalf("the first record exits %d: %q%s", code, out, errs)
+	}
+	code, out, _ = run(t, "delivered-tip", "--worktree", root, "--branch", "topic", "--tip", "def")
+	if code != 0 || out != `{"branch":"topic","tip":"abc"}`+"\n" {
+		t.Fatalf("the second record exits %d: %q", code, out)
+	}
+	work := filepath.Join(root, ".se", "work")
+	if got := delivery.LoadDelivered(work); got == nil || got.Tip != "def" {
+		t.Fatalf("the record holds %+v", got)
+	}
+	if code, _, errs := run(t, "delivered-tip", "--worktree", root, "--restore", strings.TrimSpace(out)); code != 0 || delivery.LoadDelivered(work).Tip != "abc" {
+		t.Fatalf("a restore exits %d: %s", code, errs)
+	}
+	if code, _, _ := run(t, "delivered-tip", "--worktree", root, "--restore", "null"); code != 0 || delivery.LoadDelivered(work) != nil {
+		t.Fatalf("restoring none leaves %+v", delivery.LoadDelivered(work))
+	}
+}

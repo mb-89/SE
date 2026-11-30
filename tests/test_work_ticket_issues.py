@@ -75,7 +75,8 @@ def missing_program(invocation: fake_programs.Invocation) -> None:
 def accepted(monkeypatch):
     """The tree is acceptable on the integration branch: a test of what deliver and push do besides
     the one acceptance, whose own tests are tests/test_push_guard.py."""
-    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
     monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
 
 @pytest.fixture
@@ -1377,10 +1378,10 @@ def test_deliver_records_the_tip_it_delivers(worktree, gh, monkeypatch, capsys, 
         work_tickets.process_door, "run",
         fake_programs.passing,
     )
-    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") is None
+    assert fake_programs.delivered_tip(worktree / ".se" / "work") is None
 
     assert run(worktree, "deliver") == 0
-    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") == {
+    assert fake_programs.delivered_tip(worktree / ".se" / "work") == {
         "branch": BRANCH, "tip": TIP}
 
 
@@ -1395,7 +1396,7 @@ def test_a_deliver_that_fails_after_recording_puts_the_record_back(
 
     monkeypatch.setattr(work_tickets, "push", refused)
     assert run(worktree, "deliver") == 1
-    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") is None
+    assert fake_programs.delivered_tip(worktree / ".se" / "work") is None
 
 
 @pytest.mark.parametrize(
@@ -2925,7 +2926,7 @@ def test_integrate_runs_the_checks_and_closes_only_the_pull_request_for_an_autho
     monkeypatch.setattr(work_tickets, "run_gh", run_gh)
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: True)
     monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
-    monkeypatch.setattr(work_tickets, "guard_pushed_tree", lambda root, commit: None)
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
     suite_runner = work_tickets.run_suite
     suite_calls: list[Path] = []
     monkeypatch.setattr(work_tickets, "run_suite",

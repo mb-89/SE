@@ -525,34 +525,6 @@ def se_template(invocation: Invocation) -> Answer:
     return Answer(done["code"], done["stdout"], done["stderr"])
 
 
-def is_se_delivery(invocation: Invocation) -> bool:
-    """A call of the Go delivery component's verb, `se delivery <command>` (components/delivery), as
-    a `work_tickets.py` command that routes to it runs it (scripts/go_door.py `route`)."""
-    return is_se(invocation) and invocation.words[1:2] == ["delivery"]
-
-
-def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None) -> Handler:
-    """A handler answering `se delivery <command>` for a test of what a Python caller does with a
-    delivery command: the route's probe (`<command> --help`) with 0, each command from `answers` (an
-    Answer, its stdout, its exit code, or a handler of the invocation). What a delivery command does
-    is its Go tests' (components/delivery), so no Python twin computes it; a command `answers` does
-    not name fails the test, naming it."""
-    given = answers or {}
-
-    def answer(invocation: Invocation) -> Answer | subprocess.CompletedProcess | int | str | None:
-        lead = invocation.words[2] if len(invocation.words) > 2 else ""
-        if invocation.words[3:] == ["--help"]:
-            return Answer(0, f"usage: se delivery {lead}\n")
-        if lead not in given:
-            pytest.fail(f"{OWNER}: no fake answers `{invocation.text()}`, a Go delivery command; give the test's "
-                        "fake_processes fixture a handler: fake_processes.on(is_se_delivery, "
-                        f"se_delivery({{{lead!r}: <answer>}})), both from {OWNER}", pytrace=False)
-        reply = given[lead]
-        return reply(invocation) if callable(reply) else reply
-
-    return answer
-
-
 def is_public_check(invocation: Invocation) -> bool:
     """A run of the public check's command line, `se public-check <flags>` (components/public-check),
     not one of its text verbs, which their recording answers (tests/go_answers.py)."""
@@ -858,6 +830,8 @@ class FakeProcesses:
             return queue_status()
         if is_queue_init(invocation):
             return queue_init
+        if is_delivery_verdict(invocation):
+            return delivery_verdict
         if is_se_delivery(invocation):
             return se_delivery()
         if is_issues_intake(invocation):
@@ -951,17 +925,25 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
 
 def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[..., subprocess.CompletedProcess]:
     """A stand-in for `process_door.run` that a test sets to answer its programs with `other`: the
-    Go template engine's calls still get its fake's answers (`se_template`), as a script's own reads
-    depend on them."""
+    Go template engine's calls and the one acceptance's reads still get their fakes' answers
+    (`se_template`, `delivery_verdict`), as a script's own reads depend on them."""
     def run(arguments, **options) -> subprocess.CompletedProcess:
         invocation = Invocation(arguments, dict(options))
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return completed(invocation, se_recorded(invocation))
         if is_se_template(invocation):
             return completed(invocation, se_template(invocation))
+        if is_delivery_verdict(invocation):
+            return completed(invocation, delivery_verdict(invocation))
         return other(arguments, **options)
     return run
 
 
 #: `templates_or` where every other program passes with no output (the public check, a child process).
 passing = templates_or(lambda arguments, **_: subprocess.CompletedProcess(arguments, 0, "", ""))
+
+
+# The Go delivery component's answers, kept in their own file (tests/fake_delivery.py), which reads
+# this one's Invocation and Answer: imported last, once both are defined.
+from fake_delivery import (  # noqa: E402
+    calling_work_tickets, delivered_tip, delivery_verdict, is_delivery_verdict, is_se_delivery, se_delivery)

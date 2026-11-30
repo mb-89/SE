@@ -35,7 +35,8 @@ SPEC.loader.exec_module(work_tickets)
 def accepted(monkeypatch):
     """The tree is acceptable on the integration branch: a test of what deliver and push do besides
     the one acceptance, whose own tests are tests/test_push_guard.py."""
-    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
     monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
 
 @pytest.fixture
@@ -2089,7 +2090,7 @@ def test_stop_check_without_gh_judges_by_the_recorded_pull_request_and_else_fail
     assert stop_hook(root, monkeypatch, capsys) == {}
     assert not (root / ".se" / "work" / work_tickets.STOP_COUNT).exists()  # a pass resets the count
     # docs/fleet.md "Late push": the delivery without gh records its Branch tip as deliver does
-    recorded = work_tickets.sibling("late_push").load(root / ".se" / "work")
+    recorded = fake_processes_module.delivered_tip(root / ".se" / "work")
     assert recorded is not None and recorded["branch"] == work_tickets.current_branch(root)
     assert recorded["tip"] == work_tickets.BRANCH_TIP_PATTERN.search(delivered_description(root))[1]
 
