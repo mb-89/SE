@@ -262,7 +262,7 @@ func TestTheUpdateOfTheIssueThatOwnsAPinTakesSEAcrossItsMajorMovesEveryOwnPinAnd
 	if !ok {
 		t.Fatal(again)
 	}
-	equal(t, again[2:], []string{"SE: 3.0.0, current", "Upgrade guide: no section lies between the versions; the update is done"})
+	equal(t, again[2:], []string{"SE: 3.0.0, newest 3.0.0: current", "Upgrade guide: no section lies between the versions; the update is done"})
 }
 
 func TestTheUpdateMovesNoPinAComponentHoldsAndNamesTheRepositoryThatDoes(t *testing.T) {
@@ -328,7 +328,7 @@ func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
 	equal(t, readFile(t, filepath.Join(runtime, "kern.path")), pinned+"\n")
 	again, _ := start.Update(ctx, w, r.request())
 	equal(t, len(c.ran), 2) // SE stayed: nothing restarted
-	equal(t, again[2], "SE: 3.0.0, current")
+	equal(t, again[2], "SE: 3.0.0, newest 3.0.0: current")
 }
 
 func TestTheRestartStopsAndStartsEachStandingCoreAndHandsItTheSessionsStart(t *testing.T) {
