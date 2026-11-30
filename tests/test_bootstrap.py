@@ -1049,7 +1049,7 @@ def test_a_local_file_that_does_not_say_off_leaves_the_hooks_on(machine, text):
     assert kern_calls(machine) and "no core at this start" not in greeting_call(machine)
 
 
-# --binary (RUNME.conf's `get se` line): the binary placed and linked, nothing started. It writes
+# --binary (the `get se` entry of se.toml's [runme]): the binary placed and linked, nothing started. It writes
 # into the SE it runs from (.se/.runtime/runme-se), so these run with an SE of their own.
 def placed(machine: Machine, root: Path) -> None:
     """The binary in place and linked as its stable name, RUNME's record written, nothing started."""

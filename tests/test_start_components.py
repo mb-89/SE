@@ -152,7 +152,7 @@ def test_a_start_with_every_component_placed_at_its_locked_commit_asks_no_remote
 
 
 # The tree's runtimes (docs/components.md "Runtimes"): the union over the tree, checked before any
-# component runs, what RUNME.conf gets got through RUNME.
+# component runs, what se.toml's [runme] entries get got through RUNME.
 
 
 def test_a_tree_needing_two_runtimes_one_missing_stops_the_start_before_any_component_runs_naming_it(tree):
@@ -166,23 +166,23 @@ def test_a_tree_needing_two_runtimes_one_missing_stops_the_start_before_any_comp
     assert stopped, "the core never starts"
     assert lines[0] == ("the component tree needs 1 runtime this machine lacks; no component "
                         "runs until each is present:")
-    assert lines[1:] == ["  go ^1.22 (for se -> lib): missing; RUNME.conf names no way to get it: add a line "
-                         "get go <way> <what> (RUNME.sh's header), or install go yourself"]
+    assert lines[1:] == ["  go ^1.22 (for se -> lib): missing; se.toml [runme] names no way to get it: add an "
+                         "entry get go <way> <what> (RUNME.sh's header), or install go yourself"]
     assert not (tree.root / se_modules.LOCK).exists(), "nothing locked"
 
 
-def test_a_runtime_runme_conf_gets_is_got_through_runme_and_the_start_goes_on(tree):
+def test_a_runtime_the_runme_entries_get_is_got_through_runme_and_the_start_goes_on(tree):
     tree.release("lib", "1.0.0", '[runtimes]\ngo = "^1.22"\n')
     tree.list({"git.example.org/team": ["lib"]})
-    tree.components('[components.lib]\nversion = "^1"\n')
-    write(tree.root / "RUNME.conf", "path ~/.local/bin\nget go apt golang\nget go unix ./get-go.sh\nrun se\n")
+    tree.components('[components.lib]\nversion = "^1"\n\n' + se_runtimes.runme_settings(
+        ["path ~/.local/bin", "get go apt golang", "get go unix ./get-go.sh", "run se"]))
     tree.machine({}, {"go": "1.23.0"})
 
     lines, stopped = tree.start()
 
     assert not stopped
-    assert lines == ["runtime go 1.23.0: got through RUNME.conf (for se -> lib)"]
-    conf = (tree.root / se_runtimes.GET_DIR / "RUNME.conf").read_text(encoding="utf-8").splitlines()
+    assert lines == ["runtime go 1.23.0: got through RUNME (for se -> lib)"]
+    conf = se_runtimes.runme_lines(tree.root / se_runtimes.GET_DIR)
     assert conf[0] == f"path {(Path.home() / '.local' / 'bin').as_posix()}"
     assert conf[1:3] == ["need go command go", "get go apt golang"]
     assert conf[3].startswith("get go unix cd ") and conf[3].endswith(" && ./get-go.sh"), "a command runs in the root"
@@ -192,8 +192,8 @@ def test_a_runtime_runme_conf_gets_is_got_through_runme_and_the_start_goes_on(tr
 def test_a_runtime_runme_cannot_get_or_at_a_version_its_range_refuses_is_named_with_the_remedy(tree):
     tree.release("lib", "1.0.0", '[runtimes]\ngo = "^1.22"\npython = "^3.12"\n')
     tree.list({"git.example.org/team": ["lib"]})
-    tree.components('[runtimes]\npython = "^3.11"\n\n[components.lib]\nversion = "^1"\n')
-    write(tree.root / "RUNME.conf", "get go apt golang\nrun se\n")
+    tree.components('[runtimes]\npython = "^3.11"\n\n[components.lib]\nversion = "^1"\n\n'
+                    + se_runtimes.runme_settings(["get go apt golang", "run se"]))
     tree.machine({"python": "3.11.4"})
 
     lines, stopped = tree.start()

@@ -50,8 +50,8 @@ settings, so a new repository takes no hand work. Its kinds are `python-library`
   templates are copied from SE's root, their one owner.
   - `software` holds what every kind has: AGENTS.md, `docs/` with `docs/upgrading.md`,
     `release.toml` with the release and branch cleanup workflows, and `.github/settings.toml`.
-  - Each kind adds its README, RUNME.conf, `se.toml`, code and tests, and its `check` and `hot`
-    workflows; a library's kind adds an empty `templates/` for its language's templates.
+  - Each kind adds its README, `se.toml` with RUNME's entries, code and tests, and its `check` and
+    `hot` workflows; a library's kind adds an empty `templates/` for its language's templates.
   - An application gets kern's template as `se new app` writes it, and `software` adds only the
     files it lacks.
 - **The first run:** where the repository has no `main`, the command commits every file as the

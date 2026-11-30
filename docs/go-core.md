@@ -845,8 +845,8 @@ Not coming back, and no issue brings them back without the owner:
 - the Go line's other `se rules` and its `golangci-lint`, `biome` and `deadcode` steps;
 - `build.sh`: the binary arrives as a release ([How the binary arrives](#how-the-binary-arrives)).
   `RUNME.sh` came back on 17 Nov, when the owner made it the generic installer every tool has
-  (`des-016`): it installs what RUNME.conf declares and starts no core, and SE's binary still
-  arrives as a release, built only where none matches.
+  (`des-016`): it installs what se.toml's `[runme]` declares and starts no core, and SE's binary
+  still arrives as a release, built only where none matches.
 
 ## Measurements
 
