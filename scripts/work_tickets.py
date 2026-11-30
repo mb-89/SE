@@ -12377,7 +12377,17 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     integrate lands (landing_plan), then tag it, or leave the tag to the release workflow. Where gh
     is not signed in and kern's relay serves no door, the plan is printed for the session and None
     returned: `release --read-back <tag>` finishes. A version without its tag is tagged as it is;
-    nothing integrated since the last release releases nothing."""
+    nothing integrated since the last release releases nothing. Where release.toml owns the
+    version (releases_by_landing), each landing was the release: it names the version and writes
+    nothing."""
+    if releases_by_landing(root):
+        version = project_version(root)
+        if version is None:
+            return (f"Release off: no version in {root / RELEASE_FILE}; {RELEASE_FILE_REMEDY}, "
+                    "for example version = \"0.1.0\", to release")
+        return (f"Nothing to release: {RELEASE_FILE} owns the version, v{version_text(version)}, "
+                "which each landing raises by its Release kind; the repository's release workflow "
+                f"cuts its tag on the push to {integration_branch(root)}")
     if project_version(root) is None:
         return (f"Release off: no project.version in {root / 'se.toml'}; {VERSION_REMEDY} to "
                 "release")

@@ -99,6 +99,20 @@ def test_the_landing_regenerates_what_release_build_copies_the_version_into(
         capsys.readouterr().out)
 
 
+def test_release_reads_the_version_from_release_toml_and_writes_nothing(
+        main_checkout, monkeypatch, capsys):
+    software_template_on_main(main_checkout, "0.2.0")
+    before = git_run(main_checkout, "rev-parse", "HEAD", check=True).stdout
+
+    assert work_tickets.main(["release", "--worktree", str(main_checkout)]) == 0
+    out = capsys.readouterr().out
+    assert "Release off" not in out
+    assert ("Nothing to release: release.toml owns the version, v0.2.0, which each landing raises "
+            "by its Release kind; the repository's release workflow cuts its tag on the push to "
+            "main") in out
+    assert git_run(main_checkout, "rev-parse", "HEAD", check=True).stdout == before
+
+
 def test_release_toml_is_the_one_owner_and_se_toml_s_version_beside_it_is_refused(tmp_path):
     (tmp_path / "release.toml").write_text(RELEASE.format(version="0.1.0"), encoding="utf-8")
     (tmp_path / "se.toml").write_text('[project]\nversion = "0.1.0"\n', encoding="utf-8")
