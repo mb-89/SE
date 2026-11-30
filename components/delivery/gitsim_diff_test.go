@@ -41,6 +41,9 @@ func (s *gitSim) diffRange(r *simRepo, spec string) (map[string]string, map[stri
 }
 
 func (s *gitSim) diff(r *simRepo, args []string) (string, *refusal) {
+	if len(args) == 2 && args[0] == "--name-only" && args[1] == "--diff-filter=U" {
+		return lines(r.conflicts), nil // the files a merge stopped in
+	}
 	unified, nameStatus, nul := 3, false, false
 	src, dst := "a/", "b/"
 	var spec string

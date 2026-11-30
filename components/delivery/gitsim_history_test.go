@@ -46,6 +46,13 @@ func (s *gitSim) mergeBase(r *simRepo, args []string) (string, *refusal) {
 }
 
 func (s *gitSim) merge(r *simRepo, args []string, env []string) (string, *refusal) {
+	if len(args) == 1 && args[0] == "--abort" {
+		if r.conflicts == nil {
+			return "", refusedWith(128, "fatal: There is no merge to abort (MERGE_HEAD missing).")
+		}
+		r.conflicts = nil
+		return "", nil
+	}
 	var plain []string
 	message := ""
 	ffOnly := false
@@ -116,6 +123,7 @@ func (s *gitSim) merge(r *simRepo, args []string, env []string) (string, *refusa
 	}
 	if len(conflicts) > 0 {
 		sort.Strings(conflicts)
+		r.conflicts = conflicts // the merge stops in them, its tree left as it was
 		var said []string
 		for _, name := range conflicts {
 			said = append(said, "CONFLICT (content): Merge conflict in "+name)
@@ -156,6 +164,9 @@ func (s *gitSim) remoteRepo(r *simRepo, name string) (*simRepo, *refusal) {
 		return nil, refusedWith(128, "fatal: '%s' does not appear to be a git repository", name)
 	}
 	other := s.repos[canonical(url)]
+	if dir, aliased := s.aliases[url]; other == nil && aliased {
+		other = s.repos[dir]
+	}
 	if other == nil {
 		return nil, refusedWith(128, "fatal: '%s' does not appear to be a git repository", url)
 	}

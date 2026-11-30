@@ -496,17 +496,34 @@ func issueRule(ctx context.Context, c *call) error {
 			return usage(c, "issue-rule: --labels must be a JSON list: %v", err)
 		}
 	}
-	state := strings.ToLower(c.str("state"))
+	var number *int
+	if hasWork {
+		number = &work
+	}
+	verdict, err := issueRuleVerdict(ctx, string(data), c.str("what"), c.str("tracker"), number, c.str("state"), labels, read, c.str("done"))
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(c.stdout, verdict)
+	return nil
+}
+
+// issueRuleVerdict is the issue rule on the description body (what names it in the refusal), whose
+// work issue number on tracker (nil for an authorized fix) was read already: its state ("" the open
+// one intake took) and, where read, its labels. `deliver` runs it on the description it is about to
+// post, integrate (through `issue-rule`) on the work pull request's. The verdict, or a refusal
+// naming the remedy and done (work_tickets.py `issue_rule`).
+func issueRuleVerdict(ctx context.Context, body, what, tracker string, work *int, state string, labels []any, read bool, done string) (string, error) {
+	state = strings.ToLower(state)
 	if state == "" {
 		state = "open"
 	}
-	tracker := c.str("tracker")
 	where := host(tracker)
 	if where == "" {
 		where = "github.com"
 	}
 	known := func(_ context.Context, wanted int) (map[string]any, error) {
-		if !hasWork || wanted != work {
+		if work == nil || wanted != *work {
 			return nil, nil
 		}
 		item := map[string]any{"state": state, "labels": []any{map[string]any{"name": workLabel}}}
@@ -516,27 +533,26 @@ func issueRule(ctx context.Context, c *call) error {
 		return item, nil
 	}
 	var lines []string
-	named, err := namesWorkIssue(ctx, issueDoor{repository: slug(tracker), host: where, issue: known}, string(data), &lines, false)
+	named, err := namesWorkIssue(ctx, issueDoor{repository: slug(tracker), host: where, issue: known}, body, &lines, false)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if named {
 		switch {
-		case !hasWork:
-			fmt.Fprintln(c.stdout, "passed (authorized fix)")
+		case work == nil:
+			return "passed (authorized fix)", nil
 		case read:
-			fmt.Fprintln(c.stdout, "passed")
+			return "passed", nil
 		default:
-			fmt.Fprintln(c.stdout, "passed (its labels not read)")
+			return "passed (its labels not read)", nil
 		}
-		return nil
 	}
 	said := strings.Join(lines, " ")
 	if said == "" {
 		said = " it names no issue"
 	}
-	return refuse("%s fails the issue rule, which deliver and integrate run for the project's CI (se delivery pr-issues):%s; %s; %s",
-		c.str("what"), said, IssueRemedy, c.str("done"))
+	return "", refuse("%s fails the issue rule, which deliver and integrate run for the project's CI (se delivery pr-issues):%s; %s; %s",
+		what, said, IssueRemedy, done)
 }
 
 func init() {

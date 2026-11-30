@@ -40,6 +40,25 @@ func UseRelay(r Relay) (restore func()) {
 	return func() { relayFor = before }
 }
 
+// UseStep makes step the GitHub step of every call deliver runs in (nil: none), until the returned
+// restore.
+func UseStep(step Step) (restore func()) {
+	before := stepFor
+	stepFor = func(context.Context, string) Step { return step }
+	return func() { stepFor = before }
+}
+
+// DefaultReleaseKind is the release kind field-report --draft proposes.
+func DefaultReleaseKind(branch, issueBody string, version *[3]int) string {
+	return defaultReleaseKind(branch, issueBody, version)
+}
+
+// PlatformLegs are the kern-platforms legs the CI of the checkout at root runs.
+func PlatformLegs(root string) []string { return platformLegs(root) }
+
+// PlatformScripts are SE's start and hook scripts with their tests, which kern-platforms runs.
+func PlatformScripts() []string { return platformScripts }
+
 // CheckPublic answers the public check with check, until the returned restore.
 func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore func()) {
 	before := publicCheck

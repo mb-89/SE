@@ -32,6 +32,17 @@ type gitSim struct {
 	n       int
 	calls   [][]string
 	fail    map[string]string // a command's first words -> git's message, exit 1
+	aliases map[string]string // a remote's URL -> the folder of the repository it reaches
+}
+
+// alias makes url reach the repository at dir, as a host's URL reaches its repository.
+func (s *gitSim) alias(url, dir string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.aliases == nil {
+		s.aliases = map[string]string{}
+	}
+	s.aliases[url] = canonical(dir)
 }
 
 type simCommit struct {
@@ -51,6 +62,8 @@ type simRepo struct {
 	index   map[string]string // the staged files; nil: HEAD's
 	gitDir  string
 	shallow bool
+	// conflicts are the files a merge stopped in, until merge --abort; nil where none stopped.
+	conflicts []string
 }
 
 func newGitSim(t *testing.T) *gitSim {
