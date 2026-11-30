@@ -681,8 +681,9 @@ def queue_status(report: dict | None = None) -> Handler:
     test of what a Python caller does with the queue's report; what the queue reports is its Go
     tests' (components/queue), so no Python twin computes it.
     Without `report`, it answers ELIGIBLE where the worktree holds a queue folder and UNINITIALIZED
-    where it holds none: the two reports a landing's close-out stands on. A close with --remove of an
-    eligible worktree removes it (`removed_worktree`)."""
+    where it holds none: the two reports a landing's close-out stands on. A close drops the missing
+    queue's reasons, as the queue's Close does, and with --remove of an eligible worktree removes it
+    (`removed_worktree`)."""
     def answer(invocation: Invocation) -> Answer:
         assert "--json" in invocation.words, invocation.text()
         words = invocation.words
@@ -692,7 +693,10 @@ def queue_status(report: dict | None = None) -> Handler:
             given = ELIGIBLE if (worktree / ".se" / "work").is_dir() else UNINITIALIZED
         if words[2] == "status":
             return Answer(0 if given["initialized"] and not given["errors"] else 1, json.dumps(given))
-        closing = {**given, "removed": False}
+        # Close lets no missing queue folder decide (SE#2196): a plain worktree goes by its git.
+        reasons = [reason for reason in given["cleanup_reasons"]
+                   if not reason.startswith("Missing or invalid queue directory")]
+        closing = {**given, "removed": False, "cleanup_reasons": reasons, "cleanup_eligible": not reasons}
         if closing["cleanup_eligible"] and "--remove" in words:
             why = removed_worktree(worktree)
             if why:

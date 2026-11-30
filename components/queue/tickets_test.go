@@ -408,6 +408,31 @@ func TestCloseRemovesAWorktreeWithoutAQueueByItsGitAlone(t *testing.T) {
 	}
 }
 
+// A worktree made with plain `git worktree add` has no ticket queue, and its .se/work may hold only
+// the field report SE wrote, untracked in a project whose .gitignore names none of it: close
+// --remove removes it by its git alone, while tickets left in todo still keep one (SE#2196).
+func TestCloseRemovesAPlainWorktreeWhateverSEWroteIntoIt(t *testing.T) {
+	root, answers := worktree(t)
+	write(t, filepath.Join(root, ".se", "work", "field-report.md"), "report\n")
+	answers["status --porcelain=v1 --untracked-files=all"] = "?? .se/work/field-report.md\n?? se.lock\n"
+	answers["worktree remove "+root] = ""
+	use(t, answers)
+	closing, err := Close(context.Background(), root, "main", true)
+	if err != nil || !closing.Removed || len(closing.CleanupReasons) != 0 || exists(filepath.Join(root, ".se")) {
+		t.Fatalf("a plain worktree reads %+v %v", closing, err)
+	}
+	queued, answers := worktree(t)
+	write(t, filepath.Join(queued, ".se", "work", "todo", "T-1.md"), "# T-1: open\n")
+	use(t, answers)
+	if closing, _ := Close(context.Background(), queued, "main", true); closing.Removed ||
+		!reflect.DeepEqual(closing.CleanupReasons, []string{"Tickets remain in todo"}) {
+		t.Fatalf("a worktree with a ticket left reads %+v", closing)
+	}
+	if !LocalWork("?? notes.txt\n") || !LocalWork(" M .se/tracked\n") || LocalWork("?? .se/work/x\n?? se.lock\n") {
+		t.Fatal("LocalWork counts SE's own untracked files as the worker's, or a worker's file as SE's")
+	}
+}
+
 // outsideFolder is a read-only folder beside the worktree that holds one read-only file, and what
 // it holds.
 func outsideFolder(t *testing.T) (string, func() string) {

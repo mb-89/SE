@@ -1197,11 +1197,15 @@ def started(commit: str) -> str:
     return interfaces.write("started-comment", {"branch": BRANCH, "commit": commit}) + "\n"
 
 
+@pytest.mark.parametrize("plain", [False, True])
 @pytest.mark.parametrize("cloud", [False, True])
 def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity(
-        main_checkout, local_config, monkeypatch, capsys, cloud):
+        main_checkout, local_config, monkeypatch, capsys, cloud, plain):
     """On a local device the close-out starts what capacity leaves room for; in the cloud, with
-    the same GitHub access, it claims and starts none of the three ready issues (SE#1881)."""
+    the same GitHub access, it claims and starts none of the three ready issues (SE#1881). The
+    cleanup removes the landed branch's worktree however it was made: one from a plain `git
+    worktree add`, with no ticket queue and only a file SE wrote untracked under `.se/` in a
+    project that ignores none of it, goes as a queued one does (SE#2196)."""
     if cloud:
         monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     local_config.parent.mkdir(parents=True)
@@ -1213,7 +1217,11 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     worker = main_checkout.parent / "worker"
     git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", "feature/worker", str(worker))
-    queue(worker)
+    if plain:
+        (worker / ".se").mkdir()
+        (worker / ".se" / "field-report.md").write_text("report\n", encoding="utf-8")
+    else:
+        queue(worker)
     (worker / "worker.txt").write_text("worker\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "worker.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "worker")
@@ -1279,6 +1287,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     output = capsys.readouterr().out
     assert "Suite: 214 passed" in output
     assert "Cleanup: worker worktree removed" in output
+    assert not worker.exists()
     assert "Started: none here; start what is unblocked with the host's session tool\n" in output
     assert ("its worker session at once: #9\nWaiting for capacity or for the landing queue "
             "([workers] queue_limit): #10, #11") in output
