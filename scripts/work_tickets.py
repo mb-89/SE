@@ -10336,6 +10336,25 @@ def run_backlog_list(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "backlog list", (("search", "--search", "v"), ("repo", "--repo", "v"),))
 
 
+PART = command_group(
+    "part", "for SE: add or list the parts of a repository, each a label part:<name> with its "
+            "description; every work issue carries one, and a box owns the parts it leases",
+    dest="part_action")
+
+
+@command("add", "add a part: the label part:<name> with its one-line description",
+         WORKTREE, arg("name", help="the part's name: lowercase words joined by dashes, such as queue"),
+         arg("--says", required=True, help="the part's one-line description, at most 100 characters"),
+         REPO, parent=PART)
+def run_part_add(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part add", (("name", "", "pos"), ("says", "--says", "v"), ("repo", "--repo", "v"),))
+
+
+@command("list", "list the parts of the repository with their descriptions", WORKTREE, REPO, parent=PART)
+def run_part_list(root: Path, args: argparse.Namespace) -> int:
+    return issues_command(root, args, "part list", (("repo", "--repo", "v"),))
+
+
 
 REFS = command_group(
     "refs", "one-way ref changes through the repository's ref-maintenance workflow: the integrator "
@@ -12131,10 +12150,10 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      ("init", "create", "move", "status", "review-note", "probe", "close")),
     ("issues", "Issues",
      "Work issues and their comments as a role reads and files them: intake, refresh, escalation, "
-     "filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues "
+     "filing, routing, the backlog, blockers, the parts and the fleet's pause, each a route to se issues "
      "(components/delegation), which asks filing-gate for the steps its Go port lacks.",
      ("intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts", "route",
-      "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "filing-gate")),
+      "backlog file", "backlog list", "part add", "part list", "block", "stamp", "unhold", "paused", "filing-gate")),
     ("delivery", "Delivery",
      "A worker's delivery: the field report and its guard, sync and identity, the gated push and "
      "the pull request, the Stop hook's check and the claim's beat.",

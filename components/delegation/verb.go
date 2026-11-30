@@ -44,11 +44,13 @@ var specs = map[string]spec{
 	"stamp":         {[]string{"worktree:s!", "template:s", "issue-body:s", "repo:s"}, []string{"issue"}, "--worktree WORKTREE [--template NAME] [--issue-body FILE] [--repo REPO] issue"},
 	"unhold":        {[]string{"worktree:s!", "issue-body:s", "repo:s"}, []string{"issue"}, "--worktree WORKTREE [--issue-body FILE] [--repo REPO] issue"},
 	"paused":        {[]string{"worktree:s", "repo:s"}, nil, "[--worktree WORKTREE] [--repo REPO]"},
+	"part add":      {[]string{"worktree:s!", "says:s!", "repo:s"}, []string{"name"}, "--worktree WORKTREE --says TEXT [--repo REPO] name"},
+	"part list":     {[]string{"worktree:s!", "repo:s"}, nil, "--worktree WORKTREE [--repo REPO]"},
 }
 
 // Commands are the commands in the order the help lists them.
 var Commands = []string{"intake", "refresh", "comments-read", "body-read", "escalate", "mark", "file", "file-drafts",
-	"route", "backlog file", "backlog list", "block", "stamp", "unhold", "paused"}
+	"route", "backlog file", "backlog list", "block", "stamp", "unhold", "paused", "part add", "part list"}
 
 // Args is one command's arguments as parsed.
 type Args struct {
@@ -327,7 +329,7 @@ func runParsed(ctx context.Context, env Env, a Args, handler func(context.Contex
 var Verb = cli.Verb{
 	Name:  "issues",
 	Args:  "<command> [arguments]: " + strings.Join(Commands, ", "),
-	Doc:   "read and file work issues: intake, refresh, escalation, filing, routing, the backlog, blockers and the fleet's pause (work_tickets.py's issues commands route here)",
+	Doc:   "read and file work issues: intake, refresh, escalation, filing, routing, the backlog, blockers, the parts and the fleet's pause (work_tickets.py's issues commands route here)",
 	Lead:  true,
 	Flags: declareWords,
 	Exit:  "0 done (paused: not paused), 1 refused or failed (paused: paused), 2 a usage error (paused: printed the plan)",
@@ -376,8 +378,8 @@ func runVerb(c *cli.Call) int {
 	command := c.Lead
 	words := append(append([]string{}, heard...), c.Args()...)
 	heard = nil
-	if command == "backlog" && len(c.Args()) > 0 {
-		command = "backlog " + c.Args()[0]
+	if (command == "backlog" || command == "part") && len(c.Args()) > 0 {
+		command = command + " " + c.Args()[0]
 		words = append(append([]string{}, words[:len(words)-len(c.Args())]...), c.Args()[1:]...)
 	}
 	if _, ok := specs[command]; !ok {

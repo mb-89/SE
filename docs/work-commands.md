@@ -38,8 +38,8 @@ evidence and the worktree's close.
 #### Issues
 
 `components/issues`: Work issues and their comments as a role reads and files them: intake, refresh,
-escalation, filing, routing, the backlog, blockers and the fleet's pause, each a route to se issues
-(components/delegation), which asks filing-gate for the steps its Go port lacks.
+escalation, filing, routing, the backlog, blockers, the parts and the fleet's pause, each a route to
+se issues (components/delegation), which asks filing-gate for the steps its Go port lacks.
 
 | Command | Usage | What it does |
 |---|---|---|
@@ -54,6 +54,8 @@ escalation, filing, routing, the backlog, blockers and the fleet's pause, each a
 | `work_tickets.py filing-gate` | `work_tickets.py filing-gate --worktree WORKTREE {body,check,due,outcome,stamp,unhold,routed,sync,delivered,fleet,fleet-plan}` | for the Go commands of components/delegation: one step whose owner's Go port is still missing, the template gate, the filing check, the checkout's sync, the field report check of the delivered pull requests or the fleet check, its request's JSON on stdin and its answer's JSON on stdout (components/delegation gate.go) |
 | `work_tickets.py intake` | `work_tickets.py intake --worktree WORKTREE (--issue ISSUE \| --issue-body FILE \| --outside) [--comments-file FILE] [--repo REPO] [--discovery] [--probe-root PROBE_ROOT]` | read the work issue with gh, or from the files your GitHub tools' answers were saved to, and write its tickets into todo; it lists the comments, each with its author, a line ending [not the repository owner] where the repository's owner account did not write it (scripts/comment_authors.py) |
 | `work_tickets.py mark` | `work_tickets.py mark --worktree WORKTREE --issue ISSUE --failure FAILURE --why WHY [--repo REPO]` | for the integrator: mark a work issue with a failure the retro counts, red-main where its landing's post-merge check on the integration branch failed, limit-stop where its worker stopped on a usage limit before delivering; labels it and comments the reason (docs/fleet.md "Retro due") |
+| `work_tickets.py part add` | `work_tickets.py part add --worktree WORKTREE --says SAYS [--repo REPO] name` | add a part: the label part:<name> with its one-line description |
+| `work_tickets.py part list` | `work_tickets.py part list --worktree WORKTREE [--repo REPO]` | list the parts of the repository with their descriptions |
 | `work_tickets.py paused` | `work_tickets.py paused [--worktree WORKTREE] [--repo REPO]` | whether the fleet is paused: exit code 1 and the issue while an issue labelled pause is open in the repository (the owner's switch; closing it resumes), exit code 0 while none is. queue, start, integrate and route refuse while paused. Without gh it prints the search as a plan for the session's GitHub tools, exit code 2 |
 | `work_tickets.py refresh` | `work_tickets.py refresh --worktree WORKTREE [--issue ISSUE] [--repo REPO] [--json]` | re-read the work issue and its comments and report changes; each new or edited comment with its author, marked as intake marks it (--json: byOwner) |
 | `work_tickets.py route` | `work_tickets.py route --worktree WORKTREE [--title TITLE] [--type TYPE] (--routing-file ROUTING_FILE \| --fields FILE) [--hold] [--issue-title ISSUE_TITLE] [--issue-body ISSUE_BODY] [--issue-association ISSUE_ASSOCIATION] [--repo REPO] issue` | for SE: route a checked outside issue as a work issue in one edit: retitle it to its name, label it work, ready and repo:<name>, and append the routing section with the handled record to its body |
