@@ -473,7 +473,13 @@ func dumpJSON(b *strings.Builder, v any) {
 	}
 }
 
-func dumpString(b *strings.Builder, s string) {
+func dumpString(b *strings.Builder, s string) { b.WriteString(JSONString(s, true)) }
+
+// JSONString is s as Python's json.dumps writes a string: quoted, its quote, backslash and control
+// characters escaped, and with ascii (ensure_ascii) every character past `~` as `\uXXXX`, one
+// outside the basic plane as its UTF-16 pair.
+func JSONString(s string, ascii bool) string {
+	var b strings.Builder
 	b.WriteByte('"')
 	for _, r := range s {
 		switch r {
@@ -493,15 +499,20 @@ func dumpString(b *strings.Builder, s string) {
 			b.WriteString(`\f`)
 		default:
 			switch {
-			case r >= ' ' && r <= '~':
-				b.WriteRune(r)
-			case r > 0xffff:
-				hi, lo := utf16.EncodeRune(r)
-				fmt.Fprintf(b, `\u%04x\u%04x`, hi, lo)
+			case r < 0x20:
+				fmt.Fprintf(&b, `\u%04x`, r)
+			case ascii && r > 0x7e:
+				if r > 0xffff {
+					hi, lo := utf16.EncodeRune(r)
+					fmt.Fprintf(&b, `\u%04x\u%04x`, hi, lo)
+				} else {
+					fmt.Fprintf(&b, `\u%04x`, r)
+				}
 			default:
-				fmt.Fprintf(b, `\u%04x`, r)
+				b.WriteRune(r)
 			}
 		}
 	}
 	b.WriteByte('"')
+	return b.String()
 }

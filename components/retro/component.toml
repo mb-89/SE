@@ -11,7 +11,7 @@ help = "read a retro's window from GitHub and write its draft"
 class = "batch"
 
 [commands."retro.py deck"]
-usage = "retro.py deck [--draft FILE] --destination HTML\n              [--host {claude-app,claude-code,copilot,local}] [--answers FILE]\n              [--worktree WORKTREE]\n              retro"
+usage = "retro.py deck [--draft FILE] --destination HTML [--host HOST] [--answers FILE]\n              [--worktree WORKTREE]\n              retro"
 summary = "build the retro's one report, a deck, from its judged draft"
 group = "Retro"
 help = "build the retro's one report, a deck, from its judged draft"
@@ -60,7 +60,7 @@ help = "write an overhaul's draft"
 class = "batch"
 
 [commands."retro.py overhaul-deck"]
-usage = "retro.py overhaul-deck --draft FILE --destination HTML\n                       [--host {claude-app,claude-code,copilot,local}] [--answers FILE]\n                       overhaul"
+usage = "retro.py overhaul-deck --draft FILE --destination HTML [--host HOST] [--answers FILE]\n                       overhaul"
 summary = "build the overhaul's one report, a deck, from its judged draft"
 group = "Retro"
 help = "build the overhaul's one report, a deck, from its judged draft"

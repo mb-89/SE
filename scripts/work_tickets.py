@@ -10,8 +10,9 @@ import difflib
 import fnmatch
 import hashlib
 import io
-import importlib.util
+import importlib
 import json
+import queue as queues
 import os
 import re
 import shutil
@@ -25,43 +26,12 @@ import urllib.request
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from collections.abc import Callable, Mapping
-from typing import NoReturn
+from collections.abc import Callable, Iterator, Mapping
+from typing import NoReturn, TextIO
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
-
-import importlib.abc
-
-
-class ScriptSnapshot(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    """The scripts beside this one as they stood when the command started, served to every later
-    import of one of them. `integrate` merges a branch into this very checkout and then reads on:
-    a module first imported after the merge would come from the branch while the ones loaded
-    before stay main's, and a branch that changes a door's API together with its callers then
-    breaks the running command (a caller asks the old door for what only the new one has). The
-    whole landing runs main's code; the suites run the merged tree in their own processes."""
-
-    def __init__(self, folder: Path) -> None:
-        self.sources = {path.stem: (path, path.read_bytes()) for path in sorted(folder.glob("*.py"))}
-
-    def find_spec(self, name, path=None, target=None):
-        if path is not None or name not in self.sources:
-            return None
-        return importlib.util.spec_from_loader(name, self, origin=str(self.sources[name][0]))
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module) -> None:
-        location, source = self.sources[module.__name__]
-        module.__file__ = str(location)
-        exec(compile(source, str(location), "exec"), module.__dict__)
-
-
-SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
-sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
 import checkout_lock
@@ -927,6 +897,7 @@ def sync(root: Path) -> str:
 
 def synced(root: Path) -> str:
     set_commit_identity(root, "sync")
+    set_merge_driver(root)
     remote = remote_repo(root)
     if remote is not None:
         fetched = run_git(root, "fetch", "origin")
@@ -961,6 +932,19 @@ def synced(root: Path) -> str:
     if commit.returncode != 0 or not commit.stdout.strip():
         raise QueueError(f"Merged {main_ref} but cannot determine its commit")
     return commit.stdout.strip()
+
+
+def set_merge_driver(root: Path) -> None:
+    """Set the merge driver of generated files where the checkout lacks it, before sync's merge and
+    so before integrate's, which syncs first: a checkout restored without its git config (a cloud
+    snapshot) merges generated files without stopping on them, as setup's does (scripts/generated.py
+    "The merge"); a driver set on purpose stays."""
+    try:
+        if generated_files.install_driver(root):
+            print(f"Merge driver {generated_files.DRIVER} of {root.as_posix()} set, as it was missing",
+                  file=sys.stderr)
+    except generated_files.RegenerateError as error:
+        raise QueueError(f"Cannot set the merge driver {generated_files.DRIVER}: {error}") from None
 
 
 def is_se_checkout(root: Path) -> bool:
@@ -2287,11 +2271,34 @@ def guard(root: Path, branch: str, report: str) -> list[str]:
     return [*removed_tests, *removed_sentences]
 
 
+def claimed_branch(issue: dict[str, object]) -> str | None:
+    """The branch the claim of `issue` names: its Started comment that holds the claim, the oldest
+    after the last `Claim undone:` answer (templates/started-comment.md); None where it has none."""
+    comments = [comment for comment in issue.get("comments") or [] if isinstance(comment, dict)]
+    bodies = [str(comment.get("body") or "").lstrip() for comment in comments]
+    undone = max((index for index, body in enumerate(bodies) if body.startswith(UNCLAIMED_MARK)),
+                 default=-1)
+    interfaces = sibling("interfaces")
+    for body in bodies[undone + 1:]:
+        if body.startswith(STARTED_PREFIX):
+            found = interfaces.find("started-comment", body)
+            if found is not None:
+                return str(found["branch"])
+    return None
+
+
+def work_branch(issue: dict[str, object]) -> str:
+    """The work branch of `issue`, from the one place that names it, its claim (`claimed_branch`),
+    else its title, as `claim` names it by default."""
+    return claimed_branch(issue) or str(issue.get("title") or "")
+
+
 def delivery_branch(root: Path, issue: dict[str, object]) -> str:
     branch = current_branch(root)
-    if branch != issue["title"]:
+    if branch != work_branch(issue):
         raise QueueError(
-            f"Branch {branch!r} does not match the work issue title {issue['title']!r}"
+            f"Branch {branch!r} does not match the work issue's claimed branch "
+            f"{work_branch(issue)!r}"
         )
     return branch
 
@@ -3045,10 +3052,10 @@ def guard_work_publication(root: Path, branch: str) -> None:
             )
         print(f"push: {branch} is an authorized fix without a work issue; publishing to origin/{origin}")
         return
-    if issue.get("title") != branch:
+    if work_branch(issue) != branch:
         raise QueueError(
-            f"push: the recorded work issue #{issue.get('number')} is titled "
-            f"{issue.get('title')!r}, not {branch!r}, so where {branch} belongs is unknown; "
+            f"push: the recorded work issue #{issue.get('number')} is claimed for branch "
+            f"{work_branch(issue)!r}, not {branch!r}, so where {branch} belongs is unknown; "
             f"{refused}. Push the branch of the recorded work issue, or run work_tickets.py "
             f"intake for {branch}'s work issue first")
     try:
@@ -4124,12 +4131,21 @@ def claimed_here(root: Path, number: int) -> bool:
     return claim_record_path(root, number).is_file()
 
 
+def claimed_branch_here(root: Path, number: int) -> str | None:
+    """The branch this checkout's `claim` recorded for work issue #`number`, the one place a start
+    here takes its branch from; None where no claim is recorded."""
+    try:
+        return claim_record_path(root, number).read_text(encoding="utf-8").split()[1]
+    except (OSError, UnicodeError, IndexError):
+        return None
+
+
 def own_claim(root: Path, number: int, repo: str, branch: str) -> tuple[str, str] | None:
     """This checkout's own claim of work issue #`number`, which `start` takes instead of claiming
-    again: where `claim` recorded it here for `branch` on the issue's remote, and that branch there
-    still holds the claimed commit (its tip, or behind the worker's commits). Its remote and the
-    commit it claimed from; None where no record names it or the branch there is no longer that
-    claim's."""
+    again, whenever it was made and whatever the issue's labels said then: where `claim` recorded
+    it here for `branch` on the issue's remote, and that branch there still holds the claimed
+    commit (its tip, or behind the worker's commits). Its remote and the commit it claimed from;
+    None where no record names it or the branch there is no longer that claim's."""
     try:
         remote, claimed, commit, _ = (
             claim_record_path(root, number).read_text(encoding="utf-8").split())
@@ -4448,6 +4464,28 @@ def beat(root: Path) -> str:
         claimed.unlink(missing_ok=True)
 
 
+def start_branch(root: Path, number: int, issue: dict[str, object]) -> str:
+    """The branch a start of work issue #`number` takes: the one this checkout's `claim` recorded
+    (`claimed_branch_here`), else the issue's title, as `claim` names it by default."""
+    return claimed_branch_here(root, number) or str(issue["title"])
+
+
+def held_claim_issue(root: Path, number: int, repo: str) -> dict[str, object] | None:
+    """Work issue #`number` as `start` takes it on this checkout's own open claim (`own_claim`):
+    the claim counts whenever it was made, so the issue need not be labelled ready, only open,
+    labelled work and none of NOT_STARTABLE_LABELS but in-progress, which an open claim may carry.
+    None where this checkout holds no open claim of it, and `start` reads the ready issues."""
+    branch = claimed_branch_here(root, number)
+    if branch is None or own_claim(root, number, repo, branch) is None:
+        return None
+    issue = fetch_issue(root, number, repo)
+    labels = issue_labels(issue)
+    if str(issue.get("state") or "OPEN").upper() != "OPEN" or "work" not in labels \
+            or labels & (NOT_STARTABLE_LABELS - {IN_PROGRESS_LABEL}):
+        return None
+    return issue
+
+
 def start(
     root: Path,
     number: int,
@@ -4462,14 +4500,17 @@ def start(
     stands alone: its work joins the running worker instead of a second one."""
     repo = resolve_repo(root, repo)
     refuse_while_paused("start", pause_issues(root, repo))
-    candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
-                              allow_shared=True)
-    issue = next(
-        (candidate for candidate in candidates if candidate["number"] == number),
-        None,
-    )
+    issue = held_claim_issue(root, number, repo)
+    if issue is None:
+        candidates = ready_issues(root, repo, allow_existing_branch=not create or claimed_here(root, number),
+                                  allow_shared=True)
+        issue = next(
+            (candidate for candidate in candidates if candidate["number"] == number),
+            None,
+        )
     if issue is None:
         raise QueueError(f"Issue #{number} is not startable")
+    branch = start_branch(root, number, issue)
     shared = list(issue.get(SHARED_KEY) or [])
     if shared and not separate:
         raise shared_start_refusal(number, shared)
@@ -4484,7 +4525,7 @@ def start(
     if cloud:
         if not agent:
             raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-        take_claim(root, number, repo, str(issue["title"]), newest_integration_commit(root))
+        take_claim(root, number, repo, branch, newest_integration_commit(root))
         mark_in_progress(root, number, repo, agent)
         beat_action_gh(root, repo)({"issue_number": number}, "set")
         forget_claim(root, number)
@@ -4492,7 +4533,7 @@ def start(
             record_separate(root, repo, number, shared, str(separate))
         return None
 
-    path = start_worktree(root, number, repo, str(issue["title"]), worktree_root, create)[0]
+    path = start_worktree(root, number, repo, branch, worktree_root, create)[0]
     mark_in_progress(root, number, repo)
     beat_action_gh(root, repo)({"issue_number": number}, "set")
     forget_claim(root, number)
@@ -4788,10 +4829,12 @@ def start_handed_off(
     if int(issue.get("number") or 0) != number or not issue.get("title"):
         raise QueueError(f"start: the issue read is not #{number}: give issue_read's answer of it")
     labels = issue_labels(issue)
-    if not {"work", "ready"} <= labels:
+    branch = start_branch(root, number, issue)
+    held = own_claim(root, number, repo, branch) is not None  # an own claim counts, ready or not
+    if not ({"work"} if held else {"work", "ready"}) <= labels:
         raise QueueError(f"Issue #{number} is not startable: it is labelled "
                          f"{', '.join(sorted(labels)) or 'nothing'}, not work and ready")
-    if labels & NOT_STARTABLE_LABELS:
+    if labels & (NOT_STARTABLE_LABELS - ({IN_PROGRESS_LABEL} if held else set())):
         raise QueueError(f"Issue #{number} is not startable: it is labelled "
                          f"{', '.join(sorted(labels & NOT_STARTABLE_LABELS))}")
     refuse_held_start(number, issue, door, blockers_file)
@@ -4803,7 +4846,6 @@ def start_handed_off(
     agent = cloud_agent or os.environ.get("SE_CLOUD_AGENT", "")
     if cloud and not agent:
         raise QueueError("Cloud start requires --cloud-agent or SE_CLOUD_AGENT")
-    branch = str(issue["title"])
     if cloud:
         path = None
         _, commit, post = take_claim(root, number, repo, branch, newest_integration_commit(root))
@@ -12254,6 +12296,10 @@ def run_start(root: Path, args: argparse.Namespace) -> int:
          arg("--issue-body", type=Path, metavar="FILE",
              help="without gh, off kern's relay: the issue as your GitHub tools' issue_read "
                   "(method get) answered it, for its branch name and its labels"),
+         arg("--branch", metavar="NAME",
+             help="the branch the worker's session works on, such as a cloud session's outcome "
+                  "branch; default: the issue's title. The claim is the one place it is named: "
+                  "start here, the Started comment and the push gate take it from the claim"),
          DELIVERED)
 def run_claim(root: Path, args: argparse.Namespace) -> int:
     repo = resolve_repo(root, args.repo)
@@ -12261,7 +12307,7 @@ def run_claim(root: Path, args: argparse.Namespace) -> int:
     door = relay_door(root, repo) if hand_off() else None
     refuse_long_queue(root, args.issue, delivered_count(root, args.issue, repo, door,
                                                         args.delivered, "claim"))
-    branch, commit = str(issue["title"]), newest_integration_commit(root)
+    branch, commit = args.branch or str(issue["title"]), newest_integration_commit(root)
     remote, comment = claim(root, args.issue, repo, branch, commit,
                             reuse=IN_PROGRESS_LABEL not in issue_labels(issue))
     record_claim_here(root, args.issue, remote, branch, commit, comment)
@@ -12329,18 +12375,23 @@ MESSAGE = command_group(
     dest="message_action")
 #: The field a session prompt names its SE checkout's root by; `message write` fills it with its own.
 SE_ROOT_FIELD = "se"
+#: The SE root of a cloud session, where its plugin is installed: a prompt for a session on a
+#: branch (`place` `branch`, the work model's Without gh) names it, not the writer's own root.
+CLOUD_SE_ROOT = "~/.claude/skills/se"
 
 
 def message_fields(template: str, given: dict[str, object]) -> dict[str, object]:
-    """`given` with the SE root this script runs from as SE_ROOT_FIELD, where interface `template`
-    has that field and `given` leaves it out."""
+    """`given` with an SE root as SE_ROOT_FIELD, where interface `template` has that field and
+    `given` leaves it out: a cloud session's, CLOUD_SE_ROOT, for a prompt whose `place` is
+    `branch`, else the root this script runs from."""
     interfaces = sibling("interfaces")
     try:
         properties = interfaces.generated(template)["schema"].get("properties", {})
     except interfaces.InterfaceError as error:
         raise QueueError(str(error)) from error
     if SE_ROOT_FIELD in properties and not given.get(SE_ROOT_FIELD):
-        return {**given, SE_ROOT_FIELD: SE_ROOT.as_posix()}
+        root = CLOUD_SE_ROOT if given.get("place") == "branch" else SE_ROOT.as_posix()
+        return {**given, SE_ROOT_FIELD: root}
     return given
 
 
@@ -12368,7 +12419,7 @@ def message_values(args: argparse.Namespace) -> dict[str, object]:
 
 @command("write", "print the text of an interface template from its fields, refused where a field "
                   "is missing or off its schema, naming it; a session prompt's `se` defaults to this "
-                  "SE's root",
+                  "SE's root, a cloud session's (~/.claude/skills/se) on a branch",
          arg("template", help="the interface template, such as worker-prompt or landing-report"),
          Exclusive((arg("--fields-json", help="the fields as one JSON object"),
                     arg("--fields", type=Path, help="the fields as a JSON file")), required=True),
@@ -13325,12 +13376,23 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    started = os.environ.pop(STARTING_TREE, "")  # never handed on to what this process starts
     args = make_parser().parse_args(argv)
     words = command_words(args)
+    if started:  # its parent routed it and runs nothing itself
+        with parent_channel(started == STARTING_TREE_STEPS):
+            return recorded_run(args, words)
     routed = se_script.route(__file__, words, argv, INTERACTIVE_COMMANDS,
                              " ".join(words) in STREAMED_COMMANDS)
     if routed is not None:
         return routed
+    code = starting_tree_run(args, words, sys.argv[1:] if argv is None else list(argv))
+    return recorded_run(args, words) if code is None else code
+
+
+def recorded_run(args: argparse.Namespace, words: list[str]) -> int:
+    """Run the parsed command with its metrics recorded (docs/running.md "Metrics"); integrate
+    also prints its metrics line."""
     code, line = metrics.recorded(f"work_tickets.py {' '.join(words)}",
                                   lambda: run_command(args))
     if line is not None and args.command == "integrate":
@@ -13373,6 +13435,240 @@ def run_command(args: argparse.Namespace) -> int:
 def said(error: BaseException) -> str:
     """`error`'s message, or, where it carries none, its kind: an error is never printed empty."""
     return str(error).strip() or f"{type(error).__name__} without a message"
+
+
+# The starting tree.
+
+#: The commands that change the checkout they run in while they read on: integrate merges a branch
+#: into it, switches branches and runs checks, and rehearse rehearses that. Run in SE's own
+#: checkout, the one that holds this script, each runs its code from its starting tree
+#: (`from_starting_tree`), so it never reads a script or a data file the merge moved or changed.
+STARTING_TREE_COMMANDS = frozenset({"integrate", "rehearse"})
+#: Marks the process `from_starting_tree` starts: `direct`, or `steps` where it asks its GitHub steps
+#: through its parent (`ParentChannel`). The child takes it out of its environment at once.
+STARTING_TREE = "SE_STARTING_TREE"
+STARTING_TREE_DIRECT, STARTING_TREE_STEPS = "direct", "steps"
+#: The checkout's runtime folder, untracked (the session's kern binary, the placed modules, obs):
+#: a starting tree shares the checkout's own, so its code finds what the checkout's would.
+RUNTIME_FOLDER = ".se"
+
+
+def starting_tree_run(args: argparse.Namespace, words: list[str], argv: list[str]) -> int | None:
+    """The exit code of a STARTING_TREE_COMMANDS command whose --worktree is SE's own checkout, run
+    from its starting tree (`from_starting_tree`); None where it runs in this process: any other
+    command, or a landing in another checkout, which leaves this script's files as they are."""
+    worktree = getattr(args, "worktree", None)
+    if " ".join(words) not in STARTING_TREE_COMMANDS or worktree is None:
+        return None
+    try:
+        root = worktree_root(worktree)
+        return from_starting_tree(root, argv) if root == CHECKOUT else None
+    except (QueueError, OSError) as error:
+        print(f"error: {said(error)}", file=sys.stderr)
+        return 1
+
+
+def from_starting_tree(root: Path, argv: list[str]) -> int:
+    """Run `work_tickets.py <argv>` again from a detached worktree of the commit `root` stands at
+    (`starting_tree`), its exit code: its code, the scripts beside it and their data are that
+    commit's for the whole run, while the merge, the checks and the suites act on `root` (rule
+    book gen-002: no branch keeps an old copy of a file it moves for its own landing). Its output
+    and, under kern's relay, its GitHub steps come back through `bridged`."""
+    commit = checked_git(root, "rev-parse", "HEAD").strip()
+    step = sibling("se_relay").steps()
+    with starting_tree(root, commit) as tree:
+        print(f"Starting tree: work_tickets.py {' '.join(argv[:1])} runs its code from {tree}, "
+              f"{root} at {commit[:12]} as it started", file=sys.stderr, flush=True)
+        process = process_door.start(
+            [sys.executable, str(tree / "scripts" / Path(__file__).name), *argv],
+            cwd=os.getcwd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, STARTING_TREE: STARTING_TREE_STEPS if step else STARTING_TREE_DIRECT})
+        return bridged(process, step)
+
+
+@contextmanager
+def starting_tree(root: Path, commit: str) -> Iterator[Path]:
+    """A detached worktree of `commit` in a temporary folder of its own, outside `root`, for the
+    block, its runtime folder `root`'s (`share_folder`); removed after the block, whatever it
+    raised, with `root`'s runtime folder left as it is."""
+    tree = Path(tempfile.mkdtemp(prefix="se-starting-tree-"))
+    added = run_git(root, "worktree", "add", "--detach", str(tree), commit)
+    if added.returncode != 0:
+        shutil.rmtree(tree, ignore_errors=True)
+        raise QueueError(f"Cannot add the starting tree, a worktree of {root} at {commit[:12]}, "
+                         f"in {tree}: {(added.stderr or added.stdout).strip()}; nothing was run")
+    link = tree / RUNTIME_FOLDER
+    try:
+        if (root / RUNTIME_FOLDER).is_dir():
+            share_folder(root / RUNTIME_FOLDER, link)
+        yield tree
+    finally:
+        unshare_folder(link)
+        if run_git(root, "worktree", "remove", "--force", str(tree)).returncode != 0:
+            shutil.rmtree(tree, ignore_errors=True)
+            run_git(root, "worktree", "prune")
+
+
+def share_folder(target: Path, link: Path) -> None:
+    """`link` names the folder `target`: a symbolic link, or on Windows without the right to make
+    one, a directory junction, which needs none."""
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+
+
+def unshare_folder(link: Path) -> None:
+    """Remove the link `share_folder` made, never what it names; nothing where there is none."""
+    with contextlib.suppress(FileNotFoundError):
+        try:
+            os.unlink(link)
+        except OSError:  # a junction Windows removes as a folder: the link alone
+            os.rmdir(link)
+
+
+def bridged(process: subprocess.Popen, step: Callable[..., object] | None) -> int:
+    """Pass on what the process `from_starting_tree` started says, in this thread, as it comes,
+    and its exit code: each stderr line to stderr, each `out` message of its channel to stdout
+    (`ParentChannel`), and each `step` message to `step`, its answer or error written back. A line
+    on stdout that is no message passes as it stands. This thread writes all of it: under kern the
+    call's output is this thread's (se_components `captured`), and so is its relay step."""
+    events: queues.Queue = queues.Queue()
+
+    def read(stream: TextIO, kind: str) -> None:
+        for line in stream:
+            events.put((kind, line))
+        events.put((kind, None))
+
+    for stream, kind in ((process.stdout, "out"), (process.stderr, "err")):
+        threading.Thread(target=read, args=(stream, kind), daemon=True,
+                         name=f"se-starting-tree-{kind}").start()
+    reading = 2
+    while reading:
+        kind, line = events.get()
+        if line is None:
+            reading -= 1
+        elif kind == "err":
+            sys.stderr.write(line)
+            sys.stderr.flush()
+        elif (message := channel_message(line)) is None:
+            sys.stdout.write(line)
+        elif "out" in message:
+            sys.stdout.write(str(message["out"]))
+        elif "step" in message:
+            reply = step_reply(step, message["step"])
+            with contextlib.suppress(OSError):  # a child that ended asks nothing more
+                process.stdin.write(json.dumps(reply) + "\n")
+                process.stdin.flush()
+    sys.stdout.flush()
+    with contextlib.suppress(OSError):
+        process.stdin.close()
+    return process.wait()
+
+
+def channel_message(line: str) -> dict | None:
+    """The channel's message a stdout line holds (`ParentChannel.send`), or None."""
+    try:
+        message = json.loads(line)
+    except ValueError:
+        return None
+    return message if isinstance(message, dict) and ({"out", "step"} & message.keys()) else None
+
+
+def step_reply(step: Callable[..., object] | None, asked: object) -> dict[str, object]:
+    """The reply to a child's step message: `step`'s answer, or the error it raised."""
+    if step is None:
+        return {"error": "the starting tree's parent runs no relay step: it runs outside kern's relay"}
+    try:
+        return {"answer": step(*asked)}
+    except Exception as error:  # noqa: BLE001 - the child raises it as its own step's error
+        return {"error": said(error)}
+
+
+class ParentChannel:
+    """The process `from_starting_tree` started, as it talks to its parent: one JSON message per
+    line on `messages`, its stdout's `out` text and its relay steps, each step's reply one line on
+    `answers` (`bridged` is the other end)."""
+
+    def __init__(self, messages: TextIO, answers: TextIO) -> None:
+        self.messages, self.answers = messages, answers
+        self.lock = threading.Lock()
+
+    @classmethod
+    def opened(cls) -> "ParentChannel":
+        """The channel over this process's own stdin and stdout, which it takes for itself: every
+        later write to stdout, this process's or a program's it starts, goes to stderr, and stdin
+        reads nothing, so no program it starts writes into the channel or reads a reply."""
+        messages = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
+        answers = os.fdopen(os.dup(0), "r", encoding="utf-8", newline="\n")
+        os.dup2(2, 1)
+        nothing = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(nothing, 0)
+        os.close(nothing)
+        if hasattr(sys.stderr, "reconfigure"):  # the parent reads its stderr as UTF-8
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        return cls(messages, answers)
+
+    def send(self, message: dict[str, object]) -> None:
+        with self.lock:
+            self.messages.write(json.dumps(message) + "\n")
+            self.messages.flush()
+
+    def step(self, tool: str, input_: dict[str, object], note: str, wait: str) -> object:
+        """Ask the parent's relay step (se_relay `steps`); its answer, or its error raised."""
+        self.send({"step": [tool, input_, note, wait]})
+        line = self.answers.readline()
+        reply = json.loads(line) if line else {"error": "the starting tree's parent ended the channel"}
+        if "error" in reply:
+            raise RuntimeError(str(reply["error"]))
+        return reply.get("answer")
+
+    def close(self) -> None:
+        for stream in (self.messages, self.answers):
+            with contextlib.suppress(OSError):
+                stream.close()
+
+
+class ChannelOutput(io.TextIOBase):
+    """Standard output that sends what it is given to the parent as `out` messages."""
+
+    def __init__(self, channel: ParentChannel) -> None:
+        self.channel = channel
+
+    @property
+    def encoding(self) -> str:
+        return "utf-8"
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, text: str) -> int:
+        if text:
+            self.channel.send({"out": text})
+        return len(text)
+
+
+@contextmanager
+def parent_channel(steps: bool, channel: ParentChannel | None = None) -> Iterator[ParentChannel]:
+    """The block as the process `from_starting_tree` started: stdout goes to the parent as `out`
+    messages and, with `steps`, each relay step to the parent's (unnumbered: the parent's step
+    numbers it); the channel `ParentChannel.opened` takes unless one is given."""
+    channel = channel or ParentChannel.opened()
+    before, sys.stdout = sys.stdout, ChannelOutput(channel)
+    try:
+        if steps:
+            with sibling("se_relay").stepping(channel.step, count=False):
+                yield channel
+        else:
+            yield channel
+    finally:
+        sys.stdout = before
+        channel.close()
 
 
 if __name__ == "__main__":

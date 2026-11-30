@@ -107,10 +107,13 @@ def stale_step(block: str, number: int) -> str | None:
 
 
 @contextlib.contextmanager
-def stepping(step: Callable[[str, dict[str, Any], str, str], Any]) -> Iterator[None]:
+def stepping(step: Callable[[str, dict[str, Any], str, str], Any],
+             count: bool = True) -> Iterator[None]:
     """Run a command in this thread with `step` as its GitHub step (se_components' Stepped sets
-    it), each step numbered (`numbered`); a call beside it in another thread keeps its own."""
-    before, _calls.step = steps(), numbered(step)
+    it), each step numbered (`numbered`); a call beside it in another thread keeps its own.
+    Without `count` the steps go as they are: a child process's steps, which its parent asks
+    through its own numbered step (work_tickets.py `from_starting_tree`)."""
+    before, _calls.step = steps(), numbered(step) if count else step
     try:
         yield
     finally:

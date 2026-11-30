@@ -89,6 +89,11 @@ generators:
     outputs:
       - components/queue/testdata/python-answers.json
     unchecked: "the Python original's answers, recorded once before it was deleted: no generator stands to run again, and components/queue/answers_python_test.go holds the Go commands to them"
+  - generator: timeline-to-go recording
+    source: scripts/timeline.py, before it became a forward to se render timeline
+    outputs:
+      - components/render/timeline/testdata/python/*.json
+    unchecked: "the Python original's snapshots, vaults and core config, recorded once from scripts/timeline.py before its port: no generator stands to run again, and components/render/timeline/python_test.go holds the Go Timeline to them"
   - generator: issues-group-to-go recording
     source: scripts/work_tickets.py's issues commands over a fake GitHub REST API, before they went; Python's difflib
     outputs:

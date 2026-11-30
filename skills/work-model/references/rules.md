@@ -1029,7 +1029,7 @@ and what at least two outside tools, products or conventions do about the same p
   outside solution.
 - **Implementations:**
   - se: checklist item 2 and the note's `## The problem` and `## What others do` sections, which
-    `deck.py build` requires ([decision note](../../decision/SKILL.md#the-decision-note)).
+    `se render deck build` requires ([decision note](../../decision/SKILL.md#the-decision-note)).
 - **Related:** des-006
 
 ### dec-003 Keep what we have
@@ -1137,7 +1137,7 @@ Every option says what marks it successful once it is done.
   should achieve.
 - **Implementations:**
   - se: each option's `success` field ([decision note](../../decision/SKILL.md#the-decision-note)),
-    which `deck.py build` warns of when missing.
+    which `se render deck build` warns of when missing.
 - **Related:** dec-007
 
 ### dec-011 Persons decide, agents execute

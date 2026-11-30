@@ -113,8 +113,7 @@ def run(main: Callable[[], int | None], environ: dict[str, str] | None = None) -
 
 def loader(script: str | Path) -> Callable[[str], ModuleType]:
     """The `sibling(name)` of the script at `script`: the script `<name>.py` beside it, loaded once
-    under its own name (the module docstring); where a command holds a snapshot of its scripts
-    (work_tickets.py `ScriptSnapshot`), from the snapshot it started with."""
+    under its own name (the module docstring)."""
     folder = Path(script).resolve().parent
 
     def sibling(name: str) -> ModuleType:
@@ -125,10 +124,7 @@ def loader(script: str | Path) -> Callable[[str], ModuleType]:
         with LOADING:
             module = sys.modules.get(name)
             if module is None:
-                snapshot = next((finder for finder in sys.meta_path
-                                 if getattr(finder, "sources", {}).get(name, (None,))[0] == path), None)
-                spec = (importlib.util.spec_from_loader(name, snapshot, origin=str(path)) if snapshot
-                        else importlib.util.spec_from_file_location(name, path))
+                spec = importlib.util.spec_from_file_location(name, path)
                 module = importlib.util.module_from_spec(spec)
                 sys.modules[name] = module
                 try:

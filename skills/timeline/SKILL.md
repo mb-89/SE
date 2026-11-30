@@ -33,12 +33,12 @@ One table of the repositories in SE's `se.toml` `[timeline]`, newest first in ea
 | Backlog | ideas labelled `backlogged`, not yet work |
 | Done | closed issues and releases |
 
-[`<se>/scripts/timeline.py`](../../scripts/timeline.py) owns the places, the read and the live read.
+`se render timeline`, the `se` binary's (components/render/timeline), owns the places, the read and the live read.
 
 ## Never rebuild it
 
-- Never build the page, or a copy of it, in a session: no run of `timeline.py`, no snapshot read
+- Never build the page, or a copy of it, in a session: no run of `se render timeline`, no snapshot read
   from GitHub, no table, artifact or page put together from issues to stand in for it.
 - A page that shows something wrong or misses something is a work issue for
-  `<se>/scripts/timeline.py`, filed as the work model's issues are
+  the render component's Timeline (components/render/timeline), filed as the work model's issues are
   ([work-model](../work-model/SKILL.md)), never a page made by hand.

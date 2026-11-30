@@ -5,6 +5,7 @@
 package ghread
 
 import (
+	"slices"
 	"sort"
 	"time"
 )
@@ -22,14 +23,7 @@ func When(s string) (time.Time, bool) {
 }
 
 // HasLabel says whether labels hold the label, as written.
-func HasLabel(labels []string, label string) bool {
-	for _, l := range labels {
-		if l == label {
-			return true
-		}
-	}
-	return false
-}
+func HasLabel(labels []string, label string) bool { return slices.Contains(labels, label) }
 
 // Numbers are a map's numbers in order.
 func Numbers[V any](m map[int]V) []int {

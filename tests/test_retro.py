@@ -20,11 +20,11 @@ import fake_review_filing
 import overhaul_run
 import retro
 import issue_kinds
-import retro_deck
 import template_door
 import templates
 import se_usage
 import work_tickets
+from fake_processes import Answer
 import git_door
 import fake_git
 
@@ -1382,19 +1382,22 @@ def test_file_refuses_an_incomplete_judgment_and_writes_nothing(checkout, tmp_pa
     assert writes == []
 
 
-def built_deck(checkout: Path, tmp_path: Path, monkeypatch, text: str, *extra: str) -> tuple[int, dict]:
-    """`retro.py deck 30` on the draft `text`, retro_deck's build replaced by a recorder (the real build
-    is tests/test_retro_deck.py's): its exit code and what it was asked to build."""
-    import retro_deck
+def built_deck(checkout: Path, tmp_path: Path, fake_processes, text: str, *extra: str) -> tuple[int, dict]:
+    """`retro.py deck 30` on the draft `text`, the render component's `se render run-deck` answered by a
+    recorder (its build is components/render/report's Go tests'): its exit code and what it was asked
+    to build, the run's parts and the verb's flags."""
     asked: dict = {}
 
-    def build(kind, written, destination, host=None, answers=None):
-        asked.update(kind=kind, written=written, destination=destination, host=host, answers=answers)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text("<html></html>", encoding="utf-8")
-        return 0
+    def run_deck(call):
+        words = call.words
+        asked.update(json.loads(call.stdin), destination=Path(words[words.index("--destination") + 1]),
+                     host=words[words.index("--host") + 1] if "--host" in words else None,
+                     answers=Path(words[words.index("--answers") + 1]) if "--answers" in words else None)
+        asked["destination"].parent.mkdir(parents=True, exist_ok=True)
+        asked["destination"].write_text("<html></html>", encoding="utf-8")
+        return Answer(0)
 
-    monkeypatch.setattr(retro_deck, "build", build)
+    fake_processes.on(lambda call: call.words[1:3] == ["render", "run-deck"], run_deck)
     draft = tmp_path / "draft.md"
     draft.write_text(text, encoding="utf-8")
     code = retro.main(["deck", "30", "--draft", str(draft), "--destination", str(tmp_path / "out" / "retro-30.html"),
@@ -1435,66 +1438,65 @@ def test_the_deck_holds_every_step_then_finding_decisions_and_anything_else(chec
     # in the same order, then the pugh fence.
     for _, note in decisions:
         assert re.findall(r"^## (.+)$", note, re.MULTILINE) == ["Current situation", "The problem", "What others do"]
-        assert "\n```pugh\ncriteria:\n" in note and retro_deck.decision_problems(note) == []
+        assert "\n```pugh\ncriteria:\n" in note
+        assert template_door.refusals(template_door.check(note, template="decision")) == []
     assert work.startswith("## Current situation\n\n#14 closed without one.\n\n## The problem\n\nClass: Lost reports. "
                            "a landing need not name a field report")
     assert "Home: `scripts/work_tickets.py`; check `field-report`." in work
     assert "Bless sends it to SE, which bundles it into a work issue." in work and '"losses": "One work issue."' in work
     assert decision.startswith("## Current situation\n\nA rule, not a habit.") and '"losses": "it changes a rule"' in decision
     assert "Gerrit and GitHub both gate a merge on its checks." in decision
-    # The retro's kind closes the deck: the final default comes after the finding decisions.
-    written = retro_deck.text(issue_kinds.RETRO, "example: Retro #30", "", steps, decisions)
-    chapters = retro_deck.chapters(template_door.parse(retro_deck.TEMPLATE_NAME, written)["decisions"])
-    assert chapters == [*decisions, retro_deck.anything_else()]
 
 
-def test_a_retro_without_findings_still_ends_with_anything_else(checkout):
+def test_a_retro_without_findings_still_asks_its_kinds_closing_question(checkout):
+    """The retro's kind closes the deck with "Anything else?" (the render component adds it, its Go
+    tests hold it), so a retro without findings still asks for its run kind's closing question."""
     text = judged_draft(checkout)
     block = retro.read_block(text)
     block["findings"] = []
     block["classes"] = []
     steps, decisions = retro.deck_parts(block, text)
-    written = retro_deck.text(issue_kinds.RETRO, "example: Retro #30", "", steps, decisions)
-    assert decisions == [] and "\n### Anything else?\n" in written
+    assert decisions == [] and issue_kinds.RETRO.anything_else
 
 
-def test_deck_refuses_a_finding_without_what_others_do_naming_it(checkout, tmp_path, monkeypatch, capsys):
+def test_deck_refuses_a_finding_without_what_others_do_naming_it(checkout, tmp_path, fake_processes, capsys):
     """The decision template asks What others do, so a finding without `others` builds no deck."""
     text = judged_draft(checkout, findings=[finding()])
-    code, asked = built_deck(checkout, tmp_path, monkeypatch, text)
+    code, asked = built_deck(checkout, tmp_path, fake_processes, text)
     assert (code, asked) == (1, {})
     assert 'finding 1 ("Refuse a landing whose work issue has no field report") has no `others`' in capsys.readouterr().err
 
 
-def test_deck_builds_the_one_report_from_the_judged_draft_and_never_waits(checkout, tmp_path, monkeypatch, capsys):
+def test_deck_builds_the_one_report_from_the_judged_draft_and_never_waits(checkout, tmp_path, monkeypatch, capsys,
+                                                                          fake_processes):
     monkeypatch.setattr(work_tickets, "repository_name", lambda _root: "example")
-    code, asked = built_deck(checkout, tmp_path, monkeypatch, judged_draft(checkout), "--host", "copilot")
+    code, asked = built_deck(checkout, tmp_path, fake_processes, judged_draft(checkout), "--host", "copilot")
     assert code == 0
     assert asked["host"] == "copilot" and asked["answers"] is None
-    fields = template_door.parse("retro-deck", asked["written"])
-    assert fields["title"] == "example: Retro #30" and not fields.get("subtitle")
-    assert template_door.refusals(template_door.check(asked["written"], template="retro-deck")) == []
+    assert asked["title"] == "example: Retro #30" and asked["subtitle"] == ""
+    assert asked["kind"] == {"noun": issue_kinds.RETRO.noun, "document_type": "Retro report", "anything_else": True}
+    assert [heading for heading, _ in asked["steps"]][0] == "Collect" and len(asked["decisions"]) == 2
     assert [path.name for path in (tmp_path / "out").iterdir()] == ["retro-30.html"]
     out = capsys.readouterr().out
     assert "the report is the deck" in out and "a title page, 4 steps and 3 decision chapter(s)" in out
 
 
-def test_deck_with_the_answers_builds_the_record(checkout, tmp_path, monkeypatch, capsys):
+def test_deck_with_the_answers_builds_the_record(checkout, tmp_path, fake_processes, capsys):
     answers = tmp_path / "answers.json"
     answers.write_text('{"verdicts": []}', encoding="utf-8")
-    code, asked = built_deck(checkout, tmp_path, monkeypatch, judged_draft(checkout), "--answers", str(answers))
+    code, asked = built_deck(checkout, tmp_path, fake_processes, judged_draft(checkout), "--answers", str(answers))
     assert code == 0 and asked["answers"] == answers
     assert "the person's answers recorded" in capsys.readouterr().out
 
 
-def test_deck_refuses_an_incomplete_judgment_or_an_open_step_and_builds_nothing(checkout, tmp_path, monkeypatch,
+def test_deck_refuses_an_incomplete_judgment_or_an_open_step_and_builds_nothing(checkout, tmp_path, fake_processes,
                                                                                capsys):
-    code, asked = built_deck(checkout, tmp_path, monkeypatch, judged_draft(checkout, went_well=[]))
+    code, asked = built_deck(checkout, tmp_path, fake_processes, judged_draft(checkout, went_well=[]))
     assert (code, asked) == (1, {})
     assert "The judgment of retro #30 is not complete" in capsys.readouterr().err
     text = re.sub(r"(## 2\. Table of what happened\n\n).*?(?=\n## 3\. The standing questions)",
                   r"\1", judged_draft(checkout), flags=re.DOTALL)
-    code, asked = built_deck(checkout, tmp_path, monkeypatch, text)
+    code, asked = built_deck(checkout, tmp_path, fake_processes, text)
     assert (code, asked) == (1, {})
     assert "leaves a step of the retro template" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()

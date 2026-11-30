@@ -20,6 +20,7 @@ import (
 	"se/components/origin"
 	"se/components/overhaul"
 	"se/components/queue"
+	"se/components/render"
 	retrodue "se/components/retro-due"
 	"se/components/template"
 )
@@ -84,7 +85,7 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 	// runs while a case reads the snapshots its tool answers land.
 	g := github.New(github.Options{})
 	c, err := host.Serve(host.Options{Root: t.TempDir(), Wiring: w,
-		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, queue.Component, overhaul.Component}})
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, queue.Component, overhaul.Component, render.Component}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +177,7 @@ func TestSEsTrackedWiringLeavesTheSessionRecordOff(t *testing.T) {
 	g := github.New(github.Options{})
 	rec := session.New(session.Options{Dir: dir})
 	c, err := host.Serve(host.Options{Root: root, Wiring: w,
-		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, queue.Component, overhaul.Component, rec.Component}})
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, origin.Component, fleet.Component, retrodue.Component, template.Component, queue.Component, overhaul.Component, render.Component, rec.Component}})
 	if err != nil {
 		t.Fatal(err)
 	}

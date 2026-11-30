@@ -16,6 +16,7 @@ import child_environment
 import fake_git
 from fake_processes import Answer
 import fake_review_filing
+import issue_kinds
 import git_door
 import overhaul_run
 import retro
@@ -475,16 +476,17 @@ def test_file_refuses_another_overhauls_draft_and_a_draft_without_its_block(chec
 
 
 def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_per_finding(
-        checkout, tmp_path, monkeypatch, capsys):
-    """SE#1826: the overhaul's one output is a deck of the same template as the retro's."""
-    import retro_deck
+        checkout, tmp_path, fake_processes, capsys):
+    """SE#1826: the overhaul's one output is a deck of the same template as the retro's, which the render
+    component fills and builds (`se render run-deck`, components/render/report)."""
     asked = {}
 
-    def build(kind, written, destination, host=None, answers=None):
-        asked.update(kind=kind, written=written, host=host)
-        return 0
+    def run_deck(call):
+        words = call.words
+        asked.update(json.loads(call.stdin), host=words[words.index("--host") + 1])
+        return Answer(0)
 
-    monkeypatch.setattr(retro_deck, "build", build)
+    fake_processes.on(lambda call: call.words[1:3] == ["render", "run-deck"], run_deck)
     text = judged_draft(checkout)
     steps, decisions = overhaul_run.deck_parts(text, overhaul_run.judged(text, THIS), THIS)
     assert [heading for heading, _ in steps] == [item["heading"] for item in overhaul_run.overhaul_template()["fields"]]
@@ -501,7 +503,8 @@ def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_p
         "3. Add a rule that every overhaul compares itself"]
     for _, note in decisions:
         assert re.findall(r"^## (.+)$", note, re.MULTILINE) == ["Current situation", "The problem", "What others do"]
-        assert "\n```pugh\ncriteria:\n" in note and retro_deck.decision_problems(note) == []
+        assert "\n```pugh\ncriteria:\n" in note
+        assert template_door.refusals(template_door.check(note, template="decision")) == []
     assert decisions[1][1].startswith("## Current situation\n\nThe suite grows.")
     assert "It is the person's decision." in decisions[1][1]
     assert "Rule: tst-002 (a rule change)." in decisions[1][1]
@@ -510,9 +513,9 @@ def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_p
     draft.write_text(text, encoding="utf-8")
     assert retro.main(["overhaul-deck", str(THIS), "--draft", str(draft), "--destination", str(tmp_path / "o.html"),
                           "--host", "claude-app"]) == 0
-    fields = template_door.parse("retro-deck", asked["written"])
-    assert fields["title"] == "Overhaul #50" and asked["host"] == "claude-app"
-    assert asked["kind"].document_type == "Overhaul report" and "### Anything else?" not in asked["written"]
+    assert asked["title"] == "Overhaul #50" and asked["host"] == "claude-app"
+    assert asked["subtitle"] == "1 rules judged: 3 findings" or asked["subtitle"].endswith("3 findings")
+    assert asked["kind"] == {"noun": issue_kinds.OVERHAUL.noun, "document_type": "Overhaul report", "anything_else": False}
     assert "a title page, 7 steps and 3 decision chapter(s)" in capsys.readouterr().out
 
 

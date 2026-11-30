@@ -632,7 +632,7 @@ def report(text: str, block: dict, number: int) -> str:
 
 def finding_chapter(item: dict) -> tuple[str, str]:
     """A judged finding as its decision chapter of the deck, a note of the decision template that
-    retro_deck.finding_note writes: the finding is its current situation, its rule, place and sources
+    `se render finding-note` writes (scripts/go_door.py `finding_note`): the finding is its current situation, its rule, place and sources
     the problem, the judge's `others` what others do, and the change against keeping what we have the
     options; a decision's `why` (every rule change among them) is the change's cost."""
     change = " (a rule change)" if item["rule_change"] else ""
@@ -642,7 +642,7 @@ def finding_chapter(item: dict) -> tuple[str, str]:
     what = ("It is the person's decision." if item["kind"] == DECISION
             else "Bless sends it to SE, which bundles it into a work issue.")
     losses = item["why"].strip() if item["kind"] == DECISION else "One work issue."
-    return f"{item['finding']}. {item['title'].strip()}", sibling("retro_deck").finding_note(
+    return f"{item['finding']}. {item['title'].strip()}", sibling("go_door").finding_note(
         item, problem, what, losses)
 
 
@@ -668,22 +668,22 @@ def run_deck(args: argparse.Namespace) -> int:
     work_tickets = sibling("work_tickets")
     text = work_tickets.read_file(args.draft, "the overhaul draft")
     block = judged(text, args.overhaul)
-    deck = sibling("retro_deck")
+    go_door = sibling("go_door")
     count = len(block["findings"])
     try:
         steps, decisions = deck_parts(text, block, args.overhaul)
-        kind = sibling("issue_kinds").OVERHAUL
-        written = deck.text(kind, f"Overhaul #{args.overhaul}",
-                            f"{len(block['verdicts'])} rules judged: {count} finding{'' if count == 1 else 's'}",
-                            steps, decisions)
-    except deck.DeckError as error:
+    except go_door.GoDoorError as error:
         raise work_tickets.QueueError(f"Overhaul #{args.overhaul}: {error}") from None
-    code = deck.build(kind, written, args.destination, args.host, args.answers)
-    if code == 0:
-        print(f"Overhaul #{args.overhaul}: the report is the deck {args.destination}, its one file: a "
-              f"title page, {len(steps)} steps and {len(decisions) + kind.anything_else} decision chapter(s)"
-              + (", the person's answers recorded" if args.answers else ""))
-    return code
+    kind = sibling("issue_kinds").OVERHAUL
+    code, said = go_door.run_deck(kind, f"Overhaul #{args.overhaul}",
+                                  f"{len(block['verdicts'])} rules judged: {count} finding{'' if count == 1 else 's'}",
+                                  steps, decisions, args.destination, args.host, args.answers)
+    if code:
+        raise work_tickets.QueueError(f"Overhaul #{args.overhaul}: {said.removeprefix('render run-deck: ')}")
+    print(f"Overhaul #{args.overhaul}: the report is the deck {args.destination}, its one file: a "
+          f"title page, {len(steps)} steps and {len(decisions) + kind.anything_else} decision chapter(s)"
+          + (", the person's answers recorded" if args.answers else ""))
+    return 0
 
 
 def run_file(args: argparse.Namespace) -> int:

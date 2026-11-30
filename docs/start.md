@@ -245,15 +245,15 @@ SE's script commands attach to kern as Python components ([docs/go-core.md
 
 - **Declared:** each command group of a script is one component, `components/<group>/`:
   `work_tickets.py`'s tickets, issues, delivery and integration, `review.py`'s review, `retro.py`'s
-  retro (the overhaul's run among them), render, the
-  pages `timeline.py` and `deck.py` build, `se.py`'s scaffold and `se_guidance.py`'s guidance.
+  retro (the overhaul's run among them), `se.py`'s scaffold and `se_guidance.py`'s guidance; the
+  pages and decks SE renders are the Go component `render` (components/render).
   - Its `component.toml` is what `work_tickets.py docs` writes from the script's argparse parser
     (for `work_tickets.py`, built from its command registry), and its `__init__.py` answers each
     declared command with the script's own code.
   - A script joins by naming its groups (`COMPONENTS`), its read-only commands
     (`INTERACTIVE_COMMANDS`) and its `make_parser`, and by its name in `se_components.py`
-    `SCRIPTS`. A script without subcommands (`timeline.py`) is one command, and two scripts share
-    a component where the second names the first one's group (deck.py, timeline.py's render).
+    `SCRIPTS`. A script without subcommands is one command, and two scripts share a component where
+    the second names the first one's group.
   - The [command reference](work-commands.md#work-commands) renders from these declarations as kern's reader reads
     them.
 - **Placed:** `wiring.toml` places each in a process of its own, beside SE's Go components in the

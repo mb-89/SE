@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
-"""Deprecated: the overhaul's commands are the se binary's and retro.py's (docs/upgrading.md "SE 24.1").
+"""Deprecated: the overhaul's commands are the se binary's and retro.py's (docs/upgrading.md "SE 25").
 
 Each command says so in one line on stderr and answers as the command that took its job over, with
 the same options: `facts`, `check` and `coverage` are the Go component's `se overhaul facts`,
@@ -42,7 +42,7 @@ def build_parser() -> argparse.ArgumentParser:
     deck = commands.add_parser("deck", help="Deprecated: retro.py overhaul-deck, which builds the overhaul's deck")
     deck.add_argument("overhaul")
     deck.add_argument("--draft", required=True, help="Deprecated: retro.py overhaul-deck --draft")
-    _load("deck").report_arguments(deck)
+    _load("go_door").deck_arguments(deck)
     filed = commands.add_parser("file", help="Deprecated: retro.py overhaul-file, which posts the overhaul's report")
     filed.add_argument("overhaul")
     filed.add_argument("--draft", required=True, help="Deprecated: retro.py overhaul-file --draft")
