@@ -36,6 +36,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -206,7 +207,9 @@ def route(words: list[str], *, root: Path = ROOT) -> int:
     printed and read them, and answer its exit code: the route of a script command whose
     implementation is the Go component's (`work_tickets.py identity` runs `se delivery identity`).
     The binary is the session's where it knows the verb's lead (`knows`), else it is built from
-    SE's own `components/` with `go run`, as `call` does."""
+    SE's own `components/` into a folder of its own and run from this process's working
+    directory, so a relative path the command takes (`--worktree .`) names the caller's checkout,
+    not SE's `components/`."""
     chosen = binary(root)
     env = {**os.environ, "SE_ROOT": str(ROOT)}  # the checkout whose scripts the verb calls out to
     if knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
@@ -215,7 +218,12 @@ def route(words: list[str], *, root: Path = ROOT) -> int:
         except FileNotFoundError:
             raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no "
                               "components/ to build it from; install SE's binary (docs/install.md)") from None
-    return process_door.run(["go", "run", "./cmd/se", *words], cwd=ROOT / "components", env=env).returncode
+    with tempfile.TemporaryDirectory(prefix="se-route-") as folder:
+        built = str(Path(folder) / ("se.exe" if os.name == "nt" else "se"))
+        done = process_door.run(["go", "build", "-o", built, "./cmd/se"], cwd=ROOT / "components", env=env)
+        if done.returncode != 0:
+            return done.returncode
+        return process_door.run([built, *words], env=env).returncode
 
 
 def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:
