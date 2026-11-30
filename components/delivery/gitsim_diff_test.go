@@ -41,7 +41,7 @@ func (s *gitSim) diffRange(r *simRepo, spec string) (map[string]string, map[stri
 }
 
 func (s *gitSim) diff(r *simRepo, args []string) (string, *refusal) {
-	unified, nameStatus, nul := 3, false, false
+	unified, nameStatus, nameOnly, nul := 3, false, false, false
 	src, dst := "a/", "b/"
 	var spec string
 	for _, a := range args {
@@ -54,6 +54,9 @@ func (s *gitSim) diff(r *simRepo, args []string) (string, *refusal) {
 			dst = strings.TrimPrefix(a, "--dst-prefix=")
 		case a == "--name-status":
 			nameStatus = true
+		case a == "--name-only":
+			nameOnly = true
+		case a == "--no-renames":
 		case a == "-z":
 			nul = true
 		case strings.HasPrefix(a, "-"):
@@ -61,6 +64,9 @@ func (s *gitSim) diff(r *simRepo, args []string) (string, *refusal) {
 		default:
 			spec = a
 		}
+	}
+	if !strings.Contains(spec, "..") {
+		return s.diffWorkingTree(r, spec, nameOnly)
 	}
 	old, now, refused := s.diffRange(r, spec)
 	if refused != nil {
@@ -277,4 +283,58 @@ func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
 		}
 	}
 	return lines(sortedKeys(boolKeys(found))), nil
+}
+
+// diffWorkingTree is `diff --name-only <rev>`: the tracked files (of rev or the index) whose
+// working tree differs from rev, deleted ones included, sorted.
+func (s *gitSim) diffWorkingTree(r *simRepo, spec string, nameOnly bool) (string, *refusal) {
+	id, ok := s.resolve(r, spec)
+	if !ok || !nameOnly {
+		return "", refusedWith(129, "git sim: diff %s (only --name-only <rev> against the working tree)", spec)
+	}
+	old, disk := s.files(id), s.disk(r)
+	tracked := map[string]bool{}
+	for p := range old {
+		tracked[p] = true
+	}
+	for p := range r.index {
+		tracked[p] = true
+	}
+	var out []string
+	for _, path := range sortedKeys(boolKeys(tracked)) {
+		before, had := old[path]
+		after, has := disk[path]
+		if !had || !has || before != after {
+			out = append(out, path)
+		}
+	}
+	return lines(out), nil
+}
+
+// lsFiles is `ls-files --others --exclude-standard [--full-name]`: the files on disk neither HEAD
+// nor the index tracks, from the top, sorted.
+func (s *gitSim) lsFiles(r *simRepo, args []string) (string, *refusal) {
+	others := false
+	for _, a := range args {
+		switch a {
+		case "--others":
+			others = true
+		case "--exclude-standard", "--full-name":
+		default:
+			return "", refusedWith(129, "git sim: ls-files %s", a)
+		}
+	}
+	if !others {
+		return "", refusedWith(129, "git sim: ls-files without --others")
+	}
+	head := s.files(r.headCommit())
+	var out []string
+	for _, name := range sortedKeys(s.disk(r)) {
+		_, inHead := head[name]
+		_, staged := r.index[name]
+		if !inHead && !staged {
+			out = append(out, name)
+		}
+	}
+	return lines(out), nil
 }

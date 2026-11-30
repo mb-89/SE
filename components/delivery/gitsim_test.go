@@ -190,6 +190,8 @@ func (s *gitSim) answer(dir string, args []string, env []string) (string, *refus
 		return s.archive(r, rest)
 	case "ls-tree":
 		return s.lsTree(r, rest)
+	case "ls-files":
+		return s.lsFiles(r, rest)
 	case "symbolic-ref":
 		if r.head == "" {
 			return "", refusedWith(128, "fatal: ref HEAD is not a symbolic ref")
@@ -498,6 +500,14 @@ func (s *gitSim) revParse(r *simRepo, dir string, args []string) (string, *refus
 			out = append(out, r.gitDir)
 		case "--show-toplevel":
 			out = append(out, r.dir)
+		case "--show-prefix":
+			rel, err := filepath.Rel(r.dir, dir)
+			if err != nil || rel == "." {
+				rel = ""
+			} else {
+				rel = filepath.ToSlash(rel) + "/"
+			}
+			out = append(out, rel)
 		case "--is-shallow-repository":
 			out = append(out, strconv.FormatBool(r.shallow))
 		case "--abbrev-ref":
