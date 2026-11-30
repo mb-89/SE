@@ -12360,18 +12360,45 @@ def fleet_home(root: Path, explicit: str | None) -> str:
     return found.url if found else ""
 
 
-@command("settings-check", "compare the fleet's settings the repository records (fleet/settings.toml) "
-                           "with the live ones, each difference in one line: main's ruleset "
-                           "through gh where it is signed in or from --ruleset, the scheduled "
-                           "tasks and the cloud environment from the answers of the session's "
-                           "list_triggers and get_environment tools; a part whose door is missing "
-                           "and a value recorded as unchecked are reported unchecked, never as a "
-                           "difference. Advisory: exit code 0 whatever it finds, 1 for a "
-                           "difference only with --strict. It only reads",
+def settings_api(root: Path, repo: str):
+    """The GitHub door the settings code calls (scripts/fleet_settings.py): one REST call through
+    gh on `repo`'s host, a refusal raised as `fleet_settings.Refused`."""
+    settings = sibling("fleet_settings")
+    host = repo_host(repo)
+
+    def api(method: str, path: str, data: dict | None = None) -> object:
+        try:
+            return rest_call(root, method, path, data, host)
+        except QueueError as error:
+            raise settings.Refused(str(error)) from None
+    return api
+
+
+def settings_github(root: Path, explicit: str | None, recorded: dict, apply: bool) -> list:
+    """The lines of the `recorded` GitHub settings against every repository of the tracker's owner
+    that works with SE, through gh (fleet_settings.github_lines); one unchecked line where no gh
+    reaches GitHub."""
+    settings = sibling("fleet_settings")
+    try:
+        repo = resolve_repo(root, explicit)
+    except QueueError as error:
+        return [settings.Line("unchecked", "repositories", f"no door: {error}")]
+    if hand_off():
+        return [settings.Line("unchecked", "repositories", "no door: gh reaches no GitHub here; run "
+                                                           "it where gh is signed in")]
+    owner = api_repo(repo).split("/")[0]
+    return settings.github_lines(settings_api(root, repo), owner, recorded, apply)
+
+
+@command("settings-check", "compare the settings SE records (fleet/settings.toml) with the live "
+                           "ones, each difference in one line: the GitHub settings of every "
+                           "repository of the tracker's owner that holds an se.toml through gh, "
+                           "the scheduled tasks and the cloud environment from the answers of the "
+                           "session's list_triggers and get_environment tools; a part whose door "
+                           "is missing and a value recorded as unchecked are reported unchecked, "
+                           "never as a difference. Advisory: exit code 0 whatever it finds, 1 for "
+                           "a difference only with --strict. It only reads",
          OPTIONAL_WORKTREE, REPO,
-         arg("--ruleset", type=Path, metavar="FILE",
-             help="the REST answer of GET repos/<owner>/<repo>/rules/branches/<branch>; default: "
-                  "read through gh where it is signed in"),
          arg("--scheduled-tasks", type=Path, metavar="FILE",
              help="the answer of the session's list_triggers tool (claude-code-remote)"),
          arg("--environment", type=Path, metavar="FILE",
@@ -12392,25 +12419,8 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
 
     try:
         recorded = settings.load(root, fleet_home(root, args.repo))
-        branch = str(recorded["ruleset"].get("branch") or integration_branch(root))
-        rules = answer(args.ruleset, "the ruleset read")
-        missing_rules = ""
-        if rules is None:
-            try:
-                repo = resolve_repo(root, args.repo)
-            except QueueError as error:
-                repo, missing_rules = None, f"no door: {error}"
-            if repo is not None and hand_off():
-                missing_rules = (f"no door: gh is not signed in; save the answer of GET "
-                                 f"repos/{api_repo(repo)}/rules/branches/{branch} and pass "
-                                 "--ruleset <file>")
-            elif repo is not None:
-                try:
-                    rules = GitHub(root, repo).api(f"rules/branches/{branch}")
-                except QueueError as error:
-                    missing_rules = f"gh could not read it: {error}"
         lines = settings.check(
-            recorded, (rules, missing_rules),
+            recorded, settings_github(root, args.repo, recorded, apply=False),
             (answer(args.scheduled_tasks, "list_triggers"),
              "no door: pass the session's list_triggers answer as --scheduled-tasks <file>"),
             (answer(args.environment, "get_environment"),
@@ -12419,6 +12429,35 @@ def run_settings_check(root: Path, args: argparse.Namespace) -> int:
         raise QueueError(str(error)) from error
     print(settings.report(lines))
     return 1 if args.strict and any(line.kind == "difference" for line in lines) else 0
+
+
+@command("settings-apply", "apply SE's GitHub settings (fleet/settings.toml: the merge options, "
+                           "main's ruleset, the Actions permissions and the labels, each <name> "
+                           "the repository's) to every repository of the tracker's owner that "
+                           "holds an se.toml, found by query, through gh; each change and each "
+                           "setting it could not apply in one line, the same in Markdown to "
+                           "--summary. Exit code 1 where a setting could not be applied. The "
+                           "workflow repo-settings runs it with the token of the secret "
+                           "SE_SETTINGS_TOKEN",
+         OPTIONAL_WORKTREE, REPO,
+         arg("--summary", type=Path, metavar="FILE",
+             help="append the run's summary in Markdown, such as the workflow's "
+                  "$GITHUB_STEP_SUMMARY"))
+def run_settings_apply(root: Path, args: argparse.Namespace) -> int:
+    settings = sibling("fleet_settings")
+    try:
+        lines = settings_github(root, args.repo, settings.load(root), apply=True)
+    except settings.SettingsError as error:
+        raise QueueError(str(error)) from error
+    if any(line.where == "repositories" and line.text.startswith("no door") for line in lines):
+        raise QueueError(f"settings-apply: {lines[0].text}; in the workflow repo-settings, gh's "
+                         "GH_TOKEN is the secret SE_SETTINGS_TOKEN: set it")
+    text, summary = settings.applied(lines)
+    print(text)
+    if args.summary is not None:
+        with args.summary.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(summary)
+    return 1 if any(line.kind == "refused" for line in lines) else 0
 
 
 @command("beat", "the worker's claim heartbeat, which the plugin's hook (scripts/se_hook.sh) starts "
@@ -12581,7 +12620,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "generated docs.",
      ("integrate", "rehearse", "release", "release-trailer", "refs request", "refs apply", "suite",
       "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "box start", "box end", "box sweep", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
-      "leftovers", "work-check", "settings-check", "parity", "docs", "format")),
+      "leftovers", "work-check", "settings-check", "settings-apply", "parity", "docs", "format")),
 ))
 #: The commands a person waits on that only read: these go through kern where it runs
 #: (se_components.routed); every other command writes, or a hook, CI or a command runs it.
@@ -12604,9 +12643,10 @@ READ_ONLY_COMMANDS = {
     "fleet-check": "Lists every stuck or stray piece of work, each with its issue, pull request "
                    "and remedy, or says healthy. Use it to see what needs attention across the "
                    "fleet.",
-    "settings-check": "Compares the fleet's settings the repository records (fleet/settings.toml) "
-                      "with the live ones, one line per difference; advisory. Use it to see "
-                      "whether main's ruleset, the scheduled tasks or the cloud environment drifted.",
+    "settings-check": "Compares the settings SE records (fleet/settings.toml) with the live ones, "
+                      "one line per difference; advisory. Use it to see whether the GitHub "
+                      "settings of a repository that works with SE, the scheduled tasks or the "
+                      "cloud environment drifted.",
     "parity": "Compares two commits' trees, such as one branch on two remotes, path by path apart "
               "from dependency lockfiles (se.lock, uv.lock). Use it to check that two remotes "
               "hold the same source.",

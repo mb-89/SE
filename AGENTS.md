@@ -65,6 +65,9 @@
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
     `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).
+- Removing a name: search every reference to it, an `except` clause's included, and test each
+  refusal a command line catches: Python reads an `except` tuple only when an exception arrives, so
+  a stale name there passes every test that never refuses.
 - Processes: a test starts none; it calls the code under test in-process, a script through its
   `main(argv)`, a hook through its logic (the guidance note
   [tests-spawn-no-processes](guidance/pull-request/field-report/tests-spawn-no-processes.md)).
@@ -201,6 +204,12 @@
     `tests/test_interfaces.py`);
   - the command reference (`docs/work-commands.md`) with its components' declarations (`work_tickets.py docs
     --check`).
+  - Right: after `format`, `cd components && go test ./cmd/se -run TestTheCommittedToolListIsTheLiveOne
+    -golden` rewrites `components/cmd/se/testdata/tools.json` from the declarations it wrote. Wrong:
+    editing a command's help or MCP line after `format`, which leaves both stale.
+  - A new `work_tickets.py` command changes each recorded answer that lists its subcommands, such
+    as `components/delegation/testdata/python-answers/filing.json`: run `go test ./...` in
+    `components` in the focused step, and add the name there in its sorted place.
 - Test environment: none to load; `tests/conftest.py` clears the runner's variables (`CI`,
   `SE_CLOUD_AGENT`, `SE_DEFAULT_AGENT`, every `GITHUB_*`) for the session, and a test that needs one sets it. Where uv warns that it cannot verify TLS behind a proxy, set
   `UV_SYSTEM_CERTS=1` in that shell.
