@@ -11,9 +11,10 @@ import (
 	"time"
 )
 
-// The part leases: a box owns a part while it holds the part's lease, the git ref
-// `refs/claims/part/<name>` on the issues' repository. Every write of it is a git push through SE's
-// git door under a lease on the ref (`--force-with-lease`), the path a cloud session's proxy allows:
+// The part leases: a box owns a part while it holds the part's lease, the branch
+// `claims/part/<name>` on the issues' repository, a branch as a cloud session's proxy refuses a
+// push to any ref outside refs/heads/ (HTTP 403). Every write of it is a git push through SE's git
+// door under a lease on the ref (`--force-with-lease`):
 // a take expects no ref, and git refuses it where one stands, so of two boxes taking one part
 // exactly one holds it (as a Kubernetes lease is taken); a renewal or an end expects the commit it
 // read, so it moves or deletes only the lease as it was read. The ref points at a parentless commit
@@ -23,8 +24,13 @@ import (
 // whose box ended or whose renewal is older than the limit, so the part is free for the next box.
 // The leases are read through GitHub's API, and are the one record of which parts a box owns.
 
-// leasePrefix is where the part leases live among the repository's refs.
-const leasePrefix = "claims/part/"
+// leasePrefix is where the part leases live among the repository's refs, below refs/; the branch
+// sweep (branch-cleanup.yml PREFIXES) and the leftover report (work_tickets.py
+// LEASE_BRANCH_PREFIX) leave the branches below it alone.
+const leasePrefix = "heads/" + leaseBranch
+
+// leaseBranch is the lease branches' prefix: part <name>'s lease is the branch leaseBranch<name>.
+const leaseBranch = "claims/part/"
 
 // leaseGrace is how long a lease stands after its renewal before the sweep may judge its box ended:
 // a box's start takes its leases before it pushes its branch.
@@ -81,8 +87,8 @@ func readLease(g gitHub, part string) (*lease, error) {
 
 // allLeases are the part leases standing, by part.
 func allLeases(g gitHub) (map[string]*lease, error) {
-	// No trailing slash: GitHub refuses `matching-refs/claims/part/` (HTTP 400, its path not
-	// canonical), and the prefix check below keeps only the refs below claims/part/.
+	// No trailing slash: GitHub refuses `matching-refs/heads/claims/part/` (HTTP 400, its path not
+	// canonical), and the prefix check below keeps only the refs below it.
 	listed, err := g.get("git/matching-refs/" + strings.TrimSuffix(leasePrefix, "/"))
 	if err != nil {
 		return nil, err

@@ -94,7 +94,7 @@ func heldByOther(parts []string, leases map[string]*lease, box string) error {
 		}
 	}
 	if len(held) > 0 {
-		return refuse("box start: no second box runs on a part: %s holds it (lease %s<part>); its next pull takes the part's new work, so start no box on it", strings.Join(held, ", "), leasePrefix)
+		return refuse("box start: no second box runs on a part: %s holds it (lease branch %s<part>); its next pull takes the part's new work, so start no box on it", strings.Join(held, ", "), leaseBranch)
 	}
 	return nil
 }

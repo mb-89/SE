@@ -174,14 +174,14 @@ func TestAPullTakesTheOldestPartAndAnswersItsIssuesBlockersFirst(t *testing.T) {
 	if _, again := pulledNumbers(t, env, "docs-pull"); len(again) != 0 {
 		t.Fatalf("the docs box got %v", again)
 	}
-	if _, ok := hub.refs["refs/claims/part/docs"]; ok {
+	if _, ok := hub.refs["refs/heads/claims/part/docs"]; ok {
 		t.Fatalf("an empty pull kept the docs lease")
 	}
 	end, _ := pulledNumbers(t, env, "queue-pull")
 	if !end.done || !strings.Contains(end.text(), "Box queue-pull is done") {
 		t.Fatalf("an empty pull did not end the box: %+v", end)
 	}
-	if _, ok := hub.refs["refs/claims/part/queue"]; ok {
+	if _, ok := hub.refs["refs/heads/claims/part/queue"]; ok {
 		t.Fatalf("the ended box kept its lease")
 	}
 }
