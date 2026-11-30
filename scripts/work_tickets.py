@@ -10,8 +10,9 @@ import difflib
 import fnmatch
 import hashlib
 import io
-import importlib.util
+import importlib
 import json
+import queue as queues
 import os
 import re
 import shutil
@@ -25,43 +26,12 @@ import urllib.request
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from collections.abc import Callable, Mapping
-from typing import NoReturn
+from collections.abc import Callable, Iterator, Mapping
+from typing import NoReturn, TextIO
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
-
-import importlib.abc
-
-
-class ScriptSnapshot(importlib.abc.MetaPathFinder, importlib.abc.Loader):
-    """The scripts beside this one as they stood when the command started, served to every later
-    import of one of them. `integrate` merges a branch into this very checkout and then reads on:
-    a module first imported after the merge would come from the branch while the ones loaded
-    before stay main's, and a branch that changes a door's API together with its callers then
-    breaks the running command (a caller asks the old door for what only the new one has). The
-    whole landing runs main's code; the suites run the merged tree in their own processes."""
-
-    def __init__(self, folder: Path) -> None:
-        self.sources = {path.stem: (path, path.read_bytes()) for path in sorted(folder.glob("*.py"))}
-
-    def find_spec(self, name, path=None, target=None):
-        if path is not None or name not in self.sources:
-            return None
-        return importlib.util.spec_from_loader(name, self, origin=str(self.sources[name][0]))
-
-    def create_module(self, spec):
-        return None
-
-    def exec_module(self, module) -> None:
-        location, source = self.sources[module.__name__]
-        module.__file__ = str(location)
-        exec(compile(source, str(location), "exec"), module.__dict__)
-
-
-SNAPSHOT = ScriptSnapshot(Path(__file__).resolve().parent)
-sys.meta_path.insert(0, SNAPSHOT)
 
 import git_door
 import checkout_lock
@@ -13386,12 +13356,23 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    started = os.environ.pop(STARTING_TREE, "")  # never handed on to what this process starts
     args = make_parser().parse_args(argv)
     words = command_words(args)
+    if started:  # its parent routed it and runs nothing itself
+        with parent_channel(started == STARTING_TREE_STEPS):
+            return recorded_run(args, words)
     routed = se_script.route(__file__, words, argv, INTERACTIVE_COMMANDS,
                              " ".join(words) in STREAMED_COMMANDS)
     if routed is not None:
         return routed
+    code = starting_tree_run(args, words, sys.argv[1:] if argv is None else list(argv))
+    return recorded_run(args, words) if code is None else code
+
+
+def recorded_run(args: argparse.Namespace, words: list[str]) -> int:
+    """Run the parsed command with its metrics recorded (docs/running.md "Metrics"); integrate
+    also prints its metrics line."""
     code, line = metrics.recorded(f"work_tickets.py {' '.join(words)}",
                                   lambda: run_command(args))
     if line is not None and args.command == "integrate":
@@ -13434,6 +13415,240 @@ def run_command(args: argparse.Namespace) -> int:
 def said(error: BaseException) -> str:
     """`error`'s message, or, where it carries none, its kind: an error is never printed empty."""
     return str(error).strip() or f"{type(error).__name__} without a message"
+
+
+# The starting tree.
+
+#: The commands that change the checkout they run in while they read on: integrate merges a branch
+#: into it, switches branches and runs checks, and rehearse rehearses that. Run in SE's own
+#: checkout, the one that holds this script, each runs its code from its starting tree
+#: (`from_starting_tree`), so it never reads a script or a data file the merge moved or changed.
+STARTING_TREE_COMMANDS = frozenset({"integrate", "rehearse"})
+#: Marks the process `from_starting_tree` starts: `direct`, or `steps` where it asks its GitHub steps
+#: through its parent (`ParentChannel`). The child takes it out of its environment at once.
+STARTING_TREE = "SE_STARTING_TREE"
+STARTING_TREE_DIRECT, STARTING_TREE_STEPS = "direct", "steps"
+#: The checkout's runtime folder, untracked (the session's kern binary, the placed modules, obs):
+#: a starting tree shares the checkout's own, so its code finds what the checkout's would.
+RUNTIME_FOLDER = ".se"
+
+
+def starting_tree_run(args: argparse.Namespace, words: list[str], argv: list[str]) -> int | None:
+    """The exit code of a STARTING_TREE_COMMANDS command whose --worktree is SE's own checkout, run
+    from its starting tree (`from_starting_tree`); None where it runs in this process: any other
+    command, or a landing in another checkout, which leaves this script's files as they are."""
+    worktree = getattr(args, "worktree", None)
+    if " ".join(words) not in STARTING_TREE_COMMANDS or worktree is None:
+        return None
+    try:
+        root = worktree_root(worktree)
+        return from_starting_tree(root, argv) if root == CHECKOUT else None
+    except (QueueError, OSError) as error:
+        print(f"error: {said(error)}", file=sys.stderr)
+        return 1
+
+
+def from_starting_tree(root: Path, argv: list[str]) -> int:
+    """Run `work_tickets.py <argv>` again from a detached worktree of the commit `root` stands at
+    (`starting_tree`), its exit code: its code, the scripts beside it and their data are that
+    commit's for the whole run, while the merge, the checks and the suites act on `root` (rule
+    book gen-002: no branch keeps an old copy of a file it moves for its own landing). Its output
+    and, under kern's relay, its GitHub steps come back through `bridged`."""
+    commit = checked_git(root, "rev-parse", "HEAD").strip()
+    step = sibling("se_relay").steps()
+    with starting_tree(root, commit) as tree:
+        print(f"Starting tree: work_tickets.py {' '.join(argv[:1])} runs its code from {tree}, "
+              f"{root} at {commit[:12]} as it started", file=sys.stderr, flush=True)
+        process = process_door.start(
+            [sys.executable, str(tree / "scripts" / Path(__file__).name), *argv],
+            cwd=os.getcwd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, STARTING_TREE: STARTING_TREE_STEPS if step else STARTING_TREE_DIRECT})
+        return bridged(process, step)
+
+
+@contextmanager
+def starting_tree(root: Path, commit: str) -> Iterator[Path]:
+    """A detached worktree of `commit` in a temporary folder of its own, outside `root`, for the
+    block, its runtime folder `root`'s (`share_folder`); removed after the block, whatever it
+    raised, with `root`'s runtime folder left as it is."""
+    tree = Path(tempfile.mkdtemp(prefix="se-starting-tree-"))
+    added = run_git(root, "worktree", "add", "--detach", str(tree), commit)
+    if added.returncode != 0:
+        shutil.rmtree(tree, ignore_errors=True)
+        raise QueueError(f"Cannot add the starting tree, a worktree of {root} at {commit[:12]}, "
+                         f"in {tree}: {(added.stderr or added.stdout).strip()}; nothing was run")
+    link = tree / RUNTIME_FOLDER
+    try:
+        if (root / RUNTIME_FOLDER).is_dir():
+            share_folder(root / RUNTIME_FOLDER, link)
+        yield tree
+    finally:
+        unshare_folder(link)
+        if run_git(root, "worktree", "remove", "--force", str(tree)).returncode != 0:
+            shutil.rmtree(tree, ignore_errors=True)
+            run_git(root, "worktree", "prune")
+
+
+def share_folder(target: Path, link: Path) -> None:
+    """`link` names the folder `target`: a symbolic link, or on Windows without the right to make
+    one, a directory junction, which needs none."""
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        if os.name != "nt":
+            raise
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+
+
+def unshare_folder(link: Path) -> None:
+    """Remove the link `share_folder` made, never what it names; nothing where there is none."""
+    with contextlib.suppress(FileNotFoundError):
+        try:
+            os.unlink(link)
+        except OSError:  # a junction Windows removes as a folder: the link alone
+            os.rmdir(link)
+
+
+def bridged(process: subprocess.Popen, step: Callable[..., object] | None) -> int:
+    """Pass on what the process `from_starting_tree` started says, in this thread, as it comes,
+    and its exit code: each stderr line to stderr, each `out` message of its channel to stdout
+    (`ParentChannel`), and each `step` message to `step`, its answer or error written back. A line
+    on stdout that is no message passes as it stands. This thread writes all of it: under kern the
+    call's output is this thread's (se_components `captured`), and so is its relay step."""
+    events: queues.Queue = queues.Queue()
+
+    def read(stream: TextIO, kind: str) -> None:
+        for line in stream:
+            events.put((kind, line))
+        events.put((kind, None))
+
+    for stream, kind in ((process.stdout, "out"), (process.stderr, "err")):
+        threading.Thread(target=read, args=(stream, kind), daemon=True,
+                         name=f"se-starting-tree-{kind}").start()
+    reading = 2
+    while reading:
+        kind, line = events.get()
+        if line is None:
+            reading -= 1
+        elif kind == "err":
+            sys.stderr.write(line)
+            sys.stderr.flush()
+        elif (message := channel_message(line)) is None:
+            sys.stdout.write(line)
+        elif "out" in message:
+            sys.stdout.write(str(message["out"]))
+        elif "step" in message:
+            reply = step_reply(step, message["step"])
+            with contextlib.suppress(OSError):  # a child that ended asks nothing more
+                process.stdin.write(json.dumps(reply) + "\n")
+                process.stdin.flush()
+    sys.stdout.flush()
+    with contextlib.suppress(OSError):
+        process.stdin.close()
+    return process.wait()
+
+
+def channel_message(line: str) -> dict | None:
+    """The channel's message a stdout line holds (`ParentChannel.send`), or None."""
+    try:
+        message = json.loads(line)
+    except ValueError:
+        return None
+    return message if isinstance(message, dict) and ({"out", "step"} & message.keys()) else None
+
+
+def step_reply(step: Callable[..., object] | None, asked: object) -> dict[str, object]:
+    """The reply to a child's step message: `step`'s answer, or the error it raised."""
+    if step is None:
+        return {"error": "the starting tree's parent runs no relay step: it runs outside kern's relay"}
+    try:
+        return {"answer": step(*asked)}
+    except Exception as error:  # noqa: BLE001 - the child raises it as its own step's error
+        return {"error": said(error)}
+
+
+class ParentChannel:
+    """The process `from_starting_tree` started, as it talks to its parent: one JSON message per
+    line on `messages`, its stdout's `out` text and its relay steps, each step's reply one line on
+    `answers` (`bridged` is the other end)."""
+
+    def __init__(self, messages: TextIO, answers: TextIO) -> None:
+        self.messages, self.answers = messages, answers
+        self.lock = threading.Lock()
+
+    @classmethod
+    def opened(cls) -> "ParentChannel":
+        """The channel over this process's own stdin and stdout, which it takes for itself: every
+        later write to stdout, this process's or a program's it starts, goes to stderr, and stdin
+        reads nothing, so no program it starts writes into the channel or reads a reply."""
+        messages = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
+        answers = os.fdopen(os.dup(0), "r", encoding="utf-8", newline="\n")
+        os.dup2(2, 1)
+        nothing = os.open(os.devnull, os.O_RDONLY)
+        os.dup2(nothing, 0)
+        os.close(nothing)
+        if hasattr(sys.stderr, "reconfigure"):  # the parent reads its stderr as UTF-8
+            sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+        return cls(messages, answers)
+
+    def send(self, message: dict[str, object]) -> None:
+        with self.lock:
+            self.messages.write(json.dumps(message) + "\n")
+            self.messages.flush()
+
+    def step(self, tool: str, input_: dict[str, object], note: str, wait: str) -> object:
+        """Ask the parent's relay step (se_relay `steps`); its answer, or its error raised."""
+        self.send({"step": [tool, input_, note, wait]})
+        line = self.answers.readline()
+        reply = json.loads(line) if line else {"error": "the starting tree's parent ended the channel"}
+        if "error" in reply:
+            raise RuntimeError(str(reply["error"]))
+        return reply.get("answer")
+
+    def close(self) -> None:
+        for stream in (self.messages, self.answers):
+            with contextlib.suppress(OSError):
+                stream.close()
+
+
+class ChannelOutput(io.TextIOBase):
+    """Standard output that sends what it is given to the parent as `out` messages."""
+
+    def __init__(self, channel: ParentChannel) -> None:
+        self.channel = channel
+
+    @property
+    def encoding(self) -> str:
+        return "utf-8"
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, text: str) -> int:
+        if text:
+            self.channel.send({"out": text})
+        return len(text)
+
+
+@contextmanager
+def parent_channel(steps: bool, channel: ParentChannel | None = None) -> Iterator[ParentChannel]:
+    """The block as the process `from_starting_tree` started: stdout goes to the parent as `out`
+    messages and, with `steps`, each relay step to the parent's (unnumbered: the parent's step
+    numbers it); the channel `ParentChannel.opened` takes unless one is given."""
+    channel = channel or ParentChannel.opened()
+    before, sys.stdout = sys.stdout, ChannelOutput(channel)
+    try:
+        if steps:
+            with sibling("se_relay").stepping(channel.step, count=False):
+                yield channel
+        else:
+            yield channel
+    finally:
+        sys.stdout = before
+        channel.close()
 
 
 if __name__ == "__main__":
