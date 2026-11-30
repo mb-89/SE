@@ -1,31 +1,30 @@
 ---
 # What every repository SE serves holds, whatever its language: its agent guide, its upgrade guide,
-# its documentation, its ignore list, its release, the workflows that cut it and delete its spent
-# branches, and its GitHub settings.
+# its documentation, its ignore list, its release and the workflows that cut it and delete its spent
+# branches. Its GitHub settings are SE's own, fleet/settings.toml, which SE's workflow repo-settings
+# applies to every repository that holds an se.toml; this template writes none.
 # `se new repo` (scripts/se_new.py) scaffolds it with the template of the repository's kind,
 # `software-<kind>`, which adds the README, RUNME.conf, se.toml, the check and hot workflows and the
 # code; the files every project shares as they are (RUNME.sh, RUNME.ps1, LICENSE,
 # the issue templates) are copied from SE's root, their one owner. components/template/scaffold.go
 # owns this note's format; docs/applications.md "New repository" owns what the command does.
 name: software
-version: 1.1.0
+version: 1.2.0
 kind: code
 reader: fleet
-says: "What every repository SE serves holds: its agent guide, documentation, ignore list, release, branch cleanup and GitHub settings."
+says: "What every repository SE serves holds: its agent guide, documentation, ignore list, release and branch cleanup."
 tags: ["code"]
 applies:
   actions: ["file.write"]
-  paths: [".github/settings.toml"]
+  paths: ["release.toml"]
   marker_pattern: "# se:template [\\w.-]+/software \\d+\\.\\d+\\.\\d+"
 adapter:
   lines:
     - pattern: "# se:template [\\w.-]+/software 1\\.\\d+\\.\\d+"
       first: true
-      says: "the template marker: the first line is `# se:template se/software <version>`, the template and version the settings derive from"
-    - pattern: "\\[repository\\]"
-      says: "the repository's own settings, `[repository]`"
-    - pattern: "\\[labels\\.work\\]"
-      says: "the labels SE's commands use, `[labels.<name>]`, the work label among them"
+      says: "the template marker: the first line is `# se:template se/software <version>`, the template and version the release derives from"
+    - pattern: "version = \"\\d+\\.\\d+\\.\\d+\""
+      says: "the version the next release carries, `version = \"<major>.<minor>.<patch>\"`"
 ---
 
 ## AGENTS.md
@@ -45,8 +44,8 @@ adapter:
   only the integrator writes `main`.
 - The tests, their command and their budget are `se.toml` `[tests]`; `.github/workflows/check.yml`
   runs them as `check`, the one check `main`'s ruleset requires.
-- `.github/settings.toml` holds this repository's GitHub settings; `se new repo` applies them and
-  reports each one GitHub holds differently.
+- Its GitHub settings are SE's: SE's `fleet/settings.toml` records what every repository that
+  works with SE needs, and SE's workflow `repo-settings` applies them.
 - Upgrading across a major release is [docs/upgrading.md](docs/upgrading.md).
 ````
 
@@ -81,100 +80,6 @@ __pycache__/
 .public-check.local
 se.lock
 uv.lock
-````
-
-## .github/settings.toml
-
-````toml
-# se:template {{template}} {{version}}
-# The GitHub settings of {{name}}: `se new repo` applies each one through SE's GitHub door and, run
-# again, changes nothing and names each one GitHub holds differently (SE's docs/applications.md
-# "New repository"). A setting the door cannot reach is named as a step for the owner.
-
-# The repository's own settings, as GitHub's REST API names them (`PATCH /repos/<owner>/<name>`).
-[repository]
-default_branch = "main"
-has_issues = true
-has_wiki = false
-has_projects = false
-allow_squash_merge = true
-allow_merge_commit = false
-allow_rebase_merge = false
-allow_auto_merge = true
-allow_update_branch = true
-delete_branch_on_merge = true
-squash_merge_commit_title = "PR_TITLE"
-squash_merge_commit_message = "PR_BODY"
-
-# What a workflow's token may do (`PUT /repos/<owner>/<name>/actions/permissions/workflow`).
-[actions]
-default_workflow_permissions = "read"
-can_approve_pull_request_reviews = false
-
-# main's ruleset: never deleted, never rewritten, linear, and `check` passes first.
-[ruleset]
-name = "main"
-branch = "main"
-rules = ["deletion", "non_fast_forward", "required_linear_history"]
-required_checks = ["check"]
-
-# The labels SE's commands read and write on issues and pull requests, each with its colour and
-# description.
-[labels."repo:{{name}}"]
-color = "ededed"
-description = "Work for {{name}}"
-
-[labels.work]
-color = "ededed"
-description = "A work issue: one package for one worker"
-
-[labels.ready]
-color = "ededed"
-description = "Checked by SE and may be worked"
-
-[labels.in-progress]
-color = "ededed"
-description = "A worker session works it"
-
-[labels.backlogged]
-color = "ededed"
-description = "A far-out idea for the person; not work until SE re-files it"
-
-[labels.escalated]
-color = "ededed"
-description = "Waits on SE or the person"
-
-[labels.se-person]
-color = "ededed"
-description = "A step only the person takes"
-
-[labels.retro]
-color = "c5def5"
-description = "A retro or an overhaul"
-
-[labels.housekeeping]
-color = "ededed"
-description = "Housekeeping SE files for itself"
-
-[labels.field-report]
-color = "ededed"
-description = "A field report filed as an issue"
-
-[labels.discovery]
-color = "ededed"
-description = "Read-only research"
-
-[labels.handover]
-color = "ededed"
-description = "The handover between sessions"
-
-[labels.pause]
-color = "ededed"
-description = "While open, the fleet pauses"
-
-[labels.off-template]
-color = "ededed"
-description = "Filed with --hold off its template; fix the text on the issue, then work_tickets.py unhold <issue>"
 ````
 
 ## release.toml
