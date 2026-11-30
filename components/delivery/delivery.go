@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Package delivery is SE's delivery in Go (docs/scripts-become-components.md "The order", item 5):
 // a worker's commands from a finished branch to its pull request, and the guards the hooks run on
 // the way. Each command is a lead of the se binary's verb `delivery` (`se delivery <command>`),
