@@ -518,17 +518,6 @@ def test_the_pre_push_hook_gates_what_the_remote_does_not_hold(hooked: Path, tmp
                                  f"{first}..{second} --not --remotes=origin")
 
 
-def hooks_without_session(tmp_path: Path) -> str:
-    """se's real hooks, copied into an se root of their own beside links to se's scripts and
-    components: that root holds no session's binary (`.se/.runtime/kern.path`, which se-check runs
-    first), so se-check finds the test's stub in its home, in a session as on CI."""
-    se = tmp_path / "se"
-    shutil.copytree(SE_ROOT / ".githooks", se / ".githooks")
-    for name in ("scripts", "components"):
-        (se / name).symlink_to(SE_ROOT / name, target_is_directory=True)
-    return (se / ".githooks").as_posix()
-
-
 @pytest.mark.parametrize("door", [
     pytest.param("real", marks=pytest.mark.spawns(
         "contract: shell, se's hooks run through sh, se-script and se-check, held to their in-process logic "
@@ -543,7 +532,13 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     home = Path(os.environ["HOME"])
     if door == "real":
         stub_se(home)
-        git(hooked, "config", "core.hooksPath", hooks_without_session(tmp_path))
+        # se's hooks from a root of their own, which names no session binary: in a checkout whose
+        # session start wrote .se/.runtime/kern.path, se-check runs that binary before the stub.
+        shadow = tmp_path / "se"
+        shadow.mkdir()
+        for entry in (".githooks", "scripts"):
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"

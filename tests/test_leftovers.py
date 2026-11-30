@@ -125,10 +125,16 @@ def test_finished_sessions_of_se_s_work_are_leftovers_past_a_day():
          "updated_at": "2026-11-20T10:00:00Z"},
         {"id": "s5", "title": "SE/SE/retro/9/r", "status_bucket": "completed", "status": "archived",
          "updated_at": "2026-11-20T10:00:00Z"},
+        # the session tools' own spelling (list_sessions)
+        {"id": "s6", "title": "SE/SE/worker/6/old-thing", "status_bucket": "SESSION_STATUS_BUCKET_COMPLETED",
+         "session_status": "SESSION_STATUS_IDLE", "updated_at": "2026-11-25T09:00:00Z"},
+        {"id": "s7", "title": "SE/SE/worker/5/gone", "status_bucket": "SESSION_STATUS_BUCKET_COMPLETED",
+         "session_status": "SESSION_STATUS_ARCHIVED", "updated_at": "2026-11-20T10:00:00Z"},
     ]
     door = FakeLeftovers({"main": (sha(1), OLD)})
     found = work_tickets.find_leftovers(door, NOW, sessions=sessions)
     assert [(item.kind, item.name, item.sha) for item in found] == [
+        ("finished session", "SE/SE/worker/6/old-thing", "s6"),
         ("finished session", "SE/SE/worker/7/done-thing", "s1")]
     assert work_tickets.leftover_report(found, NOW).splitlines()[-1].startswith(
         "Archive each finished session")
