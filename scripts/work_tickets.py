@@ -3018,20 +3018,25 @@ def release(root: Path, branch: str,
     return tag, packages
 
 
-def major_guide_gate(root: Path, trailer: str) -> None:
-    """Refuse a landing whose kind (`trailer`, `Release-kind: <kind>`) is major unless the landing's
-    tree in `root` holds the upgrade guide's section for the version the next release takes
-    (released_version from project.version), naming the section to write: the release would
-    refuse it there (release), so the landing that makes the breaking change writes it."""
+def major_guide_gate(root: Path, trailer: str, step: str = "land",
+                     then: str = "deliver it and integrate again", left: str = "nothing was merged") -> None:
+    """Refuse a tree in `root` whose upgrade guide holds a section heading twice (upgrade_guide
+    `repeated`), whatever its kind, and one whose kind (`trailer`, `Release-kind: <kind>`) is major
+    unless it holds the guide's section for the version the next release takes (released_version
+    from project.version), naming the section to write: the release would refuse it there
+    (release), so the change that makes the breaking change writes it. `step` is the refused step,
+    the landing's or `deliver`'s, `then` the step that follows the fix and `left` what stayed."""
+    guide = sibling("upgrade_guide")
+    if (refusal := guide.repeated(root, then)) is not None:
+        raise QueueError(f"Cannot {step} this tree: {refusal}; {left}")
     kind = trailer.partition(":")[2].strip()
     version = project_version(root)
     if kind != "major" or version is None:
         return
     name = origin_repository_name(root) or root.name
-    refusal = sibling("upgrade_guide").missing(root, name, released_version(version, kind),
-                                               then="deliver it and integrate again")
+    refusal = guide.missing(root, name, released_version(version, kind), then=then)
     if refusal is not None:
-        raise QueueError(f"Cannot land a major release kind: {refusal}; nothing was merged")
+        raise QueueError(f"Cannot {step} a major release kind: {refusal}; {left}")
 
 
 def origin_repository_name(root: Path) -> str | None:
@@ -3618,6 +3623,10 @@ def deliver(root: Path) -> int:
         raise field_report_error(
             file.name, [f"names branch {(reported_branch[1] if reported_branch else '(none)')!r}, "
                         f"not {branch!r}"])
+    feedback.phase("the major-guide gate on the merged tree")
+    stated = RELEASE_KIND_PATTERN.search(report)  # the report check owns a missing or unknown kind
+    major_guide_gate(root, f"Release-kind: {stated[1] if stated else ''}", "deliver",
+                     "deliver again", "nothing was pushed")
     if (warning := platform_warning(root, report)) is not None:
         print(warning)
     if (warning := homeless_warning(report)) is not None:

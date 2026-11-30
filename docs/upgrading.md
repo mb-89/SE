@@ -60,9 +60,14 @@ For a component, the same reader prints its sections from the guide it keeps, `s
   must act may add its own section (`kern 2.1`). [scripts/upgrade_guide.py](../scripts/upgrade_guide.py)
   owns the shape and reads it.
 - **In the landing that makes the change.** A landing whose release kind is major adds its change
-  to the section of the next major, with its steps and its check. `work_tickets.py integrate`
-  refuses such a landing, and `release` a major release, below 1.0 a breaking minor, while
-  `docs/upgrading.md` has no section for it, naming the heading to add.
+  to the section of the next major, with its steps and its check.
+- **Refused where it is missing.** While `docs/upgrading.md` has no section for it, naming the
+  heading to add, `work_tickets.py deliver` refuses such a delivery on its merge of current main
+  before it pushes, `integrate` such a landing, and `release` a major release, below 1.0 a
+  breaking minor.
+- **One heading once.** `deliver` and `integrate` also refuse a guide that holds a section
+  heading twice, whatever the release kind, naming each line: two branches that each opened the
+  next major's section join theirs into one.
 - **Each component keeps its own.** obs, obs-html and kern each keep a `docs/upgrading.md` in this
   shape, and this guide links it rather than copying it. Until a component's own guide lands, its
   sections stand at the end of this guide under its name, and move out when it does.
