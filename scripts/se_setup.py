@@ -42,7 +42,6 @@ import shell_door
 
 SE_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_LIST = ".public-check.local"
-MERGE_DRIVER_NAME = "a generated file: keep ours, the merge's commit hooks regenerate it"
 
 
 class SetupError(Exception):
@@ -111,8 +110,11 @@ def setup(target: Path | None, copilot: bool, se_root: Path = SE_ROOT) -> int:
     name_stopped_hooks(se_root, repo, hooks)
     config(repo, "core.hooksPath", hooks)
     print(f"core.hooksPath of {repo.as_posix()} set to {hooks}")
-    config(repo, "merge.se-generated.name", MERGE_DRIVER_NAME)
-    config(repo, "merge.se-generated.driver", "true")
+    import generated
+    try:
+        generated.install_driver(repo, replace=True)
+    except generated.RegenerateError as error:
+        raise SetupError(str(error)) from error
     print(f"merge driver se-generated of {repo.as_posix()} set")
     ignore_local_list(repo)
     import work_tickets
