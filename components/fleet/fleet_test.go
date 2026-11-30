@@ -147,6 +147,21 @@ func TestAPersonAskSaysHowLongItIsOpenOnlyWithAges(t *testing.T) {
 	}
 }
 
+// A whole open list the work queue asked makes the fleet's read complete: its issues and pull
+// requests count as read, and the check finds in them what it finds in the snapshots.
+func TestTheOpenListsMakeTheReadComplete(t *testing.T) {
+	when := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	in := fleet.In{Repository: "SE", Base: "main", LeaseHours: 3, Branches: map[string]time.Time{},
+		Open: map[string]github.Open{"alice.se": {Repo: "alice/SE", Checked: when,
+			Issues: []any{map[string]any{"number": float64(1), "title": "feat/a", "state": "open",
+				"labels": []any{map[string]any{"name": "in-progress"}}}},
+			Pulls: []any{}}}}
+	found := fleet.Check(fleet.WithOpen(in), when)
+	if !found.Complete || found.Issues != 1 || len(found.Findings) != 1 || found.Findings[0].Kind != "no branch" {
+		t.Fatalf("the check over the open lists is %+v", found)
+	}
+}
+
 // The fleet's tests rely on what its expectation file states of the names it
 // reads (expect.toml), which SE's wiring check holds to their writers
 // (cmd/se/shared_test.go): answered from that file alone, it reads issue 1
