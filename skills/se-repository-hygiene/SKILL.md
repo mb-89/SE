@@ -82,6 +82,13 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
     [doc-006](../../guidance/rules/doc/doc-006.md)); at `warn` it
     prints one line per crowded surface; the commit hook runs the same check (`se.toml`
     `[commit_checks]`).
+  - It also fails on a mistake that passes on Linux and fails on Windows (`se windows-parity`,
+    `components/checks/windows.go`, which owns its rules; its check `windows-parity`).
+    - Its rules: a `.gitattributes` without `* text=auto eol=lf` (`*.cmd` and `*.bat` kept CRLF),
+      a C-style escape or a `$` that starts no variable in a PowerShell string, and a test that
+      joins a path by text or strips `\r`.
+    - A line the rule is wrong about names its reason in a comment, `windows-parity: <why>`, on it
+      or the line above.
 - Dangling references:
   - A section reference, `<page>.md "<section>"` or `README "<section>"`, in any tracked text file
     whose page holds no such heading (the check `sections`).

@@ -41,9 +41,8 @@ A worker splits its work issue into local tickets in its worktree:
     and, from the landing that raises its level, refuses it, naming the command to use.
 - An acceptance item of the form "`git grep X` finds nothing" excludes the history records
   `docs/retro-*`, which quote what was true when they were written.
-- A partial-delivery blocker is only work outside the worker's box: another package's file, a
-  user decision, or missing access. Tests of the package's own code are never blockers, including
-  failure paths exercised with the doors' fakes.
+- A piece is left only where something outside the worker's box blocks it
+  ([Every piece is the worker's](03-every-piece-is-the-worker-s.md)).
 - **Workers never open issues.** A worker keeps its findings in local notes, puts them into its
   field report (future work as a ticket under "Tickets for other repositories", or under "Not
   delivered"), and messages one level up, its integrator; SE alone files issues from them.

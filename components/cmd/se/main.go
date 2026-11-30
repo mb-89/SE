@@ -56,6 +56,7 @@ func main() {
 	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
+	cli.Add(checks.WindowsParityVerb)
 	cli.Add(checks.LongFilesVerb)
 	cli.Add(componentVerb)
 	cli.Add(delegation.Verb)

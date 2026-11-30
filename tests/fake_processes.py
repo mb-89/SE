@@ -240,12 +240,14 @@ def joined(*answers: Answer) -> Answer:
                   b"".join(text(answer.stderr) for answer in answers))
 
 
-def hook_check(arguments: list[str], invocation: Invocation) -> Answer:
-    """The hooks' `se-check <arguments>`: `se public-check` through the process door, so the test's
-    fake answers it (`public_check`, or the test's own handler)."""
+def hook_check(verb: str, arguments: list[str], invocation: Invocation) -> Answer:
+    """The hooks' `se-check <verb> <arguments>`: `se <verb>` through the process door (the public
+    check with `--se`), so the test's fake answers it (`public_check`, `windows_parity`, or the
+    test's own handler)."""
     import process_door
 
-    done = process_door.run(["se", "public-check", "--se", str(SCRIPTS.parent), *arguments], cwd=invocation.cwd,
+    lead = ["--se", str(SCRIPTS.parent)] if verb == "public-check" else []
+    done = process_door.run(["se", verb, *lead, *arguments], cwd=invocation.cwd,
                             capture_output=True, text=True, encoding="utf-8", env=invocation.env)
     return Answer(done.returncode, done.stdout, done.stderr)
 
@@ -254,10 +256,13 @@ def pre_commit(invocation: Invocation) -> Answer:
     regenerated = hook_script("generated.py", ["--root", ".", "regenerate", "--merging", "--warn"], invocation)
     if regenerated.returncode:
         return regenerated
-    check = hook_check(["--staged"], invocation)
+    check = hook_check("public-check", ["--staged"], invocation)
     if check.returncode:
         return joined(regenerated, check)
-    return joined(regenerated, check, hook_script("commit_checks.py", [], invocation))
+    parity = hook_check("windows-parity", ["--staged"], invocation)
+    if parity.returncode:
+        return joined(regenerated, check, parity)
+    return joined(regenerated, check, parity, hook_script("commit_checks.py", [], invocation))
 
 
 def post_merge(invocation: Invocation) -> Answer:
@@ -267,7 +272,7 @@ def post_merge(invocation: Invocation) -> Answer:
 
 
 def commit_msg(invocation: Invocation) -> Answer:
-    return hook_check(["--message-file", invocation.arguments[0]], invocation)
+    return hook_check("public-check", ["--message-file", invocation.arguments[0]], invocation)
 
 
 def pre_push(invocation: Invocation) -> Answer:
@@ -287,7 +292,9 @@ def pre_push(invocation: Invocation) -> Answer:
             "cat-file", "-e", f"{remote_sha}^{{commit}}", cwd=invocation.cwd).returncode == 0
         commits = f"{remote_sha}..{local_sha}" if known else local_sha
         range_text = " ".join([commits, *held])
-        for answer in (hook_check(["--rev", local_sha, "--remote", remote, "--range", range_text], invocation),
+        for answer in (hook_check("public-check", ["--rev", local_sha, "--remote", remote, "--range", range_text],
+                                  invocation),
+                       hook_check("windows-parity", ["--rev", local_sha, "--range", range_text], invocation),
                        hook_script("work_tickets.py", ["verified", remote_ref, local_sha], invocation)):
             answers.append(answer)
             status = status or (1 if answer.returncode else 0)
@@ -524,6 +531,20 @@ def public_check(hits: list[str] | None = None, code: int | None = None) -> Hand
         lines.append(f"public-check: FAILED with {len(found)} hit(s) (se 5e5e5e5); fix each as its line says"
                      if found else "public-check: passed (se 5e5e5e5)")
         return Answer(failed, "\n".join(lines) + "\n")
+    return answer
+
+
+def windows_parity(findings: list[str] | None = None) -> Handler:
+    """A handler answering `se windows-parity` as the check does where it finds `findings` (each a
+    line `<path>:<line>: <rule>: <what>`) in the files it reads: each line, then its refusal or its
+    pass. What the check finds is its Go tests' (components/checks/windows_test.go)."""
+    def answer(invocation: Invocation) -> Answer:
+        found = list(findings or [])
+        root = invocation.cwd or "."
+        lines = [f"windows-parity: {line}" for line in found]
+        lines.append(f"windows-parity: refused ({len(found)} finding(s)) in {root}" if found
+                     else f"windows-parity: passed (0 file(s)) in {root}")
+        return Answer(1 if found else 0, "\n".join(lines) + "\n")
     return answer
 
 
@@ -785,6 +806,8 @@ class FakeProcesses:
             return doors()
         if is_public_check(invocation):
             return public_check()
+        if is_se_verb("windows-parity")(invocation):
+            return windows_parity()
         if is_se(invocation) and invocation.words[1:3] == ["public-check", "text"]:
             return se_public_check_text
         hook = se_hook(invocation) if self.hooks else None
@@ -835,6 +858,7 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
         if isinstance(value, bytes):
             data = value
         else:
+            # windows-parity: a text answer's line ends become os.linesep, as a real process's are
             output = value.replace("\r\n", "\n").replace("\r", "\n")
             if os.linesep != "\n":
                 output = output.replace("\n", os.linesep)
@@ -842,6 +866,7 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
         if not text:
             return data
         decoded = data.decode(encoding, options.get("errors") or "strict")
+        # windows-parity: text mode reads universal newlines, as subprocess does
         return decoded.replace("\r\n", "\n").replace("\r", "\n")
 
     captured = options.get("capture_output")

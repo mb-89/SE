@@ -24,7 +24,8 @@ into a public pull request, as a command example in SE's documentation. An examp
   works for or with.
 
 A fixture that must hold a leaky value, to test that it is refused, assembles it from fragments at
-run time, so the file itself passes the check.
+run time, so the file itself passes the check. A placeholder a fixture replaces at run time is
+bracketed, `[SL]`, never `@SL@`: an `@` before a dotted word reads as an e-mail address.
 
 ## The check
 

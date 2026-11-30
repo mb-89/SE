@@ -50,12 +50,12 @@ boundary.
   next retro: ask forgiveness, not permission. Every such ask for forgiveness is named there, and
   the retro collects them.
 
-  No hard time boxes: workers deliver whole items, and a worker never
-  ends its turn without delivering.
+  No hard time boxes: workers deliver whole items, and a worker never ends its turn without delivering.
 
-  No work issue is too big for one pull request: a worker delivers its whole issue in one and
-  splits nothing off for size. The person, 29 Nov: "We don't have things that are too big for one
-  PR." Pushing the session's branch and opening its pull request are the worker's assigned job.
+  No work issue is too big for one pull request: a worker delivers its whole issue in one, every
+  piece itself ([Every piece is the worker's](../../guidance/work/worktrees/03-every-piece-is-the-worker-s.md)).
+  The person, 29 Nov: "We don't have things that are too big for one PR." Pushing the session's
+  branch and opening its pull request are the worker's assigned job.
 - **Quality before speed**: no role hurries or cuts a step to finish sooner. The person, 29 Nov:
   "I'm more interested in quality than in speed. I'm just saying 5 iterations means that our
   process doesn't work. It's not about the time. It's about failing repeatedly and not learning

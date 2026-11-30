@@ -46,9 +46,9 @@ Pull requests built on an old `main` cause most integration trouble.
   delivered pull requests wait, as one started then works on a `main` several landings old;
   `start` and `claim` refuse ([docs/settings.md "Workers"](../../../docs/settings.md#workers)).
 - **Closing**: `integrate` closes the work issue with a comment that links the pull request and
-  the release, and names the landing pull request with its `check` run. Where acceptance can only be seen after the merge, or a planned split has
-  pieces left ([integrator](../../../src/agents/integrator.md)), the issue stays open and the comment names
-  what it waits for.
+  the release, and names the landing pull request with its `check` run. Where acceptance can only be seen after the merge
+  ([integrator](../../../src/agents/integrator.md)), the issue stays open and the comment names what it
+  waits for.
 - At most `[workers]` working agents run at once, 4 on a local device by default, the cloud open
   unless set ([docs/settings.md "Workers"](../../../docs/settings.md#workers)); a local device also counts its CPU
   cores and memory. File clashes and the serial merge queue apply everywhere.

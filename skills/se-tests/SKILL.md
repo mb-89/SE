@@ -17,7 +17,10 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
 
 - Focused, also run:
   - on a change to Markdown the docs build publishes (`docs.md` and every note it lists),
-    `tests/test_docs.py`, whose build fails on obs's lints, a paragraph over five lines among them;
+    `tests/test_docs.py`, whose build fails on obs's lints, a paragraph over five lines among them
+    (a quote of the person stands in a paragraph of its own, not after the rule it backs);
+  - on a change to the prose of an agent or a skill, `tests/test_agent_definitions.py`, which
+    pins their sentences;
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
     `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).

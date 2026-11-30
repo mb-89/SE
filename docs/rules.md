@@ -2,7 +2,7 @@
 
 # Rules
 
-The 170 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 171 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -161,6 +161,7 @@ The 170 rules in force, one per guidance note: each rule of the rule book (guida
 | `worker-environment` | worker: Environment. |
 | `worker-procedure` | worker: Procedure. |
 | `worker-procedure-2` | worker: Procedure. |
+| `worktrees-every-piece-is-the-worker-s` | worktrees: Every piece is the worker's. |
 | `worktrees-local-tickets-and-notes` | worktrees: Local tickets and notes. |
 | `worktrees-worktrees` | worktrees: Worktrees. |
 | `wrk-001` | GitHub is the only shared state: What a later session needs lives on GitHub, never only in a session or on a machine. |

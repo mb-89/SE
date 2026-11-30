@@ -169,6 +169,7 @@ integrator-prompt:
   - work-worktrees
   - worktrees-worktrees
   - worktrees-local-tickets-and-notes
+  - worktrees-every-piece-is-the-worker-s
 landing:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -752,3 +753,4 @@ worker-prompt:
   - work-worktrees
   - worktrees-worktrees
   - worktrees-local-tickets-and-notes
+  - worktrees-every-piece-is-the-worker-s

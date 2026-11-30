@@ -48,6 +48,10 @@ description: 'The public check''s lists of terms, its false positives, its hooks
   `.githooks`: pre-commit checks the staged content and then runs the project's own
   [commit checks](../../docs/settings.md#commit-checks) on the staged tree, commit-msg the message and
   identity, pre-push every pushed commit the destination remote does not hold yet.
+  - pre-commit and pre-push also run the windows-parity check in every repository they serve, on
+    the files the commit or the pushed commits change: a finding there refuses until it is fixed
+    or names its reason, a `.gitattributes` left alone only warns, and each finding is kept as the
+    session's local note (`se note --list`), which its report carries to the retro.
   - Each hands its steps to `<se>/scripts/se_setup.py`, whose docstring owns them.
   - They also set the merge driver of generated files, and post-merge regenerates them after a
     merge (the guidance note generated-files-are-marked, "The merge").

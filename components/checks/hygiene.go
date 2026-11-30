@@ -85,7 +85,10 @@ import (
 //     column starts with one of Fates; an entry without a row, a row of no tracked entry and a row of
 //     no fate are findings; a checkout without the inventory skips it;
 //   - scripts-standing: each tracked script whose fate is one of StandingFates still stands, at
-//     ScriptsStandingLevel.
+//     ScriptsStandingLevel;
+//   - windows-parity: no mistake that passes on Linux and fails on Windows (windows.go, `se
+//     windows-parity`): the LF line-endings rule of `.gitattributes`, C-style escapes and stray `$`
+//     in PowerShell strings, and test paths joined by text or stripped of CR.
 //
 // A check at the level "warn" (Levels) prints its findings as warnings and passes; on SE's own
 // checkout (Root is SE) one that finds nothing is refused, naming the step to "error" (WarnLeftBehind,
@@ -276,6 +279,7 @@ var Checks = []Check{
 	{"scripts-standing", (*Hygiene).scriptsStanding},
 	{"enums", func(h *Hygiene) ([]string, error) { return h.script("enums", "enums.py", "--root", h.Root, "check") }},
 	{"run-form", func(h *Hygiene) ([]string, error) { return h.RunForm(RunFormSkipped) }},
+	{"windows-parity", (*Hygiene).windowsParity},
 }
 
 // Result is one check's findings.

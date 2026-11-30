@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -109,9 +110,9 @@ fields:
 	loadDigest := func(t *testing.T, newline string, viaFolderFiles bool) string {
 		t.Helper()
 		folder := t.TempDir()
-		path := filepath.Join(folder, "sample.md")
+		sample := filepath.Join(folder, "sample.md")
 		text := strings.ReplaceAll(source, "\n", newline)
-		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(sample, []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		var catalog Catalog
@@ -122,7 +123,7 @@ fields:
 				t.Fatal(readErr)
 			}
 			catalog, err = Load(Layer{ProjectRepository, files, func(name string) string {
-				return TemplatesFolder + "/" + name
+				return path.Join(TemplatesFolder, name)
 			}})
 		} else {
 			catalog, err = LoadFolder(folder, ProjectRepository)
@@ -162,7 +163,7 @@ func fixtureFiles(set Object) map[string]string {
 }
 
 func loadFixture(files map[string]string) (Catalog, error) {
-	return Load(Layer{ProjectRepository, files, func(name string) string { return TemplatesFolder + "/" + name }})
+	return Load(Layer{ProjectRepository, files, func(name string) string { return path.Join(TemplatesFolder, name) }})
 }
 
 func asJSON(v any) string {

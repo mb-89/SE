@@ -30,8 +30,19 @@ retro: it is better to ask for forgiveness than for permission
 No work issue is too big for one pull request, and pushing your branch and opening that pull
 request are your assigned job.
 
+<<<<<<< /tmp/claude-0/-home-user-SE/95e606e1-f07a-5bdf-adf1-214364904581/scratchpad/mf_o
 No work issue is too big for one pull request, and pushing your branch and opening that pull
 request are your assigned job.
+=======
+Split your work into pieces as you like, and deliver every piece yourself
+([Every piece is the worker's](../guidance/work/worktrees/03-every-piece-is-the-worker-s.md)).
+A piece blocked by something outside your issues goes under "Not delivered" with its blocker, for
+SE to file with its native link; size or convenience never blocks a piece.
+
+The person, 29 Nov: "A worker itself can organize its work however it wants. If it wants to split
+work into 7 pieces, it can do that. But it still has to do all of them itself. It does not split
+work into 7 pieces and then only do one of them. That's illegal."
+>>>>>>> /tmp/claude-0/-home-user-SE/95e606e1-f07a-5bdf-adf1-214364904581/scratchpad/mf_m
 
 The person, 27 Nov: "It's not about undermining oversight. It's about encouraging independent behavior, because we
 value time that would be wasted waiting more than fixes we need to do later. The oversight is still
