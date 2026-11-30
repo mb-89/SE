@@ -115,6 +115,7 @@ def test_it_fills_an_empty_repository_and_a_second_run_changes_nothing(remote: P
         assert path in files, path
     assert main_text(remote, "RUNME.sh") == (ROOT / "RUNME.sh").read_text(encoding="utf-8")
     assert '<name> <name>' not in main_text(remote, "se.toml")
+    assert {"se.lock", "uv.lock"} <= set(main_text(remote, ".gitignore").split())
     if kind != "templates":
         assert "templates/README.md" in files
     settings = tomllib.loads(files[".github/settings.toml"])
