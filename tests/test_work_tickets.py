@@ -1753,7 +1753,7 @@ def test_fleet_check_command_prints_findings_and_exits_one(tmp_path: Path, monke
     door = FakeFleet([fleet_issue(1, "feat/no-branch", "work", "in-progress")], branches={})
     monkeypatch.setattr(work_tickets, "Fleet", door)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     assert work_tickets.main(["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]) == 1
     assert "no branch #1" in capsys.readouterr().out
@@ -1844,7 +1844,7 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
         tmp_path: Path, monkeypatch, capsys) -> None:
     kern_names = work_tickets.sibling("kern_names")
     finding = {"kind": "conflict", "issue": 6, "pull": 106, "branch": "feat/f", "what": "feat/f conflicts",
-               "remedy": "a worker on feat/f syncs", "holds": []}
+               "remedy": "a worker on feat/f syncs", "holds": [], "role": "integrator"}
     live = {"at": "2026-11-13T12:00:00Z", "issues": 12, "pulls": 3, "complete": True,
             "since": "2026-11-13T11:50:00Z", "findings": [finding]}
     asked = []
@@ -1855,7 +1855,8 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
     assert capsys.readouterr().out.splitlines() == [
         "live from kern over the 12 issues and 3 pull requests it has read, complete since "
         "2026-11-13T11:50:00Z, 2026-11-13T12:00:00Z",
-        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs"]
+        "conflict #6 PR #106: feat/f conflicts", "  remedy: a worker on feat/f syncs",
+        "  work queue: Stuck for integrator"]
     assert work_tickets.main([*arguments, "--json"]) == 1
     assert json.loads(capsys.readouterr().out) == {"healthy": False, "findings": [finding]}
     assert asked == [["fleet/findings"]] * 2
@@ -1876,7 +1877,7 @@ def test_fleet_check_reads_the_cores_fleet_live_and_falls_back_without_it(
 def test_fleet_check_without_gh_prints_its_plan_then_reads_the_answers(
         tmp_path: Path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {"feat/landed": NOW})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {"feat/landed": NOW})
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     arguments = ["fleet-check", "--worktree", str(tmp_path), "--repo", "owner/repo"]
     assert work_tickets.main(arguments) == 0

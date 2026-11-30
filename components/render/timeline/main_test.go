@@ -165,7 +165,7 @@ func config(t *testing.T, lines ...string) string {
 
 // absoluteConfig is a se.toml naming its repositories as <owner>/<repo>, which needs no origin.
 func absoluteConfig(t *testing.T) string {
-	return config(t, "[timeline]", `repositories = ["alice/SE", "alice/obs"]`)
+	return config(t, "[work]", `repositories = ["alice/SE", "alice/obs"]`)
 }
 
 func readyRepositories(names ...string) map[string]map[string]any {
@@ -308,9 +308,9 @@ func TestADoorWithoutObsOrItsAdapterStopsTheBuild(t *testing.T) {
 // How long "needs you" has waited, [timeline] ages.
 
 func agesConfig(t *testing.T, ages string) string {
-	lines := []string{"[timeline]", `repositories = ["o/a", "o/b"]`}
+	lines := []string{"[work]", `repositories = ["o/a", "o/b"]`}
 	if ages != "" {
-		lines = append(lines, "ages = "+ages)
+		lines = append(lines, "[timeline]", "ages = "+ages)
 	}
 	return config(t, lines...)
 }
@@ -450,7 +450,7 @@ func TestARepositoryThatCannotBeReadIsNamedAndThePageStillBuilds(t *testing.T) {
 		}
 		dir := t.TempDir()
 		destination, saved := filepath.Join(dir, "t.html"), filepath.Join(dir, "snap.json")
-		path := config(t, "[timeline]", `repositories = ["alice/SE", "alice/obs", "alice/kern"]`)
+		path := config(t, "[work]", `repositories = ["alice/SE", "alice/obs", "alice/kern"]`)
 		code, _, errs := run(f, timeline.Options{Config: path, Destination: destination, SaveSnapshot: saved}, github.post, now)
 		if code != 0 {
 			t.Fatalf("%d: %s", code, errs)

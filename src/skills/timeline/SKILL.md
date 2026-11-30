@@ -21,7 +21,8 @@ itself for what changed since, so it is current without anyone rebuilding it.
 
 ## What it shows
 
-One table of the repositories in SE's `se.toml` `[timeline]`, newest first in each place:
+One table of the repositories of the work root (SE's `se.toml` `[work] repositories`), newest first in each place,
+each issue in the lane the work queue gives it:
 
 | Place | What is in it |
 |---|---|

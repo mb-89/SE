@@ -6626,7 +6626,7 @@ def test_fleet_check_reads_through_kerns_relay_as_one_call(worktree, monkeypatch
     step by step through kern's github.step, the in-progress issue's comments among them, instead
     of printing a plan and taking three files."""
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    monkeypatch.setattr(work_tickets, "fleet_branches", lambda root: {})
+    monkeypatch.setattr(work_tickets, "origin_branches", lambda root: {})
     asked: list[tuple[str, dict]] = []
 
     def session(tool: str, input_: dict, note: str, wait: str) -> object:

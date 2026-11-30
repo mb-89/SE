@@ -18,9 +18,11 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 
 | component | reads | writes |
 |---|---|---|
-| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy` |
+| `fleet` | `github/issues`, `github/pulls`, `github/checks`, `github/issue-lists`, `github/pull-lists`, `github/open-lists` whole; `origin/branches`; config `lease-hours`, `repository`, `base` | `fleet/findings`: each stuck or stray piece of work with its remedy, as `fleet-check --json` lists it, with when it was computed, how many issues, pull requests and branches it read, whether that was a complete read of the open issue and pull-request lists (`complete`) and since when (`since`); only a complete read is `healthy`; each finding names the `role` whose step its remedy is (`Remedier`) |
 | `retro-due` | `github/issues`, `github/pulls` whole; `origin/tracker`; config `due-after` (20), `failure-weight` (5), `days` (7), `budget` (7), `overhaul-after` (3), `overhaul-days` (30), `overhaul-budget` (3), `base` | `retro-due/due`: SE's one review trigger (`review-due` below) over the names: what came back since the newest retro started (landed, failed, their weighted `count`), whether a retro is due, why, or what its min gap holds (`held`, `min_gap_days`), the retros open; the retros closed since the newest overhaul started, the same for the overhaul; the issues and pull requests read |
 | `origin` | the checkout's git: `refs/remotes/origin` and origin's URL, at start and after SessionStart, UserPromptSubmit, Stop, SubagentStop and each Bash PostToolUse | `origin/branches`: each branch with the committer time of its tip; `origin/tracker`: `<owner>/<repository>` of the home origin names (kern's `kern/home`), `""` where it names none |
+| `work-root` | the host's folders (`CLAUDE_PROJECT_DIR`, `CLAUDE_ADDITIONAL_DIRECTORIES`, a cloud session's sources beside the project), the checkout's `se.toml` and its worktrees through kern's git door, at start and after SessionStart, UserPromptSubmit, Stop and SubagentStop; it asks no read of GitHub | `work-root/roots`: the work root with each source, the checkout's repository and the worker limit; `work-root/local`: each worktree's held and todo tickets and notes |
+| `work-queue` | `github/open-lists`, `github/issue-lists`, `github/pull-lists`, `github/issues`, `github/pulls`, `github/comments` whole; `fleet/findings`, `origin/branches`, `retro-due/due`, `work-root/roots`, `work-root/local`; config `base` | `work-queue/queue`, served as `se work-queue` and the door's tool `work_queue`: every role's items in order, each issue's Timeline lane and hold ([The work queue](#the-work-queue)) |
 | `queue` | at each call, the ticket queue under the worktree `--worktree` names (`<worktree>/.se/work`) and its git, through kern's git door; on each host event, the tool call's payload; config `level` (`warn` built in, `error` in SE's wiring), `root` | the ticket queue, by its commands only: `queue status` answers the queue's report, which kern's MCP door serves as the tool `queue` and the command line as `se queue status`; `se queue init`, `create`, `move`, `review-note`, `probe` and `close` write the queue and close the worktree (`tickets.go`); its guard refuses a direct write to a file a command manages (a ticket, a queue record, a generated file), naming the command, and at `warn` tells the agent after it ([docs/scripts-become-components.md](../docs/scripts-become-components.md)) |
 | `wrapup` | at each call, the session's folder `.se/sessions/<session>/` under the checkout `--root` names (its notes and its record, which the session hook, `hook`, writes at each PostToolUse through `wrapup.HookEvent`); SE's templates `session-report` and `report-request`; the public check and a worker's `deliver` through the process door; git through kern's git door; gh where it is usable | nothing on the bus: its verbs answer. `se note` keeps a local note, `se report` posts the session's field report, `se report request` prints a retro's requests for them, `se cleanup` (which the session hook runs at SessionEnd) is the session's destructor (the work model's [Notes, reports and cleanup](../guidance/work/05-friction-and-observation.md#notes-reports-and-cleanup)) |
 | `render` | at each call, the files and folders its command names, SE's checkout its `--se` names (templates, host table, lock, module finder), obs through its one door (`render/obs`), GitHub's GraphQL API (`timeline`) and Chromium (`look`) | the page or deck its command names, and nothing beside it: `se render docs`, `deck build`, `deck answers`, `research-report build`, `run-deck`, `finding-note`, `story-check`, `look` and `timeline` (components/render/render.go); SE's Python asks `run-deck` and `finding-note` through scripts/go_door.py |
@@ -56,6 +58,31 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   the core starts them. [`release.toml`](release.toml) owns the binary's version and its release,
   `se-v<version>`.
 
+## The work queue
+
+`work-queue/` is the one answer to what is open and what each role does next (docs/fleet.md
+["Work queue"](../docs/fleet.md#work-queue)): `Build` over what was read, pure, with fixed keys and
+no weights. `places.go` is the table of places, each with its step, guidance and templates;
+`Hold` is the eligibility, `Startable` (labels and assignees) and `Blocked` its parts, which the Go
+starts ask directly (`delegation/queue.go`); `LaneRules` the Timeline's lanes, which its build and
+its live read both apply. `roots.go` derives the work root, `local.go` reads the local work.
+
+- **On the core.** `work-root` reads the work root and the local work; `work-queue` builds the
+  queue again whenever a name it reads changes (`index.Reacts`) and commits its one served output.
+  `se work-queue` reads it as it stands: complete where the core holds each repository's open
+  issues and pull requests whole (its open list, or an open issue list asking no label and an open
+  pull list, as the fleet counts them), else partial, saying how much and since when. No SE
+  component asks the open lists yet: kern's GitHub module meets no reader of them (a ticket for kern).
+- **For a caller.** `se work-queue answer` builds the queue from what a caller read, its request's
+  JSON on stdin (`Request`). Go's starts and turn-start call `Startable`, `Blocked` and `Answer` in
+  their own process (`delegation/queue.go`, `delegation/turnstart.go`).
+- **The person's page.** At a terminal, `se work-queue` for the person fills the template
+  `work-queue` with the queue (`PageFields`) through the Go template engine and builds one page
+  with obs-html through render's obs door, as the Timeline does (`cmd/se/page.go`), under the
+  system's temporary folder; `--text` and `--json` write no page.
+- **No writes.** An ask writes nothing on GitHub, in git or in a file, claims nothing and opens no
+  branch: the tests hold git to one `worktree list` and the checkout unchanged.
+
 ## The ports
 
 Each Go package here is a port of SE's Python or names why it is none, and
@@ -65,7 +92,7 @@ the GitHub list reads kern's GitHub component cannot make yet (kern-lists-on-pro
 goes when the port takes over, with no parallel fallback (work issue go-port-replaces-original).
 
 - **The rule.** hygiene's check `ports` refuses a Go package `ports.toml` does not declare, and
-  its check `originals` names each original still standing, a warning until the last one goes
+  its check `originals` refuses each original still standing, at `error` since the last one went
   (`checks/hygiene.go` `OriginalsLevel`).
 - **The way in.** A Python caller asks a component's verb of the `se` binary through
   [scripts/go_door.py](../scripts/go_door.py), the request's JSON on stdin and the answer's on

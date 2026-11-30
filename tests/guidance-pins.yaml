@@ -698,6 +698,9 @@ work-file:
   - work-friction-and-observation
   - work-tests
   - work-commands-and-shell
+work-queue:
+  - discover-cheap-load-late
+  - guidance-comes-first
 worker-prompt:
   - discover-cheap-load-late
   - guidance-comes-first

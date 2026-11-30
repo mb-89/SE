@@ -61,7 +61,7 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		"hygiene: readme: README.md: no command first",
 		"hygiene: generated: x: unmarked",
 		"hygiene: marker: scripts/tool.py:6: names no issue; write the issue that owns it, #<n>",
-		"hygiene: originals: warning: scripts/tool.py:old_function: the Python original of components/alpha; route its callers through the Go port (scripts/go_door.py) and delete it, with no fallback",
+		"hygiene: originals: scripts/tool.py:old_function: the Python original of components/alpha; route its callers through the Go port (scripts/go_door.py) and delete it, with no fallback",
 	} {
 		if !contains(lines, want) {
 			t.Errorf("missing %q in\n%s", want, out.String())
@@ -73,7 +73,7 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		}
 	}
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, scripts, windows-parity (") {
+	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, originals, scripts, windows-parity (") {
 		t.Errorf("the refusal names each check at error, not one at warn: %q", last)
 	}
 }
