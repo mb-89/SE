@@ -18,7 +18,7 @@ help = "write an overhaul's draft"
 class = "batch"
 
 [commands."overhaul.py deck"]
-usage = "overhaul.py deck --draft FILE --destination HTML\n                 [--host {claude-app,claude-code,copilot,local}] [--answers FILE]\n                 overhaul"
+usage = "overhaul.py deck --draft FILE --destination HTML [--host HOST] [--answers FILE] overhaul"
 summary = "build the overhaul's one report, a deck, from its judged draft"
 group = "Overhaul"
 help = "build the overhaul's one report, a deck, from its judged draft"

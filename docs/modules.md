@@ -85,7 +85,7 @@ with it, and a failure after a move says what to look at.
 - `go.sum` stays committed: it holds checksums, not choices, and the Go tools need it.
 - CI and the docs build sync so (`.github/workflows/check.yml`, `docs.yml`); obs's adapter `obs-html`
   and the components it requires install at the versions the cache holds, requirements first
-  (`scripts/build_docs.py` `locked_components`).
+  (components/render/obs `LockedComponents`).
 
 #### Candidates before the tag
 

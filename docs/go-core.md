@@ -627,8 +627,12 @@ system, it becomes a component and attaches through the core, in Go or in anothe
 | porting a Python component to Go pays most when | keep it Python when |
 |---|---|
 | it is on a hook's or the greeting's path: an interpreter costs 30 to 60 ms a run, a Go call 5 ms | it wraps Python itself: pytest, the overhaul's AST facts |
-| a person waits on it and it runs often | it renders a page or a deck |
+| a person waits on it and it runs often | |
 | it moves into the core's repository: a shared component needs no Python on the application's machines | only this application uses it, and it meets its budgets |
+
+A library is no reason to keep Python, a page's or a deck's renderer among them: the person, 29 Nov,
+"I don't want to stay in the programming language just because of some library"; SE's pages and
+decks render in Go (components/render).
 
 **The rule it changes.** The rule book's
 [gen-001](../src/skills/work-model/references/rules.md#gen-001-mechanize-first) and SE's AGENTS.md
@@ -789,8 +793,8 @@ no core answers, every hook and command falls back to today's path. Each step is
 | `overhaul.py` | Python component at step 8; done, `components/overhaul/` | stays Python: its facts are Python's AST | whether the design is still right |
 | `fleet-check` | Python component at step 8 | ports to Go (step 10): a derivation over the GitHub names, pushed to the greeting and the integrator; done, SE's `fleet` component, which the greeting and `fleet-check` read live ([components/README.md](../components/README.md)) | which remedy to apply |
 | `stop-check` | the Stop hook calls it as today | ports to Go (step 11): answered from the delivery names within the hook | none |
-| `timeline.py` | Python component at step 8; done, `components/render/` with `deck.py` | reads the GitHub names instead of its own calls (step 9); stays Python: it renders a page | none |
-| `deck.py` | Python component at step 8; done, `components/render/` | stays Python: it renders the deck | the decision skill |
+| `timeline.py` | Python component at step 8; done, `components/render/` with `deck.py` | ported to Go: `se render timeline`, the render component (components/render/timeline); the script is a deprecated forward | none |
+| `deck.py` | Python component at step 8; done, `components/render/` | ported to Go: `se render deck`, the render component (components/render/deck); the script is a deprecated forward | the decision skill |
 
 The public check, its hooks and `se_plugin.py` stay scripts: git hooks and CI run them where no core
 runs.
