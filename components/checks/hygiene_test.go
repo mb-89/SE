@@ -298,6 +298,28 @@ func TestACheckLeftAtWarnWithNothingFoundIsRefusedNamingTheStepToError(t *testin
 	}
 }
 
+func TestATrackedDependencyLockFileFailsNamingItsRemedy(t *testing.T) {
+	root := t.TempDir()
+	files := []string{"app/uv.lock", "go.sum", "se.lock"}
+	for _, name := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(git.Use(tree{files: files, origin: "https://example.com/alice/fixture.git"}))
+	found, err := (&Hygiene{Root: root, SE: root}).lockFiles()
+	want := []string{"app/uv.lock, se.lock: a dependency lock file is an ignored local cache that every suite run " +
+		"resolves again, never committed (docs/modules.md \"The lock\"); run `git rm --cached app/uv.lock` and " +
+		"`git rm --cached se.lock`, and ignore it in .gitignore"}
+	if err != nil || !reflect.DeepEqual(found, want) {
+		t.Errorf("%v %q", err, found)
+	}
+}
+
 // passed stands in for the public check, which the component's own tests hold
 // (components/public-check): it passes.
 func passed(*publiccheck.Options, io.Writer) int { return 0 }

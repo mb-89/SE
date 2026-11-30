@@ -400,3 +400,49 @@ func TestDeliveredTipRecordsAndRestores(t *testing.T) {
 		t.Fatalf("restoring none leaves %+v", delivery.LoadDelivered(work))
 	}
 }
+
+// tests/test_suite_resolved.py's test_a_changed_resolved_version_on_the_same_tree_finds_no_verdict,
+// the Go half (main's no-committed-lock-files): the suite's verdict is keyed by the versions the
+// local caches se.lock and uv.lock resolved beside the tree, by the digest verdicts.py `key`
+// writes, so a dependency that moved on the same tree finds no verdict; the public check's is the
+// tree's alone.
+func TestASuiteVerdictIsKeyedByTheVersionsTheLocalCachesResolve(t *testing.T) {
+	// The digests verdicts.py `key` gives the same versions (json.dumps(resolved, sort_keys=True)).
+	for want, resolved := range map[string]map[string]string{
+		"t-9d49cadd203a6327": {"python pytest": "9.2.0", "component lib": "1.3.0"},
+		"t-0f74818e943a0bbe": {"python café": "1.0"},
+		"t":                  nil,
+	} {
+		if got := delivery.VerdictKey("t", resolved); got != want {
+			t.Fatalf("the key of %v is %q, not verdicts.py's %q", resolved, got, want)
+		}
+	}
+	f := newFixture(t, "")
+	head := f.commit(map[string]string{"work.txt": "work"}, "Change work.txt")
+	caches := func(pytest string) {
+		write(t, filepath.Join(f.root, "uv.lock"), "version = 1\n\n[[package]]\nname = \"pytest\"\nversion = \""+pytest+"\"\n")
+		write(t, filepath.Join(f.root, "se.lock"), "[components.lib]\nversion = \"1.3.0\"\nref = \""+strings.Repeat("a", 40)+"\"\n")
+	}
+	caches("9.2.0")
+	resolved, err := delivery.ResolvedVersions(f.root)
+	if err != nil || len(resolved) != 2 || resolved["component lib"] != "1.3.0" || resolved["python pytest"] != "9.2.0" {
+		t.Fatalf("resolved %v (%v)", resolved, err)
+	}
+	tree := f.git("rev-parse", head+"^{tree}")
+	data, _ := json.Marshal(map[string]any{"check": "suite", "passed": true, "commit": head, "resolved": resolved})
+	write(t, filepath.Join(f.checkout.gitDir, "se-verdicts", "suite", delivery.VerdictKey(tree, resolved)+".json"), string(data)+"\n")
+	f.record(delivery.PublicCheckVerdict, head, true)
+	if code, out, errs := f.run("accept", "--worktree", f.root); code != 0 {
+		t.Fatalf("accept of the tree with its versions' verdict exits %d: %s%s", code, out, errs)
+	}
+	caches("9.3.0")
+	code, _, errs := f.run("accept", "--worktree", f.root)
+	if code != 1 || !strings.Contains(errs, "suite: no verdict is recorded for commit "+head[:12]) ||
+		!strings.Contains(errs, "with the versions the local caches resolve now") || strings.Contains(errs, "public-check:") {
+		t.Fatalf("accept after a dependency moved exits %d: %s", code, errs)
+	}
+	write(t, filepath.Join(f.root, "uv.lock"), "not = toml = at all\n")
+	if code, _, errs := f.run("accept", "--worktree", f.root); code != 1 || !strings.Contains(errs, "uv.lock: unreadable") {
+		t.Fatalf("an unreadable cache exits %d: %s", code, errs)
+	}
+}

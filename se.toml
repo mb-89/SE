@@ -131,10 +131,11 @@ command = ["uv", "run", "python", "scripts/go_door.py", "hygiene", "--repo", "."
 [tests.checks.api-surface]
 command = ["uv", "run", "python", "scripts/api_surface.py", "check"]
 
-# SE's Go components, on kern at its pin, as their tests below; lock-only, so a committed se.lock
-# that lags components/go.mod's require fails here, as in CI's check job (work_tickets.py CI_CHECKS).
+# SE's Go components, on kern at its pin, as their tests below: kern at the release components/go.mod
+# requires, as the suite's resolution placed it (docs/modules.md "The lock"), as in CI's check job
+# (work_tickets.py CI_CHECKS).
 [tests.checks.go-vet]
-setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "--frozen", "kern"]
+setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
 command = ["go", "vet", "./..."]
 directory = "components"
 

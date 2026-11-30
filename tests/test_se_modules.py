@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import tomllib
+
 import pytest
 import fake_git
 import manual
@@ -670,38 +672,51 @@ def test_a_locked_range_stays_until_update_and_status_says_a_newer_tag_exists(re
     assert git(released.cache, "rev-parse", "HEAD") == newer
 
 
-def test_a_frozen_sync_installs_exactly_the_lock_and_writes_none(released, capsys):
-    """Lock-only installs (docs/modules.md "Lock-only installs"): a newer release the range admits is
-    not taken, and the lock is left as it is."""
+def test_a_fresh_sync_takes_the_newest_release_the_range_admits_whatever_the_cache_records(released, capsys):
+    """The lock is a local cache (docs/modules.md "The lock"): a plain sync keeps a cached release
+    the range still admits, a fresh one, as every suite run syncs, takes the newest and caches it."""
     assert run(released, capsys, "sync")[0] == 0
-    lock = (released.root / se_modules.LOCK).read_text()
-    commit(released.upstream, "v1.11.0", {"version.txt": "1.11.0\n"})
+    newer = commit(released.upstream, "v1.11.0", {"version.txt": "1.11.0\n"})
     git(released.upstream, "tag", "v1.11.0")
+    assert run(released, capsys, "sync")[0] == 0
+    assert locked(released)["lib"] == ("1.10.1", released.tags["v1.10.1"])
+    code, out = run(released, capsys, "sync", "--fresh")
+    assert code == 0, out
+    assert locked(released)["lib"] == ("1.11.0", newer)
+    assert git(released.cache, "rev-parse", "HEAD") == newer
+
+
+def test_a_range_declared_as_pyproject_declares_one_resolves_the_newest_release_within_its_major(world, capsys):
+    """A fake index of releases 1.2.0, 1.3.0 and 2.0.0, a dependency declared `>=1.2,<2`, a cache at
+    1.2.0: the fresh resolution takes 1.3.0, never 2.0.0."""
+    tags = {}
+    for tag in ["v1.2.0", "v1.3.0", "v2.0.0"]:
+        tags[tag] = commit(world.upstream, tag, {"version.txt": f"{tag}\n"})
+        git(world.upstream, "tag", tag)
+    world.manifest.write_text('[components.lib]\nversion = ">=1.2,<2"\npath = "sub"\n')
+    se_modules.write_lock(world.root, {"lib": ("1.2.0", tags["v1.2.0"])})
+    code, out = run(world, capsys, "sync", "--fresh")
+    assert code == 0, out
+    assert locked(world)["lib"] == ("1.3.0", tags["v1.3.0"])
+
+
+def test_a_frozen_sync_is_a_deprecated_plain_sync(released, capsys):
+    """`--frozen` stays one release as a deprecated no-op (docs/modules.md "SE's own surface")."""
     code, out = run(released, capsys, "sync", "--frozen")
     assert code == 0, out
-    assert git(released.cache, "rev-parse", "HEAD") == released.tags["v1.10.1"]
-    assert (released.root / se_modules.LOCK).read_text() == lock
-
-
-def test_a_frozen_sync_refuses_a_lock_that_lacks_or_no_longer_admits_a_pin(released, capsys):
-    code, out = run(released, capsys, "sync", "--frozen")
-    assert code == 1
-    assert "component consumer -> lib: se.lock records no release for ^1.4" in out, out
-    assert "run se_modules.py update lib and commit se.lock" in out
-    assert not (released.root / se_modules.LOCK).exists(), "a frozen sync writes no lock"
-    assert run(released, capsys, "sync")[0] == 0
-    released.manifest.write_text(released.manifest.read_text().replace("^1.4", "~1.4.0"))
-    code, out = run(released, capsys, "sync", "--frozen")
-    assert code == 1 and "se.lock records v1.10.1, which ~1.4.0 no longer admits" in out, out
     assert locked(released)["lib"] == ("1.10.1", released.tags["v1.10.1"])
+    assert "Deprecated" in se_modules.build_parser()._subparsers._group_actions[0].choices["sync"].format_help()
 
 
-def test_a_frozen_sync_refuses_a_lock_entry_the_tree_no_longer_reaches(released, capsys):
-    assert run(released, capsys, "sync")[0] == 0
-    lock = released.root / se_modules.LOCK
-    lock.write_text(lock.read_text() + f'\n[components.gone]\nversion = "1.0.0"\nref = "{SHA_A}"\n')
-    code, out = run(released, capsys, "sync", "--frozen")
-    assert code == 1 and "se.lock records gone, which the tree no longer reaches" in out, out
+@pytest.mark.parametrize("text, bounds", [(">=1.2,<2", ((1, 2, 0), (2, 0, 0))),
+                                          (">=0.6.1, <0.7", ((0, 6, 1), (0, 7, 0)))])
+def test_pyproject_bounds_admit_from_the_lower_up_to_the_upper(text, bounds):
+    assert se_modules.version_bounds("lib", text) == bounds
+
+
+def test_pyproject_bounds_that_admit_nothing_are_refused():
+    with pytest.raises(se_modules.ModuleError, match="its upper bound must exceed its lower"):
+        se_modules.version_bounds("lib", ">=2,<1.5")
 
 
 def test_a_candidate_runs_the_check_at_the_candidate_and_places_the_lock_back(released, capsys, fake_processes):
@@ -1468,3 +1483,20 @@ def test_a_host_se_lists_nothing_of_or_the_listing_off_reads_beside_the_remote(m
     monkeypatch.setenv(se_modules.LISTING_VARIABLE, "off")
     with pytest.raises(se_modules.NoListing, match="SE_COMPONENT_LISTING=off"):
         se_modules.host_listing("github.com", "team")
+
+
+def test_third_party_python_waits_seven_days_and_our_own_releases_resolve_at_once(world, capsys):
+    """Third-party Python releases younger than 7 days are not resolved: uv's `exclude-newer`
+    holds them back, and no package is exempt but one of our own; a release of our own
+    repositories, a component, is resolved the moment it is tagged (docs/modules.md "The lock")."""
+    uv = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]
+    assert uv["exclude-newer"] == "7 days"
+    assert all(value is False for value in uv.get("exclude-newer-package", {}).values())
+    tags = {}
+    for tag in ["v1.0.0", "v1.1.0"]:
+        tags[tag] = commit(world.upstream, tag, {"version.txt": f"{tag}\n"})
+        git(world.upstream, "tag", tag)
+    world.manifest.write_text('[components.lib]\nversion = "^1.0"\npath = "sub"\n')
+    code, out = run(world, capsys, "sync", "--fresh")
+    assert code == 0, out
+    assert locked(world)["lib"] == ("1.1.0", tags["v1.1.0"])

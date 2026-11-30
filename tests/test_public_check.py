@@ -713,7 +713,7 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
     # runs are in place, then the checks of the tree that are no tests run
     # in the suite (se.toml [tests.checks], the layouts first, before the suite rebuilds them),
     # and the one acceptance reads the verdicts after it.
-    steps = ["scripts/se_modules.py sync --frozen kern", "build -o \"$HOME/.se/bin/se\" ./cmd/se",
+    steps = ["scripts/se_modules.py sync --fresh kern", "build -o \"$HOME/.se/bin/se\" ./cmd/se",
              "scripts/ci_steps.py gate", "scripts/ci_steps.py field-report",
              "scripts/ci_steps.py claimed-files",
              "scripts/work_tickets.py suite --worktree .", "scripts/work_tickets.py accept --worktree ."]

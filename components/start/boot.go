@@ -477,7 +477,7 @@ func movedLocks(before, after map[string][2]string) map[string]string {
 			if was == "" {
 				was = "none"
 			}
-			moved[name] = was + " -> " + entry[0] + " (se.lock; commit it)"
+			moved[name] = was + " -> " + entry[0] + " (se.lock, a local cache)"
 		}
 	}
 	return moved

@@ -4,15 +4,19 @@ package delivery
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"kern/v4/git"
+	"se/components/delegation"
 	publiccheck "se/components/public-check"
 )
 
@@ -55,6 +59,88 @@ func gitDetail(err error) string {
 	return failureDetail(err)
 }
 
+// The local caches of resolved versions (docs/modules.md "The lock"): se.lock's components,
+// uv.lock's Python packages (verdicts.py COMPONENT_CACHE, PYTHON_CACHE).
+const (
+	componentCache = "se.lock"
+	pythonCache    = "uv.lock"
+)
+
+// ResolvedVersions are the versions root's caches resolved, `component <name>` from se.lock and
+// `python <name>` from uv.lock, each its version; empty where neither exists; an unreadable cache
+// is refused, naming it (verdicts.py `resolved_versions`). The suite's verdict is keyed by them too.
+func ResolvedVersions(root string) (map[string]string, error) {
+	found := map[string]string{}
+	for _, cache := range [][2]string{{componentCache, "component"}, {pythonCache, "python"}} {
+		path := filepath.Join(root, cache[0])
+		doc, exists, err := readTOML(path)
+		if !exists {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: unreadable (%v); remove it and run the suite again", path, err)
+		}
+		add := func(name, version any) {
+			n, _ := name.(string)
+			if v := versionText(version); n != "" && v != "" {
+				found[cache[1]+" "+n] = v
+			}
+		}
+		if cache[1] == "component" {
+			components, _ := doc["components"].(map[string]any)
+			for name, entry := range components {
+				if e, ok := entry.(map[string]any); ok {
+					add(name, e["version"])
+				}
+			}
+			continue
+		}
+		packages, _ := doc["package"].([]any)
+		for _, entry := range packages {
+			if e, ok := entry.(map[string]any); ok {
+				add(e["name"], e["version"])
+			}
+		}
+	}
+	return found, nil
+}
+
+// versionText is a cache's version as Python's str() writes it; "" for none.
+func versionText(v any) string {
+	switch v := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case bool:
+		if v {
+			return "True"
+		}
+		return "False"
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+// verdictKey is a verdict's file name without .json: the tree, and the digest of the resolved
+// versions where there are any, as json.dumps(resolved, sort_keys=True) writes them (verdicts.py `key`).
+func verdictKey(tree string, resolved map[string]string) string {
+	if len(resolved) == 0 {
+		return tree
+	}
+	names := make([]string, 0, len(resolved))
+	for name := range resolved {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	ordered := delegation.O()
+	for _, name := range names {
+		ordered.Set(name, resolved[name])
+	}
+	sum := sha256.Sum256([]byte(pyDumps(ordered, false)))
+	return tree + "-" + hex.EncodeToString(sum[:])[:16]
+}
+
 // verdictPath is where check's verdict on tree is recorded: the repository's common git
 // directory, so every worktree of it shares the verdicts.
 func verdictPath(ctx context.Context, root, check, tree string) (string, error) {
@@ -71,12 +157,12 @@ func verdictPath(ctx context.Context, root, check, tree string) (string, error) 
 
 // verdictRefusal is why commit may not be pushed for check, "" where a passing verdict is on its
 // tree (verdicts.py `refusal`).
-func verdictRefusal(ctx context.Context, root, check, commit, remedy string) (string, error) {
+func verdictRefusal(ctx context.Context, root, check, commit, remedy string, resolved map[string]string) (string, error) {
 	tree, err := treeOf(ctx, root, commit)
 	if err != nil {
 		return "", err
 	}
-	path, err := verdictPath(ctx, root, check, tree)
+	path, err := verdictPath(ctx, root, check, verdictKey(tree, resolved))
 	if err != nil {
 		return "", err
 	}
@@ -90,8 +176,12 @@ func verdictRefusal(ctx context.Context, root, check, commit, remedy string) (st
 			state = "its recorded verdict is a failure"
 		}
 	}
-	return fmt.Sprintf("%s: %s for commit %s (tree %s); nothing is pushed without a passing %s on exactly that tree. Remedy: %s",
-		check, state, short(commit), short(tree), check, remedy), nil
+	versions := ""
+	if len(resolved) > 0 {
+		versions = " with the versions the local caches resolve now"
+	}
+	return fmt.Sprintf("%s: %s for commit %s (tree %s)%s; nothing is pushed without a passing %s on exactly that tree. Remedy: %s",
+		check, state, short(commit), short(tree), versions, check, remedy), nil
 }
 
 // PublicCheckEnabled is se.toml `project.public_check`: whether pushes need se's check; on unless
@@ -127,9 +217,17 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 	if public {
 		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
 	}
+	resolved, err := ResolvedVersions(root)
+	if err != nil {
+		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
+	}
 	var refusals []string
 	for _, check := range checks {
-		why, err := verdictRefusal(ctx, root, check[0], sha, check[1])
+		versions := map[string]string(nil)
+		if check[0] == SuiteVerdict {
+			versions = resolved // the suite's verdict alone is keyed by the versions it resolved
+		}
+		why, err := verdictRefusal(ctx, root, check[0], sha, check[1], versions)
 		if err != nil {
 			return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
 		}

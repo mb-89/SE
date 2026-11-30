@@ -101,3 +101,6 @@ func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore
 	publicCheck = check
 	return func() { publicCheck = before }
 }
+
+// VerdictKey is a verdict's file name without .json (verdicts.py `key`).
+var VerdictKey = verdictKey

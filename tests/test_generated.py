@@ -200,7 +200,7 @@ def se_files() -> list[str]:
     return sorted(path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*")
                   if path.is_file() and not ignored & set(path.relative_to(ROOT).parts)
                   and path.relative_to(ROOT).parts[:2] != (".claude", "worktrees")
-                  and path.suffix != ".pyc" and path.name != ".public-check.local")
+                  and path.suffix != ".pyc" and path.name not in {".public-check.local", "se.lock", "uv.lock"})
 
 
 def test_se_marks_and_declares_every_generated_file() -> None:

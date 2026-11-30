@@ -111,7 +111,7 @@ func TestTheLockedSetIsTheAdapterAndItsRequiredComponentsRequirementsFirst(t *te
 		t.Fatalf("%v %v", got, err)
 	}
 	_, err = LockedComponents(map[string][2]string{Adapter: {"0.6.1", ""}}, func(name string) string { return manifests[name] }, Adapter)
-	if err == nil || err.Error() != "se.lock locks no release of obs-html -> "+style+": run se_modules.py sync and commit se.lock" {
+	if err == nil || err.Error() != "se.lock locks no release of obs-html -> "+style+": run se_modules.py sync" {
 		t.Fatalf("%v", err)
 	}
 }
