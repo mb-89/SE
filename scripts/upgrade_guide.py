@@ -10,7 +10,8 @@ whose consumers must act; the release check requires only the breaking ones.
 
 `sections` answers the sections between two versions, for any pair; `missing` is the refusal the
 release check (work_tickets.py `release`) raises where a breaking release has no section yet, and
-the landing check (work_tickets.py `major_guide_gate`) where a major landing's tree holds none.
+the major-guide gate (work_tickets.py `major_guide_gate`, at delivery and at landing) where a major
+tree holds none; `repeated` is the gate's refusal of a guide that holds one heading twice.
 
     uv run python scripts/upgrade_guide.py show --name SE --from 5.134.2 --to 12.0.1
     uv run python scripts/upgrade_guide.py show --guide <clone>/docs/upgrading.md --name obs --from 5.0.0 --to 10.3.2
@@ -85,21 +86,47 @@ def sections(text: str, name: str, running: Version, newest: Version) -> list[Se
     return sorted(own, key=lambda s: s.version)
 
 
+def guide_text(root: Path) -> str:
+    """The guide of the tree `root`, empty where it has none."""
+    try:
+        return (root / GUIDE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
+def holds(text: str, name: str, version: Version) -> bool:
+    """Whether the guide `text` holds the section of the breaking release `version` of `name`."""
+    breaking = parse(label(version))
+    return any(s.name.lower() == name.lower() and s.version == breaking for s in read(text))
+
+
 def missing(root: Path, name: str, version: Version, then: str = "release again") -> str | None:
     """The refusal of a breaking release `version` of `name` in `root` whose guide holds no section
     for it, None where it does; it ends naming the step `then` that follows the section."""
-    path = root / GUIDE
     want = f"## {name} {label(version)}"
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        text = ""
-    breaking = parse(label(version))
-    if any(s.name.lower() == name.lower() and s.version == breaking for s in read(text)):
+    if holds(guide_text(root), name, version):
         return None
     return (f"{GUIDE.as_posix()} has no section `{want}` for this breaking release: add it, with "
             "each change, the steps a project takes and the check that each is done, in the "
             f"landing that makes the change (docs/upgrading.md \"How the guide is kept\"), then {then}")
+
+
+def repeated(root: Path, then: str) -> str | None:
+    """The refusal of a guide in `root` that holds a section heading twice or more, as two landings
+    that each opened the next major's section write it, naming each heading and its lines; None
+    where every heading stands once. It ends naming the step `then` that follows the fix."""
+    text = guide_text(root)
+    found: dict[tuple[str, Version], list[tuple[str, int]]] = {}
+    for match in HEADING.finditer(text):
+        found.setdefault((match["name"].lower(), parse(match["version"])), []).append(
+            (match[0].rstrip(), text.count("\n", 0, match.start()) + 1))
+    twice = [headings for headings in found.values() if len(headings) > 1]
+    if not twice:
+        return None
+    named = "; ".join(f"`{headings[0][0]}` at lines {', '.join(str(line) for _, line in headings[:-1])} "
+                      f"and {headings[-1][1]}" for headings in twice)
+    return (f"{GUIDE.as_posix()} holds a section heading twice: {named}; join each into one section, "
+            f"its steps under the one heading (docs/upgrading.md \"How the guide is kept\"), then {then}")
 
 
 def main(argv: list[str] | None = None) -> int:
