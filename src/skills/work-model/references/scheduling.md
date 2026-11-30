@@ -125,9 +125,12 @@ of them, so a box does not restart for small things. The person, 29 Nov:
     unknown part or a second; `--fix` labels a bug fix `fix`.
   - An issue that needs two parts is two issues, the one natively blocked by the other.
 - **A box owns its parts through leases**, as a Kafka consumer owns its partitions and a Kubernetes
-  lease has one holder: the ref `refs/claims/part/<name>`, made through GitHub's create-reference
-  API, which refuses a ref that exists, so two boxes never hold one part at once. Its commit names
-  the box, which its one branch names; the leases are the one record of which parts a box owns.
+  lease has one holder: the ref `refs/claims/part/<name>`. Its commit names the box, which its one
+  branch names; the leases are the one record of which parts a box owns.
+  - It is written by git push under a lease on the ref (`--force-with-lease`), the path a cloud
+    session's proxy allows.
+  - A take expects no ref and git refuses it where one stands, so two boxes never hold one part
+    at once; a renewal or an end expects the commit it read.
 - **`se box start [--part <name>]...`** takes the leases of the parts given, else of the oldest
   ready issue's part (a fix only where no other work is ready).
   - It claims every ready issue on them whose native blockers are closed or in the batch, each

@@ -149,7 +149,8 @@ ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which ret
   start|end|sweep` (`box.go`) and `se queue pull --box <branch>` (`pull.go`), which `se queue`
   routes here beside the ticket queue's commands.
 - **Leases.** A box owns a part, a label `part:<name>` (`parts.go`), while it holds its lease, the ref
-  `refs/claims/part/<name>` made through GitHub's create-reference API (`lease.go`).
+  `refs/claims/part/<name>`, written by git push through kern's git door under a lease on the
+  ref, which refuses a take where one stands (`lease.go`).
 
 `work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
 landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and
