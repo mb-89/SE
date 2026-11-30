@@ -7926,6 +7926,8 @@ BRANCH_LEFTOVERS = frozenset(kind for kind in LEFTOVER_KINDS if "branch" in kind
 #: The branches no listing names a leftover: SE's own, beside the integration branch.
 KEPT_BRANCHES = frozenset({"main", "se", "rehearsal"})
 SESSION_BRANCH_PREFIXES = ("ccr-", "claude/")
+# The part leases are branches below it (components/delegation/lease.go), which `se box sweep` ends.
+LEASE_BRANCH_PREFIX = "claims/part/"
 ZERO_SHA = "0" * 40
 
 
@@ -7977,7 +7979,8 @@ def find_leftovers(door: object, now: datetime, age: timedelta = LEFTOVER_AGE,
     """What finished work left behind in what `door` reads, unchanged for `age`, in LEFTOVER_KINDS
     order and by name within a kind:
       - origin's branches that no open pull request heads and no open in-progress issue works on
-        (its title), but the integration branch and KEPT_BRANCHES: of a closed pull request whose
+        (its title), but the integration branch, KEPT_BRANCHES and the part leases
+        (LEASE_BRANCH_PREFIX): of a closed pull request whose
         head is still its tip, merged (its tip on the integration branch), a session's
         (SESSION_BRANCH_PREFIXES), else unmerged;
       - the checkout's linked worktrees whose branch is merged or a closed pull request's head,
@@ -7987,7 +7990,8 @@ def find_leftovers(door: object, now: datetime, age: timedelta = LEFTOVER_AGE,
     open_heads, working = door.open_heads(), door.working()
     closed = door.closed_heads()
     candidates = {name: (sha, when) for name, (sha, when) in door.branches().items()
-                  if name not in KEPT_BRANCHES | {base} and name not in open_heads
+                  if name not in KEPT_BRANCHES | {base} and not name.startswith(LEASE_BRANCH_PREFIX)
+                  and name not in open_heads
                   and name not in working and (when is None or now - when >= age)}
     kept_by_pull = {name for name, (sha, _) in candidates.items()
                     if sha in {head for _, head in closed.get(name, [])}}

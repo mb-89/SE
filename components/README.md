@@ -122,9 +122,11 @@ keeps each command as a route to the verb (`issues_command`), so every prose cal
 answer; `overhaul.py` and `retro.py` file their runs through `se issues file --no-gate
 --not-ready`.
 
-- **GitHub.** Every read and write goes over GitHub's REST API through `gh api` (`github.go`), the
-  calls work_tickets.py made on its REST path, so a signed-in gh and a cloud session's proxy answer
-  alike and nothing reaches GraphQL. A path ends without a slash, `git/matching-refs/claims/part`,
+- **GitHub.** Every read and write but a ref's goes over GitHub's REST API through `gh api`
+  (`github.go`), the calls work_tickets.py made on its REST path, so a signed-in gh and a cloud
+  session's proxy answer alike and nothing reaches GraphQL; a ref (a claim, a box's branch, a part
+  lease) is written by git push, as a cloud session's proxy refuses GitHub's Git Data API writes.
+  A path ends without a slash, `git/matching-refs/heads/claims/part`,
   never `.../part/`, which GitHub refuses (HTTP 400): a new path runs once against GitHub itself,
   as its fake answers whatever it is asked. Without gh a command reads the files the session's GitHub
   tools' answers were saved to and prints its writes as a plan (`plan.go`).
@@ -149,7 +151,9 @@ ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which ret
   start|end|sweep` (`box.go`) and `se queue pull --box <branch>` (`pull.go`), which `se queue`
   routes here beside the ticket queue's commands.
 - **Leases.** A box owns a part, a label `part:<name>` (`parts.go`), while it holds its lease, the ref
-  `refs/claims/part/<name>` made through GitHub's create-reference API (`lease.go`).
+  `claims/part/<name>`, written by git push through kern's git door under a lease on the ref,
+  which refuses a take where one stands (`lease.go`); the branch sweep and the leftover report
+  leave the branches below `claims/part/` alone.
 
 `work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
 landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and

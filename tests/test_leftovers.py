@@ -69,7 +69,7 @@ def sha(n: int) -> str:
 FLEET = FakeLeftovers(
     {"main": (sha(1), OLD), "se": (sha(1), OLD), "landed": (sha(2), OLD), "merged": (sha(3), OLD),
      "unmerged": (sha(4), OLD), "moved": (sha(5), OLD), "ccr-abc": (sha(6), OLD),
-     "fresh": (sha(7), FRESH), "delivered": (sha(8), OLD), "working": (sha(9), OLD)},
+     "claims/part/queue": (sha(12), OLD), "fresh": (sha(7), FRESH), "delivered": (sha(8), OLD), "working": (sha(9), OLD)},
     merged={sha(3)}, open_heads={"delivered"}, working={"working"},
     closed={"landed": [(4, sha(2))], "moved": [(5, sha(10))], "done": [(6, sha(11))]},
     worktrees=[("/w/done", "done", sha(11)), ("/w/delivered", "delivered", sha(8)),
@@ -77,6 +77,7 @@ FLEET = FakeLeftovers(
 
 
 def test_each_leftover_is_named_by_its_kind_and_nothing_held_is():
+    # claims/part/queue is a part lease, which the box sweep ends, never a leftover.
     found = work_tickets.find_leftovers(FLEET, NOW)
     assert [(item.kind, item.name) for item in found] == [
         ("unmerged branch", "moved"),

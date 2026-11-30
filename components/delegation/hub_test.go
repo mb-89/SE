@@ -11,9 +11,9 @@ import (
 )
 
 // fakeHub is a small GitHub that keeps its state: labels, issues with their labels, comments and
-// native blockers, and git refs with the commits they point at, so the tests of parts, filing,
-// leases and boxes read back what they wrote. Every call is one REST path below
-// repos/alice/se/, as the Door makes it; a refusal names its HTTP status as gh does.
+// native blockers, and git refs with the commits they point at, which hubGit (box_test.go) pushes,
+// so the tests of parts, filing, leases and boxes read back what they wrote. Every call is one REST
+// path below repos/alice/se/, as the Door makes it; a refusal names its HTTP status as gh does.
 type fakeHub struct {
 	mu        sync.Mutex
 	now       func() time.Time
@@ -21,11 +21,12 @@ type fakeHub struct {
 	issues    map[int]*hubIssue
 	refs      map[string]string // refs/... → commit sha
 	commits   map[string]hubCommit
+	heads     map[string]string // a scratch repository's folder → the commit it made
 	next      int
 	commitN   int
 	calls     []string
 	mainSHA   string
-	beforeRef func(ref string) // a hook run before a ref is created, for the race test
+	beforeRef func(ref string) // a hook run before a ref is pushed, for the race test
 }
 
 type hubIssue struct {
@@ -46,7 +47,7 @@ type hubCommit struct {
 
 func newFakeHub(now func() time.Time) *fakeHub {
 	h := &fakeHub{now: now, labels: map[string]string{"work": "", "ready": "", "in-progress": "", "repo:se": ""},
-		issues: map[int]*hubIssue{}, refs: map[string]string{}, commits: map[string]hubCommit{}, next: 1, mainSHA: "a0"}
+		issues: map[int]*hubIssue{}, refs: map[string]string{}, commits: map[string]hubCommit{}, heads: map[string]string{}, next: 1, mainSHA: "a0"}
 	h.commits["a0"] = hubCommit{"main", now()}
 	h.refs["refs/heads/main"] = "a0"
 	return h
@@ -266,39 +267,6 @@ func (h *fakeHub) Call(_ context.Context, method, path string, body any, _ strin
 			}
 			return O("sha", parts[2], "message", c.message, "tree", O("sha", "t-"+parts[2]),
 				"committer", O("date", c.date.UTC().Format(time.RFC3339))), nil
-		case method == "POST" && parts[1] == "commits":
-			h.commitN++
-			sha := fmt.Sprintf("c%d", h.commitN)
-			h.commits[sha] = hubCommit{Str(b.Get("message")), h.now()}
-			return O("sha", sha), nil
-		case method == "POST" && parts[1] == "refs":
-			ref := Str(b.Get("ref"))
-			if h.beforeRef != nil {
-				hook := h.beforeRef
-				h.beforeRef = nil
-				h.mu.Unlock()
-				hook(ref)
-				h.mu.Lock()
-			}
-			if _, ok := h.refs[ref]; ok {
-				return nil, status(422, "Reference already exists")
-			}
-			h.refs[ref] = Str(b.Get("sha"))
-			return O("ref", ref), nil
-		case method == "PATCH" && parts[1] == "refs":
-			ref := "refs/" + strings.Join(parts[2:], "/")
-			if _, ok := h.refs[ref]; !ok {
-				return nil, status(422, "Reference does not exist")
-			}
-			h.refs[ref] = Str(b.Get("sha"))
-			return O("ref", ref), nil
-		case method == "DELETE" && parts[1] == "refs":
-			ref := "refs/" + strings.Join(parts[2:], "/")
-			if _, ok := h.refs[ref]; !ok {
-				return nil, status(422, "Reference does not exist")
-			}
-			delete(h.refs, ref)
-			return O(), nil
 		}
 	}
 	return nil, status(404, "Not Found: "+method+" "+p)

@@ -408,7 +408,7 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 
 // heldPart refuses a start of issue number on a part another box than branch holds, naming it.
 func heldPart(number int, part, holder string) error {
-	return refuse("Issue #%d is not startable: its part %s is held by box %s (lease %s%s), so no second box runs on it; that box's next pull takes it (work model, \"Atomic issues, batched boxes\")", number, part, holder, leasePrefix, part)
+	return refuse("Issue #%d is not startable: its part %s is held by box %s (lease branch %s%s), so no second box runs on it; that box's next pull takes it (work model, \"Atomic issues, batched boxes\")", number, part, holder, leaseBranch, part)
 }
 
 // leasePart takes the lease of the issue's part for the box branch where the issue carries a part
@@ -533,7 +533,7 @@ func (env Env) start(ctx context.Context, number int, repo Repo, a Args) (string
 	}
 	path, err := env.startClaimed(ctx, g, number, repo, a, branch, cloud, agent)
 	if err != nil && taken != "" {
-		_ = releaseLease(g, taken)
+		_ = env.releaseLease(ctx, g, taken, branch)
 	}
 	return path, err
 }

@@ -94,7 +94,7 @@ func heldByOther(parts []string, leases map[string]*lease, box string) error {
 		}
 	}
 	if len(held) > 0 {
-		return refuse("box start: no second box runs on a part: %s holds it (lease %s<part>); its next pull takes the part's new work, so start no box on it", strings.Join(held, ", "), leasePrefix)
+		return refuse("box start: no second box runs on a part: %s holds it (lease branch %s<part>); its next pull takes the part's new work, so start no box on it", strings.Join(held, ", "), leaseBranch)
 	}
 	return nil
 }
@@ -165,7 +165,7 @@ func runBoxStart(ctx context.Context, env Env, a Args) (int, error) {
 	path, err := env.start(ctx, first.number(), repo, a.withBranch(box))
 	if err != nil {
 		for _, part := range parts {
-			_ = releaseLease(g, part)
+			_ = env.releaseLease(ctx, g, part, box)
 		}
 		return 0, err
 	}
@@ -270,7 +270,7 @@ func runBoxEnd(ctx context.Context, env Env, a Args) (int, error) {
 	}
 	parts := boxParts(leases, a.Str("box"))
 	for _, part := range parts {
-		if err := releaseLease(g, part); err != nil {
+		if _, err := env.dropLease(ctx, g, leases[part]); err != nil {
 			return 0, err
 		}
 	}

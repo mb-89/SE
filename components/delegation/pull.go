@@ -228,8 +228,8 @@ func batchOf(g gitHub, ready []*Obj, parts []string) ([]pulled, error) {
 }
 
 // boxTip is the tip of the box's branch on the issues' repository, the branch created there at the
-// integration branch's tip where it is missing: the branch is the box's claim, and the
-// create-reference API makes it only while it does not exist.
+// integration branch's newest commit where it is missing: the branch is the box's claim, pushed
+// through the git door under a lease that holds only while it does not exist, as a claim is.
 func (env Env) boxTip(ctx context.Context, g gitHub, box string) (string, error) {
 	ref, err := g.obj("git/ref/heads/" + url.PathEscape(box))
 	if err == nil {
@@ -240,21 +240,21 @@ func (env Env) boxTip(ctx context.Context, g gitHub, box string) (string, error)
 	if httpStatus(err) != 404 && err != nil {
 		return "", err
 	}
-	base, err := integrationBranch(env.Root)
+	tip, err := env.newestIntegrationCommit(ctx)
 	if err != nil {
 		return "", err
 	}
-	main, err := g.obj("git/ref/heads/" + base)
-	if err != nil {
-		return "", err
-	}
-	object, _ := main.Get("object").(*Obj)
-	if object == nil {
-		return "", refuse("the integration branch %s names no commit", base)
-	}
-	tip := Str(object.Get("sha"))
-	if _, err := g.write("POST", "git/refs", O("ref", "refs/heads/"+box, "sha", tip)); err != nil && httpStatus(err) != 422 {
-		return "", err
+	branchRef := "refs/heads/" + box
+	if pushed := env.git(ctx, env.Root, "push", "--porcelain", "--force-with-lease="+branchRef+":", env.issueRemote(ctx, g.repo), tip+":"+branchRef); pushed.code != 0 {
+		made, err := g.obj("git/ref/heads/" + url.PathEscape(box))
+		if err != nil {
+			return "", refuse("the branch %s of the box could not be created: %s", box, pushed.detail())
+		}
+		object, _ := made.Get("object").(*Obj)
+		if object == nil {
+			return "", refuse("the branch %s of the box could not be created: %s", box, pushed.detail())
+		}
+		return Str(object.Get("sha")), nil
 	}
 	return tip, nil
 }
@@ -349,7 +349,7 @@ func (env Env) pull(ctx context.Context, repo Repo, box string) (pullAnswer, err
 	}
 	if len(answer.issues) == 0 {
 		for _, part := range parts {
-			if err := releaseLease(g, part); err != nil {
+			if err := env.releaseLease(ctx, g, part, box); err != nil {
 				return answer, err
 			}
 		}

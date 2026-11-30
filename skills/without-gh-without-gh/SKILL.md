@@ -16,6 +16,9 @@ order:
    path and prints its result in one call, with no plan and no relay step.
    - `<se>/scripts/gh_rest.py` answers the `gh issue`, `gh pr` and `gh label` calls with REST
      calls, and `intake --outside` reads each repository over REST; GraphQL is never called.
+   - The proxy also refuses GitHub's Git Data API writes (`git/commits`, `git/refs`) and a git
+     push to any ref outside `refs/heads/` (HTTP 403): a ref SE writes is a branch, pushed with
+     git. Right: the part lease branch `claims/part/<name>`. Wrong: a ref `refs/claims/<name>`.
 3. **Through kern's relay**, where neither answers and kern serves the checkout (below).
 4. **A plan or files**, where none of these does: the rest of this section.
 
