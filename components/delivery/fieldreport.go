@@ -102,6 +102,9 @@ func runFieldReport(ctx context.Context, c *call) error {
 	}
 	out := NewFeedback(c.stderr)
 	if check {
+		if err := landingsSE(ctx, c.stderr, root, "field-report --check"); err != nil {
+			return err
+		}
 		if c.set("comment-count") != c.set("newest-comment") {
 			return refuse("field-report --check: --comment-count and --newest-comment go together")
 		}

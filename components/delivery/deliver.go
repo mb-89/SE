@@ -49,6 +49,9 @@ func runDeliver(ctx context.Context, c *call) error {
 	if err != nil {
 		return err
 	}
+	if err := landingsSE(ctx, c.stderr, root, "deliver"); err != nil {
+		return err
+	}
 	snapshot, err := delegation.LoadSnapshot(root)
 	if err != nil {
 		return err

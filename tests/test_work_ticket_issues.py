@@ -5150,11 +5150,11 @@ def test_push_runs_the_public_check_gate_first(main_checkout, fake_push, monkeyp
 
     door = work_tickets.process_door.run  # the Go engine's claimed-files check answers as the fake does
 
-    monkeypatch.setattr(work_tickets.process_door, "run", lambda arguments, **kwargs: (
+    monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.templates_or(lambda arguments, **kwargs: (
         public_check(arguments) if is_public_check(arguments)
         else door(arguments, **kwargs) if arguments[1:3] == ["template", "files"]
         else subprocess.CompletedProcess(arguments, 1, "", "")
-    ))
+    )))
     assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
     assert calls == []
     assert gate[0][-6:] == ["--rev", "topic", "--remote", "origin",

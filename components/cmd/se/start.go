@@ -165,9 +165,9 @@ var startStatusVerb = cli.Verb{
 // startCapabilityVerb is the reader of the start's battery (docs/boot.md "The battery"): a
 // command asks the record the session's start kept for a capability instead of probing again.
 var startCapabilityVerb = cli.Verb{
-	Name:  "start-capability",
-	Args:  "--se DIR [--root DIR] [--name PROBE]",
-	Doc:   "what the session's start found of each capability, or of the probe --name: its state, evidence, fallback and fix, as JSON; exit code 1 where the start kept no record of it",
+	Name: "start-capability",
+	Args: "--se DIR [--root DIR] [--name PROBE]",
+	Doc:  "what the session's start found of each capability, or of the probe --name: its state, evidence, fallback and fix, as JSON; exit code 1 where the start kept no record of it",
 	Flags: func(fs *flag.FlagSet) {
 		fs.String("se", "", "SE's root, whose start kept the record")
 		fs.String("root", "", "the project; default: $CLAUDE_PROJECT_DIR or the nearest ancestor with se.toml")
@@ -282,6 +282,28 @@ var bootVerb = cli.Verb{
 		req.Upgrade = c.Bool("upgrade")
 		lines, ok := sestart.Boot(context.Background(), sestart.Real(), req)
 		return said(c, lines, ok)
+	},
+}
+
+// landingsSEVerb compares the SE a session runs with the newest release, the one every landing
+// checks with (docs/start.md "The SE landings check with"); deliver, field-report --check and push
+// ask it first.
+var landingsSEVerb = cli.Verb{
+	Name:  "landings-se",
+	Args:  "--se DIR [--root DIR] [--local FILE]",
+	Doc:   "the SE at --se against the newest SE release, which every landing checks with: one line, and the one line that brings it current where it is older; exit code 1 where it is older",
+	Flags: checkFlags,
+	Run: func(c *cli.Call) int {
+		req, ok := checkRequest(c, "landings-se")
+		if !ok {
+			return 2
+		}
+		landing := sestart.LandingOf(context.Background(), sestart.Real(), req.SE, req.Root, req.Local)
+		fmt.Fprintln(c.Stdout, landing.Line())
+		if landing.Older() {
+			return 1
+		}
+		return 0
 	},
 }
 

@@ -5,6 +5,7 @@ package delivery
 import (
 	"context"
 	"io"
+	"se/components/start"
 	"time"
 
 	"se/components/delegation"
@@ -104,3 +105,19 @@ func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore
 
 // VerdictKey is a verdict's file name without .json (verdicts.py `key`).
 var VerdictKey = verdictKey
+
+// In every test the SE that runs is the newest release, unless the test answers otherwise
+// (UseLanding): the comparison reads the remote's tags, which no test reaches.
+func init() {
+	landingOf = func(context.Context, string, string) start.Landing {
+		v := start.Version{24, 0, 0}
+		return start.Landing{Installed: &v, Newest: &v}
+	}
+}
+
+// UseLanding answers the comparison of the SE that runs with its newest release by landing.
+func UseLanding(landing func(ctx context.Context, se, root string) start.Landing) func() {
+	before := landingOf
+	landingOf = landing
+	return func() { landingOf = before }
+}
