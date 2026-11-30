@@ -215,7 +215,8 @@ func TestTheUpdateOfAWorkersSessionMovesSEAndLeavesEveryTrackedFileAsItIs(t *tes
 	}
 	equal(t, worktree(t, r.project), committed) // git status: clean
 	equal(t, project.head, head)                // and nothing committed in its place
-	equal(t, lines[2], "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 3.0.0") // the version it moved from, and its commit
+	// The line names the version it moved from, and its commit.
+	equal(t, lines[2], "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 3.0.0")
 	if version(t, r.se) != "3.0.0" || r.frozen != 1 {
 		t.Fatal(lines, r.frozen)
 	}
