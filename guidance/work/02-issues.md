@@ -69,20 +69,11 @@ pull request carries its field report.
   - After filing it reads again: where a lower-numbered twin is open, two creators raced, and the
     new issue closes itself as its duplicate (state reason duplicate).
   - [Without gh](without-gh/01-without-gh.md) the same steps, the search and its conditions, are its plan.
-- **Same part, one issue**: findings or requests that touch the same part (the same files, command
-  or design owner) are filed as one issue, so one worker boots for them, not one per finding. The
-  part an issue touches is the repository paths its Design owner names (`issue_parts` in
-  `work_tickets.py` owns it).
-  - Before filing, SE checks the open work issues for one on the same part and adds to it instead.
-    `file` does it: it lists each open work issue on the same part and files nothing until it gets
-    `--attach <n>`, which adds the text to that issue as a comment, or `--separate "<reason>"`,
-    which files it and records why it stands alone on it.
-  - A retro or an overhaul groups its findings by part before filing.
-  - A new feature is never attached: issues are atomic, and a feature is its own issue
-    ([Unblock others first](scheduling/04-unblock-others-first.md)).
-  - `ready` holds back an issue on the part of one in progress, and `start` refuses it, naming
-    each, unless `--separate "<reason>"` records why it stands alone: its work joins the running
-    worker instead of a second one.
+- **Atomic issues, batched boxes**: every issue is atomic and on exactly one part, a label
+  `part:<name>` (`file --part`); a bug fix is its own issue too, labelled `fix`. A box owns parts
+  through their leases and works every ready issue on them on its one branch, so no box restarts
+  for small things ([Atomic issues, batched boxes](scheduling/04-atomic-issues-batched-boxes.md)).
+  - A retro or an overhaul files each finding as its own issue on its part.
 - **Planned**: optional. An open issue whose body has a line of its own `Planned: yyyy-mm-dd` is
   planned for that day; the Timeline (`se render timeline`, components/render/timeline) shows it on that day, or on Today
   marked late once the day has passed.

@@ -376,6 +376,21 @@ def test_ls_files_status_and_archive_read_the_tracked_files(door, tmp_path: Path
     assert files == {"kern/x.go": b"package x\n", "kern/t/y.go": b"package y\n"}
 
 
+def test_show_prefix_and_a_diff_against_a_commit_read_the_working_tree(door, tmp_path: Path) -> None:
+    root = project(tmp_path)
+    first = commit(root, {"a.txt": "a\n", "b.txt": "b\n", "kern/x.go": "package x\n"})
+    assert git_door.run("rev-parse", "--show-prefix", root=root).stdout == "\n"
+    assert git_door.run("rev-parse", "--show-prefix", root=root / "kern").stdout == "kern/\n"
+    (root / "a.txt").write_text("changed\n", encoding="utf-8")
+    (root / "b.txt").unlink()
+    (root / "kern" / "staged.go").write_text("package x\n", encoding="utf-8")
+    git(root, "add", "kern/staged.go")
+    (root / "new.txt").write_text("untracked\n", encoding="utf-8")
+    edited = ("diff", "--name-only", "--no-renames")
+    assert git(root, *edited, "HEAD").splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
+    assert git(root / "kern", *edited, first).splitlines() == ["a.txt", "b.txt", "kern/staged.go"]
+
+
 def test_checkout_detach_and_reset_hard_move_head_and_the_files_to_a_commit(door, tmp_path: Path) -> None:
     root = project(tmp_path)
     first = commit(root, {"a.txt": "a\n"})
@@ -1325,3 +1340,22 @@ def test_a_test_that_runs_git_through_the_state_file_and_starts_no_child_is_refu
     assert len(refused) == 1 and "test_planted.py::test_runs_git_in_process" in refused[0], output
     assert "fake_git_door" in output and "IN_PROCESS_STATE_FILE" in output
     assert "test_runs_git_and_a_child" not in output
+
+
+@pytest.mark.parametrize("args", [
+    ("show", "--name-only", "--format=", "HEAD"),
+    ("diff", "--name-only", "HEAD~1", "HEAD"),
+    ("diff", "HEAD~1", "HEAD"),
+])
+def test_the_fake_refuses_a_show_or_diff_form_it_does_not_answer_naming_it(fake_git_door, tmp_path, args):
+    """The fake answers only what the tests use and names the rest (tests/fake_git.py), never an
+    empty or misleading answer a test would read as git's."""
+    root = tmp_path / "repo"
+    fake_git.init(root, "-b", "main")
+    for text in ("one", "two"):
+        (root / "a.txt").write_text(text, encoding="utf-8")
+        assert git_door.run("add", "a.txt", root=root).returncode == 0
+        assert git_door.run("-c", "user.name=alice", "-c", "user.email=alice", "commit", "-q", "-m", text,
+                            root=root).returncode == 0
+    refused = git_door.run(*args, root=root)
+    assert refused.returncode == 129 and refused.stderr.startswith(f"fake git: no `{args[0]} "), refused.stderr

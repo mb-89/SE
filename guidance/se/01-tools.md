@@ -75,21 +75,22 @@ description: 'se: Tools.'
   `work_tickets.py file`, labelled as the work model's [Issues](../work/02-issues.md)
   says: title = branch name, carrying only the task (goal, the user's requirement verbatim, design owner, numbered
   requirements, file ownership when packages share files, acceptance, verification).
-  - Work on one part is one issue ([Same part, one issue](../work/02-issues.md)):
-    before filing, check the open work issues for one on the same part and add to it; where
-    `file` names one, answer it with `--attach <n>` or `--separate "<reason>"`.
+  - Every issue is atomic and on exactly one part
+    ([Atomic issues, batched boxes](../work/scheduling/04-atomic-issues-batched-boxes.md)):
+    file each feature and each fix on its own with `--part <name>` (`--fix` for a fix), naming a
+    part `work_tickets.py part list` lists, or one you add with `part add`; link each blocker
+    natively with `--blocked-by <n>`.
   - Write its body file, `.se/issues/<name>.md`, with `se templates fill work-file --path <file>`
     and file it with `--body-file <file>`; the hook refuses a write that leaves it off its template
     ([docs/templating.md "Templates"](../../docs/templating.md#templates)).
-  - A bug fix rides on the next issue, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)
-    says: a comment on the earliest next related issue, and a bug issue of its own only when no
-    issue is running.
+  - A bug fix rides on the box that holds its part, as [docs/fleet.md "Bug fixes ride along"](../../docs/fleet.md#bug-fixes-ride-along)
+    says: its own issue, labelled `fix`, which that box's next pull takes.
   - Split its requirements by the repository that owns them: a work issue holds only what its
     own repository can meet. A part another repository's code owns becomes that repository's
     issue.
-    - The work issue that needs that part is blocked by its release at a version its pin admits,
-      its Blocked by line `<owner>/<repository>#<n>, released in v<x.y.z>`.
-    - `work_tickets.py file` refuses another repository's issue there that names no release.
+    - The work issue that needs that part names its release in its Requirements, at a version
+      its pin admits, `<owner>/<repository>#<n>, released in v<x.y.z>`; it has no Blocked by,
+      which `work_tickets.py file` refuses.
   - Each premise its Approach states about the code (a term, a capability, a cause) names how it
     was checked, the file and line read or the command run, as the
     [work template](../../templates/work.md)'s Approach says; `file` refuses one that names none.

@@ -2129,8 +2129,10 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     assert closes == [["issue", "close", "5", "--repo", "git.example/owner/tracker"]]  # only the work issue
     pause = ["issue", "list", "--state", "open", "--label", "pause"]
     assert [call[:6] for call in calls if call[:6] == pause] == [pause, pause]  # before, at landing
+    box = ["issue", "list", "--state", "open", "--label", "in-progress"]  # the rest of a box's batch
+    assert [call[:6] for call in calls if call[:6] == box] == [box]
     assert not any(call[0] == "issue" and call[1] in ("create", "list") for call in calls
-                   if call[:6] != pause)
+                   if call[:6] not in (pause, box))
     assert [call[:3] for call in calls if call[:2] == ["issue", "comment"]] == [["issue", "comment", "5"]]
     assert bodies == [
         f"Integrated in {commit} from https://git.example/owner/repo/pull/7, landed through https://git.example/owner/repo/pull/20 (check: https://git.example/owner/repo/runs/1). "
@@ -5702,7 +5704,14 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     assert (budget.command, budget.target_seconds) == (["uv", "run", "pytest", "-q"], 60)
     # kern's own tests run in kern's repository; SE's components first, on kern at its pin, which
     # their setup places: they warm Go's build cache for the acceptances after them.
-    go_components, release_guard, new_app, components, relay, scripts, copilot = budget.beside
+    assert budget.beside[0].name == "go-components", "the components first, warming Go's cache"
+    named = {suite.name: suite for suite in budget.beside}
+    go_components, release_guard, new_app, components, relay, scripts, copilot = (
+        named[name] for name in ("go-components", "release-guard", "new-app", "se-components",
+                                 "se-relay", "script-runs", "copilot-self-test"))
+    new_library = named["new-library"]
+    assert new_library.command[-1] == "tests/beside_new_library.py"
+    assert new_library.target_seconds < new_library.limit_seconds < budget.limit_seconds
     assert (go_components.name, go_components.command, go_components.directory) == (
         "go-components", ["go", "test", "./..."], "components")
     assert go_components.setup == ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"], "kern is placed first"
@@ -6619,6 +6628,66 @@ def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
         "Release kind: minor, recorded; the version moves when SE asks for a release.")
     assert "Release-kind: minor" in git_run(main_checkout, "log", "-1", "--format=%B", check=True).stdout
     assert not any(call[:2] == ["issue", "create"] or "field-report" in call for call in gh.calls)
+
+
+class BatchGh(FlowGh):
+    """GitHub where the work issue #5 is the first of a box's batch: #6, its second, stays open,
+    in progress and claimed on the same branch, as `se box start` claimed it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        claim = interfaces.write("started-comment", {"branch": BRANCH, "commit": "0" * 40}) + "\n"
+        self.second = {"number": 6, "state": "OPEN", "labels": [{"name": "work"}, {"name": "in-progress"}],
+                       "comments": [{"id": "C1", "body": claim}]}
+
+    def __call__(self, root: Path, arguments: list[str]) -> str:
+        if arguments[:2] == ["issue", "list"] and "in-progress" in arguments:
+            self.calls.append(arguments)
+            return json.dumps([self.second])
+        return super().__call__(root, arguments)
+
+
+@pytest.mark.usefixtures("accepted")
+def test_a_landing_closes_the_first_issue_of_a_batch_and_keeps_the_boxs_branch_for_the_second(
+        main_checkout, monkeypatch, capsys):
+    """Requirement 7 of atomic-issues-batched-boxes: a box delivers its batch from its one branch;
+    the landing of its first issue closes that issue alone, and the second stays open and claimed,
+    its branch and worktree kept for the box to merge main back and go on."""
+    gh = BatchGh()
+    monkeypatch.setattr(work_tickets, "run_gh", gh)
+    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    worker = main_checkout.parent / "worker"
+    git_ok("-C", str(main_checkout), "worktree", "add", "-q", "-b", BRANCH, str(worker))
+    (worker / "tool.txt").write_text("tool\n", encoding="utf-8")
+    git_ok("-C", str(worker), "add", "tool.txt")
+    git_ok("-C", str(worker), "commit", "-q", "-m", "Install every tool")
+    assert run(worker, "intake", "--issue", "5") == 0
+    report = worker / ".se" / "work" / "field-report.md"
+    assert run(worker, "field-report", "--draft", str(report)) == 0
+    report.write_text(fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
+        "**Result:** complete | partial", "**Result:** complete"), encoding="utf-8")
+    monkeypatch.setattr(work_tickets, "push",
+                        lambda root, branch: git_ok("-C", str(root), "push", "-q", "origin", branch))
+    assert run(worker, "deliver") == 0
+    git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
+    monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo, all_repos=False: [])
+    monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos=False: None)
+    gh.pulls[0]["headRefOid"] = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
+    monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
+    capsys.readouterr()
+
+    work_tickets.integrate(main_checkout, 7, None, None)
+
+    out = capsys.readouterr().out
+    assert gh.issue["state"] == "CLOSED"
+    assert gh.second["state"] == "OPEN" and {"name": "in-progress"} in gh.second["labels"]
+    assert not any(call[:3] in (["issue", "close", "6"], ["issue", "edit", "6"]) for call in gh.calls)
+    assert (f"Cleanup: branch {BRANCH} and its worktree kept, the one branch of its box: #6 of its "
+            "batch stay claimed on it") in out
+    assert worker.is_dir()
+    assert git_run(main_checkout, "ls-remote", "origin", f"refs/heads/{BRANCH}", check=True).stdout.strip()
 
 
 def test_fleet_check_reads_through_kerns_relay_as_one_call(worktree, monkeypatch, capsys):

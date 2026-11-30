@@ -388,6 +388,10 @@ darwin is built, not tested. The binary is fetched into
   session's working tree is SE's own checkout, that checkout's, so a session on `main` tests `main`.
 - **A checkout of the core or of an application's Go code:** built from source (warm build 0.12 s,
   one changed file 0.9 to 1.0 s), so its own changes run.
+- **SE's own checkout's checks and tests:** a call made inside SE's checkout runs the binary built
+  from its tree, kept per tree in `.se/.runtime/tree-se/<key>` (`own_checkout` and `tree_binary`
+  in [scripts/go_door.py](../scripts/go_door.py); the hooks' `se-check` through it), as CI builds
+  it: the session's binary, one release, can predate the tree it checks.
 - **The release matches the checkout:** a session runs the release its `release.toml` names, so
   a change to the binary's code without a new version runs the old binary against the new wiring
   (`se-v0.1.0` predated the component `retro-due`, and its core refused main's wiring). SE's suite
@@ -717,6 +721,11 @@ input of `se`: the release guard refuses it without `**Component kinds:** se <ki
 landing gives `se` its next version, so a new kern reaches sessions only in a new `se`
 ([Component versions](settings.md#component-versions)).
 
+What the newer kern breaks in SE's tests is the move's to fix, a gap `kernGaps` names that kern
+now meets included. A fake that answers a read it refused before lets a check that stopped early
+run whole: right, SE's code reads only what kern's door answers; wrong, a test that dodges the
+check, or a hand-made fake that answers what kern's does not.
+
 ### Switching components on and off
 
 The application's `wiring.toml` names its instances; a shared component runs only where an
@@ -845,8 +854,8 @@ Not coming back, and no issue brings them back without the owner:
 - the Go line's other `se rules` and its `golangci-lint`, `biome` and `deadcode` steps;
 - `build.sh`: the binary arrives as a release ([How the binary arrives](#how-the-binary-arrives)).
   `RUNME.sh` came back on 17 Nov, when the owner made it the generic installer every tool has
-  (`des-016`): it installs what RUNME.conf declares and starts no core, and SE's binary still
-  arrives as a release, built only where none matches.
+  (`des-016`): it installs what se.toml's `[runme]` declares and starts no core, and SE's binary
+  still arrives as a release, built only where none matches.
 
 ## Measurements
 

@@ -118,7 +118,7 @@ tree is placed in the root's `.se/modules/<name>`. A release whose `se.toml` lis
 - A name already on the path is that component: an entry that names a host above it on the path,
   the root included, is that host itself, and its pin is checked against that host's version, not
   resolved again.
-- The runtimes: each component's `se.toml` `[runtimes]` names the runtimes it needs with a range
-  of their versions (`python = "^3.12"`). `sync` and the start collect them over the tree, get
-  what the machine lacks through the root's `RUNME.conf` and stop before any component runs where
-  one is still missing ([docs/components.md "Runtimes"](components.md#runtimes)).
+- The runtimes: each component's `se.toml` `[runtimes]` names the runtimes it needs with a range of
+  their versions (`python = "^3.12"`). `sync` and the start collect them over the tree, get what the
+  machine lacks through the root's `se.toml` `[runme]` and stop before any component runs where one
+  is still missing ([docs/components.md "Runtimes"](components.md#runtimes)).

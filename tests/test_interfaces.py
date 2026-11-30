@@ -431,7 +431,8 @@ def test_each_prompt_template_s_example_renders_the_prompt_its_agent_file_stated
     for field, mark in shown.items():
         if field in example and field != "place":
             expected = expected.replace(mark, str(example[field]), 1)
-    rendered = interfaces.write(name, {**example, "scope": [], "notes": []})
+    rendered = interfaces.write(name, {**example, **({"box": []} if "box" in shown_fields else {}),
+                                       "scope": [], "notes": []})
     assert rendered == expected
     assert template_data(name)["applies"]["marker_pattern"]
     assert template_door.check(rendered, action="session.create", **OWN)["template"] == name

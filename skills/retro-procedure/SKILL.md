@@ -89,6 +89,6 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    it says what was done and where, never asks SE for a decision that belongs to the person (it
    names that the person decides, and SE brings it to them), and quotes the person verbatim, with
    the date, where it relays the person's words.
-   SE files the work findings as work issues, one per part they touch, each naming every finding
-   it takes as the message `templates/finding-ref.md` writes it; so the report groups its findings
-   by part ([Issues](../../guidance/work/02-issues.md), "Same part, one issue").
+   SE files the work findings as work issues, each atomic and on its one part, naming the finding
+   it takes as the message `templates/finding-ref.md` writes it; so the report names each
+   finding's part ([Atomic issues, batched boxes](../../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)).

@@ -13,3 +13,4 @@ Its parts are guidance notes beside this one, printed in this order by
 
 - [Worktrees](../../guidance/work/worktrees/01-worktrees.md)
 - [Local tickets and notes](../../guidance/work/worktrees/02-local-tickets-and-notes.md)
+- [Every piece is the worker's](../../guidance/work/worktrees/03-every-piece-is-the-worker-s.md)

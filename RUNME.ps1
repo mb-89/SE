@@ -1,6 +1,6 @@
 # RUNME.ps1: finds the bash that Git for Windows ships, installing Git with winget where it is
 # missing, and hands every argument to RUNME.sh beside it, passing its exit code on. The same file
-# in every project; RUNME.sh does the rest. Git's winget id is RUNME.conf's line `get git winget <id>`.
+# in every project; RUNME.sh does the rest. Git's winget id is se.toml's [runme] entry `get git winget <id>`.
 function Find-GitBash {
     $roots = @()
     $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -16,7 +16,7 @@ function Find-GitBash {
 }
 $bash = Find-GitBash
 if (-not $bash) {
-    $found = Select-String -LiteralPath (Join-Path $PSScriptRoot 'RUNME.conf') -Pattern '^get\s+git\s+winget\s+(\S+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $found = Select-String -LiteralPath (Join-Path $PSScriptRoot 'se.toml') -Pattern '^\s*[''"]get\s+git\s+winget\s+([^\s''"]+)' -ErrorAction SilentlyContinue | Select-Object -First 1
     $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not ($found -and $winget)) { [Console]::Error.WriteLine('RUNME: install Git for Windows, then run RUNME again: RUNME runs in the bash Git ships'); exit 1 }
     $id = $found.Matches[0].Groups[1].Value

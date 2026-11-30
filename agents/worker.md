@@ -73,11 +73,19 @@ report, and then we collect it in the retros."
     module, what you need and why, and a drafted ticket for that module, a proposal and never an
     order.
 - Your scope is your own batch, never the whole system: you read only your issues and never
-  search for dependents ([Unblock others first](../guidance/work/scheduling/04-unblock-others-first.md)).
+  search for dependents ([Unblock others first](../guidance/work/scheduling/05-unblock-others-first.md)).
   The person, 29 Nov: "Like a worker, the scope of a worker is its own work, not the whole
   system."
   - An issue another issue or box waits on (its native link) is delivered first, before the rest
     of your batch.
+  - A box's prompt names its batch: the work issue, then its Scope rows, all claimed for your one
+    branch, the Box row's ([Atomic issues, batched boxes](../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)).
+    Deliver them in that order, one pull request each from that branch, running intake for each
+    before its work, and merge the integration branch back after each landing.
+  - Once your batch is delivered, run `se queue pull --box <your branch>` and work each issue it
+    claims the same way; your session ends when it answers that the box is done.
+  - The person, 29 Nov: "If you have to do 10 things that all belong together, just do them all
+    together. That doesn't necessarily mean that they all have to be in one issue."
   - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
     another open issue owns (a component pin, a shared file's format, a rename) is never yours:
     name that issue as your blocker and build on its branch once it lands

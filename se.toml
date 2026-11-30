@@ -33,6 +33,34 @@ authored_content = [
     "docs.md",
 ]
 
+# SE's declaration for the generic RUNME: what SE needs on a machine with only its package manager,
+# and SE's command line, one entry a string. RUNME.sh's header owns the format.
+[runme]
+lines = [
+    'path ~/.local/bin',
+    'path ~/.se/bin',
+    'need git command git',
+    'get git winget Git.Git',
+    'get git apt git',
+    'get git dnf git',
+    'get git brew git',
+    'need curl command curl',
+    'get curl apt curl',
+    'get curl dnf curl',
+    'need bash command bash',
+    'get bash apt bash',
+    'get bash dnf bash',
+    'need claude command claude',
+    'get claude unix curl -fsSL https://claude.ai/install.sh | bash',
+    'get claude windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"',
+    'need uv command uv',
+    'get uv unix curl -LsSf https://astral.sh/uv/install.sh | sh',
+    'get uv windows powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex"',
+    'need se file .se/.runtime/runme-se',
+    'get se any bash scripts/bootstrap.sh --binary',
+    'run se',
+]
+
 # SE builds its own binary, kern's core plus SE's Go components (components/README.md). This names
 # where that binary's release.toml lives; se_bootstrap.py fetches, builds and starts it instead of the
 # bare kern (SE's docs/go-core.md "How the binary arrives"). An application with no Go components
@@ -139,6 +167,13 @@ limit_seconds = 30
 command = ["uv", "run", "pytest", "-q", "-n", "0", "tests/beside_new_app.py"]
 target_seconds = 30
 limit_seconds = 90
+
+# The Go library `se new repo --kind go-library` scaffolds (docs/settings.md "Version copies"): Go
+# formats, vets and tests it, and its built package reports the version a raised release.toml names.
+[tests.beside.new-library]
+command = ["uv", "run", "pytest", "-q", "-n", "0", "tests/beside_new_library.py"]
+target_seconds = 20
+limit_seconds = 60
 
 # SE's commands as components against the real core (docs/start.md "Commands as components"): it builds
 # kern's binary with Go's cache warm, places the four components and calls through them.

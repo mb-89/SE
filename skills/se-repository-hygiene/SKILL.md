@@ -103,3 +103,9 @@ description: 'What SE''s repository hygiene and its dangling-reference check ref
     `tests/test_interfaces.py`);
   - the command reference (`docs/work-commands.md`) with its components' declarations (`work_tickets.py docs
     --check`).
+  - Right: after `format`, `cd components && go test ./cmd/se -run TestTheCommittedToolListIsTheLiveOne
+    -golden` rewrites `components/cmd/se/testdata/tools.json` from the declarations it wrote. Wrong:
+    editing a command's help or MCP line after `format`, which leaves both stale.
+  - A new `work_tickets.py` command changes each recorded answer that lists its subcommands, such
+    as `components/delegation/testdata/python-answers/filing.json`: run `go test ./...` in
+    `components` in the focused step, and add the name there in its sorted place.

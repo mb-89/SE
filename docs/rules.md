@@ -2,7 +2,7 @@
 
 # Rules
 
-The 171 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 172 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -51,7 +51,7 @@ The 171 rules in force, one per guidance note: each rule of the rule book (guida
 | `des-013` | Patterns where they fit: Use a known pattern where the code has its shape: strategy, table-driven code, template method, registry, adapter, command and state machine. |
 | `des-014` | Find the smells: Find and remove the known smells: shotgun surgery, divergent change, duplicated code, long function, large module, long parameter list, data clumps, primitive obsession, feature envy and switch on a kind. |
 | `des-015` | The less code, the less to maintain: Remove code nothing reaches, code for a state that no longer occurs and code that restates what another place holds. |
-| `des-016` | Every tool has a README and a RUNME: Every tool's root holds a README.md, which opens with what the tool is and whose first section, `## Getting it running`, says how to get it running, and the same RUNME.sh and RUNME.ps1 as every other tool, which install what the tool's RUNME.conf declares and then hand every argument to the tool, with no option, no help and no service of their own. |
+| `des-016` | Every tool has a README and a RUNME: Every tool's root holds a README.md, which opens with what the tool is and whose first section, `## Getting it running`, says how to get it running, and the same RUNME.sh and RUNME.ps1 as every other tool, which install what the tool's `se.toml` `[runme]` declares and then hand every argument to the tool, with no option, no help and no service of their own. |
 | `des-017` | Time is an I/O module: No module keeps a timer or reads the system time of its own: time is an I/O module, the clock, whose counters a module reads to act on time. |
 | `des-018` | Every I/O module declares its forbid list: Every I/O module declares a forbid list of what it replaces, the calls, imports, commands and hosts only its own code may use, and every other module that uses an entry is refused before it is committed. |
 | `des-019` | Event-driven targeted observation: Observation uses events wherever possible, and unavoidable polling is narrowly scoped, bounded and justified in the report. |
@@ -112,6 +112,7 @@ The 171 rules in force, one per guidance note: each rule of the rule book (guida
 | `rules-pub` | The section pub of SE's rules: publishing and security. Each of its rules is a note beside this one. |
 | `rules-tst` | The section tst of SE's rules: testing and quality. Each of its rules is a note beside this one. |
 | `rules-wrk` | The section wrk of SE's rules: work and fleet. Each of its rules is a note beside this one. |
+| `scheduling-atomic-issues-batched-boxes` | scheduling: Atomic issues, batched boxes. |
 | `scheduling-expectations-between-modules` | scheduling: Expectations between modules. |
 | `scheduling-freshness-dependencies-and-scheduling` | scheduling: Freshness, dependencies and scheduling. |
 | `scheduling-pause` | scheduling: Pause. |

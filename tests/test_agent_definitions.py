@@ -1522,6 +1522,6 @@ def test_the_rules_for_all_roles_hold_the_29_nov_riders_with_the_person_s_words(
     assert "the scope of a worker is its own work, not the whole system" in unblock
     assert "make sure you are not blocking anybody else" in unblock
     for role in ("worker", "se"):
-        assert "(guidance/work/scheduling/04-unblock-others-first.md)" in normalized(AGENTS / f"{role}.md")
+        assert "(guidance/work/scheduling/05-unblock-others-first.md)" in normalized(AGENTS / f"{role}.md")
     withdrawn = re.compile(r"Needed by|--part-of|`Part of|First, for #")
     assert [path.relative_to(ROOT).as_posix() for path in PROSE if withdrawn.search(normalized(path))] == []

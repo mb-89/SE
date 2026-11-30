@@ -513,6 +513,27 @@ its own repository.
   - `tests/test_component_versions.py` fails where a file pins a component's current tag and is
     not on the list.
 
+### Version copies
+
+A package manager reads the version from its own file, so beside its owner (se.toml, release.toml,
+or a binary's root release.toml where se.toml names none, as kern's) a project holds copies.
+
+They are one list, `scripts/work_tickets.py` `VERSION_COPIES`: pyproject.toml's static
+`[project].version`, uv.lock's entry of that project and package.json's top-level `"version"`,
+each at the root where it holds one and git does not ignore it.
+
+- **The release writes them:** `release` and each landing that raises release.toml write the new
+  version into every copy in the same commit, before `release_build` runs.
+- **Every landing writes them:** `integrate` writes the owner's version into each copy of the merge
+  before the suite, so a stale copy follows its owner from the next landing on.
+- **A disagreement is refused:** where the files still disagree after the write, the release and
+  the landing are refused, naming each file and its version, and so is a first tag whose copies
+  disagree, as it writes nothing.
+  - go.mod's module path names the major (`/v<n>` from 2, none below). It moves with the module
+    path and its imports in the branch that breaks, so nothing writes it.
+- **Derived, not copied:** a language that reads release.toml itself holds no copy: the
+  `software-go-library` template embeds it as its `Version`.
+
 ### Release tags
 
 `release = "workflow"` hands the tags to se's release workflow, for hosts that may push branches but

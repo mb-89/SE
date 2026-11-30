@@ -71,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "repo":
         try:
             lines, code = se_new.repo(args.repository, args.kind, args.says)
-        except (se_new.NewError, se_new.DoorRefused) as error:
+        except se_new.NewError as error:
             print(f"se new repo: {error}", file=sys.stderr)
             return 1
         print("\n".join(lines))

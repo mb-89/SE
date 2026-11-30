@@ -18,7 +18,7 @@ work into 7 pieces and then only do one of them. That's illegal."
   of the package's own code (failure paths through the doors' fakes included) never block one.
 - The worker names such a piece under "Not delivered" with its outside blocker. SE files the
   issue that holds the piece's work, natively linked as blocked by that blocker, and names it in
-  that piece of the description ([Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)).
+  that piece of the description ([Unblock others first](../../guidance/work/scheduling/05-unblock-others-first.md)).
 - That issue is the piece's one home: open, other than the work issue and the issues its pull
   request closes, and natively blocked by an open issue outside them. An issue the work issue
   blocks, its parent, an issue its body names, a closed issue, a comment and a label are no home.

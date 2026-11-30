@@ -85,7 +85,7 @@ read-only = true
 mcp = "Shows the repository's and the machine-local settings in effect for a worktree. Use it when a command does not behave as expected, to see which settings it read."
 
 [commands."work_tickets.py start"]
-usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--separate REASON] [--issue-body FILE] [--blockers FILE]\n                      [--running FILE] [--delivered FILE]\n                      issue"
+usage = "work_tickets.py start --worktree WORKTREE [--repo REPO] [--worktree-root WORKTREE_ROOT]\n                      [--no-create] [--cloud-agent CLOUD_AGENT] [--scope N[,N...]]\n                      [--issue-body FILE] [--blockers FILE] [--running FILE]\n                      [--delivered FILE]\n                      issue"
 summary = "start a ready work issue: claim it by pushing its branch and posting ..."
 group = "Integration"
 help = "start a ready work issue: claim it by pushing its branch and posting its Started comment, worktree at the newest main, label in-progress; without gh, the claim and the label change as GitHub steps, or through kern's relay where it serves the checkout"
@@ -103,6 +103,27 @@ usage = "work_tickets.py unclaim --worktree WORKTREE [--repo REPO] issue [issue 
 summary = "undo claims no worker took"
 group = "Integration"
 help = "undo claims no worker took"
+class = "batch"
+
+[commands."work_tickets.py box start"]
+usage = "work_tickets.py box start --worktree WORKTREE [--repo REPO] [--part PART] [--box BRANCH]\n                          [--report-to SESSION] [--worktree-root WORKTREE_ROOT] [--no-create]\n                          [--cloud-agent CLOUD_AGENT]"
+summary = "start a box: take the parts' leases (given, or the oldest ready ..."
+group = "Integration"
+help = "start a box: take the parts' leases (given, or the oldest ready issue's), claim every ready issue on them for its one branch, blockers first, the first as start starts it, and print its launch line and worker prompt"
+class = "batch"
+
+[commands."work_tickets.py box end"]
+usage = "work_tickets.py box end --worktree WORKTREE [--repo REPO] --box BRANCH"
+summary = "end a box: release the leases of its parts"
+group = "Integration"
+help = "end a box: release the leases of its parts"
+class = "batch"
+
+[commands."work_tickets.py box sweep"]
+usage = "work_tickets.py box sweep --worktree WORKTREE [--repo REPO]"
+summary = "free the leases of boxes that ended or whose last renewal is past ..."
+group = "Integration"
+help = "free the leases of boxes that ended or whose last renewal is past the claim timeout, and list the parts' boxes"
 class = "batch"
 
 [commands."work_tickets.py session-title"]
@@ -191,13 +212,20 @@ help = "print what is due in the work as JSON, for the se binary's start-check, 
 class = "batch"
 
 [commands."work_tickets.py settings-check"]
-usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--ruleset FILE]\n                               [--scheduled-tasks FILE] [--environment FILE] [--strict]"
-summary = "compare the fleet's settings the repository records ..."
+usage = "work_tickets.py settings-check [--worktree WORKTREE] [--repo REPO] [--scheduled-tasks FILE]\n                               [--environment FILE] [--strict]"
+summary = "compare the settings SE records (fleet/settings.toml) with the live ..."
 group = "Integration"
-help = "compare the fleet's settings the repository records (fleet/settings.toml) with the live ones, each difference in one line: main's ruleset through gh where it is signed in or from --ruleset, the scheduled tasks and the cloud environment from the answers of the session's list_triggers and get_environment tools; a part whose door is missing and a value recorded as unchecked are reported unchecked, never as a difference. Advisory: exit code 0 whatever it finds, 1 for a difference only with --strict. It only reads"
+help = "compare the settings SE records (fleet/settings.toml) with the live ones, each difference in one line: the GitHub settings of every repository of the tracker's owner that holds an se.toml through gh, the scheduled tasks and the cloud environment from the answers of the session's list_triggers and get_environment tools; a part whose door is missing and a value recorded as unchecked are reported unchecked, never as a difference. Advisory: exit code 0 whatever it finds, 1 for a difference only with --strict. It only reads"
 class = "interactive"
 read-only = true
-mcp = "Compares the fleet's settings the repository records (fleet/settings.toml) with the live ones, one line per difference; advisory. Use it to see whether main's ruleset, the scheduled tasks or the cloud environment drifted."
+mcp = "Compares the settings SE records (fleet/settings.toml) with the live ones, one line per difference; advisory. Use it to see whether the GitHub settings of a repository that works with SE, the scheduled tasks or the cloud environment drifted."
+
+[commands."work_tickets.py settings-apply"]
+usage = "work_tickets.py settings-apply [--worktree WORKTREE] [--repo REPO] [--summary FILE]"
+summary = "apply SE's GitHub settings (fleet/settings.toml: the merge options, ..."
+group = "Integration"
+help = "apply SE's GitHub settings (fleet/settings.toml: the merge options, main's ruleset, the Actions permissions and the labels, each <name> the repository's) to every repository of the tracker's owner that holds an se.toml, found by query, through gh; each change and each setting it could not apply in one line, the same in Markdown to --summary. Exit code 1 where a setting could not be applied. The workflow repo-settings runs it with the token of the secret SE_SETTINGS_TOKEN"
+class = "batch"
 
 [commands."work_tickets.py parity"]
 usage = "work_tickets.py parity [--worktree WORKTREE] left right"

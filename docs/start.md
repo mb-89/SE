@@ -67,8 +67,8 @@ guide (`upgrade_guide.py show --json`).
     the tree stops it the same way, such as a found release whose tag points elsewhere than
     `se.lock` records.
   - An optional component missing is one line naming its path, and the start goes on.
-  - A runtime the tree needs and the machine lacks after `RUNME.conf`'s ways stops it the same way,
-    naming the runtime, the components that need it and the remedy
+  - A runtime the tree needs and the machine lacks after `se.toml` `[runme]`'s ways stops it the
+    same way, naming the runtime, the components that need it and the remedy
     ([docs/components.md "Runtimes"](components.md#runtimes)).
 - `start-status` reads only the disk and the last update check, cached in `~/.se/start-check.json`
   (`--cache`, or `SE_START_CACHE`), so it answers within a second. A check older than an hour, or
@@ -185,8 +185,9 @@ no Go components. The plugin's hooks start the binary and post every session eve
   - Where the binary is not in place yet, it sets nothing and says so in one line; the next start
     sets them. `setup.sh` and `setup.ps1`, through `se_setup.py`, name the stopped hooks with
     `se stopped-hooks`, placing the binary with `bootstrap.sh --binary` where it is missing.
-- **RUNME** places the binary once, with `bootstrap.sh --binary` (RUNME.conf's `get se` line): it
-  fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and starts nothing.
+- **RUNME** places the binary once, with `bootstrap.sh --binary` (the `get se` entry of `se.toml`
+  `[runme]`): it fetches or builds `~/.se/bin/<name>-<version>` in the foreground, links it and
+  starts nothing.
 - **Every other event** (SessionEnd, SubagentStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop
   and SubagentStop) runs [scripts/se_hook.sh](../scripts/se_hook.sh) `<event>`, a launcher that
   execs the named binary as `se session-hook <event>` with the host's JSON. The binary decides

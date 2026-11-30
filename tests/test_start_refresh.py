@@ -22,6 +22,7 @@ import pytest
 import fake_git
 import fake_processes as fake_programs
 import git_door
+import go_door
 import se_bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -170,7 +171,7 @@ def test_a_plugin_one_release_behind_moves_at_start_and_starts_the_core_from_the
     hooks = f"start-hooks --se {plugin.resolve()}"
     gate = f"se-0.2.0 templates gate --runtime {project} --se {plugin.resolve()}"  # the file gate's line
     assert calls == [gate, "se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
-    named = (project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
+    named = go_door.session_file(project).read_text(encoding="utf-8").strip()
     assert Path(named).name.startswith("se-0.2.0")
     # The next start has nothing to move and says nothing of it.
     calls.clear()

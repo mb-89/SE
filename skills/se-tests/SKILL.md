@@ -24,6 +24,9 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
     `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).
+- Removing a name: search every reference to it, an `except` clause's included, and test each
+  refusal a command line catches: Python reads an `except` tuple only when an exception arrives, so
+  a stale name there passes every test that never refuses.
 - Processes: a test starts none; it calls the code under test in-process, a script through its
   `main(argv)`, a hook through its logic (the guidance note
   [tests-spawn-no-processes](../../guidance/pull-request/field-report/tests-spawn-no-processes.md)).
@@ -51,6 +54,10 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
   - A test reads nothing a session wrote into the checkout, such as `.se/.runtime/kern.path`,
     which CI's checkout lacks: a test of se's real hooks runs them from an se root of its own
     (`tests/test_public_check.py` `session_free_se`).
+- The `se` binary: in SE's own checkout every check, hook and test runs the one built from its
+  tree, through `<se>/scripts/go_door.py` (`tree_binary`; the tests' `se_binary` fixture), as CI does.
+  Wrong: a test or check that runs the session's binary (`go_door.session_file`) or PATH's `se`,
+  a release that can predate the tree it checks.
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with

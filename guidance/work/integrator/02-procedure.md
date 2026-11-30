@@ -58,15 +58,19 @@ description: 'integrator: Procedure.'
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
    `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
-   part a running worker touches) gets a fresh worktree from the newest
-   integration branch (`work_tickets.py start`, see
-   [Worktrees](../worktrees/01-worktrees.md)).
+   part a box leases) starts a box: `work_tickets.py box start --part <its part>`.
 
-   An issue on the part of a running worker is not started: `start` names the running issue, and
-   you send the new issue to that worker as a message
-   ([Session messages](../sessions/01-session-messages.md)), or start it
-   with `--separate "<reason>"` where it stands alone
-   ([Issues](../02-issues.md), "Same part, one issue").
+   It takes the part's lease and claims every ready issue on it for one branch, the first in a
+   fresh worktree from the newest integration branch (see
+   [Worktrees](../worktrees/01-worktrees.md)), and prints the session
+   title and the prompt that names the rest as Scope rows.
+
+   An issue on a part a box leases is not started: `start` names the box, whose next
+   `se queue pull` takes it
+   ([Atomic issues, batched boxes](../scheduling/04-atomic-issues-batched-boxes.md)).
+
+   The person, 29 Nov: "And I guess at no point can there be two boxes that own the same part
+   running at the same time."
 
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none

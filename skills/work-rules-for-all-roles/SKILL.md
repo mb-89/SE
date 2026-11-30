@@ -19,8 +19,8 @@ boundary.
 - **Two texts that contradict**: the person's decision wins, otherwise the newer, more specific
   text, otherwise the note that owns the rule; the change that finds a contradiction corrects the
   losing text.
-- Packages are worker-sized: one separately reviewable change. Larger work is split into issues
-  linked by "Blocked by", each owning its part of shared files.
+- Packages are worker-sized: one separately reviewable change. Larger work is split into atomic
+  issues natively linked as blocked by one another, each owning its part of shared files.
 - Packages that touch the same hot file get one owner or run one after the other; the next one
   merges `main` before touching that file.
 - Work issues quote the user's requirement word for word; the field report quotes it back.
@@ -70,7 +70,7 @@ boundary.
 - **Unblock others first**: issues are atomic, a dependency is GitHub's native link meaning the
   whole issue, a box delivers what another waits on before the rest of its batch, and SE, whose
   scope is the whole system, creates every link; a worker reads only its issues
-  ([Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)).
+  ([Unblock others first](../../guidance/work/scheduling/05-unblock-others-first.md)).
 - **Every turn ends with what the person is needed for.** An agent that talks to the person ends
   each turn with a last line saying what it needs from them: each decision or action with its
   link, or `Nothing from you right now.` An agent that reports to another agent (a worker, a retro

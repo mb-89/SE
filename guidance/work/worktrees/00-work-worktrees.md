@@ -12,3 +12,4 @@ Its parts are guidance notes beside this one, printed in this order by
 
 - [Worktrees](01-worktrees.md)
 - [Local tickets and notes](02-local-tickets-and-notes.md)
+- [Every piece is the worker's](03-every-piece-is-the-worker-s.md)

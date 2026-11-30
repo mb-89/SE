@@ -14,4 +14,5 @@ Its parts are guidance notes beside this one, printed in this order by
 - [Pause](../../guidance/work/scheduling/01-pause.md)
 - [Freshness, dependencies and scheduling](../../guidance/work/scheduling/02-freshness-dependencies-and-scheduling.md)
 - [Expectations between modules](../../guidance/work/scheduling/03-expectations-between-modules.md)
-- [Unblock others first](../../guidance/work/scheduling/04-unblock-others-first.md)
+- [Atomic issues, batched boxes](../../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)
+- [Unblock others first](../../guidance/work/scheduling/05-unblock-others-first.md)

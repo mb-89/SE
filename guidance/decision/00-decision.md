@@ -24,4 +24,6 @@ Its parts are guidance notes beside this one, printed in this order by
 - [Your own decisions](05-your-own-decisions.md)
 - [One level up](06-one-level-up.md)
 - [Interfaces](07-interfaces.md)
+- [Tasks for the person](08-tasks-for-the-person.md)
 - [Bringing decisions to the person](09-bringing-decisions-to-the-person.md)
+- [The record](10-the-record.md)

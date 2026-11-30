@@ -15,11 +15,12 @@ Pull requests built on an old `main` cause most integration trouble.
 - A worktree and its branch are created when work starts, from the newest `main`. The worker
   syncs first, before each ticket and before the pull request; the field report names the `main`
   commit it was tested against.
-- A blocker is an open issue that a native GitHub "blocked by" link or the body's Blocked by
-  names (`#n`), both set by SE; blocked state is computed, never a label. One closed as not
-  planned still holds until SE takes it out; another repository's, or one named by a link, holds
-  only through a native link. `ready` is only [SE's approval](../02-issues.md); startable = `ready` and
-  zero open blockers.
+- A blocker is an open issue that a native GitHub "blocked by" link names, set by SE, or a routed
+  issue's routing section names; the work template has no Blocked by, as the native link is the
+  one record of a blocker.
+  - Blocked state is computed, never a label. One closed as not planned still holds until SE
+    takes it out.
+  - `ready` is only [SE's approval](../02-issues.md); startable = `ready` and zero open blockers.
 - Labels change only in these steps: SE's `file` and `route` ([Issues](../02-issues.md)); `start` changes
   `ready` to `in-progress`, also after `claim` where the integrator starts a worker with
   `create_session`; the integrator removes `in-progress` when it closes the issue.
@@ -29,8 +30,8 @@ Pull requests built on an old `main` cause most integration trouble.
   - The label change follows the [claim](../worktrees/01-worktrees.md) and is no lock: two starters can both read
     `ready`, and only the claim refuses the second.
 - After each integration the integrator starts every startable work issue that has no branch yet
-  (or only an [unused claim](../worktrees/01-worktrees.md)) and that touches no part a running worker
-  touches ([Same part, one issue](../02-issues.md)), starts its session itself and comments on the landed issue what it started.
+  (or only an [unused claim](../worktrees/01-worktrees.md)) and whose part no box leases
+  ([Atomic issues, batched boxes](04-atomic-issues-batched-boxes.md)), starts its session itself and comments on the landed issue what it started.
 - A startable issue also waits on no person: none labelled `se-person` or `escalated`, none
   assigned to someone (`work_tickets.py ready`).
 - **Dispatcher**: where no integrator runs, a four-hourly workflow with no model fires the

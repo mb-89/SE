@@ -231,14 +231,14 @@ func (g filesGit) Run(_ context.Context, cmd git.Command) (string, error) {
 	switch {
 	case len(args) == 3 && args[0] == "merge-base" && args[1] == "origin/main":
 		return "0123\n", nil
-	case len(args) == 2 && args[0] == "rev-parse" && args[1] == "--show-toplevel":
-		return g.root + "\n", nil
+	case len(args) == 2 && args[0] == "rev-parse" && args[1] == "--show-prefix":
+		return "\n", nil
 	case len(args) > 0 && args[0] == "diff":
 		return "", nil
-	case len(args) > 0 && args[0] == "status":
+	case len(args) > 0 && args[0] == "ls-files":
 		listed := ""
 		for _, name := range g.untracked {
-			listed += "?? " + name + "\x00"
+			listed += name + "\n"
 		}
 		return listed, nil
 	}

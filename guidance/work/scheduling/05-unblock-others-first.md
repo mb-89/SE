@@ -9,8 +9,8 @@ Issues are atomic, a box runs a batch of them, and what others wait on lands fir
 29 Nov: "first of all, make sure you are not blocking anybody else. That's the first thing you
 should do. And then you can do stuff that doesn't block anybody."
 
-- **Issues are atomic:** a new feature is its own issue; a bug fix still rides as a comment on
-  the next related issue.
+- **Issues are atomic:** a new feature is its own issue, and so is a bug fix, labelled `fix`,
+  which rides on the box that holds its part ([Atomic issues, batched boxes](04-atomic-issues-batched-boxes.md)).
 - **Dependencies are GitHub's native links**, each meaning the whole issue: as issues are atomic,
   no link needs a note, and no body text repeats it. The person: "I feel like issues in GitHub
   have a way of being, like there is metadata that you can use to see if they are blocked by

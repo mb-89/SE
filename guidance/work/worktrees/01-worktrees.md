@@ -32,8 +32,9 @@ description: 'worktrees: Worktrees.'
 - One worktree per local worker, created when its work starts, from the newest `main`, by
   `work_tickets.py start <issue> --worktree <main checkout>`:
   - it refuses an issue that is not startable (including open blockers, an existing branch that
-    is no unused claim, a part a running worker touches unless `--separate "<reason>"` records why
-    it stands alone, or exhausted capacity, the worker limit among it);
+    is no unused claim, a part another box leases, naming that box, or exhausted capacity, the
+    worker limit among it); on a part it leases the part for the issue's branch
+    ([Atomic issues, batched boxes](../scheduling/04-atomic-issues-batched-boxes.md));
   - it claims the issue, then runs
     `git worktree add -b <branch> <worktree-root>/<branch-with-slashes-replaced> <claimed commit>`
     and changes the issue's `ready` label to `in-progress`;

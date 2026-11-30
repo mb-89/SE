@@ -158,6 +158,7 @@ integrator-prompt:
   - scheduling-pause
   - scheduling-freshness-dependencies-and-scheduling
   - scheduling-expectations-between-modules
+  - scheduling-atomic-issues-batched-boxes
   - scheduling-unblock-others-first
   - work-sessions
   - sessions-session-messages
@@ -742,6 +743,7 @@ worker-prompt:
   - scheduling-pause
   - scheduling-freshness-dependencies-and-scheduling
   - scheduling-expectations-between-modules
+  - scheduling-atomic-issues-batched-boxes
   - scheduling-unblock-others-first
   - work-sessions
   - sessions-session-messages

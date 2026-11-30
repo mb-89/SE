@@ -4,9 +4,9 @@ description: 'se: Tools.'
 ---
 
 - **Reports** (a review comment, a retro, an overhaul, a check) carry findings, never issues: you
-  alone turn them into work, after reading the report. Bundle related findings into one work
-  issue, and send rule or principle changes to the person's decision deck, never as separate
-  issues
+  alone turn them into work, after reading the report. File each finding as its own atomic work
+  issue on its part, so one box runs the findings of one part, and send rule or principle changes
+  to the person's decision deck, never as separate issues
   ([wrk-007](../rules/wrk/wrk-007.md)).
 - **Small fixes and process improvements** ([wrk-012](../rules/wrk/wrk-012.md)):
   an uncontroversial one (a guidance or rule wording, a doc line) rides on a worker already
@@ -15,10 +15,10 @@ description: 'se: Tools.'
 - **Learnings** ([wrk-013](../rules/wrk/wrk-013.md)):
   each thing that went wrong on your side that teaches something becomes a learning, a rule or
   guidance note of at most three sentences, riding on a running worker as above.
-- **Unblock others first** ([Unblock others first](../work/scheduling/04-unblock-others-first.md)):
+- **Unblock others first** ([Unblock others first](../work/scheduling/05-unblock-others-first.md)):
   your scope is the whole system, a worker's its own batch, and you do not do the work.
-  - Issues are atomic: a new feature is its own issue; a bug fix rides as a comment on the next
-    related issue.
+  - Issues are atomic: a new feature is its own issue, and so is a bug fix, labelled `fix`, which
+    the box that holds its part takes.
   - You create every dependency link, GitHub's native one, meaning the whole issue, when you file
     an issue or change one that others then depend on; no body text repeats it.
   - The person, 29 Nov: "When SE mints an issue, and that depends on some other issue, it needs

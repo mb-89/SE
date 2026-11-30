@@ -19,8 +19,9 @@ healthy, until the lease has passed since its newest `Started:` comment; then it
 Where the issue has no such comment, or its comments were not read, the lease cannot be counted:
 it is `no branch` at once, saying why.
 
-Blocks are the `## Blocked by` section of each open issue's body, where `work_tickets.py block`
-writes them.
+Blocks are the lines a routed issue's routing section names under `### Blocked by`; a work issue's
+blockers are GitHub's native links alone, which `work_tickets.py block` and `file --blocked-by`
+make, and the work template has no Blocked by.
 
 Where the core running in the checkout carries SE's fleet component and has read the open issues
 and the open pull requests each as a whole list, it answers from the core's `fleet/findings`
@@ -133,13 +134,36 @@ costs no model tokens. It reads from GitHub alone:
 
 ## Settings check
 
-`fleet/settings.toml` records settings the fleet runs on outside the repository: main's ruleset,
-the scheduled tasks and the cloud environment. `scripts/fleet_settings.py` owns its format and
-the doors.
+`fleet/settings.toml` records settings SE works with outside the repository: the GitHub settings
+every repository that works with SE needs ([Repository settings](#repository-settings)), the
+scheduled tasks and the cloud environment. `scripts/fleet_settings.py` owns its format and the
+doors.
 
 `work_tickets.py settings-check` compares it with what the live doors read and prints each
-difference in one line. It is advisory: it exits 0 unless `--strict` is given, and nothing runs it
-on its own.
+difference in one line: the GitHub settings of every repository that holds an `se.toml`, through
+gh, and the scheduled tasks and the environment, from the session tools' answers. It is advisory:
+it exits 0 unless `--strict` is given, and nothing runs it on its own.
+
+## Repository settings
+
+Working with SE means needing its GitHub settings, so SE owns them, not each repository: the
+`[repository]` merge options, the `[actions]` workflow permissions, main's `[ruleset]` and the
+`[labels]` of `fleet/settings.toml`, where `<name>` stands for each repository's own name, such as
+the label `repo:<name>`.
+
+- **The workflow:** `.github/workflows/repo-settings.yml` runs `work_tickets.py settings-apply` on
+  every push to main, daily and by hand. It applies the settings to every repository of SE's owner
+  that holds an `se.toml`, found by query, and leaves every other alone.
+- **The summary:** the run's summary names each change and each setting it could not apply, with
+  where on GitHub the owner sets it; one it could not apply fails the run.
+- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token with
+  Administration read and write on the owner's repositories, which the workflow hands gh as its
+  `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
+  only the person takes
+  ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
+- **A change:** a setting changes in `fleet/settings.toml`, and its landing on main applies it
+  everywhere; `se new repo` applies the same file to a new repository
+  ([New repository](applications.md#new-repository)).
 
 ## Source parity
 
@@ -159,9 +183,15 @@ The same tree may be held by more than one remote or checkout
 
 ## Bug fixes ride along
 
-A bug fix gets no issue of its own: SE adds it as a comment on the earliest next related issue,
-naming the fix and its test, and that issue's worker fixes it on its branch and names it in the
-field report's Delivered table. SE files a bug issue only when no issue is running.
+A bug fix is an atomic issue of its own, labelled `fix` beside its part (`work_tickets.py file
+--part <name> --fix`): the box that holds its part takes it at its next pull, and a fix starts a box
+of its own only where no other ready work exists (the work model's
+[Atomic issues, batched boxes](../guidance/work/scheduling/04-atomic-issues-batched-boxes.md)).
+
+The person, 29 Nov, which the rule follows: "Bugfixes then could also be their own issues, right?
+The idea is just a bug fix just gets put onto an already running box. It doesn't start its new box."
+
+Before it, 27 Nov:
 
 The person, 27 Nov: "In the future, I don't want you to file any more issues for bug fixes. I just want to add bug
 fixes as a comment to one of the next issues. And really only if no issue is running, then you file
