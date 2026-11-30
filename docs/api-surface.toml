@@ -278,6 +278,7 @@
     "--template",
     "check",
     "collect",
+    "forget",
     "pin",
     "project",
 ]
