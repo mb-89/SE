@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 package workqueue
 
 // The roles a queue answers, in the order the queue lists them.

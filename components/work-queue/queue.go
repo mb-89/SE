@@ -1,3 +1,5 @@
+// se:template se/go-package 1.0.0
+
 // Package workqueue is SE's work-queue component: the one answer to "what is open, and what does
 // each role do next" over the work root's repositories (components/README.md "The work queue").
 // The queue is a pure function of what was read (Build): GitHub's open issues and pull requests of
