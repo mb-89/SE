@@ -229,7 +229,11 @@ each named in its line.
 1. **The checkout current**, as the boot's first step; a stop ends the update there.
 2. **SE to its newest release**, across a major too, as `refresh` moves it, trial start included;
    a project holds no se pin, so nothing in it moves with SE. A development checkout stays.
-   - Once SE moved, each core that stands for the project or SE's root is stopped with the binary
+   - Once SE moved, the binary its pins name for the session's checkout is placed first, by
+     `bootstrap.sh --release-binary` where missing, and `~/.se/bin/<name>`, the `se` the
+     session's shells run, then names it, as the start's core step links it; one that cannot be
+     placed fails the update, naming why, and no core restarts.
+   - Then each core that stands for the project or SE's root is stopped with the binary
      it runs and started with the one the moved pins name, `~/.se/bin/<name>-<version>`, placed by
      `bootstrap.sh --release-binary` where missing.
    - Never the installed `se` nor the binary an earlier start named. The core is handed the

@@ -155,11 +155,16 @@ the label `repo:<name>`.
 
 - **The workflow:** `.github/workflows/repo-settings.yml` runs `work_tickets.py settings-apply` on
   every push to main, daily and by hand. It applies the settings to every repository of SE's owner
-  that holds an `se.toml`, found by query, and leaves every other alone.
-- **The summary:** the run's summary names each change and each setting it could not apply, with
-  where on GitHub the owner sets it; one it could not apply fails the run.
-- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token with
-  Administration read and write on the owner's repositories, which the workflow hands gh as its
+  whose `se.toml` the token reads, found by query, and leaves every other alone.
+- **The managed repositories:** the token's own repository access is their list. A repository whose
+  `se.toml` the token cannot read (HTTP 403 or 404) is listed as outside the token and skipped,
+  and the run goes on with the rest.
+- **The summary:** the run's summary names each change, each setting it could not apply, with
+  where on GitHub the owner sets it, and each repository outside the token. Only a setting of a
+  reachable repository that could not be applied fails the run.
+- **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token whose repository
+  access is the repositories SE manages, with Administration read and write and Contents read on
+  each, which the workflow hands gh as its
   `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
   only the person takes
   ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
