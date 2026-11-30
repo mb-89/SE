@@ -46,10 +46,10 @@ help = "for the integrator: mark a work issue with a failure the retro counts, r
 class = "batch"
 
 [commands."work_tickets.py file"]
-usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING]\n                     [--label LABEL] [--attach N | --separate REASON] [--repo REPO]"
-summary = "for SE: file a work issue labelled work, ready and repo:<name>"
+usage = "work_tickets.py file --worktree WORKTREE --title TITLE (--body-file BODY_FILE |\n                     --fields FILE) [--hold] [--blocked-by N] [--finding RUN:FINDING]\n                     [--label LABEL] [--part PART] [--fix] [--repo REPO]"
+summary = "for SE: file a work issue on its own, labelled work, ready, ..."
 group = "Issues"
-help = "for SE: file a work issue labelled work, ready and repo:<name>; with --blocked-by, ready only once its blockers are linked"
+help = "for SE: file a work issue on its own, labelled work, ready, repo:<name> and its part; with --blocked-by, ready only once its blockers are linked natively"
 class = "batch"
 
 [commands."work_tickets.py file-drafts"]

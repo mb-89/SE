@@ -15,16 +15,16 @@ import (
 // leases and boxes read back what they wrote. Every call is one REST path below
 // repos/alice/se/, as the Door makes it; a refusal names its HTTP status as gh does.
 type fakeHub struct {
-	mu       sync.Mutex
-	now      func() time.Time
-	labels   map[string]string // name → description
-	issues   map[int]*hubIssue
-	refs     map[string]string // refs/... → commit sha
-	commits  map[string]hubCommit
-	next     int
-	commitN  int
-	calls    []string
-	mainSHA  string
+	mu        sync.Mutex
+	now       func() time.Time
+	labels    map[string]string // name → description
+	issues    map[int]*hubIssue
+	refs      map[string]string // refs/... → commit sha
+	commits   map[string]hubCommit
+	next      int
+	commitN   int
+	calls     []string
+	mainSHA   string
 	beforeRef func(ref string) // a hook run before a ref is created, for the race test
 }
 
@@ -111,6 +111,9 @@ func (h *fakeHub) Call(_ context.Context, method, path string, body any, _ strin
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.calls = append(h.calls, method+" "+path)
+	if strings.HasPrefix(path, "search/issues") {
+		return O("items", []any{}), nil
+	}
 	rest, ok := strings.CutPrefix(path, "repos/alice/se/")
 	if !ok {
 		return nil, status(404, "Not Found")

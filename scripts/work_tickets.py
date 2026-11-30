@@ -10214,8 +10214,8 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "mark", (("issue", "--issue", "v"), ("failure", "--failure", "v"), ("why", "--why", "v"), ("repo", "--repo", "v"),))
 
 
-@command("file", "for SE: file a work issue labelled work, ready and repo:<name>; with "
-                 "--blocked-by, ready only once its blockers are linked",
+@command("file", "for SE: file a work issue on its own, labelled work, ready, repo:<name> and its "
+                 "part; with --blocked-by, ready only once its blockers are linked natively",
          WORKTREE,
          arg("--title", required=True,
              help="the ticket's name, its branch too: 1 to 5 lowercase words joined by dashes, "
@@ -10234,16 +10234,14 @@ def run_mark(root: Path, args: argparse.Namespace) -> int:
              help="file only this finding of a run, a retro or an overhaul, in report state"),
          arg("--label", action="append", default=[], metavar="LABEL",
              help="a further label, such as discovery, repeatable"),
-         Exclusive((
-             arg("--attach", type=int, metavar="N",
-                 help="where open work issues touch the same part: add the text to #N as a comment "
-                      "and file nothing"),
-             arg("--separate", metavar="REASON",
-                 help="where open work issues touch the same part: file it alone and record why on "
-                      "it"))),
+         arg("--part", metavar="PART",
+             help="the one part the issue is on, a label part:<name> `part list` names; required "
+                  "for every work issue a box may take"),
+         arg("--fix", action="store_true",
+             help="it is a bug fix: labelled fix, it rides on the box that holds its part"),
          REPO)
 def run_file(root: Path, args: argparse.Namespace) -> int:
-    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("attach", "--attach", "v"), ("separate", "--separate", "v"), ("repo", "--repo", "v"),))
+    return issues_command(root, args, "file", (("title", "--title", "v"), ("body_file", "--body-file", "p"), ("fields", "--fields", "p"), ("hold", "--hold", "s"), ("blocked_by", "--blocked-by", "m"), ("finding", "--finding", "v"), ("label", "--label", "m"), ("part", "--part", "v"), ("fix", "--fix", "s"), ("repo", "--repo", "v"),))
 
 
 @command("checks", "wait for a pull request's check runs as one background operation: one line "
@@ -10270,8 +10268,8 @@ def run_checks(root: Path, args: argparse.Namespace) -> int:
                         "failure with its cause",
          WORKTREE,
          arg("drafts", type=Path,
-             help="a JSON list of drafts, each an object with title, body_file or fields, and "
-                  "optional labels and blocked_by; paths relative to the list's folder"),
+             help="a JSON list of drafts, each an object with title, body_file or fields, its "
+                  "part, and optional labels, blocked_by and fix; paths relative to the list's folder"),
          REPO)
 def run_file_drafts(root: Path, args: argparse.Namespace) -> int:
     return issues_command(root, args, "file-drafts", (("drafts", "", "pp"), ("repo", "--repo", "v"),))

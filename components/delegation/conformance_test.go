@@ -78,31 +78,6 @@ func TestARoutedBodyPassesTheRoutedTemplateAndTheOutsideTextStaysData(t *testing
 	}
 }
 
-func TestABodyWithItsBlockersNamedPassesTheWorkTemplate(t *testing.T) {
-	work := seCatalog(t)["work"]
-	t.Chdir(filepath.Join("..", "..")) // the engine's rule dangling reads SE's scripts from its root
-	once := blockedBody(workBody, 12)
-	if !strings.Contains(once, "## Blocked by\n\n#12\n") {
-		t.Fatalf("once: %q", once)
-	}
-	twice := blockedBody(blockedBody(strings.Replace(workBody, "None\n", "#3\n", 1), 4), 5)
-	if !strings.Contains(twice, "## Blocked by\n\n#3\n#4\n#5\n") {
-		t.Fatalf("twice: %q", twice)
-	}
-	if again := blockedBody(twice, 4); again != twice {
-		t.Fatalf("a blocker named already is named again: %q", again)
-	}
-	title := "feat/templates-20261116"
-	for _, body := range []string{once, twice} {
-		if rules := refusedRules(template.Check(work, template.Parse(work, body, &title), nil)); len(rules) > 0 {
-			t.Fatalf("the work template refuses %v in %q", rules, body)
-		}
-	}
-	if got := template.Parse(work, twice, nil).Fields.Value("blocked_by"); !reflect.DeepEqual(got, []any{"#3", "#4", "#5"}) {
-		t.Fatalf("blocked_by reads %#v", got)
-	}
-}
-
 const handWritten = "## Situation\n\nS.\n\n## Problem\n\nP.\n\n## Goal\n\nG.\n\n## Approach\n\nA.\nNot picked: B.\n\n## Blocked by\n\n#7\n#9\n\n## Design owner\n\ndocs/x.md.\n\n## Requirements\n\n1. First.\n2. Second.\n\n## Acceptance\n\n- [ ] It works.\n\n## Verification\n\n```sh\nuv run pytest\n```\n"
 
 func TestAWorkIssueRenderedFromFieldsReadsAsTheHandWrittenOne(t *testing.T) {
