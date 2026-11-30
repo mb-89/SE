@@ -369,16 +369,9 @@ func claimTimeout(root string) (time.Duration, error) {
 	}
 	hours := claimTimeoutHours
 	if v, ok := table["claim_timeout_hours"]; ok {
-		switch n := v.(type) {
-		case int64:
-			hours = float64(n)
-		case float64:
-			hours = n
-		default:
-			hours = -1
-		}
+		hours = tomlHours(v)
 		if hours <= 0 {
-			return 0, refuse("[workers] claim_timeout_hours in %s must be a positive number of hours, not %s; remove it for the built-in 12", filepath.Join(root, "se.toml"), Dumps(v, false))
+			return 0, refuse("[workers] claim_timeout_hours in %s must be a positive number of hours, not %s; remove it for the built-in 12", filepath.Join(root, "se.toml"), pyValue(v))
 		}
 	}
 	return time.Duration(hours * float64(time.Hour)), nil
@@ -617,14 +610,9 @@ func outsideCutoffs(ctx context.Context, root string) ([]cutoff, error) {
 
 // pyValue is Python's repr of a TOML value.
 func pyValue(v any) string {
-	switch v := v.(type) {
-	case string:
-		return template.ReprString(v)
-	case bool:
-		if v {
-			return "True"
-		}
-		return "False"
+	switch v.(type) {
+	case string, bool:
+		return pyReprValue(v)
 	}
 	return fmt.Sprint(v)
 }

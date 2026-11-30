@@ -645,7 +645,7 @@ func issueRead(ctx context.Context, env Env, repo Repo, number int, issueFile st
 }
 
 func runStamp(ctx context.Context, env Env, a Args) (int, error) {
-	number, repo, err := issueOf(ctx, env, a)
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}
@@ -722,7 +722,7 @@ func heldTemplate(number int, issue *Obj) (string, error) {
 }
 
 func runUnhold(ctx context.Context, env Env, a Args) (int, error) {
-	number, repo, err := issueOf(ctx, env, a)
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}

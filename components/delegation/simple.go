@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"se/components/template"
 )
@@ -226,6 +227,8 @@ func pyOSError(err error, path string) string {
 		return "[Errno 2] No such file or directory: " + template.ReprString(path)
 	case errors.Is(err, fs.ErrPermission):
 		return "[Errno 13] Permission denied: " + template.ReprString(path)
+	case errors.Is(err, syscall.ENOTDIR):
+		return "[Errno 20] Not a directory: " + template.ReprString(path)
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
 		return "[Errno 21] Is a directory: " + template.ReprString(path)
@@ -426,19 +429,22 @@ func runEscalate(ctx context.Context, env Env, a Args) (int, error) {
 	return 0, nil
 }
 
-// issueOf is the issue a command names, its positional `issue`, and the repository `--repo` names
-// or the checkout's.
-func issueOf(ctx context.Context, env Env, a Args) (int, Repo, error) {
-	number, err := positiveInt(a.Pos("issue"), "issue")
+// issueOf is the issue a command names, its positional `issue` as number reads it, and the
+// repository `--repo` names or the checkout's.
+func issueOf(ctx context.Context, env Env, a Args, number func(string) (int, error)) (int, Repo, error) {
+	issue, err := number(a.Pos("issue"))
 	if err != nil {
 		return 0, "", err
 	}
 	repo, err := ResolveRepo(ctx, env.Root, a.Str("repo"))
-	return number, repo, err
+	return issue, repo, err
 }
 
+// issueArgument reads a command's positional issue as the issues group refuses it: a usage error.
+func issueArgument(text string) (int, error) { return positiveInt(text, "issue") }
+
 func runBlock(ctx context.Context, env Env, a Args) (int, error) {
-	number, repo, err := issueOf(ctx, env, a)
+	number, repo, err := issueOf(ctx, env, a, issueArgument)
 	if err != nil {
 		return 0, err
 	}

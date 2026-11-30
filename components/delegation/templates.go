@@ -2,7 +2,6 @@ package delegation
 
 import (
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"se/components/template"
@@ -47,38 +46,12 @@ func seTemplate(se, name string) (*template.Template, error) {
 	return t, nil
 }
 
-// toTemplate is v as the template engine's values: each Obj an Object.
-func toTemplate(v any) any {
-	switch v := v.(type) {
-	case *Obj:
-		o := template.Object{}
-		for _, k := range v.Keys() {
-			o = append(o, template.Pair{Key: k, Value: toTemplate(v.Get(k))})
-		}
-		return o
-	case []any:
-		list := make([]any, len(v))
-		for i, x := range v {
-			list[i] = toTemplate(x)
-		}
-		return list
-	}
-	return v
-}
-
 // interfaceMessage is the message of interface template name with values, as interfaces.py `write`
-// writes it: its line, or its lines for a snippet.
+// writes it from the schema generated beside SE's scripts: its line, or its lines for a snippet.
 func interfaceMessage(se, name string, values *Obj) (string, error) {
-	t, err := seTemplate(se, name)
+	data, err := generatedInterface(se, name)
 	if err != nil {
 		return "", err
 	}
-	if t.Message == "" {
-		return "", refuse("interfaces: %s is no message; its template declares no message line", name)
-	}
-	text, err := template.RenderFields(t, toTemplate(values).(template.Object))
-	if err != nil {
-		return "", refuse("%v", err)
-	}
-	return strings.TrimSuffix(text, "\n"), nil
+	return writeMessage(data, name, values)
 }

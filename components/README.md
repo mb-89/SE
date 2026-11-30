@@ -7,7 +7,8 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
   tickets, issues, delivery, integration, review, retro and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
 - **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render, wrapup and overhaul, and the
-  issues group's commands (delegation, [The issues group in Go](#the-issues-group-in-go)), SE's Go module
+  issues group's commands and the starts (delegation, [The issues group in Go](#the-issues-group-in-go),
+  [The starts in Go](#the-starts-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
   Beside them the binary carries kern's GitHub component and kern's clock, whose `clock/second`
@@ -106,6 +107,28 @@ answer; `overhaul.py` and `retro.py` file their runs through `se issues file --n
   `answers_python_test.go` holds every Go command to it word for word, and `difflib_test.go` the
   port of Python's difflib that refresh's diff stands on. A Python test that stands on intake's
   records answers `se issues intake`, `comments-read` and `body-read` with `tests/fake_processes.py`.
+
+## The starts in Go
+
+The same package holds the starts, `se starts <command>` (`starts.go`): start, claim, unclaim,
+ready, capacity, dispatch (the dispatcher, docs/fleet.md "Dispatcher", which retired
+`scripts/dispatch.py`), turn-start, queue-plan (the queue's GitHub reads as a plan, which
+`work_tickets.py queue` prints without gh) and message write (an interface template's text).
+
+`work_tickets.py` keeps each command as a route to the verb (`starts_command`); its `queue` and a
+landing's close-out (`startable_issues`, which starts nothing itself) read `ready --json` and
+`capacity --json`.
+
+- **Doors.** GitHub over REST through the issues group's door (`github.go`), git through kern's git
+  door, the scheduled task's fire over HTTPS (`dispatch.go`), the host table through `hosts/`.
+- **What Go still asks Python.** Through the same gate: the checkout's sync (`sync`), the field
+  report check of the delivered pull requests (`delivered`) and the fleet check's findings and plan
+  (`fleet`, `fleet-plan`), whose owners' ports are the delivery group's and the fleet check's.
+- **In tests.** `testdata/python-answers/starts-*.json` holds what the Python original printed,
+  wrote, asked GitHub, git and the gate and fired, step by step on fixture checkouts over a fake
+  GitHub and the fake git, recorded once before it went; `starts_python_test.go` holds every Go start
+  to it word for word, its reads matched in any order as the starts read at once, and
+  `starts_test.go` what only Go does (the JSON answers, the fire over HTTPS).
 
 ## The start in Go
 
