@@ -188,16 +188,23 @@ the caller's streams.
 
 - **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
   push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `checks`
-  (`checks.go`), `pr-body` (`prbody.go`) and `field-report` (`fieldreport.go`).
+  (`checks.go`), `pr-body` (`prbody.go`), `field-report` (`fieldreport.go`) and `deliver`
+  (`deliver.go`).
   - `field-report` drafts and checks the field report. The template's structure is the template
     engine's check (`template.FieldReportProblems`); the work issue's evidence rows and owner steps
     are checked here, against the issue read again through gh or kern's relay (`issueread.go`,
     `relay.go`).
   - In the head branch's checkout it also runs the landing's guard (`guard.go`) and the platform
     legs' warning (`platform.go`).
-  - The rest of the group stays in `work_tickets.py` until its port
-    ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)),
-    and `deliver` and `push` there keep their Python reading of the report until theirs.
+  - `deliver` merges current main (`work_tickets.py sync`, a process), checks the field report as
+    `field-report --check` does, warns of a piece left without a home, runs the API-surface proof
+    (`scripts/api_surface.py`, a process), the issue rule on the description it posts and the one
+    acceptance, then pushes (`work_tickets.py push`, a process) and opens or updates the pull
+    request through gh's REST API, the delivered tip recorded around that step.
+  - Without gh it refuses before it pushes: kern's relay writes a pull request only as a step of a
+    call a component's request port asks, which no process routed to the binary has (`stepFor`).
+  - The rest of the group, `sync` and `push` among it, stays in `work_tickets.py` until its port
+    ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
   suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
   API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own
