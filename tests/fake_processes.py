@@ -240,11 +240,21 @@ def joined(*answers: Answer) -> Answer:
                   b"".join(text(answer.stderr) for answer in answers))
 
 
+def hook_check(arguments: list[str], invocation: Invocation) -> Answer:
+    """The hooks' `se-check <arguments>`: `se public-check` through the process door, so the test's
+    fake answers it (`public_check`, or the test's own handler)."""
+    import process_door
+
+    done = process_door.run(["se", "public-check", "--se", str(SCRIPTS.parent), *arguments], cwd=invocation.cwd,
+                            capture_output=True, text=True, encoding="utf-8", env=invocation.env)
+    return Answer(done.returncode, done.stdout, done.stderr)
+
+
 def pre_commit(invocation: Invocation) -> Answer:
     regenerated = hook_script("generated.py", ["--root", ".", "regenerate", "--merging", "--warn"], invocation)
     if regenerated.returncode:
         return regenerated
-    check = hook_script("public_check.py", ["--staged"], invocation)
+    check = hook_check(["--staged"], invocation)
     if check.returncode:
         return joined(regenerated, check)
     return joined(regenerated, check, hook_script("commit_checks.py", [], invocation))
@@ -257,7 +267,7 @@ def post_merge(invocation: Invocation) -> Answer:
 
 
 def commit_msg(invocation: Invocation) -> Answer:
-    return hook_script("public_check.py", ["--message-file", invocation.arguments[0]], invocation)
+    return hook_check(["--message-file", invocation.arguments[0]], invocation)
 
 
 def pre_push(invocation: Invocation) -> Answer:
@@ -277,8 +287,7 @@ def pre_push(invocation: Invocation) -> Answer:
             "cat-file", "-e", f"{remote_sha}^{{commit}}", cwd=invocation.cwd).returncode == 0
         commits = f"{remote_sha}..{local_sha}" if known else local_sha
         range_text = " ".join([commits, *held])
-        for answer in (hook_script("public_check.py", ["--rev", local_sha, "--remote", remote, "--range", range_text],
-                                   invocation),
+        for answer in (hook_check(["--rev", local_sha, "--remote", remote, "--range", range_text], invocation),
                        hook_script("work_tickets.py", ["verified", remote_ref, local_sha], invocation)):
             answers.append(answer)
             status = status or (1 if answer.returncode else 0)
@@ -475,6 +484,47 @@ def se_template(invocation: Invocation) -> Answer:
     if _git_refused:
         raise _git_refused[0]
     return Answer(done["code"], done["stdout"], done["stderr"])
+
+
+def is_public_check(invocation: Invocation) -> bool:
+    """A run of the public check's command line, `se public-check <flags>` (components/public-check),
+    not one of its text verbs, which their recording answers (tests/go_answers.py)."""
+    return is_se(invocation) and invocation.words[1] == "public-check" and invocation.words[2:3] != ["text"]
+
+
+def se_public_check_text(invocation: Invocation) -> Answer:
+    """`se public-check text` answered in-process by the public check door's fake, which the door's
+    contract (tests/test_public_check_door.py) holds to the Go component."""
+    import fake_public_check
+
+    return Answer(*fake_public_check.answer_text(invocation.stdin.decode("utf-8")))
+
+
+def public_check(hits: list[str] | None = None, code: int | None = None) -> Handler:
+    """A handler answering `se public-check` as the check does where it finds `hits` (each a line
+    `<location>: <label>...`): its verdict, recorded on the tree of `--rev` as the check records it
+    (a check of a built page, of no history, or for a push to another remote than origin records
+    none), then its lines and its summary. What the check finds is its Go tests'
+    (components/public-check), so no Python twin computes it."""
+    def answer(invocation: Invocation) -> Answer:
+        import verdicts
+
+        words = invocation.words
+        given = {words[i]: words[i + 1] for i in range(2, len(words) - 1) if words[i].startswith("--")}
+        found = list(hits or [])
+        failed = code if code is not None else (1 if found else 0)
+        lines = []
+        rev, remote = given.get("--rev"), given.get("--remote")
+        if (rev and failed != 2 and "--no-history" not in words and "--built" not in given
+                and remote in (None, "origin")):
+            root = Path(given.get("--repo") or invocation.cwd or ".")
+            tree = verdicts.record(root, "public-check", rev, not found)
+            lines.append(f"public-check: verdict recorded on tree {tree[:12]}")
+        lines += found
+        lines.append(f"public-check: FAILED with {len(found)} hit(s) (se 5e5e5e5); fix each as its line says"
+                     if found else "public-check: passed (se 5e5e5e5)")
+        return Answer(failed, "\n".join(lines) + "\n")
+    return answer
 
 
 def is_queue_status(invocation: Invocation) -> bool:
@@ -733,6 +783,10 @@ class FakeProcesses:
             return long_files()
         if is_se_verb("doors")(invocation):
             return doors()
+        if is_public_check(invocation):
+            return public_check()
+        if is_se(invocation) and invocation.words[1:3] == ["public-check", "text"]:
+            return se_public_check_text
         hook = se_hook(invocation) if self.hooks else None
         if hook is not None:
             return HOOKS[hook.name]

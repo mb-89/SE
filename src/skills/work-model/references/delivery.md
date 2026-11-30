@@ -58,7 +58,7 @@ branch that would fail at landing fails before it leaves the machine, and its wo
   It records its verdict on the tree of the commit it ran on, where the checkout holds exactly
   that commit; a failure records a failure, and a suite over its
   [budget](../../../../docs/tests.md#test-budget) passes, its time recorded.
-- `public_check.py --rev <commit>` records its verdict on that commit's tree; `push` runs it.
+- `se public-check --rev <commit>` records its verdict on that commit's tree; `push` runs it.
 - Every branch is held to it: a work branch, a landing branch and the integration branch alike.
   The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
 - `deliver` runs what the tree misses after it merges the newest integration branch

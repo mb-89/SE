@@ -586,7 +586,7 @@ def version_text(version: tuple[int, int, int]) -> str:
     return ".".join(str(part) for part in version)
 
 
-PUBLIC_CHECK = Path(__file__).resolve().parent / "public_check.py"
+PUBLIC_CHECK = "se public-check"
 PUBLIC_CHECK_OPT_OUT = (
     "a project without a public check sets `public_check = false` in `[project]` of "
 )
@@ -608,8 +608,9 @@ generated_files = sibling("generated")
 
 
 def tracker_references(text: str) -> list[tuple[int, str]]:
-    """The public check's tracker-reference test (one owner: public_check.tracker_references)."""
-    return sibling("public_check").tracker_references(text)
+    """The public check's tracker-reference test (one owner: components/public-check, asked
+    through scripts/public_check_door.py)."""
+    return sibling("public_check_door").tracker_references(text)
 
 
 SUITE_VERDICT, PUBLIC_CHECK_VERDICT = "suite", "public-check"
@@ -634,7 +635,7 @@ def acceptance(root: Path, commit: str) -> list[str]:
         if public_check_enabled(root):
             refusals.append(verdicts.refusal(
                 root, PUBLIC_CHECK_VERDICT, commit,
-                f"run public_check.py --repo <checkout> --rev {commit[:12]} until it passes "
+                f"run se public-check --repo <checkout> --rev {commit[:12]} until it passes "
                 "(deliver runs it), then push again",
             ))
     except ValueError as error:
@@ -667,11 +668,12 @@ def misses(refusals: list[str], check: str) -> bool:
 # a checkout can run. tests/test_work_tickets.py reads the job's steps, so a check CI runs and
 # neither command does fails there.
 CI_CHECKS: dict[str, tuple[tuple[str, str], ...] | str] = {
-    "Gate the commits": (("push_gate", "push_gate"),),
     "The pull request names an open work issue": (("issue_rule", "landing_issue_rule"),),
     "The pull request states its release kind": (("release_kind_problems", "release_trailer"),),
     # The suite's tree check go-vet syncs kern lock-only first (se.toml [tests.checks.go-vet]).
     "kern at the pin components/go.mod requires": (("run_suite", "run_suite"),),
+    "Build the se binary the commit gate runs": "setup: builds the se binary the commit gate runs",
+    "Gate the commits": (("push_gate", "push_gate"),),
     "The pull request's field report follows the template": (
         ("checked_report", "pull_request_report"), ("surface_proof", "surface_proof")),
     "The changed files a template claims follow their templates": (
@@ -703,8 +705,7 @@ def run_acceptance(root: Path) -> None:
         run_suite(root)
     if misses(missing, PUBLIC_CHECK_VERDICT):
         feedback.phase(f"acceptance: the public check on {head[:12]}")
-        process_door.run([sys.executable, str(PUBLIC_CHECK), "--repo", str(root), "--rev", head],
-                         check=False)
+        print(sibling("public_check_door").check(root, ["--rev", head])[1], end="")
     guard_pushed_tree(root, head)
 
 
@@ -759,14 +760,11 @@ def run_public_check(root: Path, previous: str) -> None:
 def public_check_gate(root: Path, arguments: list[str], remedy: str, done: str = "nothing was pushed") -> None:
     """se's public check of `root` with `arguments`; a failure refuses, `done` (nothing pushed),
     naming `remedy`, the check's output and how a project turns the check off."""
-    result = process_door.run(
-        [sys.executable, str(PUBLIC_CHECK), "--repo", str(root), *arguments],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-    )
-    if result.returncode != 0:
-        detail = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
+    code, output = sibling("public_check_door").check(root, arguments)
+    if code != 0:
+        detail = output.strip() or f"exit code {code}"
         raise QueueError(
-            f"Public check failed ({PUBLIC_CHECK.name}, required by project.public_check in "
+            f"Public check failed ({PUBLIC_CHECK}, required by project.public_check in "
             f"se.toml); {done}. {remedy}: {detail}; "
             f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
         )
@@ -951,7 +949,7 @@ def is_se_checkout(root: Path) -> bool:
     """Whether `root` is a checkout of SE itself, which carries its own public check and runs it
     in its own CI; every other checkout is a project SE manages (docs/method.md "What CI still
     checks")."""
-    return (root / "scripts" / PUBLIC_CHECK.name).is_file()
+    return (root / "components" / "public-check").is_dir()
 
 
 def project_environment(root: Path, environ: dict[str, str] | None = None) -> dict[str, str]:
@@ -962,7 +960,7 @@ def project_environment(root: Path, environ: dict[str, str] | None = None) -> di
     environment = dict(os.environ if environ is None else environ)
     if is_se_checkout(root):
         return environment
-    scripts = str(PUBLIC_CHECK.parent)
+    scripts = str(Path(__file__).resolve().parent)
     paths = [part for part in environment.get("PYTHONPATH", "").split(os.pathsep) if part]
     environment["PYTHONPATH"] = os.pathsep.join([scripts, *(part for part in paths if part != scripts)])
     return environment
@@ -2451,7 +2449,7 @@ def push_gate(root: Path, branch: str) -> None:
     pushed = run_git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}")
     # Only commits origin does not hold yet: a commit it holds (main's, merged in) was gated
     # where it was pushed, or by CI's push gate, and is no commit of this push's author; the
-    # local list's `remote:origin` lines apply too (public_check.py --remote).
+    # local list's `remote:origin` lines apply too (se public-check --remote).
     revisions = (
         f"{pushed.stdout.strip()}..{branch} --not --remotes=origin"
         if pushed.returncode == 0 and pushed.stdout.strip() else f"{branch} --not --remotes=origin"
@@ -7511,7 +7509,7 @@ def without_tracker_references(sentence: str) -> str:
     A parenthesised aside that holds one goes whole, `(SE#851, PR #853)`; so does a pointer word
     before one, `see #12`, and a connective before one that ends its clause, `found in obs#627.`;
     elsewhere the reference alone goes, with the comma that only listed it."""
-    reference = f"(?:{sibling('public_check').TRACKER_REFERENCE.pattern})"
+    reference = f"(?:{sibling('public_check_door').patterns()['tracker_reference']})"
     text = PARENTHESISED.sub(
         lambda aside: "" if tracker_references(aside.group()) else aside.group(), sentence)
     for form in (
@@ -7759,7 +7757,7 @@ def landing_verdict_line(root: Path, landed: str, issue_rule: str, public_check:
                          generated: str = "none declared") -> str:
     """The verdict line of the landing head `landed`: the SE commit that ran the checks, the
     landed tree, each check's verdict and the suite's hash (scripts/ci_trust.py suite_hash)."""
-    commit = sibling("public_check").se_commit() or "unknown"
+    commit = sibling("public_check_door").se_commit() or "unknown"
     return (f"{VERDICT_PREFIX}se {commit[:12]} on tree {tree_of(root, landed)}: issue rule "
             f"{issue_rule}; field report passed; generated files {generated}; public check "
             f"{'passed' if public_check else 'off (project.public_check = false)'}; "
@@ -7850,7 +7848,7 @@ def public_push_commits(root: Path, mirror: Mirror) -> list[str]:
 
 def guard_public_push(root: Path, mirror: Mirror) -> None:
     expected_name, expected_email = configured_public_identity(root)
-    public_check = sibling("public_check")
+    public_check = sibling("public_check_door")
     # While GitHub squash-merges the landings, its squash commit for the owning account passes;
     # with a fast-forward landing every commit is the project identity's (docs/settings.md "Landing on main").
     strict = landing_mode(root) == FAST_FORWARD
@@ -7945,7 +7943,7 @@ def landing_for_run(root: Path, choice: str | None) -> str:
 def addressless(message: str) -> str:
     """`message` without each line that holds an e-mail address (a co-author trailer of
     `commit_trailer`, say), each dropped line said by its number, never its text."""
-    found = set(sibling("public_check").message_addresses(message))
+    found = set(sibling("public_check_door").message_addresses(message))
     if not found:
         return message
     print(f"Landing commit: line(s) {', '.join(map(str, sorted(found)))} of its message hold an "
@@ -9316,7 +9314,7 @@ def record_fix(root: Path, branch: str) -> str:
             f"landing {old[:12]}; a fix commit goes on top of it, never replaces it. Push {landing} "
             "back onto it, or integrate again; nothing was recorded")
     name, email = required_identity(root, "integrate --record-fix")
-    address = sibling("public_check").message_addresses
+    address = sibling("public_check_door").message_addresses
     commits = [line for line in checked_git(
         root, "rev-list", "--reverse", f"{old}..{new}").splitlines() if line]
     problems, fixes = [], []

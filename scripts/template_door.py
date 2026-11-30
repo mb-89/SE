@@ -175,12 +175,12 @@ def answers(template: str, body: str, *, nested: list[str] | None = None, **wher
 
 def private_findings(template: str, title: str, body: str, lists: Path, **where) -> list[dict]:
     """The public check's refused findings of a private term in `title` or `body`, a text of
-    `template`, each naming the field that holds it (scripts/public_check.py `private_findings`), by
+    `template`, each naming the field that holds it (scripts/public_check_door.py `private_findings`), by
     the lists of the checkout `lists`; `where` names the catalog `template` is read from (`ask`)."""
-    import public_check
+    import public_check_door
 
     spans = parsed(template, body, title=title or None, **where).get("spans") or []
-    return public_check.private_findings(title, body, lists, spans)
+    return public_check_door.private_findings(title, body, lists, spans)
 
 
 def render(template: str, fields: dict, *, nested: list[str] | None = None, inputs: str = "", **where) -> str:

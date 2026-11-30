@@ -233,7 +233,11 @@ type GateWorld struct {
 
 // RESTThroughGH is one REST read of GitHub through gh, as work_tickets.py `issue_api` reads it.
 func RESTThroughGH(root, repo, path string) (map[string]any, error) {
-	args := []string{"api", "repos/" + apiRepository(repo) + "/" + path}
+	endpoint := "repos/" + apiRepository(repo)
+	if path != "" {
+		endpoint += "/" + path
+	}
+	args := []string{"api", endpoint}
 	if parts := strings.Split(repo, "/"); len(parts) == 3 {
 		args = append(args, "--hostname", parts[0])
 	}
@@ -691,7 +695,23 @@ func (g *gate) judgeOne(w *write) (string, error) {
 		if w.unread != "" {
 			g.log(fmt.Sprintf("%s in %s: SE cannot read its body (%s), and no template applies to an empty one", w.said, w.repo, w.unread))
 		}
-		return "", nil
+		lists := g.project
+		if lists == "" {
+			lists = root
+		}
+		title, body := "", ""
+		if w.title != nil {
+			title = *w.title
+		}
+		if w.body != nil {
+			body = *w.body
+		}
+		terms, err := privateTerms(lists, title, body, nil)
+		if err != nil {
+			g.log(err.Error())
+			return "", nil
+		}
+		return g.privateAnswer(w, lists, terms, switched, ""), nil
 	}
 	if w.unread != "" {
 		said := fmt.Sprintf(unreadSaid, w.said, w.unread, t.Name, w.remedy)
@@ -721,11 +741,25 @@ func (g *gate) judged(w *write, t *Template, found []Finding, root string, setti
 	if err != nil {
 		return "", err
 	}
-	found = append(found, more...)
-	if len(found) == 0 {
-		return "", nil
+	var terms, rest []Finding
+	for _, f := range append(found, more...) {
+		if f.Rule == "private" {
+			terms = append(terms, f)
+		} else {
+			rest = append(rest, f)
+		}
 	}
-	command := fmt.Sprintf("%s in %s", w.action, w.repo)
+	said := g.privateAnswer(w, where, terms, switched, t.Name)
+	if len(rest) == 0 || strings.Contains(said, `"deny"`) {
+		return said, nil
+	}
+	answer, err := g.templateAnswer(w, t, rest, where, settings, switched)
+	return noted(answer, said), err
+}
+
+// templateAnswer is the answer for w's template findings found, none of them a private term.
+func (g *gate) templateAnswer(w *write, t *Template, found []Finding, root string, settings Enforcement, switched string) (string, error) {
+	command := fmt.Sprintf("%s in %s (%s)", w.action, w.repo, g.visibility(w.repo, root))
 	scripts := filepath.Join(g.se, "scripts")
 	if switched == Warn {
 		return gateContext(strings.Replace(Report(t, command, found, ReportOptions{Gate: true, Scripts: scripts}),
@@ -733,10 +767,6 @@ func (g *gate) judged(w *write, t *Template, found []Finding, root string, setti
 	}
 	if !Refused(found) {
 		return "", nil
-	}
-	private := false
-	for _, f := range found {
-		private = private || f.Rule == "private"
 	}
 	request := RefusalsRequest{Template: t.Name, Repo: w.repo, Action: w.action, Number: w.number}
 	if w.title != nil {
@@ -748,7 +778,7 @@ func (g *gate) judged(w *write, t *Template, found []Finding, root string, setti
 		labels[casefold(label)] = true
 	}
 	held := issue && labels[OffTemplateLabel] && !labels["ready"]
-	if held && !private {
+	if held {
 		if counted, err := countedRefusals(w.call.Session, request); err == nil && counted.Count >= settings.Refusals {
 			return "", nil
 		}
@@ -760,7 +790,7 @@ func (g *gate) judged(w *write, t *Template, found []Finding, root string, setti
 	}
 	count := counted.Count
 	offer := ""
-	if issue && !private && count >= settings.Refusals {
+	if issue && count >= settings.Refusals {
 		offer = OffTemplateLabel
 	}
 	return deny(Report(t, command, found, ReportOptions{Refused: true, Hold: offer, Gate: true, Scripts: scripts})), nil

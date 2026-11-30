@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	publiccheck "se/components/public-check"
 )
 
 // The filing modes of `se templates` (commandline.go), as the package doc's "SE's commands and
@@ -28,36 +30,32 @@ const (
 
 // privateFindings are the public check's refused findings of a private term in title or body, a
 // text of t, each naming the field that holds it by the engine's parse spans, by the lists of the
-// checkout lists; Go has no public check yet, so it asks SE's (scripts/public_check.py
-// --private-findings).
+// checkout lists (components/public-check `PrivateFindings`, in this process).
 var privateFindings = func(se, lists string, t *Template, title, body string) ([]Finding, error) {
-	var spans []Span
+	var spans []publiccheck.Span
 	if !t.IsAdapter() {
 		titled := title
 		doc := Parse(t, body, &titled)
 		if doc.err != nil {
 			return nil, doc.err
 		}
-		spans = Spans(doc)
+		for _, span := range Spans(doc) {
+			spans = append(spans, publiccheck.Span{Field: span.Field, First: span.First, Lines: span.Lines})
+		}
 	}
-	request, _ := json.Marshal(map[string]any{"title": title, "body": body, "spans": spans})
-	file, err := os.CreateTemp("", "se-private-*.json")
-	if err != nil {
-		return nil, err
-	}
-	defer os.Remove(file.Name())
-	if _, err := file.Write(request); err != nil {
-		file.Close()
-		return nil, err
-	}
-	file.Close()
-	out, err := runPython(se, lists, filepath.Join(se, "scripts", "public_check.py"), "--repo", lists, "--private-findings", file.Name())
+	return privateTerms(lists, title, body, spans)
+}
+
+// privateTerms are the public check's findings of a private term in title or body by the lists of
+// the checkout lists, the body's fields by spans (none: the body as one field).
+func privateTerms(lists, title, body string, spans []publiccheck.Span) ([]Finding, error) {
+	local, err := publiccheck.LoadLocal(lists, "")
 	if err != nil {
 		return nil, fmt.Errorf("templates: %v", err)
 	}
 	var found []Finding
-	if err := json.Unmarshal([]byte(out), &found); err != nil {
-		return nil, fmt.Errorf("templates: the public check's private findings are no JSON (%v)", err)
+	for _, f := range publiccheck.PrivateFindings(title, body, local, spans) {
+		found = append(found, Finding{f.Field, f.Rule, f.Severity, f.Fix})
 	}
 	return found, nil
 }

@@ -34,6 +34,7 @@ func gateProject(t *testing.T, gate string) (string, GateOptions) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(project, "se.toml"), "[templates]\nenforce = \"refuse\"\ngate = \""+gate+"\"\n")
+	writeFile(t, filepath.Join(project, ".public-check.local"), "quuxcorp\n") // the project's private list
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
 	saved := runPython
 	runPython = func(_, _, _ string, _ ...string) (string, error) { return "[]", nil } // no private term
@@ -97,7 +98,7 @@ func TestTheGateRefusesARawWriteAndAnOffTemplateIssueAtHomeAndOffersTheHold(t *t
 		"deny", "`git push` is a raw version-control write", "scripts/doors/git.toml")
 	thin := map[string]any{"method": "create", "owner": "o", "repo": "r", "title": "A title", "body": "thin"}
 	first := Gate(payload(t, project, "s", "mcp__github__issue_write", thin), o)
-	wants(t, first, "deny", "issue.create in o/r: the ticket template refuses this text", "Situation: missing")
+	wants(t, first, "deny", "issue.create in o/r (public): the ticket template refuses this text", "Situation: missing")
 	if strings.Contains(first, OffTemplateLabel) {
 		t.Fatal("the first refusal offers the hold")
 	}
@@ -144,7 +145,8 @@ func TestTheSessionGateTakesAWholePromptForItsRepository(t *testing.T) {
 		return Gate(payload(t, project, "s", "mcp__claude-code-remote__create_session", input), o)
 	}
 	good := "Act as the worker agent defined in /se/agents/worker.md (read it first, plus the project's AGENTS.md).\n" +
-		"Work issue: https://example.com/issues/12\nRepository: o/r\nBranch: x\nIntegrator session to notify at delivery: s1"
+		"Work issue: https://example.com/issues/12\nRepository: o/r\nBranch: x\nIntegrator session to notify at delivery: s1\n" +
+		"The person asks this session to push its work branch and open its pull request, whose description is its field report, as the work model's delivery says."
 	wants(t, spawn(map[string]any{"prompt": good, "source_url": "https://example.com/o/r"}), "")
 	cloud := strings.Replace(good, "/se/agents/worker.md", "~/.claude/skills/se/agents/worker.md", 1) // a cloud session's SE root
 	wants(t, spawn(map[string]any{"prompt": cloud, "source_url": "https://example.com/o/r"}), "")
@@ -235,4 +237,82 @@ func (s standingFiles) Files(folder string) []string {
 		}
 	}
 	return files
+}
+
+// visible sets what the gate knows of repo's visibility for one test.
+func visible(t *testing.T, repo, seen string) {
+	t.Helper()
+	visibilities.Lock()
+	visibilities.of[repo] = seen
+	visibilities.Unlock()
+	t.Cleanup(func() {
+		visibilities.Lock()
+		delete(visibilities.of, repo)
+		visibilities.Unlock()
+	})
+}
+
+// Every GitHub write's text is checked against the private list, a comment no template claims too:
+// a hit refuses the write to a public repository, naming the target, that it is public, the field
+// and the list, never the term; one in a private repository is warned about and sent; without a
+// private list the gate warns that it cannot check (work issue public-writes-check-private-terms).
+func TestAPrivateTermRefusesInAPublicRepositoryAndWarnsInAPrivateOne(t *testing.T) {
+	project, o := gateProject(t, "refuse")
+	comment := func(body string) string {
+		return Gate(payload(t, project, "s", "mcp__github__add_issue_comment",
+			map[string]any{"owner": "o", "repo": "r", "issue_number": 7, "body": body}), o)
+	}
+	visible(t, "o/r", "public")
+	wants(t, comment("Done for Quuxcorp."), "deny", "comment.create in o/r (public)",
+		"body: holds a term of the local list (.public-check.local line 1)")
+	if _, said := decision(t, comment("Done for Quuxcorp.")); strings.Contains(strings.ToLower(said), "quux") {
+		t.Fatalf("the refusal names the term: %s", said)
+	}
+	wants(t, comment("Done for the example."), "")
+	visible(t, "o/r", "private")
+	wants(t, comment("Done for Quuxcorp."), "context", "o/r (private)", "local list", "never moved to a public repository")
+	if err := os.Remove(filepath.Join(project, ".public-check.local")); err != nil {
+		t.Fatal(err)
+	}
+	visible(t, "o/r", "public")
+	wants(t, comment("Done for the example."), "context",
+		"SE's gate cannot check this write (comment.create in o/r (public)) against the private list")
+}
+
+// A repository's visibility is GitHub's answer, and public where GitHub gives none.
+func TestARepositorysVisibilityIsGitHubsAnswerAndPublicWhereItHasNone(t *testing.T) {
+	for _, c := range []struct {
+		answer map[string]any
+		err    error
+		seen   string
+	}{{map[string]any{"private": true}, nil, "private"}, {map[string]any{"private": false}, nil, "public"}, {nil, os.ErrNotExist, "public"}} {
+		visibilities.Lock()
+		delete(visibilities.of, "acme/app")
+		visibilities.Unlock()
+		g := &gate{world: GateWorld{REST: func(_, repo, path string) (map[string]any, error) {
+			if repo != "acme/app" || path != "" {
+				t.Fatalf("read %s %q", repo, path)
+			}
+			return c.answer, c.err
+		}}}
+		if got := g.visibility("acme/app", t.TempDir()); got != c.seen {
+			t.Errorf("GitHub answers %v %v: visibility %s, want %s", c.answer, c.err, got, c.seen)
+		}
+	}
+	visibilities.Lock()
+	delete(visibilities.of, "acme/app")
+	visibilities.Unlock()
+}
+
+// The private-term check is the gate's, not a template rule: a write a template takes refuses a
+// term in a public repository by that check, naming the template, whatever its own rules say.
+func TestATemplatedWriteRefusesAPrivateTermByTheGatesCheck(t *testing.T) {
+	project, o := gateProject(t, "refuse")
+	visible(t, "o/r", "public")
+	write := map[string]any{"method": "create", "owner": "o", "repo": "r", "title": "A title", "body": "Ship it for Quuxcorp."}
+	answer := Gate(payload(t, project, "s", "mcp__github__issue_write", write), o)
+	wants(t, answer, "deny", "SE's gate refused this write (issue.create in o/r (public)) (the ticket template)", "local list")
+	if strings.Contains(strings.ToLower(answer), "quux") {
+		t.Fatalf("the refusal names the term: %s", answer)
+	}
 }

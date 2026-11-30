@@ -220,11 +220,20 @@ always rendered through the template.
   - The way back: fix the title or body on the issue itself, since filing it again only comments
     on it, then run `work_tickets.py unhold` with its number, which checks it against its template
     and lifts the hold where it passes.
-- The check also runs the two layers of `scripts/public_check.py` over the title and the body
-  ([Public safety](../AGENTS.md#public-safety)): the committed public list, and the checkout's
-  private `.public-check.local`, which nothing committed refers to, where it holds one.
+- The check also runs the two layers of the public check (`components/public-check`) over the
+  title and the body ([Public safety](../AGENTS.md#public-safety)): the committed public list, and
+  the checkout's private `.public-check.local`, which nothing committed refers to, where it holds
+  one.
   - A hit names the field and the list, never the term: stop and ask the owner. `--hold` never
     files such a text.
+  - The gate checks every GitHub write's text so, an issue, a comment or a pull request with or
+    without a template (`se_templates.py` `private_answer`).
+  - A hit refuses a write to a public repository and warns of one to a private repository, which
+    is never moved to a public one as it stands.
+  - The answer names the target repository and whether it is public; a repository whose
+    visibility GitHub does not answer is taken as public.
+  - Where the checkout keeps no private list, the gate warns that it cannot check against it.
+  - Examples in public text name nothing real (the guidance note `neutral-example-names`).
 
 Before any template is read, the gate's command layer refuses a raw version-control write and
 names the `work_tickets.py` command that replaces it:

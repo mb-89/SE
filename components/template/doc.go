@@ -476,7 +476,7 @@
 //
 //   - the template's own check;
 //
-//   - the private terms of the project's local list (scripts/public_check.py `--private-findings`):
+//   - the private terms of the public check's lists (components/public-check `PrivateFindings`):
 //     a finding names the field and the list, never the term;
 //
 //   - the name rule (`work_tickets:name_refusal`, references.go), where the template's
@@ -613,6 +613,13 @@
 //     is selected as if the call had no labels.
 //   - The check is `check`'s: the same `filed` and `findings`, the private terms read from the
 //     project's local list.
+//   - The private terms (gate_private.go, work issue public-writes-check-private-terms): every
+//     GitHub write's title and body, a free one too, against the public check's lists. A term
+//     refuses the write to a public repository (unless the switch is `warn`) and is a warning in a
+//     private one's, each naming the target, its visibility (GitHub's answer, `public` where it
+//     gives none), the field and the list, never the term; a project without a local list gets a
+//     warning that the gate cannot check it. A template's findings are judged after them, and its
+//     report names the target's visibility.
 //   - The answers: with `refuse` and a refused finding, a `deny` whose reason is the verb `report`'s, its
 //     tail naming the templates tool (`gate=True`); with `warn` and any finding, `additionalContext` with
 //     the findings; else nothing. Never an `allow`, which would skip the person's prompt.
