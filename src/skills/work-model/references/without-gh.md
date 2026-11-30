@@ -98,8 +98,9 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
   - It refuses while a blocker holds the issue: a link its answer counts, or an issue a routed
     issue's Blocked by names. It reads those through kern's relay, else from `--blockers <file>`,
     their `issue_read` (method `get`) answers saved as one JSON list, and refuses until it knows
-    them. It takes no part's lease, which needs gh: the box's `se box start` and `se queue pull`
-    run where gh is usable, as a cloud session's REST access through its proxy is.
+    them.
+  - It takes no part's lease, which needs gh: the box's `se box start` and `se queue pull` run
+    where gh is usable, as a cloud session's REST access through its proxy is.
   - `file`, `backlog file` and `route` print their [dedupe](../SKILL.md#issues) plan: the search, the
     conditions and the filing step. `route` takes the issue as the tools read it, `--issue-title
     <title> --issue-body <file>`.

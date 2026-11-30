@@ -36,9 +36,10 @@ Pull requests built on an old `main` cause most integration trouble.
   commit it was tested against.
 - A blocker is an open issue that a native GitHub "blocked by" link names, set by SE, or a routed
   issue's routing section names; the work template has no Blocked by, as the native link is the
-  one record of a blocker. Blocked state is computed, never a label. One closed as not planned
-  still holds until SE takes it out. `ready` is only [SE's approval](../SKILL.md#issues); startable = `ready` and
-  zero open blockers.
+  one record of a blocker.
+  - Blocked state is computed, never a label. One closed as not planned still holds until SE
+    takes it out.
+  - `ready` is only [SE's approval](../SKILL.md#issues); startable = `ready` and zero open blockers.
 - Labels change only in these steps: SE's `file` and `route` ([Issues](../SKILL.md#issues)); `start` changes
   `ready` to `in-progress`, also after `claim` where the integrator starts a worker with
   `create_session`; the integrator removes `in-progress` when it closes the issue.
@@ -119,28 +120,31 @@ of them, so a box does not restart for small things. The person, 29 Nov:
 
 - **A part is a label** `part:<name>` with a one-line description, which `work_tickets.py part add
   <name> --says "<text>"` creates and `part list` lists; the repository's labels are the list of
-  parts. SE gives every work issue exactly one at filing, `file --part <name>`, which refuses an
-  unknown part or a second; `--fix` labels a bug fix `fix`. An issue that needs two parts is two
-  issues, the one natively blocked by the other.
+  parts.
+  - SE gives every work issue exactly one at filing, `file --part <name>`, which refuses an
+    unknown part or a second; `--fix` labels a bug fix `fix`.
+  - An issue that needs two parts is two issues, the one natively blocked by the other.
 - **A box owns its parts through leases**, as a Kafka consumer owns its partitions and a Kubernetes
   lease has one holder: the ref `refs/claims/part/<name>`, made through GitHub's create-reference
   API, which refuses a ref that exists, so two boxes never hold one part at once. Its commit names
   the box, which its one branch names; the leases are the one record of which parts a box owns.
 - **`se box start [--part <name>]...`** takes the leases of the parts given, else of the oldest
-  ready issue's part (a fix only where no other work is ready), and claims every ready issue on
-  them whose native blockers are closed or in the batch, each with a Started comment naming the
-  box's one branch: the first as `start` starts it, the rest on the same branch. Its session title
-  names every issue, `SE/<repo>/worker/<n>+<m>/<first issue's title>`, and its prompt names the
-  others as Scope rows and the box's branch.
+  ready issue's part (a fix only where no other work is ready).
+  - It claims every ready issue on them whose native blockers are closed or in the batch, each
+    with a Started comment naming the box's one branch: the first as `start` starts it, the rest
+    on the same branch.
+  - Its session title names every issue, `SE/<repo>/worker/<n>+<m>/<first issue's title>`, and
+    its prompt names the others as Scope rows and the box's branch.
 - **`se queue pull --box <branch>`** is the box's poll: it renews the box's leases, where it holds
   none takes the part of the oldest ready issue no box holds, and claims each ready issue on its
-  parts, blockers first, one another box or batch waits on first, oldest first among equals. A
-  new fix or an issue whose blocker landed comes back on the next pull; an empty answer means the
-  box is done, and its leases are released.
-- **Renewal and the sweep:** each pull renews; `se box end` releases a box's leases, and the sweep
-  (`se box sweep`, and every pull and box start) frees a lease whose last renewal is older than
-  `[workers] claim_timeout_hours` or whose box's branch is gone. A box that works one issue past
-  that timeout loses its lease, keeps its claims and takes no new work on that part.
+  parts, blockers first, one another box or batch waits on first, oldest first among equals.
+  - A new fix or an issue whose blocker landed comes back on the next pull.
+  - An empty answer means the box is done, and its leases are released.
+- **Renewal and the sweep:** each pull renews; `se box end` releases a box's leases.
+  - The sweep (`se box sweep`, and every pull and box start) frees a lease whose last renewal is
+    older than `[workers] claim_timeout_hours` or whose box's branch is gone.
+  - A box that works one issue past that timeout loses its lease, keeps its claims and takes no
+    new work on that part.
 - **Delivery:** the box delivers each issue from its one branch in that order, one landing each,
   closing what its report fixes. While an issue of its batch stays claimed on the branch, the
   landing keeps the branch and its worktree; the box merges the integration branch back and goes

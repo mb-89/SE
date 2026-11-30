@@ -248,10 +248,12 @@ order never drives a merge or a start.
 
    Use `work_tickets.py ready` and `capacity` as helpers. Every work issue `ready` lists (labelled
    `ready`, not waiting on a person, blockers closed, no branch yet or only an unused claim, on no
-   part a box leases) starts a box: `work_tickets.py box start --part <its part>` takes the part's
-   lease and claims every ready issue on it for one branch, the first in a fresh worktree from the
-   newest integration branch (see [Worktrees](../skills/work-model/references/worktrees.md#worktrees)),
-   and prints the session title and the prompt that names the rest as Scope rows.
+   part a box leases) starts a box: `work_tickets.py box start --part <its part>`.
+
+   It takes the part's lease and claims every ready issue on it for one branch, the first in a
+   fresh worktree from the newest integration branch (see
+   [Worktrees](../skills/work-model/references/worktrees.md#worktrees)), and prints the session
+   title and the prompt that names the rest as Scope rows.
 
    An issue on a part a box leases is not started: `start` names the box, whose next
    `se queue pull` takes it
