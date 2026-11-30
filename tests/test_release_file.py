@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """The version where the repository keeps it (scripts/work_tickets.py version_file, docs/settings.md
 "Project settings"): a repository made from the `software` template keeps it in release.toml, each
 landing raises it by the field report's Release kind and its own release workflow cuts the tag, so
