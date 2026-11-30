@@ -73,7 +73,7 @@ def test_a_release_whose_version_files_still_disagree_is_refused_naming_each_fil
     assert str(refused.value) == (
         "Cannot release v1.1.0: the version files disagree: se.toml 1.1.0 (the owner), go.mod "
         "module alice-lib/v3, whose path names major 3; se.toml, pyproject.toml, uv.lock, "
-        "package.json restored and nothing was committed")
+        "package.json are restored and nothing was committed")
     assert git(checkout, "rev-parse", "HEAD") == before
     assert git(checkout, "status", "--porcelain") == ""
     assert '"1.0.0"' in (checkout / "pyproject.toml").read_text(encoding="utf-8")

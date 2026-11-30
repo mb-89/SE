@@ -2916,6 +2916,11 @@ def status_paths(status: str) -> set[str]:
     return paths
 
 
+def restored(paths: list[str]) -> str:
+    """`<paths> is restored` (`are` for more than one), as a refused release says it."""
+    return f"{', '.join(paths)} {'is' if len(paths) == 1 else 'are'} restored"
+
+
 def build_release(root: Path, tag: str) -> list[str]:
     """Write `tag`'s version into se.toml and each of its copies (write_version_copies), then run
     `project.release_build`, if set; the paths the release commit carries. Files that still
@@ -2927,8 +2932,8 @@ def build_release(root: Path, tag: str) -> list[str]:
     written = ["se.toml", *write_version_copies(root, project_version(root))]
     if (refusal := version_disagreement(root)) is not None:
         checked_git(root, "checkout", "HEAD", "--", *written)
-        raise QueueError(f"Cannot release {tag}: {refusal}; {', '.join(written)} restored and "
-                         "nothing was committed")
+        raise QueueError(f"Cannot release {tag}: {refusal}; {restored(written)} and nothing was "
+                         "committed")
     if len(written) > 1:
         print(f"Release: {tag[1:]} written into {', '.join(written[1:])} beside se.toml")
     if command is None:
@@ -2940,7 +2945,7 @@ def build_release(root: Path, tag: str) -> list[str]:
         output = (result.stdout + result.stderr).strip() or f"exit code {result.returncode}"
         raise QueueError(
             f"Cannot release {tag}: project.release_build ({' '.join(command)}) failed in {root}; "
-            f"{', '.join(written)} restored and nothing was committed. Fix the build and push "
+            f"{restored(written)} and nothing was committed. Fix the build and push "
             f"again:\n{output}"
         )
     return sorted(set(written) | (changed_paths(root) - before))
