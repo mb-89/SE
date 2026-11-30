@@ -405,6 +405,112 @@ def test_the_record_refuses_a_session_id_no_file_name_holds(capsys, project):
     assert code == 2 and "is no session id" in out
 
 
+class Core:
+    """The core in the checkout, as kern answers `call.core.guidance` (kern's docs/host.md "The
+    guidance record", host/guidance.go): a body with neither notes nor clear reads the record, a
+    write for a session that holds no lease is refused, and the record ends with the lease."""
+
+    def __init__(self, root: Path, *leased: str):
+        self.root, self.leases = root, set(leased)
+        self.records: dict[str, dict[str, str]] = {}
+        self.bodies: list[dict] = []
+
+    def call(self, root: Path, subject: str, body: dict, wait: float = 0.3) -> dict | None:
+        assert (root, subject) == (self.root, "call.core.guidance")
+        self.bodies.append(body)
+        session = body["session_id"]
+        if session not in self.leases and (body.get("clear") or body.get("notes")):
+            return {"session_id": session, "notes": [], "error": f"the session {session} holds no lease"}
+        if body.get("clear"):
+            self.records.pop(session, None)
+        for one in body.get("notes", []):
+            self.records.setdefault(session, {})[one["name"]] = one["digest"]
+        record = self.records.get(session, {})
+        return {"session_id": session, "notes": [{"name": name, "digest": value}
+                                                 for name, value in sorted(record.items())]}
+
+    def end(self, session: str) -> None:
+        """The session returns its lease, and its record ends with it."""
+        self.leases.discard(session)
+        self.records.pop(session, None)
+
+
+@pytest.fixture
+def core(monkeypatch, project) -> Core:
+    """A core that runs in the project and holds the lease of session s-1."""
+    found = Core(project, "s-1")
+    monkeypatch.setattr(se_guidance.sibling("kern_names"), "call", found.call)
+    return found
+
+
+def test_in_a_core_the_record_is_the_sessions_family_and_no_file_is_written(capsys, project, core):
+    asked = ("collect", "--template", "other", "--session", "s-1", "--root", str(project))
+    code, first, _ = run(capsys, *asked)
+    assert code == 0 and first.count("## ") == 3
+    assert sorted(core.records["s-1"]) == ["base", "x", "zzz-lib"]
+    assert core.bodies[0] == {"session_id": "s-1"}, "the first call reads the record"
+    assert not record_file(project, "s-1").exists()
+    code, second, _ = run(capsys, *asked)
+    assert "already printed this session: zzz-lib, base, x" in second and "## " not in second
+    # The record ends with the session's lease: the next call prints every note again.
+    core.end("s-1")
+    code, ended, _ = run(capsys, *asked)
+    assert ended.count("## ") == 3
+
+
+def test_a_core_that_holds_no_lease_of_the_session_leaves_the_record_to_the_file(capsys, project, core):
+    asked = ("collect", "--template", "other", "--session", "s-2", "--root", str(project))
+    run(capsys, *asked)
+    assert "s-2" not in core.records and record_file(project, "s-2").is_file()
+    code, second, _ = run(capsys, *asked)
+    assert "already printed this session: zzz-lib, base, x" in second and "## " not in second
+
+
+def test_the_notes_of_the_file_count_beside_the_cores(capsys, project, core, monkeypatch):
+    """A session printed to before its core ran keeps those notes printed once a core runs."""
+    kern_names = se_guidance.sibling("kern_names")
+    monkeypatch.setattr(kern_names, "call", lambda *_args, **_kw: None)
+    run(capsys, "collect", "--tags", "testing", "--session", "s-1", "--root", str(project))
+    assert record_file(project, "s-1").is_file()
+    monkeypatch.setattr(kern_names, "call", core.call)
+    code, out, _ = run(capsys, "collect", "--template", "other", "--session", "s-1", "--root", str(project))
+    assert "already printed this session: zzz-lib, base\n" in out and "## x" in out
+    assert sorted(core.records["s-1"]) == ["x"], "the core gets only what this call printed"
+
+
+def test_forget_clears_the_record_in_the_core_and_its_file(capsys, project, core):
+    asked = ("collect", "--template", "other", "--session", "s-1", "--root", str(project))
+    run(capsys, *asked)
+    record_file(project, "s-1").parent.mkdir(parents=True)
+    record_file(project, "s-1").write_text('base: "0"\n', encoding="utf-8")
+    code, out, _ = run(capsys, "forget", "--session", "s-1", "--root", str(project))
+    assert (code, out) == (0, f"cleared the guidance record of session s-1 in the core and "
+                              f"{record_file(project, 's-1').as_posix()}\n")
+    assert core.bodies[-1] == {"session_id": "s-1", "clear": True}
+    assert not record_file(project, "s-1").exists()
+    code, again, _ = run(capsys, *asked)
+    assert again.count("## ") == 3 and "already printed" not in again
+
+
+def test_forget_without_a_core_removes_the_file_and_without_a_record_says_so(capsys, project):
+    asked = ("collect", "--template", "other", "--session", "s-1", "--root", str(project))
+    run(capsys, *asked)
+    code, out, _ = run(capsys, "forget", "--session", "s-1", "--root", str(project))
+    assert (code, out) == (0, f"cleared the guidance record of session s-1 in "
+                              f"{record_file(project, 's-1').as_posix()}\n")
+    code, out, _ = run(capsys, "forget", "--session", "s-1", "--root", str(project))
+    assert (code, out) == (0, "session s-1 keeps no guidance record\n")
+    code, out, _ = run(capsys, "forget", "--session", "../x", "--root", str(project))
+    assert code == 2 and "is no session id" in out
+
+
+def test_without_a_core_in_the_checkout_the_door_answers_none(tmp_path):
+    """No standing file, no core: the record's caller falls back to its file."""
+    kern_names = se_guidance.sibling("kern_names")
+    assert kern_names.call(tmp_path, "call.core.guidance", {"session_id": "s"}) is None
+    assert kern_names.call(None, "call.core.guidance", {"session_id": "s"}) is None
+
+
 def long_project(root: Path, count: int, size: int) -> None:
     for index in range(count):
         note(root, f"guidance/long/n{index}.md", f"n{index}", body=f"n{index} " + "word " * (size // 5))
