@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """Every suite run resolves its dependencies again, and its verdict is keyed by what it resolved
 (docs/modules.md "The lock"): se.lock and uv.lock are ignored local caches no repository commits,
 so a dependency that moved on the same tree finds no verdict, and a failed run names each one that
