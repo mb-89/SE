@@ -187,7 +187,7 @@ func TestTheRepositoriesComeFromSeTomlBesideTheHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	same(t, "names", names, []string{"alice/SE", "alice/obs", "alice/kern", "alice/obs-html"})
+	same(t, "names", names, []string{"alice/SE", "alice/obs", "alice/kern", "alice/obs-html", "alice/obs-html-style-generic"})
 }
 
 func project(t *testing.T, config string) string {
@@ -205,7 +205,7 @@ func project(t *testing.T, config string) string {
 
 func TestABareRepositoryTakesTheOwnerOfTheConfigCheckoutOrigin(t *testing.T) {
 	defer git.Use(gitfake.New())()
-	config := project(t, "[timeline]\nrepositories = [\"project\", \"bob/tool\"]\n")
+	config := project(t, "[work]\nrepositories = [\"project\", \"bob/tool\"]\n")
 	if _, err := git.Run(context.Background(), filepath.Dir(config), "config", "remote.origin.url", "git@example.com:alice/project.git"); err != nil {
 		t.Fatal(err)
 	}
@@ -218,9 +218,9 @@ func TestABareRepositoryTakesTheOwnerOfTheConfigCheckoutOrigin(t *testing.T) {
 
 func TestABareRepositoryWithoutAnOriginIsASetupError(t *testing.T) {
 	defer git.Use(gitfake.New())()
-	config := project(t, "[timeline]\nrepositories = [\"project\"]\n")
+	config := project(t, "[work]\nrepositories = [\"project\"]\n")
 	_, err := timeline.Repositories(context.Background(), config, nil)
-	want := "timeline: [timeline] repositories in " + config + " names a bare repository: " + filepath.Dir(config) +
+	want := "timeline: [work] repositories in " + config + " names a bare repository: " + filepath.Dir(config) +
 		" has no origin remote, so SE's home cannot be known"
 	if err == nil || err.Error() != want {
 		t.Fatalf("%v", err)
@@ -228,12 +228,12 @@ func TestABareRepositoryWithoutAnOriginIsASetupError(t *testing.T) {
 }
 
 func TestRepositoriesThatAreNoNamesAreRefused(t *testing.T) {
-	for _, config := range []string{"[timeline]\nrepositories = []\n", "[timeline]\nrepositories = [\"a b\"]\n",
-		"[timeline]\nrepositories = [1]\n", "[timeline]\nrepositories = [\"o/a/b\"]\n"} {
+	for _, config := range []string{"[work]\nrepositories = []\n", "[work]\nrepositories = [\"a b\"]\n",
+		"[work]\nrepositories = [1]\n", "[work]\nrepositories = [\"o/a/b\"]\n"} {
 		path := filepath.Join(t.TempDir(), "se.toml")
 		os.WriteFile(path, []byte(config), 0o644)
 		_, err := timeline.Repositories(context.Background(), path, nil)
-		want := "timeline: [timeline] repositories in " + path + " must be <repo> or <owner>/<repo> strings"
+		want := "timeline: [work] repositories in " + path + " must be <repo> or <owner>/<repo> strings"
 		if err == nil || err.Error() != want {
 			t.Errorf("%q: %v", config, err)
 		}
@@ -241,7 +241,7 @@ func TestRepositoriesThatAreNoNamesAreRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "se.toml")
 	os.WriteFile(path, []byte("[project]\n"), 0o644)
 	if _, err := timeline.Repositories(context.Background(), path, nil); err == nil ||
-		err.Error() != "timeline: "+path+" has no [timeline] repositories ('timeline')" {
+		err.Error() != "timeline: "+path+" has no [work] repositories ('work')" {
 		t.Errorf("%v", err)
 	}
 }

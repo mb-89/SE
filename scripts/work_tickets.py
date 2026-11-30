@@ -9616,7 +9616,8 @@ FLEET_PAGES = 5
 @dataclass(frozen=True)
 class Finding:
     """One thing the fleet check found: its kind, its issue, its pull request and branch where
-    there are some, what is wrong, the remedy and the open issues it holds up."""
+    there are some, what is wrong, the remedy, the open issues it holds up and the role whose step
+    the remedy is, whose work queue lists it under Stuck ("" for none)."""
 
     kind: str
     issue: int
@@ -9625,6 +9626,7 @@ class Finding:
     pull: int | None = None
     branch: str | None = None
     holds: tuple[int, ...] = ()
+    role: str = ""
 
     @property
     def stuck(self) -> bool:
@@ -9708,17 +9710,16 @@ def started_at(comments: object) -> datetime | None | str:
     return max(times)
 
 
-def fleet_branches(root: Path) -> dict[str, datetime]:
-    """Origin's branches, each with the committer time of its tip, fetched with git."""
+def origin_branches(root: Path) -> dict[str, datetime]:
+    """Origin's branches, each with the committer time of its tip, fetched first through git's door:
+    SE's Go origin component's read (components/origin, asked `se origin branches` through
+    scripts/go_door.py)."""
     checked_git(root, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*")
-    listed = checked_git(root, "for-each-ref", "--format=%(refname:lstrip=3)%09%(committerdate:iso-strict)",
-                         "refs/remotes/origin/")
-    branches = {}
-    for line in listed.splitlines():
-        name, _, when = line.partition("\t")
-        if name and name != "HEAD" and when:
-            branches[name] = datetime.fromisoformat(when)
-    return branches
+    try:
+        answer = go_door.ask(["origin", "branches"], {"dir": str(root)})
+    except go_door.GoDoorError as error:
+        raise QueueError(f"origin's branches: {error}") from None
+    return {name: datetime.fromisoformat(when.replace("Z", "+00:00")) for name, when in answer.items()}
 
 
 def unlisted(data: object, key: str) -> list[dict[str, object]]:
@@ -9768,7 +9769,7 @@ class Fleet:
         return pulls
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class FileFleet:
@@ -9796,7 +9797,7 @@ class FileFleet:
         return self.pull_list
 
     def branches(self) -> dict[str, datetime]:
-        return fleet_branches(self.root)
+        return origin_branches(self.root)
 
 
 class RelayFleet(Fleet):
@@ -9922,7 +9923,7 @@ def fleet_answer(door: object, now: datetime, lease: timedelta, repository: str,
         request["blockers"] = [issue(raw, str(raw.get("state") or "closed").lower())
                                for raw in map(door.issue, answer["unread"]) if raw]
     return [Finding(item["kind"], item["issue"], item["what"], item["remedy"], pull=item["pull"],
-                    branch=item["branch"], holds=tuple(item["holds"] or ()))
+                    branch=item["branch"], holds=tuple(item["holds"] or ()), role=item.get("role") or "")
             for item in answer["findings"]]
 
 
@@ -9953,13 +9954,15 @@ def fleet_report(found: list[Finding], as_json: bool) -> str:
     if as_json:
         return json.dumps({"healthy": not stuck, "findings": [
             {"kind": f.kind, "issue": f.issue, "pull": f.pull, "branch": f.branch, "what": f.what,
-             "remedy": f.remedy, "holds": list(f.holds)} for f in found]}, indent=2)
+             "remedy": f.remedy, "holds": list(f.holds), "role": f.role} for f in found]}, indent=2)
     lines = [] if stuck else ["healthy"]
     for finding in found:
         pull = f" PR #{finding.pull}" if finding.pull else ""
         issue = f" #{finding.issue}" if finding.issue else ""
         lines += [f"{finding.kind}{issue}{pull}: {finding.what}",
                   f"  remedy: {finding.remedy}"]
+        if finding.role:
+            lines.append(f"  work queue: Stuck for {finding.role}")
     return "\n".join(lines)
 
 
@@ -11846,7 +11849,8 @@ def filing_gate(root: Path, step: str, request: dict[str, object]) -> dict[str, 
                                  repository_name(root), ages=fleet_ages(root))
             report = fleet_report(found, False)
             answer = {"stuck": sum(1 for finding in found if finding.stuck),
-                      "lines": [line for line in report.splitlines() if line != "healthy"] if found else []}
+                      "lines": [line for line in report.splitlines() if line != "healthy"] if found else [],
+                      "findings": json.loads(fleet_report(found, True))["findings"]}
         else:
             answer = {"plan": fleet_plan(repo, str(request["base"])).text()}
     return {**answer, "printed": printed.getvalue()}

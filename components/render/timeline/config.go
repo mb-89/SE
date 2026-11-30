@@ -20,13 +20,14 @@ func (e *SetupError) Error() string { return e.Message }
 
 func setup(format string, args ...any) error { return &SetupError{fmt.Sprintf(format, args...)} }
 
-// repositoryName is one entry of `[timeline] repositories`, `<repo>` or `<owner>/<repo>`, each part
+// repositoryName is one entry of `[work] repositories`, `<repo>` or `<owner>/<repo>`, each part
 // of re's \w, dots and dashes.
 var repositoryName = regexp.MustCompile(`^(?:[\pL\pN_.-]+/)?[\pL\pN_.-]+$`)
 
-// Repositories is se.toml's `[timeline] repositories` in the file config: the one list of the
-// repositories the page shows, each `<owner>/<repo>`; a bare `<repo>` lies beside the home of the
-// config's checkout, read from its origin through kern's git door where h is nil.
+// Repositories is se.toml's `[work] repositories` in the file config: the work root where no host
+// opens one, as where CI builds the page (components/work-queue Roots), and the repositories the
+// page shows, each `<owner>/<repo>`; a bare `<repo>` lies beside the home of the config's
+// checkout, read from its origin through kern's git door where h is nil.
 func Repositories(ctx context.Context, config string, h *home.Home) ([]string, error) {
 	data, err := os.ReadFile(config)
 	var parsed map[string]any
@@ -35,12 +36,12 @@ func Repositories(ctx context.Context, config string, h *home.Home) ([]string, e
 	}
 	var entries any
 	if err == nil {
-		section, ok := parsed["timeline"]
+		section, ok := parsed["work"]
 		switch table, isTable := section.(map[string]any); {
 		case !ok:
-			err = fmt.Errorf("'timeline'")
+			err = fmt.Errorf("'work'")
 		case !isTable:
-			err = fmt.Errorf("the timeline entry is no table")
+			err = fmt.Errorf("the work entry is no table")
 		default:
 			if entries, ok = table["repositories"]; !ok {
 				err = fmt.Errorf("'repositories'")
@@ -48,7 +49,7 @@ func Repositories(ctx context.Context, config string, h *home.Home) ([]string, e
 		}
 	}
 	if err != nil {
-		return nil, setup("timeline: %s has no [timeline] repositories (%v)", config, err)
+		return nil, setup("timeline: %s has no [work] repositories (%v)", config, err)
 	}
 	list, _ := entries.([]any)
 	var names []string
@@ -61,7 +62,7 @@ func Repositories(ctx context.Context, config string, h *home.Home) ([]string, e
 		names = append(names, name)
 	}
 	if len(names) == 0 {
-		return nil, setup("timeline: [timeline] repositories in %s must be <repo> or <owner>/<repo> strings", config)
+		return nil, setup("timeline: [work] repositories in %s must be <repo> or <owner>/<repo> strings", config)
 	}
 	bare := false
 	for _, name := range names {
@@ -73,7 +74,7 @@ func Repositories(ctx context.Context, config string, h *home.Home) ([]string, e
 	if h == nil {
 		found, err := checkoutHome(ctx, filepath.Dir(config))
 		if err != nil {
-			return nil, setup("timeline: [timeline] repositories in %s names a bare repository: %v", config, err)
+			return nil, setup("timeline: [work] repositories in %s names a bare repository: %v", config, err)
 		}
 		h = &found
 	}

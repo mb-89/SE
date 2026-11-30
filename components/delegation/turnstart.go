@@ -1,10 +1,15 @@
 package delegation
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
+	"time"
+
+	workqueue "se/components/work-queue"
 )
 
 // turn-start: what SE reads at each turn's start, in one call: the pause state, the escalations,
@@ -12,6 +17,7 @@ import (
 // and the fleet's findings, read at once while the checkout syncs; a part whose read fails names its
 // cause, never taken for empty (rule gen-003). And the queue's GitHub reads as a plan for the
 // session's tools, where gh is not usable (`queue-plan`), which work_tickets.py's queue prints too.
+// Its last lines are the head of SE's work queue over what it read (nextLines).
 
 func init() {
 	startHandlers["turn-start"] = runTurnStart
@@ -36,18 +42,13 @@ func (env Env) queuePlan(ctx context.Context, repo Repo, allRepos bool) (Plan, e
 	if err != nil {
 		return Plan{}, err
 	}
-	held := append(append([]string{}, notStartable...), waitingOnPerson...)
-	keys := map[string]bool{}
-	for _, l := range held {
-		keys[l] = true
-	}
 	steps := []Step{
 		pauseStep(repo),
 		{Tool: "list_issues", Arguments: with(ownerRepo(repo), "state", "OPEN", "labels", listed("escalated"), "perPage", 100),
 			Note: "each issue listed is an escalation"},
 		delivered,
 		{Tool: "list_issues", Arguments: with(ownerRepo(repo), "state", "OPEN", "labels", listed("work", "ready"), "perPage", 100),
-			Note: "startable: none of the labels " + strings.Join(sortedKeys(keys), ", ") + ", no assignee, no open blocker (its native links, or a routed issue's Blocked by), no branch yet (or only an unused claim: a branch behind main with no commit of its own) and no part a box leases (`se box sweep` lists them)"},
+			Note: "startable: none of the labels " + notStartableLabels() + ", no assignee, no open blocker (its native links, or a routed issue's Blocked by), no branch yet (or only an unused claim: a branch behind main with no commit of its own) and no part a box leases (`se box sweep` lists them)"},
 	}
 	if limited {
 		steps = append(steps, env.runningStep(ctx, repo))
@@ -207,7 +208,76 @@ func (env Env) turnStartLines(p turnParts, repo Repo, claims func([]*Obj) []stri
 			lines = append(lines, "  "+Str(line))
 		}
 	}
-	return lines
+	return append(lines, nextLines(p, repo, env.Now().UTC())...)
+}
+
+// nextLines are the turn start's last lines: the head of SE's work queue (components/work-queue)
+// over what the turn start read, with its step; a part not read leaves the queue partial, never
+// read as empty.
+func nextLines(p turnParts, repo Repo, now time.Time) []string {
+	slug := repo.Slug()
+	issue := func(item *Obj, labels ...string) map[string]any {
+		m := objMap(item)
+		names := setOf(append(labelNames(item), labels...))
+		list := []any{}
+		for _, name := range sortedKeys(names) {
+			list = append(list, map[string]any{"name": name})
+		}
+		m["repo"], m["state"], m["labels"] = slug, "open", list
+		return m
+	}
+	issues, pulls, findings := []any{}, []any{}, []any{}
+	for _, item := range p.escalations {
+		issues = append(issues, issue(item, "escalated"))
+	}
+	for _, c := range p.startable {
+		issues = append(issues, issue(c.item, "work", "ready"))
+	}
+	for _, item := range p.claimed {
+		issues = append(issues, issue(item, InProgressLabel))
+	}
+	for _, pull := range p.delivered {
+		m := objMap(pull)
+		m["repo"], m["state"], m["base"] = slug, "open", map[string]any{"ref": ""}
+		pulls = append(pulls, m)
+	}
+	if p.fleet != nil {
+		if listed, ok := objMap(p.fleet)["findings"].([]any); ok {
+			findings = listed
+		}
+	}
+	read := []error{p.escErr, p.deliveredErr, p.workErr, p.capErr, p.fleetErr}
+	complete := true
+	for _, err := range read {
+		complete = complete && err == nil
+	}
+	request := map[string]any{"repositories": []string{slug}, "home": slug, "base": "", "complete": complete,
+		"now": now.Format(time.RFC3339), "since": now.Format(time.RFC3339),
+		"issues": issues, "pulls": pulls, "findings": findings}
+	if p.capErr == nil && p.limited {
+		request["capacity"] = p.slots
+	}
+	data, _ := json.Marshal(request)
+	q, err := workqueue.Answer(bytes.NewReader(data))
+	if err != nil {
+		return []string{"Next: not read: " + errText(err)}
+	}
+	head := workqueue.Of(q, workqueue.SE)
+	if len(head) == 0 {
+		return []string{"Next: not read: the work queue named nothing for SE"}
+	}
+	where := ""
+	if head[0].Number != 0 {
+		where = " #" + itoa(head[0].Number)
+	}
+	return []string{"Next: " + head[0].Place + ":" + where + " " + head[0].Title, "  step: " + head[0].Step}
+}
+
+// objMap is o as plain JSON values, as the work queue reads a request.
+func objMap(o *Obj) map[string]any {
+	m := map[string]any{}
+	_ = json.Unmarshal([]byte(Dumps(o, false)), &m)
+	return m
 }
 
 func runTurnStart(ctx context.Context, env Env, a Args) (int, error) {

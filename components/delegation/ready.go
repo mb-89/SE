@@ -19,12 +19,6 @@ func init() { startHandlers["ready"] = runReady }
 // FleetLabel marks a field report's issue, which no worker starts.
 const FleetLabel = "field-report"
 
-// notStartable are the labels that keep a work issue from starting, whatever its others say.
-var notStartable = []string{BacklogLabel, FleetLabel, InProgressLabel, OffTemplateLabel}
-
-// waitingOnPerson are the labels of an issue that waits on a person.
-var waitingOnPerson = []string{PersonLabel, "escalated"}
-
 // candidate is a ready work issue as ready_and_claimed reads it.
 type candidate struct {
 	item *Obj
@@ -74,39 +68,6 @@ func stateOf(item *Obj) blockerState {
 	return blockerState{strings.ToLower(Str(item.Get("state"))), strings.ToLower(reason)}
 }
 
-// held is one blocker that still holds an issue, and why.
-type held struct {
-	number int
-	why    string
-}
-
-// holdingBlockers are the blockers the body's Blocked by names that still hold it: open, closed as
-// not planned, or not read where states has none (work_tickets.py holding_blockers).
-func holdingBlockers(body string, states map[int]*blockerState) []held {
-	var found []held
-	for _, n := range fleet.Blockers(body) {
-		s, ok := states[n]
-		switch {
-		case !ok || s == nil:
-			found = append(found, held{n, "not read"})
-		case s.state != "closed":
-			found = append(found, held{n, "open"})
-		case s.reason == "not_planned":
-			found = append(found, held{n, "closed as not planned"})
-		}
-	}
-	return found
-}
-
-// heldBy names the blockers that hold an issue: `#4 (open), #9 (not read)`.
-func heldBy(found []held) string {
-	parts := make([]string, len(found))
-	for i, h := range found {
-		parts[i] = fmt.Sprintf("#%d (%s)", h.number, h.why)
-	}
-	return strings.Join(parts, ", ")
-}
-
 func hasLabel(item *Obj, names []string) bool {
 	for _, have := range labelNames(item) {
 		for _, name := range names {
@@ -150,7 +111,7 @@ func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowEx
 	}
 	var startable []candidate
 	for _, item := range listed {
-		if hasLabel(item, notStartable) || hasLabel(item, waitingOnPerson) || assigned(item) {
+		if startableWhy(repo, item, false) != "" {
 			continue
 		}
 		if parts := partsOf(item); len(parts) > 0 && leases[parts[0]] != nil {
@@ -158,14 +119,15 @@ func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowEx
 		}
 		startable = append(startable, candidate{item})
 	}
-	states := map[int]*blockerState{}
-	for _, item := range append(append([]*Obj{}, listed...), active...) {
-		states[Int(item.Get("number"))] = &blockerState{"open", ""}
+	open := append(append([]*Obj{}, listed...), active...)
+	isOpen := map[int]bool{}
+	for _, item := range open {
+		isOpen[Int(item.Get("number"))] = true
 	}
 	named := map[int]bool{}
 	for _, c := range startable {
 		for _, n := range fleet.Blockers(Str(c.item.Get("body"))) {
-			if _, ok := states[n]; !ok {
+			if !isOpen[n] {
 				named[n] = true
 			}
 		}
@@ -178,37 +140,30 @@ func (env Env) readyAndClaimed(ctx context.Context, repo Repo, allRepos, allowEx
 			return
 		})
 	}
-	read := map[int]*blockerState{}
+	read := map[int]*Obj{}
 	var mu sync.Mutex
 	for n := range named {
 		calls = append(calls, func() error {
 			item, err := g.obj("issues/" + itoa(n))
 			mu.Lock()
 			defer mu.Unlock()
-			if err == nil {
-				s := stateOf(item)
-				read[n] = &s
-			} else {
-				read[n] = nil // not read: it holds its candidates (rule gen-003)
+			if err != nil {
+				item = nil // not read: it holds its candidates (rule gen-003)
 			}
+			read[n] = item
 			return nil
 		})
 	}
 	if err := concurrently(calls...); err != nil {
 		return nil, nil, err
 	}
-	for n, s := range read {
-		states[n] = s
-	}
 	var found []candidate
 	for i, c := range startable {
-		holding := holdingBlockers(Str(c.item.Get("body")), states)
-		for _, h := range holding {
-			if h.why == "not read" {
-				fmt.Fprintf(env.Stderr, "ready: #%d is held: its blocker #%d could not be read\n", c.number(), h.number)
-			}
+		why := blockedWhy(repo, c.item, open, read)
+		if strings.Contains(why, "could not be read") {
+			fmt.Fprintf(env.Stderr, "ready: #%d is held: %s\n", c.number(), why)
 		}
-		if verdicts[i] && len(holding) == 0 {
+		if verdicts[i] && why == "" {
 			found = append(found, c)
 		}
 	}

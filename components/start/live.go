@@ -22,6 +22,7 @@ const liveWait = 300 * time.Millisecond
 const (
 	fleetName = "fleet/findings"
 	retroName = "retro-due/due"
+	queueName = "work-queue/queue"
 )
 
 // CoreNames is each of names as the core in the checkout at root holds it; nil where no core runs
@@ -122,6 +123,17 @@ func LiveWork(names Object) Object {
 				"open": orEmpty(retro["overhaul_open"]), "issues": retro["issues"], "from": "kern"}
 		}
 	}
+	// The work queue's head for SE (components/work-queue), from a complete read only.
+	if queue, ok := names[queueName].(map[string]any); ok && queue["complete"] == true {
+		list, _ := queue["entries"].([]any)
+		for _, e := range list {
+			if item, _ := e.(map[string]any); item["role"] == "se" {
+				work["queue"] = map[string]any{"place": item["place"], "repo": item["repo"], "number": item["number"],
+					"title": item["title"], "step": item["step"], "from": "kern"}
+				break
+			}
+		}
+	}
 	if len(work) == 0 {
 		return nil
 	}
@@ -130,5 +142,5 @@ func LiveWork(names Object) Object {
 
 // CoreWork is LiveWork of the core in the checkout at root.
 func CoreWork(ctx context.Context, root string) Object {
-	return LiveWork(CoreNames(ctx, root, []string{fleetName, retroName}))
+	return LiveWork(CoreNames(ctx, root, []string{fleetName, retroName, queueName}))
 }

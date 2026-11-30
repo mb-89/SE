@@ -207,20 +207,6 @@ func TestStartWithoutCreateRefusesAWorktreeOffItsBranch(t *testing.T) {
 	}
 }
 
-// The blockers that hold an issue are those of its own repository its Blocked by lists: open, closed
-// as not planned, or not read; one in a comment, another repository's or an address is none.
-func TestHoldingBlockersReadsOnlyTheListsSameRepositoryNumbers(t *testing.T) {
-	body := "## Blocked by\n\n- #4\n- #5 <!-- #6 -->\n- owner/other#3\n- https://example.com/owner/repo/issues/7\n- #8\n- #9\n"
-	states := map[int]*blockerState{4: {"open", ""}, 5: {"closed", "completed"}, 8: {"closed", "not_planned"}}
-	want := []held{{4, "open"}, {8, "closed as not planned"}, {9, "not read"}}
-	if got := holdingBlockers(body, states); !reflect.DeepEqual(got, want) {
-		t.Fatalf("held by %v, want %v", got, want)
-	}
-	if got := holdingBlockers("", nil); len(got) != 0 {
-		t.Fatalf("no Blocked by holds %v", got)
-	}
-}
-
 // roundsDoor answers like GitHub and lets a call end only once every call of its round has started,
 // so reads made one after the other would wait out the bound; waited counts those that did.
 type roundsDoor struct {

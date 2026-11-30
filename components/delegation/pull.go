@@ -45,11 +45,9 @@ func partOfIssue(item *Obj) string {
 	return implicitPart(Int(item.Get("number")))
 }
 
-// takeable is whether a box may take a ready issue at all: none of the labels that keep it from
-// starting, nothing waiting on a person, no assignee.
-func takeable(item *Obj) bool {
-	return !hasLabel(item, notStartable) && !hasLabel(item, waitingOnPerson) && !assigned(item)
-}
+// takeable is whether a box may take a ready issue at all, as the work queue's Startable reads its
+// labels and assignees (queue.go).
+func takeable(repo Repo, item *Obj) bool { return startableWhy(repo, item, false) == "" }
 
 func createdAt(item *Obj) time.Time {
 	at, _ := time.Parse(time.RFC3339, Str(item.Get("created_at")))
@@ -93,7 +91,7 @@ func (env Env) readyIssues(ctx context.Context, g gitHub) ([]*Obj, error) {
 	}
 	var found []*Obj
 	for _, item := range listed {
-		if takeable(item) {
+		if takeable(g.repo, item) {
 			found = append(found, item)
 		}
 	}

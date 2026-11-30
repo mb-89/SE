@@ -446,9 +446,9 @@ func (env Env) cloudStart(a Args) bool {
 }
 
 // heldClaimIssue is work issue number as start takes it on this checkout's own open claim: the claim
-// counts whenever it was made, so the issue need not be labelled ready, only labelled work and none
-// of notStartable but in-progress, which an open claim may carry. Nil where this checkout holds no
-// open claim of it, and start reads the ready issues.
+// counts whenever it was made, so the issue need only be startable as it was claimed (asClaimed),
+// by the work queue's Startable. Nil where this checkout holds no open claim of it, and start reads
+// the ready issues.
 func (env Env) heldClaimIssue(ctx context.Context, g gitHub, number int, repo Repo) (*candidate, error) {
 	branch := claimedBranchHere(env.Root, number)
 	if branch == "" {
@@ -462,7 +462,7 @@ func (env Env) heldClaimIssue(ctx context.Context, g gitHub, number int, repo Re
 		return nil, err
 	}
 	issue := read.Record()
-	if !hasLabel(issue, []string{"work"}) || hasLabel(issue, []string{BacklogLabel, FleetLabel, OffTemplateLabel}) {
+	if startableWhy(repo, issue, true) != "" {
 		return nil, nil
 	}
 	return &candidate{item: issue}, nil
@@ -658,35 +658,12 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	if Int(issue.Get("number")) != number || !truthy(issue.Get("title")) {
 		return "", "", "", refuse("start: the issue read is not #%d: give issue_read's answer of it", number)
 	}
-	labels := map[string]bool{}
-	for _, l := range labelNames(issue) {
-		labels[l] = true
-	}
 	branch := startBranch(env.Root, number, issue)
 	_, _, held := env.ownClaim(ctx, number, repo, branch) // an own claim counts, ready or not
-	if !labels["work"] || (!held && !labels["ready"]) {
-		named := "nothing"
-		if len(labels) > 0 {
-			named = strings.Join(sortedKeys(labels), ", ")
-		}
-		return "", "", "", refuse("Issue #%d is not startable: it is labelled %s, not work and ready", number, named)
+	if why := startableWhy(repo, issue, held); why != "" {
+		return "", "", "", refuse("Issue #%d is not startable: %s", number, why)
 	}
-	var off []string
-	blocks := false
-	for _, l := range notStartable {
-		if labels[l] {
-			off = append(off, l)
-			blocks = blocks || !(held && l == InProgressLabel)
-		}
-	}
-	if blocks {
-		set := map[string]bool{}
-		for _, l := range off {
-			set[l] = true
-		}
-		return "", "", "", refuse("Issue #%d is not startable: it is labelled %s", number, strings.Join(sortedKeys(set), ", "))
-	}
-	if err := refuseHeldStart(number, issue, a.Str("blockers")); err != nil {
+	if err := refuseHeldStart(repo, number, issue, a.Str("blockers")); err != nil {
 		return "", "", "", err
 	}
 	delivered, err := env.deliveredCount(ctx, repo, a.Str("delivered"), "start")
@@ -757,21 +734,16 @@ func (env Env) startHandedOff(ctx context.Context, number int, repo Repo, a Args
 	return path, url, branch, nil
 }
 
-// refuseHeldStart refuses start without gh while the issue is held: by a native link its answer
-// counts, or by an issue its Blocked by names that is open, closed as not planned, or whose state
-// is not known, the states from the blockers file.
-func refuseHeldStart(number int, issue *Obj, blockersFile string) error {
-	if summary, ok := issue.Get("issue_dependencies_summary").(*Obj); ok {
-		if linked := Int(summary.Get("blocked_by")); linked > 0 {
-			return refuse("Issue #%d is not startable: %d issue(s) linked as blocking it are still open", number, linked)
-		}
+// refuseHeldStart refuses start without gh while a blocker holds the issue, as the work queue's
+// Blocked reads it: a native link its answer counts, or an issue its Blocked by names that is open,
+// closed as not planned, or whose state is not known, the states from the blockers file.
+func refuseHeldStart(repo Repo, number int, issue *Obj, blockersFile string) error {
+	numbers := fleet.Blockers(Str(issue.Get("body")))
+	read := map[int]*Obj{}
+	for _, n := range numbers {
+		read[n] = nil
 	}
-	body := Str(issue.Get("body"))
-	if len(fleet.Blockers(body)) == 0 {
-		return nil
-	}
-	states := map[int]*blockerState{}
-	if blockersFile != "" {
+	if blockersFile != "" && len(numbers) > 0 {
 		data, err := jsonAnswer(blockersFile, "blockers")
 		if err != nil {
 			return err
@@ -789,26 +761,25 @@ func refuseHeldStart(number int, issue *Obj, blockersFile string) error {
 		}
 		for _, v := range list {
 			if o, ok := v.(*Obj); ok && o.Has("number") {
-				s := stateOf(o)
-				states[Int(o.Get("number"))] = &s
+				read[Int(o.Get("number"))] = o
 			}
 		}
 	}
-	holding := holdingBlockers(body, states)
-	if len(holding) == 0 {
+	why := blockedWhy(repo, issue, nil, read)
+	if why == "" {
 		return nil
 	}
 	var unread []string
-	for _, h := range holding {
-		if h.why == "not read" {
-			unread = append(unread, "#"+itoa(h.number))
+	for _, n := range numbers {
+		if read[n] == nil {
+			unread = append(unread, "#"+itoa(n))
 		}
 	}
 	remedy := ""
-	if len(unread) > 0 {
+	if len(unread) > 0 && strings.Contains(why, "could not be read") {
 		remedy = "; read " + strings.Join(unread, ", ") + " with your GitHub tools (issue_read, method get), save the answers unchanged as one JSON list and pass --blockers <file> (" + WithoutGh + ")"
 	}
-	return refuse("Issue #%d is not startable: its Blocked by holds it: %s%s", number, heldBy(holding), remedy)
+	return refuse("Issue #%d is not startable: %s%s", number, why, remedy)
 }
 
 // refuseFullStart refuses start without gh where the worker limit is reached, the workers running

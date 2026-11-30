@@ -48,12 +48,14 @@ and the workflow `.github/workflows/docs.yml` builds and publishes it to GitHub 
 to `main`; a failed build publishes nothing, so the previous artifact stays.
 
 The Timeline, `timeline.html` beside the documentation, builds itself from the issues and
-releases of the repositories in `se.toml` `[timeline]`: SE, obs, kern and obs-html (a bare name
-lies beside SE's home). The same workflow rebuilds it hourly and on each issue event.
+releases of the work root's repositories, as `se.toml` `[work] repositories` names them where CI
+builds it (a bare name lies beside SE's home). The same workflow rebuilds it hourly and on each
+issue event.
 
 It is one obs table, a row per issue or release: its repository, place, date, number, title and
-status. It groups the rows by place (Today, Waiting for integrator, Needs you, Next, Backlog, Done),
-puts the newest first in each, and pages them; a backlog idea shows as waiting for your input.
+status; each issue's place is the lane the [work queue](fleet.md#work-queue) gives it. It groups
+the rows by place (Today, Waiting for integrator, Needs you, Next, Backlog, Done), puts the newest
+first in each, and pages them; a backlog idea shows as waiting for your input.
 
 When the page opens, it asks GitHub for what changed since the hourly snapshot and shows that where
 GitHub answers. An issue whose open pull request carries its field report waits for the integrator.
