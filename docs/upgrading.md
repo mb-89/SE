@@ -762,6 +762,7 @@ On main, released as 17.0.0 at the next release.
     templates, so update it first.
 - **Check:** `git grep -nE '(se_)?templates\.py'` prints no command line, and
   `se templates list --owned` names `tests/test_*.py: python-test`.
+
 ### A landing starts no worker, and keeps the integrator's scope
 
 - **Change:** `integrate`'s close-out claims and starts nothing itself, on a local device as in
@@ -798,6 +799,20 @@ On main, released as 17.0.0 at the next release.
   scripts and workflows by `se public-check` and `se public-check rewrite`, with the same options.
 - **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
   and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
+
+### RUNME reads its entries from se.toml: RUNME.conf is gone
+
+- **Change:** `RUNME.sh` and `RUNME.ps1` read the project's entries from `se.toml` `[runme]
+  lines`, one TOML string each, and read no `RUNME.conf` (`RUNME.sh`'s header owns the format).
+  - Each entry keeps the meaning its `RUNME.conf` line had: `path`, `need`, `get` and `run`.
+  - RUNME reads a 'literal' string, or a "basic" one with no escape but `\"` and `\\`, each on
+    one line; another refuses, naming its line.
+- **Steps:** copy SE's `RUNME.sh` and `RUNME.ps1` into the project, then move each line of its
+  `RUNME.conf` but the comments, in order and unchanged, into `se.toml` as a literal string of
+  `[runme] lines`, such as `lines = ['need git command git', 'run <tool>']`.
+  - Delete `RUNME.conf`, and its line in `.gitattributes`.
+- **Check:** `git ls-files RUNME.conf` prints nothing, and `./RUNME.sh --help` prints the tool's
+  help.
 
 ## obs 6
 
