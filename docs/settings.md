@@ -67,6 +67,16 @@ between columns, as obs-components prints it. SE's start reports its offers
 ([`se.toml`](modules.md#setoml)). Nobody types it after the first, and a landing never moves it: each
 landing only records its release kind, and the version moves when SE asks for a release.
 
+A repository made from the `software` template keeps its version in `release.toml` at its root
+instead, its one owner: se.toml then names none, and each command that reads it refuses both.
+
+Each landing is the release there. Before the suite, it writes the version its kind gives after
+the integration branch's into the merge and runs `release_build`. The push cuts the tag through
+the repository's own `release.yml`, so nothing calls `release`, which only names the version.
+
+A `release.toml` that se.toml `[binary] release` names is that binary's, which
+[Component versions](#component-versions) assign, as kern's; se.toml stays the project's owner.
+
 Each integration is a first-parent commit whose message starts `Integrate <branch>` and states its
 kind in the trailer `Release-kind: major|minor|patch`: the merge `integrate` builds, and on the
 integration branch the one commit it lands as ([Landing on main](#landing-on-main)).
