@@ -363,6 +363,18 @@ def fake_processes() -> fake_programs.FakeProcesses:
 
 
 @pytest.fixture
+def issue_rule_passes() -> None:
+    """deliver and integrate ask the issue rule of the Go delivery component, `se delivery
+    issue-rule` (scripts/work_tickets.py `issue_rule`), whose Go tests hold its verdicts
+    (components/delivery): for a test of what they do besides, the process door's fake answers it
+    `passed`; a test of a refusal hands its own handler, which wins. A test that runs the real
+    programs (a spawns mark) is left alone."""
+    backend = process_door.BACKEND
+    if isinstance(backend, fake_programs.FakeProcesses):
+        backend.on(fake_programs.is_se_delivery, fake_programs.se_delivery({"issue-rule": "passed\n"}))
+
+
+@pytest.fixture
 def fake_shell() -> fake_programs.FakeProcesses:
     """The shell door's fake of this test (tests/fake_processes.py), for its handlers: each shell
     the code under test starts (`sh RUNME.sh`, a command line) answered by `fake_shell.on(...)`; a

@@ -8,7 +8,8 @@ Each call runs `se <verb> <lead> <flags>` through the process door, the request'
 stdin and the answer's JSON on its stdout: `se template <verb>` (scripts/template_door.py),
 `se retro-due count` (scripts/retro.py `countdowns`), `se queue <command>` (scripts/work_tickets.py
 `queue_status` and `queue_command`, a command line whose answer is its stdout, stderr and exit
-code).
+code). A script command whose implementation is a component's routes to its verb with the
+caller's standard streams (`route`), such as `work_tickets.py identity` to `se delivery identity`.
 
 In SE's own checkout (`own_checkout`: the call is for this SE and made inside it) the binary is
 the one built from its tree (`tree_binary`, rebuilt where the tree changed), so a check there runs
@@ -41,6 +42,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -284,6 +286,40 @@ def call(words: list[str], request: dict | None = None, *, root: Path = ROOT, an
     if done.returncode not in answered:
         raise GoDoorError((done.stderr or done.stdout or f"se {' '.join(words[:2])} failed").strip())
     return done.returncode, done.stdout
+
+
+def knows(binary_: str, words: list[str]) -> bool:
+    """Whether `binary_` answers `se <words>` (a verb and its lead): its `<words> --help` exits 0,
+    where a binary older than the verb or the lead answers a usage error."""
+    try:
+        done = process_door.run([binary_, *words, "--help"], capture_output=True, text=True, encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    return done.returncode == 0
+
+
+def route(words: list[str], *, root: Path = ROOT) -> int:
+    """Run `se <words>` with this process's standard streams, as the script command it stands for
+    printed and read them, and answer its exit code: the route of a script command whose
+    implementation is the Go component's (`work_tickets.py identity` runs `se delivery identity`).
+    The binary is the session's where it knows the verb's lead (`knows`), else it is built from
+    SE's own `components/` into a folder of its own and run from this process's working
+    directory, so a relative path the command takes (`--worktree .`) names the caller's checkout,
+    not SE's `components/`."""
+    chosen = binary(root)
+    env = {**os.environ, "SE_ROOT": str(ROOT)}  # the checkout whose scripts the verb calls out to
+    if knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
+        try:
+            return process_door.run([chosen, *words], env=env).returncode
+        except FileNotFoundError:
+            raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no "
+                              "components/ to build it from; install SE's binary (docs/install.md)") from None
+    with tempfile.TemporaryDirectory(prefix="se-route-") as folder:
+        built = str(Path(folder) / ("se.exe" if os.name == "nt" else "se"))
+        done = process_door.run(["go", "build", "-o", built, "./cmd/se"], cwd=ROOT / "components", env=env)
+        if done.returncode != 0:
+            return done.returncode
+        return process_door.run([built, *words], env=env).returncode
 
 
 def ask(words: list[str], request: dict, *, root: Path = ROOT, answered: tuple[int, ...] = (0,)) -> dict:

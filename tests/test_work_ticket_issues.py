@@ -29,13 +29,12 @@ SPEC = importlib.util.spec_from_file_location("work_tickets", PROJECT / "scripts
 work_tickets = importlib.util.module_from_spec(SPEC)
 sys.modules.setdefault("work_tickets", work_tickets)
 SPEC.loader.exec_module(work_tickets)
-TESTED_MAIN = work_tickets.tested_main
 REAL_GITHUB = work_tickets.GitHub
 REAL_HAND_OFF = work_tickets.hand_off
 
 # Every test's git is the door's fake (tests/fake_git.py), held to real git by tests/test_git_door.py,
 # and the scripts a test plants for a project's commands run in this process (`planted_scripts`).
-pytestmark = pytest.mark.usefixtures("fake_git_door", "planted_scripts")
+pytestmark = pytest.mark.usefixtures("fake_git_door", "planted_scripts", "issue_rule_passes")
 
 
 def script_path(invocation: fake_programs.Invocation) -> Path | None:
@@ -70,13 +69,12 @@ def missing_program(invocation: fake_programs.Invocation) -> None:
     raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
 
 
-
 @pytest.fixture
 def accepted(monkeypatch):
     """The tree is acceptable on the integration branch: a test of what deliver and push do besides
     the one acceptance, whose own tests are tests/test_push_guard.py."""
-    monkeypatch.setattr(work_tickets, "acceptance", lambda root, commit: [])
-    monkeypatch.setattr(work_tickets, "run_acceptance", lambda root: None)
+    monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
 
 @pytest.fixture
 def planted_scripts() -> None:
@@ -270,41 +268,13 @@ NOW = datetime(2026, 11, 23, 8, 30, tzinfo=timezone.utc)
 
 def with_refs(report: str, number: int = 5) -> str:
     """A work pull request's description as `work_tickets.py pr-body` writes it: the reference to
-    its work issue first, then the field report, which integrate's issue rule reads (pr_issues.py)."""
+    its work issue first, then the field report, which integrate's issue rule reads (se delivery issue-rule)."""
     return f"Fixes #{number}\n\n{report}"
 
 
 def reported_at(tip: str) -> str:
     """COMPLETE_REPORT describing the branch at `tip`."""
     return COMPLETE_REPORT.replace("**Branch tip:** `abc1234`", f"**Branch tip:** `{tip}`")
-
-def answer_questions(report: str) -> str:
-    """`report`, as field-report --draft writes it, with each standing question answered None, or
-    "The tests." where None does not answer it."""
-    open_ended = {item["name"] for item in work_tickets.standing_fields() if not item["none_ok"]}
-    return re.sub(r"^(### [^\n]+\n\n)<!-- (\w+): [^\n]*-->$",
-                  lambda match: match[1] + ("The tests." if match[2] in open_ended else "None."),
-                  report, flags=re.MULTILINE)
-
-
-def fill_evidence_rows(report: str) -> str:
-    """`report` with its evidence rows, its Release kind's reason and its standing questions
-    filled in."""
-    return answer_questions(report).replace("|---|---|---|---|", "|---|---|---|---|\n" + EVIDENCE_ROWS).replace(
-        "<reason>", "adds an example command")
-
-
-def draft_complete_field_report(worktree: Path) -> Path:
-    report = worktree / ".se" / "work" / "field-report.md"
-    report.parent.mkdir(parents=True, exist_ok=True)
-    work_tickets.draft_field_report(worktree, report)
-    report.write_text(
-        fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
-            "**Result:** complete | partial", "**Result:** complete"
-        ),
-        encoding="utf-8",
-    )
-    return report
 
 
 class FakeGh:
@@ -409,11 +379,8 @@ def gh(monkeypatch) -> FakeGh:
     monkeypatch.setattr(work_tickets, "run_gh", fake)
     monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
     monkeypatch.setattr(work_tickets, "current_branch", lambda root: BRANCH)
-    monkeypatch.setattr(work_tickets, "tested_main", lambda root: "abc1234")
     monkeypatch.setattr(work_tickets, "branch_tip", lambda root: TIP)
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
-    # The worktree is no git repository; tests/test_work_tickets.py runs the guard on a real one.
-    monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     return fake
 
 
@@ -472,20 +439,6 @@ def two_authors(tmp_path: Path) -> tuple[Path, Path]:
     return issue_file, comments_file
 
 
-def test_the_field_report_check_names_who_wrote_each_comment(tmp_path, capsys):
-    """The field-report check's refusal of unread comments carries the flag; refresh's report holds
-    it too (se issues refresh, components/delegation answers_python_test.go)."""
-    issue_file, comments_file = two_authors(tmp_path)
-    issue = work_tickets.issue_record(json.loads(issue_file.read_text(encoding="utf-8")),
-                                      json.loads(comments_file.read_text(encoding="utf-8")))
-    error = work_tickets.unread_comments_error(
-        {"count": 0, "newest": ""}, work_tickets.comment_state(issue["comments"]),
-        issue["comments"])
-    assert f"- 2026-11-04T11:00:00Z Owner: {URL}#issuecomment-4100\n" in str(error)
-    assert (f"- 2026-11-04T12:00:00Z stranger: {URL}#issuecomment-4101 [not the repository "
-            "owner]\n") in str(error)
-
-
 def test_the_relay_read_of_the_comments_carries_the_flag_too(tmp_path):
     issue_file, comments_file = two_authors(tmp_path)
 
@@ -533,388 +486,11 @@ def test_message_reads_a_template_s_text(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out) == fields
     assert work_tickets.main(["message", "read", "stop-report", "--text", text]) == 1
 
-
-def test_field_report_draft_writes_the_template_between_its_markers_and_files_no_issue(
-        worktree, gh, capsys):
-    gh.issue["labels"] = [{"name": "work"}, {"name": "repo:example"}, {"name": "discovery"}]
-    run(worktree, "intake", "--issue", "5")
-    gh.calls.clear()
-    report = worktree / "report.md"
-    assert run(worktree, "field-report", "--draft", str(report)) == 0
-    draft = report.read_text(encoding="utf-8")
-    assert draft.startswith(BEGIN + "\n") and draft.rstrip().endswith(END)
-    assert "**Work issue:** #5  **Branch:** `feature/example-20261104`" in draft
-    assert "Pull request:" not in draft  # the report is the pull request's own description
-    assert "**Tested against `main`:** `abc1234`" in draft
-    assert "**Release kind:** minor — <reason>" in draft  # the prefix only proposes the kind
-    assert '## User requirement (quoted back)\n\n> make it "work", please\n' in draft
-    delivered = draft.split("## Delivered", 1)[1].split("## Not delivered", 1)[0]
-    assert "[Discovery evidence index](.se/work/probe/evidence.md)" in delivered
-    assert "## Not delivered" in draft and "## Retro" in draft
-    assert all(f"### {item['heading']}\n" in draft.split("## Retro", 1)[1]
-               for item in work_tickets.standing_fields())
-    report.write_text(
-        fill_evidence_rows(draft).replace(
-            "**Result:** complete | partial", "**Result:** complete"
-        ),
-        encoding="utf-8",
-    )
-
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-    assert all(call[:2] == ["issue", "view"] for call in gh.calls)  # reads only; no issue filed
-
-
-def test_field_report_draft_and_check_support_an_authorized_fix_without_an_issue(
-        worktree, gh, capsys):
-    report = worktree / "report.md"
-    assert run(worktree, "field-report", "--draft", str(report), "--authorized-fix") == 0
-    draft = report.read_text(encoding="utf-8")
-    assert "**Work issue:** none, authorized fix" in draft
-    assert "authorized-fix cannot be used with a work issue" not in capsys.readouterr().err
-    report.write_text(
-        fill_evidence_rows(draft).replace(
-            "**Result:** complete | partial", "**Result:** complete"
-        ).replace("## Not delivered\n\n", "## Not delivered\n\nNone.\n", 1),
-        encoding="utf-8",
-    )
-
-    assert run(worktree, "field-report", "--check", str(report)) == 0
-    assert "declares an authorized fix without a work issue" in capsys.readouterr().out
-    assert gh.calls == []
-
-
-@pytest.mark.parametrize(("result", "not_delivered"), [
-    ("partial", "None."),
-    ("complete", "Requirement 2 remains."),
-])
-def test_an_authorized_fix_without_an_issue_cannot_leave_partial_work(
-        worktree, gh, capsys, result, not_delivered):
-    report = worktree / "report.md"
-    assert run(worktree, "field-report", "--draft", str(report), "--authorized-fix") == 0
-    draft = fill_evidence_rows(report.read_text(encoding="utf-8"))
-    draft = draft.replace("## Not delivered\n\n", "## Not delivered\n\nNone.\n", 1)
-    draft = draft.replace("**Result:** complete | partial", f"**Result:** {result}")
-    draft = draft.replace("## Not delivered\n\nNone.", f"## Not delivered\n\n{not_delivered}")
-    report.write_text(draft, encoding="utf-8")
-
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert "must be complete and have `None` under `## Not delivered`" in capsys.readouterr().err
-    assert gh.calls == []
-
-
-def test_a_field_report_that_leaves_a_standing_question_out_is_refused(worktree, gh, capsys):
-    run(worktree, "intake", "--issue", "5")
-    question = work_tickets.standing_fields()[4]["heading"]
-    left_out = re.sub(rf"### {re.escape(question)}\n\nNone\.\n\n", "", COMPLETE_REPORT)
-    assert left_out != COMPLETE_REPORT
-    report = worktree / "report.md"
-    report.write_text(left_out, encoding="utf-8")
-
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert f'section "## Retro": {question} is missing' in capsys.readouterr().err
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-def test_field_report_draft_names_the_configured_integration_branch_and_its_commit(
-        worktree, gh, monkeypatch):
-    monkeypatch.setattr(work_tickets, "tested_main", TESTED_MAIN)
-    fake_git.init(worktree, "-b", "next")
-    git_ok("-C", str(worktree), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-           "commit", "-q", "--allow-empty", "-m", "base")
-    commit = git_run(worktree, "rev-parse", "--short", "HEAD", check=True).stdout.strip()
-    git_ok("-C", str(worktree), "switch", "-q", "-c", BRANCH)
-    (worktree / "se.toml").write_text('[project]\nintegration_branch = "next"\n', encoding="utf-8")
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-
-    assert run(worktree, "field-report", "--draft", str(report)) == 0
-    assert f"**Tested against `next`:** `{commit}`" in report.read_text(encoding="utf-8")
-
-
-def test_field_report_draft_uses_the_se_template_when_project_has_none(worktree, gh):
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    report = worktree / "report.md"
-
-    assert not (worktree / ".github" / "pull_request_template.md").exists()
-    assert run(worktree, "field-report", "--draft", str(report)) == 0
-    draft = report.read_text(encoding="utf-8")
-    assert BEGIN in draft and "## Delivered" in draft
-
-
-def test_field_report_refuses_unfilled_or_unmarked_reports(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    unfilled = "**Work issue:** #<n>  **Branch:** `<branch>` `<integration branch>` `<commit>`\n"
-    report.write_text(f"{BEGIN}\n{unfilled}{END}\n", encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    error = capsys.readouterr().err
-    assert "unfilled placeholder #<n>" in error and "unfilled placeholder <branch>" in error
-    assert "unfilled placeholder <commit>" in error
-    assert "unfilled placeholder <integration branch>" in error
-
-    report.write_text(COMPLETE_REPORT.replace(BEGIN, ""), encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert (f"Field report report.md holds no field report: the report goes between the lines "
-            f"{BEGIN} and {END}") in capsys.readouterr().err
-
-    monkeypatch.setattr(work_tickets, "current_branch", lambda root: "main")
-    assert run(worktree, "field-report", "--draft", str(worktree / "other.md")) == 1
-    assert "does not match the work issue's claimed branch" in capsys.readouterr().err
-
-
-def test_field_report_refuses_a_placeholder_added_to_its_template(
-    worktree, gh, monkeypatch, tmp_path, capsys
-):
-    text = work_tickets.field_report_template()
-    monkeypatch.setattr(work_tickets, "field_report_template", lambda: text.replace(
-        "**Result:**", "**Reviewed on:** <date>  **Result:**", 1))
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    report.write_text(f"{BEGIN}\n**Work issue:** #5  **Reviewed on:** <date>  "
-                      "**Result:** complete\n\n## Delivered\n\n"
-                      "| Work issue item | Result | Commits | Evidence |\n|---|---|---|---|\n"
-                      + EVIDENCE_ROWS + f"\n{END}\n", encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert "unfilled placeholder <date>" in capsys.readouterr().err
-
-
-def test_field_report_may_mention_placeholders_below_its_header(worktree, gh, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT.replace(
-        "## Spec gaps\n\nNone.", "## Spec gaps\n\nThe draft fills `#<n>`, `<branch>` and `<commit>`."
-    ), encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-@pytest.mark.parametrize(("result", "accepted"), [
-    ("complete", True),
-    ("partial", True),
-    ("complete | partial", False),
-    ("unknown", False),
-])
-def test_field_report_requires_an_exact_result_header(worktree, gh, capsys, result, accepted):
-    run(worktree, "intake", "--issue", "5")
-    report = draft_complete_field_report(worktree)
-    report.write_text(
-        report.read_text(encoding="utf-8").replace(
-            "**Result:** complete", f"**Result:** {result}"
-        ),
-        encoding="utf-8",
-    )
-
-    assert run(worktree, "field-report", "--check", str(report)) == (0 if accepted else 1)
-    if not accepted:
-        assert "header (above the first section): Result must be exactly complete or partial" in (
-            capsys.readouterr().err)
-
-
-@pytest.mark.parametrize(("row", "replacement", "named"), [
-    ("| Requirement 2 | complete | `abc1234` | `test`: passed |\n", "", "Requirement 2"),
-    ("| Acceptance 2 | complete | `abc1234` | `test`: passed |",
-     "| Acceptance 2 | complete | `abc1234` | |", "Acceptance 2"),
-], ids=["missing-row", "empty-evidence-cell"])
-def test_field_report_refuses_missing_or_empty_evidence(
-        worktree, gh, capsys, row, replacement, named):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    assert run(worktree, "field-report", "--draft", str(report)) == 0
-    report.write_text(fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
-        row, replacement), encoding="utf-8")
-
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert named in capsys.readouterr().err
-
-
-def test_field_report_accepts_not_delivered_requirement(worktree, gh, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    assert run(worktree, "field-report", "--draft", str(report)) == 0
-    report.write_text(
-        fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
-            "**Result:** complete | partial", "**Result:** partial"
-        ).replace(
-            "| Requirement 2 | complete | `abc1234` | `test`: passed |\n", ""
-        ).replace("## Not delivered\n\n", "## Not delivered\n\nRequirement 2 was narrowed.\n"),
-        encoding="utf-8",
-    )
-
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-@pytest.mark.parametrize(("change", "message"), [
-    (lambda report: report, None),
-    (lambda report: report.replace("  **Result:** complete", ""),
-     'header (above the first section): missing "**Result:**"; the template\'s line: '
-     "**Work issue:** #<n>  **Branch:** `<branch>`  **Result:** complete | partial"),
-    (lambda report: report.replace("**Tested against `main`:** `abc1234`\n", ""),
-     'header (above the first section): missing "**Tested against `<integration branch>`:**"'),
-    (lambda report: report.replace(
-        "| Work issue item | Result | Commits | Evidence |\n|---|---|---|---|\n" + EVIDENCE_ROWS,
-        "| Work issue item | Evidence |\n|---|---|\n"
-        + "\n".join(f"| {item} | `test`: passed |" for item in (
-            "Requirement 1", "Requirement 2", "Acceptance 1", "Acceptance 2"))),
-     'section "## Delivered": table header | Work issue item | Evidence | does not match the '
-     "template's | Work issue item | Result | Commits | Evidence |"),
-    (lambda report: report.replace("| Acceptance 2 | complete | `abc1234` | `test`: passed |",
-                                   "| Acceptance 2 | `test`: passed |"),
-     'section "## Delivered": table row | Acceptance 2 | `test`: passed | has 2 columns; '
-     "the template's table has 4"),
-    (lambda report: report.replace("`test`: passed |", "`a \\| b`: passed |"), None),
-    (lambda report: report.replace("## Review responses\n\nNone\n\n", ""),
-     'missing section "## Review responses"; the template has the heading '
-     '"## Review responses"'),
-    (lambda report: report.replace("**Commit groupings:** None", ""),
-     'section "## Delivered": missing "**Commit groupings:**"; the template\'s line: '
-     "**Commit groupings:** None"),
-    (lambda report: report.replace(
-        "| Decision | Alternatives | Rationale | Confidence |\n|---|---|---|---|", "None"),
-     None),
-    (lambda report: report.replace(
-        "| Decision | Alternatives | Rationale | Confidence |\n|---|---|---|---|", "Chose A."),
-     'section "## Decisions": missing its table; the template\'s header row: '
-     "| Decision | Alternatives | Rationale | Confidence |"),
-    (lambda report: report.replace("**Branch:** `feature/example-20261104`", "**Branch:** `<branch>`"),
-     "header (above the first section): unfilled placeholder <branch>"),
-    (lambda report: report.replace("| Requirement 2 | complete | `abc1234` | `test`: passed |\n", ""),
-     "missing evidence for: Requirement 2"),
-], ids=["complete", "no-result", "no-tested-against", "two-column-table", "short-row", "escaped-pipe",
-        "no-review-responses", "no-groupings", "decisions-none", "decisions-prose", "placeholder", "no-evidence"])
-def test_field_report_check_validates_against_the_template_without_github(
-        worktree, gh, capsys, change, message):
-    run(worktree, "intake", "--issue", "5")
-    gh.calls.clear()
-    report = worktree / "report.md"
-    report.write_text(change(COMPLETE_REPORT), encoding="utf-8")
-
-    code = run(worktree, "field-report", "--check", str(report))
-    captured = capsys.readouterr()
-    assert all(call[:2] == ["issue", "view"] for call in gh.calls)  # reads only, for the comments
-    if message is None:
-        assert code == 0, captured.err
-        assert "Field report report.md follows the template" in captured.out
-    else:
-        assert code == 1
-        assert "Field report report.md does not follow the template" in captured.err
-        assert "the se checkout's .github/pull_request_template.md:" in captured.err
-        assert str(work_tickets.TEMPLATES) not in captured.err
-        assert message in captured.err
-
-
-def test_field_report_check_takes_the_issue_body_from_a_file_or_refuses_without_one(
-        worktree, capsys):
-    worktree.mkdir(exist_ok=True)
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT.replace(
-        "| Requirement 2 | complete | `abc1234` | `test`: passed |\n", ""), encoding="utf-8")
-
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert "run intake, or save the work issue's body to a file and pass --issue-body" in (
-        capsys.readouterr().err)
-
-    issue = worktree / "issue.md"
-    issue.write_text(BODY, encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue)) == 1
-    assert "missing evidence for: Requirement 2" in capsys.readouterr().err
-    issue.write_text(BODY.replace("2. Issue tooling in `scripts/work_tickets.py`.\n", ""),
-                     encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue)) == 0
-
-
 def test_the_work_issue_template_offers_the_optional_owner_step_section():
     template = (Path(__file__).resolve().parents[1] / ".github" / "ISSUE_TEMPLATE" / "work.md"
                 ).read_text(encoding="utf-8")
     assert "\n## Owner step\n" in template
     assert work_tickets.owner_steps(template) == []  # its guidance is a comment: no step
-
-
-def with_requirement_3(report: str) -> str:
-    row = "| Requirement 2 | complete | `abc1234` | `test`: passed |\n"
-    return report.replace(row, row + row.replace("Requirement 2", "Requirement 3"))
-
-
-SIX_REQUIREMENTS = BODY.replace(
-    "2. Issue tooling in `scripts/work_tickets.py`.\n",
-    "".join(f"{n}. Requirement text {n}.\n" for n in range(2, 6)),
-).replace("## Acceptance", "## Changes after filing\n\n6. Added after filing.\n\n## Acceptance")
-
-
-def six_requirement_report(rows: range) -> str:
-    row = "| Requirement 1 | complete | `abc1234` | `test`: passed |\n"
-    return COMPLETE_REPORT.replace(
-        row + "| Requirement 2 | complete | `abc1234` | `test`: passed |\n",
-        "".join(row.replace("Requirement 1", f"Requirement {n}") for n in rows),
-    )
-
-
-@pytest.mark.parametrize(("rows", "refused"), [(range(1, 6), True), (range(1, 7), False)],
-                         ids=["lacks-row-6", "has-row-6"])
-def test_field_report_check_counts_requirements_under_changes_after_filing(
-        worktree, capsys, rows, refused):
-    worktree.mkdir(exist_ok=True)
-    issue = worktree / "issue.md"
-    issue.write_text(SIX_REQUIREMENTS, encoding="utf-8")
-    report = worktree / "report.md"
-    report.write_text(six_requirement_report(rows), encoding="utf-8")
-
-    code = run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue))
-    error = capsys.readouterr().err
-    if refused:
-        assert code == 1
-        assert 'missing evidence for: Requirement 6 (under "Changes after filing")' in error
-    else:
-        assert code == 0, error
-
-
-def test_field_report_check_records_the_branch_tip_of_its_worktree(tmp_path, capsys):
-    root = tmp_path / "worker"
-    fake_git.init(root, "-b", BRANCH)
-    git_ok("-C", str(root), "-c", "user.name=mb", "-c", "user.email=mb", "commit", "-q",
-           "--allow-empty", "-m", "work")
-    git_ok("-C", str(root), "branch", "main")  # the integration branch the check's guard diffs against
-    tip = git_run(root, "rev-parse", "HEAD", check=True).stdout.strip()
-    report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    report.write_text(COMPLETE_REPORT.replace("**Branch tip:** `abc1234`", "**Branch tip:** `<tip>`"), encoding="utf-8")
-    issue.write_text(BODY, encoding="utf-8")
-
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 1
-    assert ("Branch tip must be the branch's commit; field-report --check --worktree <worktree> "
-            "fills it from the branch") in capsys.readouterr().err
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue),
-                              "--worktree", str(root)]) == 0
-    assert f"**Branch tip:** `{tip}`\n" in report.read_text(
-        encoding="utf-8")
-
-
-def test_field_report_check_takes_a_stale_re_integration_kind_line_as_no_statement(tmp_path):
-    """The Re-integration kind is gone: every landing records its report's Release kind, so a
-    report still carrying the old line passes, and the line decides nothing."""
-    report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    report.write_text(COMPLETE_REPORT.replace(
-        "**Branch tip:** `abc1234`", "**Branch tip:** `abc1234`  **Re-integration kind:** large"),
-        encoding="utf-8")
-    issue.write_text(BODY, encoding="utf-8")
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 0
-
-
-def test_field_report_check_needs_no_worktree_and_names_the_option_where_it_needs_one(
-        tmp_path, capsys):
-    report = tmp_path / "report.md"
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    issue = tmp_path / "issue.md"
-    issue.write_text(BODY, encoding="utf-8")
-
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 0
-    assert "Field report report.md follows the template" in capsys.readouterr().out
-
-    assert work_tickets.main(["field-report", "--check", str(report)]) == 1
-    assert ("pass --issue-body <file>, or --worktree <worktree> to read intake's snapshot"
-            in capsys.readouterr().err)
-
-    assert work_tickets.main(["field-report", "--draft", str(report)]) == 1
-    assert "field-report --draft needs --worktree <worktree>" in capsys.readouterr().err
 
 
 def test_the_integration_reads_the_report_from_the_pull_request_description(worktree, gh):
@@ -981,149 +557,6 @@ def test_missing_gh_names_the_command_the_tool_and_the_without_gh_section(worktr
     assert "the se checkout's guidance/" in error
     se_root = Path(work_tickets.__file__).resolve().parents[1]
     assert "## Without gh" in (se_root / section).read_text(encoding="utf-8")
-
-
-def test_field_report_check_refuses_comments_after_intake_until_they_are_recorded_as_read(
-        worktree, gh, capsys):
-    gh.comment("C1", "Started.")
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-    gh.comment("C2", "Requirement 2 also covers the docs.")
-    capsys.readouterr()
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    error = capsys.readouterr().err
-    assert f"dispatcher: {URL}#issuecomment-C2" in error
-    assert "issuecomment-C1" not in error
-    assert ("Read them, apply them or answer them in the field report's Review responses, then "
-            "record them as read: work_tickets.py comments-read --count 2 --newest C2") in error
-
-    assert run(worktree, "comments-read", "--count", "2", "--newest", "C2") == 0
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-def test_field_report_check_takes_the_comments_by_hand_without_gh(worktree, gh, monkeypatch, capsys):
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    issue = worktree / "issue.md"
-    issue.write_text(BODY, encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-    check = ["field-report", "--check", str(report), "--issue-body", str(issue)]
-
-    assert run(worktree, "comments-read", "--count", "1", "--newest", "C1") == 0
-    assert run(worktree, *check) == 1
-    assert "body-read --body-file <file>" in capsys.readouterr().err
-    assert run(worktree, "body-read", "--body-file", str(issue)) == 0
-    assert run(worktree, *check) == 1
-    assert "pass --comment-count <n> --newest-comment <id>" in capsys.readouterr().err
-    assert run(worktree, *check, "--comment-count", "1", "--newest-comment", "C1") == 0
-    assert run(worktree, *check, "--comment-count", "2", "--newest-comment", "C2") == 1
-    error = capsys.readouterr().err
-    assert "2 comment(s) now, 1 recorded as read; newest now C2, recorded C1" in error
-    assert "comments-read --count 2 --newest C2 --worktree <worktree>" in error
-    assert gh.calls == []
-
-
-def test_field_report_check_refuses_a_body_edited_after_intake_until_it_is_recorded_as_read(
-        worktree, gh, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-    gh.issue["body"] = BODY + "\n## Changes after filing\n\n3. Also the docs.\n"
-    capsys.readouterr()
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    error = capsys.readouterr().err
-    assert f"The body of the work issue {URL} changed after it was last recorded as read" in error
-    assert ('Read its "Changes after filing", apply them, add their evidence rows to the field '
-            "report, then record the body as read: work_tickets.py body-read") in error
-
-    assert run(worktree, "body-read") == 0
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    assert 'missing evidence for: Requirement 3 (under "Changes after filing")' in (
-        capsys.readouterr().err)
-    report.write_text(with_requirement_3(COMPLETE_REPORT), encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-def test_field_report_check_reads_the_body_again_at_delivery_not_as_intake_saved_it(
-        worktree, gh, capsys):
-    """Requirement 4 (issue #1047): a requirement added after intake, its body recorded as read
-    but never applied to the tickets or the report, is refused at delivery: the check reads the
-    issue again and checks the report against that body, not against intake's snapshot."""
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / "report.md"
-    report.write_text(COMPLETE_REPORT, encoding="utf-8")
-    gh.issue["body"] = BODY + "\n## Changes after filing\n\n3. Also the docs.\n"
-    assert run(worktree, "body-read") == 0  # read, and the snapshot still holds intake's body
-    capsys.readouterr()
-
-    assert run(worktree, "field-report", "--check", str(report)) == 1
-    captured = capsys.readouterr()
-    assert f"The work issue {URL} changed after intake read it: Requirement 3 added" in captured.out
-    assert 'missing evidence for: Requirement 3 (under "Changes after filing")' in captured.err
-    report.write_text(with_requirement_3(COMPLETE_REPORT), encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-
-
-def test_deliver_checks_the_report_against_the_body_read_at_delivery(
-        worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pytest.fail("pushed"))
-    gh.issue["body"] = BODY + "\n## Changes after filing\n\n3. Also the docs.\n"
-    assert run(worktree, "body-read") == 0
-    assert run(worktree, "deliver") == 1
-    assert "missing evidence for: Requirement 3" in capsys.readouterr().err
-    assert not any(call[:2] in (["pr", "create"], ["issue", "create"]) for call in gh.calls)
-
-
-def test_field_report_check_takes_the_body_by_hand_without_gh(worktree, gh, monkeypatch, capsys):
-    report = worktree / "report.md"
-    report.write_text(with_requirement_3(COMPLETE_REPORT), encoding="utf-8")
-    issue = worktree / "issue.md"
-    issue.write_text(BODY.replace("\n", "\r\n") + "\n", encoding="utf-8", newline="")
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-    check = ["field-report", "--check", str(report), "--issue-body", str(issue),
-             "--comment-count", "0", "--newest-comment", ""]
-    assert run(worktree, "comments-read", "--count", "0", "--newest", "") == 0
-    assert run(worktree, "body-read", "--body-file", str(issue)) == 0
-    assert run(worktree, *check) == 0, capsys.readouterr().err
-
-    issue.write_text(BODY + "\n## Changes after filing\n\n3. Also the docs.\n", encoding="utf-8")
-    assert run(worktree, *check) == 1
-    error = capsys.readouterr().err
-    assert "The body of the work issue #5 changed after it was last recorded as read" in error
-    assert "add --body-file <file>" in error
-    assert run(worktree, "body-read", "--body-file", str(issue)) == 0
-    assert run(worktree, *check) == 0, capsys.readouterr().err
-    assert gh.calls == []
-
-
-def test_deliver_refuses_a_body_edited_after_intake_before_pushing(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pytest.fail("pushed"))
-    gh.issue["body"] = BODY + "\n## Changes after filing\n\n3. Also the docs.\n"
-    assert run(worktree, "deliver") == 1
-    assert "changed after it was last recorded as read" in capsys.readouterr().err
-    assert not any(call[:2] in (["pr", "create"], ["issue", "create"]) for call in gh.calls)
-
-
-def test_deliver_refuses_comments_after_intake_before_pushing(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pytest.fail("pushed"))
-    gh.comment("C1", "Change of plan.")
-    assert run(worktree, "deliver") == 1
-    assert f"{URL}#issuecomment-C1" in capsys.readouterr().err
-    assert not any(call[:2] in (["pr", "create"], ["issue", "create"]) for call in gh.calls)
 
 
 def test_a_gh_neither_signed_in_nor_answered_over_rest_takes_the_no_gh_path(
@@ -1223,42 +656,20 @@ def test_sync_sets_the_project_identity_where_the_machine_sets_none(main_checkou
     assert commit_identity_after_sync(main_checkout) == "proj <proj>|proj <proj>"
 
 
-def test_sync_prefers_the_machine_public_identity_over_the_project_identity(main_checkout, local_config):
-    (main_checkout / "se.toml").write_text('[project]\nidentity = "proj <proj>"\n', encoding="utf-8")
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text('public_identity = "mb <mb>"\n', encoding="utf-8")
-
-    assert commit_identity_after_sync(main_checkout) == "mb <mb>|mb <mb>"
-
-
-def test_sync_refuses_a_malformed_project_identity_naming_the_file(worktree, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        lambda arguments, **kwargs: pytest.fail(f"sync ran {arguments}"),
-    )
-    (worktree / "se.toml").write_text('[project]\nidentity = "proj"\n', encoding="utf-8")
+def test_sync_stops_where_the_identity_step_refuses_before_it_fetches(worktree, fake_processes, monkeypatch,
+                                                                     capsys, scripted_git):
+    """Sync sets the identity first through `se delivery identity`, whose Go tests hold which
+    identity wins and what a malformed one says (components/delivery/identity_test.go); its
+    refusal stops sync before any fetch or merge."""
+    refusal = f'error: project.identity in {worktree / "se.toml"} must have the form "Name <email>"\n'
+    fake_processes.on(fake_programs.is_se_delivery,
+                      fake_programs.se_delivery({"identity": fake_programs.Answer(1, "", refusal)}))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
 
     assert run(worktree, "sync") == 1
     error = capsys.readouterr().err
-    assert str(worktree / "se.toml") in error
-    assert "Name <email>" in error
-
-
-def test_sync_refuses_a_malformed_public_identity_naming_the_file(
-        worktree, local_config, monkeypatch, capsys):
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        lambda arguments, **kwargs: pytest.fail(f"sync ran {arguments}"),
-    )
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text('public_identity = "mb"\n', encoding="utf-8")
-
-    assert run(worktree, "sync") == 1
-    error = capsys.readouterr().err
-    assert str(local_config) in error
-    assert "Name <email>" in error
+    assert str(worktree / "se.toml") in error and "Name <email>" in error
+    assert not any(call[2] in ("fetch", "merge") for call in scripted_git.calls)
 
 
 def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config):
@@ -1284,304 +695,6 @@ def test_sync_fetches_and_merges_a_configured_mirror(main_checkout, local_config
     work_tickets.sync(main_checkout)
 
     assert (main_checkout / "from-mirror.txt").read_text(encoding="utf-8") == "mirror\n"
-
-
-@pytest.mark.parametrize(
-    "labels",
-    [[{"name": "work"}], [{"name": "work"}, {"name": "discovery"}]],
-    ids=["standard", "discovery"],
-)
-@pytest.mark.usefixtures("accepted")
-def test_deliver_is_idempotent_and_prints_configured_notification(
-        worktree, gh, local_config, monkeypatch, capsys, labels, scripted_git):
-    gh.issue["labels"] = labels
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(  # the public check, a child process, passes
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-    local_config.parent.mkdir(parents=True)
-    local_config.write_text('integrator_session = "ahp-session:/integrator"\n', encoding="utf-8")
-
-    assert run(worktree, "deliver") == 0
-    assert ["-C", str(worktree), "push", "-u", "origin", BRANCH] in scripted_git.calls
-    assert any(call[:2] == ["pr", "create"] for call in gh.calls)
-    assert not any(call[:2] in (["issue", "create"], ["issue", "edit"]) for call in gh.calls)
-    notice = next(line for line in capsys.readouterr().out.splitlines()
-                  if line.startswith("Notify ahp-session:/integrator: "))
-    assert notice == f"Notify ahp-session:/integrator: field report in PR #7 for {BRANCH}"
-    assert interfaces.read("delivery-notice", notice.split(": ", 1)[1]) == {
-        "pr": "7", "branch": BRANCH}
-    description = gh.bodies[-1]
-    assert description.startswith(f"Fixes {URL}\n\n{BEGIN}\n**Work issue:** #5")
-    assert description.endswith(f"{END}\n") and "<!--" not in description.replace(
-        BEGIN, "").replace(END, "") and "\n\n\n" not in description
-    assert f"**Branch tip:** `{TIP}`" in description
-
-    assert run(worktree, "deliver", "--integrator-session", "ahp-session:/other") == 0
-    assert sum(call[:2] == ["pr", "create"] for call in gh.calls) == 1
-    edit = next(call for call in gh.calls if call[:2] == ["pr", "edit"])
-    assert edit[2] == "7" and gh.bodies[-1] == description
-    assert not any(call[:2] == ["issue", "create"] for call in gh.calls)
-    assert "Notify ahp-session:/other: field report in PR #7" in capsys.readouterr().out
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_writes_fixes_for_a_partial_on_every_delivery_and_warns_of_a_piece_naming_no_issue(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    """SE#2207: `deliver` derives the closing word: a partial whose pieces left have their homes
-    lands complete, so its description says `Fixes`, and a redelivery writes the same; a piece
-    naming no issue is warned about, as the landing refuses it, and still delivered."""
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    report = draft_complete_field_report(worktree)
-    text = report.read_text(encoding="utf-8").replace("**Result:** complete", "**Result:** partial")
-    report.write_text(text.replace("## Not delivered\n\n", "## Not delivered\n\n- **R2:** blocked "
-                                   "by kern's release; its home is #12.\n\n", 1), encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.passing)
-
-    assert run(worktree, "deliver") == 0
-    assert "warning: deliver: the landing refuses" not in capsys.readouterr().out
-    description = gh.bodies[-1]
-    assert description.startswith(f"Fixes {URL}\n") and "**Result:** partial" in description
-
-    assert run(worktree, "deliver") == 0
-    assert any(call[:2] == ["pr", "edit"] for call in gh.calls)
-    assert gh.bodies[-1] == description
-    capsys.readouterr()
-
-    report.write_text(report.read_text(encoding="utf-8").replace(
-        "its home is #12.\n", "its home is #12.\n- **R3:** left.\n", 1), encoding="utf-8")
-    assert run(worktree, "deliver") == 0
-    out = capsys.readouterr().out
-    assert ("warning: deliver: the landing refuses this partial delivery until each piece left has "
-            "its home") in out and "these name no issue: R3." in out
-    assert gh.bodies[-1].startswith(f"Fixes {URL}\n") and "- **R3:** left." in gh.bodies[-1]
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_records_the_tip_it_delivers_and_a_later_push_names_the_stale_delivery(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    """docs/fleet.md "Late push": deliver records the delivered tip in the checkout; before it the
-    pre-push hook's guard names no late push, after it a push at another commit is named."""
-    run(worktree, "intake", "--issue", "5")
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-    later = "0123456789abcdef0123456789abcdef01234567"
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", later) == 0
-    assert "late push" not in capsys.readouterr().err
-
-    assert run(worktree, "deliver") == 0
-    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") == {
-        "branch": BRANCH, "tip": TIP}
-    capsys.readouterr()
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", TIP) == 0
-    assert "late push" not in capsys.readouterr().err
-    assert run(worktree, "verified", f"refs/heads/{BRANCH}", later) == 0
-    assert (f"warning: late push: {BRANCH} was delivered at {TIP[:12]} and this push moves it to "
-            f"{later[:12]}: the delivery is now stale") in capsys.readouterr().err
-
-
-def test_a_deliver_that_fails_after_recording_puts_the_record_back(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    run(worktree, "intake", "--issue", "5")
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-
-    def refused(root, branch=None):
-        raise work_tickets.QueueError("push refused")
-
-    monkeypatch.setattr(work_tickets, "push", refused)
-    assert run(worktree, "deliver") == 1
-    assert work_tickets.sibling("late_push").load(worktree / ".se" / "work") is None
-
-
-@pytest.mark.parametrize(
-    ("state", "creates"),
-    [("open", False), ("merged", True), ("closed", True), ("missing", True)],
-)
-@pytest.mark.usefixtures("accepted")
-def test_deliver_uses_only_an_open_pull_request(
-        worktree, gh, monkeypatch, state, creates, scripted_git):
-    run(worktree, "intake", "--issue", "5")
-    if state == "missing":
-        gh.pull_request = None
-    else:
-        gh.pull_request_state = state
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-
-    assert run(worktree, "deliver") == 0
-    assert any(call[:2] == ["pr", "create"] for call in gh.calls) is creates
-
-
-@pytest.mark.parametrize("branch", [BRANCH, "example-work"], ids=["old-name", "name"])
-@pytest.mark.usefixtures("accepted")
-def test_deliver_writes_the_report_into_the_pull_request_on_origin_and_files_no_issue(
-        worktree, gh, monkeypatch, capsys, scripted_git, branch):
-    gh.issue["title"] = branch
-    gh.issue["labels"] = [{"name": "work"}, {"name": "repo:source"}]  # held in owner/repo, for origin's source
-    if "/" not in branch:  # the kind of work is the Package kind's, not the name's
-        gh.issue["body"] = BODY.rstrip() + "\n\n## Package kind\n\nfeat, small.\n"
-    monkeypatch.setattr(work_tickets, "current_branch", lambda root: branch)
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "source.example/owner/source")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-
-    assert run(worktree, "deliver") == 0
-    pr_create = next(call for call in gh.calls if call[:2] == ["pr", "create"])
-    assert pr_create[pr_create.index("--repo") + 1] == "source.example/owner/source"
-    assert pr_create[pr_create.index("--head") + 1] == branch
-    assert pr_create[pr_create.index("--title") + 1] == branch
-    assert BEGIN in gh.bodies[-1]
-    assert "**Release kind:** minor" in gh.bodies[-1]
-    assert not any(call[0] == "issue" and call[1] != "view" for call in gh.calls)
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_publishes_an_authorized_fix_without_a_work_issue(
-        worktree, gh, monkeypatch, capsys):
-    gh.pull_request = None
-    report = worktree / ".se" / "work" / "field-report.md"
-    report.parent.mkdir(parents=True)
-    report.write_text(
-        COMPLETE_REPORT.replace("**Work issue:** #5",
-                                "**Work issue:** none, authorized fix"),
-        encoding="utf-8",
-    )
-    pushed: list[str] = []
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets, "push", lambda root, branch: pushed.append(branch))
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-
-    assert run(worktree, "deliver") == 0
-
-    assert pushed == [BRANCH]
-    assert gh.bodies[-1].startswith(f"Work issue: none, authorized fix\n\n{BEGIN}")
-    assert not any(call[0] == "issue" for call in gh.calls)
-    assert "field report in PR #7" in capsys.readouterr().out
-
-
-def test_deliver_without_origin_refuses_naming_the_remedy(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: None)
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-
-    assert run(worktree, "deliver") == 1
-    assert "has no origin remote" in capsys.readouterr().err
-    assert not any(call[0] == "pr" or call[:2] == ["issue", "create"] for call in gh.calls)
-
-
-def test_deliver_refuses_report_without_evidence(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = worktree / ".se" / "work" / "field-report.md"
-    work_tickets.draft_field_report(worktree, report)
-    report.write_text(
-        report.read_text(encoding="utf-8").replace(
-            "**Result:** complete | partial", "**Result:** complete"
-        ),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-
-    assert run(worktree, "deliver") == 1
-    assert "missing evidence for: Requirement 1" in capsys.readouterr().err
-    assert not any(call[0] == "pr" and call[1] != "list" for call in gh.calls)
-
-
-def major_delivery(worktree: Path, monkeypatch, guide: str, kind: str = "major") -> None:
-    """A delivery at project.version 14.2.0 of origin's `repo` whose report states `kind` and whose
-    merged tree holds the upgrade guide `guide`, every other check passing."""
-    run(worktree, "intake", "--issue", "5")
-    report = draft_complete_field_report(worktree)
-    report.write_text(re.sub(r"\*\*Release kind:\*\* \w+", f"**Release kind:** {kind}",
-                             report.read_text(encoding="utf-8"), count=1), encoding="utf-8")
-    (worktree / "docs").mkdir(exist_ok=True)
-    (worktree / "docs" / "upgrading.md").write_text(f"# Upgrading\n\n{guide}", encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "project_version", lambda root: (14, 2, 0))
-    monkeypatch.setattr(work_tickets, "origin_repository_name", lambda root: "repo")
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets.process_door, "run", fake_programs.passing)
-
-
-@pytest.mark.parametrize(("guide", "kind", "refusal"), [
-    ("## repo 14\n\nThe steps.\n", "major",
-     "Cannot deliver a major release kind: docs/upgrading.md has no section `## repo 15` for this "
-     "breaking release: add it"),
-    ("## repo 15\n\nThe steps.\n\n## repo 14\n\nOld.\n\n## repo 15\n\nMore.\n", "minor",
-     "Cannot deliver this tree: docs/upgrading.md holds a section heading twice: `## repo 15` at "
-     "lines 3 and 11; join each into one section"),
-    ("## repo 15\n\nThe steps.\n", "major", None),
-    ("## repo 14\n\nOld.\n", "minor", None),
-], ids=["major-under-the-released-section", "a-heading-twice", "major-with-its-section", "minor"])
-@pytest.mark.usefixtures("accepted")
-def test_deliver_runs_the_major_guide_gate_on_the_merged_tree_before_it_pushes(
-        worktree, gh, monkeypatch, capsys, scripted_git, guide, kind, refusal):
-    """SE#2235: #2156, #2185 and #2135 learned at landing that their steps stood under `## SE 24`
-    after v24.0.0 shipped, and #2178 opened a second `## SE 25`: deliver refuses both before it
-    pushes, as the landing would."""
-    major_delivery(worktree, monkeypatch, guide, kind)
-    gh.pull_request = None
-
-    if refusal is None:
-        assert run(worktree, "deliver") == 0
-        assert any(call[:2] == ["pr", "create"] for call in gh.calls)
-        return
-    assert run(worktree, "deliver") == 1
-    err = capsys.readouterr().err
-    assert refusal in err and "then deliver again; nothing was pushed" in err
-    assert not any(call[0] == "pr" and call[1] != "list" for call in gh.calls)
-    assert not any("push" in call for call in scripted_git.calls)
-
-
-def test_deliver_refuses_a_report_with_an_invalid_result(worktree, gh, monkeypatch, capsys):
-    run(worktree, "intake", "--issue", "5")
-    report = draft_complete_field_report(worktree)
-    report.write_text(
-        report.read_text(encoding="utf-8").replace(
-            "**Result:** complete", "**Result:** complete | partial"
-        ),
-        encoding="utf-8",
-    )
-    pushes: list[list[str]] = []
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.templates_or(lambda arguments, **kwargs: (
-            pushes.append(arguments) or subprocess.CompletedProcess(arguments, 0, "", "")
-        )),
-    )
-
-    assert run(worktree, "deliver") == 1
-    assert "header (above the first section): Result must be exactly complete or partial" in (
-        capsys.readouterr().err)
-    assert not pushes
 
 
 @pytest.mark.parametrize(("url", "repo"), [
@@ -2112,7 +1225,7 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
     started: list[list[str]] = []
     commands: list[tuple[str, str]] = []
     checks: list[tuple[list[list[str]], bool]] = []
-    guarded: list[tuple[str, Path]] = []
+    guarded: list[tuple[str, str]] = []
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: report)
@@ -2142,9 +1255,8 @@ def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity
         work_tickets, "run_project_checks",
         lambda root, check_commands, temporary: (checks.append((check_commands, temporary)) or "passed"),
     )
-    monkeypatch.setattr(
-        work_tickets, "guard", lambda root, branch, report: guarded.append((branch, report)) or [],
-    )
+    process_door.BACKEND.on(lambda call: fake_programs.is_se_delivery(call) and call.words[2] == "guard", lambda call: (
+        guarded.append((call.words[call.words.index("--branch") + 1], call.words[-1])) or fake_programs.GUARD_PASSES))
     monkeypatch.setattr(work_tickets, "go_startable",
                         lambda root, repo: [{"number": 9}, {"number": 10}, {"number": 11}])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 1 - len(started))
@@ -2499,7 +1611,7 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
     started: list[list[str]] = []
     commands: list[tuple[str, str]] = []
     checks: list[tuple[list[list[str]], bool]] = []
-    guarded: list[tuple[str, Path]] = []
+    guarded: list[tuple[str, str]] = []
     monkeypatch.setattr(work_tickets, "resolve_repo", lambda root, repo: "git.example/owner/tracker")
     monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "github.com/owner/repo")
     # A public mirror takes only the project identity: the landing is the integrator's own commit,
@@ -2537,9 +1649,8 @@ def test_integrate_pushes_a_public_mirror_after_running_the_check(
             raise work_tickets.QueueError("Project check failed")
         return "passed"
     monkeypatch.setattr(work_tickets, "run_project_checks", run_project_checks)
-    monkeypatch.setattr(
-        work_tickets, "guard", lambda root, branch, report: guarded.append((branch, report)) or [],
-    )
+    process_door.BACKEND.on(lambda call: fake_programs.is_se_delivery(call) and call.words[2] == "guard", lambda call: (
+        guarded.append((call.words[call.words.index("--branch") + 1], call.words[-1])) or fake_programs.GUARD_PASSES))
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [{"number": 9}])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 1)
     door = work_tickets.go_door.completed  # a start would ask `se starts start`
@@ -2757,7 +1868,6 @@ def integration_fakes(monkeypatch, head: str, reported: str | None = None,
         work_tickets, "run_gh_with_body", lambda root, args, body: calls.append(args) or "")
     monkeypatch.setattr(work_tickets, "run_project_command", lambda root, command, label: "1 passed")
     monkeypatch.setattr(work_tickets, "run_suite", lambda root, **_: suite_passed(root, "1 passed"))
-    monkeypatch.setattr(work_tickets, "guard", lambda root, branch, report: [])
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo: [])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, **_: 0)
     return calls
@@ -2978,7 +2088,7 @@ def test_integrate_runs_the_checks_and_closes_only_the_pull_request_for_an_autho
     monkeypatch.setattr(work_tickets, "run_gh", run_gh)
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: True)
     monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
-    monkeypatch.setattr(work_tickets, "guard_pushed_tree", lambda root, commit: None)
+    monkeypatch.setattr(work_tickets, "guard_push", lambda root, commit, integration=False: None)
     suite_runner = work_tickets.run_suite
     suite_calls: list[Path] = []
     monkeypatch.setattr(work_tickets, "run_suite",
@@ -3041,6 +2151,36 @@ def test_the_major_landing_gate_reads_the_landing_trees_guide(tmp_path, monkeypa
         assert str(error.value).endswith("deliver it and integrate again; nothing was merged")
     else:
         assert work_tickets.major_guide_gate(tmp_path, trailer) is None
+
+
+@pytest.mark.parametrize(("guide", "kind", "refusal"), [
+    ("## repo 14\n\nThe steps.\n", "major",
+     "Cannot deliver a major release kind: docs/upgrading.md has no section `## repo 15` for this "
+     "breaking release: add it"),
+    ("## repo 15\n\nThe steps.\n\n## repo 14\n\nOld.\n\n## repo 15\n\nMore.\n", "minor",
+     "Cannot deliver this tree: docs/upgrading.md holds a section heading twice: `## repo 15` at "
+     "lines 3 and 11; join each into one section"),
+    ("## repo 15\n\nThe steps.\n", "major", None),
+    ("## repo 14\n\nOld.\n", "minor", None),
+], ids=["major-under-the-released-section", "a-heading-twice", "major-with-its-section", "minor"])
+def test_the_major_guide_gate_refuses_what_the_landing_would(tmp_path, monkeypatch, capsys, guide, kind,
+                                                            refusal):
+    """SE#2235: #2156, #2185 and #2135 learned at landing that their steps stood under `## SE 24`
+    after v24.0.0 shipped, and #2178 opened a second `## SE 25`: the gate `se delivery deliver` asks
+    on the merged tree (`major-guide-gate`, components/delivery
+    TestDeliverRunsTheMajorGuideGateOnTheMergedTreeBeforeItPushes) refuses both before it pushes,
+    as the landing would."""
+    monkeypatch.setattr(work_tickets, "project_version", lambda root: (14, 2, 0))
+    monkeypatch.setattr(work_tickets, "origin_repository_name", lambda root: "repo")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "upgrading.md").write_text(f"# Upgrading\n\n{guide}", encoding="utf-8")
+    code = work_tickets.main(["major-guide-gate", "--worktree", str(tmp_path), "--release-kind", kind,
+                              "--step", "deliver", "--then", "deliver again", "--left", "nothing was pushed"])
+    said = capsys.readouterr()
+    if refusal is None:
+        assert (code, said.out) == (0, "major-guide gate: passed\n")
+        return
+    assert code == 1 and refusal in said.err and "then deliver again; nothing was pushed" in said.err
 
 
 def test_integrate_reuses_the_open_landing_pull_request(main_checkout, monkeypatch, github, capsys):
@@ -4328,11 +3468,8 @@ def test_a_workers_own_split_is_a_partial_like_any_other_and_its_description_say
     report = own_split(COMPLETE_REPORT)
     assert work_tickets.partial_left(report) == ["Piece 2, `tests/test_a.py` (12 sites)", "Piece 3, kern"]
     assert not hasattr(work_tickets, "planned_pieces")
-    issue = {"number": 5, "url": URL, "body": BODY}
-    assert work_tickets.pull_request_body(issue, report).startswith(f"Fixes {URL}\n")
-    assert work_tickets.pull_request_body(issue, COMPLETE_REPORT).startswith(f"Fixes {URL}\n")
-    post_merge = {**issue, "body": POST_MERGE_BODY}
-    assert work_tickets.pull_request_body(post_merge, report).startswith(f"Refs {URL}\n")
+    # Its description says Fixes (se delivery pr-body, components/delivery's
+    # TestAPartialSaysFixesOnEveryDeliveryAndOnlyPostMergeAcceptanceSaysRefs).
 
 
 def test_integrate_without_gh_refuses_a_partial_as_its_homes_native_links_go_unread(
@@ -4382,16 +3519,6 @@ def test_partial_left_is_what_a_partial_left():
         "nothing named under Not delivered"]
     assert work_tickets.partial_left(COMPLETE_REPORT) == []
     assert work_tickets.partial_left(own_split(COMPLETE_REPORT))[0] == "Piece 2, `tests/test_a.py` (12 sites)"
-
-
-def test_pr_body_names_a_partial_with_fixes_the_same_on_every_delivery():
-    """SE#2207: the closing word is derived, never typed: a partial whose pieces left have their
-    homes lands complete, so its description closes the work issue on each delivery."""
-    issue = {"number": 5, "url": URL, "body": BODY}
-    report = partial_without_pieces(COMPLETE_REPORT, "- **R2:** blocked by kern's release, home #12.")
-    first = work_tickets.pull_request_body(issue, report)
-    assert first.startswith(f"Fixes {URL}\n")
-    assert work_tickets.pull_request_body(issue, report) == first
 
 
 def test_a_handed_off_fast_forward_landing_plans_no_merge_and_its_read_back_pushes_main(
@@ -4842,8 +3969,19 @@ def test_integrate_read_back_refuses_a_landing_without_its_verdict_line(
 
 
 def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_checkout, monkeypatch):
-    """SE#1766: integrate runs CI's issue rule (pr_issues.py) on the work pull request, so no
-    project's CI needs to: a description that does not name its work issue lands nothing."""
+    """SE#1766: integrate runs CI's issue rule (`se delivery issue-rule`, whose Go tests hold what it
+    refuses) on the work pull request, so no project's CI needs to: a description it refuses lands
+    nothing, its refusal the integration's."""
+    asked = []
+
+    def refused_rule(invocation):
+        words = invocation.words
+        asked.append((words[3:], Path(words[words.index("--body-file") + 1]).read_text(encoding="utf-8")))
+        return fake_programs.Answer(1, "", "error: pull request #7's description fails the issue rule, which "
+                                    "deliver and integrate run for the project's CI (se delivery pr-issues): it "
+                                    "names no issue; name the work issue in the description's first line, `Refs "
+                                    "<issue url>` (work_tickets.py pr-body writes it); nothing was merged\n")
+    process_door.BACKEND.on(fake_programs.is_se_delivery, fake_programs.se_delivery({"issue-rule": refused_rule}))
     head, calls = delivered_worker(main_checkout, monkeypatch)
     report = reported_at(head)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
@@ -4858,6 +3996,10 @@ def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_che
     assert message.startswith("pull request #7's description fails the issue rule")
     assert "name the work issue in the description's first line, `Refs <issue url>`" in message
     assert "nothing was merged" in message and origin_main(main_checkout) == before
+    [(words, description)] = asked
+    assert description == report, "the rule judges the work pull request's description"
+    assert words[words.index("--what") + 1] == "pull request #7's description"
+    assert words[words.index("--done") + 1] == "nothing was merged"
     assert git_run(main_checkout.parent / "origin.git", "rev-parse", "--verify", "--quiet",
                    "refs/heads/land/feature/worker").returncode != 0, "nothing was pushed"
 
@@ -6044,17 +5186,13 @@ def outside_issue(number: int, body: str = "From the other side.", labels=(), co
             "comments": {"nodes": [{"body": text} for text in comments]}}
 
 
-def test_fleet_issues_carry_the_marker_and_the_field_report_is_no_issue(worktree, gh, capsys):
+def test_fleet_issues_carry_the_marker_and_the_field_report_is_no_issue():
+    """The check of a report written by hand, which fills in its tip alone, is
+    components/delivery's TestFleetIssuesCarryTheMarkerAndTheFieldReportIsNoIssue."""
     for name in ("work", "retro"):
         _, body = work_tickets.issue_template(name)
         assert FLEET_MARKER in body, name
     assert not (work_tickets.TEMPLATES / "field-report.md").exists()
-    run(worktree, "intake", "--issue", "5")
-    by_hand = worktree / "by-hand.md"
-    by_hand.write_text(COMPLETE_REPORT, encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(by_hand)) == 0
-    assert by_hand.read_text(encoding="utf-8") == reported_at(TIP)  # only the tip is filled in
-    assert "marker" not in capsys.readouterr().out
 
 
 class LabelledGh:
@@ -6153,83 +5291,7 @@ def routed(body: str, title: str, routing: str) -> str:
             + "\n".join(lines) + "\n\n### Package kind\n\nfeat\n")
 
 
-@pytest.mark.parametrize(("branch", "kind", "expected"), [
-    ("feat/old-20261116", "Standard, small.", "minor"),
-    ("fix/old-20261116", "Standard (minor: a new option).", "patch"),  # the old name's prefix
-    ("short-name", "Standard (minor: a new option).", "minor"),
-    ("short-name", "fix, small.", "patch"),
-    ("short-name", "test", "patch"),
-    ("short-name", "Standard, small.", None),
-    ("short-name", "breaking: removes an option", "major"),
-])
-def test_the_drafts_release_kind_comes_from_package_kind_where_the_name_has_no_type(
-        branch, kind, expected):
-    body = f"## Goal\n\nG.\n\n## Package kind\n\n{kind}\n"
-    assert work_tickets.default_release_kind(branch, body, (1, 2, 3)) == expected
-
-
-@pytest.mark.parametrize("rows", [EVIDENCE_ROWS, EVIDENCE_ROWS.replace(
-    "| Acceptance 1", "| Requirement 3 | complete | `abc1234` | `test`: passed |\n| Acceptance 1")],
-    ids=["lacks-row-3", "has-row-3"])
-def test_field_report_check_enforces_the_routed_requirements_and_acceptance(
-        worktree, monkeypatch, capsys, rows):
-    issue, report = worktree / "issue.md", worktree / "report.md"
-    issue.write_text(routed(OUTSIDE_BODY, "Proposal: Make the example work!", ROUTING), encoding="utf-8")
-    report.write_text(COMPLETE_REPORT.replace(EVIDENCE_ROWS, rows), encoding="utf-8")
-    capsys.readouterr()
-
-    code = run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue))
-    error = capsys.readouterr().err
-    if rows == EVIDENCE_ROWS:
-        assert code == 1 and 'missing evidence for: Requirement 3 (under "Routing")' in error
-    else:
-        assert code == 0, error
-    report.write_text(COMPLETE_REPORT.replace(EVIDENCE_ROWS, rows).replace(
-        "| Acceptance 2 | complete | `abc1234` | `test`: passed |\n", ""), encoding="utf-8")
-    assert run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue)) == 1
-    assert "Acceptance 2" in capsys.readouterr().err
-
-
 POST_MERGE_BODY = BODY.replace("- [ ] Tooling has tests.", "- [ ] CI is green on main after the merge.")
-
-
-@pytest.mark.parametrize(
-    ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
-@pytest.mark.usefixtures("accepted")
-def test_deliver_names_the_issue_with_a_closing_keyword_only_for_pre_merge_acceptance(
-        worktree, gh, monkeypatch, body, keyword, scripted_git):
-    gh.issue["body"] = body
-    run(worktree, "intake", "--issue", "5")
-    gh.pull_request = None
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(
-        work_tickets.process_door, "run",
-        fake_programs.passing,
-    )
-
-    assert run(worktree, "deliver") == 0
-    pr_body = gh.bodies[[call[:2] for call in gh.calls if "--body-file" in call].index(["pr", "create"])]
-    assert pr_body.startswith(f"{keyword} {URL}\n")
-    assert ("Fixes" in pr_body) is (keyword == "Fixes")
-
-
-@pytest.mark.parametrize(
-    ("body", "keyword"), [(BODY, "Fixes"), (POST_MERGE_BODY, "Refs")], ids=["pre-merge", "post-merge"])
-def test_pr_body_prints_the_template_deliver_writes(tmp_path, capsys, body, keyword):
-    issue_body = tmp_path / "issue.md"
-    issue_body.write_text(body, encoding="utf-8")
-    report = tmp_path / "report.md"
-    report.write_text(COMPLETE_REPORT.replace("## Spec gaps", "<!-- a template comment -->\n## Spec gaps"),
-                      encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 0
-    assert capsys.readouterr().out == f"{keyword} {URL}\n\n{COMPLETE_REPORT}"
-
-    report.write_text("no markers\n", encoding="utf-8")
-    assert work_tickets.main(["pr-body", "--issue-body", str(issue_body), "--issue-url", URL,
-                              "--field-report", str(report)]) == 1
-    assert "holds no field report" in capsys.readouterr().err
 
 
 def test_integrate_leaves_an_issue_with_post_merge_acceptance_open_and_reports_github_states(
@@ -6518,46 +5580,6 @@ def test_open_points_are_requirements_of_every_delivery_but_the_head_they_passed
     assert "## not a heading inside a fence" in again and again.endswith("```\n")
     assert "<!-- se:open-points:end -->\n\n## Verification" in again
 
-
-@pytest.mark.parametrize(("old", "new", "refusal"), [
-    ("**Release kind:** minor — adds an example command\n", "",
-     'missing "**Release kind:**"'),
-    ("**Release kind:** minor", "**Release kind:** huge",
-     "Release kind 'huge' must be one of patch, minor, major"),
-    ("## Removed behaviour, deleted or weakened tests, and authored prose\n\nNone",
-     "## Removed behaviour, deleted or weakened tests, and authored prose\n\n"
-     "- **Breaking:** removed the --all option",
-     "Release kind is minor, but section \"## Removed behaviour, deleted or weakened tests, and "
-     "authored prose\" lists a breaking change, which is major: - **Breaking:** removed the --all "
-     "option"),
-], ids=["missing", "unknown", "breaking-as-minor"])
-def test_field_report_check_refuses_a_release_kind_it_cannot_release(
-        tmp_path, capsys, old, new, refusal):
-    report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    assert old in COMPLETE_REPORT
-    report.write_text(COMPLETE_REPORT.replace(old, new), encoding="utf-8")
-    issue.write_text(BODY, encoding="utf-8")
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == 1
-    assert refusal in capsys.readouterr().err
-
-
-@pytest.mark.parametrize(("version", "code"), [("0.3.1", 0), ("2.3.1", 1)])
-def test_field_report_check_accepts_a_breaking_minor_only_below_1_0(
-        tmp_path, monkeypatch, capsys, version, code):
-    """Without a worktree, as CI runs it, the check reads project.version from the working
-    directory's se.toml."""
-    report, issue = tmp_path / "report.md", tmp_path / "issue.md"
-    removed = "## Removed behaviour, deleted or weakened tests, and authored prose\n\nNone"
-    assert removed in COMPLETE_REPORT
-    report.write_text(COMPLETE_REPORT.replace(removed, removed.replace(
-        "None", "- **Breaking:** removed the --all option")), encoding="utf-8")
-    issue.write_text(BODY, encoding="utf-8")
-    (tmp_path / "se.toml").write_text(f'[project]\nversion = "{version}"\n', encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    assert work_tickets.main(["field-report", "--check", str(report), "--issue-body", str(issue)]) == code
-    assert ("lists a breaking change, which is major" in capsys.readouterr().err) == bool(code)
-
-
 @pytest.mark.distinct("asserts the closing comment")
 def test_integrate_closes_the_work_issue_with_a_comment_linking_the_pull_request_and_its_kind(
         main_checkout, monkeypatch):
@@ -6641,17 +5663,16 @@ def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
     git_ok("-C", str(worker), "add", "tool.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "Install every tool")
 
-    # The worker: intake, draft, fill in, check, deliver.
+    # The worker: intake, then deliver. field-report --draft and --check and deliver run in Go
+    # (`se delivery`, components/delivery's tests, TestDeliverIsIdempotentAndPrintsConfiguredNotification
+    # among them): here its push and the pull request whose description carries the report.
     assert run(worker, "intake", "--issue", "5") == 0
-    report = worker / ".se" / "work" / "field-report.md"
-    assert run(worker, "field-report", "--draft", str(report)) == 0
-    report.write_text(fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
-        "**Result:** complete | partial", "**Result:** complete"), encoding="utf-8")
-    assert run(worker, "field-report", "--check", str(report)) == 0, capsys.readouterr().err
-    monkeypatch.setattr(work_tickets, "push",
-                        lambda root, branch: git_ok("-C", str(root), "push", "-q", "origin", branch))
-    assert run(worker, "deliver") == 0
-    assert f"field report in PR #7 for {BRANCH}" in capsys.readouterr().out
+    git_ok("-C", str(worker), "push", "-q", "origin", BRANCH)
+    head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
+    tested = git_run(worker, "rev-parse", "--short", "main", check=True).stdout.strip()
+    gh.pulls.append({"number": 7, "title": BRANCH, "url": "https://git.example/owner/repo/pull/7",
+                     "state": "open", "headRefName": BRANCH, "body": f"Fixes {URL}\n\n" + reported_at(head).replace(
+                         "**Tested against `main`:** `abc1234`", f"**Tested against `main`:** `{tested}`")})
     description = gh.pulls[0]["body"]
     assert description.startswith(f"Fixes {URL}\n\n{BEGIN}\n") and description.endswith(f"{END}\n")
 
@@ -6665,7 +5686,7 @@ def test_dry_run_of_the_worker_to_integrator_flow_files_no_field_report_issue(
     saved.write_text(description, encoding="utf-8")
     issue = main_checkout.parent / "issue.md"
     issue.write_text(BODY, encoding="utf-8")
-    assert work_tickets.main(["field-report", "--check", str(saved), "--issue-body", str(issue)]) == 0
+    assert work_tickets.checked_report(None, saved, BODY)  # the description's report passes as CI's check
     assert work_tickets.main(["release-trailer", BRANCH, "--issue-body", str(issue),
                               "--pr-description", str(saved), "--worktree", str(main_checkout)]) == 0
     assert capsys.readouterr().out.strip().endswith("Release-kind: minor")
@@ -6714,14 +5735,15 @@ def test_a_landing_closes_the_first_issue_of_a_batch_and_keeps_the_boxs_branch_f
     (worker / "tool.txt").write_text("tool\n", encoding="utf-8")
     git_ok("-C", str(worker), "add", "tool.txt")
     git_ok("-C", str(worker), "commit", "-q", "-m", "Install every tool")
+    # The box delivers its first issue: deliver is Go's (components/delivery's tests), so here its
+    # push and the pull request whose description carries the report, as the flow test above does.
     assert run(worker, "intake", "--issue", "5") == 0
-    report = worker / ".se" / "work" / "field-report.md"
-    assert run(worker, "field-report", "--draft", str(report)) == 0
-    report.write_text(fill_evidence_rows(report.read_text(encoding="utf-8")).replace(
-        "**Result:** complete | partial", "**Result:** complete"), encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "push",
-                        lambda root, branch: git_ok("-C", str(root), "push", "-q", "origin", branch))
-    assert run(worker, "deliver") == 0
+    git_ok("-C", str(worker), "push", "-q", "origin", BRANCH)
+    head = git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
+    tested = git_run(worker, "rev-parse", "--short", "main", check=True).stdout.strip()
+    gh.pulls.append({"number": 7, "title": BRANCH, "url": "https://git.example/owner/repo/pull/7",
+                     "state": "open", "headRefName": BRANCH, "body": f"Fixes {URL}\n\n" + reported_at(head).replace(
+                         "**Tested against `main`:** `abc1234`", f"**Tested against `main`:** `{tested}`")})
     git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
     monkeypatch.setattr(work_tickets, "go_startable", lambda root, repo, all_repos=False: [])
     monkeypatch.setattr(work_tickets, "go_capacity", lambda root, repo, all_repos=False: None)
@@ -6781,171 +5803,6 @@ def test_fleet_check_reads_through_kerns_relay_as_one_call(worktree, monkeypatch
     out = capsys.readouterr().out
     assert "GitHub plan:" not in out
     assert "#5" in out and "no branch" in out
-
-
-# Platform code waits for its own platform legs (guidance note platform-code-legs).
-CHECK_YML = """jobs:
-  kern-platforms:
-    strategy:
-      matrix:
-        os: [windows-2025, macos-15]
-    runs-on: ${{ matrix.os }}
-"""
-JOBS = "https://git.example/owner/repo/actions/runs/40"
-PLATFORM_DIFF = """diff --git a/kern/start_windows.go b/kern/start_windows.go
-+++ b/kern/start_windows.go
-@@ -1 +1 @@
-+package kern
-"""
-BRANCHING_DIFF = """diff --git a/scripts/tool.py b/scripts/tool.py
-+++ b/scripts/tool.py
-@@ -1,3 +1,3 @@
- if sys.platform == "win32":
--    return 1
-+    return 2
-"""
-PLAIN_DIFF = """diff --git a/docs/note.md b/docs/note.md
-+++ b/docs/note.md
-@@ -1 +1 @@
-+A note on `sys.platform` and `//go:build` branches.
-"""
-
-
-def leg(name: str, job: int, conclusion: str) -> dict:
-    return {"id": job, "name": f"kern-platforms ({name})", "status": "completed",
-            "conclusion": conclusion, "html_url": f"{JOBS}/job/{job}"}
-
-
-def platform_worktree(worktree: Path, scripted_git, diff: str) -> None:
-    """The worktree's CI runs kern-platforms on two legs, and its branch changes `diff`."""
-    (worktree / ".github" / "workflows").mkdir(parents=True)
-    (worktree / ".github" / "workflows" / "check.yml").write_text(CHECK_YML, encoding="utf-8")
-    scripted_git.answer = lambda argv: (
-        (0, diff) if "diff" in argv else (0, f"{TIP}\n") if "rev-parse" in argv else (0, ""))
-
-
-@pytest.mark.parametrize(
-    ("diff", "links", "runs", "warned"),
-    [(PLATFORM_DIFF, "", [], "windows-2025, macos-15"),
-     (BRANCHING_DIFF, f"{JOBS}/job/1", [leg("windows-2025", 1, "success"),
-                                        leg("macos-15", 2, "failure")], "for macos-15."),
-     (PLATFORM_DIFF, f"{JOBS}/job/1 {JOBS}/job/2", [leg("windows-2025", 1, "success"),
-                                                    leg("macos-15", 2, "success")], None),
-     (PLAIN_DIFF, "", [], None)],
-    ids=["platform-file-no-link", "platform-branch-one-leg-red", "both-legs-green-linked",
-         "no-platform-code"])
-def test_field_report_check_warns_on_platform_code_without_green_platform_legs(
-        worktree, gh, monkeypatch, capsys, scripted_git, diff, links, runs, warned):
-    platform_worktree(worktree, scripted_git, diff)
-    report = worktree / "report.md"
-    report.write_text(with_requirement_3(COMPLETE_REPORT).replace(
-        "## Not delivered", f"Platform legs: {links}\n\n## Not delivered"), encoding="utf-8")
-    issue = worktree / "issue.md"
-    issue.write_text(BODY, encoding="utf-8")
-    answer = worktree / "check-runs.json"
-    answer.write_text(json.dumps({"total_count": len(runs), "check_runs": runs}), encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-
-    assert run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue),
-               "--check-runs", str(answer)) == 0, capsys.readouterr().err
-    out = capsys.readouterr().out
-    if warned is None:
-        assert "Warning" not in out
-        return
-    assert "Warning: this branch changes platform-specific code (" in out and warned in out
-    assert ("kern/start_windows.go" if diff == PLATFORM_DIFF else "scripts/tool.py") in out
-    for run_ in runs:  # each leg as read, with its job's link
-        assert f"{run_['name']} {run_['conclusion']} {run_['html_url']}" in out
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_warns_on_platform_code_without_green_legs_and_still_delivers(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    run(worktree, "intake", "--issue", "5")
-    platform_worktree(worktree, scripted_git, PLATFORM_DIFF)
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets.process_door, "run",
-                        fake_programs.passing)
-    answered = gh.__call__
-
-    def checks(root: Path, arguments: list[str]) -> str:
-        if arguments[:1] == ["api"] and arguments[1].endswith("/check-runs?per_page=100"):
-            gh.calls.append(arguments)
-            return json.dumps({"check_runs": [leg("windows-2025", 1, "failure"),
-                                              {"name": "check", "conclusion": None}]})
-        return answered(root, arguments)
-
-    monkeypatch.setattr(work_tickets, "run_gh", checks)
-
-    assert run(worktree, "deliver") == 0
-    out = capsys.readouterr().out
-    assert "links no green kern-platforms job for windows-2025, macos-15" in out
-    assert f"kern-platforms (windows-2025) failure {JOBS}/job/1" in out
-    assert any(call[:2] == ["api", f"repos/owner/repo/commits/{TIP}/check-runs?per_page=100"]
-               for call in gh.calls)  # the pushed head's
-    assert any(call[:2] == ["pr", "edit"] for call in gh.calls)  # delivered all the same
-
-
-@pytest.mark.usefixtures("accepted")
-def test_deliver_warns_without_blocking_where_github_cannot_be_read(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    run(worktree, "intake", "--issue", "5")
-    platform_worktree(worktree, scripted_git, PLATFORM_DIFF)
-    draft_complete_field_report(worktree)
-    monkeypatch.setattr(work_tickets, "sync", lambda root: "abc1234")
-    monkeypatch.setattr(work_tickets.process_door, "run",
-                        fake_programs.passing)
-    answered = gh.__call__
-
-    def outage(root: Path, arguments: list[str]) -> str:
-        if arguments[:1] == ["api"]:
-            raise work_tickets.QueueError("gh api failed: HTTP 502")
-        return answered(root, arguments)
-
-    monkeypatch.setattr(work_tickets, "run_gh", outage)
-
-    assert run(worktree, "deliver") == 0
-    out = capsys.readouterr().out
-    assert "No leg could be read: gh could not read them (gh api failed: HTTP 502)" in out
-
-
-def test_the_platform_scripts_are_those_kern_platforms_runs():
-    workflow = (PROJECT / work_tickets.CHECK_WORKFLOW).read_text(encoding="utf-8")
-    assert work_tickets.platform_legs(PROJECT) == ["windows-2025"]
-    for path in work_tickets.PLATFORM_SCRIPTS:
-        assert (PROJECT / path).is_file()
-        assert path.startswith("scripts/") or path in workflow
-
-
-def test_field_report_check_reads_the_platform_legs_from_the_relay_without_gh(
-        worktree, gh, monkeypatch, capsys, scripted_git):
-    platform_worktree(worktree, scripted_git, PLATFORM_DIFF)
-    report = worktree / "report.md"
-    report.write_text(with_requirement_3(COMPLETE_REPORT), encoding="utf-8")
-    issue = worktree / "issue.md"
-    issue.write_text(BODY, encoding="utf-8")
-    description = worktree / "description.md"
-    description.write_text(report.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: False)
-    work_tickets.record_delivered_pull(worktree, 7, description)  # as stop-check --pull records it
-    asked = []
-
-    class Relay:
-        def answer_file(self, family, owner, repo, number, what):
-            asked.append((family, owner, repo, number))
-            answer = worktree / "relay-checks.json"
-            answer.write_text(json.dumps([leg("macos-15", 3, "success")]), encoding="utf-8")
-            return answer
-
-    monkeypatch.setattr(work_tickets, "relay_for", lambda root: Relay())
-    capsys.readouterr()
-
-    assert run(worktree, "field-report", "--check", str(report), "--issue-body", str(issue)) == 0
-    out = capsys.readouterr().out
-    assert asked == [("checks", "owner", "repo", 7)], out
-    assert "for windows-2025, macos-15. " in out and f"kern-platforms (macos-15) success {JOBS}/job/3" in out
-    assert gh.calls == []
 
 
 class CommentedSessionSteps(SessionSteps):
@@ -7465,83 +6322,6 @@ class BeatGh:
         return ""
 
 
-def beat_worktree(worktree: Path, monkeypatch, gh: BeatGh, now: list[datetime]) -> None:
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    monkeypatch.setattr(work_tickets, "gh_usable", lambda: True)
-    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
-    monkeypatch.setattr(work_tickets, "utc_now", lambda: now[0])
-
-
-def record(worktree: Path) -> str:
-    return (worktree / ".se" / "work" / "beat.yaml").read_text(encoding="utf-8")
-
-
-def test_intake_records_the_claims_beat_and_beat_writes_none_before_half_the_timeout(
-        worktree, monkeypatch, capsys):
-    now = [NOW]
-    gh = BeatGh(beat_body(NOW - timedelta(hours=1)))
-    beat_worktree(worktree, monkeypatch, gh, now)
-    assert run(worktree, "intake", "--issue", "5") == 0
-    due = int((NOW + timedelta(hours=5)).timestamp())  # the last beat plus half of 12 h
-    assert record(worktree).splitlines()[2:] == [
-        "issue: 5", 'repo: "git.example/owner/repo"', "beat: 2026-11-23T07:30Z", f"due: {due}"]
-    capsys.readouterr()
-    calls = len(gh.calls)
-
-    now[0] = NOW + timedelta(hours=4, minutes=59)  # younger than half the timeout: nothing at all
-    assert run(worktree, "beat") == 0
-    assert capsys.readouterr().out == ("The beat of #5 is due at 2026-11-23T13:30Z: nothing read "
-                                       "or written\n")
-    assert len(gh.calls) == calls and gh.written == []
-
-    now[0] = NOW + timedelta(hours=5)  # older: one read, one write, the next due 6 h later
-    assert run(worktree, "beat") == 0
-    out = capsys.readouterr().out
-    assert out == "Beat #5: <!-- se:beat 2026-11-23T13:30Z -->; the next is due at 2026-11-23T19:30Z\n"
-    assert [call[:2] for call in gh.calls[calls:]] == [["issue", "view"], ["issue", "edit"]]
-    assert gh.written == [beat_body(NOW + timedelta(hours=5))]
-    assert "beat: 2026-11-23T13:30Z" in record(worktree)
-    assert run(worktree, "beat") == 0 and "nothing read or written" in capsys.readouterr().out
-    assert len(gh.written) == 1
-
-
-def test_beat_retries_a_failed_write_later_and_stops_once_the_claim_is_released(
-        worktree, monkeypatch, capsys):
-    now = [NOW]
-    gh = BeatGh(beat_body(None))
-    beat_worktree(worktree, monkeypatch, gh, now)
-    assert run(worktree, "intake", "--issue", "5") == 0
-    assert f"due: {int(NOW.timestamp())}" in record(worktree)  # no beat yet: due at once
-    claim = worktree / ".se" / "work" / "beat.claim"
-    claim.touch()  # the hook's claim on the beat it started
-
-    def refused(root, args):
-        raise work_tickets.QueueError("gh issue view failed: HTTP 502")
-    monkeypatch.setattr(work_tickets, "run_gh", refused)
-    assert run(worktree, "beat") == 1
-    assert "The beat of #5 failed: gh issue view failed: HTTP 502" in capsys.readouterr().err
-    assert f"due: {int((NOW + timedelta(minutes=15)).timestamp())}" in record(worktree)
-    assert 'error: "gh issue view failed: HTTP 502"' in record(worktree)
-    assert not claim.exists()
-
-    monkeypatch.setattr(work_tickets, "run_gh", gh)
-    gh.labels = ["work"]  # the person released the claim
-    now[0] = NOW + timedelta(minutes=15)
-    assert run(worktree, "beat") == 0
-    assert "#5 is no longer claimed" in capsys.readouterr().out
-    assert gh.written == [] and not (worktree / ".se" / "work" / "beat.yaml").exists()
-
-
-def test_a_beat_is_no_change_to_the_issue_for_the_field_report_check(
-        worktree, gh, capsys):
-    run(worktree, "intake", "--issue", "5")
-    recorded = work_tickets.load_body_read(worktree)
-    gh.issue["body"] = work_tickets.with_beat(BODY, NOW)
-    gh.issue["updatedAt"] = "2026-11-04T12:00:00Z"
-    assert work_tickets.body_hash(gh.issue["body"]) == recorded
-    assert work_tickets.changed_body_error(recorded, gh.issue["body"], "#5") is None
-    assert work_tickets.changed_body_error(recorded, gh.issue["body"] + "Edited.\n", "#5") is not None
-
     # The first hold after an intake from files compares the body the same way: the queue's Go
     # tests hold that a beat passes it (components/queue testdata/python-answers.json).
 
@@ -7639,58 +6419,6 @@ def filing(numbers: dict[str, int | Exception], filed: list[tuple]):
 
 
 # Waiting on a pull request's checks (work_tickets.py checks): one line per poll, then a verdict.
-
-
-class ChecksDoor:
-    """A GitHub door whose check runs on the head move through `polls`, one list per read."""
-
-    def __init__(self, *polls: list[dict]) -> None:
-        self.polls, self.reads = list(polls), 0
-
-    def pull(self, number: int, purpose: str = "") -> dict:
-        return {"head": {"sha": "f" * 40}}
-
-    def check_runs(self, sha: str) -> list[dict]:
-        self.reads += 1
-        return self.polls[min(self.reads, len(self.polls)) - 1]
-
-
-def check(name: str, status: str = "completed", conclusion: str | None = "success") -> dict:
-    return {"name": name, "status": status, "conclusion": conclusion, "html_url": f"https://ci.example/{name}"}
-
-
-@pytest.fixture
-def no_wait(monkeypatch) -> list[float]:
-    waited: list[float] = []
-    monkeypatch.setattr(work_tickets, "github_wait", waited.append)
-    return waited
-
-
-def test_checks_reports_each_poll_and_passes_once_every_named_run_passed(worktree, monkeypatch, capsys, no_wait):
-    door = ChecksDoor([check("kern-platforms (windows)", "queued", None), check("docs")],
-                      [check("kern-platforms (windows)"), check("docs", conclusion="failure")])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--name", "kern-platforms", "--repo", "git.example/owner/repo") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        f"checks: 0 of 1 done on {'f' * 12} (poll 1/{work_tickets.CHECK_POLLS}); waiting "
-        f"{work_tickets.CHECK_POLL_SECONDS} s for kern-platforms (windows)",
-        "checks: kern-platforms (windows) success (https://ci.example/kern-platforms (windows))",
-        f"checks: passed on {'f' * 12}, 1 check run(s)"]
-    assert no_wait == [work_tickets.CHECK_POLL_SECONDS]
-
-
-def test_checks_fails_at_the_first_run_that_concludes_otherwise_and_when_time_runs_out(
-        worktree, monkeypatch, capsys, no_wait):
-    door = ChecksDoor([check("check", "in_progress", None), check("lint", conclusion="failure")])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--repo", "git.example/owner/repo") == 1
-    assert capsys.readouterr().out.splitlines() == [
-        "checks: lint concluded failure (https://ci.example/lint)", f"checks: failed on {'f' * 12}"]
-    door = ChecksDoor([])
-    monkeypatch.setattr(work_tickets, "GitHub", lambda root, repo: door)
-    assert run(worktree, "checks", "7", "--polls", "2", "--repo", "git.example/owner/repo") == 1
-    out = capsys.readouterr().out.splitlines()
-    assert out[0].endswith(f"waiting {work_tickets.CHECK_POLL_SECONDS} s for none started") and out[-1] == f"checks: not finished on {'f' * 12} within 2 polls"
 
 
 def owned(*paths: str) -> str:

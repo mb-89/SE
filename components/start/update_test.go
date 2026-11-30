@@ -216,7 +216,9 @@ func TestTheUpdateOfAWorkersSessionMovesSEAndLeavesEveryTrackedFileAsItIs(t *tes
 	}
 	equal(t, worktree(t, r.project), committed) // git status: clean
 	equal(t, project.head, head)                // and nothing committed in its place
-	if version(t, r.se) != "3.0.0" || !strings.HasSuffix(lines[2], " -> v3.0.0") || r.atLock != 1 {
+	// The line names the version it moved from, and its commit.
+	equal(t, lines[2], "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 3.0.0")
+	if version(t, r.se) != "3.0.0" || r.atLock != 1 {
 		t.Fatal(lines, r.atLock)
 	}
 	lineWith(t, lines, "Pins: this update moves SE and the components placed for the session and leaves every tracked "+
@@ -237,7 +239,7 @@ func TestTheUpdateOfTheIssueThatOwnsAPinTakesSEAcrossItsMajorMovesEveryOwnPinAnd
 		t.Fatal(lines)
 	}
 	equal(t, lines[:2], []string{"SE update of " + filepath.ToSlash(r.project), "Checkout: main at " + r.git.repos[r.project].head[:7] + ", current with origin/main"})
-	if !strings.HasSuffix(lines[2], " -> v3.0.0") || version(t, r.se) != "3.0.0" {
+	if lines[2] != "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 3.0.0" || version(t, r.se) != "3.0.0" {
 		t.Fatal(lines)
 	}
 	lineWith(t, lines, "lib: pin ^1 -> ^2.0.0 (se.toml; commit it)")

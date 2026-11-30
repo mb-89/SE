@@ -845,6 +845,18 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git ls-files RUNME.conf` prints nothing, and `./RUNME.sh --help` prints the tool's
   help.
 
+### The issue rule is the se binary's
+
+- **Change:** CI's issue rule and its release-kind gate are Go, `se delivery pr-issues` and
+  `se delivery pr-issues --release-kind` (components/delivery), with the same options, lines and
+  exit codes.
+  - `scripts/pr_issues.py` stands as a deprecated forward to it until the next major removes it.
+  - The action `release-kind` runs the se binary its input `se` names, else places the released
+    one of its SE checkout (`scripts/bootstrap.sh --release-binary`).
+- **Steps:** replace each call of `pr_issues.py` in the project's own scripts and workflows by
+  `se delivery pr-issues`, with the same options.
+- **Check:** `git grep -n 'pr_issues\.py' -- . ':!*.md'` prints nothing.
+
 ### The rules, the work model and SE's AGENTS.md are guidance notes
 
 - **Change:** every rule is the note `guidance/rules/<section>/<id>.md`, and the rule book file

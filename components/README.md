@@ -6,8 +6,8 @@ the rules they compute are SE's work model. Two kinds live here, one folder each
 - **Python, declared** by their `component.toml` and placed by the checkout's `wiring.toml`:
   tickets, issues, delivery, integration, review, retro, overhaul and scaffold, SE's
   script commands (["Commands as components"](../docs/start.md#commands-as-components)).
-- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render and wrapup, and the
-  issues group's commands and the starts (delegation, [The issues group in Go](#the-issues-group-in-go),
+- **Go, compiled into the `se` binary**: fleet, retro-due, origin, template, queue, render, wrapup and
+  delivery, and the issues group's commands and the starts (delegation, [The issues group in Go](#the-issues-group-in-go),
   [The starts in Go](#the-starts-in-go)), SE's Go module
   `se/components` (`go.mod` here: it requires kern at the version `se.toml` `[components.kern]` pins
   and replaces it by the clone `se_modules.py sync kern` places in `../.se/modules/kern`).
@@ -188,6 +188,47 @@ core with kern's own `hook` verb in the same process. What it runs and starts (t
 which the Go tests answer in-process; `triggers.toml` holds the template gate's lists, which
 `template`'s tests hold to its command layer and SE's Python tests to the doors' block list. `hosts/` reads the host table,
 `scripts/hosts.sh`, as `scripts/hosts.py` does, for the hook and `se agent`.
+
+## Delivery in Go
+
+`delivery/` is a worker's delivery, the binary's verb `se delivery <command>` (`delivery.go`): a
+package the binary's main hands the verb to before kern's dispatch, as each command takes flags of
+its own, not a component on the bus. Each command keeps the flags and the words of the
+`work_tickets.py` command it ports, which routes to it through `scripts/go_door.py` `route` with
+the caller's streams.
+
+- **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
+  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `checks`
+  (`checks.go`), `pr-body` (`prbody.go`), `field-report` (`fieldreport.go`), `stop-check`
+  (`stopcheck.go`), `deliver` (`deliver.go`) and `guard` (`guard.go`).
+  - `guard` is the landing's guard: each test and authored sentence the branch removes, named in
+    the field report's Removed behaviour or held at a moved folder's destination. `field-report
+    --check`, `stop-check` and `deliver` run it in their process; push's field report check and
+    `integrate` ask the command (`work_tickets.py` `landing_guard`).
+  - `field-report` drafts and checks the field report. The template's structure is the template
+    engine's check (`template.FieldReportProblems`); the work issue's evidence rows and owner steps
+    are checked here, against the issue read again through gh or kern's relay (`issueread.go`,
+    `relay.go`).
+  - In the head branch's checkout it also runs the landing's guard (`guard.go`) and the platform
+    legs' warning (`platform.go`).
+  - `stop-check` is the Stop hook's check ([docs/fleet.md "Stop hook"](../docs/fleet.md#stop-hook)):
+    the open pull request's field report by the same check and guard, the claimed files by the
+    template engine (`template.ChangedFiles`). The session hook runs it in its own process
+    (`StopCheck`, `hook.World.Stop`).
+  - `deliver` merges current main (`work_tickets.py sync`, a process), checks the field report as
+    `field-report --check` does, warns of a piece left without a home, runs the API-surface proof
+    (`scripts/api_surface.py`, a process), the issue rule on the description it posts and the one
+    acceptance, then pushes (`work_tickets.py push`, a process) and opens or updates the pull
+    request through gh's REST API, the delivered tip recorded around that step.
+  - Without gh it refuses before it pushes: kern's relay writes a pull request only as a step of a
+    call a component's request port asks, which no process routed to the binary has (`stepFor`).
+  - The rest of the group, `sync` and `push` among it, stays in `work_tickets.py` until its port
+    ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
+- **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
+  suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
+  API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own
+  (`gitsim_test.go`, as kern's fake answers no fetch, merge or push yet), every program by a fake
+  runner.
 
 ## The template engine in Go
 

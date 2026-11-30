@@ -38,6 +38,8 @@ guide (`upgrade_guide.py show --json`).
     refuse `/se:update` (rule book [wrk-003](../guidance/rules/wrk/wrk-003.md)).
   - The binary is put in place for it first, as for the components step below; where it cannot
     be, the update fails open in one line.
+  - A move of SE names the version and commit it moved from, `SE: <old> (<commit>) -> <newest>`,
+    such as a cloud snapshot's SE ([Cloud sessions](install.md#cloud-sessions)).
   - Its lines go to the session, each opening `Update at start:`; where it hands over sections of
     the upgrade guide, its whole answer is in `<project>/.se/.runtime/start-update.md`, for the
     session to follow, as `/se:update` does.

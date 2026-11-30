@@ -37,8 +37,8 @@ why = "the review filing stage's own command, for an se binary older than its ve
 # words for every prose caller, and the steps it asks (filing-gate): the template gate, the filing
 # check, the checkout's sync, the field report check and the fleet check, whose owners' Go ports
 # take them. comment_authors.py, issue_kinds.py and outside_text.py stay for their
-# other Python callers (the field-report check, retro.py, overhaul.py); delegation holds their Go ports.
-original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
+# other Python callers (work_tickets.py's comment records, retro.py, overhaul.py); delegation holds their Go ports.
+original = ["scripts/work_tickets.py:intake", "scripts/work_tickets.py:beat", "scripts/work_tickets.py:refresh", "scripts/work_tickets.py:body_read",
             "scripts/work_tickets.py:escalate", "scripts/work_tickets.py:mark_failure", "scripts/work_tickets.py:file_work_issue",
             "scripts/work_tickets.py:file_drafts", "scripts/work_tickets.py:route_outside_issue",
             "scripts/work_tickets.py:backlog_file", "scripts/work_tickets.py:backlog_list", "scripts/work_tickets.py:block",
@@ -157,6 +157,69 @@ why = "the session hook's decisions, ported from the shell of scripts/se_hook.sh
 [ports.hosts]
 original = []
 why = "the host table, scripts/hosts.sh, read in Go as scripts/hosts.py reads it, for the session hook and se agent"
+
+[ports.delivery]
+# Python's callers ask the Go verbs (`se delivery accept`, `guard-push`, `delivered-tip`, through
+# scripts/work_tickets.py `delivery_answer`), sync's identity step among them (`se delivery identity`).
+original = ["scripts/work_tickets.py:open_pull_request_number", "scripts/work_tickets.py:delivered_pull_path",
+            "scripts/work_tickets.py:keep_delivered_pull", "scripts/work_tickets.py:DELIVERED_PULL",
+            "scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets.py:acceptance",
+            "scripts/work_tickets.py:guard_pushed_tree", "scripts/work_tickets.py:guard_integration_push",
+            "scripts/work_tickets.py:status_on_pushed", "scripts/late_push.py",
+            "scripts/work_tickets.py:integrated_at", "scripts/work_tickets.py:late_push_mode",
+            "scripts/work_tickets.py:wait_for_checks", "scripts/work_tickets.py:check_field_report",
+            # deliver (`se delivery deliver`), and what only it reached: the field report's draft and
+            # its read of the work issue at delivery, the platform warning, the description.
+            "scripts/work_tickets.py:deliver", "scripts/work_tickets.py:delivery_door",
+            "scripts/work_tickets.py:delivered_pull_request", "scripts/work_tickets.py:merge_current_main",
+            "scripts/work_tickets.py:homeless_warning", "scripts/work_tickets.py:run_acceptance",
+            "scripts/work_tickets.py:delivery_branch", "scripts/work_tickets.py:pull_request_body",
+            "scripts/work_tickets.py:marked_report", "scripts/work_tickets.py:draft_field_report",
+            "scripts/work_tickets.py:default_release_kind", "scripts/work_tickets.py:tested_main",
+            "scripts/work_tickets.py:discovery_index", "scripts/work_tickets.py:discovery_directory",
+            "scripts/work_tickets.py:required_snapshot", "scripts/work_tickets.py:body_at_delivery",
+            "scripts/work_tickets.py:check_issue_read", "scripts/work_tickets.py:read_issue",
+            "scripts/work_tickets.py:issue_answer", "scripts/work_tickets.py:issue_relay",
+            "scripts/work_tickets.py:relay_issue", "scripts/work_tickets.py:json_answer",
+            "scripts/work_tickets.py:comment_state", "scripts/work_tickets.py:comment_mark",
+            "scripts/work_tickets.py:outside_mark", "scripts/work_tickets.py:comments_read_path",
+            "scripts/work_tickets.py:load_comments_read", "scripts/work_tickets.py:unread_comments_error",
+            "scripts/work_tickets.py:body_read_path", "scripts/work_tickets.py:load_body_read",
+            "scripts/work_tickets.py:body_hash", "scripts/work_tickets.py:changed_body_error",
+            "scripts/work_tickets.py:platform_warning", "scripts/work_tickets.py:platform_legs",
+            "scripts/work_tickets.py:platform_changes", "scripts/work_tickets.py:read_platform_runs",
+            "scripts/work_tickets.py:recorded_pull_number", "scripts/work_tickets.py:job_id",
+            # scripts/pr_issues.py stands for one release as a deprecated forward to `se delivery
+            # pr-issues`; the originals are its rule, each named here so none comes back.
+            "scripts/pr_issues.py:references", "scripts/pr_issues.py:work_issue",
+            "scripts/pr_issues.py:authorized_fix", "scripts/pr_issues.py:Api",
+            "scripts/pr_issues.py:names_work_issue", "scripts/pr_issues.py:check",
+            "scripts/pr_issues.py:kind_check", "scripts/pr_issues.py:issue_verdict",
+            "scripts/pr_issues.py:into_branch", "scripts/pr_issues.py:integration_branch",
+            # stop-check (stopcheck.go), which the Go session hook runs in its process; deliver
+            # keeps keep_delivered_pull and push claimed_files_problem until their own ports.
+            "scripts/work_tickets.py:CannotJudge", "scripts/work_tickets.py:StopVerdict",
+            "scripts/work_tickets.py:stop_refusals", "scripts/work_tickets.py:checkout_top",
+            "scripts/work_tickets.py:has_work_issue", "scripts/work_tickets.py:is_worker_agent",
+            "scripts/work_tickets.py:transcript_entries", "scripts/work_tickets.py:texts_of",
+            "scripts/work_tickets.py:work_checkout", "scripts/work_tickets.py:subagent_checkout",
+            "scripts/work_tickets.py:record_delivered_pull", "scripts/work_tickets.py:stop_gh_usable",
+            "scripts/work_tickets.py:delivered_pull", "scripts/work_tickets.py:landed_pull",
+            "scripts/work_tickets.py:script_command", "scripts/work_tickets.py:delivery_problem",
+            "scripts/work_tickets.py:stop_count_path", "scripts/work_tickets.py:stop_count",
+            "scripts/work_tickets.py:set_stop_count", "scripts/work_tickets.py:copilot_advises",
+            "scripts/work_tickets.py:stop_verdict", "scripts/work_tickets.py:hook_event",
+            "scripts/work_tickets.py:hook_event_of",
+            # The landing's guard (guard.go, `se delivery guard`), which push's field report check
+            # and integrate ask through scripts/work_tickets.py `landing_guard`.
+            "scripts/work_tickets.py:guard", "scripts/work_tickets.py:test_name",
+            "scripts/work_tickets.py:deleted_test_places", "scripts/work_tickets.py:MovedFolder",
+            "scripts/work_tickets.py:moved_folders", "scripts/work_tickets.py:fetched_destination",
+            "scripts/work_tickets.py:held_at_destination", "scripts/work_tickets.py:authored_text",
+            "scripts/work_tickets.py:authored_blocks", "scripts/work_tickets.py:authored_sentences",
+            "scripts/work_tickets.py:prose_key", "scripts/work_tickets.py:deleted_authored_sentences",
+            "scripts/work_tickets.py:deleted_authored_places", "scripts/work_tickets.py:tracked_contents",
+            "scripts/work_tickets.py:authored_content_matches", "scripts/work_tickets.py:authored_content_globs"]
 
 # SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
 # forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,

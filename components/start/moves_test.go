@@ -192,7 +192,7 @@ func TestRefreshMovesOnlyWhatIsDueAndTwiceIsANoOp(t *testing.T) {
 	}
 	equal(t, lines, []string{
 		`SE: 2.0.0 is outside SE's major 1; not applied; to take it, install SE 2.0.0 again as docs/install.md "Install" says, then follow SE's docs/upgrading.md, section "SE 2"`,
-		"SE: " + r.upstream.tags["v1.0.0"][:7] + " -> v1.1.0",
+		"SE: 1.0.0 (" + r.upstream.tags["v1.0.0"][:7] + ") -> 1.1.0",
 		`lib: 2.0.0 is outside ^1; not applied; to take it, set version = "^2.0" in [components.lib] of ` + filepath.ToSlash(filepath.Join(r.project, "se.toml")) +
 			", then run: uv run --no-project python " + filepath.ToSlash(r.se) + "/scripts/se_modules.py update lib",
 		"lib: 1.0.0 -> 1.1.0 (se.lock, a local cache)",
@@ -227,7 +227,7 @@ func TestADueVersionThatFailsItsTrialLeavesTheOldOneInUse(t *testing.T) {
 	equal(t, lines[len(lines)-1], "Try again with: se refresh --se "+filepath.ToSlash(r.se))
 	equal(t, r.lock()["lib"], before)
 	equal(t, r.git.repos[filepath.Join(r.project, ".se", "modules", "lib")].head, before[1])
-	lineWith(t, lines, "SE: "+r.upstream.tags["v1.0.0"][:7]+" -> v1.1.0") // the rest moves
+	lineWith(t, lines, "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 1.1.0") // the rest moves
 }
 
 func TestAnSEVersionThatDoesNotStartIsNotSwitchedTo(t *testing.T) {
@@ -354,7 +354,7 @@ func TestACloudSetupScriptCloneIsPulledLikeACheckout(t *testing.T) {
 	if !ok {
 		t.Fatal(lines)
 	}
-	lineWith(t, lines, "SE: "+r.upstream.tags["v1.0.0"][:7]+" -> v1.1.0")
+	lineWith(t, lines, "SE: 1.0.0 ("+r.upstream.tags["v1.0.0"][:7]+") -> 1.1.0")
 	equal(t, version(t, r.se), "1.1.0")
 	equal(t, r.git.repos[r.se].branch, "release")
 }

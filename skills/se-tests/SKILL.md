@@ -23,7 +23,7 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
     pins their sentences;
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
-    `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).
+    `tests/test_kern.py` for kern's, `components/delivery`'s Go tests for the issue rule's).
 - Removing a name: search every reference to it, an `except` clause's included, and test each
   refusal a command line catches: Python reads an `except` tuple only when an exception arrives, so
   a stale name there passes every test that never refuses.

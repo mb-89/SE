@@ -90,6 +90,27 @@ class Repository:
         return (self.main or self).git_dir
 
 
+def tree_id(files: dict[str, bytes], folder: str = "") -> str:
+    """The id git gives the tree of `folder` ("" the root) of `files` (path to content, every file
+    a plain one, 100644): what kern's git fake answers for `<rev>^{tree}` too, so a verdict a Python
+    script records on a tree is the one a Go command reads (tests/test_git_door.py holds it to git)."""
+    prefix = f"{folder}/" if folder else ""  # windows-parity: a path inside a git tree, never on disk
+    entries: dict[str, tuple[bytes, bytes]] = {}  # git's sort key: a folder's name ends in "/"
+    for path, data in files.items():
+        if not path.startswith(prefix):
+            continue
+        name, _, rest = path[len(prefix):].partition("/")
+        if rest and name + "/" not in entries:
+            entries[name + "/"] = (b"40000 " + name.encode(), bytes.fromhex(tree_id(files, prefix + name)))
+        elif rest:
+            continue
+        else:
+            entries[name] = (b"100644 " + name.encode(),
+                             hashlib.sha1(b"blob %d\0" % len(data) + data).digest())
+    body = b"".join(head + b"\0" + raw for _, (head, raw) in sorted(entries.items()))
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).hexdigest()
+
+
 class FakeGit:
     """The git door's backend for tests (git_door.Backend)."""
 
@@ -219,10 +240,8 @@ class FakeGit:
     # Objects
 
     def store_tree(self, files: dict[str, bytes]) -> str:
-        digest = hashlib.sha1()
-        for path in sorted(files):
-            digest.update(path.encode() + b"\0" + hashlib.sha1(files[path]).digest())
-        tree = digest.hexdigest()
+        """Keep the tree of `files` (path to content) under the id git gives it (`tree_id`)."""
+        tree = tree_id(files)
         self.trees[tree] = dict(files)
         return tree
 

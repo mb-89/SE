@@ -47,19 +47,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # The work model's issue rule (guidance/work/delivery/01-integration-branch.md "Integration branch"): the
-      # description names an open work issue, a landing's through the work pull request it lands.
-      - name: The pull request names an open work issue
-        if: github.event_name == 'pull_request'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/pr_issues.py
-      # The work model's "Release kind": nothing lands on the integration branch without stating its
-      # kind, whichever way it is merged; the action every project's check calls (docs/running.md
-      # "Workflows").
-      - name: The pull request states its release kind
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/release-kind
       - uses: astral-sh/setup-uv@v7
       # kern at the version components/go.mod requires (se.toml [components.kern], docs/modules.md "Modules"),
       # in .se/modules/kern, which go.mod's replace names; resolved afresh, as no repository commits
@@ -67,7 +54,8 @@ jobs:
       # suite read it.
       - name: kern at the pin components/go.mod requires
         run: uv run python scripts/se_modules.py sync --fresh kern
-      # SE's Go components, on the Go their go.mod pins: the commit gate below is one of them.
+      # SE's Go components, on the Go their go.mod pins: the issue rule, the release-kind gate and the
+      # commit gate below are theirs.
       - uses: actions/setup-go@v6
         with:
           go-version-file: components/go.mod
@@ -75,6 +63,22 @@ jobs:
       - name: Build the se binary the commit gate runs
         if: github.event_name != 'schedule'
         run: go -C components build -o "$HOME/.se/bin/se" ./cmd/se
+      # The work model's issue rule (guidance/work/delivery/01-integration-branch.md "Integration branch"): the
+      # description names an open work issue, a landing's through the work pull request it lands
+      # (`se delivery pr-issues`, components/delivery).
+      - name: The pull request names an open work issue
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: $HOME/.se/bin/se delivery pr-issues
+      # The work model's "Release kind": nothing lands on the integration branch without stating its
+      # kind, whichever way it is merged; the action every project's check calls (docs/running.md
+      # "Workflows"), here with the se binary built above.
+      - name: The pull request states its release kind
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/release-kind
+        with:
+          se: ~/.se/bin/se
       - name: Gate the commits
         # A scheduled run gates nothing new: its commits were gated when they were pushed.
         if: github.event_name != 'schedule'

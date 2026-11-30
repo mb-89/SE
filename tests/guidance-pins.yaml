@@ -64,6 +64,7 @@ field-report:
   - se-repository-hygiene
   - se-tests
   - rule-ids
+  - checks-from-the-trees-binary
   - flake-at-base
   - platform-code-legs
   - test-paths-on-windows
@@ -95,10 +96,12 @@ go-module:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+  - ports-run-end-to-end-first
 go-package:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+  - ports-run-end-to-end-first
 handover:
   - discover-cheap-load-late
   - guidance-comes-first
@@ -642,6 +645,7 @@ software-go-library:
   - discover-cheap-load-late
   - guidance-comes-first
   - go-module-shape
+  - ports-run-end-to-end-first
 software-python-library:
   - discover-cheap-load-late
   - guidance-comes-first

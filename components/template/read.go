@@ -646,6 +646,10 @@ func scoped(t *Template, text string) ([]Part, string) {
 	return parts, strings.Join(rest[start:end], "")
 }
 
+// FieldsOf reads one line of an interface's message: its fields where text is that line, stripped,
+// none where it is not (interfaces.py `fields_of`).
+func FieldsOf(message, text string) Object { return fieldsOf(message, text) }
+
 // fieldsOf reads a message line: its fields where text is one line of message, stripped; none else.
 func fieldsOf(message, text string) Object {
 	var pattern strings.Builder

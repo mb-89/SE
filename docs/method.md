@@ -101,8 +101,8 @@ project's CI ran:
 
 - **The public check's commit gate** over the landing's range, and the full check of its tree, as
   today (`se public-check --range`), at the running SE.
-- **The issue rule** (`pr_issues.py`): the work pull request's description names an open work issue
-  of the project.
+- **The issue rule** (`se delivery pr-issues`): the work pull request's description names an open
+  work issue of the project.
 - **The field report** (`field-report --check`) of the work pull request's description against its
   work issue, with its component kinds; the guard already runs here. It judges the report by the
   pull request template and the standing questions at its **Tested against** commit, as a piece of
@@ -157,7 +157,7 @@ In order; each is one work issue. SE's packages (1 to 4) land first, so `integra
 a project's CI stops running it; each project's package follows SE's release of them.
 
 1. **se: integrate runs the method's checks** (`integrate-runs-method-checks`).
-   `scripts/work_tickets.py`: `integrate` runs `pr_issues.py` and `field-report --check` of the work
+   `scripts/work_tickets.py`: `integrate` runs the issue rule and `field-report --check` of the work
    pull request on the landing head, writes the verdict line into the landing description, and
    `--read-back` refuses a landing without it; the landing waits for the check `[integrate]` names.
    [Landing on main](settings.md#landing-on-main); `tests/test_work_tickets.py`.

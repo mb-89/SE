@@ -2,13 +2,14 @@
 
 # Rules
 
-The 172 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 174 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
 | `catch-up` | Catch up on a repository and drive it to a finished, committed state as SE. Use when: catching up, resuming after a break or handover, "where are we", "what is still open", "continue the work", "finish this", "get it to a finished state". Reads handover, git, issue and session history, turns every worktree-able package into a work issue with an independent worker session, files work for other repositories as issues there, presents user decisions and escalations with the decision skill, applies answers, has a dedicated integrator merge delivered pull requests (each carrying its field report), rebuild and release, and updates the handover. |
 | `catch-up-hard-rules` | catch-up: Hard rules. |
 | `catch-up-procedure` | catch-up: Procedure. |
+| `checks-from-the-trees-binary` | A check the se binary runs is judged from the tree's own binary before its failure is blamed on the integration branch. Read it before you report a red integration branch or a failing check of the tree. |
 | `copilot-host-procedure-under-copilot` | copilot: Host procedure under Copilot. |
 | `dec-001` | Class or case: Where a case is one instance of a general mechanism, decide the mechanism and let the case be its example. |
 | `dec-002` | Is the problem real: A decision names what shows its problem exists (a failure, a measurement or the person's words) and what at least two outside tools, products or conventions do about the same problem. |
@@ -87,6 +88,7 @@ The 172 rules in force, one per guidance note: each rule of the rule book (guida
 | `p-go-001` | The rule of five: A surface a person sees (the root, `spec/` and `src/`) holds at most five visible files and five visible folders. |
 | `parse-dont-validate` | Parse, do not validate: a value is checked once, when its type is made, and relied on afterwards. Read it before you add a type, a check of a value, or a target that takes one. |
 | `platform-code-legs` | How a branch that changes platform code is delivered: after its own kern-platforms legs pass, linked in the field report. Load it before delivering a branch that touches code Windows or macOS runs differently. |
+| `ports-run-end-to-end-first` | A port behind a process is committed only after the suites that start it as a real process pass. Read it before you route a Python command to a Go verb. |
 | `provides-adapter-sync-contract` | provides: Adapter sync contract. |
 | `provides-what-the-project-provides` | provides: What the project provides. |
 | `pub-001` | Publishable at any time: Nothing in a public repository identifies an employer, a work project, a person, a machine, an account or an internal host. |

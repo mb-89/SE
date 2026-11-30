@@ -32,10 +32,11 @@ issues dispatch reads or an explicitly authorized issue-free delivery:
 - A landing pull request passes by its `Lands <work pull request>` line, where that work pull
   request's description names its work issue or explicitly declares the authorized fix.
 - The repository owner's own pull request labelled `housekeeping` is exempt.
-- The job `check` enforces it with `<se>/scripts/pr_issues.py`, through the Actions token.
-- `pr_issues.py` is the one parser of how a description names its issue: the job's field-report
-  step reads the work issue from the description's first line with it, so both accept the short
-  and the full form, or the exact authorized-fix declaration.
+- The job `check` enforces it with the se binary's `se delivery pr-issues`, through the Actions
+  token.
+- `se delivery pr-issues` is the one parser of how a description names its issue: the job's
+  field-report step reads the work issue from the description's first line with it, so both accept
+  the short and the full form, or the exact authorized-fix declaration.
 
 A delivery is against current main: with several workers in parallel each landing makes the other
 branches stale, and against the new main a stale branch reads to `integrate`'s guard as deleting

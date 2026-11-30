@@ -1,10 +1,11 @@
 # se:template se/python-test 1.0.0
-"""deliver, field-report --check and push refuse in a session whose SE is older than the newest release, the one landings check with
+"""push refuses in a session whose SE is older than the newest release, the one landings check with
 
-The SE landings check with (docs/start.md "The SE landings check with"): `work_tickets.py
-deliver`, `field-report --check` and `push` ask `se landings-se` first and refuse where the SE that
-runs them is older than the newest SE release, naming both versions and the one line that installs
-it, before they read GitHub or push anything; with the SE current they go on. What the comparison
+The SE landings check with (docs/start.md "The SE landings check with"): `work_tickets.py push`
+asks `se landings-se` first and refuses where the SE that runs it is older than the newest SE
+release, naming both versions and the one line that installs it, before it reads GitHub or pushes
+anything; with the SE current it goes on. `deliver` and `field-report --check` run in Go and ask
+the comparison in their own process (components/delivery/landings_test.go). What the comparison
 finds is its Go tests' (components/start/landings_test.go). A test starts no process: it calls
 work_tickets.py's `main` in-process, the comparison answered by the process door's fake.
 """
@@ -19,7 +20,7 @@ import fake_git
 import fake_processes as fake_processes_module
 import work_tickets
 
-COMMANDS = (["deliver"], ["field-report", "--check", "report.md"], ["push"])
+COMMANDS = (["push"],)
 
 
 @pytest.mark.parametrize("command", COMMANDS, ids=lambda words: " ".join(words))
@@ -49,9 +50,8 @@ def test_with_the_se_current_the_command_goes_on_past_the_comparison(
     fake_processes.on(fake_processes_module.is_se_verb("landings-se"),
                       fake_processes_module.landings_se(installed="24.0.0", newest="24.0.0"))
 
-    assert work_tickets.main(["field-report", "--check", str(tmp_path / "missing.md"),
-                              "--worktree", str(root)]) == 1
+    assert work_tickets.main(["push", "--worktree", str(root)]) == 1
 
     said = capsys.readouterr()
     assert "runs here" not in said.err + said.out
-    assert "missing.md" in said.err + said.out  # the check itself ran, and found no report
+    assert said.err.strip() and "push" in said.err  # push itself ran past the comparison and refused

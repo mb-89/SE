@@ -35,10 +35,10 @@ def test_a_changed_resolved_version_on_the_same_tree_finds_no_verdict(checkout, 
     resolved = verdicts.resolved_versions(checkout)
     assert resolved == {"component lib": "1.3.0", "python pytest": "9.2.0"}
     assert verdicts.verdict(checkout, "suite", tree, resolved)["resolved"] == resolved
-    assert work_tickets.acceptance(checkout, head) == []
+    assert work_tickets.tree_refusals(checkout, head) == []
     with_caches(checkout, "9.3.0")
     assert verdicts.verdict(checkout, "suite", tree, verdicts.resolved_versions(checkout)) is None
-    refused = work_tickets.acceptance(checkout, head)
+    refused = work_tickets.tree_refusals(checkout, head)
     assert len(refused) == 1 and "suite: no verdict is recorded" in refused[0]
     assert "with the versions the local caches resolve now" in refused[0]
 
@@ -109,4 +109,4 @@ def test_a_suite_verdict_taken_from_ci_is_keyed_by_the_versions_resolved_here(ch
     monkeypatch.setattr(work_tickets, "resolve_dependencies", lambda root: resolved.append(root))
     assert work_tickets.taken_verdict(checkout, "origin", head).startswith("not run here")
     assert resolved == [checkout]
-    assert work_tickets.acceptance(checkout, head) == []
+    assert work_tickets.tree_refusals(checkout, head) == []

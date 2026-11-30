@@ -4,7 +4,7 @@
 [[switch]]
 name = "[deliver] late_push"
 kind = "se.toml"
-reader = "scripts/late_push.py"
+reader = "components/delivery/latepush.go"
 default = "off"
 layers = ["se.toml"]
 key = "deliver.late_push"

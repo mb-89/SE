@@ -27,8 +27,9 @@ from pathlib import Path
 
 import pytest
 import fake_git
-import git_door
 import fake_processes as fake_processes_module
+import git_door
+import process_door
 import shell_door
 import verdicts
 from child_environment import environment
@@ -238,8 +239,14 @@ def setup_hooks(kind: str, target: Path, copilot: bool = False) -> subprocess.Co
 
 def setup_in_process(target: Path, capsys: pytest.CaptureFixture[str],
                      copilot: bool = False) -> subprocess.CompletedProcess[str]:
-    """scripts/se_setup.py, which setup.sh and setup.ps1 hand every argument, run in this process."""
+    """scripts/se_setup.py, which setup.sh and setup.ps1 hand every argument, run in this process.
+    Its identity step is the Go delivery component's (`se delivery identity`), whose tests hold what
+    it sets; a test that asks what setup asks of it hands its own handler first, which wins."""
     import se_setup
+    if isinstance(process_door.BACKEND, fake_processes_module.FakeProcesses) and not any(
+            program is fake_processes_module.is_se_delivery for program, _ in process_door.BACKEND.handlers):
+        process_door.BACKEND.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+            {"identity": "Commit identity set\n"}))
     code = se_setup.main([str(target)] + (["--copilot"] if copilot else []))
     out = capsys.readouterr()
     return subprocess.CompletedProcess(["se_setup.py"], code, out.out, out.err)
@@ -268,23 +275,25 @@ def stopped_hooks(repo: Path, fake_processes, fake_shell) -> list[list[str]]:
 
 
 def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_identity(
-        repo: Path, stopped_hooks: list[list[str]], capsys) -> None:
+        repo: Path, stopped_hooks: list[list[str]], fake_processes, capsys) -> None:
     """Two preconditions that do not interfere share one repository and its two setup runs: an
     info/exclude without a trailing newline beside a .gitignore that ignores no local list, and the
     project's commit identity; each run names the checkout's own hooks before it moves
-    core.hooksPath. The local list goes to info/exclude, the checkout's local configuration, never to
-    the tracked .gitignore."""
+    core.hooksPath, and sets the commit identity through the Go delivery component's identity step
+    (`se delivery identity`, whose Go tests hold what it sets). The local list goes to info/exclude,
+    the checkout's local configuration, never to the tracked .gitignore."""
+    identity: list[list[str]] = []
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+        {"identity": lambda call: identity.append(call.words[1:]) or "Commit identity set\n"}))
     (repo / ".gitignore").write_text("build/", encoding="utf-8")
     exclude = repo / ".git" / "info" / "exclude"
     exclude.write_text("*.log", encoding="utf-8")
-    (repo / "se.toml").write_text('[project]\nidentity = "alice <alice>"\n', encoding="utf-8")
     result = setup_in_process(repo, capsys)
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
     assert lines.index(NAMED) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
     assert stopped_hooks == [["stopped-hooks", "--repo", repo.as_posix(), "--hooks", se_hooks_path()]]
-    assert git(repo, "config", "user.name").stdout.strip() == "alice"
-    assert git(repo, "config", "user.email").stdout.strip() == "alice"
+    assert identity == [["delivery", "identity", "--worktree", str(repo)]]
     again = setup_in_process(repo, capsys)
     assert again.returncode == 0, again.stdout + again.stderr
     assert f"{LOCAL_FILE} added to" not in again.stdout
@@ -414,6 +423,11 @@ def hooked(repo: Path, shared_fake_git: fake_git.StateFile) -> Path:
     state file, the fake that runs the hooks a commit or push runs; the process door's fake runs
     se's hooks in this process (tests/fake_processes.py `HOOKS`)."""
     git(repo, "config", "core.hooksPath", se_hooks_path())
+    if isinstance(process_door.BACKEND, fake_processes_module.FakeProcesses):
+        # The pre-push hook's guard is the Go delivery component's (`se delivery verified`), whose
+        # tests hold its verdicts; here it passes, for a test of what the public check gates.
+        process_door.BACKEND.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery(
+            {"verified": "Verified: the hook's guard passes\n"}))
     return repo
 
 
@@ -444,16 +458,19 @@ def stub_check(invocation: fake_processes_module.Invocation) -> fake_processes_m
     return fake_processes_module.Answer(0, f"{verb}: passed\n")
 
 
-def stub_se(home: Path) -> None:
+def stub_se(home: Path, delivery: Path | None = None) -> None:
     """A stub `se` in `home`'s .se/bin, where .githooks/se-check finds it: it carries every verb (`se
-    help <verb>`) and answers public-check and windows-parity as `stub_check` does."""
+    help <verb>`) and answers public-check and windows-parity as `stub_check` does; `se delivery`,
+    the pre-push hook's guard, it hands to `delivery`, a real se binary, where one is given."""
     noted, refuses = answered(home)
     parity = answered(home, "windows-parity")[1]
     stub = home / ".se" / "bin" / "se"
     stub.parent.mkdir(parents=True, exist_ok=True)
+    handed = f'[ "$1" = delivery ] && exec \'{delivery.as_posix()}\' "$@"\n' if delivery is not None else ""
     stub.write_text(
         "#!/bin/sh\n"
         '[ "$1" = help ] && exit 0\n'
+        f"{handed}"
         'verb="$1"\n'
         "shift\n"
         f'case "$verb" in public-check) line="$*"; refuses=\'{refuses.as_posix()}\' ;;\n'
@@ -462,6 +479,19 @@ def stub_se(home: Path) -> None:
         'if [ -f "$refuses" ]; then cat "$refuses"; exit 1; fi\n'
         'echo "$verb: passed"\n', encoding="utf-8")
     stub.chmod(0o755)
+
+
+def hooks_without_session(tmp_path: Path) -> str:
+    """se's hooks from a root of their own, which names no session binary, for the core.hooksPath
+    of a test that runs them for real: .githooks/se-check runs the binary .se/.runtime/kern.path of
+    se's checkout names before ~/.se/bin/se, so in a checkout whose session start wrote it, the
+    test's stub (`stub_se`) would never run. The root links se's .githooks and scripts; the hooks
+    find se by their folder's parent, and se's scripts their own root by their resolved path."""
+    shadow = tmp_path / "se"
+    shadow.mkdir()
+    for entry in (".githooks", "scripts"):
+        (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+    return f"{shadow.as_posix()}/.githooks"
 
 
 @pytest.fixture
@@ -572,17 +602,15 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
                                                                  request: pytest.FixtureRequest) -> None:
     """One commit and push through se's real hooks, with a stub `se` whose check notes its
     arguments, and the same through tests/fake_processes.py's HOOKS, which every other hook test
-    runs: each hook runs the check with the same flags and stops on its refusal, alike under both."""
+    runs: each hook runs the check with the same flags and stops on its refusal, alike under both.
+    The pre-push hook's guard, `se delivery verified`, is the tree's own se binary for real (the
+    stub hands it the verb) and the `hooked` fixture's answer in process; the push is of a tag,
+    whose tree the guard does not judge: what it judges of a branch is its Go tests'
+    (components/delivery/verified_test.go)."""
     home = Path(os.environ["HOME"])
     if door == "real":
-        stub_se(home)
-        # se's hooks from a root of their own, which names no session binary: in a checkout whose
-        # session start named a binary (go_door.py `session_file`), se-check runs it before the stub.
-        shadow = tmp_path / "se"
-        shadow.mkdir()
-        for entry in (".githooks", "scripts"):
-            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
-        git(hooked, "config", "core.hooksPath", f"{shadow.as_posix()}/.githooks")
+        stub_se(home, delivery=request.getfixturevalue("se_binary"))
+        git(hooked, "config", "core.hooksPath", hooks_without_session(tmp_path))
     else:
         request.getfixturevalue("checked")
     remote = tmp_path / "remote.git"
@@ -595,9 +623,7 @@ def test_ses_hooks_run_for_real_answer_as_their_logic_in_process(hooked: Path, t
     refused = try_commit(hooked)
     answers.append((refused.returncode != 0, "leak.txt:1:1: user-profile-path" in refused.stdout + refused.stderr))
     answered(home)[1].unlink()
-    for check in ("suite", "public-check"):  # every push needs both (work_tickets.acceptance)
-        verdicts.record(hooked, check, "HEAD", True)
-    answers.append(git_door.run("push", "-q", "origin", "main:topic", root=hooked).returncode)
+    answers.append(git_door.run("push", "-q", "origin", "main:refs/tags/checked", root=hooked).returncode)
     noted = answered(home)[0].read_text(encoding="utf-8").splitlines()
     flags = [" ".join(word for word in run.split() if word.startswith("--") or word == "windows-parity")
              for run in noted]
@@ -709,13 +735,20 @@ def test_ci_is_the_check_main_requires_on_pull_requests_and_pushes_to_main() -> 
 
 
 def field_report(tmp_path: Path, fake_processes, body: str, answers: dict[str, str] | None = None,
-                 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+                 work: str | None = "7") -> tuple[subprocess.CompletedProcess[str], list[str]]:
     """The workflow's field-report step, `ci_steps.py field-report`, in this process, for the pull
     request description `body` of alice/example: `gh api` answers by its path from `answers` (else
-    "issue body"), and the scripts it hands the report to, work_tickets.py and api_surface.py, are
-    recorded. Its answer and the commands it ran, one a line."""
+    "issue body"), the issue rule's parser (`se delivery pr-issues --work-issue`, whose Go tests
+    hold what it reads, components/delivery) answers `work`, the work issue the description names
+    (None: it names none, exit code 1), and the scripts it hands the report to, work_tickets.py and
+    api_surface.py, are recorded. Its answer and the commands it ran, one a line."""
     import ci_steps
     made: list[str] = []
+
+    def named(invocation):
+        assert invocation.words[3:] == ["--work-issue", str(tmp_path / "pr-body.md"), "--repository", "alice/example"]
+        return fake_processes_module.Answer(1, "") if work is None else f"{work}\n"
+    fake_processes.on(fake_processes_module.is_se_delivery, fake_processes_module.se_delivery({"pr-issues": named}))
 
     def gh(invocation):
         made.append(invocation.text())
@@ -746,7 +779,7 @@ def test_the_field_report_step_is_one_line_of_its_script() -> None:
 @pytest.mark.parametrize("first_line, checked", [
     ("Refs https://github.com/alice/example/issues/7", True),
     ("Fixes https://github.com/alice/example/issues/7\r", True),
-    ("Refs #7", True),  # the short form pr_issues.py accepts too
+    ("Refs #7", True),  # the short form se delivery pr-issues accepts too
     ("Closes https://github.com/Alice/Example/issues/7", True),
     ("", False),  # a landing pull request: no field report
 ])
@@ -770,7 +803,8 @@ def test_ci_checks_a_pull_requests_field_report_against_its_work_issue(
 def test_ci_checks_a_landing_pull_requests_field_report_in_the_work_pull_request(
         tmp_path: Path, fake_processes) -> None:
     report = "Fixes https://github.com/alice/example/issues/5\n\n<!-- se:field-report -->\nreport"
-    result, made = field_report(tmp_path, fake_processes, work_tickets_landing_description(), {"/pulls/7": report})
+    result, made = field_report(tmp_path, fake_processes, work_tickets_landing_description(), {"/pulls/7": report},
+                                work="5")
     assert result.returncode == 0, result.stdout + result.stderr
     assert made[:2] == [
         "gh api repos/alice/example/pulls/7 --jq .body",
@@ -794,9 +828,43 @@ def work_tickets_landing_description() -> str:
     "Refs https://github.com/bob/other/issues/7",  # another repository's issue
 ])
 def test_ci_refuses_a_field_report_that_names_no_work_issue(tmp_path: Path, fake_processes, first_line: str) -> None:
-    result, made = field_report(tmp_path, fake_processes, f"{first_line}\n<!-- se:field-report -->\nreport\n")
+    result, made = field_report(tmp_path, fake_processes, f"{first_line}\n<!-- se:field-report -->\nreport\n",
+                                work=None)
     assert result.returncode == 1 and made == []
     assert "::error::field-report: the description's first line must name a work issue" in result.stdout
+
+
+def test_pr_issues_py_is_a_deprecated_forward_to_se_delivery_pr_issues(tmp_path: Path, fake_processes,
+                                                                        monkeypatch, capsys) -> None:
+    """scripts/pr_issues.py stands for one release as a forward: its options, paths made absolute,
+    handed to `se delivery pr-issues` (components/delivery, whose Go tests hold the rule), one line
+    on stderr, and the command's output and exit code."""
+    import go_door
+    import pr_issues
+    monkeypatch.setattr(go_door, "binary", lambda root=None: "se")
+    fake_processes.on("se", lambda call: subprocess.CompletedProcess(call.words, 1, "refused\n", ""))
+    monkeypatch.chdir(tmp_path)
+    assert pr_issues.main(["--release-kind", "--work-issue", "body.md", "--repository", "alice/example"]) == 1
+    [call] = fake_processes.calls
+    assert call.words == ["se", "delivery", "pr-issues", "--repo", str(tmp_path.resolve()), "--work-issue",
+                          str((tmp_path / "body.md").resolve()), "--repository", "alice/example", "--release-kind"]
+    out, err = capsys.readouterr()
+    assert out == "refused\n"
+    assert err.startswith("pr_issues.py is deprecated and goes in the next major release; run: se delivery pr-issues ")
+
+
+def test_the_field_report_job_skips_issue_body_fetch_for_the_authorized_fix_sentinel(
+        tmp_path: Path, fake_processes) -> None:
+    """An authorized fix, which the issue rule's parser answers `none` for (components/delivery
+    TestTheFieldReportJobSkipsIssueBodyFetchForTheAuthorizedFixSentinel), fetches no issue body and
+    hands the check no --issue-body."""
+    body = ("Work issue: none, authorized fix\n\n<!-- se:field-report -->\n"
+            "**Work issue:** none, authorized fix  **Branch:** fix\n<!-- se:field-report:end -->\n")
+    result, made = field_report(tmp_path, fake_processes, body, work="none")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "field-report: authorized fix without a work issue" in result.stdout
+    assert [line.split()[0] for line in made] == ["uv", "uv"], "no gh api of an issue"
+    assert "--issue-body" not in made[0]
 
 
 # A push's range (push_range): a work branch is gated on what it brings past the integration

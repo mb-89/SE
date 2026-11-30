@@ -15,8 +15,8 @@ in this process, and no step's logic is shell (the guidance note tests-spawn-no-
   code 1.
 - `field-report` (PR_BODY, REPOSITORY, BASE_REF, RUNNER_TEMP, GITHUB_ENV): a work pull request
   carries its field report; it is checked against its work issue, the issue its first line
-  `Fixes|Refs <issue url>` names (scripts/pr_issues.py owns how), or is explicitly declared an
-  authorized fix without one. A pull request without the report's marker (a switch pull request)
+  `Fixes|Refs <issue url>` names (`se delivery pr-issues --work-issue` owns how, asked through
+  scripts/go_door.py), or is explicitly declared an authorized fix without one. A pull request without the report's marker (a switch pull request)
   has none to check. A landing pull request carries `<!-- se:field-report-in <n> -->` instead: the
   report is the description of the work pull request <n>, read from there (docs/settings.md
   "Landing on main"). A work pull request's Component kinds reach the suite's release guard through
@@ -90,8 +90,20 @@ def uv_script(*arguments: str) -> int:
     return process_door.run(["uv", "run", "python", *arguments], cwd=ROOT, check=False).returncode
 
 
+def work_issue(body: Path, repository: str) -> int | str | None:
+    """The work issue the description in `body` names in `repository`, as the issue rule's one
+    parser reads it (`se delivery pr-issues --work-issue`, components/delivery, through
+    scripts/go_door.py): its number, "none" for an authorized fix, None where it names neither."""
+    import go_door
+    code, out = go_door.call(["delivery", "pr-issues", "--work-issue", str(body), "--repository", repository],
+                             answered=(0, 1))
+    if code:
+        return None
+    named = out.strip()
+    return named if named == "none" else int(named)
+
+
 def field_report(env: Mapping[str, str]) -> int:
-    import pr_issues
     temp, repository = Path(env["RUNNER_TEMP"]), env.get("REPOSITORY", "")
     body = temp / "pr-body.md"
     text = env.get("PR_BODY", "") + "\n"
@@ -105,12 +117,12 @@ def field_report(env: Mapping[str, str]) -> int:
     if FIELD_REPORT not in text:
         print("field-report: no field report in the description, nothing to check")
         return 0
-    issue = pr_issues.work_issue(text, repository)
+    issue = work_issue(body, repository)
     issue_args: list[str] = []
-    if issue is None and not pr_issues.authorized_fix(text, repository):
+    if issue is None:
         print(NO_WORK_ISSUE)
         return 1
-    if issue is None:
+    if issue == "none":
         print("field-report: authorized fix without a work issue")
     else:
         code, issue_text = gh_body(f"repos/{repository}/issues/{issue}")

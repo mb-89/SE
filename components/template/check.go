@@ -646,7 +646,7 @@ func nestedFindings(item *Field, text string, raw *string, value any, within str
 		number := 0
 		list, _ := value.([]any)
 		for _, entry := range list {
-			text, isText := entry.(string)
+			text, isText := entryText(item, entry).(string)
 			if !isText || wholeComment(text) {
 				continue
 			}

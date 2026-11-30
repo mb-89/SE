@@ -136,6 +136,11 @@ const (
 	rereadRecord  = "reread-before-hold.json"
 )
 
+// WorkRecords are the records that make a checkout's queue one for a work issue: intake's
+// snapshot, and what the worker recorded as read of it without gh (work_tickets.py
+// `has_work_issue`).
+var WorkRecords = []string{issueSnapshot, commentsRead, bodyRead}
+
 // records is the folder of the queue's records, made where it is missing.
 func records(root string) (string, error) {
 	folder := filepath.Join(root, ".se", "work")
@@ -270,6 +275,14 @@ func loadSnapshot(root string) (*Obj, error) {
 	return o, nil
 }
 
+// LoadSnapshot is intake's snapshot of the work issue in the checkout root, nil where there is none
+// (work_tickets.py `load_snapshot`).
+func LoadSnapshot(root string) (*Obj, error) { return loadSnapshot(root) }
+
+// RequiredSnapshot is LoadSnapshot, refused where intake recorded none (work_tickets.py
+// `required_snapshot`).
+func RequiredSnapshot(root string) (*Obj, error) { return requiredSnapshot(root) }
+
 func requiredSnapshot(root string) (*Obj, error) {
 	snapshot, err := loadSnapshot(root)
 	if err == nil && snapshot == nil {
@@ -302,6 +315,12 @@ func runBodyRead(ctx context.Context, env Env, a Args) (int, error) {
 	}
 	fmt.Fprintln(env.Stdout, "Recorded the work issue's body as read")
 	return 0, nil
+}
+
+// FetchIssue is work issue number of repo through door, gh's REST path (fetchIssue); with
+// associations each comment keeps its author's association (work_tickets.py `fetch_issue`).
+func FetchIssue(ctx context.Context, door Door, repo string, number int, associations bool) (Issue, error) {
+	return fetchIssue(gitHub{door, Repo(repo), ctx}, number, associations)
 }
 
 // fetchIssue is the work issue through gh's REST path: the issue, then its comments where it counts

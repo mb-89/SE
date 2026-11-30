@@ -30,6 +30,7 @@ text and bytes, input, exit codes and `check`.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib
 import io
 import json
@@ -768,9 +769,18 @@ def issues_read(invocation: Invocation) -> Answer:
     else:
         snapshot = json.loads((work / "issue.json").read_text(encoding="utf-8"))
         body = str(work_tickets.fetch_issue(root, int(snapshot["number"]), str(snapshot["repo"]))["body"])
-    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(body)}) + "\n",
+    (work / "body-read.json").write_text(json.dumps({"sha256": read_hash(work_tickets, body)}) + "\n",
                                          encoding="utf-8", newline="\n")
     return Answer(0, "Recorded the work issue's body as read\n")
+
+
+def read_hash(work_tickets, body: str) -> str:
+    """What a read of the work issue's body records, as the Go commands record it
+    (components/delegation `BodyHash`): the hash of its text, line endings, surrounding whitespace
+    and the beat line aside."""
+    # windows-parity: a body GitHub answers or a person saved may hold CRLF, which the hash leaves aside.
+    text = work_tickets.without_beat(body.replace("\r\n", "\n")).strip()
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def is_issues_intake(invocation: Invocation) -> bool:
@@ -811,7 +821,7 @@ def issues_intake(invocation: Invocation) -> Answer:
     comments = issue["comments"]
     (work / "comments-read.json").write_text(json.dumps({
         "count": len(comments), "newest": str(comments[-1]["id"]) if comments else ""}) + "\n", encoding="utf-8", newline="\n")
-    (work / "body-read.json").write_text(json.dumps({"sha256": work_tickets.body_hash(str(issue["body"]))}) + "\n",
+    (work / "body-read.json").write_text(json.dumps({"sha256": read_hash(work_tickets, str(issue["body"]))}) + "\n",
                                          encoding="utf-8", newline="\n")
     if work_tickets.IN_PROGRESS_LABEL in work_tickets.issue_labels(issue):  # the claim's beat
         last = work_tickets.beat_of(str(issue["body"]))
@@ -852,6 +862,10 @@ class FakeProcesses:
             return queue_status()
         if is_queue_init(invocation):
             return queue_init
+        if is_delivery_verdict(invocation):
+            return delivery_verdict
+        if is_se_delivery(invocation):
+            return se_delivery()
         if is_issues_intake(invocation):
             return issues_intake
         if is_issues_read(invocation):
@@ -945,15 +959,17 @@ def completed(invocation: Invocation, answer: Answer) -> subprocess.CompletedPro
 
 def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[..., subprocess.CompletedProcess]:
     """A stand-in for `process_door.run` that a test sets to answer its programs with `other`: the
-    Go template engine's calls still get its fake's answers (`se_template`), and the comparison of
-    the SE that runs with the newest release its default one (`landings_se`), as a script's own
-    reads depend on them."""
+    Go template engine's calls and the one acceptance's reads still get their fakes' answers
+    (`se_template`, `delivery_verdict`), and the comparison of the SE that runs with the newest
+    release its default one (`landings_se`), as a script's own reads depend on them."""
     def run(arguments, **options) -> subprocess.CompletedProcess:
         invocation = Invocation(arguments, dict(options))
         if is_se(invocation) and go_answers.recorded(invocation.words[1:]):
             return completed(invocation, se_recorded(invocation))
         if is_se_template(invocation):
             return completed(invocation, se_template(invocation))
+        if is_delivery_verdict(invocation):
+            return completed(invocation, delivery_verdict(invocation))
         if is_se_verb("landings-se")(invocation):
             return completed(invocation, landings_se()(invocation))
         return other(arguments, **options)
@@ -962,3 +978,10 @@ def templates_or(other: Callable[..., subprocess.CompletedProcess]) -> Callable[
 
 #: `templates_or` where every other program passes with no output (the public check, a child process).
 passing = templates_or(lambda arguments, **_: subprocess.CompletedProcess(arguments, 0, "", ""))
+
+
+# The Go delivery component's answers, kept in their own file (tests/fake_delivery.py), which reads
+# this one's Invocation and Answer: imported last, once both are defined.
+from fake_delivery import (  # noqa: E402
+    GUARD_PASSES, calling_work_tickets, delivered_tip, delivery_verdict, is_delivery_verdict, is_se_delivery,
+    se_delivery)
