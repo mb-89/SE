@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	workqueue "se/components/work-queue"
 )
 
 // Column is one column of the table: its row field and the name the page shows.
@@ -42,27 +44,31 @@ func placeNames() []any {
 // LiveSource is the Base's `obsHtml.liveSource` for the repositories names (each with at least one
 // row).
 //
-// Its derive repeats PlaceOf and Status for an issue as GitHub's REST list gives it, so obs's check
-// proves every saved row; the mark is the build's alone. An issue a read changes or adds moves to
-// its place in the open page; a pull request is left out.
+// Its derive applies the work queue's lane rules (components/work-queue LaneRules), as PlaceOf
+// does, and Status, to an issue as GitHub's REST list gives it, so obs's check proves every saved
+// row; the mark is the build's alone. An issue a read changes or adds moves to its place in the
+// open page; a pull request is left out.
 //
 // The delivery is the build's too: its path names nothing GitHub's issue list gives, so a saved
 // row keeps it, which the check proves Waiting for integrator, and an issue a read returns changed
 // has none and takes the place its state and labels give (the package doc, Live).
 func LiveSource(names []string) Object {
 	delivered := object("field", "delivery", "exists", true)
-	hidden := []any{when("hidden", equals("labels", FieldReport))}
-	for _, reason := range HiddenReasons {
-		hidden = append(hidden, when("hidden", equals("state_reason", reason)))
+	var place []any
+	for _, r := range workqueue.LaneRules {
+		value := "hidden"
+		if r.Lane != "" {
+			value = PlaceName(r.Lane)
+		}
+		switch {
+		case r.Field == "":
+			place = append(place, object("value", value))
+		case r.Exists:
+			place = append(place, when(value, object("field", r.Field, "exists", true)))
+		default:
+			place = append(place, when(value, equals(r.Field, r.Equals)))
+		}
 	}
-	place := append(hidden,
-		when(PlaceName("done"), equals("state", "closed")),
-		when(PlaceName("backlog"), equals("labels", Backlogged)),
-		when(PlaceName("waiting"), delivered),
-		when(PlaceName("today"), equals("labels", InProgress)),
-		when(PlaceName("next"), equals("labels", Ready)),
-		when(PlaceName("needs-you"), equals("labels", Person)),
-		object("value", "hidden"))
 	status := []any{
 		when("done", equals("state", "closed")),
 		when("waiting for your input", equals("labels", Backlogged)),

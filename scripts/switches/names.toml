@@ -92,8 +92,8 @@ name = "[binary] release"
 why = "a path: the release pin of the se binary"
 
 [[not_switch]]
-name = "[timeline] repositories"
-why = "a list: the repositories the Timeline reads"
+name = "[work] repositories"
+why = "a list: the work root where no host opens one, which the Timeline reads"
 
 [[not_switch]]
 name = "[project] version"

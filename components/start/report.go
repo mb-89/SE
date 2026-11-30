@@ -455,6 +455,14 @@ func workLines(r Report, se string) []string {
 		out = append(out, "Fleet: "+plural(json.Number(fmt.Sprint(len(findings))), "finding")+" ("+strings.Join(parts, "; ")+")"+live+
 			"; see each with its remedy: "+scriptLine(s, "work_tickets.py", "fleet-check")+where)
 	}
+	if head, _ := work["queue"].(map[string]any); head != nil && head["place"] != "Nothing" {
+		what := pyStr(head["title"])
+		if truthy(head["number"]) {
+			what = pyStr(head["repo"]) + "#" + pyStr(head["number"]) + " " + what
+		}
+		out = append(out, "Next for SE: "+pyStr(head["place"])+": "+what+", live from kern; "+pyStr(head["step"])+
+			"; the queue: se work-queue --role se")
+	}
 	leftovers, _ := work["leftovers"].(map[string]any)
 	found, _ := leftovers["found"].([]any)
 	if e, has := leftovers["error"]; has {

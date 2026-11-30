@@ -1,5 +1,5 @@
-// Package timeline builds the Timeline: one obs table of the repositories in se.toml `[timeline]`,
-// newest first.
+// Package timeline builds the Timeline: one obs table of the repositories of the work root
+// (se.toml `[work] repositories`), newest first.
 //
 // The page builds itself from GitHub, so nobody maintains it: one read, then pure, then obs.
 //
@@ -19,15 +19,13 @@
 //     `unreadable` with GitHub's answer, the page has no rows of it and names it, with that
 //     answer, above the table, and the command warns on stderr. Only where no repository can be
 //     read does the build fail.
-//   - Compute: the rows come from the snapshot alone. Pull requests and field reports (label
-//     field-report) are left out. An issue goes to exactly one place: closed as not planned or
-//     duplicate, hidden; closed otherwise, Done, dated the day (UTC) it closed; open and
-//     backlogged, Backlog; open and delivered, named by an open pull request to its repository's
-//     integration branch that carries a field report, Waiting for integrator, its row keeping that
-//     pull request's link (delivery); open and in-progress, Today; open and ready, Next; open and
-//     se-person, Needs you; any other open issue, hidden. An open issue is dated the day it was
-//     opened. A release is a tag v<major>.<minor>.<patch>, a Done row dated the day (UTC) it was
-//     tagged.
+//   - Compute: the rows come from the snapshot alone. Pull requests are left out. An issue goes to
+//     exactly one place, the lane the work queue gives it (components/work-queue LaneRules), in the
+//     build and in the live read alike; an issue is delivered where an open pull request to its
+//     repository's integration branch that carries a field report names it, its row keeping that
+//     pull request's link (delivery). A closed issue is dated the day (UTC) it closed, an open
+//     issue the day it was opened. A release is a tag v<major>.<minor>.<patch>, a Done row dated
+//     the day (UTC) it was tagged.
 //   - Status, from state, labels and delivery alone: done; waiting for your input (backlogged: a
 //     backlog idea waits for the person before it is work); needs you (se-person); delivered,
 //     waiting for the integrator; in progress; ready.
