@@ -72,11 +72,11 @@ kind in the trailer `Release-kind: major|minor|patch`: the merge `integrate` bui
 integration branch the one commit it lands as ([Landing on main](#landing-on-main)).
 `integrate` writes it, and `work_tickets.py release-trailer` prints it:
 
-- on a re-integration (an integration `Integrate <branch>` of the same branch is already on the
-  integration branch) the field report's "Re-integration kind", `patch` unless it says otherwise;
-- else the field report's "Release kind", which the
-  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns; a missing or unknown kind is
-  refused before anything is merged.
+- the field report's "Release kind", which the
+  [work model](../src/skills/work-model/references/delivery.md#release-kind) owns, on every
+  landing, a second round of a branch that landed before too: what the landing changes decides
+  it, never whether its branch landed before; a missing or unknown kind is refused before
+  anything is merged.
   - `field-report --draft` only proposes it; the worker keeps or replaces it by what changed.
   - It proposes the kind a breaking change takes at the project's `version` where the work
     issue's "Package kind" says "breaking"; else by the kind of work it names (or an old name's
@@ -237,6 +237,9 @@ setting `landing` below. `work_tickets.py integrate` does all of it:
      commit the checkout stood at, which shares the checkout's `.se`; the merge, checks and
      suites act on the checkout. A branch that moves a file that code reads still lands, and
      keeps no old copy of it (`work_tickets.py` `from_starting_tree`).
+   - Its git runs the starting tree's hooks too: their `core.hooksPath` comes through git's
+     environment configuration, so a branch that changes a hook or what one reads lands like any
+     other, and the checkout's config is never written (`starting_tree_environment`).
    - Before the merge it runs the method's checks on the work pull request, which no project's
      CI runs ([docs/method.md "What integrate runs"](method.md#what-integrate-runs)): the field
      report's check (`field-report --check`) and CI's issue rule (`pr_issues.py`): the

@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import child_environment
+from conftest import passed_git_config
 import fake_git
 import git_door
 import se_modules
@@ -31,7 +32,6 @@ SHA = re.compile(r"[0-9a-f]{40}")
 IDENTITY = ("alice", "alice@example.com")
 RUNNER_VARIABLES = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME",
                     "GIT_COMMITTER_EMAIL", "EMAIL", "GIT_DIR", "GIT_WORK_TREE")
-PASSED_CONFIG = ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_CONFIG_PARAMETERS")
 
 
 def isolated_git(home: Path) -> git_door.RealGit:
@@ -44,7 +44,7 @@ def isolated_git(home: Path) -> git_door.RealGit:
     return git_door.RealGit({"HOME": str(home), "XDG_CONFIG_HOME": str(home),
                              "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(config),
                              **{name: None for name in RUNNER_VARIABLES},
-                             **{name: None for name in os.environ if name.startswith(PASSED_CONFIG)}})
+                             **{name: None for name in passed_git_config(os.environ)}})
 
 
 def test_the_isolated_git_drops_configuration_the_environment_passes(tmp_path, monkeypatch):
@@ -894,7 +894,7 @@ def rewritten(se_binary: Path, home: Path, clone: Path, *options: str) -> subpro
     """`se public-check rewrite --repo <clone>` (components/public-check rewrite.go) on real git
     with nothing of the machine's configuration, as `isolated_git` runs it."""
     config = home / "gitconfig"
-    passed = [name for name in os.environ if name.startswith(PASSED_CONFIG)]
+    passed = passed_git_config(os.environ)
     env = child_environment.environment(home=home, unset=[*RUNNER_VARIABLES, *passed], XDG_CONFIG_HOME=home,
                                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=config, SE_GIT_DOOR="real")
     return subprocess.run([str(se_binary), "public-check", "rewrite", "--repo", str(clone), *options], env=env,
@@ -1128,8 +1128,44 @@ def test_git_runs_the_hooks_paths_hooks_with_their_arguments_and_stdin_and_a_ref
     assert log.read_text(encoding="utf-8").splitlines() == [
         "pre-push", f"origin {origin}", f"refs/heads/main {second} refs/heads/main {first}"]
     assert git(origin, "rev-parse", "main") == first
+
+    # A hooks path the environment passes wins over the clone's: its pre-push runs, and accepts.
+    accepting = tmp_path / "accepting"
+    accepting.mkdir()
+    (accepting / "pre-push").write_bytes((hooks / "pre-push").read_bytes())
+    (accepting / "pre-push").chmod(0o755)
+    log.unlink()
+    passed = git_door.configured_environment({"core.hooksPath": str(accepting)})
+    assert git_door.run("push", "-q", "origin", "main", root=root, env=passed).returncode == 0
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        "pre-push", f"origin {origin}", f"refs/heads/main {second} refs/heads/main {first}"]
+    assert git(origin, "rev-parse", "main") == second
+    assert git(root, "config", "--get", "core.hooksPath") == str(hooks)
+    git(origin, "update-ref", "refs/heads/main", first)
     assert git_door.run("push", "-q", "--no-verify", "origin", "main", root=root).returncode == 0
     assert git(origin, "rev-parse", "main") == second
+
+
+def test_configuration_the_environment_passes_wins_over_the_clones_and_writes_none(door, tmp_path: Path) -> None:
+    """git's environment configuration (GIT_CONFIG_COUNT with its keys and values, git_door
+    `configured_environment`) is the command line's: a read answers it over the clone's config, a
+    `--local` read the clone's, which nothing wrote; an entry it appends after one the environment
+    passes already wins, and a count git cannot read refuses the command."""
+    root = project(tmp_path)
+    git(root, "config", "core.hooksPath", ".githooks")
+    passed = git_door.configured_environment(
+        {"core.hooksPath": "elsewhere/hooks"},
+        child_environment.environment(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath",
+                                      GIT_CONFIG_VALUE_0="first"))
+    assert passed["GIT_CONFIG_COUNT"] == "2" and passed["GIT_CONFIG_KEY_0"] == "core.hooksPath"
+    assert git_door.run("config", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == "elsewhere/hooks"
+    assert git_door.run("config", "--local", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == ".githooks"
+    assert git(root, "config", "--get", "core.hooksPath") == ".githooks"
+    bogus = child_environment.environment(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath",
+                                          GIT_CONFIG_VALUE_0="x")
+    assert git_door.run("config", "--get", "core.hooksPath", root=root, env=bogus).returncode == 128
+    with pytest.raises(ValueError, match="GIT_CONFIG_COUNT is 'two'"):
+        git_door.configured_environment({"core.hooksPath": "x"}, {"GIT_CONFIG_COUNT": "two"})
 
 
 # The door's variable: one fake for a test and the processes it starts
