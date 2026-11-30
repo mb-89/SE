@@ -426,6 +426,27 @@ A miss is visible: the start report's `Leftovers:` line names what is still ther
 last changed, by kind. The start's hook cannot read sessions, so SE adds them after each start
 from `list_sessions` (`work_tickets.py leftovers --sessions`).
 
+### Notes, reports and cleanup
+
+Every kind of session (worker, integrator, SE, retro, reviewer) has the same three verbs of the
+`se` binary (`components/wrapup`):
+
+- **`se note "<text>"`** keeps a local note under `.se/sessions/<session>/`, never committed, as
+  a note can hold private text; `se note --list` prints them.
+- **`se report`** writes the session's field report from its notes. A worker's is its pull
+  request's description (`deliver`). Every other kind's is the template `session-report`,
+  posted on the last issue the session closed, else (SE, retro, reviewer) on the last it filed
+  or commented on; `--issue N` names another. The public check runs on its text first.
+- **`se cleanup`** is the session's destructor: it writes the report, then removes what the
+  session left (merged local branches, clean worktrees on them, its notes) and names each
+  session it created to archive. The plugin's SessionEnd hook runs it; a session that ends
+  without it, such as a reclaimed container, is left to the stale-claim sweep.
+
+To bring something to the retro, write it in your field report: `se note` it, and `se report`
+carries it. There is no other promotion step. A retro asks every live integrator and SE session
+for a report at its start (`se report request`); each writes one and keeps working, with no
+cleanup, so cleanup calls the report, but not every report is part of a cleanup.
+
 ## Tests
 
 This section is the one statement of how tests are written

@@ -59,6 +59,11 @@ retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runn
    of what SE saw go wrong in the window with the local notes register SE keeps. SE answers with
    that file's path. Do not wait for it: read it with the field reports when it is there, and where
    SE has not answered by the time you judge, go on and say so in the Collect step.
+   **Ask every live integrator and SE session for a field report** in the same step: save your
+   host's `list_sessions` answer to a file, run `se report request --sessions <file> --retro
+   <issue link>`, and send each `send_message` step it prints. Each session writes one with `se
+   report` on the last issue it closed and keeps working, with no cleanup; collect reads them with
+   the other field reports ([Notes, reports and cleanup](../skills/work-model/SKILL.md#notes-reports-and-cleanup)).
 2. **Judge.** Fill the draft's steps and block as its template says
    ([templates/retro.md](../templates/retro.md) for a retro; an overhaul's draft names its
    own): what the table and the matrix leave open, an answer to every standing question

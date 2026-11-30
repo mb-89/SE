@@ -143,7 +143,8 @@ INTERFACES = ("boot-report", "boot-details", "delivery-notice", "escalation", "g
               "finding-ref", "started-comment", "claim-undone", "review-declined", "limit-restart",
               "release-trailer", "review-done", "run-closed", "worker-prompt", "integrator-prompt",
               "reviewer-prompt", "retro-prompt", "researcher-prompt", "landing-report", "stop-report",
-              "scope-order", "scope-change", "planned-split", "re-scope", "reopen", "research-done")
+              "scope-order", "scope-change", "planned-split", "re-scope", "reopen", "research-done",
+              "session-report", "report-request")
 #: The templates that claim files (`file.write`): the work issue's body file and the handover.
 FILES = ("work-file", "handover")
 #: The code templates (docs/templates.md "Code templates"): adapters whose body is the files their

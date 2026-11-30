@@ -24,6 +24,10 @@ FORCED_REMOVALS = {
         "the temporary worktree of `suite --compare`, made by SE under a temporary folder and "
         "removed in a `finally`"
     ),
+    ("scripts/work_tickets.py", "starting_tree"): (
+        "a landing's starting tree, a detached worktree SE made under a temporary folder for the "
+        "landing's own code, removed in a `finally` once its link to the checkout's .se is gone"
+    ),
 }
 
 

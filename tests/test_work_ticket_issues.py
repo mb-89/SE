@@ -656,7 +656,7 @@ def test_field_report_refuses_unfilled_or_unmarked_reports(worktree, gh, monkeyp
 
     monkeypatch.setattr(work_tickets, "current_branch", lambda root: "main")
     assert run(worktree, "field-report", "--draft", str(worktree / "other.md")) == 1
-    assert "does not match the work issue title" in capsys.readouterr().err
+    assert "does not match the work issue's claimed branch" in capsys.readouterr().err
 
 
 def test_field_report_refuses_a_placeholder_added_to_its_template(
@@ -2596,6 +2596,36 @@ def test_start_after_its_own_claim_takes_it_creates_the_worktree_labels_and_comm
     assert not any(call[:2] == ["issue", "comment"] for call in fake.calls)
     assert not work_tickets.claimed_here(second, 5)  # taken once: a second start claims anew
     assert run(second, "start", "5", *repo) == 1
+
+
+def test_claim_names_the_branch_start_takes_and_its_own_claim_counts_without_ready(
+        tmp_path, fake_git_door, monkeypatch, capsys):
+    """The reproductions: `claim` and the start named different branches (#1911's worker could
+    push only its session's branch), and a start refused this checkout's own claim made while the
+    issue had no `ready` label. The claim names the branch, and an own open claim counts."""
+    host, _, first, second = two_checkouts(tmp_path, fake_git_door, monkeypatch)
+    fake = StartGh(labels=("work", "in-progress"))
+    claim_fakes(monkeypatch)
+    monkeypatch.setattr(work_tickets, "run_gh", fake)
+    monkeypatch.setattr(work_tickets, "ready_issues", lambda *_, **__: [])  # not ready
+    repo = ("--repo", "git.example/owner/repo")
+
+    assert run(second, "claim", "5", "--branch", "session-branch", *repo) == 0
+    claimed = git_run(second, "rev-parse", "origin/main", check=True).stdout.strip()
+    assert git_run(host, "rev-parse", "--verify", "--quiet", "refs/heads/session-branch").returncode == 0
+    assert git_run(host, "rev-parse", "--verify", "--quiet", f"refs/heads/{BRANCH}").returncode != 0
+    assert fake.posted == [work_tickets.started_comment("session-branch", claimed)]
+    capsys.readouterr()
+
+    assert run(first, "start", "5", *repo) == 1  # another checkout's claim is no claim of its own
+    assert "Issue #5 is not startable" in capsys.readouterr().err
+    assert run(second, "start", "5", *repo) == 0, capsys.readouterr().err
+    worktree = second.parent / "main.worktrees" / "session-branch"
+    assert f"worktree={worktree}" in capsys.readouterr().out
+    assert git_run(worktree, "branch", "--show-current").stdout.strip() == "session-branch"
+    assert fake.posted == [work_tickets.started_comment("session-branch", claimed)]  # once
+    assert work_tickets.claimed_branch({"comments": [{"body": body} for body in fake.posted]}) \
+        == "session-branch"
 
 
 def test_start_after_its_own_claim_reuses_the_worktree_on_the_claimed_branch(

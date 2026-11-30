@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -284,5 +285,22 @@ func TestThePageFieldsPutTheHeadFirst(t *testing.T) {
 		strings.Join(queue, "|") != "Owner steps: alice/app#14 rotate the token" ||
 		read != "Complete: 2 issues and 0 pull requests open in alice/app, since 29 Nov 2026." {
 		t.Fatalf("head %q, queue %q, read %q", head, queue, read)
+	}
+}
+
+// An ask may name the one part it reads: holds alone keeps the holds and drops the items, the
+// lanes and their rules; a part the queue has not is refused, naming the parts.
+func TestAnAskNamesThePartItReads(t *testing.T) {
+	ask := `{"repositories": ["alice/app"], "complete": true, "only": "%s", "issues": [
+		{"number": 1, "repo": "alice/app", "state": "open", "title": "a", "labels": [{"name": "work"}, {"name": "ready"}]},
+		{"number": 2, "repo": "alice/app", "state": "open", "title": "b", "labels": [{"name": "work"}]}]}`
+	q, err := Answer(strings.NewReader(fmt.Sprintf(ask, "holds")))
+	if err != nil || len(q.Entries) != 0 || len(q.Lanes) != 0 || q.LaneRules != nil ||
+		q.Holds["alice/app#2"] != "not labelled work and ready" {
+		t.Fatalf("holds: %v, %+v", err, q)
+	}
+	if _, err := Answer(strings.NewReader(fmt.Sprintf(ask, "all"))); err == nil ||
+		!strings.Contains(err.Error(), "lanes, rules, worker, holds, or none") {
+		t.Fatalf("a part the queue has not: %v", err)
 	}
 }

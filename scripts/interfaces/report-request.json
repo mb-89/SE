@@ -1,0 +1,20 @@
+{
+  "template": "se/report-request",
+  "version": "1.0.0",
+  "says": "A retro's request to a live session: write a field report now and keep working.",
+  "message": "Field report requested for the retro {retro}: run `se report`, then keep working; do not clean up.",
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "retro": {
+        "type": "string",
+        "description": "The retro's issue, its URL or `#<n>`."
+      }
+    },
+    "required": [
+      "retro"
+    ],
+    "additionalProperties": false
+  }
+}
