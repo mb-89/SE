@@ -227,9 +227,10 @@ def create(name: str, path: Path, se_root: Path = SE_ROOT) -> list[str]:
 
 
 # `se new repo` (docs/applications.md "New repository"): an existing, empty GitHub repository filled
-# from the code templates `software` and `software-<kind>` (templates/software.md), and its settings
-# applied through SE's GitHub door from the `.github/settings.toml` the template writes; run again,
-# it changes nothing and names each file it lacks and each setting GitHub holds differently.
+# from the code templates `software` and `software-<kind>` (templates/software.md), and SE's GitHub
+# settings applied through SE's GitHub door from SE's `fleet/settings.toml`, the settings every
+# repository that works with SE needs (scripts/fleet_settings.py); run again, it changes nothing and
+# names each file it lacks and each setting GitHub holds differently.
 
 #: The kinds of repository, each with the one line its README and docs open with where the command
 #: names none (`--says`).
@@ -247,29 +248,12 @@ SOFTWARE = "software"
 SHARED = ("RUNME.sh", "RUNME.ps1", "LICENSE")
 ISSUE_TEMPLATES = ".github/ISSUE_TEMPLATE"
 EXECUTABLE = frozenset({RUNME})
-#: Where a repository records the GitHub settings the template gives it.
-SETTINGS = ".github/settings.toml"
 FULL_NAME = re.compile(r"(?P<owner>[A-Za-z0-9][A-Za-z0-9-]*)/(?P<name>[a-z][a-z0-9-]*)")
-#: The labels GitHub lists on one page; a repository's labels are read page by page.
-LABEL_PAGE = 100
-#: Where the owner changes what the GitHub door cannot reach, by settings table.
-OWNER_PLACE = {"actions": "Settings, Actions, General, Workflow permissions"}
 
 
-class DoorRefused(Exception):
-    """GitHub, or the way to it, refused one call: its reason as the door said it."""
-
-
-def github_door(root: Path):
-    """SE's GitHub door as the Api `repo` calls: work_tickets.py's REST call through `gh api`."""
-    work_tickets = _sibling("work_tickets")
-
-    def api(method: str, path: str, data: dict | None = None) -> object:
-        try:
-            return work_tickets.rest_call(root, method, path, data, None)
-        except work_tickets.QueueError as error:
-            raise DoorRefused(str(error)) from None
-    return api
+def github_door(root: Path, full: str):
+    """SE's GitHub door as the settings code calls it: work_tickets.py's REST call through gh."""
+    return _sibling("work_tickets").settings_api(root, full)
 
 
 def repository_url(se_root: Path, owner: str, name: str) -> str:
@@ -328,95 +312,20 @@ def repository_files(name: str, kind: str, says: str, se_root: Path, identity: t
     return files
 
 
-def settings_of(files: dict[str, str]) -> dict:
-    """The GitHub settings the repository's files record, SETTINGS read as TOML."""
-    import tomllib
-    return tomllib.loads(files[SETTINGS])
+#: How `se new repo` says each kind of settings line (fleet_settings.Line).
+SAID = {"difference": "differs", "changed": "set", "refused": "Owner's step", "unchecked": "unchecked"}
 
 
-def _differs(lines: list[str], what: str, found: object, wanted: object, applied: bool) -> None:
-    lines.append(f"set {what} to {wanted!r} (it was {found!r})" if applied
-                 else f"differs: {what} is {found!r}, the template says {wanted!r}")
-
-
-def apply_settings(api, full: str, settings: dict, apply: bool) -> tuple[list[str], list[str]]:
-    """Compare the GitHub settings of `full` with `settings`, and where `apply` change each one that
-    differs: (each line said, each owner's step for a setting the door could not reach)."""
-    from urllib.parse import quote
-
-    lines: list[str] = []
-    steps: list[str] = []
-    found = api("GET", f"repos/{full}", None)
-    wanted = settings.get("repository", {})
-    changes = {key: value for key, value in wanted.items() if found.get(key) != value}
-    for key, value in changes.items():
-        _differs(lines, f"repository {key}", found.get(key), value, apply)
-    if apply and changes:
-        api("PATCH", f"repos/{full}", changes)
-
-    labels: dict[str, dict] = {}
-    page = 1
-    while True:
-        chunk = api("GET", f"repos/{full}/labels?per_page={LABEL_PAGE}&page={page}", None) or []
-        labels.update((label["name"], label) for label in chunk)
-        if len(chunk) < LABEL_PAGE:
-            break
-        page += 1
-    for label, wanted_label in settings.get("labels", {}).items():
-        want = {"color": wanted_label["color"], "description": wanted_label["description"]}
-        have = labels.get(label)
-        if have is None:
-            lines.append(f"created label {label}" if apply else f"differs: label {label} is missing")
-            if apply:
-                api("POST", f"repos/{full}/labels", {"name": label, **want})
-            continue
-        if {key: have.get(key) or "" for key in want} != want:
-            _differs(lines, f"label {label}", {key: have.get(key) or "" for key in want}, want, apply)
-            if apply:
-                api("PATCH", f"repos/{full}/labels/{quote(label, safe='')}", want)
-
-    rule = settings.get("ruleset")
-    if rule:
-        body = {"name": rule["name"], "target": "branch", "enforcement": "active",
-                "conditions": {"ref_name": {"include": [f"refs/heads/{rule['branch']}"], "exclude": []}},
-                "rules": [*({"type": kind} for kind in rule["rules"]),
-                          {"type": "required_status_checks", "parameters": {
-                              "strict_required_status_checks_policy": False,
-                              "required_status_checks": [{"context": check} for check in rule["required_checks"]]}}]}
-        rulesets = [r for r in api("GET", f"repos/{full}/rulesets", None) or [] if r.get("name") == rule["name"]]
-        if not rulesets:
-            lines.append(f"created ruleset {rule['name']}" if apply else f"differs: ruleset {rule['name']} is missing")
-            if apply:
-                api("POST", f"repos/{full}/rulesets", body)
-        else:
-            have = api("GET", f"repos/{full}/rulesets/{rulesets[0]['id']}", None)
-            kinds = sorted(r["type"] for r in have.get("rules", []) if r["type"] != "required_status_checks")
-            checks = sorted(c["context"] for r in have.get("rules", []) if r["type"] == "required_status_checks"
-                            for c in r.get("parameters", {}).get("required_status_checks", []))
-            branches = have.get("conditions", {}).get("ref_name", {}).get("include", [])
-            shape = {"rules": kinds, "required_checks": checks, "branches": branches}
-            want = {"rules": sorted(rule["rules"]), "required_checks": sorted(rule["required_checks"]),
-                    "branches": [f"refs/heads/{rule['branch']}"]}
-            if shape != want:
-                _differs(lines, f"ruleset {rule['name']}", shape, want, apply)
-                if apply:
-                    api("PUT", f"repos/{full}/rulesets/{rulesets[0]['id']}", body)
-
-    wanted = settings.get("actions", {})
-    if wanted:
-        path = f"repos/{full}/actions/permissions/workflow"
-        try:
-            have = api("GET", path, None)
-            changes = {key: value for key, value in wanted.items() if have.get(key) != value}
-            for key, value in changes.items():
-                _differs(lines, f"actions {key}", have.get(key), value, apply)
-            if apply and changes:
-                api("PUT", path, wanted)
-        except DoorRefused as error:
-            asked = ", ".join(f"{key} = {value!r}" for key, value in wanted.items())
-            steps.append(f"Owner's step: in {full}'s {OWNER_PLACE['actions']}, set {asked}: the GitHub door "
-                         f"cannot reach it ({error})")
-    return lines, steps
+def apply_settings(api, full: str, se_root: Path, apply: bool) -> list[str]:
+    """SE's GitHub settings (fleet/settings.toml) against `full`'s, through `api`, and where `apply`
+    set: each line said, a setting the door could not reach as the owner's step."""
+    settings = _sibling("fleet_settings")
+    try:
+        lines = settings.repository_lines(api, full, settings.load(se_root), apply)
+    except settings.SettingsError as error:
+        raise NewError(str(error)) from error
+    return [f"{SAID[line.kind]}: {line.where}" + (f": {line.text}" if line.text else "")
+            for line in lines if line.kind != "same"]
 
 
 def _remote_main(url: str) -> str:
@@ -450,7 +359,7 @@ def fill(clone: Path, files: dict[str, str], identity: tuple[str, str], message:
 
 def repo(full: str, kind: str, says: str = "", *, se_root: Path = SE_ROOT, api=None) -> tuple[list[str], int]:
     """`se new repo <owner>/<name> --kind <kind>`: fill the empty repository from the templates and
-    apply its settings, or, where its main exists, change nothing and name each file it lacks and
+    apply SE's GitHub settings, or, where its main exists, change nothing and name each file it lacks and
     each setting GitHub holds differently. (the lines to say, the exit code: 1 where something
     differs)."""
     match = FULL_NAME.fullmatch(full)
@@ -465,7 +374,7 @@ def repo(full: str, kind: str, says: str = "", *, se_root: Path = SE_ROOT, api=N
         raise NewError(f"no commit identity for {full}: set identity = \"Name <email>\" in [project] of "
                        f"{se_root / 'se.toml'} (docs/settings.md \"Project settings\")")
     files = repository_files(name, kind, says or KINDS[kind], se_root, identity[:2])
-    api = api or github_door(se_root)
+    api = api or github_door(se_root, full)
     url = repository_url(se_root, owner, name)
     head = _remote_main(url)
     lines: list[str] = []
@@ -484,12 +393,10 @@ def repo(full: str, kind: str, says: str = "", *, se_root: Path = SE_ROOT, api=N
             for path in sorted(files):
                 if not (clone / path).is_file():
                     lines.append(f"differs: {path} is missing on main")
-            recorded = clone / SETTINGS
-            if recorded.is_file() and recorded.read_text(encoding="utf-8") != files[SETTINGS]:
-                lines.append(f"differs: {SETTINGS} on main is not the template's")
-    changed, steps = apply_settings(api, full, settings_of(files), apply=not head)
-    lines += changed
+    said = apply_settings(api, full, se_root, apply=not head)
+    lines += [line for line in said if not line.startswith(SAID["refused"])]
     if head and not any(line.startswith("differs:") for line in lines):
-        lines.insert(0, f"se new repo: {full} is set up: every file and setting is the template's; nothing changed")
+        lines.insert(0, f"se new repo: {full} is set up: every file is the templates' and every "
+                        "setting SE's; nothing changed")
     differs = any(line.startswith("differs:") for line in lines)
-    return lines + steps, 1 if differs else 0
+    return lines + [line for line in said if line.startswith(SAID["refused"])], 1 if differs else 0
