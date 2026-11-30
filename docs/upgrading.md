@@ -743,13 +743,10 @@ On main, released as 17.0.0 at the next release.
 
 ### The work root is `[work] repositories`
 
-- **Change:** SE's work queue (`se work-queue`) and the Timeline read the repositories being worked
-  on from the host's folders, and where a host opens none, as on CI, from `se.toml`
-  `[work] repositories`; `[timeline] repositories` is gone.
-- **Steps:** rename `[timeline] repositories` to `[work] repositories` in `se.toml`, keeping its
-  list; `[timeline] ages` stays where it is.
-- **Check:** `grep -n "^\[timeline\]" -A2 se.toml` prints no `repositories` line, and
-  `se work-queue --roots` prints each repository with its source.
+- **Change:** `se work-queue` and the Timeline read the repositories from the host's folders, else,
+  as on CI, from `se.toml` `[work] repositories`; `[timeline] repositories` is gone.
+- **Steps:** rename `[timeline] repositories` to `[work] repositories`; `[timeline] ages` stays.
+- **Check:** `se work-queue --roots` prints each repository with its source.
 
 ### A landing starts no worker, and keeps the integrator's scope
 
