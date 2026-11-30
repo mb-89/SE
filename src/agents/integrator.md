@@ -57,6 +57,8 @@ anything that needs a decision goes to SE as an escalation, not back to the huma
   its release kind and moves no version; without SE's request you do not release and do not ask,
   and a release that looks due is a line in your report to SE. SE's `release` is all the release
   needs: no one asks the person ([Roles and flow](../skills/work-model/SKILL.md#roles-and-flow)).
+  - Where `release.toml` owns the version, each landing raises it and is the release
+    ([Project settings](../../docs/settings.md#project-settings)).
 - A branch whose commits carry attribution trailers is refused at the public check's gate; it
   goes back to its worker to reword.
 - Paths and shell follow the work model's
@@ -204,22 +206,19 @@ order never drives a merge or a start.
      branch, a release, a deployment) stays open: its pull request names it with `Refs`, not a
      closing keyword (`work_tickets.py pr-body`), and the closing comment names what it waits for.
      Close it yourself once that is seen.
-   - A work issue landed in a planned split stays open until its last piece: where the field
-     report says `**Result:** partial` and its "Not delivered" names the pieces left, each a bullet
-     led by `**Piece <n>, …**`, `integrate` leaves it open and comments those pieces, and
-     `pr-body` names it with `Refs`. The complete piece closes it.
-   - Any other partial delivery is a failure, and its landing is the handling of that failure: no
-     issue closes half done, and none stays open for a remainder.
+   - A partial delivery, a worker's own split among them, is a failure, and its landing is the
+     handling of that failure: no issue closes half done, and none stays open for a remainder.
+     Its pull request names the work issue with `Fixes`, and `integrate` closes it.
 
-     `integrate` lands it only where
-     each piece its "Not delivered" left names its home: a new work issue for a feature, a comment
-     on a named next issue for a fix, or `se-person` with the issue it flags for what needs the
-     person. Its pull request names the work issue with `Refs`, so `integrate` comments the pieces
-     and leaves it open; close it yourself once no piece's home is the issue itself.
+     `integrate` lands it only where each piece its "Not delivered" left has its one home, as the
+     work model's
+     [Every piece is the worker's](../skills/work-model/references/worktrees.md#every-piece-is-the-workers)
+     says: an open issue that holds the piece's work, natively blocked by an open issue outside
+     the worker's batch. It reads those links through gh, so a run without gh refuses a partial.
 
-     A piece without a home is refused before the merge and escalated to SE, which gives it its
-     home in the description; integrate again then. The next retro counts each partial landing as
-     a failure.
+     A piece without a home is refused before the merge and escalated to SE, which files its home
+     with the native link and names it in the description; integrate again then. The next retro
+     counts each partial landing as a failure.
 6. **Clean up** through `integrate`; it removes only an eligible worker worktree and reports a
    retained worktree explicitly. Your own notes, field report and end are `se note`, `se report`
    (on the last issue you closed) and `se cleanup`

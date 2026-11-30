@@ -26,7 +26,7 @@ import urllib.request
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import NoReturn, TextIO
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -571,17 +571,53 @@ VERSION_PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)
 VERSION_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" under [project], for example "1.0.0"'
 
 
+#: The file a repository made from the `software` template keeps its version in (templates/software.md
+#: "release.toml"): each landing raises it and its own release workflow cuts the tag.
+RELEASE_FILE = "release.toml"
+RELEASE_FILE_REMEDY = 'write it as version = "MAJOR.MINOR.PATCH" on a line of its own'
+
+
+def version_file(root: Path) -> Path:
+    """The one file that owns the project's version (docs/settings.md "Project settings"):
+    `release.toml` at the root where the repository keeps one, else se.toml [project].version. A
+    release.toml se.toml `[binary] release` names is that binary's, whose version the landing's
+    component versions assign (kern's), so it is no owner here. Refused where release.toml owns it
+    and se.toml sets [project].version too: two owners of one fact."""
+    release = root / RELEASE_FILE
+    binary = se_table(root, "binary").get("release")
+    if not release.is_file() or (isinstance(binary, str) and Path(binary) == Path(RELEASE_FILE)):
+        return root / "se.toml"
+    if project_config(root).get("version") is not None:
+        raise QueueError(
+            f"{release} and project.version in {root / 'se.toml'} both name the project's version; "
+            f"{RELEASE_FILE} owns it, so remove version from [project] in se.toml")
+    return release
+
+
+def releases_by_landing(root: Path) -> bool:
+    """Whether each landing raises the version and the repository's own release workflow cuts its
+    tag: where release.toml owns the version (version_file), the software template's release."""
+    return version_file(root).name == RELEASE_FILE
+
+
 def project_version(root: Path) -> tuple[int, int, int] | None:
-    """`project.version` in se.toml as (major, minor, patch), or None where the project sets none."""
-    configured = project_config(root).get("version")
+    """The project's version as (major, minor, patch), from the file that owns it (version_file),
+    or None where it names none."""
+    path = version_file(root)
+    if path.name == RELEASE_FILE:
+        try:
+            configured = tomllib.loads(path.read_text(encoding="utf-8")).get("version")
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+            raise QueueError(f"Cannot read {path}: {error}") from error
+        where, remedy = f"version in {path}", RELEASE_FILE_REMEDY
+    else:
+        configured = project_config(root).get("version")
+        where, remedy = f"project.version in {path}", VERSION_REMEDY
     if configured is None:
         return None
     match = VERSION_PATTERN.fullmatch(configured) if isinstance(configured, str) else None
     if match is None:
-        raise QueueError(
-            f"project.version in {root / 'se.toml'} is {configured!r}, not MAJOR.MINOR.PATCH; "
-            f"{VERSION_REMEDY}"
-        )
+        raise QueueError(f"{where} is {configured!r}, not MAJOR.MINOR.PATCH; {remedy}")
     return (int(match[1]), int(match[2]), int(match[3]))
 
 
@@ -3036,24 +3072,6 @@ def post_merge_acceptance(body: str) -> list[str]:
     ]
 
 
-# A planned split: a partial delivery whose "Not delivered" names the pieces of its work issue
-# still to land, each a bullet led by its bold name, as `- **Piece 3, <what it moves>:** ...`.
-PLANNED_PIECE_PATTERN = re.compile(
-    r"^\s*[-*]\s+\*\*(Piece\s+\d+[a-z]?\b[^*\n]*?)[:.]?\*\*", re.IGNORECASE | re.MULTILINE)
-
-
-def planned_pieces(report: str) -> list[str]:
-    """The pieces of the work issue a partial field report names as still to land, in its "Not
-    delivered" (`PLANNED_PIECE_PATTERN`); none for a complete report or one naming no piece. Its
-    pieces keep the issue open until its last piece lands; `partial_left` covers every other
-    partial."""
-    result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    if result is None or result.group(1) != "partial":
-        return []
-    left = section(markdown_sections(report), "not delivered")
-    return [match.group(1).strip() for match in PLANNED_PIECE_PATTERN.finditer(left)]
-
-
 # A top-level bullet of "Not delivered" and its bold lead, as `- **R8, the off switch:** ...`.
 TOP_BULLET_PATTERN = re.compile(r"[-*] (.*)")
 BOLD_LEAD_PATTERN = re.compile(r"\*\*(.+?)\*\*")
@@ -3061,13 +3079,13 @@ NOTHING_LEFT_NAMED = "nothing named under Not delivered"
 
 
 def partial_left(report: str) -> list[str]:
-    """What a partial field report naming no planned piece left undone: one item per top-level
-    bullet of its "Not delivered" (its bold lead without a trailing `:` or `.`, else its first
-    line), else that section's first paragraph on one line, else `NOTHING_LEFT_NAMED`; none for
-    a complete report or a planned split (`planned_pieces`). Each must name its home
+    """What a partial field report left undone: one item per top-level bullet of its "Not
+    delivered" (its bold lead without a trailing `:` or `.`, else its first line), else that
+    section's first paragraph on one line, else `NOTHING_LEFT_NAMED`; none for a complete report.
+    A worker's own split of its work is no reason to leave a piece: each must have its home
     (`unhomed_pieces`) before the landing, which then closes the issue."""
     result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    if result is None or result.group(1) != "partial" or planned_pieces(report):
+    if result is None or result.group(1) != "partial":
         return []
     left = section(markdown_sections(report), "not delivered")
     items = []
@@ -3086,20 +3104,25 @@ def partial_left(report: str) -> list[str]:
     return [paragraph]
 
 
-# The homes a partial landing's remainder must name, one per piece left (SE#2006): a comment on a
-# named next issue for a fix, `se-person` with the issue it flags for what needs the person, or a
-# new work issue for a feature. No issue closes half done, and none stays open for a remainder.
-COMMENT_HOME = re.compile(r"/issues/\d+#issuecomment-\d+")
+# The one home a piece a partial landing left may have (SE#2207, the work model's "Every piece is
+# the worker's"): an open issue that holds the piece's work, natively linked as blocked by an open
+# issue outside the worker's batch (the work issue and the issues its pull request closes). The
+# work issue, an issue it blocks (one that waits on the work), its parent and an issue its body
+# names (where it came from) are no home, nor is a closed issue; a comment or a label is none.
 ISSUE_HOME = re.compile(r"(?:^|[\s(])#(\d+)\b|/issues/(\d+)\b")
-PARTIAL_HOMES = ("a new work issue for a feature (`#<n>`)",
-                 "a comment on a named next issue for a fix (its `#issuecomment-` link)",
-                 "`se-person` with the issue it flags, for what needs the person")
+HOME_RULE = ("a piece left is homed only by an open issue that holds its work and is natively "
+             "linked as blocked by an open issue outside the worker's batch; the work issue, an "
+             "issue it blocks, its parent, an issue its body names and a closed issue are no "
+             "home, and splitting the work for size or convenience blocks nothing (the work "
+             "model's \"Every piece is the worker's\")")
+NO_GH_HOMES = ("its homes' native links are read through gh, which this run has not: integrate "
+               "it where gh reaches GitHub")
 
 
 def left_pieces(report: str) -> list[tuple[str, str]]:
-    """The pieces a partial field report naming no planned piece left (`partial_left`), each with
-    its whole text: its top-level bullet of "Not delivered" and the lines under it, else the
-    section's first paragraph."""
+    """The pieces a partial field report left (`partial_left`), each with its whole text: its
+    top-level bullet of "Not delivered" and the lines under it, else the section's first
+    paragraph."""
     names = partial_left(report)
     if not names or names == [NOTHING_LEFT_NAMED]:
         return [(name, "") for name in names]
@@ -3113,38 +3136,109 @@ def left_pieces(report: str) -> list[tuple[str, str]]:
     return list(zip(names, texts or [left]))
 
 
-def piece_home(text: str, work_number: int | None) -> str | None:
-    """The home a piece left names (PARTIAL_HOMES): `comment`, `person` or `issue`; None for
-    none. The work issue `work_number` is no home, as the landing closes it; None where it stays
-    open, which makes it one."""
-    if COMMENT_HOME.search(text):
-        return "comment"
-    issues = [int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)]
-    issues = [number for number in issues if number != work_number]
-    if not issues:
+def named_issues(text: str) -> list[int]:
+    """The issue numbers `text` names, as `#<n>` or an `/issues/<n>` link, each once, in order."""
+    return list(dict.fromkeys(int(match[1] or match[2]) for match in ISSUE_HOME.finditer(text)))
+
+
+def issue_number_of(url: object) -> int | None:
+    """The issue number at the end of an issue's API or page address; None for none."""
+    match = re.search(r"/issues/(\d+)$", str(url or ""))
+    return int(match.group(1)) if match else None
+
+
+def no_homes(work_number: int | None, body: str, read: Callable[[str], object]
+             ) -> dict[int, str]:
+    """The issues that are no home for a piece the work issue `work_number` left, each with why:
+    the issues it natively blocks, which wait on the work, and its parent and the issues its body
+    `body` names, where the work came from (HOME_RULE)."""
+    if work_number is None:
+        return {}
+    why = {number: "is where the work came from" for number in named_issues(body)}
+    issue = read(f"issues/{work_number}")
+    parent = issue_number_of(issue.get("parent_issue_url")) if isinstance(issue, dict) else None
+    if parent is not None:
+        why[parent] = "is the work issue's parent"
+    blocking = read(f"issues/{work_number}/dependencies/blocking?per_page=100")
+    for item in blocking if isinstance(blocking, list) else []:
+        if isinstance(item, dict) and item.get("number") is not None:
+            why[int(item["number"])] = "waits on the work (the work issue blocks it)"
+    return why
+
+
+def home_refusal(number: int, batch: set[int], excluded: dict[int, str],
+                 read: Callable[[str], object]) -> str | None:
+    """Why issue `number` is no home for a piece left (HOME_RULE), or None where it is one."""
+    if number in batch:
+        return f"#{number} is in the worker's batch"
+    if number in excluded:
+        return f"#{number} {excluded[number]}"
+    try:
+        issue = read(f"issues/{number}")
+        if not isinstance(issue, dict) or str(issue.get("state", "")).lower() != "open":
+            return f"#{number} is closed"
+        blockers = read(f"issues/{number}/dependencies/blocked_by?per_page=100")
+    except QueueError as error:
+        return f"#{number} could not be read ({error})"
+    outside = [item for item in (blockers if isinstance(blockers, list) else [])
+               if isinstance(item, dict) and str(item.get("state", "")).lower() == "open"
+               and item.get("number") is not None and int(item["number"]) not in batch]
+    if not outside:
+        return f"#{number} is not natively blocked by an open issue outside the worker's batch"
+    return None
+
+
+def unhomed_pieces(report: str, work_number: int | None,
+                   read: Callable[[str], object] | None = None, closes: Iterable[int] = (),
+                   body: str = "") -> list[str]:
+    """The pieces a partial delivery left with no home (HOME_RULE), each `<name> (<why>)`, which
+    `integrate` refuses. `read` answers a REST path of the tracker (`issue_api`): each issue a
+    piece names, its native blockers, and the work issue's parent and the issues it blocks; the
+    batch is the work issue and `closes`, the issues the description closes; `body` is the work
+    issue's body. Without `read` (no gh), every piece left is unhomed (NO_GH_HOMES)."""
+    pieces = left_pieces(report)
+    if not pieces:
+        return []
+    if read is None:
+        return [f"{name} ({NO_GH_HOMES})" for name, _ in pieces]
+    batch = {number for number in (work_number, *closes) if number is not None}
+    excluded = no_homes(work_number, body, read)
+    unhomed = []
+    for name, text in pieces:
+        numbers = named_issues(text)
+        if not numbers:
+            unhomed.append(f"{name} (it names no issue)")
+            continue
+        refusals = [home_refusal(number, batch, excluded, read) for number in numbers]
+        if all(refusals):
+            unhomed.append(f"{name} ({'; '.join(str(why) for why in refusals)})")
+    return unhomed
+
+
+def homeless_warning(report: str) -> str | None:
+    """`deliver`'s warning for a partial report whose pieces left name no issue: its description
+    still says `Fixes` (`pull_request_body`), and the landing refuses it until each piece has its
+    home (HOME_RULE); None where every piece names one or nothing is left."""
+    names = [name for name, text in left_pieces(report) if not named_issues(text)]
+    if not names:
         return None
-    return "person" if PERSON_LABEL in text else "issue"
-
-
-def unhomed_pieces(report: str, work_number: int | None) -> list[str]:
-    """The pieces a partial delivery left with no home (`piece_home`), which `integrate` refuses."""
-    return [name for name, text in left_pieces(report) if piece_home(text, work_number) is None]
+    return (f"warning: deliver: the landing refuses this partial delivery until each piece left "
+            f"has its home, as {HOME_RULE}; these name no issue: {'; '.join(names)}. Deliver the "
+            "piece yourself, or name its outside blocker under Not delivered for SE to file")
 
 
 def pull_request_body(issue: dict[str, object] | None, report: str) -> str:
-    """The pull request description: `Fixes <issue>` only where the report is complete and all
-    its acceptance shows before the merge, else `Refs <issue>`: for every partial report and for
-    acceptance seen only after the merge, so the pull request never says it fixes what it left,
-    and a merge of it on GitHub, outside `integrate`, would not close the issue; then the field
+    """The pull request description: `Fixes <issue>`, also for a partial report, whose every
+    piece left has its home or the landing refuses it (`unhomed_pieces`), so a landing always
+    closes its work issue; `Refs <issue>` only where its acceptance is seen after the merge, so a
+    merge on GitHub, outside `integrate`, does not close what waits for it. Then the field
     report `report` between its markers, without the template's comments. An authorized fix has
     no work issue and states that explicitly as its first line."""
     if issue is None:
         if field_report_issue(report) is not None:
             raise QueueError("An issue-free delivery must say `Work issue: none, authorized fix`")
         return "Work issue: none, authorized fix\n\n" + marked_report(report)
-    result = FIELD_REPORT_RESULT_PATTERN.search(report)
-    partial = result is not None and result.group(1) == "partial"
-    keyword = ("Refs" if partial or post_merge_acceptance(str(issue.get("body", ""))) else "Fixes")
+    keyword = "Refs" if post_merge_acceptance(str(issue.get("body", ""))) else "Fixes"
     return f"{keyword} {issue['url']}\n\n{marked_report(report)}"
 
 
@@ -3352,6 +3446,8 @@ def deliver(root: Path) -> int:
             file.name, [f"names branch {(reported_branch[1] if reported_branch else '(none)')!r}, "
                         f"not {branch!r}"])
     if (warning := platform_warning(root, report)) is not None:
+        print(warning)
+    if (warning := homeless_warning(report)) is not None:
         print(warning)
     remote = remote_repo(root)
     if remote is None:
@@ -6432,12 +6528,17 @@ def delete_merged_branch(root: Path, branch: str, head: str, landed: str | None 
         print("Cleanup: origin merged branch deleted")
 
 
-def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None) -> str:
+def release_line(pull_url: str, kind: str, component_tags: list[str] | None = None,
+                 raised: str | None = None) -> str:
     """The closing comment's release: the release kind the landing recorded, which the release SE
-    asks for counts (docs/settings.md "Project settings"), and the release page of each of
-    `component_tags`, the component releases the landing cut (a kern release), beside the pull
-    request at `pull_url`; each tag alone without its URL."""
-    line = f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+    asks for counts (docs/settings.md "Project settings"), or, where the landing raised
+    release.toml to the tag `raised` (raise_release_file), that release; and the release page of
+    each of `component_tags`, the component releases the landing cut (a kern release), beside the
+    pull request at `pull_url`; each tag alone without its URL."""
+    line = (f"Release kind: {kind}, recorded; the version moves when SE asks for a release"
+            if raised is None else
+            f"Release kind: {kind}; the landing raised {RELEASE_FILE} to {raised}, which the push "
+            "to the integration branch cuts")
     if not component_tags:
         return line + "."
     project, separator, _ = pull_url.rpartition("/pull/")
@@ -7765,12 +7866,12 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
                   partial: bool = False) -> Plan:
     """Close the work pull request with a line naming the landing, comment on the work issue,
     take it out of progress with its beat line, and close it unless something keeps it open:
-    `pending`, post-merge acceptance, a review's open points or a planned split's pieces left.
+    `pending`, post-merge acceptance or a review's open points.
     Each issue of `also`, the others the description closes (`closed_by`), gets the same comment
     and closes with it. Without `close_work`, a description that names the work issue only with
     `Refs`, the work issue gets its comment and stays open.
-    `left`, what a partial delivery naming no planned piece left (`partial_left`), each piece with
-    its home (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
+    `left`, what a partial delivery left (`partial_left`), each piece with its home
+    (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close. A `partial` delivery whose work issue stays
     open keeps `in-progress` and its beat: its later pieces still run (SE#1864)."""
     pulls = owner_repo(remote)
@@ -7985,17 +8086,16 @@ def integrate(
         raise QueueError(f"Pull request #{pull_number} has no head branch")
     feedback.phase(f"guard {branch} against its field report")
     guard(root, branch, report)
-    # A description that names the work issue only with Refs leaves it open (closed_by), so the
-    # issue itself is the home of what the delivery left; otherwise the landing closes it.
-    stays_open = work_number is not None and not closed_by(
-        str(pull.get("body") or ""), tracker, work_number)[1]
-    unhomed = unhomed_pieces(report, None if stays_open else work_number)
+    read = None if handing_off else (lambda path: issue_api(root, tracker, path))
+    unhomed = unhomed_pieces(
+        report, work_number, read, closed_by(str(pull.get("body") or ""), tracker, work_number)[0],
+        str((work_issue or {}).get("body") or ""))
     if unhomed:
         reason = (f"pull request #{pull_number} is a partial delivery whose Not delivered gives "
-                  f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, so each "
-                  f"piece left names one of: {'; '.join(PARTIAL_HOMES)}; nothing was merged. SE "
-                  "gives each its home, names it in that piece of the description, and the "
-                  "integrator integrates again")
+                  f"no home to: {'; '.join(unhomed)}. A landing closes its work issue, and "
+                  f"{HOME_RULE}; nothing was merged. The worker delivers the piece itself, or SE "
+                  "files its home with its native link and names it in that piece of the "
+                  "description, and the integrator integrates again")
         if work_number is not None:
             integration_escalation(root, work_number, tracker, reason)
         raise QueueError(reason)
@@ -8062,6 +8162,7 @@ def integrate(
         major_guide_gate(root, kind)
         review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
                     handing_off, pr_comments)
+        raised = raise_release_file(root, target, branch, base, kind)
     except Exception:
         abandon_landing(root, target, landing)
         raise
@@ -8111,14 +8212,14 @@ def integrate(
               file=sys.stderr, flush=True)
         state = {
             "branch": branch, "landing": landing, "target": target, "base": base,
-            "landed": landed, "head": head, "component_tags": component_tags,
+            "landed": landed, "head": head, "component_tags": component_tags, "raised": raised,
             "release_kind": kind.partition(":")[2].strip(),
             "tracker": tracker, "remote": remote,
             "pull_number": pull_number, "pull_url": str(pull.get("url") or ""),
             "work_number": work_number, "suite": suite_result, "late": late,
             "included": included, "pending": post_merge_acceptance(issue_body),
             "open_points": open_points(issue_body, reported_tip(report)),
-            "pieces": planned_pieces(report), "left": partial_left(report),
+            "left": partial_left(report),
             "closes": closed_by(str(pull.get("body") or ""), tracker, work_number),
             "check_commands": check_commands,
             "check_temporary_working_directory": check_temporary_working_directory,
@@ -8260,6 +8361,49 @@ def assign_component_versions(root: Path, target: str, landing: str, base: str, 
         print(assignment.line())
     return [component_versions.tag_of(assignment.component, assignment.new)
             for assignment in assignments]
+
+
+def raise_release_file(root: Path, target: str, branch: str, base: str,
+                       trailer: str) -> str | None:
+    """Where release.toml owns the version (releases_by_landing), write into the merge in `root`
+    the version the landing's kind (`trailer`, `Release-kind: <kind>`) gives after the
+    integration branch's at `base`, run `project.release_build` on it and stage both, and say so:
+    the push to the integration branch cuts that tag through the repository's own release
+    workflow, and nothing calls `release`. A number the branch wrote itself gives way to it. The
+    tag, `v<version>`; None where se.toml owns the version, whose release SE asks for. A failing
+    build is refused with its output, and integrate abandons the landing."""
+    if not releases_by_landing(root):
+        return None
+    shown = run_git(root, "show", f"{base}:{RELEASE_FILE}")
+    main = tomllib.loads(shown.stdout).get("version") if shown.returncode == 0 else None
+    match = VERSION_PATTERN.fullmatch(main) if isinstance(main, str) else None
+    if match is None:  # the branch adds release.toml: its version is the first, released as it is
+        new = project_version(root)
+        if new is None:
+            return None
+        how = f"{version_text(new)}, the first version, released as it is"
+    else:
+        old, kind = (int(match[1]), int(match[2]), int(match[3])), trailer.partition(":")[2].strip()
+        new = released_version(old, kind)
+        how = f"{version_text(old)} -> {version_text(new)} ({kind})"
+    path = root / RELEASE_FILE
+    path.write_bytes(component_versions.with_version(path.read_bytes().decode("utf-8"), new)
+                     .encode("utf-8"))
+    checked_git(root, "add", "--", RELEASE_FILE)
+    tag = f"v{version_text(new)}"
+    command = release_build(root)
+    try:
+        done = generated_files.regenerate(
+            root, [("project.release_build", tuple(command))] if command is not None else [])
+    except generated_files.RegenerateError as error:
+        raise QueueError(f"Cannot raise {RELEASE_FILE} to {tag} on the merge of {branch}: "
+                         f"{error.what} failed; nothing was merged:\n{error.output}") from None
+    copied = sorted({path for _, paths in done for path in paths})
+    if copied:
+        how += f", release_build regenerated {', '.join(copied)}"
+    print(f"Version: {RELEASE_FILE} {how}; the push to {target} cuts {tag} through the "
+          "repository's release workflow")
+    return tag
 
 
 def regenerate_merge(root: Path, target: str, landing: str, branch: str) -> None:
@@ -8530,31 +8674,29 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     pending = list(state.get("pending") or [])
     also, close_work = state.get("closes") or ([], True)
     points = list(state.get("open_points") or [])
-    pieces = list(state.get("pieces") or [])
     left = list(state.get("left") or [])
     waits = ("Stays open until this acceptance is seen after the merge: "
              + "; ".join(pending) + "\n") if pending else ""
     if points:
         waits += ("Stays open for the review's open points, which a worker takes on this issue: "
                   + "; ".join(points) + "\n")
-    if pieces:
-        waits += ("Stays open for the planned pieces left, as the field report names them: "
-                  + "; ".join(pieces) + "\n")
     if left:
         waits += ("A partial delivery, a failure the next retro counts; each piece it left has "
                   "its home under the field report's Not delivered: " + "; ".join(left) + "\n")
     if state.get("verdict_source"):
         waits = f"Verdict: the integrator's local suite, as {state['verdict_source']}.\n" + waits
+    released = release_line(landing_url, str(state.get("release_kind") or "patch"),
+                            list(state.get("component_tags") or []), state.get("raised"))
     comment = (
         f"Integrated in {short} from {state['pull_url'] or f'PR #{pull_number}'}, landed through "
-        f"{landing_url} (check: {run_url}). {release_line(landing_url, str(state.get("release_kind") or "patch"), list(state.get("component_tags") or []))} "
+        f"{landing_url} (check: {run_url}). {released} "
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     partial = state.get("result") == "partial"
     # It closes exactly the issues the description names with Fixes or Closes, never one it names
     # only with Refs (SE#2116's rider of 29 Nov).
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
-                         comment, [*pending, *points, *pieces], left,
+                         comment, [*pending, *points], left,
                          [int(number) for number in also], bool(close_work), partial)
     if door is None:
         print(plan.text())
@@ -8594,9 +8736,6 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     if points:
         print(f"#{work_number} stays open for the review's open points; start a worker on it for "
               f"them: {'; '.join(points)}")
-    if pieces:
-        print(f"#{work_number} stays open for its planned pieces left; its last piece closes it: "
-              f"{'; '.join(pieces)}")
     if left:
         print(f"#{work_number} landed partial, a failure the next retro counts; each piece left has "
               f"its home under the field report's Not delivered: {'; '.join(left)}")
@@ -10949,10 +11088,10 @@ def integrated_at(root: Path, commit: str) -> str | None:
     return None
 
 
-@command("pr-body", "print the pull request description deliver writes: Fixes <issue> where the "
-                    "report is complete and all its acceptance shows before the merge, else Refs "
-                    "<issue> (every partial, and acceptance seen only after the merge), then the "
-                    "field report between its markers; without a work issue, the report states "
+@command("pr-body", "print the pull request description deliver writes: Fixes <issue>, a "
+                    "partial report's too, as each piece it left has its home or the landing "
+                    "refuses it; Refs <issue> only where its acceptance is seen after the merge; "
+                    "then the field report between its markers; without a work issue, the report states "
                     "`Work issue: none, authorized fix`",
          OPTIONAL_WORKTREE,
          arg("--issue-body", type=Path, help="the work issue's body; required with --issue-url"),
@@ -11207,7 +11346,17 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     integrate lands (landing_plan), then tag it, or leave the tag to the release workflow. Where gh
     is not signed in and kern's relay serves no door, the plan is printed for the session and None
     returned: `release --read-back <tag>` finishes. A version without its tag is tagged as it is;
-    nothing integrated since the last release releases nothing."""
+    nothing integrated since the last release releases nothing. Where release.toml owns the
+    version (releases_by_landing), each landing was the release: it names the version and writes
+    nothing."""
+    if releases_by_landing(root):
+        version = project_version(root)
+        if version is None:
+            return (f"Release off: no version in {root / RELEASE_FILE}; {RELEASE_FILE_REMEDY}, "
+                    "for example version = \"0.1.0\", to release")
+        return (f"Nothing to release: {RELEASE_FILE} owns the version, v{version_text(version)}, "
+                "which each landing raises by its Release kind; the repository's release workflow "
+                f"cuts its tag on the push to {integration_branch(root)}")
     if project_version(root) is None:
         return (f"Release off: no project.version in {root / 'se.toml'}; {VERSION_REMEDY} to "
                 "release")

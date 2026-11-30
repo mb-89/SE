@@ -58,7 +58,10 @@
 
 - Focused, also run:
   - on a change to Markdown the docs build publishes (`docs.md` and every note it lists),
-    `tests/test_docs.py`, whose build fails on obs's lints, a paragraph over five lines among them;
+    `tests/test_docs.py`, whose build fails on obs's lints, a paragraph over five lines among them
+    (a quote of the person stands in a paragraph of its own, not after the rule it backs);
+  - on a change to the prose of an agent or a skill, `tests/test_agent_definitions.py`, which
+    pins their sentences;
   - on a change to `.github/workflows/check.yml`, `tests/test_public_check.py`, which holds the
     workflow's jobs and their order, beside the tests of the steps it changed (such as
     `tests/test_kern.py` for kern's, `tests/test_pr_issues.py` for the issue rule's).
@@ -86,6 +89,9 @@
   changed the checkout, naming each file. The setup's writes (`tests/conftest.py`: the layout,
   kern, obs, the `se` binary) hold the checkout's lock, `scripts/checkout_lock.py`, which `suite`
   and `integrate` hold for their whole run.
+  - A test reads nothing a session wrote into the checkout, such as `.se/.runtime/kern.path`,
+    which CI's checkout lacks: a test of se's real hooks runs them from an se root of its own
+    (`tests/test_public_check.py` `session_free_se`).
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
