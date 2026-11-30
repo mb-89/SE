@@ -343,3 +343,25 @@ func TestARefusedFillOfATemplateManifestMakesNothing(t *testing.T) {
 		t.Fatalf("a manifest's whole document with a placeholder purpose made %+v: %v", refused, err)
 	}
 }
+
+func TestANestedEntryGivenByItsFieldsIsWrittenAsItsTemplatesTextAndChecked(t *testing.T) {
+	// Work issues filed with each requirement as its fields came out as `1. {'statement': ...}`
+	// and passed unchecked (SE#2218's own body): an entry given by its fields is written as its
+	// template reads it, the statement first and each labelled field on a line of its own.
+	work, fields, title := workFields(t)
+	fields.Set("requirements", []any{
+		Object{{"statement", "`file` writes the plain title."}, {"acceptance", "A test files an issue."}, {"source", "the person"}},
+		"`route` keeps it."})
+	filled, err := Fill(work, fields, raw, title, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "1. `file` writes the plain title.\n   Acceptance: A test files an issue.\n   Source: the person\n2. `route` keeps it."
+	if !strings.Contains(filled.Document(), want) || strings.Contains(filled.Document(), "{'statement'") {
+		t.Fatalf("the requirements read:\n%s", filled.Document())
+	}
+	fields.Set("requirements", []any{"`route` keeps it.", Object{{"acceptance", "A test files an issue."}}})
+	if _, err := Fill(work, fields, raw, title, ""); err == nil || !strings.Contains(err.Error(), "requirement 2") {
+		t.Fatalf("an entry given by its fields is checked by its template: %v", err)
+	}
+}

@@ -84,7 +84,11 @@ func TestANewProbeIsItsRegistrationAloneAndCommandsReadTheRecordInsteadOfProbing
 
 func TestAProbeThatDoesNotAnswerIsCutAtItsLimitAndTheBatteryStillReports(t *testing.T) {
 	slow := start.Probe{Name: "slow", Capability: "a slow one", Limit: 10 * time.Millisecond,
-		Measure: func(ctx context.Context, _ start.ProbeInput) start.Result { <-ctx.Done(); time.Sleep(time.Second); return start.Result{} }}
+		Measure: func(ctx context.Context, _ start.ProbeInput) start.Result {
+			<-ctx.Done()
+			time.Sleep(time.Second)
+			return start.Result{}
+		}}
 	caps := start.Battery(context.Background(), []start.Probe{slow}, start.ProbeInput{}, 1)
 	equal(t, caps[0].State, start.StateDegraded)
 	equal(t, caps[0].Evidence, "did not answer within 10ms")

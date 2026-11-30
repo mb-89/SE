@@ -1,5 +1,5 @@
-"""The update at the session's start (docs/start.md "Start and refresh"): an installed SE one release behind
-moves to the newest release in the same start, and the core starts from the moved tree's pins; a
+"""The update at the session's start (docs/start.md "Start and refresh"): an installed SE a major behind, as a
+cloud snapshot keeps one (docs/install.md "Cloud sessions"), moves to the newest release in the same start, and the core starts from the moved tree's pins; a
 remote that cannot be read starts the session with the SE it has, in one line.
 
 scripts/se_bootstrap.py in-process on git's fake in memory (`fake_git_door`): the se binary is the
@@ -62,7 +62,8 @@ def release(origin: Path, version: str, binary: str) -> None:
 
 def se_binary(home: Path, calls: list[str]):
     """The se binary: it logs its calls; its `start-update` moves the installed SE (`--se`) to v5.0.1
-    as the Go update does, through the git door, and fails open where origin cannot be read; its
+    as the Go update does, through the git door, naming the version and commit it moved from, and
+    fails open where origin cannot be read; its
     `start-status --hook` greets with the version of the SE it is given, the notes handed to the
     session."""
     def answer(invocation: fake_programs.Invocation):
@@ -81,10 +82,12 @@ def se_binary(home: Path, calls: list[str]):
                 url = git_door.run("remote", "get-url", "origin", root=se).stdout.strip()
                 return fake_programs.Answer(1, f"Update at start: SE: "
                                                f"cannot reach {url}\n")
+            old = tomllib.loads((se / "se.toml").read_text(encoding="utf-8"))["project"]["version"]
+            commit = git_door.run("rev-parse", "--short", "HEAD", root=se).stdout.strip()
             if git_door.run("-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", "v5.0.1",
                             root=se).returncode:
                 return 1
-            return f"Update at start: SE: 5.0.0 -> v5.0.1 ({se.as_posix()})\n"
+            return f"Update at start: SE: {old} ({commit}) -> 5.0.1\n"
         name = Path(words[0]).name.removesuffix(".exe")
         calls.append(f"{name} {' '.join(args)}".split(" --root ")[0])
         return 0
@@ -93,8 +96,8 @@ def se_binary(home: Path, calls: list[str]):
 
 @pytest.fixture
 def behind(tmp_path, fake_git_door, fake_processes, fake_shell, monkeypatch):
-    """SE's origin at 5.0.1 (binary se 0.2.0) and a plugin install cloned from it at 5.0.0 (se 0.1.0),
-    as a cloud environment's cached setup script left it: one release behind."""
+    """SE's origin at 5.0.1 (binary se 0.2.0) and a plugin install cloned from its main at 4.2.0 (se 0.1.0),
+    as a cloud environment's cached snapshot left it: a major behind."""
     origin = fake_git.init(tmp_path / "origin", "-b", "main")
     for name in TREE:
         source, target = ROOT / name, origin / name
@@ -103,7 +106,7 @@ def behind(tmp_path, fake_git_door, fake_processes, fake_shell, monkeypatch):
             shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
         else:
             shutil.copy2(source, target)
-    release(origin, "5.0.0", "0.1.0")
+    release(origin, "4.2.0", "0.1.0")
     home = Path.home()
     plugin = fake_git.clone(origin.as_uri(), home / ".claude" / "skills" / "se", "--depth", "1")
     release(origin, "5.0.1", "0.2.0")
@@ -159,19 +162,20 @@ def report(data: dict) -> list[str]:
     return data["systemMessage"].splitlines()
 
 
-def test_a_plugin_one_release_behind_moves_at_start_and_starts_the_core_from_the_new_pins(behind):
+def test_a_plugin_a_major_behind_moves_at_start_and_starts_the_core_from_the_new_pins(behind):
     """A fresh clone has no core.hooksPath (git never copies it): the plugin's start has the binary
     of its moved pins set it to the moved SE's hooks, as setup.sh would, so the first commit runs
     the public check. What start-hooks sets, and that a set one stays, is the Go port's
     (components/start/hooks_test.go)."""
     home, plugin, project, calls = behind
     fake_git.init(project, "-b", "main")
+    commit = git(plugin, "rev-parse", "--short", "HEAD")
     data = start(plugin)
     greeting = report(data)
     assert tag_at_head(plugin) == "v5.0.1"
     assert greeting[0] == "SE 5.0.1 started"
-    assert (f"\nUpdate at start: SE: 5.0.0 -> v5.0.1 ({plugin.resolve().as_posix()})\n"
-            in data["hookSpecificOutput"]["additionalContext"])
+    assert (f"\nUpdate at start: SE: 4.2.0 ({commit}) -> 5.0.1\n"
+            in data["hookSpecificOutput"]["additionalContext"])  # the version the session came up on
     hooks = f"start-hooks --se {plugin.resolve()}"
     gate = f"se-0.2.0 templates gate --runtime {project} --se {plugin.resolve()}"  # the file gate's line
     assert calls == [gate, "se-0.2.0 start", "se-0.2.0 hook SessionStart", f"se-0.2.0 {hooks}"]
@@ -188,8 +192,8 @@ def test_a_remote_that_cannot_be_read_starts_with_the_plugin_it_has_in_one_line(
     home, plugin, project, calls = behind
     git(plugin, "remote", "set-url", "origin", (tmp_path / "gone").as_uri())
     data = start(plugin)
-    assert tag_at_head(plugin) == "v5.0.0"
-    assert report(data)[0] == "SE 5.0.0 started"
+    assert tag_at_head(plugin) == "v4.2.0"
+    assert report(data)[0] == "SE 4.2.0 started"
     assert "\nUpdate at start: SE: cannot reach " in (
         data["hookSpecificOutput"]["additionalContext"])
     assert calls == [f"se-0.1.0 templates gate --runtime {project} --se {plugin.resolve()}", "se-0.1.0 start",
