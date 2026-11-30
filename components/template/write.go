@@ -17,7 +17,7 @@ func format(item *Field, value any, first int) string {
 		var lines []string
 		number := first
 		for _, entry := range listOf(value) {
-			text := str(entry)
+			text := str(entryText(item, entry))
 			if wholeComment(text) {
 				lines = append(lines, text)
 				continue
@@ -67,6 +67,40 @@ func format(item *Field, value any, first int) string {
 		return strings.Join(lines, "\n")
 	}
 	return fmt.Sprintf("```%s\n%s\n```", item.Lang, str(value))
+}
+
+// entryText is a list entry of a nested template given by its fields as the text that template
+// reads (its doc: the title field first, then each labelled field as `<Label>: <value>`), any key
+// it does not name after them as `<key>: <value>`; any other entry as it is.
+func entryText(item *Field, entry any) any {
+	o, ok := entry.(Object)
+	if !ok || item.nested == nil {
+		return entry
+	}
+	var title string
+	var lines []string
+	named := map[string]bool{}
+	for _, f := range item.nested.Fields {
+		named[f.Name] = true
+		v, ok := o.Get(f.Name)
+		if !ok || v == nil {
+			continue
+		}
+		switch {
+		case f.Source == "title":
+			title = str(v)
+		case f.Label != "":
+			lines = append(lines, f.Label+": "+str(v))
+		default:
+			lines = append(lines, str(v))
+		}
+	}
+	for _, pair := range o {
+		if !named[pair.Key] {
+			lines = append(lines, pair.Key+": "+str(pair.Value))
+		}
+	}
+	return strings.Join(append([]string{title}, lines...), "\n")
 }
 
 func listOf(value any) []any {
