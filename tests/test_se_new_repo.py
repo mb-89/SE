@@ -115,6 +115,11 @@ def test_it_fills_an_empty_repository_and_a_second_run_changes_nothing(remote: P
         assert path in files, path
     assert main_text(remote, "RUNME.sh") == (ROOT / "RUNME.sh").read_text(encoding="utf-8")
     assert '<name> <name>' not in main_text(remote, "se.toml")
+    # RUNME's entries are se.toml's [runme] lines (RUNME.sh's header): no RUNME.conf beside them.
+    assert "RUNME.conf" not in files
+    entries = tomllib.loads(main_text(remote, "se.toml"))["runme"]["lines"]
+    assert len([line for line in entries if line.startswith("run ")]) == 1, entries
+    assert any(line.startswith("get git winget ") for line in entries), "RUNME.ps1 reads Git's winget id there"
     assert {"se.lock", "uv.lock"} <= set(main_text(remote, ".gitignore").split())
     if kind != "templates":
         assert "templates/README.md" in files
@@ -181,3 +186,20 @@ def test_the_command_line_names_its_kinds(capsys):
     with pytest.raises(SystemExit):
         se.main(["new", "repo", "alice/se-pylib", "--kind", "nothing"])
     assert "python-library" in capsys.readouterr().err
+
+
+def test_the_go_library_holds_no_version_literal_and_embeds_release_toml(fake_git_door):
+    """The version's one owner is release.toml (docs/settings.md "Version copies"): the Go library
+    derives its Version from it, embedded, so a landing that raises release.toml moves it too."""
+    import re
+    files = se_new.repository_files("se-golib", "go-library", se_new.KINDS["go-library"], ROOT,
+                                    ("alice", "alice"))
+    release = tomllib.loads(files["release.toml"])["version"]
+    sources = {path: text for path, text in files.items() if path.endswith(".go")}
+    assert sources, sorted(files)
+    for path, text in sources.items():
+        assert not re.search(r'"v?\d+\.\d+\.\d+"', text), f"{path} holds a version literal"
+        assert release not in text, path
+    package = next(text for path, text in sources.items() if not path.endswith("_test.go"))
+    assert "//go:embed release.toml\nvar release string\n" in package
+    assert "var Version = version(release)\n" in package

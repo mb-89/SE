@@ -60,6 +60,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
+import go_door
 import process_door
 import se_script
 
@@ -290,7 +291,7 @@ def gather_binary(app_root: Path, project: Path, home: Path, checkout: Path) -> 
     places = [("PATH", Path(found) if found else None),
               ("~/.se/bin", home / ".se" / "bin" / pin.name)]
     try:
-        started = (project / ".se" / ".runtime" / "kern.path").read_text(encoding="utf-8").strip()
+        started = go_door.session_file(project).read_text(encoding="utf-8").strip()
         places.append(("the core's start", Path(started) if started else None))
     except OSError:
         places.append(("the core's start", None))
@@ -681,7 +682,7 @@ def gather(se_root: Path, project: Path, offline: bool = False, env: dict[str, s
     checkout = checkout_of(se_root, project).resolve()
     roots = _plugin_roots(claude_dir, claude_dir / "plugins" / "installed_plugins.json")
     binary = gather_binary(checkout, project, home, checkout)
-    started = project / ".se" / ".runtime" / "kern.path"
+    started = go_door.session_file(project)
     try:
         core_binary = Path(started.read_text(encoding="utf-8").strip())
     except OSError:

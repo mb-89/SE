@@ -807,6 +807,20 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -nE 'public_check\.py|rewrite_history\.py' -- . ':!*.md'` prints nothing,
   and `se public-check --repo .; echo $?` prints `0` or `1`, never `2`.
 
+### RUNME reads its entries from se.toml: RUNME.conf is gone
+
+- **Change:** `RUNME.sh` and `RUNME.ps1` read the project's entries from `se.toml` `[runme]
+  lines`, one TOML string each, and read no `RUNME.conf` (`RUNME.sh`'s header owns the format).
+  - Each entry keeps the meaning its `RUNME.conf` line had: `path`, `need`, `get` and `run`.
+  - RUNME reads a 'literal' string, or a "basic" one with no escape but `\"` and `\\`, each on
+    one line; another refuses, naming its line.
+- **Steps:** copy SE's `RUNME.sh` and `RUNME.ps1` into the project, then move each line of its
+  `RUNME.conf` but the comments, in order and unchanged, into `se.toml` as a literal string of
+  `[runme] lines`, such as `lines = ['need git command git', 'run <tool>']`.
+  - Delete `RUNME.conf`, and its line in `.gitattributes`.
+- **Check:** `git ls-files RUNME.conf` prints nothing, and `./RUNME.sh --help` prints the tool's
+  help.
+
 ### The issue rule is the se binary's
 
 - **Change:** CI's issue rule and its release-kind gate are Go, `se delivery pr-issues` and
@@ -1031,3 +1045,23 @@ kern keeps its own guide from kern 4 on: follow its section "kern 4" (`show --gu
 --name kern --from 3.0.0 --to 4.0.0`, `<kern>` being `uv run --no-project python <se>/scripts/se_modules.py
 path kern`). SE took it in SE 22: `components/go.mod` requires `kern/v4 v4.0.0` and every import of
 kern names `kern/v4/`.
+
+### Issues are atomic on one part each, and boxes run batches
+
+- **Change:** every work issue is on exactly one part, a label `part:<name>` with a description
+  (`work_tickets.py part add|list`), and a box owns parts through leases, refs
+  `refs/claims/part/<name>` ([Atomic issues, batched boxes](../src/skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+  - `work_tickets.py file` requires `--part` (but with `--not-ready`), takes `--fix`, and has no
+    `--attach` or `--separate`; each draft of `file-drafts` names its `part`; `start` has no
+    `--separate`.
+  - The work template is 2.0.0 without its Blocked by: a blocker is GitHub's native link alone,
+    and `file` refuses a body with a `## Blocked by` section.
+  - `work_tickets.py box start`, `se queue pull --box <branch>`, `box end` and `box sweep` start,
+    feed, end and sweep a box; a box's session title names every issue, `<n>+<m>`.
+- **Steps:** add the project's parts with `work_tickets.py part add <name> --says "<text>"`;
+  give each `file` and each draft its `--part` (and `--fix` for a bug fix), drop `--attach`,
+  `--separate` and a body's `## Blocked by` from the project's scripts and drafts, and pass each
+  blocker as `--blocked-by <n>`.
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py part list --worktree .`
+  lists the project's parts, and `git grep -nE -- '--attach|--separate|^## Blocked by' -- .se/issues scripts`
+  prints nothing.

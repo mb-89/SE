@@ -9,6 +9,8 @@ import shutil
 import subprocess
 
 import pytest
+
+import go_door
 from child_environment import environment
 from shell_paths import BASH, sh
 
@@ -73,7 +75,7 @@ def test_the_launcher_execs_the_projects_binary_with_the_event_else_answers_a_st
     # The binary the session's start named for the project takes the event, its stdin and its
     # answer as they are: stdout, stderr and the exit code.
     binary = executable(home / ".se" / "bin" / "se-0.0.0", FAKE_SE)
-    named = project / ".se" / ".runtime" / "kern.path"
+    named = go_door.session_file(project)
     named.parent.mkdir(parents=True)
     named.write_text(f"{sh(binary)}\n", encoding="utf-8", newline="\n")
     (home / "answer").write_text('{"decision": "block"}\n', encoding="utf-8", newline="\n")

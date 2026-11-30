@@ -19,8 +19,9 @@ healthy, until the lease has passed since its newest `Started:` comment; then it
 Where the issue has no such comment, or its comments were not read, the lease cannot be counted:
 it is `no branch` at once, saying why.
 
-Blocks are the `## Blocked by` section of each open issue's body, where `work_tickets.py block`
-writes them.
+Blocks are the lines a routed issue's routing section names under `### Blocked by`; a work issue's
+blockers are GitHub's native links alone, which `work_tickets.py block` and `file --blocked-by`
+make, and the work template has no Blocked by.
 
 Where the core running in the checkout carries SE's fleet component and has read the open issues
 and the open pull requests each as a whole list, it answers from the core's `fleet/findings`
@@ -159,9 +160,15 @@ The same tree may be held by more than one remote or checkout
 
 ## Bug fixes ride along
 
-A bug fix gets no issue of its own: SE adds it as a comment on the earliest next related issue,
-naming the fix and its test, and that issue's worker fixes it on its branch and names it in the
-field report's Delivered table. SE files a bug issue only when no issue is running.
+A bug fix is an atomic issue of its own, labelled `fix` beside its part (`work_tickets.py file
+--part <name> --fix`): the box that holds its part takes it at its next pull, and a fix starts a box
+of its own only where no other ready work exists (the work model's
+[Atomic issues, batched boxes](../src/skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+
+The person, 29 Nov, which the rule follows: "Bugfixes then could also be their own issues, right?
+The idea is just a bug fix just gets put onto an already running box. It doesn't start its new box."
+
+Before it, 27 Nov:
 
 The person, 27 Nov: "In the future, I don't want you to file any more issues for bug fixes. I just want to add bug
 fixes as a comment to one of the next issues. And really only if no issue is running, then you file

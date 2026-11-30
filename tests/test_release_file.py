@@ -6,6 +6,7 @@ nothing calls `release` there; se.toml [project].version stays the owner everywh
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -152,3 +153,101 @@ def test_the_closing_comment_names_the_release_the_landing_raised():
     assert work_tickets.release_line("https://git.example/owner/repo/pull/7", "minor", [], "v0.2.0") == (
         "Release kind: minor; the landing raised release.toml to v0.2.0, which the push to the "
         "integration branch cuts.")
+
+
+# The software-python-library template's pyproject.toml (templates/software-python-library.md),
+# its marker and most of its tables aside: it copies release.toml's version for the package.
+PYPROJECT = '[project]\nname = "se-pylib"\nversion = "{version}"\nrequires-python = ">=3.11"\n'
+
+
+def landing_suite(monkeypatch, seen: list[tuple[str, str]]) -> None:
+    """The landing's suite as the library's own version test runs it on the merge
+    (templates/software-python-library.md "tests/test_{{ident}}.py"): release.toml's version is
+    pyproject.toml's, or it fails; each pair it read in `seen`."""
+    import test_component_versions
+    from test_work_ticket_issues import suite_passed
+
+    original = test_component_versions.integration_fakes
+
+    def fakes(monkeypatch_, head, *rest, **options):
+        calls = original(monkeypatch_, head, *rest, **options)
+
+        def version_test(root, **_):
+            release = tomllib.loads((root / "release.toml").read_text(encoding="utf-8"))["version"]
+            project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+            seen.append((release, project["version"]))
+            assert release == project["version"], "the library's version test fails"
+            return suite_passed(root, "2 passed")
+
+        monkeypatch_.setattr(work_tickets, "run_suite", version_test)
+        return calls
+
+    monkeypatch.setattr(test_component_versions, "integration_fakes", fakes)
+
+
+@pytest.mark.distinct("asserts both version files on main and the library's version test in the landing suite")
+def test_a_minor_landing_in_a_python_library_raises_release_toml_and_pyproject_together(
+        main_checkout, monkeypatch, github, capsys):
+    """se-pylib's next landing failed its own version test while the landing raised release.toml
+    alone (#2194); the same merge now writes the new version into pyproject.toml before the suite."""
+    monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    software_template_on_main(main_checkout)
+    (main_checkout / "pyproject.toml").write_text(PYPROJECT.format(version="0.1.0"), encoding="utf-8",
+                                                  newline="\n")
+    git_ok("-C", str(main_checkout), "add", "-A")
+    git_ok("-C", str(main_checkout), "commit", "-q", "-m", "python-library")
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", "HEAD:main")
+    seen: list[tuple[str, str]] = []
+    landing_suite(monkeypatch, seen)
+    head = work_branch(main_checkout, "feature/first", {"src.txt": "first\n"})
+
+    commit = land(main_checkout, monkeypatch, "feature/first", head, 7)  # its report: minor
+    assert squashed_onto_origin(main_checkout, commit)
+    assert version_on_main(main_checkout, "release.toml") == "0.2.0"
+    assert git_run(main_checkout, "show", "origin/main:pyproject.toml", check=True).stdout == (
+        PYPROJECT.format(version="0.2.0"))
+    assert seen == [("0.2.0", "0.2.0")]  # the suite ran once, on the raised merge, and passed
+    assert ("Version: release.toml 0.1.0 -> 0.2.0 (minor), written into pyproject.toml; the push "
+            "to main cuts v0.2.0") in capsys.readouterr().out
+
+
+def test_a_landing_where_se_toml_owns_the_version_brings_a_stale_copy_to_it(
+        main_checkout, monkeypatch, github, capsys):
+    """obs-html's: se.toml at its release, pyproject.toml left at 0.1.0; the landing raises
+    nothing, as SE asks for the release, and writes se.toml's version into the copy."""
+    monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    git_ok("-C", str(main_checkout), "fetch", "-q", "origin")
+    git_ok("-C", str(main_checkout), "reset", "-q", "--hard", "origin/main")
+    se_toml = (main_checkout / "se.toml").read_text(encoding="utf-8")
+    (main_checkout / "se.toml").write_text(se_toml.replace("[project]\n", '[project]\nversion = "0.6.1"\n', 1),
+                                           encoding="utf-8", newline="\n")
+    (main_checkout / "pyproject.toml").write_text(PYPROJECT.format(version="0.1.0"), encoding="utf-8",
+                                                  newline="\n")
+    git_ok("-C", str(main_checkout), "add", "-A")
+    git_ok("-C", str(main_checkout), "commit", "-q", "-m", "stale copy")
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", "HEAD:main")
+    head = work_branch(main_checkout, "fix/first", {"src.txt": "first\n"})
+
+    commit = land(main_checkout, monkeypatch, "fix/first", head, 7)
+    assert squashed_onto_origin(main_checkout, commit)
+    assert git_run(main_checkout, "show", "origin/main:pyproject.toml", check=True).stdout == (
+        PYPROJECT.format(version="0.6.1"))
+    assert 'version = "0.6.1"' in git_run(main_checkout, "show", "origin/main:se.toml", check=True).stdout
+    assert "Version: se.toml 0.6.1 written into pyproject.toml" in capsys.readouterr().out
+
+
+def test_a_landing_whose_go_mod_major_disagrees_is_refused_and_merges_nothing(
+        main_checkout, monkeypatch, github):
+    monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
+    software_template_on_main(main_checkout, "1.4.0")
+    before = git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout
+    head = work_branch(main_checkout, "feature/break", {"go.mod": "module se-golib\n\ngo 1.24\n"})
+    monkeypatch.setattr(work_tickets, "release_trailer", lambda *_: "Release-kind: major")
+    monkeypatch.setattr(work_tickets, "major_guide_gate", lambda root, kind: None)
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        land(main_checkout, monkeypatch, "feature/break", head, 7)
+    assert str(refused.value) == (
+        "Cannot land feature/break: the version files disagree: release.toml 2.0.0 (the owner), "
+        "go.mod module se-golib, whose path names no major; nothing was merged")
+    assert git_run(main_checkout, "rev-parse", "origin/main", check=True).stdout == before

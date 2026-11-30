@@ -139,7 +139,7 @@ func (f *fakeDoor) Call(_ context.Context, method, path string, body any, _ stri
 	}
 	switch {
 	case strings.HasPrefix(path, "repos/o/r/labels"):
-		return []any{O("name", "work"), O("name", "ready"), O("name", "repo:r"), O("name", "retro")}, nil
+		return []any{O("name", "work"), O("name", "ready"), O("name", "repo:r"), O("name", "retro"), O("name", "part:queue")}, nil
 	case method == "POST" && path == "repos/o/r/issues":
 		return O("html_url", "https://github.com/o/r/issues/9"), nil
 	case method == "GET":
@@ -176,6 +176,8 @@ func TestARunIsFiledPastTheFilingCheckAndWithoutReady(t *testing.T) {
 		words := []string{"--worktree", base, "--title", "retro-due-20261123", "--body-file", body, "--label", "retro", "--repo", "github.com/o/r"}
 		if run {
 			words = append(words, "--no-gate", "--not-ready")
+		} else {
+			words = append(words, "--part", "queue")
 		}
 		if code := Run(context.Background(), Env{Door: door, Gate: gate, Stdout: &out, Stderr: &errs}, "file", words); code != 0 {
 			t.Fatalf("file: %d %s", code, errs.String())
@@ -185,7 +187,7 @@ func TestARunIsFiledPastTheFilingCheckAndWithoutReady(t *testing.T) {
 		if run && (asked != "body check" || !strings.Contains(labels, `"labels": ["work", "repo:r", "retro"]`)) {
 			t.Fatalf("a run asked %q and filed %s", asked, labels)
 		}
-		if !run && (asked != "body check due" || !strings.Contains(labels, `"labels": ["work", "ready", "repo:r", "retro"]`)) {
+		if !run && (asked != "body check due" || !strings.Contains(labels, `"labels": ["work", "ready", "repo:r", "retro", "part:queue"]`)) {
 			t.Fatalf("a work issue asked %q and filed %s", asked, labels)
 		}
 	}

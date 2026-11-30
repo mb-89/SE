@@ -92,6 +92,10 @@
   - A test reads nothing a session wrote into the checkout, such as `.se/.runtime/kern.path`,
     which CI's checkout lacks: a test of se's real hooks runs them from an se root of its own
     (`tests/test_public_check.py` `session_free_se`).
+- The `se` binary: in SE's own checkout every check, hook and test runs the one built from its
+  tree, through `scripts/go_door.py` (`tree_binary`; the tests' `se_binary` fixture), as CI does.
+  Wrong: a test or check that runs the session's binary (`go_door.session_file`) or PATH's `se`,
+  a release that can predate the tree it checks.
 - File order: `tests/file-seconds.json` holds CI's seconds per test file, as CI's runner runs the
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with

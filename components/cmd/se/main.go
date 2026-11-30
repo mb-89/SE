@@ -15,7 +15,6 @@ import (
 	"se/components/fleet"
 	"se/components/origin"
 	publiccheck "se/components/public-check"
-	"se/components/queue"
 	"se/components/render"
 	"se/components/template"
 	workqueue "se/components/work-queue"
@@ -57,7 +56,7 @@ func main() {
 	cli.Add(origin.Verb)
 	workqueue.Page = queuePage
 	cli.Add(workqueue.Verb)
-	cli.Add(queue.Verb)
+	cli.Add(delegation.QueueVerb)
 	cli.Add(render.Verb)
 	cli.Add(checks.HygieneVerb)
 	cli.Add(checks.DoorsVerb)
@@ -67,6 +66,7 @@ func main() {
 	cli.Add(delivery.Verb)
 	cli.Add(delegation.Verb)
 	cli.Add(delegation.StartsVerb)
+	cli.Add(delegation.BoxVerb)
 	for _, verb := range wrapup.Verbs {
 		cli.Add(verb)
 	}

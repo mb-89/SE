@@ -406,8 +406,8 @@ another place holds.
 
 Every tool's root holds a README.md, which opens with what the tool is and whose first section,
 `## Getting it running`, says how to get it running, and the same RUNME.sh and RUNME.ps1 as every
-other tool, which install what the tool's RUNME.conf declares and then hand every argument to the
-tool, with no option, no help and no service of their own.
+other tool, which install what the tool's `se.toml` `[runme]` declares and then hand every argument
+to the tool, with no option, no help and no service of their own.
 
 - **Why:** one door per tool that a person and an agent both know; the tool's own help is the
   only description of its command line, so the RUNMEs cannot drift from it or from each other.
@@ -416,10 +416,10 @@ tool, with no option, no help and no service of their own.
 - **Prevents:** setup that only prose knows; install steps or help written twice, once per
   shell; a launcher that grows into a program; arguments rewritten on the way.
 - **Implementations:**
-  - se: the pair at its root reads each project's RUNME.conf; `tests/test_runme.py` holds kern's
-    template's copies byte-identical and the pair free of project names; kern's template gives
-    every new application the pair.
-  - obs: the same pair at its root from obs 4.0.0, reading obs's RUNME.conf; obs's gate job holds
+  - se: the pair at its root reads each project's `se.toml` `[runme]`; `tests/test_runme.py` holds
+    kern's template's copies byte-identical once its template reads `se.toml` too, and the pair free
+    of project names; kern's template gives every new application the pair.
+  - obs: the same pair at its root from obs 4.0.0, reading obs's own entries; obs's gate job holds
     the pair byte-identical to se's at obs's se pin.
   - Pieces shipped on their own inside a repository: by judgment.
 - **Related:** doc-001, des-003, des-005, gen-002
@@ -870,7 +870,7 @@ the issue or pull request it concerns, and only the `se` role files new issues, 
 a report.
 
 - **Why:** an issue is chosen work; a finding becomes work only when someone weighs it against the
-  rest, and related findings are one package, not one issue each.
+  rest, and related findings are one box's batch on their part, each an atomic issue.
 - **Without it:** the old fleet minted an issue per finding and flooded the queue: every review,
   retro and check filed its own, and the queue held more reports than work.
 - **Prevents:** issue spam; twins of one piece of work; work nobody chose.
@@ -885,9 +885,9 @@ a report.
   - se: `retro.py file` and `overhaul.py file` post one report on their own issue and close it,
     filing no issue; an overhaul's rule changes are marked for the owner's decision list
     ([Work commands](../../../docs/work-commands.md#work-commands)).
-  - se: SE, reading a report, bundles related findings into one work issue and sends rule or
-    principle changes to the owner's decision list, never as separate issues
-    ([Issues](../SKILL.md#issues)).
+  - se: SE, reading a report, files each piece of work it takes as one atomic work issue on its
+    part, so one box runs a part's findings, and sends rule or principle changes to the owner's
+    decision list, never as separate issues ([Issues](../SKILL.md#issues)).
 - **Related:** wrk-002, dec-011
 
 ### wrk-008 Neutral by construction

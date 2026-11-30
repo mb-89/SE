@@ -26,6 +26,7 @@ import pytest
 import child_environment
 import fake_git
 import git_door
+import go_door
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,14 +62,6 @@ def checkout(tmp_path: Path, shared_fake_git) -> Path:
             pytest.skip(f"no symlink: {error}")
     (root / "wiring.toml").write_bytes((ROOT / "wiring.toml").read_bytes())
     return root
-
-
-@pytest.fixture(scope="module")
-def se_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    binary = tmp_path_factory.mktemp("se") / ("se.exe" if os.name == "nt" else "se")
-    built = run("go", "build", "-o", str(binary), "./cmd/se", cwd=ROOT / "components")
-    assert built.returncode == 0, built.stderr
-    return binary
 
 
 def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_it(
@@ -157,7 +150,7 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
 
     started = run(str(kern), "start", "--root", str(checkout), cwd=checkout, env=env)
     assert started.returncode == 0, started.stderr
-    (checkout / ".se" / ".runtime" / "kern.path").write_text(f"{kern}\n", encoding="utf-8")
+    go_door.session_file(checkout).write_text(f"{kern}\n", encoding="utf-8")
     try:
         # The delivery component's process attaches within seconds; kern tells no attach as an
         # event, so its status is asked again, each answer the next ask's start, until it names it.
