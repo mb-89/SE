@@ -194,7 +194,8 @@ def test_the_rules_door_reads_the_real_answer_as_it_reads_the_fake():
 
 
 def test_the_ruleset_ses_settings_write_reads_back_as_the_recorded_one():
-    """The body a POST or PUT of main's ruleset carries holds the rules SE's own main has."""
+    """The body a POST or PUT of main's ruleset carries reads back, through the rules door, as the
+    recorded answer of a main with every rule."""
     ruleset = tomllib.loads(SETTINGS)["ruleset"]
     assert fleet_settings.live_ruleset(fleet_settings.ruleset_body(ruleset)["rules"]) == \
         fleet_settings.live_ruleset(recorded("rules-branches-main.json"))

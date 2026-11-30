@@ -3,6 +3,8 @@
 # The GitHub settings below, up to the scheduled tasks, are those every repository that holds an
 # se.toml needs: the workflow repo-settings applies them to each (`work_tickets.py settings-apply`),
 # `se new repo` to a new one. `<name>` is each repository's own name.
+# Right: read a GitHub value back from SE's own repository before it changes here, since it lands
+# on every repository. Wrong: a value copied from a recording, which may have gone stale.
 # `work_tickets.py settings-check` compares every part with what the live doors read, advisory
 # only; the scheduled tasks and the cloud environment are changed live and here in one change.
 #
@@ -31,13 +33,14 @@ default_workflow_permissions = "read"
 can_approve_pull_request_reviews = false
 
 # main's ruleset, as GitHub's rules for the branch read it: never deleted, never rewritten, linear,
-# reached by a squashed pull request, and `check` passes first.
+# and `check` passes first. No pull request rule (merge_methods = []): the integrator lands by
+# fast-forward (se.toml [integrate] landing), which such a rule would refuse.
 [ruleset]
 name = "main"
 branch = "main"
 required_checks = ["check"]
 strict = false
-merge_methods = ["squash"]
+merge_methods = []
 linear_history = true
 block_force_push = true
 block_deletion = true
