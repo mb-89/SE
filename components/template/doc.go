@@ -504,7 +504,12 @@
 //
 //   - With `--repo OWNER/REPO` it files what passed instead of printing it (`filing`,
 //     `file_document`): an issue, `--label` its labels, or with `--number N` a comment on N, where
-//     the template serves that action and is a whole document. It asks the
+//     the template serves that action and is a whole document; or, with `--head H --base B`, a pull
+//     request's description (`pr.create`), or with `--pull N` that of N (`pr.edit`), an adapter's
+//     whole body among them (the field report). A pull request's fill asks the port `open-pulls`
+//     (the GitHub component's `pull-list`) beside the fill and updates the one open from H into B
+//     through `update-pull`, else opens it through `open-pull` (`pull-update`, `pull-create`); it
+//     answers `opened <repo>#<n>: <url>` or `updated ...`. An issue's or a comment's fill asks the
 //     request port `fill-template`, which `wiring.toml` binds to the template
 //     component's verb `fill`, for the filled template, then the port `file-issue` or
 //     `file-comment`, bound to the GitHub component's verbs `issue-create` and

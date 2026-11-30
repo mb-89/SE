@@ -35,3 +35,47 @@ name = "github.issue-comment"
 request = "file-comment"
 ask = { owner = "owner", repo = "repo", number = 1, filled = { template = "work", version = "1.0.0", document = "<!-- se:form work -->\n", seal = "made-by-fill" } }
 answer = { repo = "owner/repo", number = 1, url = "https://github.com/owner/repo/issues/1#issuecomment-1" }
+
+# A fill with --head and --base opens the pull request of its filled template, a field report
+# among them, from its head into its base: the GitHub component answers the pull request opened,
+# number 3 at the placeholder repository, and its link.
+[[expect]]
+name = "github.pull-create"
+request = "open-pull"
+ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", filled = { template = "field-report", version = "1.0.0", title = "a-branch", document = "<!-- se:field-report -->\n", seal = "made-by-fill" } }
+exact = ["ask", "answer.repo", "answer.number", "answer.url"]
+answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3" }
+
+# Through the relay, once the session answers the step, it opens the same pull request.
+[[expect]]
+name = "github.pull-create"
+request = "open-pull"
+given = "the session answers the step"
+ask = { owner = "owner", repo = "repo", head = "a-branch", base = "main", filled = { template = "field-report", version = "1.0.0", title = "a-branch", document = "<!-- se:field-report -->\n", seal = "made-by-fill" } }
+exact = ["ask", "answer.repo", "answer.number", "answer.url", "answer.via"]
+answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "relay" }
+
+# A fill with --pull, or with --head where a pull request from it is open, updates that pull
+# request's description and title from its filled template.
+[[expect]]
+name = "github.pull-update"
+request = "update-pull"
+ask = { owner = "owner", repo = "repo", number = 3, filled = { template = "field-report", version = "1.0.0", title = "a-branch", document = "<!-- se:field-report -->\n", seal = "made-by-fill" } }
+exact = ["ask", "answer.repo", "answer.number", "answer.url"]
+answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3" }
+
+[[expect]]
+name = "github.pull-update"
+request = "update-pull"
+given = "the session answers the step"
+ask = { owner = "owner", repo = "repo", number = 3, filled = { template = "field-report", version = "1.0.0", title = "a-branch", document = "<!-- se:field-report -->\n", seal = "made-by-fill" } }
+exact = ["ask", "answer.repo", "answer.number", "answer.url", "answer.via"]
+answer = { repo = "owner/repo", number = 3, url = "https://github.com/owner/repo/pull/3", via = "relay" }
+
+# A fill with --head first lists the repository's open pull requests, each with its number.
+[[expect]]
+name = "github.pull-list"
+request = "open-pulls"
+ask = { owner = "owner", repo = "repo", state = "open" }
+exact = ["ask", "answer.repo", "answer.state"]
+answer = { repo = "owner/repo", state = "open", data = [{ number = 2 }] }

@@ -28,7 +28,12 @@ func FillBodyDocument(t *Template, body, raw string, title *string) (string, []F
 // fill is body, where given, takes the place of values.
 func fill(t *Template, values Object, raw string, title *string, existing string, body *string) (filling, error) {
 	if t.IsAdapter() {
-		return filling{}, fail("templates: %s is an adapter and has no fields to fill; the command that writes it writes its body", t.Name)
+		if body == nil {
+			return filling{}, fail("templates: %s is an adapter and has no fields to fill; fill it from its whole body", t.Name)
+		}
+		// An adapter's body is its document as it stands: its checker decides, nothing renders it.
+		found, err := CheckText(t, Parse(t, *body, title), &raw)
+		return filling{document: *body, found: found, values: Object{}}, err
 	}
 	titleField := ""
 	for _, item := range t.Fields {
