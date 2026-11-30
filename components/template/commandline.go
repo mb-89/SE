@@ -61,7 +61,7 @@ var Commands = cli.Verb{
 		fs.Int("number", 0, "fill --filing --repo: comment on this issue or pull request")
 		fs.Var(&labelFlag{}, "label", "fill --filing --repo: a label the filed issue carries; repeatable")
 		fs.String("head", "", "fill --filing --repo: open a pull request from this branch into --base, or update the one open from it")
-		fs.Int("pull", 0, "fill --filing --repo: update this pull request")
+		fs.Int("pull", 0, "fill --filing --repo: update this pull request; with --head, where no pull request open from head is listed")
 		fs.String("changed", "", "check-files: check the files changed since this ref, untracked ones too, not the files given")
 		fs.String("event-name", "", "backstop: the GitHub event's name, as GITHUB_EVENT_NAME gives it")
 		fs.String("event", "", "backstop: the event's JSON file, as GITHUB_EVENT_PATH names it")

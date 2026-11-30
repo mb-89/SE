@@ -508,7 +508,8 @@
 //     request's description (`pr.create`), or with `--pull N` that of N (`pr.edit`), an adapter's
 //     whole body among them (the field report). A pull request's fill asks the port `open-pulls`
 //     (the GitHub component's `pull-list`) beside the fill and updates the one open from H into B
-//     through `update-pull`, else opens it through `open-pull` (`pull-update`, `pull-create`); it
+//     through `update-pull`, else the one `--pull N` names (a list read before N opened lacks it),
+//     else opens it through `open-pull` (`pull-update`, `pull-create`); it
 //     answers `opened <repo>#<n>: <url>` or `updated ...`. An issue's or a comment's fill asks the
 //     request port `fill-template`, which `wiring.toml` binds to the template
 //     component's verb `fill`, for the filled template, then the port `file-issue` or

@@ -192,8 +192,8 @@ rule `quote`, the filing mode) owns what is built.
   for the filled template and hands that value to the component's write verbs, never a body or
   fields. `se templates fill --repo` hands its call to the tool's `fill`, so one place files.
 - **A pull request's description.** With `--head` and `--base`, a fill of a template that serves
-  `pr.create` opens the pull request from head into base, or updates the one open from it; with
-  `--pull` it updates that one (`pr.edit`). An adapter, such as the field report, fills from its
+  `pr.create` updates the pull request open from head into base, else the one `--pull` names,
+  else opens it; with `--pull` alone it updates that one (`pr.edit`). An adapter, such as the field report, fills from its
   whole body (`--body-file`), which its checker decides; `deliver` opens its pull request so.
 - **What kern files is what was checked.** The write verbs ask the template component's `accept`
   through the port `github.template-accept`, which `wiring.toml` binds to `template.accept`, and

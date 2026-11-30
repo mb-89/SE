@@ -79,3 +79,19 @@ request = "open-pulls"
 ask = { owner = "owner", repo = "repo", state = "open" }
 exact = ["ask", "answer.repo", "answer.state"]
 answer = { repo = "owner/repo", state = "open", data = [{ number = 2 }] }
+
+# A fill reads the backend kern's GitHub component chose at start: token at githubtest's start.
+[[expect]]
+name = "github.backend"
+port = "github-backend"
+value = "token"
+
+# Through the relay, once the session answers the step, a fill with --head lists the pull requests
+# open from its head into its base as a step: the tool's answer, with the input the session ran.
+[[expect]]
+name = "github.step"
+request = "find-pull"
+given = "the session answers the step"
+ask = { tool = "list_pull_requests", input = { owner = "owner", repo = "repo", state = "open", head = "owner:a-branch", base = "main" }, note = "list the pull requests open from a-branch into main in owner/repo, to update the one open" }
+exact = ["ask", "answer.tool", "answer.input"]
+answer = { tool = "list_pull_requests", input = { owner = "owner", repo = "repo", state = "open", head = "owner:a-branch", base = "main" } }

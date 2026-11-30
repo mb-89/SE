@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"kern/v4/cli"
+	"kern/v4/components/github"
 )
 
 var addCommands sync.Once
@@ -223,7 +224,7 @@ func TestTheTemplatesComponentsFillFilesThroughItsRequestPorts(t *testing.T) {
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
 	fields := `{"situation":"S.","problem":"P.","goal":"G.","approach":"A.\nNot picked: B, because C.","package_kind":"standard","blocked_by":["None"],"requirements":["One."],"acceptance":[{"done":false,"text":"A test."}],"verification":"uv run pytest"}`
 	args := []string{"--filing", "--se", se, "--tree", "work", "--fields-json", fields, "--title", "plain-titles", "--input-text", "x", "--repo", "owner/repo", "--label", "work"}
-	result, err := filingFill(args)
+	result, err := filingFill(args, "")
 	if err != nil || len(result.Requests) != 1 || result.Requests[0].Port != "fill-template" {
 		t.Fatalf("fill --repo answers %+v, %v, and wants the template component's fill asked", result, err)
 	}
@@ -245,7 +246,7 @@ func TestTheTemplatesComponentsFillFilesThroughItsRequestPorts(t *testing.T) {
 	}
 	thin := append([]string{}, args...)
 	thin[6] = `{"situation":"S."}`
-	refused, err := filingFill(thin)
+	refused, err := filingFill(thin, "")
 	if err != nil || len(refused.Requests) != 0 || !strings.HasPrefix(refused.Text, "refused: ") {
 		t.Fatalf("a refused fill answers %+v, %v, and wants nothing asked", refused, err)
 	}
@@ -266,7 +267,7 @@ func TestTheTemplatesComponentsFillOpensOrUpdatesAPullRequestThroughItsRequestPo
 	}
 	common := []string{"--filing", "--se", se, "--tree", "field-report", "--body-file", body, "--title", "a-branch", "--input-text", "", "--repo", "owner/repo"}
 	opening := append(append([]string{}, common...), "--head", "a-branch", "--base", "main")
-	result, err := filingFill(opening)
+	result, err := filingFill(opening, "")
 	if err != nil || len(result.Requests) != 2 || result.Requests[0].Port != "fill-template" || result.Requests[1].Port != "open-pulls" {
 		t.Fatalf("fill --head answers %+v, %v, and wants the fill and the open pull requests asked", result, err)
 	}
@@ -289,27 +290,47 @@ func TestTheTemplatesComponentsFillOpensOrUpdatesAPullRequestThroughItsRequestPo
 	if err != nil || done.Text != "passes\nopened owner/repo#3: https://github.com/owner/repo/pull/3\n" {
 		t.Fatalf("the opened answer is %q, %v", done.Text, err)
 	}
+	relayed, err := filingFill(opening, "relay")
+	if err != nil || len(relayed.Requests) != 2 || relayed.Requests[1].Port != "find-pull" {
+		t.Fatalf("fill --head on the relay answers %+v, %v, and wants the open pull requests asked as a step", relayed, err)
+	}
+	if step := relayed.Requests[1].Value.(github.StepAsk); step.Tool != "list_pull_requests" || step.Input["head"] != "owner:a-branch" || step.Input["base"] != "main" || step.Input["state"] != "open" {
+		t.Fatalf("the relay's step is %+v", step)
+	}
+	answered := map[string]any{"tool": "list_pull_requests", "data": []any{map[string]any{"number": 9, "head": map[string]any{"ref": "a-branch"}, "base": map[string]any{"ref": "main"}}}}
+	if w, err := relayed.Then([]any{"the-filled-template", answered}); err != nil || len(w.Requests) != 1 || w.Requests[0].Port != "update-pull" || w.Requests[0].Value.(map[string]any)["number"] != 9 {
+		t.Fatalf("with the step's answer naming 9 open, the component asks %+v, %v, and wants 9 updated", w, err)
+	}
 	updated, err := result.Then([]any{"the-filled-template", listed("a-branch")})
 	if err != nil || len(updated.Requests) != 1 || updated.Requests[0].Port != "update-pull" || updated.Requests[0].Value.(map[string]any)["number"] != 9 {
 		t.Fatalf("with pull request 9 open from a-branch the component asks %+v, %v, and wants 9 updated", updated, err)
 	}
 	given := append(append([]string{}, common...), "--pull", "3")
-	edit, err := filingFill(given)
+	edit, err := filingFill(given, "")
 	if err != nil || len(edit.Requests) != 1 || edit.Requests[0].Port != "fill-template" {
-		t.Fatalf("fill --pull answers %+v, %v, and wants the fill asked alone", edit, err)
+		t.Fatalf("fill --pull alone answers %+v, %v, and wants the fill asked alone", edit, err)
 	}
 	if again, err := edit.Then([]any{"the-filled-template"}); err != nil || len(again.Requests) != 1 || again.Requests[0].Port != "update-pull" || again.Requests[0].Value.(map[string]any)["number"] != 3 {
 		t.Fatalf("after the fill, --pull 3 asks %+v, %v, and wants 3 updated", again, err)
 	}
+	hinted, err := filingFill(append(append([]string{}, opening...), "--pull", "3"), "")
+	if err != nil || len(hinted.Requests) != 2 {
+		t.Fatalf("fill --head --pull answers %+v, %v", hinted, err)
+	}
+	for open, want := range map[string]int{"a-branch": 9, "other": 3} {
+		if w, err := hinted.Then([]any{"the-filled-template", listed(open)}); err != nil || len(w.Requests) != 1 || w.Requests[0].Port != "update-pull" || w.Requests[0].Value.(map[string]any)["number"] != want {
+			t.Errorf("with --pull 3 and the pull request open from %s, the component asks %+v, %v, and wants %d updated", open, w, err, want)
+		}
+	}
 	if err := os.WriteFile(body, []byte("Fixes #12\n\n"+fieldReport(t, "**Result:** done")), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	refused, err := filingFill(opening)
+	refused, err := filingFill(opening, "")
 	if err != nil || len(refused.Requests) != 0 || !strings.HasPrefix(refused.Text, "refused: ") || !strings.Contains(refused.Text, "Result must be exactly complete or partial") {
 		t.Fatalf("a field report its checker refuses answers %+v, %v, and wants nothing asked", refused, err)
 	}
-	for _, flags := range [][]string{{"--head", "a-branch"}, {"--pull", "3", "--head", "a-branch", "--base", "main"}, {"--pull", "3", "--number", "4"}} {
-		if _, err := filingFill(append(append([]string{}, common...), flags...)); err == nil {
+	for _, flags := range [][]string{{"--head", "a-branch"}, {"--base", "main", "--pull", "3"}, {"--pull", "3", "--number", "4"}} {
+		if _, err := filingFill(append(append([]string{}, common...), flags...), ""); err == nil {
 			t.Errorf("fill %v answers no refusal", flags)
 		}
 	}

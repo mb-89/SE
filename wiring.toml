@@ -147,6 +147,9 @@ component = "render"
 "templates.open-pull" = "github.pull-create"
 "templates.update-pull" = "github.pull-update"
 "templates.open-pulls" = "github.pull-list"
+# On the relay a read cannot wait for the session, so there the fill finds the open one by a step.
+"templates.find-pull" = "github.step"
+"templates.github-backend" = "github/backend"
 # The GitHub component's write verbs write only a filled template the template component accepts
 # (kern's components/github README "Writes: filled templates only").
 "github.template-accept" = "template.accept"

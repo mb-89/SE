@@ -22,8 +22,9 @@ import (
 // filled template (the request port fill-template), then the GitHub component's write verb with it,
 // never a body; a refused request fails the command with its reason, and nothing is filed. With
 // --head and --base the document is a pull request's description, a field report among them: the
-// fill also lists the open pull requests (open-pulls), and updates the one open from head into base
-// (update-pull) or opens it (open-pull); with --pull it updates that one.
+// fill also lists the open pull requests (open-pulls), and updates the one open from head into base,
+// else the one --pull names, which a list read before it was opened may lack (update-pull), else
+// opens it (open-pull); with --pull alone it updates that one.
 
 // TemplatesName is the component's name, which the wiring's instance names.
 const TemplatesName = "templates"
@@ -35,6 +36,7 @@ var (
 	openPullPort     = index.JSONRequest("open-pull", "Opens the pull request a fill checked, from its head into its base, through kern's GitHub component: the filled template the template component made, never a title or a body.", github.PullCreateShape, github.WrittenShape)
 	updatePullPort   = index.JSONRequest("update-pull", "Updates the description, and the title, of the pull request a fill checked through kern's GitHub component: the filled template the template component made, never a title or a body.", github.PullUpdateShape, github.WrittenShape)
 	openPullsPort    = index.Request[github.ListRef, github.List]("open-pulls", "Lists a repository's open pull requests through kern's GitHub component, so a fill with --head updates the one open from its head into its base in place of opening another.")
+	findPullPort     = index.JSONRequest("find-pull", "Lists the pull requests open from a fill's head into its base through kern's relay, a step the session runs: open-pulls where a read cannot wait.", github.StepShape, github.StepAnswerShape)
 )
 
 // parsed is a command of Commands read from args, run by nothing yet: its flags and its words.
@@ -96,22 +98,28 @@ func withSE(args []string) []string {
 func templatesCommand(lead, mode, usage, summary, mcp string, readOnly bool) index.Part {
 	decl := index.CommandDecl{Name: "templates " + lead, Usage: "templates " + lead + " " + usage, Summary: summary,
 		Group: "Templates", Class: index.Interactive, Help: summary, MCP: mcp, ReadOnly: readOnly, Writes: !readOnly}
-	return index.Command(decl, func(_ struct{}, args []string) (index.Result, error) {
+	return index.Command(decl, func(in commandInputs, args []string) (index.Result, error) {
 		args = withSE(args)
 		if mode != "" {
 			args = append([]string{mode}, args...)
 		}
 		if lead == "fill" {
-			return filingFill(args)
+			return filingFill(args, in.Backend)
 		}
 		text, err := answered(lead, args)
 		return index.Result{Text: text}, err
 	})
 }
 
+// commandInputs are what a command reads beside its arguments: the backend kern's GitHub component
+// chose at start, which the wiring binds to github/backend.
+type commandInputs struct {
+	Backend string `index:"github-backend"`
+}
+
 // filingFill is the component's fill: checked as `se templates fill --filing` checks it, then, with
 // --repo, filed through the request ports.
-func filingFill(args []string) (index.Result, error) {
+func filingFill(args []string, backend string) (index.Result, error) {
 	var out, errText bytes.Buffer
 	c, err := parsed("fill", args, &out, &errText)
 	if err != nil {
@@ -191,9 +199,21 @@ func filingFill(args []string) (index.Result, error) {
 	switch action {
 	case "pr.create":
 		head, base := c.str("head"), c.str("base")
-		return index.Result{Requests: append(filling, openPullsPort.Ask(github.ListRef{Owner: owner, Repo: name, State: "open"})), Then: func(answers []any) (index.Result, error) {
+		// On the relay a read answers at once or fails, so the list is a step the session runs, which
+		// waits for it; on the token and the proxy, a read.
+		listing := openPullsPort.Ask(github.ListRef{Owner: owner, Repo: name, State: "open"})
+		if backend == github.Relay {
+			listing = findPullPort.Ask(github.StepAsk{Tool: "list_pull_requests",
+				Input: map[string]any{"owner": owner, "repo": name, "state": "open", "head": owner + ":" + head, "base": base},
+				Note:  fmt.Sprintf("list the pull requests open from %s into %s in %s, to update the one open", head, base, c.str("repo"))})
+		}
+		return index.Result{Requests: append(filling, listing), Then: func(answers []any) (index.Result, error) {
 			write["filled"] = answers[0]
-			if number := openFrom(answers[1], head, base); number > 0 {
+			number := openFrom(answers[1], head, base)
+			if number == 0 {
+				number = c.call.Int("pull") // the one the caller wrote, which a list read before it may lack
+			}
+			if number > 0 {
 				write["number"] = number
 				return pullWritten(updatePullPort, write, "updated", c.str("repo"))
 			}
@@ -250,14 +270,21 @@ func pullWritten(port *index.RequestPort[any, any], write map[string]any, what, 
 	return written(port, write, what, repo, number)
 }
 
-// openFrom is the number of the open pull request from head into base the list holds, 0 for
-// none: each item as GitHub's REST API or its tool answers it, its head's and base's ref.
+// openFrom is the number of the open pull request from head into base the answer holds, 0 for
+// none: a list read's items, or a step's answer of list_pull_requests, each item as GitHub's REST
+// API or its tool answers it, with its head's and base's ref.
 func openFrom(answer any, head, base string) int {
-	var list github.List
-	if index.Recode(answer, &list) != nil {
+	var read struct {
+		Data any `json:"data"`
+	}
+	if index.Recode(answer, &read) != nil {
 		return 0
 	}
-	for _, item := range list.Data {
+	items, _ := read.Data.([]any)
+	if wrapped, ok := read.Data.(map[string]any); ok {
+		items, _ = wrapped["pull_requests"].([]any)
+	}
+	for _, item := range items {
 		pull, _ := item.(map[string]any)
 		h, _ := pull["head"].(map[string]any)
 		b, _ := pull["base"].(map[string]any)
@@ -284,10 +311,10 @@ var TemplatesComponent = index.Declare(TemplatesName, "SE's templates: list name
 	templatesCommand("check", "--filing", "(--body-file BODY_FILE | --fields FIELDS | --body BODY | --fields-json FIELDS_JSON) [--title TITLE] [--render] [--action ACTION] [--repo REPO] [--labels LABELS] [--base BASE] [--worktree WORKTREE] [--tree] [template]",
 		"check a text against a template as SE's filing commands would",
 		"Checks a text or a fields object against a template as SE's filing commands would: its first line is passes or refused, then every finding or, with --render, the Markdown to file. Use it before filing; it files nothing.", true),
-	templatesCommand("fill", "--filing", "[--prompt PROMPT] [--input INPUT | --input-text INPUT_TEXT] [--fields FIELDS | --fields-json FIELDS_JSON | --body-file BODY_FILE] [--title TITLE] [--repo OWNER/REPO] [--number NUMBER] [--label LABEL] [--head HEAD --base BASE | --pull PULL] [--worktree WORKTREE] [--templates TEMPLATES] [--tree] [--session SESSION] [--page PAGE] template",
+	templatesCommand("fill", "--filing", "[--prompt PROMPT] [--input INPUT | --input-text INPUT_TEXT] [--fields FIELDS | --fields-json FIELDS_JSON | --body-file BODY_FILE] [--title TITLE] [--repo OWNER/REPO] [--number NUMBER] [--label LABEL] [--head HEAD --base BASE] [--pull PULL] [--worktree WORKTREE] [--templates TEMPLATES] [--tree] [--session SESSION] [--page PAGE] template",
 		"fill a template from the raw input: the instructions, or the checked document",
-		"Fills a template from the raw input: without fields it gives the template's guidance first, once per session (--session) and in pages, then its instructions and empty draft; with fields (or the whole document as --body-file) and the raw input its first line is passes, then the document, or refused, then every finding with its fix and why; trivial deviations are corrected and listed. With --repo it files the document it checked through kern's GitHub component: an issue, or with --number a comment, or with --head and --base a pull request's description, updating the one open from head into base or opening it, or with --pull that pull request's, and answers its link. Use it to write any text a template shapes, and to file an issue or a comment.", false),
-	fillTemplatePort, fileIssuePort, fileCommentPort, openPullPort, updatePullPort, openPullsPort,
+		"Fills a template from the raw input: without fields it gives the template's guidance first, once per session (--session) and in pages, then its instructions and empty draft; with fields (or the whole document as --body-file) and the raw input its first line is passes, then the document, or refused, then every finding with its fix and why; trivial deviations are corrected and listed. With --repo it files the document it checked through kern's GitHub component: an issue, or with --number a comment, or with --head and --base a pull request's description, updating the one open from head into base, else the one --pull names, else opening it, or with --pull alone that pull request's, and answers its link. Use it to write any text a template shapes, and to file an issue or a comment.", false),
+	fillTemplatePort, fileIssuePort, fileCommentPort, openPullPort, updatePullPort, openPullsPort, findPullPort,
 	index.Inlet(func(_ string, read index.Reader, _ index.Commit) error {
 		if root, ok := read(index.ConfigPrefix + "root").(string); ok && root != "" {
 			s.mu.Lock()

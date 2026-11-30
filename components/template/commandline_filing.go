@@ -445,7 +445,8 @@ func (c *command) fillForFiling(t *Template, prompt string) (int, error) {
 }
 
 // filingAction is the action a fill with --repo files: issue.create, comment.create with
-// --number, pr.create with --head and --base, or pr.edit with --pull; refused where the flags do
+// --number, pr.create with --head and --base (--pull naming the one it updates where no open one
+// is listed), or pr.edit with --pull alone; refused where the flags do
 // not go together, the template serves no such action, or kern files no whole issue, comment or
 // pull request description of it (an adapter's body is one only as a pull request's description).
 func (c *command) filingAction(t *Template) (string, error) {
@@ -459,8 +460,6 @@ func (c *command) filingAction(t *Template) (string, error) {
 		return "", c.fail("a comment carries no label: give --label without --number")
 	case pull && (c.set("number") || c.set("label")):
 		return "", c.fail("a pull request takes neither --number nor --label: give --head and --base to open one, or --pull N to update N")
-	case c.set("pull") && (c.set("head") || c.set("base")):
-		return "", c.fail("give --head and --base to open a pull request, or --pull N to update N, not both")
 	case c.set("head") != c.set("base"):
 		return "", c.fail("a pull request opens from --head into --base: give both")
 	}
