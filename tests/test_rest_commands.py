@@ -86,6 +86,7 @@ def test_fleet_check_reads_the_fleet_over_rest(worktree, rest_gh, monkeypatch, c
     assert "#1" in out and "remedy:" in out and in_one_call(rest_gh, out)
 
 
+@pytest.mark.usefixtures("issue_rule_passes")
 @pytest.mark.parametrize("cloud", [False, True], ids=["local", "cloud"])
 def test_integrate_lands_and_closes_the_work_issue_over_rest(
         main_checkout, rest_gh, monkeypatch, capsys, cloud):

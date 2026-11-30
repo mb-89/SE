@@ -21,11 +21,6 @@ import (
 // report between its markers, without the template's comments. An authorized fix has no work issue
 // and states that explicitly as its first line.
 
-const (
-	reportBegin = "<!-- se:field-report -->"
-	reportEnd   = "<!-- se:field-report:end -->"
-)
-
 var (
 	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 	blankRuns   = regexp.MustCompile(`\n{3,}`)
@@ -64,7 +59,7 @@ func PostMergeAcceptance(body string) []string {
 // carries it.
 func MarkedReport(report string) string {
 	cleaned := strings.TrimSpace(blankRuns.ReplaceAllString(htmlComment.ReplaceAllString(report, ""), "\n\n"))
-	return reportBegin + "\n" + cleaned + "\n" + reportEnd + "\n"
+	return FieldReportBegin + "\n" + cleaned + "\n" + FieldReportEnd + "\n"
 }
 
 // WorkIssue is the work issue a description names: its URL and body; nil for an authorized fix.

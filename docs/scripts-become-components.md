@@ -94,7 +94,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/outside_text.py` | text from outside the fleet | its envelope | Go `delegation`: outside text as data, ported (`components/delegation/outside.go`); the original stands for retro.py until its port |
 | `scripts/overhaul.py` | git, the scripts' AST, GitHub | the overhaul's facts, its check | Python `overhaul`: its facts and its code check read Python's AST |
 | `scripts/overhaul_scrutiny.py` | the tests, the doors, the files over the bound | the scrutiny facts | Python `overhaul`: with `overhaul.py` |
-| `scripts/pr_issues.py` | a pull request's description, GitHub | CI's issue rule's verdict | Go `delivery`: the issue rule |
+| `scripts/pr_issues.py` | the se binary | the deprecated forward to `se delivery pr-issues` | Go `delivery`: the issue rule is ported (`components/delivery`); the forward goes in the next major release |
 | `scripts/process_door.py` | | other programs' answers | door: the processes' |
 | `scripts/public_check.py` | the se binary | the deprecated forward to `se public-check` | Go `public-check`: the check is ported (`components/public-check`); the forward goes in the next major release |
 | `scripts/public_check_door.py` | the `se` binary's `public-check` | the public check's verdict and its text verbs' answers | door: the public check's, `components/public-check` |
@@ -270,8 +270,9 @@ port whole with its tests and its callers moved, its original deleted:
    the same way; they ask `filing-gate` for the checkout's sync, the field report check and the
    fleet check until their owners' ports), with `comment_authors.py`, `issue_kinds.py`, `outside_text.py`, `version_control.py`,
    `se_relay.py` and `gh_rest.py`; SE's tests' private GitHub fakes go with them.
-5. **`delivery`:** the `delivery` group, `pr_issues.py`, `late_push.py`, `feedback.py`; the hooks'
-   `verified`, `stop-check` and `beat` run in the binary, with no interpreter on the hook path.
+5. **`delivery`:** the `delivery` group, `pr_issues.py` (ported: `se delivery pr-issues`, its
+   forward stands one release), `late_push.py`, `feedback.py`; the hooks' `verified`, `stop-check`
+   and `beat` run in the binary, with no interpreter on the hook path.
 6. **`public-check`:** landed: `public_check.py` and `rewrite_history.py` are
    `components/public-check` (`se public-check`, `se public-check rewrite`), its public list
    `terms.toml` with it; the hooks run it through `.githooks/se-check`. Both scripts stand one

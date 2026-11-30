@@ -42,6 +42,7 @@ func refuse(format string, args ...any) error {
 type command struct {
 	usage string
 	doc   string
+	says  string // the name its working line says, `work_tickets.py <lead>` where ""
 	flags func(fs *flag.FlagSet)
 	run   func(ctx context.Context, c *call) error
 }
@@ -137,7 +138,11 @@ func Run(lead string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	}
 	seen := &watched{}
 	stdout, stderr = seen.wrap(stdout), seen.wrap(stderr)
-	stop := seen.watch(stderr, "work_tickets.py "+lead)
+	says := cmd.says
+	if says == "" {
+		says = "work_tickets.py " + lead
+	}
+	stop := seen.watch(stderr, says)
 	err := cmd.run(context.Background(), &call{fs: fs, stdin: stdin, stdout: stdout, stderr: stderr})
 	stop()
 	var r *Refusal

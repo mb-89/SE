@@ -24,6 +24,14 @@ func NoWait(waited *[]int) (restore func()) {
 	return func() { wait = before }
 }
 
+// AnswerREST answers the issue rule's GETs of GitHub's REST API with get, until the returned
+// restore.
+func AnswerREST(get RESTGet) (restore func()) {
+	before := restGet
+	restGet = get
+	return func() { restGet = before }
+}
+
 // CheckPublic answers the public check with check, until the returned restore.
 func CheckPublic(check func(o *publiccheck.Options, out io.Writer) int) (restore func()) {
 	before := publicCheck
