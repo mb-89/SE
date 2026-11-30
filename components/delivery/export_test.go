@@ -3,6 +3,7 @@
 package delivery
 
 import (
+	"context"
 	"io"
 	"time"
 
@@ -22,6 +23,13 @@ func NoWait(waited *[]int) (restore func()) {
 	before := wait
 	wait = func(d time.Duration) { *waited = append(*waited, int(d.Seconds())) }
 	return func() { wait = before }
+}
+
+// UseRelay makes r kern's relay of every checkout (nil: none), until the returned restore.
+func UseRelay(r Relay) (restore func()) {
+	before := relayFor
+	relayFor = func(context.Context, string) Relay { return r }
+	return func() { relayFor = before }
 }
 
 // CheckPublic answers the public check with check, until the returned restore.

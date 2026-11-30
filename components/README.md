@@ -187,9 +187,17 @@ its own, not a component on the bus. Each command keeps the flags and the words 
 the caller's streams.
 
 - **Its commands.** `identity` (`identity.go`), `verified`, the pre-push hook's guard, with the late
-  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), and
-  `checks` (`checks.go`). The rest of the group stays in `work_tickets.py` until its port
-  ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
+  push (`verified.go`, `latepush.go`), `accept` and the one acceptance (`acceptance.go`), `checks`
+  (`checks.go`), `pr-body` (`prbody.go`) and `field-report` (`fieldreport.go`).
+  - `field-report` drafts and checks the field report. The template's structure is the template
+    engine's check (`template.FieldReportProblems`); the work issue's evidence rows and owner steps
+    are checked here, against the issue read again through gh or kern's relay (`issueread.go`,
+    `relay.go`).
+  - In the head branch's checkout it also runs the landing's guard (`guard.go`) and the platform
+    legs' warning (`platform.go`).
+  - The rest of the group stays in `work_tickets.py` until its port
+    ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)),
+    and `deliver` and `push` there keep their Python reading of the report until theirs.
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
   suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
   API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own

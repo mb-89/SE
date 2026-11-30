@@ -595,13 +595,13 @@ def commands_that_need_no_gh() -> set[str]:
 def go_reaches_gh(command: str, in_go: frozenset[str]) -> bool:
     """Whether `command`, where its implementation is the Go delivery component's
     (work_tickets.py IN_GO), reaches GitHub: the one file of components/delivery that registers it
-    uses the component's gh door (`GitHub{`)."""
+    uses the component's gh door (`GitHub{`) or the issues group's through it (`ghDoor(`)."""
     if command not in in_go:
         return False
     for path in (ROOT / "components" / "delivery").glob("*.go"):
         text = path.read_text(encoding="utf-8")
         if not path.name.endswith("_test.go") and f'add("{command}", command{{' in text:
-            return "GitHub{" in text
+            return "GitHub{" in text or "ghDoor(" in text
     raise AssertionError(f"no file of components/delivery registers {command}")
 
 
