@@ -219,14 +219,18 @@ the caller's streams.
     `field-report --check` does, warns of a piece left without a home, runs the API-surface proof
     (`scripts/api_surface.py`, a process), the issue rule on the description it posts and the one
     acceptance, then pushes (`work_tickets.py push`, a process) and opens or updates the pull
-    request through gh's REST API, the delivered tip recorded around that step.
-  - Without gh it refuses before it pushes: kern's relay writes a pull request only as a step of a
-    call a component's request port asks, which no process routed to the binary has (`stepFor`).
+    request, the delivered tip recorded around that step.
+  - It writes the pull request through kern's GitHub component alone, gh or none: it calls the
+    core that serves the checkout over kern's bus, the templates component's `templates fill
+    --repo --head --base` (components/template), whose request ports ask the GitHub component's
+    `pull-create` or `pull-update` with the field report as the filled `field-report` template.
+    Where no core serves the checkout it refuses before it pushes.
   - The rest of the group, `sync` and `push` among it, stays in `work_tickets.py` until its port
     ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the
   suite, the public check, `ci_trust.py accepts`) through `Program` and its `Runner`; GitHub's REST
-  API through gh (`github.go`). Its tests answer each in-process: git by a sim of their own
+  API through gh (`github.go`), but for the pull request, which it writes through kern's core
+  (`Core`). Its tests answer each in-process: git by a sim of their own
   (`gitsim_test.go`, as kern's fake answers no fetch, merge or push yet), every program by a fake
   runner.
 

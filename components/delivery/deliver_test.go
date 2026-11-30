@@ -5,17 +5,29 @@ package delivery_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"kern/v4/components/clock"
+	"kern/v4/components/github"
+	"kern/v4/components/github/githubtest"
 	"kern/v4/git"
+	kernhost "kern/v4/host"
+	"kern/v4/index"
+	"kern/v4/mcp"
 	"se/components/delivery"
 	publiccheck "se/components/public-check"
+	"se/components/template"
 )
 
 // deliver, each test ported from the test of its Python original of the same name in
@@ -25,14 +37,15 @@ import (
 // origin's main through the git sim, `work_tickets.py push` pushes the branch, the suite and the
 // public check record their verdicts.
 
-// fakePulls are the pull requests of one repository as GitHub's REST API answers gh for them: #7,
-// once created, in its state.
+// fakePulls are the pull requests of one repository as the core that serves the checkout writes
+// them for deliver, its templates component's fill with --repo: #7, once opened, in its state.
 type fakePulls struct {
 	mu     sync.Mutex
+	slug   string           // the repository the fill writes to
 	state  string           // #7's state, "" while there is none
-	inputs []map[string]any // each POST's and PATCH's input
-	calls  []string         // "<method> <path>"
-	argv   [][]string
+	inputs []map[string]any // each write's head, base, title and body
+	calls  []string         // "POST repos/<slug>/pulls", or "PATCH repos/<slug>/pulls/<n>"
+	argv   [][]string       // each call's arguments
 }
 
 func (p *fakePulls) written(method string) []map[string]any {
@@ -71,34 +84,39 @@ func argAfter(argv []string, flag string) string {
 	return ""
 }
 
-// pulling answers gh's REST calls on repos/<slug>/pulls from p.
+// Call answers deliver's call of the core's `templates fill --repo` as the fill writes: with
+// --head it updates #7 where it is open, else the pull request --pull names, else opens #7; its
+// answer is the fill's.
+func (p *fakePulls) Call(_ context.Context, command string, args []string) (kernhost.CallAnswer, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if command != "templates fill" || argAfter(args, "--repo") != p.slug {
+		return kernhost.CallAnswer{Error: fmt.Sprintf("the core was asked %s %v", command, args)}, nil
+	}
+	body, err := os.ReadFile(argAfter(args, "--body-file"))
+	if err != nil {
+		return kernhost.CallAnswer{}, err
+	}
+	p.argv = append(p.argv, args)
+	p.inputs = append(p.inputs, map[string]any{"head": argAfter(args, "--head"), "base": argAfter(args, "--base"),
+		"title": argAfter(args, "--title"), "body": string(body)})
+	number, what := argAfter(args, "--pull"), "updated"
+	if p.state == "open" {
+		number = "7"
+	}
+	if number == "" {
+		number, what, p.state = "7", "opened", "open"
+		p.calls = append(p.calls, "POST repos/"+p.slug+"/pulls")
+	} else {
+		p.calls = append(p.calls, "PATCH repos/"+p.slug+"/pulls/"+number)
+	}
+	return kernhost.CallAnswer{Text: fmt.Sprintf("passes\n%s %s#%s: https://git.example/%s/pull/%s\n", what, p.slug, number, p.slug, number)}, nil
+}
+
+// pulling makes p the pull requests of slug, written through the core that serves the checkout.
 func (f *fixture) pulling(p *fakePulls, slug string) {
-	prefix := "repos/" + slug + "/pulls"
-	f.runs.on(func(prog delivery.Program) bool { return gh("api")(prog) && strings.HasPrefix(apiPath(prog), prefix) },
-		func(prog delivery.Program) delivery.Done {
-			p.mu.Lock()
-			defer p.mu.Unlock()
-			method := argAfter(prog.Argv, "-X")
-			p.calls = append(p.calls, method+" "+apiPath(prog))
-			p.argv = append(p.argv, prog.Argv)
-			var input map[string]any
-			if file := argAfter(prog.Argv, "--input"); file != "" {
-				data, _ := os.ReadFile(file)
-				_ = json.Unmarshal(data, &input)
-			}
-			p.inputs = append(p.inputs, input)
-			pull := `{"number": 7, "html_url": "https://git.example/` + slug + `/pull/7"}`
-			switch method {
-			case "GET":
-				if p.state == "open" {
-					return answered("[" + pull + "]")
-				}
-				return answered("[]")
-			case "POST":
-				p.state = "open"
-			}
-			return answered(pull)
-		})
+	p.slug = slug
+	f.t.Cleanup(delivery.UseCore(p))
 }
 
 // syncing answers `work_tickets.py sync` as it merges: origin's main fetched and merged through the
@@ -384,7 +402,7 @@ func TestDeliverWritesTheReportIntoThePullRequestOnOriginAndFilesNoIssue(t *test
 				t.Fatalf("deliver exits %d: %s%s", code, out, errs)
 			}
 			created := pulls.written("POST")
-			if len(created) != 1 || created[0]["head"] != branch || created[0]["title"] != branch || argAfter(pulls.argv[len(pulls.argv)-1], "--hostname") != "source.example" {
+			if len(created) != 1 || created[0]["head"] != branch || created[0]["title"] != branch || argAfter(pulls.argv[len(pulls.argv)-1], "--repo") != "owner/source" {
 				t.Fatalf("pull requests %v %v", pulls.calls, created)
 			}
 			if body := pulls.last(t); !strings.Contains(body, frBegin) || !strings.Contains(body, "**Release kind:** minor") {
@@ -622,31 +640,9 @@ func TestDeliverRefusesARemovalFromSesSurfaceNotDeprecatedFirstBeforeAnyPush(t *
 	noWrites(t, pulls, pushed)
 }
 
-// relayStep is the session's side of kern's relay for pull requests: each step it is asked, and the
-// pull requests it opened.
-type relayStep struct {
-	asked []string
-	input []map[string]any
-	open  []any
-}
-
-func (r *relayStep) step(_ context.Context, tool string, input map[string]any, _ string) (any, error) {
-	r.asked, r.input = append(r.asked, tool), append(r.input, input)
-	switch tool {
-	case "list_pull_requests":
-		return append([]any{}, r.open...), nil
-	case "create_pull_request":
-		r.open = append(r.open, map[string]any{"number": 12})
-		return map[string]any{"id": "1", "url": "https://git.example/owner/repo/pull/12"}, nil
-	case "update_pull_request":
-		return map[string]any{"number": input["pullNumber"]}, nil
-	}
-	return nil, &delivery.Refusal{Reason: "deliver asked an unexpected step: " + tool}
-}
-
-// relayDeliverer is a branch ready to deliver where gh is not usable (Claude's cloud): its git
-// side real, its GitHub side only kern's relay; a gh call fails the test.
-func relayDeliverer(t *testing.T) (*fixture, *fakePulls, *[]string) {
+// ghless is a branch ready to deliver where gh is not usable (Claude's cloud): its git side real,
+// its pull requests only the core's; a gh call fails the test.
+func ghless(t *testing.T) (*fixture, *fakePulls, *[]string) {
 	f, pulls, pushed := behindMain(t)
 	withoutGh(t)
 	f.runs.on(gh(), func(p delivery.Program) delivery.Done {
@@ -656,52 +652,222 @@ func relayDeliverer(t *testing.T) (*fixture, *fakePulls, *[]string) {
 	return f, pulls, pushed
 }
 
-// test_deliver_without_gh_opens_then_updates_its_pull_request_through_kerns_relay: each GitHub
-// write is a relay step, no hand-written GitHub call, and the pull request is kept for the Stop
-// hook.
-func TestDeliverWithoutGhOpensThenUpdatesItsPullRequestThroughKernsRelay(t *testing.T) {
-	f, _, pushed := relayDeliverer(t)
-	relay := &relayStep{}
-	t.Cleanup(delivery.UseStep(relay.step))
-	for range 2 {
-		if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, "field report in PR #12 for behind-main") {
-			t.Fatalf("deliver exits %d: %s%s", code, out, errs)
-		}
-	}
-	if strings.Join(relay.asked, " ") != "list_pull_requests create_pull_request list_pull_requests update_pull_request" {
-		t.Fatalf("asked %v", relay.asked)
-	}
-	if !reflect.DeepEqual(relay.input[0], map[string]any{"owner": "owner", "repo": "repo", "state": "open", "head": "owner:behind-main", "base": "main"}) {
-		t.Fatalf("listed %v", relay.input[0])
-	}
-	created, updated := relay.input[1], relay.input[3]
-	if created["head"] != "behind-main" || created["base"] != "main" || created["title"] != "behind-main" ||
-		!strings.Contains(created["body"].(string), frBegin) || updated["pullNumber"] != 12 || len(*pushed) != 2 {
-		t.Fatalf("created %v, updated %v, pushed %v", created, updated, *pushed)
-	}
-	var kept map[string]any
-	if err := json.Unmarshal([]byte(read(t, filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord))), &kept); err != nil {
-		t.Fatal(err)
-	}
-	if kept["number"] != float64(12) || kept["branch"] != "behind-main" || kept["body"] != updated["body"] {
-		t.Fatalf("kept %v", kept)
-	}
-	_, _, errs := f.deliver()
-	if !strings.Contains(errs, "GitHub step through kern's relay: list_pull_requests") {
-		t.Fatalf("no step announced: %s", errs)
-	}
-}
-
-// test_deliver_without_gh_or_kerns_relay_refuses_before_it_pushes.
-func TestDeliverWithoutGhOrKernsRelayRefusesBeforeItPushes(t *testing.T) {
-	f, pulls, pushed := relayDeliverer(t)
+// Where no kern core serves the checkout, deliver refuses before it pushes: it writes its pull
+// request through kern's GitHub component alone, and keeps nothing.
+func TestDeliverWithoutAKernCoreRefusesBeforeItPushes(t *testing.T) {
+	f, pulls, pushed := ghless(t)
+	t.Cleanup(delivery.UseCore(nil))
 	code, _, errs := f.deliver()
-	if code != 1 || !strings.Contains(errs, "nothing was pushed") || !strings.Contains(errs, "kern's GitHub relay") {
+	if code != 1 || !strings.Contains(errs, "nothing was pushed") || !strings.Contains(errs, "no kern core serves") {
 		t.Fatalf("deliver exits %d: %s", code, errs)
 	}
 	noWrites(t, pulls, pushed)
 	if _, err := os.Stat(filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord)); err == nil {
 		t.Fatal("a pull request is kept")
+	}
+}
+
+// A branch that goes on to its box's next work issue opens another pull request: the one recorded
+// is another work issue's, and a pull request the list holds open from the branch wins over none.
+func TestDeliverForAnotherWorkIssueOfTheBranchOpensAnotherPullRequest(t *testing.T) {
+	f, pulls, _ := ghless(t)
+	if code, out, errs := f.deliver(); code != 0 {
+		t.Fatalf("deliver exits %d: %s%s", code, out, errs)
+	}
+	if got := argAfter(pulls.argv[0], "--pull"); got != "" {
+		t.Fatalf("the first delivery names pull request %q", got)
+	}
+	record := filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord)
+	if code, out, errs := f.deliver(); code != 0 || argAfter(pulls.argv[1], "--pull") != "7" {
+		t.Fatalf("deliver again exits %d, asked %v: %s%s", code, pulls.argv[1], out, errs)
+	}
+	write(t, record, strings.Replace(read(t, record), "**Work issue:** none, authorized fix", "**Work issue:** #41", 1))
+	pulls.state = "merged"
+	if code, out, errs := f.deliver(); code != 0 || argAfter(pulls.argv[2], "--pull") != "" || len(pulls.written("POST")) != 2 {
+		t.Fatalf("a delivery after another work issue's exits %d, asked %v, wrote %v: %s%s", code, pulls.argv[2], pulls.calls, out, errs)
+	}
+}
+
+// coreOnSEsWiring is a real core on SE's wiring of its Go components that write a pull request,
+// kern's GitHub component on backend: on the token, reaching githubtest's REST server srv; on the
+// relay, answered by session (sessionAnswering). It is the core deliver writes through, as `se`
+// serves it.
+func coreOnSEsWiring(t *testing.T, backend string, srv *githubtest.Server) (mcp.Host, *github.GitHub) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(seRoot(t), "wiring.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := index.ParseWiring(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := map[string]bool{"clock": true, "github": true, "template": true, "templates": true}
+	var instances []index.Instance
+	for _, in := range w.Instances {
+		if !kept[in.Name] {
+			continue
+		}
+		switch in.Name {
+		case "github":
+			in.Config = map[string]index.ConfigValue{"backend": {Value: backend}, "api": {Value: srv.URL}, "refresh": {Value: "0s"}, "step-wait": {Value: "10s"}}
+		case "template", "templates":
+			in.Config = map[string]index.ConfigValue{"root": {Value: seRoot(t)}}
+		}
+		instances = append(instances, in)
+	}
+	var wires []index.Wire
+	for _, wire := range w.Wires {
+		if instance, _, _ := strings.Cut(wire.Port, "."); kept[instance] {
+			wires = append(wires, wire)
+		}
+	}
+	w.Instances, w.Wires, w.Hooks = instances, wires, nil
+	options := github.Options{Proxy: func(*http.Request) (*url.URL, error) { return nil, nil }, Clock: kernhost.Wall{}}
+	if backend == github.Token {
+		options.Token = func() (string, error) { return "test-token", nil }
+	}
+	g := github.New(options)
+	c, err := kernhost.Serve(kernhost.Options{Root: t.TempDir(), Wiring: w,
+		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, template.Component, template.TemplatesComponent}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Stop("the case ends"); <-c.Ended() })
+	standing, _ := c.Standing()
+	return mcp.Host{Root: standing.Root}, g
+}
+
+var waitingCall = regexp.MustCompile(`(?m)^\d+\. (\S+) (\{.*\})$`)
+
+// sessionAnswering is the session's side of kern's relay while the test runs: each GitHub tool
+// call the component's outbox waits for, answered by a PostToolUse hook to core as GitHub's MCP
+// server answers it (githubtest.Session): an empty list, the pull request NewPull opened, the one
+// updated. It answers the input of each write it was asked.
+func sessionAnswering(t *testing.T, core mcp.Host, g *github.GitHub) *[]map[string]any {
+	t.Helper()
+	asked := &[]map[string]any{}
+	var mu sync.Mutex
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	t.Cleanup(func() { close(done); <-stopped })
+	go func() {
+		defer close(stopped)
+		answered := map[string]bool{}
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+			waiting := waitingCall.FindAllStringSubmatch(g.Outbox(), -1)
+			standing := map[string]bool{}
+			for _, m := range waiting {
+				standing[m[0]] = true
+			}
+			for call := range answered { // a call that left the outbox may be asked again
+				if !standing[call] {
+					delete(answered, call)
+				}
+			}
+			for _, m := range waiting {
+				if answered[m[0]] {
+					continue
+				}
+				answered[m[0]] = true
+				var input map[string]any
+				if json.Unmarshal([]byte(m[2]), &input) != nil {
+					continue
+				}
+				var answer any = []any{}
+				switch m[1] {
+				case "create_pull_request", "update_pull_request":
+					number := input["pullNumber"]
+					if number == nil {
+						number = githubtest.NewPull
+					}
+					answer = map[string]any{"id": "4003", "url": fmt.Sprintf("https://github.com/owner/repo/pull/%v", number)}
+					mu.Lock()
+					*asked = append(*asked, map[string]any{"tool": m[1], "input": input})
+					mu.Unlock()
+				}
+				text, _ := json.Marshal(answer)
+				use, _ := json.Marshal(map[string]any{"hook_event_name": "PostToolUse", "tool_name": "mcp__github__" + m[1], "tool_input": input,
+					"tool_response": []any{map[string]any{"type": "text", "text": string(text)}}})
+				if _, err := kernhost.Post(kernhost.Wall{}, core.Root, "PostToolUse", use, 10*time.Second); err != nil {
+					t.Errorf("the session's answer to %s: %v", m[1], err)
+				}
+			}
+		}
+	}()
+	return asked
+}
+
+// Without gh, deliver opens its pull request through kern's GitHub component, its field report the
+// filled field-report template the pull verbs accept, then updates it on a second delivery: the
+// real core on SE's wiring, on the token backend against githubtest's REST server and on the relay
+// backend answered by the session's tool calls. A description the template refuses opens no pull
+// request.
+func TestDeliverOpensThenUpdatesItsPullRequestThroughKernsGitHubComponent(t *testing.T) {
+	for _, backend := range []string{github.Token, github.Relay} {
+		t.Run(backend, func(t *testing.T) {
+			f, _, pushed := ghless(t)
+			srv := githubtest.NewServer(t)
+			core, g := coreOnSEsWiring(t, backend, srv)
+			t.Cleanup(delivery.UseCore(core))
+			var session *[]map[string]any
+			if backend == github.Relay {
+				session = sessionAnswering(t, core, g)
+			}
+			for range 2 {
+				if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, fmt.Sprintf("field report in PR #%d for behind-main", githubtest.NewPull)) {
+					t.Fatalf("deliver exits %d: %s%s", code, out, errs)
+				}
+			}
+			var opened, updated map[string]any
+			posted := srv.Posted()
+			if backend == github.Token {
+				if len(posted) != 2 || !strings.HasPrefix(posted[0], "/repos/owner/repo/pulls ") || !strings.HasPrefix(posted[1], fmt.Sprintf("PATCH /repos/owner/repo/pulls/%d ", githubtest.NewPull)) {
+					t.Fatalf("GitHub was sent %v, and wants the pull request opened, then updated", posted)
+				}
+				for i, into := range []*map[string]any{&opened, &updated} {
+					if err := json.Unmarshal([]byte(posted[i][strings.Index(posted[i], "{"):]), into); err != nil {
+						t.Fatal(err)
+					}
+				}
+			} else {
+				if len(posted) != 0 || len(*session) != 2 || (*session)[0]["tool"] != "create_pull_request" || (*session)[1]["tool"] != "update_pull_request" {
+					t.Fatalf("REST was sent %v and the session asked %v, and wants the session to open, then update the pull request", posted, *session)
+				}
+				opened, updated = (*session)[0]["input"].(map[string]any), (*session)[1]["input"].(map[string]any)
+				if updated["pullNumber"] != float64(githubtest.NewPull) || opened["owner"] != "owner" || opened["repo"] != "repo" {
+					t.Fatalf("the session opened %v and updated %v", opened, updated)
+				}
+			}
+			description := read(t, filepath.Join(f.root, ".se", "work", "pull-request-description.md"))
+			if opened["head"] != "behind-main" || opened["base"] != "main" || opened["title"] != "behind-main" || !strings.Contains(opened["body"].(string), frBegin) ||
+				updated["body"] != description || updated["title"] != "behind-main" || len(*pushed) != 2 {
+				t.Fatalf("opened %v, updated %v, pushed %v", opened, updated, *pushed)
+			}
+			var kept map[string]any
+			if err := json.Unmarshal([]byte(read(t, filepath.Join(f.root, ".se", "work", delivery.DeliveredPullRecord))), &kept); err != nil {
+				t.Fatal(err)
+			}
+			if kept["number"] != float64(githubtest.NewPull) || kept["branch"] != "behind-main" || kept["body"] != description {
+				t.Fatalf("kept %v", kept)
+			}
+
+			refused := filepath.Join(t.TempDir(), "refused.md")
+			write(t, refused, strings.Replace(description, "**Result:** complete", "**Result:** done", 1))
+			answer, err := core.Call(context.Background(), "templates fill", []string{"--filing", "field-report", "--body-file", refused,
+				"--title", "behind-main", "--input-text", "", "--worktree", f.root, "--repo", "owner/repo", "--head", "behind-main", "--base", "main"})
+			if err != nil || !strings.HasPrefix(answer.Text, "refused: ") || !strings.Contains(answer.Text, "Result must be exactly complete or partial") {
+				t.Fatalf("a description the field report template refuses answers %+v, %v", answer, err)
+			}
+			if again := srv.Posted(); len(again) != len(posted) || session != nil && len(*session) != 2 {
+				t.Fatalf("a refused description sent GitHub %v, the session %v", again[len(posted):], *session)
+			}
+		})
 	}
 }
 

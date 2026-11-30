@@ -77,12 +77,11 @@ func UseRelay(r Relay) (restore func()) {
 	return func() { relayFor = before }
 }
 
-// UseStep makes step the GitHub step of every call deliver runs in (nil: none), until the returned
-// restore.
-func UseStep(step Step) (restore func()) {
-	before := stepFor
-	stepFor = func(context.Context, string) Step { return step }
-	return func() { stepFor = before }
+// UseCore makes core the core that serves every checkout (nil: none), until the returned restore.
+func UseCore(core Core) (restore func()) {
+	before := coreFor
+	coreFor = func(context.Context, string) Core { return core }
+	return func() { coreFor = before }
 }
 
 // DefaultReleaseKind is the release kind field-report --draft proposes.
