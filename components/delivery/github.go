@@ -76,6 +76,18 @@ func ghExecutable(ctx context.Context, out *Feedback) (string, error) {
 	return gh, err
 }
 
+// forgetGhRefusals forgets each gh found unusable, so the next call asks it again; a gh found
+// usable stays so for the process.
+func forgetGhRefusals() {
+	ghMu.Lock()
+	defer ghMu.Unlock()
+	for gh, err := range ghChecked {
+		if err != nil {
+			delete(ghChecked, gh)
+		}
+	}
+}
+
 // GhUsable says whether gh reaches GitHub (ghExecutable refuses nothing).
 func GhUsable(ctx context.Context, out *Feedback) bool {
 	_, err := ghExecutable(ctx, out)

@@ -24,9 +24,12 @@ func init() { startHandlers["dispatch"] = runDispatch }
 const (
 	triggerVariable = "SE_DISPATCH_TRIGGER"
 	tokenVariable   = "SE_DISPATCH_TOKEN"
-	landingPrefix   = "land/"
+	landingPrefix   = LandingPrefix
 	fleetLeaseHours = 3 // [fleet] lease_hours, unset
 )
+
+// LandingPrefix starts the branch of a work branch's landing pull request, `land/<branch>`.
+const LandingPrefix = "land/"
 
 var triggerPath = regexp.MustCompile(`^/\S*/trig_[A-Za-z0-9]+/fire$`)
 

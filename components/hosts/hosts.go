@@ -126,3 +126,19 @@ func (t Table) PayloadHost() string {
 	}
 	return ""
 }
+
+// Host is the host of a hook payload already parsed, by its fields, as hosts.py `payload_host`
+// says it: copilot where it holds a camelCase field of SE_PAYLOAD_KEYS, or the host field
+// (PayloadHost) the session hook adds naming copilot; else claude.
+func (t Table) Host(fields map[string]any) string {
+	for _, pair := range t["SE_PAYLOAD_KEYS"] {
+		camel, _, _ := strings.Cut(pair, ":")
+		if _, ok := fields[camel]; ok {
+			return "copilot"
+		}
+	}
+	if field := t.PayloadHost(); field != "" && fields[field] == "copilot" {
+		return "copilot"
+	}
+	return "claude"
+}

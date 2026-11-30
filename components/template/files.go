@@ -326,6 +326,21 @@ func claimedByAFile(templates Catalog, relative string) bool {
 	return false
 }
 
+// ChangedFiles is the verb files' answer for the files of the checkout root changed since ref, as
+// `se template files --root <root>` answers {"changed": <ref>, "se": <se>}: the checkout's own
+// templates as origin's integration branch holds them, else SE's (the Stop hook's check of the
+// claimed files, components/delivery).
+func ChangedFiles(ctx context.Context, root, ref, se string) (FilesChecked, error) {
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return FilesChecked{}, err
+	}
+	s.mu.Lock()
+	s.root, s.repository, s.se, s.tree, s.at = absolute, SERepository, "", false, ""
+	s.mu.Unlock()
+	return filesVerb(ctx, FilesRequest{Changed: ref, SE: se})
+}
+
 func filesVerb(ctx context.Context, req FilesRequest) (FilesChecked, error) {
 	s.mu.Lock()
 	root := s.root
