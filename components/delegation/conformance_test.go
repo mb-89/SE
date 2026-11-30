@@ -126,7 +126,6 @@ func TestEveryBodyTheStartsSendSelectsItsTemplateAndPasses(t *testing.T) {
 	}{
 		{"comment.create", started, "", nil},
 		{"comment.create", undone + "\n", "", nil},
-		{"comment.create", separateComment([]shared{{3, "other-work", []string{"scripts/work_tickets.py"}}}, "its own command"), "", nil},
 		{"issue.edit", beaten, "work", []string{"work", "ready"}},
 		{"issue.edit", withoutBeat(beaten), "work", []string{"work", "ready"}},
 	} {

@@ -47,7 +47,7 @@ func (env Env) queuePlan(ctx context.Context, repo Repo, allRepos bool) (Plan, e
 			Note: "each issue listed is an escalation"},
 		delivered,
 		{Tool: "list_issues", Arguments: with(ownerRepo(repo), "state", "OPEN", "labels", listed("work", "ready"), "perPage", 100),
-			Note: "startable: none of the labels " + strings.Join(sortedKeys(keys), ", ") + ", no assignee, no open blocker (its Blocked by), no branch yet (or only an unused claim: a branch behind main with no commit of its own) and no file ownership an in-progress issue holds"},
+			Note: "startable: none of the labels " + strings.Join(sortedKeys(keys), ", ") + ", no assignee, no open blocker (its native links, or a routed issue's Blocked by), no branch yet (or only an unused claim: a branch behind main with no commit of its own) and no part a box leases (`se box sweep` lists them)"},
 	}
 	if limited {
 		steps = append(steps, env.runningStep(ctx, repo))

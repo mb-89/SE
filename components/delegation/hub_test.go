@@ -167,6 +167,8 @@ func (h *fakeHub) Call(_ context.Context, method, path string, body any, _ strin
 			}
 		}
 		return list, nil
+	case method == "GET" && p == "pulls":
+		return []any{}, nil
 	case method == "POST" && p == "issues":
 		n := h.next
 		h.next++
@@ -216,10 +218,20 @@ func (h *fakeHub) Call(_ context.Context, method, path string, body any, _ strin
 			id := Int(b.Get("issue_id"))
 			i.blockers = append(i.blockers, id-1000)
 			return O(), nil
-		case len(parts) == 4 && parts[2] == "dependencies" && method == "GET":
+		case len(parts) == 4 && parts[3] == "blocked_by" && method == "GET":
 			list := []any{}
 			for _, bn := range i.blockers {
 				list = append(list, h.issues[bn].record(h))
+			}
+			return list, nil
+		case len(parts) == 4 && parts[3] == "blocking" && method == "GET":
+			list := []any{}
+			for _, n := range sortedIssues(h.issues) {
+				for _, bn := range h.issues[n].blockers {
+					if bn == i.number {
+						list = append(list, h.issues[n].record(h))
+					}
+				}
 			}
 			return list, nil
 		case len(parts) == 3 && parts[2] == "assignees":

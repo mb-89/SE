@@ -3,7 +3,6 @@ package delegation
 import (
 	"context"
 	"fmt"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -31,8 +30,6 @@ var (
 	sectionHeading    = regexp.MustCompile(`^##\s+(.+?)\s*$`)
 	premiseLine       = regexp.MustCompile(`(?i)^\s*(?:[-*]\s+)?\**premise\**\s*:`)
 	premiseCheck      = regexp.MustCompile("(?i)\\bchecked\\s*:\\s*.*?(?:[\\w./-]+:\\d+|`[^`]+`)")
-	partPath          = regexp.MustCompile(`((?:\.?[\p{L}\p{N}_*-]+/)+(?:[\p{L}\p{N}_*-]*\.[\p{L}\p{N}_*]+|))`)
-	urlPattern        = regexp.MustCompile(`[\p{L}\p{N}_]+:/{2}\S+`)
 )
 
 // releaseKinds are the kinds of work route --type takes, in their order.
@@ -165,126 +162,6 @@ func fleetMarked(body string) string {
 		return body
 	}
 	return FleetMarker + "\n" + body
-}
-
-// issueParts is the part an issue touches: the repository paths its Design owner names and the lines
-// of an older body's File ownership.
-func issueParts(body string) map[string]bool {
-	sections := issueSections(body)
-	owner := urlPattern.ReplaceAllString(section(sections, "design owner"), "")
-	parts := map[string]bool{}
-	runes := []rune(owner)
-	for _, loc := range partPath.FindAllStringIndex(owner, -1) {
-		start := len([]rune(owner[:loc[0]]))
-		end := start + len([]rune(owner[loc[0]:loc[1]]))
-		if start > 0 && (isWordRune(runes[start-1]) || strings.ContainsRune("/.<>-", runes[start-1])) {
-			continue
-		}
-		if end < len(runes) && (isWordRune(runes[end]) || runes[end] == '/') {
-			continue
-		}
-		parts[strings.TrimRight(owner[loc[0]:loc[1]], ".")] = true
-	}
-	for _, line := range splitLines(section(sections, "file ownership")) {
-		trimmed := strings.TrimSpace(line)
-		lower := strings.ToLower(trimmed)
-		if trimmed != "" && lower != "none" && lower != "n/a" {
-			parts[strings.Trim(trimmed, "` -")] = true
-		}
-	}
-	return parts
-}
-
-func globMatch(pattern, name string) bool {
-	ok, err := path.Match(pattern, name)
-	return err == nil && ok
-}
-
-// partsOverlap is whether two parts are one: the same path, one a folder holding the other, or a
-// glob that matches the other.
-func partsOverlap(one, other string) bool {
-	if one == other || fnmatch(one, other) || fnmatch(other, one) {
-		return true
-	}
-	return (strings.HasSuffix(one, "/") && strings.HasPrefix(other, one)) || (strings.HasSuffix(other, "/") && strings.HasPrefix(one, other))
-}
-
-// fnmatch is Python's fnmatch.fnmatchcase: `*` and `?` match any characters, `/` among them.
-func fnmatch(name, pattern string) bool {
-	var re strings.Builder
-	re.WriteString(`(?s)^`)
-	for i := 0; i < len(pattern); i++ {
-		switch c := pattern[i]; c {
-		case '*':
-			re.WriteString(`.*`)
-		case '?':
-			re.WriteString(`.`)
-		case '[':
-			j := strings.IndexByte(pattern[i+1:], ']')
-			if j < 0 {
-				re.WriteString(`\[`)
-				continue
-			}
-			class := pattern[i+1 : i+1+j]
-			if strings.HasPrefix(class, "!") {
-				class = "^" + class[1:]
-			}
-			re.WriteString("[" + strings.ReplaceAll(class, `\`, `\\`) + "]")
-			i += j + 1
-		default:
-			re.WriteString(regexp.QuoteMeta(string(c)))
-		}
-	}
-	re.WriteString(`$`)
-	matcher, err := regexp.Compile(re.String())
-	return err == nil && matcher.MatchString(name)
-}
-
-type shared struct {
-	number int
-	title  string
-	parts  []string
-}
-
-// sharedParts are the issues on the same part as body, lowest number first, without exclude.
-func sharedParts(body string, issues []*Obj, exclude int) []shared {
-	mine := issueParts(body)
-	var found []shared
-	for _, i := range issues {
-		n := Int(i.Get("number"))
-		if n == exclude {
-			continue
-		}
-		theirs := issueParts(Str(i.Get("body")))
-		var both []string
-		for part := range mine {
-			for other := range theirs {
-				if partsOverlap(part, other) {
-					both = append(both, part)
-					break
-				}
-			}
-		}
-		sort.Strings(both)
-		if len(both) > 0 {
-			found = append(found, shared{n, Str(i.Get("title")), both})
-		}
-	}
-	sort.Slice(found, func(a, b int) bool {
-		if found[a].number != found[b].number {
-			return found[a].number < found[b].number
-		}
-		return found[a].title < found[b].title
-	})
-	return found
-}
-
-func sharedLines(found []shared) string {
-	var lines []string
-	for _, s := range found {
-		lines = append(lines, fmt.Sprintf("#%d %s (%s)", s.number, s.title, strings.Join(s.parts, ", ")))
-	}
-	return strings.Join(lines, "; ")
 }
 
 // blockedBySection finds a work body's Blocked by section, which the work template no longer has.
