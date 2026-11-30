@@ -51,7 +51,7 @@ def no_graphql(github: RestGitHub) -> bool:
 
 def test_a_gh_whose_sign_in_fails_but_whose_rest_api_answers_reaches_github_over_rest(rest_gh):
     assert work_tickets.gh_usable() and not work_tickets.hand_off()
-    assert work_tickets._gh_backend[work_tickets.gh_executable()] == work_tickets.REST
+    assert list(work_tickets._gh_backend.values()) == [work_tickets.REST]
     assert rest_gh.calls == [["auth", "status"], ["api", "rate_limit"]]
     work_tickets.gh_usable()
     assert len(rest_gh.calls) == 2  # decided once for the process
@@ -69,9 +69,9 @@ def test_a_gh_neither_signed_in_nor_answered_over_rest_counts_as_no_gh(monkeypat
 def test_a_signed_in_gh_runs_its_porcelain_as_it_is(monkeypatch, fake_processes, tmp_path):
     github = install(monkeypatch, fake_processes, RestGitHub(signed_in=True))
 
-    assert work_tickets._gh_backend[work_tickets.gh_executable()] == work_tickets.SIGNED_IN
     with pytest.raises(work_tickets.QueueError, match="GraphQL"):  # the fake's porcelain is refused
         gh(tmp_path, "issue", "list", "--json", "number")
+    assert list(work_tickets._gh_backend.values()) == [work_tickets.SIGNED_IN]
     assert github.calls == [["auth", "status"], ["issue", "list", "--json", "number", "--repo", REPO]]
 
 
