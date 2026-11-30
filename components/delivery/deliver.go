@@ -551,8 +551,9 @@ type Core interface {
 	Call(ctx context.Context, command string, args []string) (kernhost.CallAnswer, error)
 }
 
-// coreFor is the core that serves root's checkout (kernRoot), nil where none runs there; a test
-// sets it.
+// coreFor is the core that serves root's checkout (kernRoot), started where none runs, as `se
+// start` starts it, with the binary deliver runs in: nil where the checkout has none to serve or
+// the core does not come up; a test sets it.
 var coreFor = func(_ context.Context, root string) Core {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -562,10 +563,42 @@ var coreFor = func(_ context.Context, root string) Core {
 	if served == "" {
 		return nil
 	}
-	if status, err := kernhost.AskStatus(kernhost.Wall{}, served); err != nil || status.State != kernhost.StateRunning {
-		return nil
+	if !coreRuns(served) {
+		if err := startCore(served); err != nil {
+			return nil
+		}
+		if status, err := kernhost.WaitRunning(kernhost.Wall{}, served, coreStartWait); err != nil || status.State != kernhost.StateRunning {
+			return nil
+		}
 	}
 	return mcp.Host{Root: served}
+}
+
+// coreRuns says whether a core answers in the checkout at root.
+func coreRuns(root string) bool {
+	status, err := kernhost.AskStatus(kernhost.Wall{}, root)
+	return err == nil && status.State == kernhost.StateRunning
+}
+
+// coreStartWait bounds the wait for a core deliver started: its start places SE's components.
+const coreStartWait = 60 * time.Second
+
+// startCore starts the core in the checkout at root, detached, as `se start` does: this binary's
+// `serve`, the core's own spans; a test sets it.
+var startCore = func(root string) error {
+	bin, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	_, err = kernhost.Start(kernhost.Wall{}, root, bin)
+	return err
+}
+
+// Leaser is a core that also takes and returns a session's lease (kern's mcp.Core): deliver holds
+// one while it writes, so a core no session leases, one it started among them, runs on until the
+// write is done.
+type Leaser interface {
+	Lease(session string, end bool) error
 }
 
 // pullWait bounds the call that writes the pull request: beyond the GitHub component's own wait
@@ -588,13 +621,13 @@ type pullDoor struct {
 	root string
 }
 
-// deliveryDoor is where deliver writes its pull request: the core that serves the checkout,
-// refused before anything is pushed where none runs. The core's fill refuses a description the
+// deliveryDoor is where deliver writes its pull request: the core that serves the checkout, started
+// where none runs, refused before anything is pushed where none comes up. The core's fill refuses a description the
 // field-report template refuses; deliver's own check of the report refuses each such one first.
 func deliveryDoor(ctx context.Context, root string) (*pullDoor, error) {
 	core := coreFor(ctx, root)
 	if core == nil {
-		return nil, refuse("deliver: no kern core serves %s, and deliver opens its pull request only through kern's GitHub component, on every backend; nothing was pushed. Start it (scripts/bootstrap.sh, as every session's start does) and deliver again", root)
+		return nil, refuse("deliver: no kern core serves %s and none started there (its log: %s), and deliver opens its pull request only through kern's GitHub component, on every backend; nothing was pushed. Start it (`se start --root %s`) and deliver again", root, kernhost.LogPath(kernRoot(absolute(root))), kernRoot(absolute(root)))
 	}
 	return &pullDoor{core: core, root: root}, nil
 }
@@ -620,6 +653,13 @@ func (d *pullDoor) write(ctx context.Context, out *Feedback, remote, branch, bas
 	}
 	out.Progress("the pull request through kern's GitHub component: " + fillCommand + " " + strings.Join(args, " ") +
 		"; on the relay backend it waits for the GitHub tool call kern's hook tells")
+	if leaser, ok := d.core.(Leaser); ok {
+		session := fmt.Sprintf("se-delivery-deliver-%d", os.Getpid())
+		if err := leaser.Lease(session, false); err != nil {
+			return 0, refuse("deliver: the kern core serving %s took no lease for the write: %v", d.root, err)
+		}
+		defer func() { _ = leaser.Lease(session, true) }()
+	}
 	asked, cancel := context.WithTimeout(ctx, pullWait)
 	defer cancel()
 	answer, err := d.core.Call(asked, fillCommand, args)
@@ -685,4 +725,12 @@ func deliveredPullRequest(ctx context.Context, c *call, out *Feedback, root, rem
 		return 0, err
 	}
 	return number, keepDeliveredPull(ctx, root, number, body)
+}
+
+// absolute is path made absolute, path itself where it cannot be.
+func absolute(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
 }

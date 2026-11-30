@@ -652,13 +652,14 @@ func ghless(t *testing.T) (*fixture, *fakePulls, *[]string) {
 	return f, pulls, pushed
 }
 
-// Where no kern core serves the checkout, deliver refuses before it pushes: it writes its pull
-// request through kern's GitHub component alone, and keeps nothing.
+// Where no kern core serves the checkout and none comes up, deliver refuses before it pushes: it
+// writes its pull request through kern's GitHub component alone, and keeps nothing.
 func TestDeliverWithoutAKernCoreRefusesBeforeItPushes(t *testing.T) {
 	f, pulls, pushed := ghless(t)
-	t.Cleanup(delivery.UseCore(nil))
+	t.Cleanup(delivery.UseRealCore())
+	t.Cleanup(delivery.StartCoreWith(func(string) error { return fmt.Errorf("no binary to serve") }))
 	code, _, errs := f.deliver()
-	if code != 1 || !strings.Contains(errs, "nothing was pushed") || !strings.Contains(errs, "no kern core serves") {
+	if code != 1 || !strings.Contains(errs, "nothing was pushed") || !strings.Contains(errs, "no kern core serves") || !strings.Contains(errs, "none started there") {
 		t.Fatalf("deliver exits %d: %s", code, errs)
 	}
 	noWrites(t, pulls, pushed)
@@ -693,6 +694,11 @@ func TestDeliverForAnotherWorkIssueOfTheBranchOpensAnotherPullRequest(t *testing
 // relay, answered by session (sessionAnswering). It is the core deliver writes through, as `se`
 // serves it.
 func coreOnSEsWiring(t *testing.T, backend string, srv *githubtest.Server) (mcp.Host, *github.GitHub) {
+	return coreOnSEsWiringAt(t, t.TempDir(), backend, srv)
+}
+
+// coreOnSEsWiringAt is coreOnSEsWiring serving the checkout at root.
+func coreOnSEsWiringAt(t *testing.T, root, backend string, srv *githubtest.Server) (mcp.Host, *github.GitHub) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(seRoot(t), "wiring.toml"))
 	if err != nil {
@@ -728,7 +734,7 @@ func coreOnSEsWiring(t *testing.T, backend string, srv *githubtest.Server) (mcp.
 		options.Token = func() (string, error) { return "test-token", nil }
 	}
 	g := github.New(options)
-	c, err := kernhost.Serve(kernhost.Options{Root: t.TempDir(), Wiring: w,
+	c, err := kernhost.Serve(kernhost.Options{Root: root, Wiring: w,
 		Components: []*index.Component{clock.New(clock.Options{}).Component, g.Component, template.Component, template.TemplatesComponent}})
 	if err != nil {
 		t.Fatal(err)
@@ -801,6 +807,38 @@ func sessionAnswering(t *testing.T, core mcp.Host, g *github.GitHub) *[]map[stri
 		}
 	}()
 	return asked
+}
+
+// Where no kern core serves the checkout, as in a session whose start did not load kern, deliver
+// starts it, as `se start` does, and holds a lease while it writes, returned once the pull request
+// is written: no gh, and no core before the delivery.
+func TestDeliverStartsTheCoreWhereNoneRunsAndHoldsALeaseWhileItWrites(t *testing.T) {
+	f, _, pushed := ghless(t)
+	t.Cleanup(delivery.UseRealCore())
+	srv := githubtest.NewServer(t)
+	var started []string
+	var core mcp.Host
+	t.Cleanup(delivery.StartCoreWith(func(root string) error {
+		started = append(started, root)
+		core, _ = coreOnSEsWiringAt(t, root, github.Token, srv)
+		return nil
+	}))
+	if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, fmt.Sprintf("field report in PR #%d for behind-main", githubtest.NewPull)) {
+		t.Fatalf("deliver exits %d: %s%s", code, out, errs)
+	}
+	if root, _ := filepath.EvalSymlinks(f.root); len(started) != 1 || started[0] != root && started[0] != f.root {
+		t.Fatalf("deliver started cores in %v, and wants one in %s", started, f.root)
+	}
+	if posted := srv.Posted(); len(posted) != 1 || !strings.HasPrefix(posted[0], "/repos/owner/repo/pulls ") || len(*pushed) != 1 {
+		t.Fatalf("GitHub was sent %v, pushed %v", posted, *pushed)
+	}
+	status, err := core.Status()
+	if err != nil || len(status.Health.Sessions) != 0 {
+		t.Fatalf("after the delivery the core holds the leases %v (%v), and wants deliver's returned", status.Health.Sessions, err)
+	}
+	if code, _, errs := f.deliver(); code != 0 || len(started) != 1 {
+		t.Fatalf("deliver again exits %d and started %v, and wants the running core used: %s", code, started, errs)
+	}
 }
 
 // Without gh, deliver opens its pull request through kern's GitHub component, its field report the

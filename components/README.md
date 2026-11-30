@@ -224,7 +224,9 @@ the caller's streams.
     core that serves the checkout over kern's bus, the templates component's `templates fill
     --repo --head --base` (components/template), whose request ports ask the GitHub component's
     `pull-create` or `pull-update` with the field report as the filled `field-report` template.
-    Where no core serves the checkout it refuses before it pushes.
+    Where no core serves the checkout it starts one, as `se start` does, with the binary it runs in,
+    and holds a session's lease while it writes; it refuses before it pushes only where none comes
+    up.
   - The rest of the group, `sync` and `push` among it, stays in `work_tickets.py` until its port
     ([docs/scripts-become-components.md "The order"](../docs/scripts-become-components.md#the-order)).
 - **Its doors.** git through kern's git door; the programs it runs (gh, SE's own scripts: the

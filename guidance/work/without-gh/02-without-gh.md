@@ -24,8 +24,8 @@ for example:
   - It opens or updates its pull request through kern's GitHub component on every backend, gh or
     none: on the relay each write is a step the hook tells, in the one call. It keeps the pull
     request for the Stop hook ([docs/fleet.md "Stop hook"](../../../docs/fleet.md#stop-hook)),
-    which judges without gh by that record; where no kern core serves the checkout it refuses
-    before it pushes.
+    which judges without gh by that record; where no kern core serves the checkout it starts one,
+    as `se start` does, and refuses before it pushes only where none comes up.
   - The field report comes from `field-report.md`, which `field-report --draft
     .se/work/field-report.md --worktree <worktree> --issue-body <file>` writes from the issue as
     the tools answered it (or from `intake`'s snapshot without `--issue-body`); an authorized
