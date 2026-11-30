@@ -3,7 +3,7 @@
 copies"): beside the file that owns a project's version, pyproject.toml, uv.lock's entry of the
 project and package.json copy it for a package manager. A release writes the new version into each
 in its own commit, every landing writes the owner's version into each, and a release whose files
-disagree is refused, naming each file and its version."""
+still disagree is refused, naming each file and its version."""
 
 from __future__ import annotations
 
@@ -51,17 +51,44 @@ def test_a_release_raises_se_toml_and_every_copy_in_its_own_commit(checkout):
     assert work_tickets.version_problems(checkout) == []
 
 
-def test_a_release_whose_version_files_disagree_is_refused_naming_each_file_and_its_version(checkout):
+def test_a_release_brings_stale_copies_to_the_new_version_and_says_so(checkout, capsys):
+    """obs-html's: se.toml at its release, pyproject.toml left behind; the release writes them all."""
     released_project(checkout, copies="0.1.0")
+
+    assert work_tickets.release(checkout, "main") == ("v1.1.0", [("fix/topic", "minor")])
+    for name in ("se.toml", "pyproject.toml", "uv.lock", "package.json"):
+        assert '"1.1.0"' in git(checkout, "show", f"HEAD:{name}"), name
+    assert "Release: 1.1.0 written into pyproject.toml, uv.lock, package.json beside se.toml" in (
+        capsys.readouterr().out)
+
+
+def test_a_release_whose_version_files_still_disagree_is_refused_naming_each_file(checkout):
+    released_project(checkout)
+    (checkout / "go.mod").write_text("module alice-lib/v3\n\ngo 1.24\n", encoding="utf-8")
+    commit(checkout, name="go.txt")
     before = git(checkout, "rev-parse", "HEAD")
 
     with pytest.raises(work_tickets.QueueError) as refused:
         work_tickets.release(checkout, "main")
     assert str(refused.value) == (
-        "Cannot release main at v1.0.0: the version files disagree: se.toml 1.0.0 (the owner), "
-        "pyproject.toml 0.1.0, uv.lock 0.1.0, package.json 0.1.0; each landing writes the owner's "
-        "version into its copies, so land a branch first, or write it into each by hand")
+        "Cannot release v1.1.0: the version files disagree: se.toml 1.1.0 (the owner), go.mod "
+        "module alice-lib/v3, whose path names major 3; se.toml, pyproject.toml, uv.lock, "
+        "package.json restored and nothing was committed")
     assert git(checkout, "rev-parse", "HEAD") == before
+    assert git(checkout, "status", "--porcelain") == ""
+    assert '"1.0.0"' in (checkout / "pyproject.toml").read_text(encoding="utf-8")
+
+
+def test_a_first_tag_whose_copies_disagree_is_refused_naming_each_file_and_its_version(checkout):
+    (checkout / "se.toml").write_text(f'{IDENTITY}version = "0.3.0"\n', encoding="utf-8")
+    (checkout / "pyproject.toml").write_text(PYPROJECT.format(version="0.1.0"), encoding="utf-8")
+    commit(checkout, name="first.txt")
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.release(checkout, "main")
+    assert str(refused.value) == (
+        "Cannot release v0.3.0, the first tag of project.version: the version files disagree: "
+        "se.toml 0.3.0 (the owner), pyproject.toml 0.1.0; write 0.3.0 into each and push")
 
 
 def test_a_copy_git_ignores_is_none_and_a_dynamic_version_is_none(checkout):

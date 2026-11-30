@@ -2918,12 +2918,19 @@ def status_paths(status: str) -> set[str]:
 
 def build_release(root: Path, tag: str) -> list[str]:
     """Write `tag`'s version into se.toml and each of its copies (write_version_copies), then run
-    `project.release_build`, if set; the paths the release commit carries. A failing build
-    restores them and is refused with its output."""
+    `project.release_build`, if set; the paths the release commit carries. Files that still
+    disagree (version_disagreement, go.mod's major) or a failing build restore them and are
+    refused, the build with its output."""
     command = release_build(root)
     before = changed_paths(root)
     set_project_version(root, tag[1:])
     written = ["se.toml", *write_version_copies(root, project_version(root))]
+    if (refusal := version_disagreement(root)) is not None:
+        checked_git(root, "checkout", "HEAD", "--", *written)
+        raise QueueError(f"Cannot release {tag}: {refusal}; {', '.join(written)} restored and "
+                         "nothing was committed")
+    if len(written) > 1:
+        print(f"Release: {tag[1:]} written into {', '.join(written[1:])} beside se.toml")
     if command is None:
         return sorted(written)
     result = process_door.run(command, cwd=root, shell=False, capture_output=True, text=True,
@@ -2970,18 +2977,17 @@ def release(root: Path, branch: str,
     tags = release_tags(root)
     current = f"v{version_text(version)}"
     released = tags.get(current)
-    packages = integrated_packages(root, branch, released, stated) if released else None
-    if released is not None and not packages:
-        print(f"Release: nothing was integrated since {current}; the version stays")
-        return None
-    if (refusal := version_disagreement(root)) is not None:
-        raise QueueError(
-            f"Cannot release {branch} at {current}: {refusal}; each landing writes the owner's "
-            "version into its copies, so land a branch first, or write it into each by hand")
     if released is None:
+        if (refusal := version_disagreement(root)) is not None:
+            raise QueueError(f"Cannot release {current}, the first tag of project.version: "
+                             f"{refusal}; write {version_text(version)} into each and push")
         print(f"Release: {current} carries no tag yet; it is released as it is, the first tag of "
               "project.version")
         return current, []
+    packages = integrated_packages(root, branch, released, stated)
+    if not packages:
+        print(f"Release: nothing was integrated since {current}; the version stays")
+        return None
     kind = max((kind for _, kind in packages), key=RELEASE_ORDER.index)
     tag = f"v{version_text(released_version(version, kind))}"
     if kind == "major":  # a breaking release, below 1.0 a minor: its upgrade section first

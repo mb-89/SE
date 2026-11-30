@@ -526,10 +526,11 @@ each at the root where it holds one and git does not ignore it.
   version into every copy in the same commit, before `release_build` runs.
 - **Every landing writes them:** `integrate` writes the owner's version into each copy of the merge
   before the suite, so a stale copy follows its owner from the next landing on.
-- **A disagreement is refused:** `release` refuses where a copy holds another version than its
-  owner, naming each file and its version, and so does a landing where go.mod's module path names
-  another major than the version (`/v<n>` from 2, none below). That major moves with the module
-  path and its imports in the branch that breaks, so nothing writes it.
+- **A disagreement is refused:** where the files still disagree after the write, the release and
+  the landing are refused, naming each file and its version, and so is a first tag whose copies
+  disagree, as it writes nothing.
+  - go.mod's module path names the major (`/v<n>` from 2, none below). It moves with the module
+    path and its imports in the branch that breaks, so nothing writes it.
 - **Derived, not copied:** a language that reads release.toml itself holds no copy: the
   `software-go-library` template embeds it as its `Version`.
 
