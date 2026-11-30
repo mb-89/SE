@@ -77,8 +77,10 @@ its order ([components/README.md](../components/README.md#the-work-queue)).
   every agent role's one item is Paused.
 - **Order.** Within a place: most open issues unblocked first, then the oldest, then the
   repository's place in the work root, then the lowest number; each item's `why` names them.
-- **Reads.** A partial read says how much it read and since when, never "nothing to do". `--json`
-  is what the MCP tool `work_queue` answers; at a person's terminal it opens one page.
+- **Reads.** Where the core holds a repository's open lists only in part, `se work-queue` asks
+  them itself (`work-root read`). A partial read says how much it read and since when, never
+  "nothing to do". `--json` is what the MCP tool `work_queue` answers; at a person's terminal it
+  opens one page.
 
 `ready`, `start`, `dispatch`, `queue`, `turn-start`, `fleet-check`, the Timeline and the start
 greeting take their answers from it; a script asks `se work-queue answer` with what it read.
