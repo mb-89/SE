@@ -1115,12 +1115,14 @@ def test_configuration_the_environment_passes_wins_over_the_clones_and_writes_no
     git(root, "config", "core.hooksPath", ".githooks")
     passed = git_door.configured_environment(
         {"core.hooksPath": "elsewhere/hooks"},
-        {**os.environ, "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": "first"})
+        child_environment.environment(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.hooksPath",
+                                      GIT_CONFIG_VALUE_0="first"))
     assert passed["GIT_CONFIG_COUNT"] == "2" and passed["GIT_CONFIG_KEY_0"] == "core.hooksPath"
     assert git_door.run("config", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == "elsewhere/hooks"
     assert git_door.run("config", "--local", "--get", "core.hooksPath", root=root, env=passed).stdout.strip() == ".githooks"
     assert git(root, "config", "--get", "core.hooksPath") == ".githooks"
-    bogus = {**os.environ, "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": "x"}
+    bogus = child_environment.environment(GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.hooksPath",
+                                          GIT_CONFIG_VALUE_0="x")
     assert git_door.run("config", "--get", "core.hooksPath", root=root, env=bogus).returncode == 128
     with pytest.raises(ValueError, match="GIT_CONFIG_COUNT is 'two'"):
         git_door.configured_environment({"core.hooksPath": "x"}, {"GIT_CONFIG_COUNT": "two"})
