@@ -181,11 +181,10 @@ uv run --no-project python <se>/scripts/se_workflows.py write <path>...
   no generated header: from then on the project edits it like any other file, and no SE command
   regenerates or checks it. A later change to SE's file reaches the project only as a change it
   takes.
-- `kern-at-pin` checks kern out at the commit a folder's `se.lock` locks into its
-  `.se/modules/kern`, refusing a lock whose version is not the `require kern` of the `go.mod` that
-  the folder's `se.toml` `[components.kern]` `go` names, naming both lines. A folder whose `se.lock`
-  locks no kern and that carries `kern/go.mod` is left as it is; one with neither is refused,
-  naming `se_modules.py sync kern`.
+- `kern-at-pin` checks kern out at the tag `v<version>` of the `require kern` in the `go.mod` that
+  the folder's `se.toml` `[components.kern]` `go` names, into its `.se/modules/kern`; no lock is
+  read ([The lock](modules.md#the-lock)). A folder that carries `kern/go.mod` is left as it is; one
+  whose se.toml names no `go`, or whose go.mod requires no kern, is refused, naming the remedy.
   - `kern-battery.yml` calls it before its vet and `kern-release.yml` before its build, so kern is
     placed one way. `write` copies it wherever it copies either workflow.
 - SE's own workflows beside them are not shipped: `check.yml`, `docs.yml`, `release-tag.yml`, the

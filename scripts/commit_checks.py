@@ -20,6 +20,11 @@ table is read from the staged `se.toml`, the settings the commit itself carries.
 Exit code 0 where every check passed or none is named, 1 where one failed (each failure names its
 check, its exit code and its output), 2 on a setup error: a malformed table, or a command that
 cannot start. The hook refuses the commit on anything but 0.
+
+Before the project's own checks, every repository's index is held to one rule of its own: it holds
+no dependency lock file (`LOCK_FILES`, at any depth), as each lives only as an ignored local cache
+that every suite run resolves again (docs/modules.md "The lock"); such a commit is exit code 1,
+naming each file and `git rm --cached`.
 """
 
 from __future__ import annotations
@@ -38,6 +43,8 @@ import git_door  # noqa: E402
 import process_door  # noqa: E402
 
 TABLE = "commit_checks"
+#: The dependency lock files no repository commits: ignored local caches (docs/modules.md "The lock").
+LOCK_FILES = frozenset({"se.lock", "uv.lock"})
 SETTINGS = "se.toml"
 # What would point a check's git at the committing repository instead of its copy: git sets the
 # index (and, in a worktree or with --git-dir, the git dir) for its hooks.
@@ -68,6 +75,19 @@ def checks(settings: str, source: str = SETTINGS) -> dict[str, list[str]]:
                              "strings such as [\"go\", \"run\", \"./cmd/kern\", \"forbids\"]")
         found[name] = command
     return found
+
+
+def lock_files(paths) -> list[str]:
+    """The paths among `paths` that are a dependency lock file (`LOCK_FILES`) at any depth."""
+    return sorted(path for path in paths if path.rsplit("/", 1)[-1] in LOCK_FILES)
+
+
+def lock_refusal(locks: list[str]) -> str:
+    """Why a tree that holds the lock files `locks` is refused, and the remedy."""
+    return (f"{', '.join(locks)}: a dependency lock file is an ignored local cache that every suite "
+            "run resolves again, never committed (docs/modules.md \"The lock\"); run "
+            + " and ".join(f"`git rm --cached {path}`" for path in locks)
+            + ", and ignore it in .gitignore")
 
 
 def git(root: Path, *args: str, stdin: bytes | None = None) -> bytes:
@@ -170,6 +190,9 @@ def run(root: Path, out=None, err=None) -> int:
     except (SetupError, UnicodeDecodeError) as error:
         print(f"commit checks: error: {error}; refusing the commit", file=err)
         return 2
+    if locks := lock_files(path for _, _, path in entries):
+        print(f"commit check lock-files: {lock_refusal(locks)}; refusing the commit", file=err)
+        return 1
     if not named:
         return 0
     with tempfile.TemporaryDirectory(prefix="se-commit-checks-") as copy:

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -16,6 +17,32 @@ import (
 
 // The checks of the tracked files themselves: binary, large, marker, neutral-home, readme,
 // long-files and skill-lines.
+
+// lockFiles is one finding naming each tracked dependency lock file (LockFiles) and its remedy, as
+// `scripts/commit_checks.py` `lock_refusal` words it.
+func (h *Hygiene) lockFiles() ([]string, error) {
+	files, err := h.Tracked()
+	if err != nil {
+		return nil, err
+	}
+	var locks []string
+	for _, name := range files {
+		if LockFiles[name[strings.LastIndex(name, "/")+1:]] {
+			locks = append(locks, name)
+		}
+	}
+	if len(locks) == 0 {
+		return nil, nil
+	}
+	sort.Strings(locks)
+	remedies := make([]string, len(locks))
+	for i, name := range locks {
+		remedies[i] = "`git rm --cached " + name + "`"
+	}
+	return []string{strings.Join(locks, ", ") + ": a dependency lock file is an ignored local cache that every suite " +
+		"run resolves again, never committed (docs/modules.md \"The lock\"); run " + strings.Join(remedies, " and ") +
+		", and ignore it in .gitignore"}, nil
+}
 
 func (h *Hygiene) binary(allowed map[string]string) ([]string, error) {
 	files, err := h.Tracked()

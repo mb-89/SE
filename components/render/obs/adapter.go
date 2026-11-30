@@ -143,7 +143,7 @@ type Locked struct{ Name, Version string }
 // LockedComponents are name and the components it requires, its se.toml's [components] but the
 // optional ones and theirs in turn, each at the version lock locks, requirements first: the set an
 // install takes, so a build never runs on a release SE's lock has not taken (docs/modules.md
-// "Lock-only installs"). manifest answers a component's se.toml text, "" where it has none.
+// "The lock"). manifest answers a component's se.toml text, "" where it has none.
 func LockedComponents(lock map[string][2]string, manifest func(string) string, name string) ([]Locked, error) {
 	var order []Locked
 	var visit func(component string, chain []string) error
@@ -180,7 +180,7 @@ func LockedComponents(lock map[string][2]string, manifest func(string) string, n
 		}
 		locked, ok := lock[component]
 		if !ok {
-			return fmt.Errorf("se.lock locks no release of %s: run se_modules.py sync and commit se.lock", strings.Join(next, " -> "))
+			return fmt.Errorf("se.lock locks no release of %s: run se_modules.py sync", strings.Join(next, " -> "))
 		}
 		order = append(order, Locked{component, locked[0]})
 		return nil

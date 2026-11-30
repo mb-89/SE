@@ -113,8 +113,8 @@ func updating(t *testing.T, nested ...map[string]any) *repos {
 		switch {
 		case holds(argv, "breaking"):
 			return r.liveTree(nested...), "", 0
-		case holds(argv, "sync") && holds(argv, "--frozen"):
-			r.frozen++ // places what se.lock records and writes no lock
+		case holds(argv, "sync") && holds(argv, "--quiet") && !holds(argv, "--unlock"):
+			r.atLock++ // places what the local cache se.lock records, changing no tracked file
 			return "", "", 0
 		case holds(argv, "sync"):
 			modules, _ := template.Components(r.project)
@@ -215,8 +215,8 @@ func TestTheUpdateOfAWorkersSessionMovesSEAndLeavesEveryTrackedFileAsItIs(t *tes
 	}
 	equal(t, worktree(t, r.project), committed) // git status: clean
 	equal(t, project.head, head)                // and nothing committed in its place
-	if version(t, r.se) != "3.0.0" || !strings.HasSuffix(lines[2], " -> v3.0.0") || r.frozen != 1 {
-		t.Fatal(lines, r.frozen)
+	if version(t, r.se) != "3.0.0" || !strings.HasSuffix(lines[2], " -> v3.0.0") || r.atLock != 1 {
+		t.Fatal(lines, r.atLock)
 	}
 	lineWith(t, lines, "Pins: this update moves SE and the components placed for the session and leaves every tracked "+
 		"file as it is; the issue that owns a pin moves it, run: se update --se "+filepath.ToSlash(r.se)+" --pins")
@@ -244,7 +244,7 @@ func TestTheUpdateOfTheIssueThatOwnsAPinTakesSEAcrossItsMajorMovesEveryOwnPinAnd
 		t.Fatal("the pin moved in se.toml")
 	}
 	equal(t, r.lock()["lib"], [2]string{"2.0.0", r.lib.tags["v2.0.0"]})
-	lineWith(t, lines, "lib: 1.0.0 -> 2.0.0 (se.lock; commit it)")
+	lineWith(t, lines, "lib: 1.0.0 -> 2.0.0 (se.lock, a local cache)")
 	text := strings.Join(lines, "\n")
 	at := func(s string) int {
 		i := strings.Index(text, s)

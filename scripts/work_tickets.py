@@ -820,6 +820,7 @@ def acceptance(root: Path, commit: str) -> list[str]:
             root, SUITE_VERDICT, commit,
             f"check out {commit[:12]} clean and run work_tickets.py suite --worktree <checkout> "
             "until it passes (deliver runs it), then push again; there is no other way past",
+            verdicts.resolved_versions(root),
         )]
         if public_check_enabled(root):
             refusals.append(verdicts.refusal(
@@ -3013,25 +3014,31 @@ def release(root: Path, branch: str,
                 "-m", "\n".join(f"{name}: {kind}" for name, kind in packages),
                 *(("-m", "\n".join(statement.line() for statement in stated)) if stated else ()),
                 *(("-m", trailer) if trailer else ()), env=environment)
-    sibling("verdicts").carry(root, SUITE_VERDICT, "HEAD~1", "HEAD")
+    verdicts = sibling("verdicts")
+    verdicts.carry(root, SUITE_VERDICT, "HEAD~1", "HEAD", verdicts.resolved_versions(root))
     print(f"Release: {tag} ({kind}: {', '.join(name for name, _ in packages)})")
     return tag, packages
 
 
-def major_guide_gate(root: Path, trailer: str) -> None:
-    """Refuse a landing whose kind (`trailer`, `Release-kind: <kind>`) is major unless the landing's
-    tree in `root` holds the upgrade guide's section for the version the next release takes
-    (released_version from project.version), naming the section to write: the release would
-    refuse it there (release), so the landing that makes the breaking change writes it."""
+def major_guide_gate(root: Path, trailer: str, step: str = "land",
+                     then: str = "deliver it and integrate again", left: str = "nothing was merged") -> None:
+    """Refuse a tree in `root` whose upgrade guide holds a section heading twice (upgrade_guide
+    `repeated`), whatever its kind, and one whose kind (`trailer`, `Release-kind: <kind>`) is major
+    unless it holds the guide's section for the version the next release takes (released_version
+    from project.version), naming the section to write: the release would refuse it there
+    (release), so the change that makes the breaking change writes it. `step` is the refused step,
+    the landing's or `deliver`'s, `then` the step that follows the fix and `left` what stayed."""
+    guide = sibling("upgrade_guide")
+    if (refusal := guide.repeated(root, then)) is not None:
+        raise QueueError(f"Cannot {step} this tree: {refusal}; {left}")
     kind = trailer.partition(":")[2].strip()
     version = project_version(root)
     if kind != "major" or version is None:
         return
     name = origin_repository_name(root) or root.name
-    refusal = sibling("upgrade_guide").missing(root, name, released_version(version, kind),
-                                               then="deliver it and integrate again")
+    refusal = guide.missing(root, name, released_version(version, kind), then=then)
     if refusal is not None:
-        raise QueueError(f"Cannot land a major release kind: {refusal}; nothing was merged")
+        raise QueueError(f"Cannot {step} a major release kind: {refusal}; {left}")
 
 
 def origin_repository_name(root: Path) -> str | None:
@@ -3618,6 +3625,10 @@ def deliver(root: Path) -> int:
         raise field_report_error(
             file.name, [f"names branch {(reported_branch[1] if reported_branch else '(none)')!r}, "
                         f"not {branch!r}"])
+    feedback.phase("the major-guide gate on the merged tree")
+    stated = RELEASE_KIND_PATTERN.search(report)  # the report check owns a missing or unknown kind
+    major_guide_gate(root, f"Release-kind: {stated[1] if stated else ''}", "deliver",
+                     "deliver again", "nothing was pushed")
     if (warning := platform_warning(root, report)) is not None:
         print(warning)
     if (warning := homeless_warning(report)) is not None:
@@ -6036,14 +6047,46 @@ def refuse_leftover_folders(root: Path) -> None:
 
 
 def record_suite_verdict(root: Path, commit: str | None, passed: bool, seconds: float) -> None:
-    """Record the suite's verdict on `commit`'s tree, where the checkout still holds exactly it."""
+    """Record the suite's verdict on `commit`'s tree and the versions the run resolved, where the
+    checkout still holds exactly it; a failure names each dependency that moved since the
+    integration branch's last passing run (verdicts.moved_since_pass)."""
+    verdicts = sibling("verdicts")
+    resolved = verdicts.resolved_versions(root)
+    if not passed:
+        print("\n".join(verdicts.moved_since_pass(root, SUITE_VERDICT, integration_ref(root), resolved)))
     if commit is None or clean_commit(root) != commit:
         print("Suite verdict not recorded: the checkout differs from a commit (changed or untracked "
               "files, or HEAD moved); commit, then run suite again to push the integration branch")
         return
-    tree = sibling("verdicts").record(root, SUITE_VERDICT, commit, passed, seconds)
+    tree = verdicts.record(root, SUITE_VERDICT, commit, passed, seconds, resolved=resolved)
     print(f"Suite verdict recorded: {'passed' if passed else 'failed'} on tree {tree[:12]} "
-          f"(commit {commit[:12]})")
+          f"(commit {commit[:12]}, {len(resolved)} resolved versions)")
+
+
+def resolve_dependencies(root: Path) -> None:
+    """Resolve every dependency again before the suite, outside its budget (docs/modules.md "The
+    lock"): the components of se.toml `[components]` at the newest release each range admits
+    (se_modules.py sync --fresh), and a pyproject.toml's Python packages at the newest each
+    requirement admits, third-party ones once uv's `exclude-newer` lets them (`uv lock --upgrade`).
+    Both write only their ignored local caches, se.lock and uv.lock; a failure refuses the run."""
+    se_modules = sibling("se_modules")
+    try:
+        if (root / "se.toml").is_file() and se_modules.load_manifest(root):
+            feedback.phase("resolve the components: se_modules.py sync --fresh")
+            said = se_modules.place_tree(root, se_modules.load_local(se_modules.default_local_config()),
+                                         fresh=True)[1]
+            if said:
+                print("\n".join(said))
+    except se_modules.ModuleError as error:
+        raise QueueError(f"Resolving the components failed, so the suite did not run: {error}") from None
+    if (root / "pyproject.toml").is_file():
+        feedback.phase("resolve the Python packages: uv lock --upgrade")
+        result = process_door.run(["uv", "lock", "--upgrade"], cwd=root, shell=False, capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", check=False)
+        if result.returncode != 0:
+            raise QueueError(f"Resolving the Python packages failed (uv lock --upgrade, exit code "
+                             f"{result.returncode}), so the suite did not run:\n"
+                             f"{(result.stdout + result.stderr).strip() or 'no output'}")
 
 
 # The reference run of the budget (docs/tests.md "Test budget"): the CI `check` job on GitHub's runner.
@@ -6273,7 +6316,8 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
     push reads it before the integration branch is pushed. First refuses a checkout that still
-    holds a moved folder's ignored output (refuse_leftover_folders).
+    holds a moved folder's ignored output (refuse_leftover_folders), and resolves every dependency
+    again before the setup (resolve_dependencies), whose versions key the verdict.
     The checks, the suite and the suites beside read the expectations against the integration
     branch (expectation_base), and a pending expectation of the checkout's own refuses the run,
     naming its claimer and itself (pending_expectations): `integrate` refuses its landing so."""
@@ -6281,6 +6325,7 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
+    resolve_dependencies(root)
     if budget.setup:
         feedback.phase(f"suite setup: {' '.join(budget.setup)}")
         run_suite_setup(root, budget.setup)
@@ -7475,6 +7520,17 @@ class GitHub:
         found = self.api(f"pulls?state=open&head={owner}:{head}&base={base}")
         return found[0] if found else None
 
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, each with its body and its head's ref and sha."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = self.api(f"pulls?state=open&base={base}&per_page=100&page={page}")
+            found.extend(batch)
+            if len(batch) < 100:
+                return found
+            page += 1
+
     def create_pull(self, head: str, base: str, title: str, body: str) -> dict[str, object]:
         return self.api("pulls", "POST", {"head": head, "base": base, "title": title, "body": body})
 
@@ -8194,7 +8250,8 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     """The suite's verdict on the landing's tree taken from CI instead of running it again
     (docs/tests.md "One suite run per tree"): where a run of `check` on the work pull request's
     head `head` passed exactly this tree, with no Component kinds, as the landing reads none, it is
-    recorded as the suite's verdict and named; else None, saying why, and the suite runs here."""
+    recorded as the suite's verdict, keyed by the versions resolved here first (resolve_dependencies),
+    and named; else None, saying why, and the suite runs here."""
     commit = clean_commit(root)
     if not head or commit is None:
         return None
@@ -8210,7 +8267,11 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     if (decision.suite, decision.result) != ("reused", "success"):
         print(f"Suite: runs here, as no run of {CHECK_NAME} passed this tree: {decision.why}")
         return None
-    tree = sibling("verdicts").record(root, SUITE_VERDICT, commit, True, None)
+    # CI resolved afresh for its run; so does the landing here, and it records the verdict under the
+    # versions it resolved, which the push's acceptance reads (docs/modules.md "The lock").
+    resolve_dependencies(root)
+    verdicts = sibling("verdicts")
+    tree = verdicts.record(root, SUITE_VERDICT, commit, True, None, resolved=verdicts.resolved_versions(root))
     print(f"Suite verdict taken from {decision.source}: passed on tree {tree[:12]} (commit "
           f"{commit[:12]}); the suite does not run again")
     return f"not run here: {decision.why} ({decision.source})"
@@ -9157,6 +9218,21 @@ class RelayDoor(Workflows):
             self.pull_number = int(found[0]["number"])
             return {**found[0], "html_url": found[0].get("html_url") or pull_url(self.repo, self.pull_number)}
         return None
+
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        """Every open pull request into `base`, with its body and its head's ref and sha; one the
+        listing gives without them is read whole (pull), one step each."""
+        found: list[dict[str, object]] = []
+        page = 1
+        while True:
+            batch = tool_items(self.ask("list_pull_requests", {
+                "state": "open", "base": base, "perPage": 100, "page": page}), "pull_requests")
+            found.extend(listed if "body" in listed and isinstance(listed.get("head"), dict)
+                         else self.pull(int(listed["number"]), "its field report and head")
+                         for listed in batch)
+            if len(batch) < 100:
+                return found
+            page += 1
 
     def _written(self, data: object) -> dict[str, object]:
         self.pull_number = tool_number(data)
@@ -11601,6 +11677,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     feedback.phase(f"sync {target}")
     sync(root)
     base = checked_git(root, "rev-parse", "HEAD").strip()
+    before = project_version(root)
     if base != remote_head(root, target):
         raise QueueError(
             f"work_tickets.py release: {target} in {root} is not origin's {target}; a release "
@@ -11658,7 +11735,8 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     message = f"{packages}\n\n{release_kind_line(kind)}"
     verdict = status_verdict(root, remote, base, landed) if without_ci else None
     state = {"tag": tag, "landing": landing, "target": target, "base": base, "landed": landed,
-             "remote": remote, "landing_mode": mode}
+             "remote": remote, "landing_mode": mode,
+             "before": version_text(before) if before is not None else ""}
     then = (f"work_tickets.py release --read-back {tag} --worktree {root}")
     plan = landing_plan(remote, landing, target, base, landed, title, message,
                         release_description(tag, packages, kind), then, tracker, mode,
@@ -11686,7 +11764,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     except Exception:
         abandon_landing(root, target, landing)
         raise
-    return finish_release(root, state, commit)
+    return finish_release(root, state, commit, door)
 
 
 def read_back_release(root: Path, tag: str) -> str:
@@ -11723,9 +11801,11 @@ def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
             "nothing was tagged:\n" + "\n".join(f"  {refusal}" for refusal in refusals))
 
 
-def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
+def finish_release(root: Path, state: dict[str, object], commit: str,
+                   door: GitHub | None = None) -> str:
     """After the read-back: the checkout at the landed release commit, its tag pushed or left to
-    the release workflow, the landing branch gone."""
+    the release workflow, the landing branch gone, and, where the release moves the next major's
+    upgrade section, each open major pull request told through `door` (section_moved_notices)."""
     target, landing, tag = str(state["target"]), str(state["landing"]), str(state["tag"])
     checked_git(root, "switch", "-q", target)
     checked_git(root, "merge", "-q", "--ff-only", commit)
@@ -11739,7 +11819,74 @@ def finish_release(root: Path, state: dict[str, object], commit: str) -> str:
     deleted = run_git(root, "push", "origin", f":refs/heads/{landing}")
     if deleted.returncode != 0:
         print(f"{landing} stays on origin: {failure_detail(deleted)}")
+    if state.get("before"):
+        section_moved_notices(root, door, sibling("upgrade_guide").parse(str(state["before"])), tag)
     return f"Released {tag} in {commit[:12]} on {target}"
+
+
+def section_moved_notices(root: Path, door: GitHub | None, before: tuple[int, int, int],
+                          tag: str) -> list[int]:
+    """Where the release `tag` after `before` moves the next major's upgrade section (`## SE 24` to
+    `## SE 25`), comment on each open pull request into the integration branch whose field report
+    states a major release kind and whose head's guide lacks the new section
+    (templates/section-moved.md): the major-guide gate refuses it at landing until its steps move
+    there. Returns the pull requests commented on. Without a door (the release's hand-off), the
+    line printed names the step for the session; a pull request whose head cannot be read is
+    named too. The release has landed: nothing here refuses it."""
+    guide = sibling("upgrade_guide")
+    following = released_version(guide.parse(tag), "major")
+    if guide.label(following) == guide.label(released_version(before, "major")):
+        return []
+    name = origin_repository_name(root) or root.name
+    section = f"## {name} {guide.label(following)}"
+    if door is None:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`: comment on each "
+              "open pull request whose field report states a major release kind and whose head's "
+              f"{guide.GUIDE.as_posix()} lacks it, as templates/section-moved.md words it")
+        return []
+    try:
+        pulls = door.open_pulls(integration_branch(root))
+    except QueueError as error:
+        print(f"Release {tag} moves the next major's upgrade section to `{section}`, but the open "
+              f"pull requests could not be read ({error}): comment on each major one whose head "
+              "lacks it by hand, as templates/section-moved.md words it")
+        return []
+    noticed = []
+    for pull in pulls:
+        number = int(pull["number"])
+        try:
+            report = report_in(str(pull.get("body") or ""), f"pull request #{number}")
+        except QueueError:
+            continue
+        kind = RELEASE_KIND_PATTERN.search(report)
+        if kind is None or kind[1] != "major":
+            continue
+        head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+        text = file_at_head(root, str(head.get("sha") or ""), str(head.get("ref") or ""),
+                            guide.GUIDE.as_posix())
+        if text is None:
+            print(f"Pull request #{number} states a major release kind, but its head cannot be "
+                  f"read here: check that it holds `{section}` and comment by hand")
+            continue
+        if guide.holds(text, name, following):
+            continue
+        door.comment(number, interface_message("section-moved", tag=tag, section=section))
+        print(f"Commented on pull request #{number}: its head holds no `{section}`")
+        noticed.append(number)
+    return noticed
+
+
+def file_at_head(root: Path, sha: str, ref: str, path: str) -> str | None:
+    """The text of `path` at the pull request head `sha`, fetched from origin's `ref` where the
+    checkout lacks it; empty where the head holds no such file, None where the head is unknown."""
+    if not sha:
+        return None
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0 and ref:
+        run_git(root, "fetch", "-q", "origin", f"+refs/heads/{ref}:refs/remotes/origin/{ref}")
+    if run_git(root, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+        return None
+    shown = run_git(root, "show", f"{sha}:{path}")
+    return shown.stdout if shown.returncode == 0 else ""
 
 
 @command("release", "release when SE asks: raise project.version by the highest Release-kind "

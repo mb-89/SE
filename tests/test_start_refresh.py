@@ -27,9 +27,10 @@ import se_bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
 EXE = ".exe" if sys.platform == "win32" else ""
-# What an installed SE's start reads: its manifest, lock and release pins (kern's among them,
-# components/go.mod) and its plugin manifest.
-TREE = ("se.toml", "se.lock", ".claude-plugin", "components/release.toml", "components/go.mod", ".gitignore")
+# What an installed SE's start reads: its manifest and release pins (kern's among them,
+# components/go.mod) and its plugin manifest; its se.lock is a local cache, never committed
+# (kern_at_its_lock).
+TREE = ("se.toml", ".claude-plugin", "components/release.toml", "components/go.mod", ".gitignore")
 START = '{"session_id":"s1","hook_event_name":"SessionStart"}'
 
 
@@ -129,9 +130,12 @@ def behind(tmp_path, fake_git_door, fake_processes, fake_shell, monkeypatch):
 
 
 def kern_at_its_lock(se: Path) -> None:
-    """The installed SE's kern clone at the commit its se.lock locks, as a placed one stands, so
-    the start places nothing (se_bootstrap.py kern_place reads its HEAD file)."""
-    ref = tomllib.loads((se / "se.lock").read_text(encoding="utf-8"))["components"]["kern"]["ref"]
+    """The installed SE's kern clone at the commit its local cache se.lock records, as an earlier
+    start left both (docs/modules.md "The lock"), so the start places nothing (se_bootstrap.py
+    kern_place reads its HEAD file). The cache is this checkout's, which the suite's setup wrote."""
+    lock = (ROOT / "se.lock").read_text(encoding="utf-8")
+    (se / "se.lock").write_text(lock, encoding="utf-8", newline="\n")
+    ref = tomllib.loads(lock)["components"]["kern"]["ref"]
     head = se / ".se" / "modules" / "kern" / ".git" / "HEAD"
     head.parent.mkdir(parents=True)
     head.write_text(f"{ref}\n", encoding="utf-8", newline="\n")

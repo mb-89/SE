@@ -1,5 +1,6 @@
 # What work-root claims (the Expectations section of kern's docs/tests.md): the names it writes that
-# the work queue reads. Its code is the work-queue package's (components/work-queue/component.go
+# the work queue reads; and what it relies on of the GitHub component's verb open-list, which its
+# command `work-root read` asks of each repository of the work root. Its code is the work-queue package's (components/work-queue/component.go
 # RootComponent); this folder holds its expectation file, where SE's wiring check finds a
 # component's (cmd/se/shared_test.go).
 
@@ -10,3 +11,13 @@ port = "roots"
 [[claim]]
 name = "work-root.local"
 port = "local"
+
+# What is open in a repository: its open issues and its open pull requests, each list whole. owner
+# and repo are the placeholders kern's GitHub module reads (kern's githubtest), which holds issue 1
+# and pull request 2 open.
+[[expect]]
+name = "github.open-list"
+request = "open"
+ask = { owner = "owner", repo = "repo" }
+answer = { repo = "owner/repo", read = "2026-11-22T09:00:00Z", checked = "2026-11-22T09:00:00Z", issues = [{ number = 1 }], pulls = [{ number = 2 }] }
+exact = ["ask", "answer.repo", "answer.issues[].number", "answer.pulls[].number"]

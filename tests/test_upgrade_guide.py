@@ -122,3 +122,22 @@ def test_ses_own_guide_has_a_section_for_every_major_from_6_to_the_current_one()
     text = (ROOT / upgrade_guide.GUIDE).read_text(encoding="utf-8")
     found = upgrade_guide.sections(text, "SE", (5, 0, 0), current)
     assert titles(found) == [f"SE {major}" for major in range(6, current[0] + 1)]
+
+
+def test_a_guide_holding_a_heading_twice_is_refused_naming_each_line(tmp_path):
+    """SE#2235: #2178 opened a second `## SE 25` after #2211 opened one."""
+    assert upgrade_guide.repeated(tmp_path, "deliver again") is None  # no guide at all
+    (tmp_path / "docs").mkdir()
+    guide = tmp_path / "docs" / "upgrading.md"
+    guide.write_text(GUIDE, encoding="utf-8")
+    assert upgrade_guide.repeated(tmp_path, "deliver again") is None
+    guide.write_text("# Upgrading\n\n## SE 25\n\nA.\n\n## obs 7\n\nB.\n\n## se 25.0\n\nC.\n",
+                     encoding="utf-8")
+    assert upgrade_guide.repeated(tmp_path, "deliver again") == (
+        "docs/upgrading.md holds a section heading twice: `## SE 25` at lines 3 and 11; join each "
+        "into one section, its steps under the one heading (docs/upgrading.md \"How the guide is "
+        "kept\"), then deliver again")
+
+
+def test_ses_own_guide_holds_each_heading_once():
+    assert upgrade_guide.repeated(ROOT, "fix it") is None

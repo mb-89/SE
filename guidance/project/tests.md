@@ -61,10 +61,11 @@ description: 'SE''s test suites, when each runs, and the rules its tests keep: n
   PowerShell cases and skips the Playwright ones; a change that moves a test file's time by
   several seconds refreshes it from its pull request's `check` run with
   `uv run --no-project python <se>/scripts/work_tickets.py file-seconds`, and that run names each file that drifted.
-- kern: the `check` job syncs kern at its pin and fails where the committed `se.lock` lags
-  `components/go.mod`'s `require kern`; the job `kern-platforms` runs the tests of SE's start and
-  hook scripts on Windows, with those of `setup.ps1` (`tests/test_public_check.py -k powershell`);
-  darwin is built, not tested. kern's vet, gofmt and Windows run are kern's repository's `check`.
+- kern: the `check` job syncs kern afresh at the `require kern` of `components/go.mod`, as no
+  repository commits `se.lock` ([The lock](../../docs/modules.md#the-lock)).
+  - The job `kern-platforms` runs the tests of SE's start and hook scripts on Windows, with those
+    of `setup.ps1` (`tests/test_public_check.py -k powershell`); darwin is built, not tested.
+  - kern's vet, gofmt and Windows run are kern's repository's `check`.
 - Test environment: none to load; `tests/conftest.py` clears the runner's variables (`CI`,
   `SE_CLOUD_AGENT`, `SE_DEFAULT_AGENT`, every `GITHUB_*`) for the session, and a test that needs one sets it. Where uv warns that it cannot verify TLS behind a proxy, set
   `UV_SYSTEM_CERTS=1` in that shell.

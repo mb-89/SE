@@ -60,9 +60,19 @@ For a component, the same reader prints its sections from the guide it keeps, `s
   must act may add its own section (`kern 2.1`). [scripts/upgrade_guide.py](../scripts/upgrade_guide.py)
   owns the shape and reads it.
 - **In the landing that makes the change.** A landing whose release kind is major adds its change
-  to the section of the next major, with its steps and its check. `work_tickets.py integrate`
-  refuses such a landing, and `release` a major release, below 1.0 a breaking minor, while
-  `docs/upgrading.md` has no section for it, naming the heading to add.
+  to the section of the next major, with its steps and its check.
+- **Refused where it is missing.** While `docs/upgrading.md` has no section for it, naming the
+  heading to add, `work_tickets.py deliver` refuses such a delivery on its merge of current main
+  before it pushes, `integrate` such a landing, and `release` a major release, below 1.0 a
+  breaking minor.
+- **One heading once.** `deliver` and `integrate` also refuse a guide that holds a section
+  heading twice, whatever the release kind, naming each line: two branches that each opened the
+  next major's section join theirs into one.
+- **A release tells the open pull requests.** A release that moves the next major's section, such
+  as v24.0.0 from `## SE 24` to `## SE 25`, comments on each open pull request whose field report
+  states a major release kind and whose head lacks the new section
+  ([templates/section-moved.md](../templates/section-moved.md)), so its steps move before it
+  reaches the landing.
 - **Each component keeps its own.** obs, obs-html and kern each keep a `docs/upgrading.md` in this
   shape, and this guide links it rather than copying it. Until a component's own guide lands, its
   sections stand at the end of this guide under its name, and move out when it does.
@@ -716,6 +726,21 @@ On main, released as 17.0.0 at the next release.
 - **Check:** `git grep -n "se.py component add"` prints nothing.
 
 ## SE 25
+
+### No repository commits a lock file
+
+- **Change:** `se.lock` and `uv.lock` are ignored local caches that every suite run resolves again
+  ([docs/modules.md "The lock"](modules.md#the-lock)): the commit hook refuses a commit whose tree
+  holds either, `se_modules.py sync --frozen` is a deprecated no-op until the next major and
+  `sync --fresh` takes its place, and
+  `kern-at-pin` checks kern out at the tag the `go.mod` requires.
+  - Third-party Python releases resolve once they are 7 days old (`[tool.uv] exclude-newer`).
+  - The suite's verdict is keyed by the resolved versions beside the tree hash.
+- **Steps:** `git rm --cached se.lock uv.lock` (each the project tracks, at any depth), add both
+  names to `.gitignore`, and set `exclude-newer = "7 days"` under `[tool.uv]` in each
+  `pyproject.toml`; replace `sync --frozen` by `sync --fresh` in the project's CI and scripts.
+- **Check:** `git ls-files | grep -cE '(^|/)(se|uv)\.lock$'` prints `0`, and `git grep -n -- 'sync
+  --frozen'` prints nothing.
 
 ### SE's render scripts are gone: `se render`
 

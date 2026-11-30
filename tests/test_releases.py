@@ -411,6 +411,118 @@ def test_a_breaking_release_without_its_upgrade_section_is_refused_and_changes_n
     assert git_door.run("rev-parse", "--verify", "--quiet", "refs/tags/v2.0.0", root=checkout).returncode != 0
 
 
+class OpenPulls:
+    """GitHub's open pull requests into main, as the release reads them (GitHub.open_pulls), and
+    the comments it posts on them."""
+
+    def __init__(self, pulls: list[dict[str, object]]) -> None:
+        self.pulls, self.comments = pulls, []
+
+    def open_pulls(self, base: str) -> list[dict[str, object]]:
+        assert base == "main"
+        return self.pulls
+
+    def comment(self, number: int, body: str) -> dict[str, object]:
+        self.comments.append((number, body))
+        return {"id": len(self.comments)}
+
+
+def open_pull(root: Path, number: int, branch: str, kind: str, guide: str) -> dict[str, object]:
+    """An open pull request of `branch`, pushed to origin and gone from the checkout, whose field
+    report states `kind` and whose head's guide is `guide`."""
+    git(root, "switch", "-q", "-c", branch)
+    (root / "docs" / "upgrading.md").write_text(guide, encoding="utf-8", newline="\n")
+    git(root, "commit", "-q", "-am", f"{branch}'s steps")
+    head = git(root, "rev-parse", "HEAD")
+    git(root, "push", "-q", "origin", branch)
+    git(root, "switch", "-q", "main")
+    git(root, "branch", "-D", branch)
+    body = (f"Fixes #{number}\n\n{work_tickets.REPORT_BEGIN}\n**Work issue:** #{number}\n"
+            f"{declared(kind)}{work_tickets.REPORT_END}\n")
+    return {"number": number, "body": body, "head": {"ref": branch, "sha": head}}
+
+
+def test_a_major_release_tells_each_open_major_pull_request_whose_head_lacks_the_next_section(
+        checkout, capsys):
+    """SE#2235: v24.0.0 shipped while #2156, #2185 and #2135 waited with their steps under
+    `## SE 24`; the release that moves the next major's section tells each open major pull request
+    whose head lacks it, and no other."""
+    old = "# Upgrading\n\n## project 2\n\nSteps.\n"
+    github = OpenPulls([
+        open_pull(checkout, 11, "major-work", "major", old + "\nThe major's steps.\n"),
+        open_pull(checkout, 12, "minor-work", "minor", old),
+        open_pull(checkout, 13, "moved-work", "major", old + "\n## project 3\n\nIts steps.\n"),
+        {"number": 14, "body": "No report.", "head": {"ref": "other", "sha": "0" * 40}},
+    ])
+    integrate(checkout, "fix/topic-20261106", report=declared("major", BREAKING_REMOVAL))
+    assert push(checkout) == 0
+    capsys.readouterr()
+    with pytest.MonkeyPatch.context() as patch:
+        as_integrator(patch, checkout)
+        patch.setattr(work_tickets, "GitHub", lambda root, remote: github)
+        assert work_tickets.main(["release", "--repo", REMOTE, "--worktree", str(checkout)]) == 0
+    assert released(checkout) == ("2.0.0", "v2.0.0")
+    assert github.comments == [(11, (
+        "Release v2.0.0 moved the next major's upgrade section to `## project 3`: this pull request "
+        "states a major release kind and its head's docs/upgrading.md holds no such section, so the "
+        "landing refuses it. Move its steps there and deliver again (docs/upgrading.md \"How the "
+        "guide is kept\")."))]
+    assert "Commented on pull request #11: its head holds no `## project 3`" in capsys.readouterr().out
+
+
+def test_a_release_that_keeps_the_next_major_comments_on_nothing(checkout, capsys):
+    github = OpenPulls([open_pull(checkout, 11, "major-work", "major", "# Upgrading\n")])
+    integrate(checkout, "feature/topic-20261106")
+    assert push(checkout) == 0
+    with pytest.MonkeyPatch.context() as patch:
+        as_integrator(patch, checkout)
+        patch.setattr(work_tickets, "GitHub", lambda root, remote: github)
+        assert work_tickets.main(["release", "--repo", REMOTE, "--worktree", str(checkout)]) == 0
+    assert released(checkout) == ("1.3.0", "v1.3.0")
+    assert github.comments == [] and "upgrade section" not in capsys.readouterr().out
+
+
+def test_a_release_handed_off_names_the_notices_for_the_session(checkout, capsys):
+    """Without a door (the release's hand-off), the step is the session's, named in one line."""
+    assert work_tickets.section_moved_notices(checkout, None, (1, 2, 3), "v2.0.0") == []
+    assert ("Release v2.0.0 moves the next major's upgrade section to `## origin 3`: comment on each "
+            "open pull request whose field report states a major release kind") in capsys.readouterr().out
+    assert work_tickets.section_moved_notices(checkout, None, (2, 0, 0), "v2.1.0") == []
+    assert capsys.readouterr().out == ""
+
+
+def test_the_doors_list_every_open_pull_request_page_by_page(checkout, monkeypatch):
+    """GitHub.open_pulls and RelayDoor.open_pulls read every page; the relay reads a pull request
+    whole only where its listing lacks the body or the head."""
+    listed = [{"number": n, "body": "b", "head": {"ref": f"r{n}", "sha": "s"}} for n in range(150)]
+    pages: list[str] = []
+
+    def api(self, path, method="GET", data=None):
+        pages.append(path)
+        page = int(path.rsplit("page=", 1)[1])
+        return listed[(page - 1) * 100:page * 100]
+
+    monkeypatch.setattr(work_tickets.GitHub, "api", api)
+    assert work_tickets.GitHub(checkout, REMOTE).open_pulls("main") == listed
+    assert pages == ["pulls?state=open&base=main&per_page=100&page=1",
+                     "pulls?state=open&base=main&per_page=100&page=2"]
+
+    steps: list[tuple[str, dict[str, object]]] = []
+
+    def step(tool, arguments, note, wait):
+        steps.append((tool, arguments))
+        if tool == "pull_request_read":
+            return {"number": arguments["pullNumber"], "body": "whole", "head": {"ref": "r", "sha": "s"}}
+        trimmed = [{"number": 7}] if arguments["page"] == 1 else []
+        return {"pull_requests": [*listed[:99], *trimmed] if arguments["page"] == 1 else trimmed}
+
+    found = work_tickets.RelayDoor(checkout, REMOTE, step).open_pulls("main")
+    assert [pull["number"] for pull in found] == [*range(99), 7] and found[-1]["body"] == "whole"
+    assert [tool for tool, _ in steps] == ["list_pull_requests", "pull_request_read", "list_pull_requests"]
+    assert steps[0][1] == {"owner": "alice", "repo": "project", "state": "open", "base": "main",
+                           "perPage": 100, "page": 1}
+
+
 def released_at(root: Path, version: str) -> None:
     """Origin's main at project.version `version`, released: se.toml committed and tagged."""
     (root / "se.toml").write_text(settings(version), encoding="utf-8", newline="\n")

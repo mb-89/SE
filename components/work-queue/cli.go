@@ -187,7 +187,7 @@ var Verb = cli.Verb{
 		fs.Bool("text", false, "the queue as text, also at a terminal")
 		fs.Bool("roots", false, "the work root: each repository with its source")
 		fs.String("root", "", "the checkout whose core serves the queue; default: the current folder")
-		fs.Duration("wait", 20*time.Second, "how long to wait for the core to run, a start included")
+		fs.Duration("wait", 20*time.Second, "how long to wait for the core to run, a start included, and for its read of the open lists where the queue is partial")
 	},
 	Exit: "0 answered, 1 the queue could not be read or built (the reason on stderr), 2 a usage error",
 	Run:  run,
@@ -346,6 +346,10 @@ func Text(q Queue, role string, head int) string {
 // partial queue says how much the core has read. A test replaces it.
 var FromCore = fromCore
 
+// Warn says what `se work-queue` could not do on its way to the queue, such as the read of the
+// open lists, on stderr; a test replaces it.
+var Warn = func(line string) { fmt.Fprintln(os.Stderr, line) }
+
 func fromCore(root string, wait time.Duration) (Queue, error) {
 	bin, err := os.Executable()
 	if err != nil {
@@ -361,11 +365,24 @@ func fromCore(root string, wait time.Duration) (Queue, error) {
 	case st.State != host.StateRunning:
 		return Queue{}, fmt.Errorf("the core is %s after %s", st.State, wait)
 	}
-	door := mcp.Host{Root: root}
-	read := func() (Queue, error) {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		v, err := door.Get(ctx, Wired)
+	q, warning, err := ReadQueue(mcp.Host{Root: root}, wait)
+	if warning != "" {
+		Warn(Served + ": " + warning)
+	}
+	return q, err
+}
+
+// readPoll is how often ReadQueue reads the queue again while it waits for it to be complete.
+const readPoll = 50 * time.Millisecond
+
+// ReadQueue is the queue the core serves; where it is partial, it runs work-root's ReadCommand,
+// which asks the open lists of each repository of the work root, and reads the queue again until
+// it is complete or wait has passed. A read that fails or is still running then leaves the queue
+// as it stands, partial, and the warning says why: on the relay the session answers the read's
+// steps after this call, and the next ask finds the queue complete.
+func ReadQueue(core mcp.Core, wait time.Duration) (Queue, string, error) {
+	read := func(ctx context.Context) (Queue, error) {
+		v, err := core.Get(ctx, Wired)
 		if err != nil {
 			return Queue{}, err
 		}
@@ -375,7 +392,36 @@ func fromCore(root string, wait time.Duration) (Queue, error) {
 		var q Queue
 		return q, remarshal(v.Value, &q)
 	}
-	return read()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	q, err := read(ctx)
+	if err != nil || q.Complete || q.Error != "" {
+		return q, "", err
+	}
+	asked, stop := context.WithTimeout(context.Background(), wait)
+	defer stop()
+	a, err := core.Call(asked, ReadCommand, nil)
+	switch {
+	case err != nil:
+		return q, fmt.Sprintf("the queue is partial: %s did not answer within %s (%v)", ReadCommand, wait, err), nil
+	case a.Error != "":
+		return q, fmt.Sprintf("the queue is partial: %s: %s", ReadCommand, a.Error), nil
+	}
+	for {
+		again, err := read(asked)
+		if err != nil {
+			return q, fmt.Sprintf("the queue is partial: reading it again after %s: %v", ReadCommand, err), nil
+		}
+		q = again
+		if q.Complete || q.Error != "" {
+			return q, "", nil
+		}
+		select {
+		case <-asked.Done():
+			return q, fmt.Sprintf("the queue is still partial %s after %s read the open lists", wait, ReadCommand), nil
+		case <-time.After(readPoll):
+		}
+	}
 }
 
 // stamp is a time as GitHub and the queue write it, which a page shows as its day: obs refuses a

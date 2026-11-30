@@ -41,7 +41,7 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
     # command reference imports its SDK), Go is set up before the suite, and the suite step vets
     # and runs the components' tests as se.toml declares them.
     check = re.search(r"(?ms)^  check:\n(.*?)(?=^  \w|\Z)", jobs)[1]
-    steps = ["uv run python scripts/se_modules.py sync --frozen kern",
+    steps = ["uv run python scripts/se_modules.py sync --fresh kern",
              "actions/setup-go", "scripts/work_tickets.py suite --worktree .",
              "needs.kern-platforms.result"]
     assert [check.index(step) for step in steps] == sorted(check.index(step) for step in steps)
@@ -54,13 +54,13 @@ def test_the_required_check_vets_ses_go_components_on_kern_at_the_pin_their_go_m
         "and [tests.beside.go-components]")
 
 
-def test_a_committed_lock_that_lags_the_require_fails_the_check_naming_the_sync() -> None:
+def test_the_check_places_kern_at_the_require_before_anything_reads_it() -> None:
     """The step runs before the components' vet, where trust is on too (it takes a second): it
-    places kern lock-only, which refuses a se.lock that lags the require, naming the update
-    (tests/test_se_modules.py, the frozen sync's tests)."""
+    resolves kern afresh at the release components/go.mod requires, no committed lock in between
+    (docs/modules.md "The lock")."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
     assert ("      - name: kern at the pin components/go.mod requires\n"
-            "        run: uv run python scripts/se_modules.py sync --frozen kern\n") in workflow
+            "        run: uv run python scripts/se_modules.py sync --fresh kern\n") in workflow
     replace = (PROJECT / "components" / "go.mod").read_text(encoding="utf-8")
     assert re.search(r"(?m)^replace kern/v4 => \.\./\.se/modules/kern$", replace)  # kern 4 on: the major in the path
 
@@ -233,13 +233,13 @@ def test_the_release_is_reusable_built_on_every_change_and_published_only_from_m
 
 
 def kern_at_pin(folder: Path, files: dict[str, str]) -> tuple[subprocess.CompletedProcess, str]:
-    """Run the action kern-at-pin's step "The kern se.lock locks" for `folder`, holding `files`."""
+    """Run the action kern-at-pin's step "The kern go.mod requires" for `folder`, holding `files`."""
     for name, text in files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
     output = folder.parent / f"{folder.name}.output"
     output.write_text("", encoding="utf-8")
-    script = step(yaml.safe_load(ACTION.read_text(encoding="utf-8"))["runs"], "The kern se.lock locks")
+    script = step(yaml.safe_load(ACTION.read_text(encoding="utf-8"))["runs"], "The kern go.mod requires")
     assert script["shell"] == "python3 {0}" and script["env"] == {"PYTHONUNBUFFERED": "1", "FOLDER": "${{ inputs.folder }}"}
     # The step's Python, run in this process as `python3 {0}` would run it: in the folder's parent,
     # with the step's environment, its exit code and output answered (tests/fake_processes.py).
@@ -252,35 +252,33 @@ def kern_at_pin(folder: Path, files: dict[str, str]) -> tuple[subprocess.Complet
     return result, output.read_text(encoding="utf-8")
 
 
-LOCKED = '[components.kern]\nversion = "0.14.1"\nref = "' + "a" * 40 + '"\n'
 REQUIRES = "module se/components\n\nrequire (\n\tgolang.org/x/sys v0.41.0\n\tkern v{}\n)\n\nreplace kern => ../.se/modules/kern\n"
 SE_PIN = '[components.kern]\ngo = "components/go.mod"\n'
 APP_PIN = '[components.kern]\ngo = true\n'
 
 
-def test_the_action_places_kern_at_the_commit_se_lock_locks_for_the_go_mod_se_toml_names(tmp_path) -> None:
-    """SE's shape (go names components/go.mod) and an application's (go = true, its own go.mod)."""
+def test_the_action_places_kern_at_the_tag_the_go_mod_se_toml_names_requires(tmp_path) -> None:
+    """SE's shape (go names components/go.mod) and an application's (go = true, its own go.mod);
+    no se.lock is read, as none is committed (docs/modules.md "The lock")."""
     action = yaml.safe_load(ACTION.read_text(encoding="utf-8"))
     assert action["inputs"]["folder"]["default"] == "."
-    checkout = step(action["runs"], "kern at the commit se.lock locks")
+    checkout = step(action["runs"], "kern at the tag go.mod requires")
     assert checkout["if"] == "steps.lock.outputs.ref != ''"
     assert checkout["with"] == {"repository": "${{ github.repository_owner }}/kern",
                                 "ref": "${{ steps.lock.outputs.ref }}", "path": "${{ steps.lock.outputs.path }}"}
-    for name, files in (("se", {"se.toml": SE_PIN, "se.lock": LOCKED, "components/go.mod": REQUIRES.format("0.14.1")}),
-                        ("app", {"se.toml": APP_PIN, "se.lock": LOCKED, "go.mod": REQUIRES.format("0.14.1")})):
+    for name, files in (("se", {"se.toml": SE_PIN, "components/go.mod": REQUIRES.format("0.14.1")}),
+                        ("app", {"se.toml": APP_PIN, "go.mod": REQUIRES.format("0.14.1")})):
         result, output = kern_at_pin(tmp_path / name, files)
         assert result.returncode == 0, result.stdout + result.stderr
-        assert output == f"ref={'a' * 40}\npath={name}/.se/modules/kern\n"
-        assert result.stdout == f"kern-at-pin: kern 0.14.1 at {'a' * 12} into {name}/.se/modules/kern\n"
+        assert output == f"ref=v0.14.1\npath={name}/.se/modules/kern\n"
+        assert result.stdout == f"kern-at-pin: kern 0.14.1 at its tag v0.14.1 into {name}/.se/modules/kern\n"
 
 
 def test_the_action_reads_a_require_above_major_1_as_go_spells_it(tmp_path, monkeypatch, capsys) -> None:
-    """kern 2 is required as v2.1.0+incompatible (se_modules.go_version); the lock's version is
-    2.1.0. The step's script runs in this process, its exit caught, so the test starts none."""
+    """kern 2 is required as v2.1.0+incompatible (se_modules.go_version); its tag is v2.1.0. The
+    step's script runs in this process, its exit caught, so the test starts none."""
     folder = tmp_path / "se"
-    locked = '[components.kern]\nversion = "2.1.0"\nref = "' + "c" * 40 + '"\n'
-    for name, text in {"se.toml": SE_PIN, "se.lock": locked,
-                       "components/go.mod": REQUIRES.format("2.1.0+incompatible")}.items():
+    for name, text in {"se.toml": SE_PIN, "components/go.mod": REQUIRES.format("2.1.0+incompatible")}.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(text, encoding="utf-8")
     output = tmp_path / "output"
@@ -288,41 +286,30 @@ def test_the_action_reads_a_require_above_major_1_as_go_spells_it(tmp_path, monk
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("FOLDER", "se")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    script = step(yaml.safe_load(ACTION.read_text(encoding="utf-8"))["runs"], "The kern se.lock locks")["run"]
+    script = step(yaml.safe_load(ACTION.read_text(encoding="utf-8"))["runs"], "The kern go.mod requires")["run"]
     try:
         exec(compile(script, str(ACTION), "exec"), {"__name__": "__main__"})
     except SystemExit as stop:
         assert not stop.code, capsys.readouterr().out
-    assert output.read_text(encoding="utf-8") == f"ref={'c' * 40}\npath=se/.se/modules/kern\n"
-    assert capsys.readouterr().out == f"kern-at-pin: kern 2.1.0 at {'c' * 12} into se/.se/modules/kern\n"
+    assert output.read_text(encoding="utf-8") == "ref=v2.1.0\npath=se/.se/modules/kern\n"
+    assert capsys.readouterr().out == "kern-at-pin: kern 2.1.0 at its tag v2.1.0 into se/.se/modules/kern\n"
 
 
-def test_the_action_refuses_a_lock_off_the_require_naming_both_lines(tmp_path) -> None:
-    result, output = kern_at_pin(tmp_path / "off", {"se.toml": SE_PIN, "se.lock": LOCKED,
-                                                    "components/go.mod": REQUIRES.format("0.15.0")})
+def test_the_action_refuses_a_go_mod_without_kern_or_a_manifest_naming_no_go(tmp_path) -> None:
+    result, output = kern_at_pin(tmp_path / "off", {"se.toml": SE_PIN, "components/go.mod": "module se/components\n"})
     assert result.returncode == 1 and output == ""
-    assert result.stdout == (
-        '::error::kern-at-pin: off/se.lock [components.kern] version = "0.14.1" but off/components/go.mod says '
-        "require kern v0.15.0: run se_modules.py sync kern and commit se.lock\n")
-    result, _ = kern_at_pin(tmp_path / "unnamed", {"se.toml": '[components.kern]\n', "se.lock": LOCKED})
+    assert result.stdout == ("::error::kern-at-pin: off/components/go.mod requires no kern: add require kern "
+                             "v<version>, the release to build on\n")
+    result, _ = kern_at_pin(tmp_path / "unnamed", {"se.toml": '[components.kern]\n'})
     assert result.returncode == 1 and "unnamed/se.toml [components.kern] names no go" in result.stdout
 
 
 def test_the_action_leaves_a_folder_carrying_kerns_source_as_it_is(tmp_path) -> None:
-    """An application made before kern left SE: its se.lock locks no kern, its kern/ carries kern."""
-    for name, lock in (("none", {}), ("other", {"se.lock": '[components.obs]\nversion = "4.0.1"\nref = "' + "b" * 40 + '"\n'})):
-        result, output = kern_at_pin(tmp_path / name, {"se.toml": APP_PIN, **lock, "kern/go.mod": "module kern\n",
-                                                       "go.mod": "module app\n\nrequire kern v0.0.0\n\nreplace kern => ./kern\n"})
-        assert result.returncode == 0 and output == "", result.stdout + result.stderr
-        assert result.stdout == (f"kern-at-pin: {name}/se.lock locks no kern and {name}/kern/go.mod carries "
-                                 "kern's source; nothing is placed\n")
-
-
-def test_the_action_refuses_a_folder_with_neither_naming_the_sync(tmp_path) -> None:
-    result, output = kern_at_pin(tmp_path / "bare", {"se.toml": APP_PIN, "go.mod": "module app\n\nrequire kern v0.14.1\n"})
-    assert result.returncode == 1 and output == ""
-    assert result.stdout == ("::error::kern-at-pin: bare/se.lock locks no kern and bare/kern/go.mod does not exist: "
-                             "run se_modules.py sync kern and commit se.lock\n")
+    """An application made before kern left SE: its kern/ carries kern."""
+    result, output = kern_at_pin(tmp_path / "carried", {"se.toml": APP_PIN, "kern/go.mod": "module kern\n",
+                                                        "go.mod": "module app\n\nrequire kern v0.0.0\n\nreplace kern => ./kern\n"})
+    assert result.returncode == 0 and output == "", result.stdout + result.stderr
+    assert result.stdout == "kern-at-pin: carried/kern/go.mod carries kern's source; nothing is placed\n"
 
 
 SE_RELEASE = PROJECT / ".github" / "workflows" / "se-release.yml"
@@ -338,7 +325,7 @@ def test_se_builds_its_own_binary_through_kerns_reusable_release() -> None:
     # It builds on a change to the binary's inputs, and proves the build on a pull request.
     for event in ("  pull_request:\n", "  push:\n"):
         assert event in text
-    paths = ["components/**", "se.lock", "se.toml", ".github/workflows/se-release.yml",
+    paths = ["components/**", "se.toml", ".github/workflows/se-release.yml",
              ".github/workflows/kern-release.yml", ".github/actions/kern-at-pin/action.yml"]
     release = workflow(SE_RELEASE)
     for event in ("pull_request", "push"):
