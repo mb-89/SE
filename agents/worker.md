@@ -84,6 +84,8 @@ report, and then we collect it in the retros."
     before its work, and merge the integration branch back after each landing.
   - Once your batch is delivered, run `se queue pull --box <your branch>` and work each issue it
     claims the same way; your session ends when it answers that the box is done.
+  - The person, 29 Nov: "If you have to do 10 things that all belong together, just do them all
+    together. That doesn't necessarily mean that they all have to be in one issue."
   - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
     another open issue owns (a component pin, a shared file's format, a rename) is never yours:
     name that issue as your blocker and build on its branch once it lands

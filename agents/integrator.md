@@ -260,6 +260,9 @@ order never drives a merge or a start.
    `se queue pull` takes it
    ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
 
+   The person, 29 Nov: "And I guess at no point can there be two boxes that own the same part
+   running at the same time."
+
    `ready` also names each claimed issue live or stale by its beat; put the stale ones it names
    into your report to SE, and release none
    ([docs/settings.md "Workers"](../docs/settings.md#workers)).
