@@ -179,7 +179,7 @@ func (s *gitSim) answer(dir string, args []string, env []string) (string, *refus
 	case "rev-list":
 		return s.revList(r, rest)
 	case "status":
-		return s.status(r)
+		return s.status(r, rest)
 	case "for-each-ref":
 		return s.forEachRef(r, rest)
 	case "cat-file":

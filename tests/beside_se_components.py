@@ -25,7 +25,6 @@ import pytest
 
 import child_environment
 import fake_git
-import git_door
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -117,37 +116,28 @@ def test_kern_lists_ses_components_and_a_command_answers_through_it_and_without_
     assert (after.returncode, after.stdout) == (0, direct.stdout)
 
 
-def worker_checkout(root: Path) -> Path:
-    """A worker's checkout on its branch, its ticket queue for a work issue."""
-    root.mkdir(parents=True)
-    fake_git.init(root, "-b", "main")
-    for args in (("config", "user.name", "Worker test"),
-                 ("config", "user.email", "worker-test@example.invalid"), ("commit", "-q",
-                 "--allow-empty", "-m", "baseline"), ("checkout", "-q", "-b", "feat/example-20261113")):
-        assert git_door.run(*args, root=root).returncode == 0
-    (root / ".se" / "work").mkdir(parents=True)
-    (root / ".se" / "work" / "body-read.json").write_text('{"sha256": "0"}\n', encoding="utf-8")
-    return root
-
-
 def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_directly(
         checkout: Path, tmp_path: Path, se_binary: Path) -> None:
     kern = se_binary
-    worker = worker_checkout(tmp_path / "worker")
-    no_gh = tmp_path / "no-gh"  # gh refuses to sign in on both paths: they judge by the answer file
+    no_gh = tmp_path / "no-gh"  # gh refuses to sign in on every path
     no_gh.mkdir()
     (no_gh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     (no_gh / "gh").chmod(0o755)
     env = {"PATH": f"{no_gh}{os.pathsep}{os.environ['PATH']}"}
     bare = tmp_path / "bare"  # a project whose session start named no kern
     (bare / ".git").mkdir(parents=True)
-    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook.
-    hook = [str(kern), "session-hook", "Stop", "--scripts", str(checkout / "scripts")]
-    event = json.dumps({"session_id": "s1", "hook_event_name": "Stop", "cwd": str(worker),
-                        "stop_hook_active": False})
+    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook. The
+    # check is Go's (se delivery stop-check) on both paths, and kern's state-file git fake, which
+    # the binary reads, answers no current branch: so the stop is a worker sub-agent's whose
+    # working directory holds no queue for a work issue, which every path names alike. The
+    # delivery verdicts are components/delivery's tests, in process.
+    hook = [str(kern), "session-hook", "SubagentStop", "--scripts", str(checkout / "scripts")]
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    event = json.dumps({"session_id": "s1", "hook_event_name": "SubagentStop", "cwd": str(elsewhere),
+                        "agent_type": "se:worker", "stop_hook_active": False})
 
     def stop(project: Path) -> tuple[str, float]:
-        (worker / ".se" / "work" / "stop-refusals.json").unlink(missing_ok=True)
         began = time.perf_counter()
         said = subprocess.run(hook, input=event, capture_output=True, text=True, timeout=60,
                               env=child_environment.environment({**env, "CLAUDE_PROJECT_DIR": str(project)}))
@@ -168,24 +158,14 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
                 break
             if time.monotonic() > deadline:
                 pytest.fail("the delivery component never attached")
-        description = tmp_path / "description.md"
-        description.write_text("Fixes it, no report\n", encoding="utf-8")
-        states = {"no pull request recorded": None, "a description without a report": description}
-        for state, recorded in states.items():
-            if recorded is not None:
-                run(sys.executable, str(checkout / "scripts" / "work_tickets.py"), "stop-check",
-                    "--pull", "7", "--pr-description", str(recorded), "--worktree", str(worker),
-                    cwd=worker, env={**env, "SE_KERN": "off"})
-            direct, direct_took = stop(bare)
-            through, through_took = stop(checkout)
-            (worker / ".se" / "work" / "stop-refusals.json").unlink(missing_ok=True)
-            asked = subprocess.run([str(kern), "hook", "Stop", "--root", str(checkout),
-                                    "--wait", "10s", "--unanswered", "3"], input=event,
-                                   capture_output=True, text=True, timeout=60)
-            assert asked.returncode == 0, f"{state}: no command of kern's answered: {asked.stderr}"
-            assert through == direct == asked.stdout and direct, state
-            print(f"{state}: through kern {through_took * 1000:.1f} ms, "
-                  f"directly {direct_took * 1000:.1f} ms")
-        assert json.loads(direct)["decision"] == "block"
+        direct, direct_took = stop(bare)
+        through, through_took = stop(checkout)
+        asked = subprocess.run([str(kern), "hook", "SubagentStop", "--root", str(checkout),
+                                "--wait", "10s", "--unanswered", "3"], input=event,
+                               capture_output=True, text=True, timeout=60)
+        assert asked.returncode == 0, f"no command of kern's answered: {asked.stderr}"
+        assert through == direct == asked.stdout and direct
+        print(f"through kern {through_took * 1000:.1f} ms, directly {direct_took * 1000:.1f} ms")
+        assert "cannot judge the worker sub-agent's delivery" in json.loads(direct)["systemMessage"]
     finally:
         run(str(kern), "stop", "--root", str(checkout), cwd=checkout)

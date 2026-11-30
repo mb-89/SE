@@ -173,7 +173,21 @@ original = ["scripts/work_tickets.py:set_commit_identity", "scripts/work_tickets
             "scripts/pr_issues.py:authorized_fix", "scripts/pr_issues.py:Api",
             "scripts/pr_issues.py:names_work_issue", "scripts/pr_issues.py:check",
             "scripts/pr_issues.py:kind_check", "scripts/pr_issues.py:issue_verdict",
-            "scripts/pr_issues.py:into_branch", "scripts/pr_issues.py:integration_branch"]
+            "scripts/pr_issues.py:into_branch", "scripts/pr_issues.py:integration_branch",
+            # stop-check (stopcheck.go), which the Go session hook runs in its process; deliver
+            # keeps keep_delivered_pull and push claimed_files_problem until their own ports.
+            "scripts/work_tickets.py:CannotJudge", "scripts/work_tickets.py:StopVerdict",
+            "scripts/work_tickets.py:stop_refusals", "scripts/work_tickets.py:checkout_top",
+            "scripts/work_tickets.py:has_work_issue", "scripts/work_tickets.py:is_worker_agent",
+            "scripts/work_tickets.py:transcript_entries", "scripts/work_tickets.py:texts_of",
+            "scripts/work_tickets.py:work_checkout", "scripts/work_tickets.py:subagent_checkout",
+            "scripts/work_tickets.py:record_delivered_pull", "scripts/work_tickets.py:stop_gh_usable",
+            "scripts/work_tickets.py:delivered_pull", "scripts/work_tickets.py:landed_pull",
+            "scripts/work_tickets.py:script_command", "scripts/work_tickets.py:delivery_problem",
+            "scripts/work_tickets.py:stop_count_path", "scripts/work_tickets.py:stop_count",
+            "scripts/work_tickets.py:set_stop_count", "scripts/work_tickets.py:copilot_advises",
+            "scripts/work_tickets.py:stop_verdict", "scripts/work_tickets.py:hook_event",
+            "scripts/work_tickets.py:hook_event_of"]
 
 # SE's pages and decks (work issue render-to-go): each script stands for one release as a deprecated
 # forward to its `se render` verb (docs/upgrading.md "SE 25"); the originals are its implementation,

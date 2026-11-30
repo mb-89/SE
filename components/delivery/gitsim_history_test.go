@@ -417,7 +417,8 @@ func within(name string, specs []string) bool {
 	return false
 }
 
-func (s *gitSim) status(r *simRepo) (string, *refusal) {
+// status is `status --porcelain`, with -z each entry ended by NUL instead of a line break.
+func (s *gitSim) status(r *simRepo, args []string) (string, *refusal) {
 	head, disk := s.files(r.headCommit()), s.disk(r)
 	var out []string
 	for _, name := range sortedKeys(disk) {
@@ -430,6 +431,14 @@ func (s *gitSim) status(r *simRepo) (string, *refusal) {
 	for _, name := range sortedKeys(head) {
 		if _, ok := disk[name]; !ok {
 			out = append(out, " D "+name)
+		}
+	}
+	for _, a := range args {
+		if a == "-z" {
+			if len(out) == 0 {
+				return "", nil
+			}
+			return strings.Join(out, "\x00") + "\x00", nil
 		}
 	}
 	return lines(out), nil
