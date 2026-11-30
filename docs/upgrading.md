@@ -759,6 +759,30 @@ On main, released as 17.0.0 at the next release.
     in `AGENTS.md` the setup command and the line that the guidance command comes first.
 - **Check:** `git grep -nE 'references/rules\.md|work-model/SKILL\.md|work-model/references/'`
   prints nothing, and `uv run --no-project python <se>/scripts/se_guidance.py check` exits 0.
+
+### A landing starts no worker, and keeps the integrator's scope
+
+- **Change:** `integrate`'s close-out claims and starts nothing itself, on a local device as in
+  the cloud: it lists the startable issues within capacity for the integrator to start, each with
+  `start` (in the cloud `claim`, then `start`) and its worker session at once, those that wait,
+  and those the scope left out.
+  - `integrate` and `start` take `--scope <n>[,<n>...]`, the issues the integrator was given;
+    `start` refuses another.
+- **Steps:** wherever the project's scripts read `Started: <count>` from `integrate`'s output,
+  read its line `Start each with ...: #<n>, ...` instead, and run `start` for each issue it names;
+  an integrator prompt with `Scope:` rows passes them as `--scope`.
+- **Check:** `uv run --no-project python <se>/scripts/work_tickets.py integrate --help` lists `--scope`.
+
+### Every landing records its report's release kind
+
+- **Change:** the field report's `**Re-integration kind:**` and its `patch` default are gone: a
+  second round of a branch records the `**Release kind:**` its report states, as a first one
+  does ([docs/settings.md "Project settings"](settings.md#project-settings)). A report that still
+  carries the old line passes, and the line decides nothing.
+- **Steps:** remove `**Re-integration kind:** ...` from the project's pull request template, and
+  state each re-delivered branch's kind in its report's Release kind.
+- **Check:** `git grep -n "Re-integration kind" -- .github` prints nothing.
+
 ## obs 6
 
 obs's sections stand here until obs keeps its own guide. A project moves obs once:

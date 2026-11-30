@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"kern/v4/git"
+	"kern/v4/host"
 )
 
 // The ticket commands, ported from scripts/work_tickets.py (components/ports.toml `[ports.queue]`):
@@ -663,6 +664,12 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 		return Closing{}, refuse("--remove requires --integration-target")
 	}
 	r := Status(ctx, root, target)
+	if !isDir(filepath.Join(root, ".se", "work")) {
+		// A cloud worker's queue lives in its own container: the worktree here holds none, so
+		// only its git decides (SE#1864).
+		r.CleanupReasons = withoutMissingQueue(r.CleanupReasons)
+		r.CleanupEligible = len(r.CleanupReasons) == 0
+	}
 	c := Closing{CleanupEligible: r.CleanupEligible, CleanupReasons: r.CleanupReasons, Complete: r.Complete,
 		Counts: r.Counts, Errors: r.Errors, Initialized: r.Initialized, NoteCounts: r.NoteCounts,
 		Notes: r.Notes, Tickets: r.Tickets}
@@ -676,15 +683,40 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 	return c, nil
 }
 
-// RemoveWorktree removes the linked worktree root from its primary checkout: its private queue
-// (.se) first, then every folder and file made writable, then `git worktree remove`. It answers
-// why it could not, "" once removed.
+// missingQueue opens the reason a worktree without a ticket queue gives (Scan).
+const missingQueue = "Missing or invalid queue directory"
+
+// withoutMissingQueue is reasons without those of a missing queue.
+func withoutMissingQueue(reasons []string) []string {
+	var kept []string
+	for _, reason := range reasons {
+		if !strings.HasPrefix(reason, missingQueue) {
+			kept = append(kept, reason)
+		}
+	}
+	return kept
+}
+
+// StopCore stops the se core rooted in the worktree root before the worktree goes: its server
+// and the MCP door it serves keep its log open there (SE#1869). kern's AskStop answers at once
+// where none runs; tests replace it.
+var StopCore = func(root string) error {
+	_, err := host.AskStop(host.Wall{}, root)
+	return err
+}
+
+// RemoveWorktree removes the linked worktree root from its primary checkout: the core rooted in
+// it stopped (StopCore), its private queue (.se), then every folder and file made writable, then
+// `git worktree remove`. It answers why it could not, "" once removed.
 func RemoveWorktree(ctx context.Context, root string) string {
 	const failed = "Normal Git worktree removal failed"
 	listing, err := git.Run(ctx, root, "worktree", "list", "--porcelain")
 	primary := PrimaryCheckout(listing)
 	if err != nil || primary == "" {
 		return failed
+	}
+	if err := StopCore(root); err != nil {
+		return "The se core rooted in the worktree does not stop: " + err.Error()
 	}
 	if err := RemovePrivateQueue(filepath.Join(root, ".se")); err != nil {
 		return failed

@@ -1,0 +1,19 @@
+# The CI probe's one job (scripts/ci_trust.py "The CI probe", docs/tests.md "Landing without CI"):
+# where a repository has no workflow run to read, the session's probe dispatches this workflow and
+# waits, bounded, for a runner to take its job. A job that ran means cloud CI runs; one no runner
+# takes means the landing takes the local suite verdict. It only prints the runner's OS: it checks
+# out nothing and never runs the suite.
+name: ci-probe
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    steps:
+      - name: The runner
+        run: echo "runner os=$RUNNER_OS arch=$RUNNER_ARCH name=$RUNNER_NAME"

@@ -3,6 +3,11 @@ name: se-tools-3
 description: 'se: Tools.'
 ---
 
+- **Reports** (a review comment, a retro, an overhaul, a check) carry findings, never issues: you
+  alone turn them into work, after reading the report. Bundle related findings into one work
+  issue, and send rule or principle changes to the person's decision deck, never as separate
+  issues
+  ([wrk-007](../rules/wrk/wrk-007.md)).
 - **Small fixes and process improvements** ([wrk-012](../rules/wrk/wrk-012.md)):
   an uncontroversial one (a guidance or rule wording, a doc line) rides on a worker already
   running in that repository, sent as an addition to its work issue (a change comment), never its

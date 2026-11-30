@@ -72,11 +72,11 @@ kind in the trailer `Release-kind: major|minor|patch`: the merge `integrate` bui
 integration branch the one commit it lands as ([Landing on main](#landing-on-main)).
 `integrate` writes it, and `work_tickets.py release-trailer` prints it:
 
-- on a re-integration (an integration `Integrate <branch>` of the same branch is already on the
-  integration branch) the field report's "Re-integration kind", `patch` unless it says otherwise;
-- else the field report's "Release kind", which the
-  [work model](../guidance/work/delivery/02-release-kind.md) owns; a missing or unknown kind is
-  refused before anything is merged.
+- the field report's "Release kind", which the
+  [work model](../guidance/work/delivery/02-release-kind.md) owns, on every
+  landing, a second round of a branch that landed before too: what the landing changes decides
+  it, never whether its branch landed before; a missing or unknown kind is refused before
+  anything is merged.
   - `field-report --draft` only proposes it; the worker keeps or replaces it by what changed.
   - It proposes the kind a breaking change takes at the project's `version` where the work
     issue's "Package kind" says "breaking"; else by the kind of work it names (or an old name's

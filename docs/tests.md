@@ -205,18 +205,38 @@ Free minutes for a private repository, which the owner sets up:
 
 Some hosts give a repository no runners (the host's administrator turned Actions off): no
 `check` ever runs, so nothing lands. There the integrator's own
-complete run is the verdict, through the same landing and the same code path:
+complete run is the verdict, through the same landing and the same code path.
+
+Whether cloud CI runs is a fact about the host that se measures, once per session (SE#1867, the
+person: "if CI is available in the cloud ... I prefer it ... if that fails then the fallback is
+to run that thing locally"):
 
 ```toml
 [tests]
-ci = false # default true: CI's check is the verdict, wherever the host has runners
+ci = false # forces the local verdict, unprobed; unset or true: the session's probe decides
 ```
 
-- **Chosen once, by this setting alone.** se never infers it from the host's answer: a runner
-  missing for an hour must not turn a landing with CI into one without. It is off unless set.
-  - It is read from se.toml on the integration branch the landing starts from, and for the
-    pre-push gate on the pushed commit's first parent, never from the branch landed: no branch
-    switches its own verdict source.
+- **The probe.** `scripts/ci_trust.py` "The CI probe", cheapest evidence first: the repository's
+  newest workflow runs and their jobs. A job that ran steps, or names its runner, means CI; one
+  that never got a runner (no runner, no steps, an annotation that hosted runners are disabled),
+  or a run queued past 30 minutes, means none.
+  - Only where there is no run to read, it dispatches the probe workflow
+    `.github/workflows/ci-probe.yml`, one job that prints the runner's OS, and waits five minutes
+    at most for a runner to take it. It never runs the suite.
+  - It runs in the start's background, with the work check (`work_tickets.py work-check`), and
+    records its answer, time and host for the session (`.se/.runtime/ci-probe.json`); the greeting
+    shows its line ([docs/boot.md "Versions and self-tests"](boot.md#versions-and-self-tests)).
+  - Every later command of the session reads the record and probes no more; a new session probes
+    again. A landing that finds no record probes then, once, through `gh`.
+  - A host it cannot read decides nothing: the landing keeps CI's `check`.
+- **The choice.** A landing (`integrate`, `release`) takes its verdict source from se.toml's
+  `ci = false` on the integration branch it starts from, else from the probe: CI, `check` as
+  ever; none, the integrator's complete local suite and the status below. The pre-push gate reads
+  the setting on the pushed commit's first parent and the session's record, and never probes.
+  - A run that reached a runner and failed is CI that failed, never a reason for the local
+    verdict: only "no runner takes the job" is.
+  - A landing on the local verdict says so, naming the probe's evidence, in its output and in the
+    closing comment on its work issue.
 - **The verdict.** Once the complete suite, the project's checks and the public check passed on
   the landing head, the landing plan writes the commit status `se integrator verdict` on that
   head through the host's API, before it opens the landing pull request. No workflow, no runner.
@@ -235,11 +255,12 @@ ci = false # default true: CI's check is the verdict, wherever the host has runn
     The host sets a status's creator from the token that wrote it, so no text in a status can
     claim it.
   - Any other status, or none, merges nothing and escalates (`tests/test_ci_trust.py`).
-- **The pre-push gate.** Where it is on, `verified` and `push` accept a push of the integration
-  branch whose tree lacks the local verdicts where that commit, or the head of the pull request
-  that landed it, carries an accepted status. Where it is off, they read no status.
+- **The pre-push gate.** Where the local verdict is the source, `verified` and `push` accept a push
+  of the integration branch whose tree lacks the local verdicts where that commit, or the head of
+  the pull request that landed it, carries an accepted status. Where CI is, they read no status.
 - **Through `gh` only.** The host's GitHub tools write no commit status, so where `gh` is not
-  signed in `integrate` refuses before it merges anything, naming the setting.
+  signed in a landing on the local verdict is refused before anything is merged, naming the
+  setting.
 - **The host's side, the owner's step.** The ruleset of the integration branch requires the
   status `se integrator verdict` in place of `check`; the token `gh` holds is the integrator's.
 
