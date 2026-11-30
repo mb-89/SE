@@ -8,8 +8,8 @@
 # file), [] for a package that ports nothing; `why`, for [], what the package is instead.
 #
 # Read by `se hygiene` (checks/hygiene.go): its check `ports` refuses a Go package declared nowhere here, and its
-# check `originals` names each original still standing, at the level ORIGINALS_LEVEL ("warn" while
-# they go, "error" from the landing that retires the last).
+# check `originals` refuses each original still standing, at the level OriginalsLevel ("error" since
+# the landing that retired the last).
 
 [ports.agreement]
 original = []

@@ -165,7 +165,7 @@ var (
 // The levels of the checks that warn while their findings go; the landing that removes the last
 // finding sets "error".
 const (
-	OriginalsLevel       = levelWarn
+	OriginalsLevel       = levelError
 	ScriptsStandingLevel = levelWarn
 )
 
