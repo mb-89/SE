@@ -23,6 +23,7 @@ runs:
   steps:
     - shell: bash
       env:
+        PYTHONUNBUFFERED: "1"  # bootstrap.sh's Python, where it places the released binary
         GITHUB_TOKEN: ${{ inputs.token }}
         WORKTREE: ${{ inputs.worktree }}
         SE_BINARY: ${{ inputs.se }}

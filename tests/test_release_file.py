@@ -16,7 +16,7 @@ from test_work_ticket_issues import (  # noqa: F401  (the landing's fixtures: ch
     git_ok, github, local_config, main_checkout, squashed_onto_origin, work_tickets,
 )
 
-pytestmark = pytest.mark.usefixtures("fake_git_door")
+pytestmark = pytest.mark.usefixtures("fake_git_door", "issue_rule_passes")
 
 # The software template's release.toml (templates/software.md "release.toml"), its marker aside.
 RELEASE = ("# The release: the version the next release carries. A push to main that changes it\n"
