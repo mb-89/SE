@@ -68,6 +68,12 @@ report, and then we collect it in the retros."
   system."
   - An issue another issue or box waits on (its native link) is delivered first, before the rest
     of your batch.
+  - A box's prompt names its batch: the work issue, then its Scope rows, all claimed for your one
+    branch, the Box row's ([Atomic issues, batched boxes](../skills/work-model/references/scheduling.md#atomic-issues-batched-boxes)).
+    Deliver them in that order, one pull request each from that branch, running intake for each
+    before its work, and merge the integration branch back after each landing.
+  - Once your batch is delivered, run `se queue pull --box <your branch>` and work each issue it
+    claims the same way; your session ends when it answers that the box is done.
   - A dependency you find during work goes under "Not delivered" for SE, which links it; a change
     another open issue owns (a component pin, a shared file's format, a rename) is never yours:
     name that issue as your blocker and build on its branch once it lands

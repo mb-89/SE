@@ -96,15 +96,16 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
   - It refuses, as `claim` does, while more delivered pull requests wait than `[workers]
     queue_limit`. It reads the open pull requests through kern's relay, else from `--delivered
     <file>`, their `list_pull_requests` answer, and refuses until it has them.
-  - It refuses while a blocker holds the issue: a link its answer counts, or an issue its
-    Blocked by names. It reads those through kern's relay, else from `--blockers <file>`, their
-    `issue_read` (method `get`) answers saved as one JSON list, and refuses until it knows them.
+  - It refuses while a blocker holds the issue: a link its answer counts, or an issue a routed
+    issue's Blocked by names. It reads those through kern's relay, else from `--blockers <file>`,
+    their `issue_read` (method `get`) answers saved as one JSON list, and refuses until it knows
+    them. It takes no part's lease, which needs gh: the box's `se box start` and `se queue pull`
+    run where gh is usable, as a cloud session's REST access through its proxy is.
   - `file`, `backlog file` and `route` print their [dedupe](../SKILL.md#issues) plan: the search, the
     conditions and the filing step. `route` takes the issue as the tools read it, `--issue-title
     <title> --issue-body <file>`.
-  - `file --blocked-by` and `block` need gh; there the body's Blocked by alone holds the issue.
-    `block` is done by hand: add the blocker's line to the issue's Blocked by with the GitHub
-    tools (`issue_write`, method `update`).
+  - `file --blocked-by` and `block` need gh, as the native link is the one record of a blocker
+    and the work template has no Blocked by: file and link where gh is usable.
   - A held issue's text is fixed on the issue; `unhold --issue-body <file>`, the issue as
     `issue_read` answered it, checks it against its template and prints the label change as its plan.
   - `stamp --issue-body <file>` checks an issue filed without a template marker the same way and

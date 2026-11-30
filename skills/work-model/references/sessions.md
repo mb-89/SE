@@ -85,7 +85,7 @@ number; it appears before the name in the title.
   |---|---|---|
   | The SE agent's own | — | `SE` |
   | A project's integrator | — | `SE/<project>/integrator` |
-  | A worker | below the integrator, started by it | `SE/<project>/worker/<number>/<ticket name>` |
+  | A worker | below the integrator, started by it | `SE/<project>/worker/<number>/<ticket name>`, a box's every issue `<n>+<m>` with its first issue's name |
   | A sub-integrator | below the integrator, started by it | `SE/<project>/integrator/<area>` |
   | A reviewer | beside the integrator, started by the SE agent | `SE/<project>/reviewer/<number>/<pr-branch-name>` |
   | A retro agent | beside the integrator, started by the SE agent | `SE/<project>/retro/<number>/<run's issue name>` |
