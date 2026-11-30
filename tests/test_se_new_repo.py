@@ -9,6 +9,7 @@ SE's own, scaffolded by the Go engine; the settings are SE's, fleet/settings.tom
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import pytest
