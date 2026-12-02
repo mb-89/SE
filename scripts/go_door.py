@@ -230,7 +230,7 @@ def release_binary(root: Path = ROOT) -> str | None:
     if not placed.is_file() and script.is_file():
         try:
             process_door.run(["bash", str(script), "--release-binary"], cwd=root, capture_output=True,
-                             text=True, encoding="utf-8", timeout=300)
+                             text=True, encoding="utf-8", errors="replace", timeout=300)
         except (OSError, subprocess.SubprocessError):
             return None
     return str(placed) if placed.is_file() else None
@@ -253,7 +253,7 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
         too_old = ""
         try:
             done = process_door.run([engine, *words], input=data,
-                                    capture_output=True, text=True, encoding="utf-8")
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace")
             # older than the call: a usage error (no such verb, or no such lead of it), or templates it cannot load
             if done.returncode != 0 and older_than_tree(done.stderr or ""):
                 too_old = older_engine(engine, done.stderr, ROOT)
@@ -271,7 +271,7 @@ def completed(words: list[str], request: dict | None = None, *, root: Path = ROO
               file=sys.stderr)
     if older and (ROOT / "components" / "go.mod").is_file():
         done = process_door.run(["go", "run", "./cmd/se", *words], input=data,
-                                capture_output=True, text=True, encoding="utf-8", cwd=ROOT / "components")
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT / "components")
     if done is None:
         raise GoDoorError(f"no se binary answers se {' '.join(words[:2])}, and {ROOT} holds no components/ "
                           "to build it from; install SE's binary (docs/install.md)")
@@ -292,7 +292,7 @@ def knows(binary_: str, words: list[str]) -> bool:
     """Whether `binary_` answers `se <words>` (a verb and its lead): its `<words> --help` exits 0,
     where a binary older than the verb or the lead answers a usage error."""
     try:
-        done = process_door.run([binary_, *words, "--help"], capture_output=True, text=True, encoding="utf-8")
+        done = process_door.run([binary_, *words, "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     except FileNotFoundError:
         return False
     return done.returncode == 0

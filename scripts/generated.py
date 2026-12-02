@@ -322,9 +322,11 @@ def attributes_of(path: str, lines: list[tuple[re.Pattern[str], dict[str, str], 
 
 def tracked(root: Path) -> list[str]:
     """The tracked files that stand in `root`, through git's door; in a folder that is no git
-    checkout (the commit hook's copy of the staged tree), every file in it."""
+    checkout (the commit hook's copy of the staged tree), every file in it but SE's ignored `.se/`
+    folder, which a checkout's placed modules fill."""
     if not (root / ".git").exists():
-        return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+        return sorted(path for path in (p.relative_to(root).as_posix() for p in root.rglob("*")
+                                        if p.is_file()) if not path.startswith(".se/"))
     import git_door  # only here, so a generator that writes markers needs no more scripts than this
 
     listed = git_door.run("ls-files", "-z", root=root)

@@ -278,6 +278,15 @@ skills = []
 [overhaul]
 subset_tests = "warn"
 
+# The retro trigger (components/review-due, docs/fleet.md "Retro due"). The owner's decision of
+# 2 Dec 2026: a retro comes due only after 1000 landings and never by days alone, so filing is not
+# held while testing is reworked. `not_holding` lists open runs whose open state holds no filing
+# (work_tickets.py filing_check), temporarily, until that run is finished.
+[retro]
+due_after = 1000
+days = 0
+not_holding = [2326]
+
 # Why each tracked file over 1,000 lines needs more (`se hygiene`'s check long-files, rule book
 # des-007): its jobs and why they stay together, or where they go. A file does one job on one
 # abstraction level; past the bound the reason is asked for, not a cut enforced. Each overhaul

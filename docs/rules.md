@@ -2,7 +2,7 @@
 
 # Rules
 
-The 174 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 175 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -180,3 +180,4 @@ The 174 rules in force, one per guidance note: each rule of the rule book (guida
 | `wrk-011` | Small merge conflicts are the integrator's: A small merge conflict at landing, one that is mechanical, keeps both sides or is in a regenerated file, is resolved by the integrator, and only a conflict that changes behaviour goes back to the worker. |
 | `wrk-012` | Fix small things where you find them: Any role that finds a small, obvious, uncontroversial fix (a doc or guidance line, a link, a config key, a typo, a stale generated file) makes it on the branch it is already working on and names it in its report, filing no issue and escalating nothing for it. |
 | `wrk-013` | Every mistake becomes a learning: Before a role ends its run, everything that went wrong in it that teaches something becomes a learning in the repository it works in: a rule or a guidance note of at most three sentences, right against wrong. |
+| `wrk-014` | No long invisible passes: No revision, critique or review pass the person cannot see runs longer than 30 seconds; act, show the result, fix in the open. |

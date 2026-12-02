@@ -3515,8 +3515,10 @@ def filing_check(root: Path, repo: str, command: str, door=None,
                          f"run `retro.py due --worktree {root.as_posix()}` ({REVIEW_HELP})")
     # A blessed run (a retro its blessing closed, an overhaul its report closed) holds nothing:
     # its findings stay fileable, open or closed. The filing stage decides (filing.go Gate).
+    # se.toml [retro] not_holding: open runs the owner set aside, which hold no filing (2 Dec 2026).
+    set_aside = set(se_table(root, "retro").get("not_holding") or [])
     runs = [{"number": number, "kind": kind, "comments": retro.bodies(door.comments(number))}
-            for kind in retro.RUN_KINDS for number in found[kind].open]
+            for kind in retro.RUN_KINDS for number in found[kind].open if number not in set_aside]
     if getattr(door, "missing", []):
         raise QueueError(f"work_tickets.py {command}: the open runs' comments are missing; read "
                          "them before filing")
