@@ -23,7 +23,9 @@ import (
 // The one acceptance (work model "One acceptance"): whether a commit's tree is acceptable on the
 // integration branch. Each check needs a passing verdict recorded on exactly its tree: the suite
 // (`work_tickets.py suite`: se.toml `[tests] checks`, the complete suite and the suites beside it)
-// and the public check unless se.toml turns it off. `deliver`, every `push`, the pre-push hook
+// and the public check unless se.toml turns it off. A tree that holds the owner's valid godmode
+// lease (lease.go) takes it in place of the suite's verdict, never of the public check's.
+// `deliver`, every `push`, the pre-push hook
 // (`verified`), `integrate` and CI's `check` job (`accept`) ask it; nothing else decides it.
 
 // The checks whose verdicts acceptance reads, as scripts/verdicts.py records them.
@@ -220,6 +222,10 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 	resolved, err := ResolvedVersions(root)
 	if err != nil {
 		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
+	}
+	if line := leaseLine(ctx, root, sha); line != "" {
+		fmt.Fprintf(leaseLog, "%s: the suite takes the owner's lease; the public check does not\n", line)
+		checks = checks[1:]
 	}
 	var refusals []string
 	for _, check := range checks {

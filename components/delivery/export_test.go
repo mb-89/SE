@@ -12,6 +12,9 @@ import (
 	publiccheck "se/components/public-check"
 )
 
+// ParseLease is the godmode lease line parseLease reads from a lease ref's commit.
+var ParseLease = parseLease
+
 // ForgetGh forgets which gh reaches GitHub, as a new process would, for a test that puts its own on
 // PATH.
 func ForgetGh() {

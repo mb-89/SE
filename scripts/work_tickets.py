@@ -4568,6 +4568,38 @@ def changed_checkout_refusal(changed: list[str]) -> str:
             "checkout during a run. Changed: " + ", ".join(changed))
 
 
+def leased_suite(root: Path) -> str:
+    """Godmode (godmode.py): where the clean checkout's tree holds the owner's valid lease, no test
+    runs; its suite verdict is recorded as passed and carries the lease's line, which is printed
+    and returned. "" where no lease holds, and the normal suite runs."""
+    commit = clean_commit(root)
+    if commit is None:
+        return ""
+    godmode = sibling("godmode")
+    lease = godmode.read(root, godmode.tree_of(root, commit), utc_now())
+    if lease is None:
+        return ""
+    verdicts = sibling("verdicts")
+    verdicts.record(root, SUITE_VERDICT, commit, True, None,
+                    resolved=verdicts.resolved_versions(root), godmode=lease.line())
+    print(f"{lease.line()}: suite verdict recorded as passed on commit {commit[:12]}; no test ran")
+    return lease.line()
+
+
+def landing_lease(root: Path, head: str):
+    """The owner's valid lease (godmode.py) on the tree of the pull request head `head`, origin's
+    leases fetched first; None where none holds."""
+    if not head:
+        return None
+    godmode = sibling("godmode")
+    godmode.fetch_all(root)
+    try:
+        tree = godmode.tree_of(root, head)
+    except godmode.LeaseError:
+        return None
+    return godmode.read(root, tree, utc_now())
+
+
 def battery_bypassed(root: Path) -> str:
     """TEMP-BYPASS, the owner's decision of 2 Dec 2026: while se.toml `[tests] temp_bypass` is set,
     no test runs; a clean commit's verdict is recorded as passed and marked bypassed. The summary
@@ -4593,7 +4625,7 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     differ (`checkout_state`), naming each file; a run that failed and changed it names both. Its
     verdict is recorded only on a checkout that still holds the commit it started on, which a
     changed one does not (record_suite_verdict)."""
-    if reason := battery_bypassed(root):
+    if reason := leased_suite(root) or battery_bypassed(root):
         return reason
     with checkout_held(root):
         before = checkout_state(root)
@@ -6657,10 +6689,15 @@ def integrate(
     branch = str(pull.get("headRefName", ""))
     if not branch:
         raise QueueError(f"Pull request #{pull_number} has no head branch")
-    feedback.phase(f"guard {branch} against its field report")
-    landing_guard(root, branch, report)
+    lease = landing_lease(root, str(pull.get("headRefOid", "")))
+    if lease is not None:
+        print(f"{lease.line()}: the field report's guard, the suite, the project checks and the "
+              "review gate take the owner's lease; the public check runs")
+    else:
+        feedback.phase(f"guard {branch} against its field report")
+        landing_guard(root, branch, report)
     read = None if handing_off else (lambda path: issue_api(root, tracker, path))
-    unhomed = unhomed_pieces(
+    unhomed = [] if lease is not None else unhomed_pieces(
         report, work_number, read, closed_by(str(pull.get("body") or ""), tracker, work_number)[0],
         str((work_issue or {}).get("body") or ""))
     if unhomed:
@@ -6727,14 +6764,15 @@ def integrate(
         issue_rule = landing_issue_rule(pull, pull_number, work_number, work_issue, tracker)
         feedback.phase("the generated-files check on the landing tree")
         generated = landing_generated_check(root)
-        feedback.phase("the API-surface proof on the landing tree")
-        surface_proof(root, report, base, "nothing was merged")
-        feedback.phase("the changed files a template claims, on the landing tree")
-        if (claimed := claimed_files_problem(root)) is not None:
-            raise QueueError(f"integrate: {claimed}; nothing was merged")
-        major_guide_gate(root, kind)
-        review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
-                    handing_off, pr_comments)
+        if lease is None:
+            feedback.phase("the API-surface proof on the landing tree")
+            surface_proof(root, report, base, "nothing was merged")
+            feedback.phase("the changed files a template claims, on the landing tree")
+            if (claimed := claimed_files_problem(root)) is not None:
+                raise QueueError(f"integrate: {claimed}; nothing was merged")
+            major_guide_gate(root, kind)
+            review_gate(root, branch, base, head, kind, issue_body, pull_number, remote, relay,
+                        handing_off, pr_comments)
         raised = raise_release_file(root, target, branch, base, kind)
         sync_version_copies(root, branch)
     except Exception:
@@ -6756,7 +6794,10 @@ def integrate(
         raise QueueError(reason)
 
     has_public_mirror = any(mirror.public for mirror in mirrors)
+    leased = [lease.tree] if lease is not None else []
     try:
+        if lease is not None:
+            leased.append(sibling("godmode").carry(root, lease, "HEAD").tree)
         suite_result = (None if handing_off else taken_verdict(root, remote, head)) or run_suite(
             root, read_ci=True, ci_skipped=CI_SKIPPED_ON_RELAY if (
                 handing_off and relay_door(root, remote) is not None) else "")
@@ -6764,7 +6805,9 @@ def integrate(
         if build_command:
             feedback.phase(f"output regeneration: {build_command}")
             run_project_command(root, build_command, "Output regeneration")
-        if check_commands and not has_public_mirror:
+        if check_commands and not has_public_mirror and lease is not None:
+            print(f"{lease.line()}: the project checks take the owner's lease")
+        elif check_commands and not has_public_mirror:
             feedback.phase("project checks")
             run_project_checks(root, check_commands, check_temporary_working_directory)
         if public_check_enabled(root):
@@ -6775,6 +6818,10 @@ def integrate(
             feedback.phase("the landing commit")
             write_landing_commit(root, base, title, message)
         landed = checked_git(root, "rev-parse", "HEAD").strip()
+        if lease is not None:  # the landed tree lands under the lease, which CI reads from origin
+            leased.append(sibling("godmode").carry(root, lease, landed).tree)
+            godmode_refs = [sibling("godmode").ref(tree) for tree in dict.fromkeys(leased)]
+            git_push(root, ["origin", *(f"{name}:{name}" for name in godmode_refs)])
         feedback.phase(f"push {landing}")
         push_gate(root, landing)
         guard_push(root, landing)
@@ -6801,6 +6848,7 @@ def integrate(
             "check_temporary_working_directory": check_temporary_working_directory,
             "landing_mode": mode, "took": took, "issue_rule": issue_rule, "generated": generated,
             "scope": scope, "result": report_result(report),
+            **({"godmode": list(dict.fromkeys(leased))} if leased else {}),
             **({"verdict_source": source} if without_ci else {}),
             **({"landing_once": True} if once else {}),
         }
@@ -7211,6 +7259,9 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     the session), the worker's worktree and branch removed and, with a door on a local device,
     what is unblocked started; in the cloud it starts nothing, whatever door it has."""
     target, landing = str(state["target"]), str(state["landing"])
+    if leased := [str(tree) for tree in state.get("godmode") or []]:
+        consumed = sibling("godmode").consume(root, leased)
+        print(f"Godmode lease consumed by the landing: {', '.join(consumed)}")
     tracker, remote = str(state["tracker"]), str(state["remote"])
     pull_number = int(state["pull_number"])
     work_number = int(state["work_number"]) if state.get("work_number") is not None else None
@@ -9606,6 +9657,26 @@ def run_push(root: Path, args: argparse.Namespace) -> int:
     return 0
 
 
+@command("godmode", "grant the owner's \"push this now\" lease: exactly <rev>'s tree passes every "
+                    "landing gate but the public check until the lease expires or a landing "
+                    "consumes it, each gate logging it (docs/fleet.md \"Godmode\"); the lease ref is "
+                    "pushed to origin, so CI's reuse decision reads it too",
+         OPTIONAL_WORKTREE,
+         arg("--rev", default="HEAD", help="the commit whose tree is leased (default HEAD)"),
+         arg("--reason", required=True, help="why the owner lands it now, in the owner's words"),
+         arg("--minutes", type=int, default=60, help="how long the lease holds (default 60)"))
+def run_godmode(root: Path, args: argparse.Namespace) -> int:
+    godmode = sibling("godmode")
+    try:
+        lease = godmode.grant(root, args.rev, args.reason, args.minutes, utc_now())
+    except godmode.LeaseError as error:
+        raise QueueError(str(error)) from None
+    print(f"Granted by the {lease.granted_by}: {lease.line()} on commit {lease.commit[:12]}")
+    git_push(root, ["origin", f"{godmode.ref(lease.tree)}:{godmode.ref(lease.tree)}"])
+    print(f"Pushed {godmode.ref(lease.tree)} to origin, where CI's reuse decision reads it")
+    return 0
+
+
 @command("verified", "the pre-push hook's guard: refuse a push of <commit> to a branch <remote "
                      "ref> where its tree is not acceptable on the integration branch, no passing "
                      "suite and public check recorded on it (acceptance); push runs the same "
@@ -10957,7 +11028,7 @@ COMPONENTS = tuple(sibling("se_components").Group(*group) for group in (
      "The integrator's and SE's work: integrate, the release SE asks for, ref maintenance, the suite and "
      "its budget, metrics, settings, starting work, the queue, the fleet and settings checks and the "
      "generated docs.",
-     ("integrate", "rehearse", "release", "release-trailer", "major-guide-gate", "refs request", "refs apply", "suite",
+     ("integrate", "rehearse", "release", "release-trailer", "major-guide-gate", "godmode", "refs request", "refs apply", "suite",
       "file-seconds", "test-seconds", "metrics", "config", "start", "claim", "unclaim", "box start", "box end", "box sweep", "session-title", "message write", "message read", "ready", "capacity", "queue", "turn-start", "dispatch", "fleet-check",
       "leftovers", "work-check", "settings-check", "settings-apply", "parity", "docs", "format")),
 ))

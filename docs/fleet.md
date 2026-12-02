@@ -436,3 +436,28 @@ owns each kind and the decision.
 
 Without gh the comments are read only for a risky change: the session saves them with its GitHub
 tools (`issue_read get_comments`) and passes them as `--pr-comments <file>`.
+
+## Godmode
+
+When the owner says "push this now", one exact tree lands past SE's own gates for a limited time:
+
+```sh
+uv run python scripts/work_tickets.py godmode --rev <commit> --reason "<the owner's words>" [--minutes 60]
+```
+
+- The lease ([scripts/godmode.py](../scripts/godmode.py)) is the ref `refs/godmode/<tree>`: a commit of
+  exactly that tree whose message records the tree, the grantor (the owner, by role), the reason and
+  the expiry. Every worktree shares it, and the command pushes it to origin.
+- Until it expires, the suite records a passing verdict that carries the lease's line; the
+  acceptance (`deliver`, `push`, the pre-push hook, integrate's push guard, CI's `accept`) takes the
+  lease in place of the suite's verdict ([components/delivery/lease.go](../components/delivery/lease.go));
+  `integrate` skips the field report's guard, the project checks, the surface proof, the claimed
+  files, the upgrade guide and the review gate; and CI's reuse decision
+  ([scripts/ci_reuse.py](../scripts/ci_reuse.py)) fetches the lease and decides `bypassed`. Each one
+  logs `godmode lease <tree> (<reason>, expires <time>)`.
+- The public check never takes a lease. Any other tree, and an expired lease, meets the normal gates.
+  `integrate` carries the lease to the landing tree it makes and consumes every lease it used when
+  the landing finishes.
+- GitHub's required status check `check` on main is GitHub's, not SE's: godmode covers SE's own
+  gates and CI's reuse decision, and CI's steps outside that decision (the issue rule, the release
+  kind, the commit gate, the field report) still run.

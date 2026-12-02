@@ -42,6 +42,7 @@ from typing import Callable
 
 import ci_trust
 import component_versions
+import godmode
 import se_script
 
 REUSE_EVENTS = ("pull_request", "push")  # every event but the nightly safety net (schedule)
@@ -109,7 +110,7 @@ class Event:
 
 @dataclass(frozen=True)
 class Decision:
-    suite: str  # run, reused or bypassed (TEMP-BYPASS, se.toml [tests] temp_bypass)
+    suite: str  # run, reused or bypassed (se.toml [tests] temp_bypass, or a godmode lease)
     why: str
     source: str = ""  # the earlier run's URL, where reused
     result: str = ""  # its result, success or failure, where reused
@@ -281,6 +282,18 @@ def api_of(env: dict[str, str]) -> Api:
                env["GITHUB_REPOSITORY"])
 
 
+def leased(root: Path) -> str:
+    """The line of the owner's valid godmode lease on this tree, fetched from origin (godmode.py),
+    or "" where none holds or it cannot be read: the normal decision follows."""
+    try:
+        tree = ci_trust.tree(root)
+        godmode.fetch(root, tree)
+        lease = godmode.read(root, tree, godmode.now_utc())
+    except (ci_trust.TrustError, godmode.LeaseError):
+        return ""
+    return lease.line() if lease is not None else ""
+
+
 def run_decide(root: Path, event: Event, api: Api | None, env: dict[str, str]) -> Decision:
     """The decision step: the earlier runs, read only where they may count; a key or a read
     that fails runs everything, with a warning. TEMP-BYPASS (the owner's decision of 2 Dec 2026):
@@ -290,6 +303,9 @@ def run_decide(root: Path, event: Event, api: Api | None, env: dict[str, str]) -
     if reason:
         print(f"::warning title=se battery bypassed::battery bypassed ({reason}); no test ran")
         return Decision("bypassed", f"battery bypassed ({reason})")
+    if lease := leased(root):
+        print(f"::warning title=se godmode lease::{lease}: the owner's lease on this tree; no test ran")
+        return Decision("bypassed", lease)
     if not reads_earlier_runs(event):
         return decide(event, "", [], lambda _: [])
     try:
