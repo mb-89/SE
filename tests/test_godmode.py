@@ -1,3 +1,4 @@
+# se:template se/python-test 1.0.0
 """The owner's godmode lease (scripts/godmode.py, docs/fleet.md "Godmode"): it holds for exactly its
 tree until it expires, and CI's reuse decision takes a leased tree as bypassed."""
 
