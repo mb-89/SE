@@ -31,6 +31,7 @@ import se_binary as se_binary_build  # noqa: E402
 import shell_door  # noqa: E402
 import spawn_guard  # noqa: E402
 import time_bound  # noqa: E402
+import battery_log  # noqa: E402
 
 # The test process reaches nothing beyond this machine, its collection included (tests/network_guard.py).
 network_guard.install()
@@ -337,9 +338,13 @@ def pytest_handlecrashitem(crashitem: str, report: pytest.TestReport, sched) -> 
     time_bound.crashed(crashitem, report, sched)
 
 
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    """Every collected test gets its time bound (tests/time_bound.py), one outside tests/ too."""
-    time_bound.mark(items, SETUP_WAIT_SECONDS, build_wait=SETUP_WAIT_SECONDS)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Every collected test gets its time bound (tests/time_bound.py), one outside tests/ too; the
+    files that passed before on unchanged inputs are left out (tests/battery_log.py `deselect`)."""
+    battery_log.deselect(config, items)
+    cap = config.getoption("timeout", None)
+    time_bound.mark(items, SETUP_WAIT_SECONDS, build_wait=SETUP_WAIT_SECONDS,
+                    cap=float(cap) if cap else None)
 
 
 @pytest.fixture
@@ -449,7 +454,8 @@ def obs(se_binary) -> Path:
     """
     with contextlib.ExitStack() as held:
         try:
-            held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+            with battery_log.step("obs: wait for the checkout lock"):
+                held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             pytest.fail(str(error))
         # Bringing SE's own checkout's obs module to its pin and building it is the suite's setup,
@@ -457,7 +463,8 @@ def obs(se_binary) -> Path:
         # machine's home, whose git configuration and gh login reach the module's and the adapter's
         # remotes; it installs the adapter into the suite's obs folder (OBS_LOCAL_FOLDER above),
         # through the se binary's render component, as a build installs it.
-        with pytest.MonkeyPatch.context() as patch, process_door.use(process_door.RealProcesses()):
+        with pytest.MonkeyPatch.context() as patch, process_door.use(process_door.RealProcesses()), \
+                battery_log.step("obs: sync, uv sync and install obs-html"):
             use_machine_home(patch)
             patch.setenv(git_door.VARIABLE, "real")
             finder = [sys.executable, str(ROOT / "scripts" / "se_modules.py")]
@@ -600,10 +607,14 @@ def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "distinct(answer): this test runs the lines of another yet asserts "
                                        "another answer, which it names (scripts/overhaul.py coverage)")
+    battery_log.open_log(config, ROOT)  # the live progress log, on the controller only
     if not hasattr(config, "workerinput"):
-        build_plugin_layouts(config)
-        place_kern()  # on the controller, before pytest-xdist starts the workers that collect
-        with git_door.use(git_door.RealGit()):  # the builds' key is this checkout's own tree
+        with battery_log.step("build the plugin layouts"):
+            build_plugin_layouts(config)
+        with battery_log.step("place kern at its pin"):
+            place_kern()  # on the controller, before pytest-xdist starts the workers that collect
+        with battery_log.step("build the se binary and the template engine"), \
+                git_door.use(git_door.RealGit()):  # the builds' key is this checkout's own tree
             place_tree_builds()  # built from components/, with kern at its pin
     with git_door.use(git_door.RealGit()):
         fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it

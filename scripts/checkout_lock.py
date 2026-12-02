@@ -106,22 +106,49 @@ def _unlock(handle) -> None:
 @contextlib.contextmanager
 def exclusive(path: Path, seconds: float) -> Iterator[None]:
     """Hold the lock of the file `path` (created where missing) for the body, across processes;
-    a holder that dies lets go. Fails past `seconds` of waiting, naming the file."""
+    a holder that dies lets go. Fails past `seconds` of waiting, naming the file.
+
+    A wait that gives up leaves its handle to the waiting thread, which lets go of the lock and
+    closes the handle if it ever gets it: closing a handle while another thread waits on it in
+    LockFileEx blocks on Windows until the lock is granted, which hung every refused wait."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handle = open(path, "a+b")
     try:
         if not _try_lock(handle):
-            taken = threading.Event()
-            waiter = threading.Thread(target=lambda: (_lock(handle), taken.set()), daemon=True)
-            waiter.start()
-            if not taken.wait(seconds):
+            if not _wait(handle, seconds):
+                handle = None  # the waiting thread owns it now
                 raise Locked(f"{path} is still locked after {seconds} s")
         try:
             yield
         finally:
             _unlock(handle)
     finally:
+        if handle is not None:
+            handle.close()
+
+
+def _wait(handle, seconds: float) -> bool:
+    """Whether a thread blocked on the lock gets it within `seconds`; where it does not, the
+    thread keeps the handle and lets go of the lock and the handle once it gets it."""
+    taken, decided = threading.Event(), threading.Lock()
+    abandoned = []
+
+    def wait() -> None:
+        _lock(handle)
+        with decided:
+            if not abandoned:
+                taken.set()
+                return
+        _unlock(handle)
         handle.close()
+
+    threading.Thread(target=wait, daemon=True).start()
+    taken.wait(seconds)
+    with decided:
+        if taken.is_set():
+            return True
+        abandoned.append(True)
+        return False
 
 
 def lock_path(root: Path) -> Path:

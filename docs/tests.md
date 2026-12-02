@@ -359,3 +359,35 @@ components/ and 8 suites beside:
 | templates/work.md | 20 | 15 | 4 |
 | components/checks/hygiene.go | 80 | 2 | 2 |
 | scripts/verdicts.py | 84 | 16 | 1 |
+
+## Progress log
+
+Every suite run writes a log a person can read while it runs; `suite` names its path at its start
+(`Phase: progress log: ...`). In SE's checkout, which ignores `.se/`, it is `.se/battery/suite.log`;
+elsewhere `se-battery/` in the checkout's git directory ([scripts/battery.py](../scripts/battery.py),
+[tests/battery_log.py](../tests/battery_log.py)).
+
+- **What it holds:** each check's, each suite beside's and the setup's start and end; per test file
+  its `START` and `END` with its seconds, verdict, worker, slowest test and the count of files done.
+- **The setup steps** of each xdist worker are there too: the obs fixture and its wait for the
+  checkout's lock.
+- **Go** packages each get a `GO START` and `GO END` from `go test -json`, whose raw events stream
+  live into `<suite>.jsonl` beside the log. Each part ends with a durations table, slowest first.
+- **A file still running** has a `START` and no `END`; a run that stopped names it `UNFINISHED`.
+- **A plain `pytest`** writes the same lines to `.se/battery/pytest.log`.
+
+## Resuming the battery
+
+A rerun of `suite` runs only what is new, failed or not run yet. Each test file and Go package that
+ends records its verdict in `verdicts.json` beside the log, keyed on the hash of what it tests.
+
+A later run outside `suite --full` skips each whose key is unchanged since it passed. So a battery
+that stopped halfway goes on where it stopped instead of starting over; the goal stays one clean pass.
+
+- **A test file's key** hashes the files it and the harness (every `conftest.py`) reach and the data
+  files their strings name, its own folders' files, and the `[tests.selection]` paths that concern
+  it, se.toml and se.lock: what impact selection reads.
+- **A Go package's key** hashes its files, its module's local dependencies' files, go.mod and
+  go.sum and, for a package that reads SE's root, every tracked file outside its module.
+- **A full run** (`suite --full`, CI's nightly) resumes nothing and records every verdict anew;
+  deleting `verdicts.json` does the same for one run.
