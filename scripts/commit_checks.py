@@ -13,8 +13,9 @@ Each entry is a check's name and its command, an argument array run without a sh
 argument stands for the SE that runs, so a project's check names SE's scripts with no SE clone
 and no pin (`["uv", "run", "--no-project", "python", "<se>/scripts/readme.py", "check"]`), and SE's
 `scripts/` leads `PYTHONPATH` for every check. The hook runs
-every check in a copy of the index, the tree the commit records, with the repository's git
-variables removed, so neither an unstaged edit nor the working tree's untracked files decide. The
+the checks side by side on the tree the commit records, with the repository's git variables
+removed, so neither an unstaged edit nor the working tree's untracked files decide: in the checkout
+itself where it holds exactly the index (`matches_index`), else in a copy of the index. The
 table is read from the staged `se.toml`, the settings the commit itself carries.
 
 Exit code 0 where every check passed or none is named, 1 where one failed (each failure names its
@@ -180,6 +181,17 @@ def resolved(command: list[str]) -> list[str]:
     return [part.replace(SE_PLACEHOLDER, SE_ROOT.as_posix()) for part in command]
 
 
+def matches_index(root: Path) -> bool:
+    """Whether the working tree of `root` holds exactly the staged tree: no unstaged change and no
+    untracked file, so the checks may run in it rather than in a written copy, which costs a fresh
+    read of every file (on Windows tens of seconds)."""
+    try:
+        return not git(root, "diff", "--name-only", "-z", "--ignore-submodules=all") and not git(
+            root, "ls-files", "-z", "--others", "--exclude-standard")
+    except SetupError:
+        return False
+
+
 def run(root: Path, out=None, err=None) -> int:
     """Every commit check of the staged tree of `root`; the exit code the module docstring names."""
     out, err = out or sys.stdout, err or sys.stderr
@@ -195,6 +207,8 @@ def run(root: Path, out=None, err=None) -> int:
         return 1
     if not named:
         return 0
+    if matches_index(root):
+        return run_checks(named, root, out, err)
     with tempfile.TemporaryDirectory(prefix="se-commit-checks-") as copy:
         folder = Path(copy)
         write_tree(entries, contents, folder)
@@ -207,15 +221,24 @@ def run(root: Path, out=None, err=None) -> int:
 
 
 def run_checks(named: dict[str, list[str]], folder: Path, out, err) -> int:
-    """Run each check of `named` in the staged copy `folder`; the exit code the module docstring names."""
-    failed = 0
-    for name, command in named.items():
-        shown = " ".join(command)
+    """Run the checks of `named` side by side in the staged copy `folder`, reporting each in the
+    table's order; the exit code the module docstring names."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(command: list[str]) -> subprocess.CompletedProcess | OSError:
         try:
-            result = process_door.run(resolved(command), cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
-                                     capture_output=True, text=True, errors="replace", check=False)
+            return process_door.run(resolved(command), cwd=folder, env=environment(), stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, errors="replace", check=False)
         except OSError as error:
-            print(f"commit check {name}: error: `{shown}` cannot start: {error}; refusing the "
+            return error
+
+    with ThreadPoolExecutor(max_workers=max(1, len(named))) as pool:
+        results = list(pool.map(one, named.values()))
+    failed = 0
+    for (name, command), result in zip(named.items(), results):
+        shown = " ".join(command)
+        if isinstance(result, OSError):
+            print(f"commit check {name}: error: `{shown}` cannot start: {result}; refusing the "
                   f"commit (se.toml [{TABLE}] {name})", file=err)
             failed = max(failed, 2)
             continue

@@ -40,8 +40,10 @@ def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(go_door.shutil, "which", lambda name: "/usr/bin/go" if name == "go" else None)
     monkeypatch.chdir(root)
     go_door.tree_key.cache_clear()
+    go_door.shared_path.cache_clear()
     yield root
     go_door.tree_key.cache_clear()
+    go_door.shared_path.cache_clear()
 
 
 def session_binary(root: Path) -> str:
@@ -87,6 +89,7 @@ def test_the_tree_binary_is_built_once_per_tree_and_anew_where_the_tree_changed(
     assert go_door.tree_binary(tree) == first and builds(fake_processes) == 1
     (tree / "components" / "cmd" / "se" / "main.go").write_text("package main\n\nfunc main() {}\n", encoding="utf-8")
     go_door.tree_key.cache_clear()  # a later process, on the changed tree
+    go_door.shared_path.cache_clear()
     second = go_door.tree_binary(tree)
     assert second != first and Path(second).is_file() and builds(fake_processes) == 2
     assert not Path(first).parent.exists(), "the earlier tree's build is removed"
@@ -129,8 +132,10 @@ def test_the_hooks_check_runs_the_trees_binary_in_ses_own_checkout_and_the_sessi
     (se / "components" / "cmd" / "se").mkdir(parents=True)
     (se / "components" / "go.mod").write_text("module se/components\n", encoding="utf-8")
     go_door.tree_key.cache_clear()
+    go_door.shared_path.cache_clear()
     stub(go_door.tree_path(se), "tree")
     go_door.tree_key.cache_clear()
+    go_door.shared_path.cache_clear()
     stub(home / ".se" / "bin" / "se", "machine")
     project.mkdir()
 

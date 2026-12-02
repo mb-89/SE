@@ -199,8 +199,11 @@ func Check(o *Options, out io.Writer) (*Report, error) {
 	}
 	var files []File
 	var allow []*AllowEntry
+	var clean *cleanStore
 	if o.Staged || o.Rev != "" {
-		if files, err = repo.TreeFiles(o.Rev, o.Staged); err != nil {
+		clean = openClean(repo, patterns)
+		skip := func(path, sha string) bool { return path != AllowFile && clean.clean(sha) }
+		if files, err = repo.TreeFiles(o.Rev, o.Staged, skip); err != nil {
 			return nil, err
 		}
 		text := ""
@@ -225,7 +228,8 @@ func Check(o *Options, out io.Writer) (*Report, error) {
 	}
 	allow = append(allow, local.Allow...)
 	found := len(report.Hits)
-	scanFiles(files, patterns, allow, report, o.Digests)
+	scanFiles(files, patterns, allow, report, o.Digests, clean)
+	clean.save()
 	if o.Remote != "" { // a push's refusal names the commit whose tree it read
 		commit, err := repo.CommitOf(o.Rev)
 		if err != nil {

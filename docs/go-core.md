@@ -390,8 +390,12 @@ darwin is built, not tested. The binary is fetched into
   one changed file 0.9 to 1.0 s), so its own changes run.
 - **SE's own checkout's checks and tests:** a call made inside SE's checkout runs the binary built
   from its tree, kept per tree in `.se/.runtime/tree-se/<key>` (`own_checkout` and `tree_binary`
-  in [scripts/go_door.py](../scripts/go_door.py); the hooks' `se-check` through it), as CI builds
-  it: the session's binary, one release, can predate the tree it checks.
+  in [scripts/go_door.py](../scripts/go_door.py)), as CI builds it: the session's binary, one
+  release, can predate the tree it checks. The git hooks instead run the binary of the staged Go
+  sources, kept per key in the clone's git directory and shared by its worktrees
+  ([.githooks/se-binary](../.githooks/se-binary)), and hand it to every check they start
+  (`SE_TREE_BINARY`), so no hook builds twice; the commit hooks run the newest one built where the
+  staged tree's is not built yet and build it in the background, and the push hook waits for it.
 - **The release matches the checkout:** a session runs the release its `release.toml` names, so
   a change to the binary's code without a new version runs the old binary against the new wiring
   (`se-v0.1.0` predated the component `retro-due`, and its core refused main's wiring). SE's suite
