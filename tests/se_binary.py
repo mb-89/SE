@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,6 +49,12 @@ def build_library(built: Path) -> str:
     return go_door.go_build(built, "./cmd/libse", "-buildmode=c-shared", root=ROOT)
 
 
+def battery_bypassed() -> bool:
+    """TEMP-BYPASS: whether se.toml [tests] temp_bypass is set (the owner's decision of 2 Dec 2026)."""
+    settings = tomllib.loads((ROOT / "se.toml").read_text(encoding="utf-8"))
+    return bool((settings.get("tests") or {}).get("temp_bypass"))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Place kern at its pin and build the binary and the library of this tree where they are
     missing; exit code 1 where any of it failed."""
@@ -61,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"se_binary: in place: {target}")
             continue
         if error := make(target):
+            if make is build_library and battery_bypassed():
+                # TEMP-BYPASS: only the tests load the library, and no test runs.
+                print(f"se_binary: battery bypassed, library not built: {error}", file=sys.stderr)
+                continue
             print(f"se_binary: {error}", file=sys.stderr)
             return 1
         print(f"se_binary: built: {target}")
