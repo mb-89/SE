@@ -150,10 +150,43 @@ def tree_key(root: Path = ROOT) -> str:
     return digest.hexdigest()[:16]
 
 
+#: The Go sources the binary is built from, as .githooks/se-binary names them to git.
+GO_SOURCES = (":(glob)components/**/*.go", ":(glob)components/**/*.mod", ":(glob)components/**/*.sum",
+              ":(exclude,glob)components/**/*_test.go", ":(exclude,glob)components/**/testdata/**")
+
+
+@functools.cache
+def shared_path(root: Path = ROOT) -> Path | None:
+    """Where .githooks/se-binary keeps the binary of `root`'s staged Go sources, in the store of the
+    clone's git directory its worktrees share, by the same key (git's ids of GO_SOURCES and kern's
+    commit), so a binary the hooks or this door build is the other's too; None where the working
+    tree's Go sources are not the index's, or git cannot say, whose binary `tree_key` names."""
+    import git_door
+
+    try:
+        listed = git_door.output("ls-files", "-s", "--", *GO_SOURCES, root=root)
+        changed = git_door.output("diff", "--name-only", "--", "components", root=root)
+        untracked = git_door.output("ls-files", "-o", "--exclude-standard", "--", "components/*.go", root=root)
+        common = git_door.output("rev-parse", "--path-format=absolute", "--git-common-dir", root=root,
+                                 binary=False).strip()
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        return None
+    if changed or untracked or not common:
+        return None
+    try:
+        kern = (Path(root) / ".se" / "modules" / "kern" / ".git" / "HEAD").read_text(encoding="utf-8").splitlines()[0].strip()
+    except (OSError, IndexError):
+        kern = ""
+    kern = kern[:12] if kern and all(c in "0123456789abcdef" for c in kern) else "none"
+    key = hashlib.sha1(b"blob %d\0" % len(listed) + listed).hexdigest()  # git hash-object of the listing
+    return Path(common) / "se-tree" / f"{key}-{kern}" / ("se.exe" if os.name == "nt" else "se")
+
+
 def tree_path(root: Path = ROOT) -> Path:
-    """Where the binary of `root`'s tree is kept: a folder of its build key, so a changed tree
-    builds anew and an unchanged one builds nothing."""
-    return Path(root) / TREE_FOLDER / tree_key(root) / ("se.exe" if os.name == "nt" else "se")
+    """Where the binary of `root`'s tree is kept: the clone's shared store where the working tree's
+    Go sources are the index's (`shared_path`), else a folder of its build key in the checkout, so a
+    changed tree builds anew and an unchanged one builds nothing."""
+    return shared_path(root) or Path(root) / TREE_FOLDER / tree_key(root) / ("se.exe" if os.name == "nt" else "se")
 
 
 def go_build(target: Path, package: str, *flags: str, root: Path = ROOT) -> str:
@@ -202,12 +235,13 @@ def tree_binary(root: Path = ROOT) -> str | None:
         return str(built)
     if shutil.which("go") is None:
         return None
-    if error := go_build(built, "./cmd/se", root=root):
+    if error := go_build(built, "./cmd/se", "-ldflags=-s -w", root=root):
         print(f"go_door: the binary of this tree could not be built, so the session's runs: {error}", file=sys.stderr)
         return None
-    for earlier in built.parent.parent.iterdir():
-        if earlier != built.parent:
-            shutil.rmtree(earlier, ignore_errors=True)  # one a running process holds stays
+    if built.parent.parent == Path(root) / TREE_FOLDER:  # the shared store keeps other worktrees' keys
+        for earlier in built.parent.parent.iterdir():
+            if earlier != built.parent:
+                shutil.rmtree(earlier, ignore_errors=True)  # one a running process holds stays
     return str(built)
 
 
