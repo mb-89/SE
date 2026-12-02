@@ -78,7 +78,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/gh_rest.py` | GitHub's REST API | gh's porcelain answers | Go `delegation`: through kern's GitHub component, its REST backend ([The order](#the-order), kern's ticket) |
 | `scripts/git_door.py` | git | git's answers | door: git's, kern's `kern/git` in Go |
 | `scripts/go_door.py` | the `se` binary | the Go components' answers | door: the Go components' |
-| `scripts/godmode.py` | the owner's grant, git | the lease ref of a tree | Go `delivery`: the lease the acceptance takes (`components/delivery/lease.go`) |
+| `scripts/godmode.py` | git, the owner's lease refs (`refs/godmode/<tree>`) | a lease ref on origin, its consumption at landing | Go `delivery`: the owner's exact-tree lease, beside the landing gates |
 | `scripts/host-limits.toml` | | | data: the hosts' documented limits, with `host_size.py` |
 | `scripts/host_registrations.py` | each host's configuration | rows for the doctor | Go `start`: the doctor's probe |
 | `scripts/host_size.py` | the generated layout, `host-limits.toml` | a report | Go `checks`: the layout's size |
@@ -86,7 +86,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/hosts.py` | the environment, a hook payload | the host and the project | Go `start`: the host table, which `hosts.sh` keeps for the shell |
 | `scripts/hosts.sh` | the environment, a hook payload | the host and the project | launcher: the host table the hooks source |
 | `scripts/hygiene.py` | the se binary | the deprecated forward to `se hygiene` | Go `checks`: ported (`components/checks`); the forward goes with the next major |
-| `scripts/impact_selection.py` | the change and the tracked sources, read by its caller | the tests a change can affect | Go `integration`: the selected runs |
+| `scripts/impact_selection.py` | git's changed files, the Python import graph, `go list`, se.toml `[tests.selection]` | the test files, suites beside and Go packages a change reaches | Go `delivery`: the suite's selection, beside the suite |
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |
