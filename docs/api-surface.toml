@@ -274,6 +274,7 @@
     "--session",
     "--tags",
     "--tail-file",
+    "--tail-guidance",
     "--template",
     "check",
     "collect",

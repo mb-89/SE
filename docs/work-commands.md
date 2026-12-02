@@ -190,7 +190,7 @@ what docs/guidance.md refuses in them; forget clears a session's record.
 | Command | Usage | What it does |
 |---|---|---|
 | `se_guidance.py check` | `se_guidance.py check [--root ROOT]` | find what docs/guidance.md refuses in the guidance trees |
-| `se_guidance.py collect` | `se_guidance.py collect (--template TEMPLATE \| --tags TAGS) [--json] [--session SESSION] [--page PAGE] [--root ROOT] [--tail-file TAIL_FILE]` | print the guidance a template or a set of tags gets, general first |
+| `se_guidance.py collect` | `se_guidance.py collect (--template TEMPLATE \| --tags TAGS) [--json] [--session SESSION] [--page PAGE] [--root ROOT] [--tail-file TAIL_FILE] [--tail-guidance SLOT]` | print the guidance a template or a set of tags gets, general first |
 | `se_guidance.py forget` | `se_guidance.py forget --session SESSION [--root ROOT]` | clear a session's guidance record, so the next call prints every note |
 | `se_guidance.py pin` | `se_guidance.py pin [--root ROOT]` | write tests/guidance-pins.yaml, every template's resolution |
 | `se_guidance.py project` | `se_guidance.py project [--root ROOT]` | write each tool file the notes implement, its generated part from them |

@@ -5,15 +5,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"kern/v4/cli"
 	"kern/v4/components/github"
 )
 
 var addCommands sync.Once
+
+// guidanceRuns counts the runs of se_guidance.py the commands ask for.
+var guidanceRuns int
 
 // privateAddress is an address of no example domain, spelled in halves so the public check reads
 // no address in this file.
@@ -26,13 +31,19 @@ func run(t *testing.T, args ...string) (string, string, int) {
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
 	saved, savedRun := guidanceNotes, runPython
 	guidanceNotes = func(_, _ string, t *Template) []any {
+		guidanceRuns++ // it stands for a run of se_guidance.py collect --json
 		return []any{Object{{"name", "a-note"}, {"path", "guidance/a-note.md"}, {"text", "Say it plainly."}}}
 	}
 	// SE's Python the commands ask where Go has no port: the guidance pages, the public check
 	runPython = func(_, _, script string, args ...string) (string, error) {
 		switch filepath.Base(script) {
 		case "se_guidance.py":
-			tail, _ := os.ReadFile(args[len(args)-1])
+			guidanceRuns++
+			tail, _ := os.ReadFile(args[slices.Index(args, "--tail-file")+1])
+			if at := slices.Index(args, "--tail-guidance"); at >= 0 {
+				named := "[\n    {\n      \"name\": \"a-note\",\n      \"path\": \"guidance/a-note.md\"\n    }\n  ]"
+				tail = []byte(strings.ReplaceAll(string(tail), `"`+args[at+1]+`"`, named))
+			}
 			return "Guidance for the template " + args[2] + ": 1 note, general before specific.\n" + string(tail), nil
 		case "public_check.py":
 			request, _ := os.ReadFile(args[len(args)-1])
@@ -107,6 +118,48 @@ func TestTheCommandCheckRefusesAndRendersAsAFilingWould(t *testing.T) {
 	out, _, code = run(t, "check", "--action", "message.send", "--body", "field report in PR #7 for b")
 	if code != 0 || strings.TrimSpace(out) != "delivery-notice: no findings" {
 		t.Fatalf("check --action answers %d:\n%s", code, out)
+	}
+}
+
+// A script runs with the interpreter uv found, kept for a day; where none is kept and uv names
+// none, through uv itself.
+func TestScriptsRunWithTheInterpreterUvFoundKept(t *testing.T) {
+	cache := t.TempDir()
+	for _, name := range []string{"LOCALAPPDATA", "XDG_CACHE_HOME", "HOME"} {
+		t.Setenv(name, cache)
+	}
+	saved := Program
+	t.Cleanup(func() { Program = saved })
+	asked := 0
+	Program = func(_, name string, args ...string) (string, string, error) {
+		asked++
+		return "", "", fmt.Errorf("no %s here", name)
+	}
+	if name, lead := python("."); name != "uv" || strings.Join(lead, " ") != "run --no-project python" || asked != 1 {
+		t.Fatalf("with nothing kept and no uv answer, python is %s %v after %d asks", name, lead, asked)
+	}
+	interpreter := writeFile(t, filepath.Join(t.TempDir(), "python.exe"), "")
+	writeFile(t, pythonFile(), interpreter+"\n")
+	if name, lead := python("."); name != interpreter || lead != nil || asked != 1 {
+		t.Fatalf("with %s kept, python is %s %v after %d asks", interpreter, name, lead, asked)
+	}
+	old := time.Now().Add(-2 * pythonAge)
+	if err := os.Chtimes(pythonFile(), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if name, _ := python("."); name != "uv" || asked != 2 {
+		t.Fatalf("with a kept interpreter older than a day, python is %s after %d asks", name, asked)
+	}
+}
+
+// A filing fill without fields resolves its guidance notes once: the guided run that prints them
+// fills their names and paths into the instructions.
+func TestTheFilingFillWithoutFieldsRunsTheGuidanceOnce(t *testing.T) {
+	guidanceRuns = 0
+	out, _, code := run(t, "fill", "--filing", "delivery-notice")
+	want := "  \"guidance\": [\n    {\n      \"name\": \"a-note\",\n      \"path\": \"guidance/a-note.md\"\n    }\n  ],"
+	if code != 0 || guidanceRuns != 1 || !strings.Contains(out, want) || strings.Contains(out, guidanceSlot) {
+		t.Fatalf("fill --filing without fields ran the guidance %d times and answers %d:\n%s", guidanceRuns, code, out)
 	}
 }
 

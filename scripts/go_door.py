@@ -160,18 +160,30 @@ def shared_path(root: Path = ROOT) -> Path | None:
     """Where .githooks/se-binary keeps the binary of `root`'s staged Go sources, in the store of the
     clone's git directory its worktrees share, by the same key (git's ids of GO_SOURCES and kern's
     commit), so a binary the hooks or this door build is the other's too; None where the working
-    tree's Go sources are not the index's, or git cannot say, whose binary `tree_key` names."""
+    tree's Go sources are not the index's, or git cannot say, whose binary `tree_key` names. One git
+    process, the common directory read as the hook reads it: a process costs a Windows machine a
+    tenth of a second on every call through the door."""
     import git_door
 
-    try:
-        listed = git_door.output("ls-files", "-s", "--", *GO_SOURCES, root=root)
-        changed = git_door.output("diff", "--name-only", "--", "components", root=root)
-        untracked = git_door.output("ls-files", "-o", "--exclude-standard", "--", "components/*.go", root=root)
-        common = git_door.output("rev-parse", "--path-format=absolute", "--git-common-dir", root=root,
-                                 binary=False).strip()
+    try:  # -t tags each line: H the index's, C changed in the working tree, ? untracked
+        tagged = git_door.output("ls-files", "-s", "-t", "-m", "-o", "--exclude-standard", "--", *GO_SOURCES,
+                                 root=root)
     except (RuntimeError, OSError, subprocess.SubprocessError):
         return None
-    if changed or untracked or not common:
+    lines = tagged.splitlines(keepends=True)
+    if any(not line.startswith(b"H ") for line in lines):
+        return None
+    listed = b"".join(line[2:] for line in lines)
+    dotgit = Path(root) / ".git"
+    try:
+        named = dotgit.read_text(encoding="utf-8").strip() if dotgit.is_file() else ""
+    except OSError:
+        return None
+    if named.startswith("gitdir: "):
+        common = (dotgit.parent / named.removeprefix("gitdir: ")).resolve().as_posix().rsplit("/worktrees/", 1)[0]
+    else:
+        common = dotgit.as_posix() if dotgit.is_dir() else ""
+    if not common:
         return None
     try:
         kern = (Path(root) / ".se" / "modules" / "kern" / ".git" / "HEAD").read_text(encoding="utf-8").splitlines()[0].strip()

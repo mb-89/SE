@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,6 +47,37 @@ const treeNote = "---\nname: thing\nversion: 1.0.0\nkind: code\nreader: fleet\ns
 	"applies:\n  actions: [\"file.write\"]\n  paths: [\"things/*.txt\"]\n  marker_pattern: \"# thing .*\"\n" +
 	"adapter:\n  lines:\n    - pattern: \"# thing .*\"\n      first: true\n      says: \"the marker\"\n---\n\n"
 
+// countingGit is originGit, counting the `show`s of blobs it answers.
+type countingGit struct {
+	files originGit
+	shows int
+}
+
+func (g *countingGit) Run(ctx context.Context, cmd git.Command) (string, error) {
+	if slices.Contains(cmd.Args, "--no-textconv") {
+		g.shows++
+	}
+	return g.files.Run(ctx, cmd)
+}
+
+// A process reads a ref's templates once until a blob changes: a later call lists them and shows
+// nothing, and what one caller changes in its files the next does not read.
+func TestARefsTemplatesAreShownOnceUntilTheyChange(t *testing.T) {
+	root := t.TempDir()
+	note := treeNote + "## {{name}}.txt\n\n```text\n# thing {{version}}\n```\n"
+	g := &countingGit{files: originGit{"templates/thing.md": note}}
+	defer git.Use(g)()
+	first := gitFilesAt(root, "origin/main")
+	first["thing.md"] = "changed by its caller"
+	if second := gitFilesAt(root, "origin/main"); g.shows != 1 || second["thing.md"] != note {
+		t.Fatalf("a second read showed %d times and read %q", g.shows, second["thing.md"])
+	}
+	g.files["templates/thing.md"] = note + "More.\n"
+	if third := gitFilesAt(root, "origin/main"); g.shows != 2 || third["thing.md"] != note+"More.\n" {
+		t.Fatalf("a read after the blob changed showed %d times and read %q", g.shows, third["thing.md"])
+	}
+}
+
 // The scaffold reads the checkout's templates from its working tree, the tree the push gate reads,
 // not origin's integration branch, so a branch that changes a template scaffolds with the change;
 // a README beside the templates is no template and loads nothing (templateFile).
@@ -72,7 +104,7 @@ func TestTheScaffoldReadsTheWorkingTreesTemplatesAndAReadmeIsNoTemplate(t *testi
 	if err != nil {
 		t.Fatalf("scaffold answers %v, and wants the working tree's template, its README left out", err)
 	}
-	text := answer.(Scaffolded).Texts[filepath.Join("things", "x.txt")]
+	text := answer.(Scaffolded).Texts["things/x.txt"] // keyed by the request's path, `/`-separated
 	if !strings.Contains(text, "On the branch.") {
 		t.Fatalf("scaffold wrote %q, and wants the working tree's template, not origin/main's", text)
 	}

@@ -115,6 +115,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import tomllib
@@ -371,14 +372,14 @@ def read_note(source: Source, path: Path, findings: list[str]) -> Note | None:
 
 def read_templates(source: Source, templates: dict[str, Template], findings: list[str]) -> None:
     """The templates of `source`'s templates/ folder, each by name with its tags (an overlay's
-    added), as the Go engine reads their notes (`se template notes`); a note that does not read is
-    a finding."""
+    added), as the Go engine reads their notes (`se template notes`, `template_notes`); a note that
+    does not read is a finding."""
     folder = source.root / TEMPLATES
     if not folder.is_dir():
         return
     door = sibling("template_door")
     try:
-        notes = door.ask("notes", {"folder": str(folder.resolve()), "where": source.where(f"{TEMPLATES}/")})["notes"]
+        notes = template_notes(door, folder, source.where(f"{TEMPLATES}/"))
     except door.TemplateDoorError as error:
         findings.append(f"{error}")
         return
@@ -393,6 +394,45 @@ def read_templates(source: Source, templates: dict[str, Template], findings: lis
                             "dashes; fix the template's tags")
             tags = []
         templates[note["name"]] = Template(note["name"], frozenset(tags), where)
+
+
+#: Where `template_notes` keeps the engine's answer for a templates/ folder, one file per folder,
+#: below the home (a test's own home keeps its own).
+NOTES_CACHE = Path(".se") / "cache" / "template-notes"
+
+
+def template_notes(door, folder: Path, where: str) -> list[dict]:
+    """The engine's notes of the templates in `folder` (`se template notes`), kept under the home's
+    NOTES_CACHE by a digest of the folder's files and of the binary that read them, so a call that
+    changed neither starts no engine (a process costs a Windows machine a third of a second)."""
+    go_door = sibling("go_door")
+    engine = Path(go_door.binary(door.ROOT))
+    digest = hashlib.sha256(where.encode() + b"\0")
+    try:
+        stat = engine.stat()
+        digest.update(f"{engine.resolve()}\0{stat.st_size}\0{stat.st_mtime_ns}\0".encode())
+    except OSError:
+        digest.update(f"{engine}\0".encode())
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(folder).as_posix().encode() + b"\0" + path.read_bytes() + b"\0")
+    key = digest.hexdigest()
+    kept = Path.home() / NOTES_CACHE / (hashlib.sha256(str(folder.resolve()).encode()).hexdigest()[:16] + ".json")
+    try:
+        cached = json.loads(kept.read_text(encoding="utf-8"))
+        if cached.get("key") == key:
+            return cached["notes"]
+    except (OSError, ValueError, AttributeError, KeyError):
+        pass
+    notes = door.ask("notes", {"folder": str(folder.resolve()), "where": where})["notes"]
+    try:
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part = kept.with_name(f"{kept.stem}.{os.getpid()}.part")
+        part.write_text(json.dumps({"key": key, "notes": notes}), encoding="utf-8")
+        part.replace(kept)
+    except OSError:
+        pass  # a cache that cannot be written costs the next call the engine, nothing else
+    return notes
 
 
 def load(root: Path) -> Loaded:
@@ -867,9 +907,21 @@ def run_collect(options: argparse.Namespace) -> int:
         tail = options.tail_file.read_text(encoding="utf-8") if options.tail_file is not None else ""
     except OSError as error:
         raise Usage(f"se_guidance.py collect: cannot read --tail-file {options.tail_file} ({error})") from error
+    if options.tail_guidance:
+        tail = named_in(tail, options.tail_guidance, notes)
     print(delivered(root, notes, heading, session=options.session, page=options.page,
                     before=before, tail=tail), end="")
     return 0
+
+
+def named_in(tail: str, slot: str, notes: list[Note]) -> str:
+    """`tail` with the JSON string `slot` replaced by the notes' names and paths, as JSON indented
+    from the line that holds it: what `se templates fill` hands without fields, in one run."""
+    quoted = json.dumps(slot)
+    line = next((line for line in tail.splitlines() if quoted in line), "")
+    indent = line[:len(line) - len(line.lstrip(" "))]
+    named = json.dumps([{"name": note.name, "path": note.where} for note in notes], indent=2)
+    return tail.replace(quoted, named.replace("\n", "\n" + indent))
 
 
 def run_check(options: argparse.Namespace) -> int:
@@ -966,6 +1018,9 @@ def make_parser() -> argparse.ArgumentParser:
     collecting.add_argument("--tail-file", type=Path,
                             help="a text printed after the notes on the last page, such as the template "
                             "a draft hands over (`se templates draft`)")
+    collecting.add_argument("--tail-guidance", metavar="SLOT",
+                            help="with --tail-file: replace the JSON string SLOT in the tail with the "
+                            "notes' names and paths, as JSON (`se templates fill` without fields)")
     checking = commands.add_parser(
         "check", help="find what docs/guidance.md refuses in the guidance trees",
         description="Check every note of the trees: front matter, keys, names, tags, orphans, "

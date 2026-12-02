@@ -113,3 +113,9 @@
   that moves to the new test silently fakes the old test's real process and fails it elsewhere.
 - Windows PowerShell's `Set-Content -Encoding utf8` writes a BOM that breaks TOML and Python reads;
   rewrite files through Python or `[IO.File]::WriteAllText`, never `Set-Content`.
+- Time a built `se` from the tree store (`go_door.tree_binary()`), never from `%TEMP%`: a scanner
+  checks an executable there on every start, 5 to 14 s a run against 0.2 s for the same binary.
+- Before optimizing a slow script call, profile it once with `SE_KERN=off` beside it: 10 of 11 s were
+  a routed kern call waiting for a component instance that never attached, not the script's work.
+- A door test that reaches git takes `fake_git_door` in its fixture; while the battery is bypassed
+  only a focused run through the real conftest finds one that reaches real git.

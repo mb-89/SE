@@ -2,6 +2,7 @@ package template
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"kern/v4/cli"
 	"kern/v4/git"
@@ -334,7 +336,7 @@ func (c *command) draft(templates Catalog, name string) (int, error) {
 		if c.call.Bool("markdown") {
 			text = Draft(t)
 		}
-		guided, err := c.guided(t, text)
+		guided, err := c.guided(t, text, "")
 		if err != nil {
 			return 0, err
 		}
@@ -621,24 +623,73 @@ var guidanceNotes = func(se, root string, t *Template) []any {
 // Program runs one program the engine starts, name with args in dir: its stdout, its stderr and
 // an error where it fails to start or exits other than 0. It is the engine's one door to other
 // programs (SE's Python scripts through uv, gh); SE's test library (cmd/libse) hands each one to
-// its caller, as it does git.
+// its caller, as it does git. A script it starts runs its command directly (SE_KERN=off): the
+// engine is the call already, often inside kern's core, and routing it back through kern adds a
+// round trip, or kern's ten-second wait for a component instance that never attached.
 var Program = func(dir, name string, args ...string) (string, string, error) {
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "SE_KERN=off")
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
 	return stdout.String(), stderr.String(), err
 }
 
-// runPython runs one of SE's Python scripts through uv, as SE's hooks do, in dir; its stdout, or
-// an error with its stderr.
+// runPython runs one of SE's Python scripts in dir, as SE's hooks do through uv, with the
+// interpreter `uv run --no-project python` would start (`python`) where it is known, so a call
+// pays uv's resolution once a day rather than each time; its stdout, or an error with its stderr.
 var runPython = func(se, dir, script string, args ...string) (string, error) {
-	stdout, stderr, err := Program(dir, "uv", append([]string{"run", "--no-project", "python", script}, args...)...)
+	name, lead := python(dir)
+	stdout, stderr, err := Program(dir, name, append(append(lead, script), args...)...)
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) && name != "uv" { // the interpreter kept is gone: ask uv
+		os.Remove(pythonFile())
+		stdout, stderr, err = Program(dir, "uv", append([]string{"run", "--no-project", "python", script}, args...)...)
+	}
 	if err != nil {
 		return stdout, fmt.Errorf("%s: %v: %s", filepath.Base(script), err, strip(stderr))
 	}
 	return stdout, nil
+}
+
+// pythonAge is how long the interpreter uv found is kept before uv is asked again.
+const pythonAge = 24 * time.Hour
+
+// pythonFile is where the interpreter uv found is kept: se/python.path in the user's cache.
+func pythonFile() string {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "se", "python.path")
+}
+
+// python is the program and its leading arguments that run a script as `uv run --no-project
+// python` does: the interpreter kept in pythonFile where it is younger than pythonAge and still
+// there, else the one `uv python find` names in dir, kept for the next call; uv itself where
+// neither answers.
+func python(dir string) (string, []string) {
+	file := pythonFile()
+	if info, err := os.Stat(file); err == nil && time.Since(info.ModTime()) < pythonAge {
+		if data, err := os.ReadFile(file); err == nil {
+			if found := strings.TrimSpace(string(data)); isFile(found) {
+				return found, nil
+			}
+		}
+	}
+	if out, _, err := Program(dir, "uv", "python", "find"); err == nil {
+		if found := strings.TrimSpace(out); isFile(found) {
+			if file != "" && os.MkdirAll(filepath.Dir(file), 0o755) == nil {
+				part := fmt.Sprintf("%s.%d", file, os.Getpid())
+				if os.WriteFile(part, []byte(found+"\n"), 0o644) == nil && os.Rename(part, file) != nil {
+					os.Remove(part)
+				}
+			}
+			return found, nil
+		}
+	}
+	return "uv", []string{"run", "--no-project", "python"}
 }
 
 // ImportsFile lists the templates a templates/ folder imports from their source tools.
