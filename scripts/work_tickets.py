@@ -68,7 +68,7 @@ BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(
 TESTED_AGAINST_PATTERN = re.compile(r"\*\*Tested against `[^`\n]+`:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
 #: The field report's Branch, the pull request's head branch: `**Branch:** `<branch>``.
 REPORT_BRANCH_PATTERN = re.compile(r"\*\*Branch:\*\*[ \t]*`([^`\n]+)`")
-RELEASE_KIND_PATTERN = re.compile(r"\*\*Release kind:\*\*[ \t]*(\w*)[ \t]*[—–:,-]*[ \t]*([^\n]*)")
+RELEASE_KIND_PATTERN = re.compile(r"\*\*Release kind:\*\*[ \t]*(\w*)[ \t]*[Ã¢â‚¬â€Ã¢â‚¬â€œ:,-]*[ \t]*([^\n]*)")
 # A breaking change's line under Removed behaviour: one that starts with the marker, as a list item
 # or not; a quoted sentence that only names the marker inside it is none.
 BREAKING_PATTERN = re.compile(r"^\s*(?:[-*+]\s+)?\*\*Breaking:\*\*")
@@ -1776,7 +1776,7 @@ def release_kind_problems(report_body: str, issue_body: str | None,
     match = RELEASE_KIND_PATTERN.search(header)
     where = "header (above the first section): Release kind"
     if match is None:
-        return [f"{where} is missing; write **Release kind:** patch|minor|major — <reason>, "
+        return [f"{where} is missing; write **Release kind:** patch|minor|major Ã¢â‚¬â€ <reason>, "
                 "what changed decides it (work model, Release kind)"]
     kind, reason = match[1], match[2].strip()
     problems = []
@@ -1922,7 +1922,7 @@ RELEASE_KIND_LINE = f"{RELEASE_TRAILER}: {'|'.join(reversed(RELEASE_ORDER))}"
 
 def stated_release_kinds(text: str) -> list[str]:
     """The release kinds `text` states (work model, "Release kind"): each `Release-kind: <kind>`
-    trailer line, else the kind of a field report's `**Release kind:** <kind> — <reason>`; [] where
+    trailer line, else the kind of a field report's `**Release kind:** <kind> Ã¢â‚¬â€ <reason>`; [] where
     it states none. HTML comments are no statement. The one reader of a stated kind for every way
     into the integration branch: a merge's message (merge_release_kind), CI's gate on a pull
     request's description (`se delivery pr-issues --release-kind`, through components/template's
@@ -3263,7 +3263,7 @@ SE_ROOT = Path(__file__).resolve().parents[1]
 
 
 def own_scripts(repo: str) -> bool:
-    """Whether a bare `scripts/…` path in an issue of `repo` names se's own scripts: only in an
+    """Whether a bare `scripts/Ã¢â‚¬Â¦` path in an issue of `repo` names se's own scripts: only in an
     issue of se's own repository; elsewhere it may be that repository's."""
     own = remote_repo(SE_ROOT)
     return own is not None and api_repo(own).lower() == api_repo(repo).lower()
@@ -4152,6 +4152,7 @@ class BesideRun:
     output: str  # stdout and stderr, stripped
     setup_seconds: float | None = None  # the suite's setup, outside the budget; None: none ran
     setup_failed: bool = False  # the setup failed, so the suite did not run
+    skipped: str = ""  # the line naming why the selection skipped it after its setup
 
     def timing(self) -> str:
         return (f"{self.seconds:.1f} s (target {self.suite.target_seconds:g} s, "
@@ -4189,10 +4190,11 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
     return clock() - started, result.returncode, (result.stdout + result.stderr).strip()
 
 
-def time_beside(root: Path, suite: BesideSuite) -> BesideRun:
+def time_beside(root: Path, suite: BesideSuite, selection=None) -> BesideRun:
     """Run a suite beside the complete suite once, in its directory, and time it. Its setup, a
     cold build, runs first and outside the budget; a failing setup fails the run, and the suite
-    does not run."""
+    does not run. A Go suite runs the packages `selection` reaches (narrowed_go); where it reaches
+    none the run is `skipped`, naming why."""
     setup_seconds = None
     if suite.setup:
         feedback.phase(f"{suite.name} setup: {' '.join(suite.setup)} in {suite.directory} "
@@ -4200,9 +4202,16 @@ def time_beside(root: Path, suite: BesideSuite) -> BesideRun:
         setup_seconds, returncode, output = run_beside_step(root, suite, suite.setup)
         if returncode != 0:
             return BesideRun(suite, 0.0, returncode, output, setup_seconds, setup_failed=True)
-    feedback.phase(f"{suite.name}: {' '.join(suite.command)} in {suite.directory} "
+    command, why = narrowed_go(root, suite, selection) if selection else (suite.command, "")
+    if why:
+        print(f"{suite.name}: {why}")
+    if command is None:
+        return BesideRun(suite, 0.0, 0, "", setup_seconds, skipped=(
+            f"{suite.name} skipped: the change since {selection.base} reaches none of its Go "
+            "packages; it runs nightly and with suite --full"))
+    feedback.phase(f"{suite.name}: {' '.join(command)} in {suite.directory} "
                    f"(limit {suite.limit_seconds:g} s)")
-    seconds, returncode, output = run_beside_step(root, suite, suite.command)
+    seconds, returncode, output = run_beside_step(root, suite, command)
     return BesideRun(suite, seconds, returncode, output, setup_seconds)
 
 
@@ -4248,6 +4257,129 @@ def beside_to_skip(root: Path, suites: tuple[BesideSuite, ...], full: bool) -> d
                          f"paths ({', '.join(suite.paths or ())}, {suite.where()}); it runs "
                          "nightly and with suite --full")
             for suite in conditional if not suite.guards(changed)}
+
+
+FULL_RUN = "a full run (suite --full, CI's nightly)"
+#: The files pytest collects as tests (impact_selection.TEST_FILE holds the suites beside too).
+TEST_FILE_NAME = re.compile(r"^tests/(?:.*/)?test_[^/]*\.py$")
+
+
+def test_files(root: Path) -> list[str]:
+    """The tracked test files pytest collects: what a selection counts against."""
+    return [path for path in checked_git(root, "ls-files", "-z", "tests").split("\0")
+            if TEST_FILE_NAME.match(path)]
+
+
+def suite_selection(root: Path, full: bool, command: list[str]):
+    """The tests this run selects (scripts/impact_selection.py, docs/tests.md "Selected runs"): read
+    once from the change since the integration branch, the tracked sources and se.toml
+    `[tests.selection]`; everything in a full run, where the change cannot be read or where the
+    suite `command` is not pytest, the runner whose files it narrows to."""
+    selector = sibling("impact_selection")
+    changed, base = changed_since_integration_branch(root)
+    if not any(Path(argument).stem == "pytest" for argument in command):
+        full_reason = "the suite command is not pytest, which the selection narrows"
+    else:
+        full_reason = FULL_RUN if full else ""
+    if full_reason or changed is None:
+        return selector.select(base, changed, {}, {}, selector.Rules(), full=full_reason)
+    listed = run_git(root, "ls-files", "-z")
+    if listed.returncode != 0:
+        return selector.select(base, changed, {}, {}, selector.Rules(),
+                               full=f"git ls-files failed: {listed.stderr.strip()}")
+    tracked = set(filter(None, listed.stdout.split("\0")))
+    files = sorted(path for path in tracked | changed if (root / path).is_file())
+    sources = {path: selector.python_source(path, (root / path).read_text(encoding="utf-8",
+                                                                          errors="replace"))
+               for path in files if path.endswith(".py") and path.startswith(("tests/", "scripts/"))}
+    go_texts: dict[str, list[str]] = {}
+    for path in files:
+        if path.endswith(".go"):
+            go_texts.setdefault(path.rsplit("/", 1)[0], []).append(
+                (root / path).read_text(encoding="utf-8", errors="replace"))
+    go = {package: selector.go_literals(texts) for package, texts in go_texts.items()}
+    return selector.select(base, changed, sources, go, selection_rules(root),
+                           settings_changed=tests_settings_changed(root, changed))
+
+
+def selection_rules(root: Path):
+    """se.toml `[tests.selection]`, validated; refuses, naming the key and the remedy."""
+    table = se_table(root, "tests").get("selection", {})
+    where = f"[tests.selection] in {root / 'se.toml'}"
+    everything = table.get("everything", [])
+    mapped = {key: table.get(key, {}) for key in ("map", "fixtures")}
+    unknown = sorted(set(table) - {"everything", "map", "fixtures"})
+    if (unknown or not isinstance(everything, list) or not all(isinstance(e, str) for e in everything)
+            or not all(isinstance(m, dict) and all(isinstance(v, list) and all(
+                isinstance(e, str) for e in v) for v in m.values()) for m in mapped.values())):
+        raise QueueError(f"{where} holds everything = [paths], [tests.selection.map] and "
+                         "[tests.selection.fixtures], each a path or a name to a list of paths "
+                         "(a folder ends with \"/\"); fix it")
+    return sibling("impact_selection").Rules(
+        tuple(everything), {k: tuple(v) for k, v in mapped["map"].items()},
+        {k: tuple(v) for k, v in mapped["fixtures"].items()})
+
+
+def tests_settings_changed(root: Path, changed: set[str]) -> bool:
+    """Whether se.toml's `[tests]` differs from the integration branch's; true where it cannot be read."""
+    if "se.toml" not in changed:
+        return False
+    shown = run_git(root, "show", f"{integration_ref(root)}:se.toml")
+    try:
+        return tomllib.loads(shown.stdout).get("tests") != se_table(root, "tests")
+    except tomllib.TOMLDecodeError:
+        return True
+
+
+def selected_beside(suites: tuple[BesideSuite, ...], selection) -> dict[str, str]:
+    """The suites beside a selected run skips: a pytest file of tests/ the selection does not hold."""
+    skipped = {}
+    for suite in suites:
+        files = [argument for argument in suite.command
+                 if argument.startswith("tests/") and argument.endswith(".py")]
+        if files and not any(selection.selects(file) for file in files):
+            skipped[suite.name] = (f"{suite.name} skipped: the change since {selection.base} "
+                                   f"reaches none of {', '.join(files)}; it runs nightly and with "
+                                   "suite --full")
+    return skipped
+
+
+GO_ALL = "./..."
+
+
+def narrowed_go(root: Path, suite: BesideSuite, selection) -> tuple[list[str] | None, str]:
+    """A Go suite's (`./...` in its command) command for the selection: its packages that hold or
+    depend on a selected one, read from `go list -test -deps` in its directory after its setup;
+    None where none is selected. The command as declared, with why, where everything is selected
+    or `go list` fails."""
+    if GO_ALL not in suite.command or selection.everything:
+        return suite.command, ""
+    directory = root / suite.directory
+    listed = process_door.run(
+        ["go", "list", "-test", "-f", "{{.Dir}}\t{{.ImportPath}}\t{{join .Deps \",\"}}", GO_ALL],
+        cwd=directory, shell=False, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", check=False, env=project_environment(root))
+    if listed.returncode != 0:
+        return suite.command, f"go list failed, so every package runs: {output_tail(listed.stderr)}"
+    rows = []
+    for line in listed.stdout.splitlines():
+        folder, import_path, deps = (line.split("\t") + ["", ""])[:3]
+        try:
+            relative = Path(folder).resolve().relative_to(root.resolve()).as_posix() if folder else ""
+        except ValueError:
+            continue
+        if relative:
+            rows.append((relative, import_path.split(" [")[0],
+                         " ".join(dep.split(" [")[0] for dep in deps.split(","))))
+    packages = sibling("impact_selection").go_dependents(selection.go, rows)
+    if not packages:
+        return None, ""
+    top = Path(suite.directory).as_posix()
+    patterns = ["." if package == top else "./" + (package if top == "." else
+                                                   package.removeprefix(top + "/"))
+                for package in packages]
+    index = suite.command.index(GO_ALL)
+    return [*suite.command[:index], *patterns, *suite.command[index + 1:]], ""
 
 
 #: The files se itself writes into a checkout, which no check counts as local work where they are
@@ -4352,9 +4484,11 @@ def refuse_leftover_folders(root: Path) -> None:
         )
 
 
-def record_suite_verdict(root: Path, commit: str | None, passed: bool, seconds: float) -> None:
+def record_suite_verdict(root: Path, commit: str | None, passed: bool, seconds: float,
+                         selection: dict | None = None) -> None:
     """Record the suite's verdict on `commit`'s tree and the versions the run resolved, where the
-    checkout still holds exactly it; a failure names each dependency that moved since the
+    checkout still holds exactly it, with the `selection` that ran where it was not everything
+    (impact_selection.Selection.record); a failure names each dependency that moved since the
     integration branch's last passing run (verdicts.moved_since_pass)."""
     verdicts = sibling("verdicts")
     resolved = verdicts.resolved_versions(root)
@@ -4364,9 +4498,11 @@ def record_suite_verdict(root: Path, commit: str | None, passed: bool, seconds: 
         print("Suite verdict not recorded: the checkout differs from a commit (changed or untracked "
               "files, or HEAD moved); commit, then run suite again to push the integration branch")
         return
-    tree = verdicts.record(root, SUITE_VERDICT, commit, passed, seconds, resolved=resolved)
+    tree = verdicts.record(root, SUITE_VERDICT, commit, passed, seconds, resolved=resolved,
+                           selection=selection)
     print(f"Suite verdict recorded: {'passed' if passed else 'failed'} on tree {tree[:12]} "
-          f"(commit {commit[:12]}, {len(resolved)} resolved versions)")
+          f"(commit {commit[:12]}, {len(resolved)} resolved versions"
+          f"{', a selected run' if selection else ''})")
 
 
 def resolve_dependencies(root: Path) -> None:
@@ -4669,6 +4805,9 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     the suite's, and refuses a failed one.
     A suite beside with `paths` runs only where the change touches one, or where `full`; a skip
     is one line in the output and the result (beside_to_skip).
+    Outside `full`, the suite runs only the test files the change can affect, a suite beside that
+    is one `tests/` file only where it is selected, and a Go suite only the packages it reaches
+    (suite_selection, docs/tests.md "Selected runs"); its verdict records that selection.
     A suite beside that passed without running a test, as its output reads (suite_runs.py), is
     named in one line after its time; its verdict stands.
     Records its verdict on HEAD's tree where the checkout holds exactly it (clean_commit);
@@ -4763,9 +4902,18 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
         record_suite_verdict(root, commit, False, 0.0)
         raise QueueError("The suite did not run: " + "\n".join(checks_failed))
     limit, target = budget.whole_limit, budget.whole_target  # the whole suite's (`[tests] shards`)
-    feedback.phase(f"complete suite: {' '.join(budget.command)} (limit {limit:g} s)")
-    result = time_suite(root, with_file_seconds(with_durations(budget.command, slowest_count),
-                                                record_file_seconds), keep_reports)
+    selection = suite_selection(root, full, budget.command)
+    command = with_file_seconds(with_durations(budget.command, slowest_count), record_file_seconds)
+    selected = [test for test in selection.tests if TEST_FILE_NAME.match(test)]
+    if selection.everything or selected:
+        feedback.phase(f"{'complete' if selection.everything else 'selected'} suite: "
+                       f"{' '.join(budget.command)} (limit {limit:g} s)")
+        result = time_suite(root, command if selection.everything else [*command, *selected],
+                            keep_reports)
+    else:
+        print("Suite skipped: the change selects no test file")
+        result = SuiteRun(0.0, 0, "no test selected", "no test selected", [],
+                          [] if keep_reports is not None else None)
     if keep_reports is not None:
         print(kept_reports_line(keep_reports, result.kept or []))
     seconds, output, parts = result.seconds, result.output, result.parts
@@ -4773,7 +4921,12 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     if spawns:
         print(spawns)
     skipped = beside_to_skip(root, budget.beside, full)
-    beside = [time_beside(root, suite) for suite in budget.beside if suite.name not in skipped]
+    if not selection.everything:
+        skipped.update(selected_beside(budget.beside, selection))
+    ran = [time_beside(root, suite, selection) for suite in budget.beside
+           if suite.name not in skipped]
+    skipped.update({run.suite.name: run.skipped for run in ran if run.skipped})
+    beside = [run for run in ran if not run.skipped]
     reference = suite_is_reference()
     ci, unknown = (None, "")
     if not reference and read_ci and ci_skipped:
@@ -4793,7 +4946,8 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     beside_failed = [run for run in beside if run.refusal()]
     pending = pending_expectations(root, pending_file)
     record_suite_verdict(root, commit, result.returncode == 0 and not beside_failed
-                         and not pending, seconds)
+                         and not pending, seconds, selection=None if selection.everything else {
+                             **selection.record(), "beside_skipped": sorted(skipped)})
     if pending:
         raise QueueError("The suite refuses a pending expectation:\n" + "\n".join(pending)
                          + f"\n{PENDING_REMEDY}")
@@ -4822,6 +4976,7 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     if own_lines:
         print(f"Suite output (last lines):\n{output_tail(own_lines)}")
     print(f"Suite time: {timing}")
+    print(selection.line(0 if selection.everything else len(test_files(root))))
     for run in beside:
         setup = ("" if run.setup_seconds is None
                  else f"; its setup {run.setup_seconds:.1f} s (not budgeted)")
@@ -5281,7 +5436,7 @@ FIELD_REPORT_IN = "<!-- se:field-report-in {number} -->"
 
 
 #: The footer a host's GitHub tool appends to a body it was told to write, at its end: a
-#: `---` rule and `_Generated by [<tool>](<url>)_`, or `🤖 Generated with [<tool>](<url>)` and a
+#: `---` rule and `_Generated by [<tool>](<url>)_`, or `Ã°Å¸Â¤â€“ Generated with [<tool>](<url>)` and a
 #: session link below it.
 TOOL_FOOTER = re.compile(
     r"\n*(?:^---[ \t]*\n+)?^(?:_Generated by \[[^\]\n]+\]\([^)\s]+\)_"
@@ -9853,7 +10008,7 @@ def rehearse(root: Path, base: str, gap: float, repo: str | None) -> str:
     if base in {target, "main"} or base.startswith((LANDING_PREFIX, REHEARSAL_PREFIX)):
         raise QueueError(
             f"work_tickets.py rehearse: {base} is no scratch branch; a rehearsal lands on a branch "
-            f"of its own, never on {target}, land/… or rehearse/…, such as --base rehearsal")
+            f"of its own, never on {target}, land/Ã¢â‚¬Â¦ or rehearse/Ã¢â‚¬Â¦, such as --base rehearsal")
     door = relay_door(root, remote)
     if door is None:
         raise QueueError(

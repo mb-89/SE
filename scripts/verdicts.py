@@ -78,10 +78,12 @@ def path(root: Path, check: str, tree_hash: str, resolved: dict[str, str] | None
 
 def record(root: Path, check: str, commit: str, passed: bool, seconds: float | None = None,
            carried_from: str | None = None, resolved: dict[str, str] | None = None,
-           bypassed: str | None = None, godmode: str | None = None) -> str:
+           bypassed: str | None = None, godmode: str | None = None,
+           selection: dict | None = None) -> str:
     """Record `check`'s verdict on `commit`'s tree, with the versions it `resolved`; the tree hash.
     `bypassed` marks a verdict a temporary bypass stands in for, where nothing ran; `godmode`, the
-    owner's lease line (godmode.py) that stands in for it."""
+    owner's lease line (godmode.py) that stands in for it; `selection`, the tests a selected run
+    ran and the base it selected against (impact_selection.py), absent where everything ran."""
     tree_hash = tree(root, commit)
     target = path(root, check, tree_hash, resolved)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -91,6 +93,8 @@ def record(root: Path, check: str, commit: str, passed: bool, seconds: float | N
         verdict["bypassed"] = bypassed
     if godmode:
         verdict["godmode"] = godmode
+    if selection:
+        verdict["selection"] = selection
     if carried_from:
         verdict["carried_from"] = carried_from
     if resolved:

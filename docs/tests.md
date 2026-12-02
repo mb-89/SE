@@ -322,3 +322,40 @@ it can change and takes the rest from an earlier run of the same tree
 - **Tested** against a fake of the runs and jobs API and through a local GitHub
   (`tests/test_ci_reuse.py`), with the steps of `check` that act on the decision run as the runner
   runs them.
+
+## Selected runs
+
+A worker's `suite`, `deliver`, `integrate` and CI's pull request runs run only the tests the change
+can affect; the complete battery runs on CI's nightly `schedule`, with `suite --full`, and wherever
+the selection cannot decide ([scripts/impact_selection.py](../scripts/impact_selection.py)).
+
+- **The change** is what the checkout holds against `origin/<integration branch>`: its commits
+  since their merge base and what is uncommitted, as the suites beside read it for their `paths`.
+- **Python** by its graph: a test file runs where it, or a module it reaches through `import`, a
+  `sibling("<name>")` or a `"<name>.py"` path, changed, or where one of them names a changed file
+  by its path or file name; the test file itself also by a folder above it (`ROOT / "guidance"`).
+- **Go** by package: the package holding a changed file, a package that reads SE's root and names
+  a changed file or a script that reaches one, and every package that depends on one
+  (`go list -test -deps`). A suite beside that is one `tests/` file runs where that file is selected.
+- **se.toml `[tests.selection]`** holds what no graph sees: `everything`, the paths whose change
+  selects everything (pyproject.toml, uv.lock, components/go.mod); `map`, what a changed path
+  selects besides (the tests that own `guidance/`, `templates/`, `skills/`, `agents/`, `docs/`);
+  `fixtures`, a conftest fixture and the paths it reads (`se_binary`, components/).
+- **Everything runs** where the change cannot be read, a `conftest.py` or a harness module it
+  imports changed, an `everything` path, se.toml `[tests]` or the selector changed, a Python file
+  does not parse, or the suite command is not pytest.
+- **The verdict says so.** A selected run's suite verdict records `selection`: the base, the
+  changed files, the test files and Go packages selected and the suites beside skipped; a verdict
+  without it ran everything. The run prints one `Selection:` line.
+
+What a one-file change selected on SE in December 2026, of 124 test files, 30 Go packages under
+components/ and 8 suites beside:
+
+| Changed file | Test files | Go packages run | Suites beside skipped |
+|---|---|---|---|
+| tests/test_godmode.py | 1 | none | 6 |
+| scripts/readme.py | 2 | 2 | 5 |
+| guidance/rules/des-001.md | 18 | none | 6 |
+| templates/work.md | 20 | 15 | 4 |
+| components/checks/hygiene.go | 80 | 2 | 2 |
+| scripts/verdicts.py | 84 | 16 | 1 |

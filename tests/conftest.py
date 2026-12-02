@@ -603,8 +603,10 @@ def pytest_configure(config: pytest.Config) -> None:
     if not hasattr(config, "workerinput"):
         build_plugin_layouts(config)
         place_kern()  # on the controller, before pytest-xdist starts the workers that collect
-        place_tree_builds()  # built from components/, with kern at its pin
-    fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
+        with git_door.use(git_door.RealGit()):  # the builds' key is this checkout's own tree
+            place_tree_builds()  # built from components/, with kern at its pin
+    with git_door.use(git_door.RealGit()):
+        fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
     config.pluginmanager.register(GuardReports(), "se-guard-reports")
     order_by_file_seconds(config)
     reports = os.environ.get(REPORTS_VARIABLE)

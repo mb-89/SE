@@ -4454,6 +4454,32 @@ def test_suite_refuses_a_tier_setting_it_cannot_load_before_running(
     assert refusal in captured.err and "Suite time:" not in captured.out
 
 
+def test_a_selected_run_passes_only_the_selected_test_files_and_records_them(
+        worktree, monkeypatch, capsys):
+    (worktree / "pytest.py").write_text(
+        "import sys\nprint('ran', *[a for a in sys.argv[1:] if a.startswith('tests')])\n"
+        "print('1 passed')\n", encoding="utf-8")
+    (worktree / "se.toml").write_text(
+        f"[tests]\ncommand = {json.dumps([sys.executable, 'pytest.py'])}\n", encoding="utf-8")
+    (worktree / "tests").mkdir(exist_ok=True)
+    for name in ("test_changed.py", "test_other.py"):
+        (worktree / "tests" / name).write_text("def test_it():\n    pass\n", encoding="utf-8")
+    git_ok("-C", str(worktree), "init", "-q")
+    git_ok("-C", str(worktree), "add", "tests")
+    monkeypatch.setattr(work_tickets, "changed_since_integration_branch",
+                        lambda root: ({"tests/test_changed.py"}, "origin/main (abc1234)"))
+    verdicts = []
+    monkeypatch.setattr(work_tickets, "record_suite_verdict",
+                        lambda root, commit, passed, seconds, selection=None: verdicts.append(selection))
+
+    assert run(worktree, "suite") == 0
+    out = capsys.readouterr().out
+    assert "ran tests/test_changed.py\n" in out
+    assert "Selection: 1 of 2 test files" in out
+    assert verdicts[0]["tests"] == ["tests/test_changed.py"]
+    assert verdicts[0]["base"] == "origin/main (abc1234)"
+
+
 @pytest.mark.spawns("contract: se's conftest writes the JUnit report `suite` reads, workers and setup "
                     "times among it, only in a real pytest -n 1 run, whose xdist worker is a process")
 def test_ses_own_suite_reports_its_parts_line_with_workers_and_setup_times(worktree, monkeypatch, capsys):
@@ -4895,7 +4921,7 @@ def test_a_suite_beside_that_passed_without_running_a_test_is_named_after_its_ti
     beside_prints(worktree, "kern.py", "ok  \tx\t0.01s [no tests to run]")
     verdicts = []
     monkeypatch.setattr(work_tickets, "record_suite_verdict",
-                        lambda root, commit, passed, seconds: verdicts.append(passed))
+                        lambda root, commit, passed, seconds, selection=None: verdicts.append(passed))
 
     assert run(worktree, "suite") == 0
     lines = capsys.readouterr().out.splitlines()
