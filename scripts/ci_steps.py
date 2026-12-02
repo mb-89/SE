@@ -154,8 +154,7 @@ def platforms(env: Mapping[str, str]) -> int:
     if suite == "trusted" and answer == "skipped":
         print("kern-platforms did not run: the integrator's record of this tree is trusted")
     elif suite == "bypassed" and answer == "skipped":
-        print("kern-platforms did not run: battery bypassed (se.toml [tests] temp_bypass, or the "
-              "owner's godmode lease on this tree)")
+        print("kern-platforms did not run: the owner's godmode lease on this tree")
     elif suite == "reused" and answer == "skipped":
         print("kern-platforms did not run: its result is the earlier run's, taken in the step above")
     elif answer != "success":

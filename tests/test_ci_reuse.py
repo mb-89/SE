@@ -439,14 +439,6 @@ def test_the_platform_step_passes_only_on_run_legs_or_an_earlier_answer(suite, p
     assert (run_step("platforms", SUITE=suite, PLATFORMS=platforms).returncode == 0) is passes
 
 
-def test_a_temporary_bypass_decides_bypassed_without_reading_github(tmp_path: Path, capsys) -> None:
-    (tmp_path / "se.toml").write_text('[tests]\ntemp_bypass = "the owner\'s decision"\n',
-                                      encoding="utf-8")
-    result = ci_reuse.run_decide(tmp_path, edit(), None, {})
-    assert result.suite == "bypassed"
-    assert "battery bypassed (the owner's decision)" in capsys.readouterr().out
-
-
 @pytest.mark.parametrize(("suite", "showcase", "passes"), [
     ("run", "success", True), ("run", "failure", False), ("run", "skipped", False),
     ("trusted", "skipped", True), ("reused", "skipped", True), ("reused", "failure", False),
