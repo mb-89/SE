@@ -26,5 +26,5 @@ wait $public || status=1
 wait $checks || status=1
 cat "$out/1" "$out/2" >&2
 rm -rf "$out"
-[ "$building" = 3 ] && "$hooks/se-binary" --background
+[ "$building" = 3 ] && "$hooks/se-binary" --background </dev/null >/dev/null 2>&1 &
 exit $status

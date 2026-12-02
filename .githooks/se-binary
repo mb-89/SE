@@ -39,7 +39,7 @@ store="$common/se-tree"
 built="$store/$key/$exe"
 lock="$store/$key.building"
 
-build() {  # build the key into $built under $lock; 0 where it is there afterwards
+build() {  # build the key into $built under $lock, with $1 before go; 0 where it is there afterwards
     mkdir -p "$store" || return 1
     until mkdir "$lock" 2>/dev/null; do
         [ -f "$built" ] && return 0
@@ -49,12 +49,14 @@ build() {  # build the key into $built under $lock; 0 where it is there afterwar
     done
     if [ ! -f "$built" ]; then
         if mkdir -p "$store/$key" &&
-            go -C "$se/components" build -ldflags="-s -w" -o "$store/$key/part$$-$exe" ./cmd/se; then
+            $1 go -C "$se/components" build -ldflags="-s -w" -o "$store/$key/part$$-$exe" ./cmd/se; then
             # a scanner may hold a freshly linked binary for a moment on Windows
             for try in 1 2 3 4 5 6 7 8 9 10; do
                 mv -f "$store/$key/part$$-$exe" "$built" 2>/dev/null && break
                 sleep 1
             done
+            # its first run is scanned on Windows: run it once here, so no hook waits for that
+            $1 "$built" help >/dev/null 2>&1
         fi
         rm -f "$store/$key/part$$-$exe"
         # other worktrees' keys stay; a key unused for a week goes
@@ -69,7 +71,15 @@ if [ ! -f "$built" ]; then
     [ -z "$(git -C "$se" ls-files -o --exclude-standard -- 'components/*.go')" ] || exit 0
     command -v go >/dev/null 2>&1 || exit 0
     if [ "$mode" = --background ]; then
-        (build) </dev/null >/dev/null 2>&1 &
+        # at the lowest priority, which go's compiler and linker inherit, so the next commit's checks
+        # are not slowed by it
+        low=""
+        command -v nice >/dev/null 2>&1 && low="nice -n 19"
+        # one background build at a time: where one runs, the push hook builds this key itself; a
+        # lock older than ten minutes is a build that died
+        [ -n "$(find "$store/background" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rm -rf "$store/background"
+        mkdir -p "$store" && mkdir "$store/background" 2>/dev/null || exit 0
+        { build "$low"; rmdir "$store/background"; } </dev/null >/dev/null 2>&1 &
         exit 0
     fi
     if [ "$mode" = --or-newest ]; then
