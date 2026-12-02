@@ -43,6 +43,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -168,15 +169,34 @@ def go_build(target: Path, package: str, *flags: str, root: Path = ROOT) -> str:
         return f"go build {package} failed: {error}"
     if built.returncode:
         return f"go build {package} failed:\n{built.stderr}"
-    part.replace(target)
+    for attempt in range(REPLACE_TRIES):
+        try:
+            part.replace(target)
+            break
+        except PermissionError:  # Windows: a scanner holds a freshly linked binary for a moment
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(0.5)
     part.with_suffix(".h").unlink(missing_ok=True)  # the C header c-shared writes beside it
     return ""
 
 
+#: How often go_build tries to put a finished build in place, half a second apart.
+REPLACE_TRIES = 20
+
+
+#: The environment variable through which se's hooks name the binary they resolved for the staged
+#: tree (.githooks/se-binary), so a check they run in a copy of that tree builds none of its own.
+TREE_BINARY_ENV = "SE_TREE_BINARY"
+
+
 def tree_binary(root: Path = ROOT) -> str | None:
-    """The `se` binary built from `root`'s tree (`tree_path`), built with go where it is missing and
-    the build folders of earlier trees removed; None where go cannot build it, so the door runs the
-    session's binary, saying why."""
+    """The `se` binary built from `root`'s tree: the one the hook named (`TREE_BINARY_ENV`), else
+    `tree_path`, built with go where it is missing and the build folders of earlier trees removed;
+    None where go cannot build it, so the door runs the session's binary, saying why."""
+    named = os.environ.get(TREE_BINARY_ENV, "")
+    if named and Path(named).is_file():
+        return named
     built = tree_path(root)
     if built.is_file():
         return str(built)

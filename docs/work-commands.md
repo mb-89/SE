@@ -543,7 +543,7 @@ and its neighbours. It lists:
   case and its remedy, one helper each place calls or the definition deleted;
 - each class has its level in `se.toml` `[overhaul]`: `error`, built in, fails the check; `warn`
   names the cases and passes while they are fixed;
-- it reads the files, not git, so the commit hook runs it on its copy of the index (`se.toml`
+- it reads the files, not git, so the commit hook runs it on the staged tree (`se.toml`
   `[commit_checks]`), and `se hygiene` runs it as its check `code`.
 
 `overhaul.py coverage` runs the suite once under coverage with a context per test (pytest-cov,

@@ -1,12 +1,30 @@
 #!/bin/sh
 # While a merge is in progress (one that stopped on a conflict and is committed now), the generated
 # files a merge can rerun are regenerated and staged first, as post-merge does for a merge that
-# commits by itself. Then the public-safety check of the staged content, then the windows-parity
-# check of the files the commit changes (se windows-parity --staged, which keeps each finding as
-# the session's local note), then the project's own commit checks on the staged tree (se.toml
-# [commit_checks], scripts/commit_checks.py): a failure of any refuses the commit.
-hooks="$(dirname "$0")"
-"$hooks/se-script" generated.py --root . regenerate --merging --warn || exit $?
-"$hooks/se-check" public-check --staged || exit $?
-"$hooks/se-check" windows-parity --staged || exit $?
-exec "$hooks/se-script" commit_checks.py
+# commits by itself. Then the public-safety check of the staged content followed by the
+# windows-parity check of the files the commit changes (se windows-parity --staged, which keeps each
+# finding as the session's local note), and beside them the project's own commit checks on the
+# staged tree (se.toml [commit_checks], scripts/commit_checks.py): a failure of any refuses the commit. In se's
+# own checkout all of them run the one binary built from the staged tree (.githooks/se-binary), or
+# where that one is not built yet, the newest built before, and start its build in the background
+# once they are done; the push hook waits for it.
+hooks="${0%/*}"
+if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+    "$hooks/se-script" generated.py --root . regenerate --merging --warn || exit $?
+fi
+SE_TREE_BINARY="$("$hooks/se-binary" --or-newest)"
+building=$?  # 3: the staged tree's own binary is not built yet
+export SE_TREE_BINARY
+out="${TMPDIR:-/tmp}/se-pre-commit.$$"
+mkdir -p "$out" || exit 2
+{ "$hooks/se-check" public-check --staged && "$hooks/se-check" windows-parity --staged; } >"$out/1" 2>&1 &
+public=$!
+"$hooks/se-script" commit_checks.py >"$out/2" 2>&1 &
+checks=$!
+status=0
+wait $public || status=1
+wait $checks || status=1
+cat "$out/1" "$out/2" >&2
+rm -rf "$out"
+[ "$building" = 3 ] && "$hooks/se-binary" --background
+exit $status

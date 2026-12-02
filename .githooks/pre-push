@@ -6,23 +6,30 @@
 # windows-parity check reads the files those commits change, at the pushed commit (se
 # windows-parity --rev --range). A push
 # of a branch also needs a passing suite and public check recorded on the pushed
-# tree (work_tickets.py verified, the same guard work_tickets.py push runs). Its git goes through
-# se's git door (scripts/git_door.py), as every git command se runs does.
-script="$(dirname "$0")/se-script"
-check="$(dirname "$0")/se-check"
+# tree (work_tickets.py verified, the same guard work_tickets.py push runs), asked after the public
+# check, which records its verdict. In se's own checkout every check runs the binary built from the
+# staged tree (.githooks/se-binary), waiting for it where the commit hooks left it building, and the
+# guard is that binary's `se delivery verified`, as work_tickets.py routes it.
+hooks="${0%/*}"
 remote="$1"
 case "$remote" in *[[:space:]]*) held="" ;; *) held=" --not --remotes=$remote" ;; esac
+SE_TREE_BINARY="$("$hooks/se-binary")"
+export SE_TREE_BINARY
 status=0
 while read -r local_ref local_sha remote_ref remote_sha; do
     case "$local_sha" in *[!0]*) ;; *) continue ;; esac  # branch deletion
     if case "$remote_sha" in *[!0]*) true ;; *) false ;; esac &&
-        "$script" git_door.py cat-file -e "$remote_sha^{commit}" </dev/null >/dev/null 2>&1; then
+        git cat-file -e "$remote_sha^{commit}" </dev/null >/dev/null 2>&1; then
         range="$remote_sha..$local_sha$held"
     else
         range="$local_sha$held"
     fi
-    "$check" public-check --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
-    "$check" windows-parity --rev "$local_sha" --range "$range" </dev/null || status=1
-    "$script" work_tickets.py verified "$remote_ref" "$local_sha" </dev/null || status=1
+    "$hooks/se-check" public-check --rev "$local_sha" --remote "$remote" --range "$range" </dev/null || status=1
+    "$hooks/se-check" windows-parity --rev "$local_sha" --range "$range" </dev/null || status=1
+    if [ -n "$SE_TREE_BINARY" ]; then
+        SE_ROOT="$(cd "$hooks/.." && { pwd -W 2>/dev/null || pwd; })" "$SE_TREE_BINARY" delivery verified "$remote_ref" "$local_sha" </dev/null || status=1
+    else
+        "$hooks/se-script" work_tickets.py verified "$remote_ref" "$local_sha" </dev/null || status=1
+    fi
 done
 exit $status

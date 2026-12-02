@@ -28,13 +28,17 @@ A fact is `[kind, line, value, extra]`, from one walk of the file's syntax tree:
   the top of the file);
 - `len`: a comparison of `len(<name or attribute>)` with a whole number, `value` the name.
 
-It reads files only: no git, no network, no subprocess. Exit code 0.
+It reads files only: no git, no network, no subprocess; what it parsed it keeps in a cache under
+`.se/.runtime/python-syntax/` keyed on each file's path and bytes and on this parser's own code, so
+a later run parses only what changed. Exit code 0.
 """
 
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -145,15 +149,58 @@ def calls_by_function(tree: ast.AST) -> list[tuple[str, int, str]]:
     return found
 
 
-def facts(root: Path, paths: list[str]) -> dict[str, dict[str, object]]:
-    """Each path's facts, or why it was not read or parsed."""
+#: Where the facts of files already parsed are kept, one file per version of this parser (`cache_path`),
+#: keyed on each file's bytes, so a check that asks again parses only what changed.
+CACHE_FOLDER = Path(__file__).resolve().parents[1] / ".se" / ".runtime" / "python-syntax"
+#: Past this many answers the cache keeps only the files of the run that grew it.
+CACHE_LIMIT = 5000
+
+
+def cache_path() -> Path:
+    """The cache of this parser's version: its own code and the Python that runs it."""
+    digest = hashlib.sha256(Path(__file__).read_bytes() + sys.version.encode()).hexdigest()[:16]
+    return CACHE_FOLDER / f"{digest}.json"
+
+
+def load_cache(path: Path) -> dict[str, dict[str, object]]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(path: Path, cache: dict[str, dict[str, object]]) -> None:
+    """Write `cache` whole through a part file, so a concurrent reader sees the old or the new one;
+    a cache that cannot be written is only slower."""
+    part = path.with_name(f"part{os.getpid()}-{path.name}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        part.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        os.replace(part, path)
+    except OSError:
+        part.unlink(missing_ok=True)
+
+
+def facts(root: Path, paths: list[str], cache: dict[str, dict[str, object]] | None = None
+          ) -> dict[str, dict[str, object]]:
+    """Each path's facts, or why it was not read or parsed; `cache` (a file's digest -> its
+    answer) answers a file parsed before and takes each new answer."""
+    cache = {} if cache is None else cache
     found: dict[str, dict[str, object]] = {}
     for path in paths:
         try:
-            text = (root / path).read_text(encoding="utf-8")
-            found[path] = {"features": features(ast.parse(text, path))}
-        except (OSError, UnicodeDecodeError, SyntaxError, ValueError) as error:
+            data = (root / path).read_bytes()
+        except OSError as error:
             found[path] = {"error": f"{type(error).__name__}: {error}"}
+            continue
+        key = hashlib.sha256(path.encode() + b"\0" + data).hexdigest()
+        if key not in cache:
+            try:
+                text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")  # as read_text reads it
+                cache[key] = {"features": features(ast.parse(text, path))}
+            except (UnicodeDecodeError, SyntaxError, ValueError) as error:
+                cache[key] = {"error": f"{type(error).__name__}: {error}"}
+        found[path] = cache[key]
     return found
 
 
@@ -165,7 +212,15 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     paths = [line for line in sys.stdin.read().splitlines() if line.strip()]
-    json.dump({"files": facts(args.root, paths)}, sys.stdout, ensure_ascii=False)
+    path = cache_path()
+    cache = load_cache(path)
+    known = len(cache)
+    found = facts(args.root, paths, cache)
+    if len(cache) != known:
+        used = {id(answer) for answer in found.values()}
+        save_cache(path, cache if len(cache) <= CACHE_LIMIT else
+                   {key: answer for key, answer in cache.items() if id(answer) in used})
+    json.dump({"files": found}, sys.stdout, ensure_ascii=False)
     return 0
 
 

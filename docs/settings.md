@@ -192,13 +192,14 @@ forbids = ["go", "run", "./cmd/kern", "forbids"]
 ```
 
 `[commit_checks]` names a project's own commit checks, each a name and its command, an argument
-array run without a shell. se's commit hook (`.githooks/pre-commit`, after the
-[public check](../guidance/project/public-safety.md)) runs each in a copy of the staged tree, so code that
+array run without a shell. se's commit hook (`.githooks/pre-commit`, beside the
+[public check](../guidance/project/public-safety.md)) runs them side by side on the staged tree, so code that
 breaks one is refused before it is committed, not first at landing.
 
-- **The staged tree.** The copy holds the index, the tree the commit records: an unstaged edit
-  and an untracked file decide nothing. The table is read from the staged `se.toml`, and the
-  check's git variables are removed, so its git never reaches the committing repository.
+- **The staged tree.** The checks see the index, the tree the commit records: an unstaged edit
+  and an untracked file decide nothing. Where the working tree holds exactly the index they run
+  in the checkout, else in a copy of the index. The table is read from the staged `se.toml`, and the
+  hook's git variables are removed from each check's environment.
 - **The refusal.** A check that exits non-zero refuses the commit, naming the check, its exit
   code and its command, with its output below; one that cannot start refuses it too. Each passing
   one prints `commit check <name>: passed`.
