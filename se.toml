@@ -117,6 +117,27 @@ limit_seconds = 120
 # The public-data checks are no battery and keep running.
 temp_bypass = "owner 2 Dec, temporary"
 
+# Impact-based selection (scripts/impact_selection.py, docs/tests.md "Selected runs"): a run outside the
+# nightly runs only the tests its change since the integration branch can affect, found by the Python
+# import graph, the Go packages and the paths a test names. A change to one of `everything` selects
+# everything: what every test reads and no graph sees.
+[tests.selection]
+everything = ["pyproject.toml", "uv.lock", "components/go.mod", "components/go.sum"]
+
+# What a changed path (a folder ends with "/") selects that the graph cannot see: the tests that own
+# a folder of notes, whose scripts read it by folder.
+[tests.selection.map]
+"guidance/" = ["tests/test_guidance.py", "tests/test_rule_book.py", "tests/test_agent_definitions.py"]
+"templates/" = ["tests/test_template_door.py", "tests/test_code_templates.py"]
+"skills/" = ["tests/test_se_plugin.py", "tests/test_agent_definitions.py"]
+"agents/" = ["tests/test_se_plugin.py", "tests/test_agent_definitions.py"]
+"docs/" = ["tests/test_docs.py", "tests/test_references.py"]
+
+# A conftest fixture and the paths it reads: a test that uses it depends on them (se_binary builds the
+# se binary from components/).
+[tests.selection.fixtures]
+se_binary = ["components/"]
+
 # The checks of the tree that are no tests, run before the suite (work_tickets.py TreeCheck): a failure fails
 # the suite's verdict, so the one acceptance (work model "One acceptance") holds them in a worker's run,
 # deliver, integrate and CI's check job alike. The layout first, as the suite's start regenerates it.

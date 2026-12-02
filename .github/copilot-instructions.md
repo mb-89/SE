@@ -106,3 +106,10 @@
   file with `pytest --noconftest -n 0` and `PYTHONPATH=scripts`, keeping it free of conftest fixtures.
 - Start a new test file with its template marker (`# se:template se/python-test 1.0.0`) as a new
   script carries `se/python-module`; deliver's claimed-files check refuses an unmarked one at push.
+- Without a C compiler, build `libse` once with zig's: `pip install ziglang` into a scratch venv, then
+  `CGO_ENABLED=1 CC="<python> -m ziglang cc -target x86_64-windows-gnu" go build -buildmode=c-shared`
+  to `tests/se_binary.py library()`; then the real conftest runs the focused tests, not only `--noconftest`.
+- Insert a new test above another's decorators, never between them and its `def`: a `spawns` mark
+  that moves to the new test silently fakes the old test's real process and fails it elsewhere.
+- Windows PowerShell's `Set-Content -Encoding utf8` writes a BOM that breaks TOML and Python reads;
+  rewrite files through Python or `[IO.File]::WriteAllText`, never `Set-Content`.
