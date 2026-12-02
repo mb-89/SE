@@ -2,7 +2,7 @@
 
 # Rules
 
-The 176 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
+The 175 rules in force, one per guidance note: each rule of the rule book (guidance/rules) and every other note.
 
 | Rule | What it says |
 |---|---|
@@ -55,7 +55,7 @@ The 176 rules in force, one per guidance note: each rule of the rule book (guida
 | `des-016` | Every tool has a README and a RUNME: Every tool's root holds a README.md, which opens with what the tool is and whose first section, `## Getting it running`, says how to get it running, and the same RUNME.sh and RUNME.ps1 as every other tool, which install what the tool's `se.toml` `[runme]` declares and then hand every argument to the tool, with no option, no help and no service of their own. |
 | `des-017` | Time is an I/O module: No module keeps a timer or reads the system time of its own: time is an I/O module, the clock, whose counters a module reads to act on time. |
 | `des-018` | Every I/O module declares its forbid list: Every I/O module declares a forbid list of what it replaces, the calls, imports, commands and hosts only its own code may use, and every other module that uses an entry is refused before it is committed. |
-| `des-019` | No polling: Code and agents wait only on events (notifications, messages, hooks, process exit), and where no event exists the fix is to build one, not to poll. |
+| `des-019` | Event-driven targeted observation: Observation uses events wherever possible, and unavoidable polling is narrowly scoped, bounded and justified in the report. |
 | `des-020` | Narrow each read, then read it whole: Every GitHub read narrows what it pulls with the query where that makes sense, reads every page of what is left, and reports a read that fails or stops early as unknown, never as a finding. |
 | `discover-cheap-load-late` | Progressive disclosure and lazy loading: what a command or module is comes from its declaration alone, and its code loads on first use. Read it before you add, list or rewrite a command, a component or a module. |
 | `doc-001` | Talk only about what you own: Each element either owns content and talks only about itself, or is a generated map that points at owners. |
@@ -73,7 +73,6 @@ The 176 rules in force, one per guidance note: each rule of the rule book (guida
 | `gen-004` | Blameless: Fix what produced a bad outcome (a rule, a tool, a prompt), never just the outcome. |
 | `gen-005` | Consistency: The system agrees with itself: every part fits the parts that rely on it, and no prose describes behaviour other than what the code does. |
 | `gen-006` | Frozen inputs: Every piece of work records its template version and effective rules during its input phase and is checked against them through processing and output until closure, adopting newer inputs only by explicit opt-in or on reopening. |
-| `gen-007` | Fix, don't refuse: A check that knows the mechanical fix applies it and reports it, and never blocks on it; it refuses only what needs judgment or is unsafe, such as a public-term hit. |
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |

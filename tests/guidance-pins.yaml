@@ -248,7 +248,6 @@ overhaul-judgment:
   - gen-004
   - gen-005
   - gen-006
-  - gen-007
   - rules-gen
   - p-go-001
   - rules-p-go
@@ -439,7 +438,6 @@ retro-judgment:
   - gen-004
   - gen-005
   - gen-006
-  - gen-007
   - rules-gen
   - p-go-001
   - rules-p-go
@@ -554,7 +552,6 @@ review:
   - gen-004
   - gen-005
   - gen-006
-  - gen-007
   - rules-gen
   - p-go-001
   - rules-p-go
