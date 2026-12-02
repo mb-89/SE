@@ -34,6 +34,7 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -108,7 +109,7 @@ class Event:
 
 @dataclass(frozen=True)
 class Decision:
-    suite: str  # run or reused
+    suite: str  # run, reused or bypassed (TEMP-BYPASS, se.toml [tests] temp_bypass)
     why: str
     source: str = ""  # the earlier run's URL, where reused
     result: str = ""  # its result, success or failure, where reused
@@ -282,7 +283,13 @@ def api_of(env: dict[str, str]) -> Api:
 
 def run_decide(root: Path, event: Event, api: Api | None, env: dict[str, str]) -> Decision:
     """The decision step: the earlier runs, read only where they may count; a key or a read
-    that fails runs everything, with a warning."""
+    that fails runs everything, with a warning. TEMP-BYPASS (the owner's decision of 2 Dec 2026):
+    while se.toml [tests] temp_bypass is set, nothing runs and the check passes (suite bypassed)."""
+    reason = ((tomllib.loads((root / "se.toml").read_text(encoding="utf-8")) if (root / "se.toml").is_file()
+               else {}).get("tests") or {}).get("temp_bypass")
+    if reason:
+        print(f"::warning title=se battery bypassed::battery bypassed ({reason}); no test ran")
+        return Decision("bypassed", f"battery bypassed ({reason})")
     if not reads_earlier_runs(event):
         return decide(event, "", [], lambda _: [])
     try:

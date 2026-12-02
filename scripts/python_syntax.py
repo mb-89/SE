@@ -161,6 +161,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(prog="python_syntax.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="the folder the paths are relative to")
     args = parser.parse_args(argv)
+    # The Go caller speaks UTF-8; Windows' console default (cp1252) cannot carry every source character.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     paths = [line for line in sys.stdin.read().splitlines() if line.strip()]
     json.dump({"files": facts(args.root, paths)}, sys.stdout, ensure_ascii=False)
     return 0

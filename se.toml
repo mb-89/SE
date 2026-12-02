@@ -112,6 +112,10 @@ setup = ["uv", "run", "python", "tests/se_binary.py"]
 command = ["uv", "run", "pytest", "-q"]
 target_seconds = 60
 limit_seconds = 120
+# TEMP-BYPASS, the owner's decision of 2 Dec 2026: no test battery runs, locally or in CI, until the
+# exact-tree lease and impact-selected tests land; then this key is removed and the battery runs once.
+# The public-data checks are no battery and keep running.
+temp_bypass = "owner 2 Dec, temporary"
 
 # The checks of the tree that are no tests, run before the suite (work_tickets.py TreeCheck): a failure fails
 # the suite's verdict, so the one acceptance (work model "One acceptance") holds them in a worker's run,

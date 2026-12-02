@@ -77,13 +77,17 @@ def path(root: Path, check: str, tree_hash: str, resolved: dict[str, str] | None
 
 
 def record(root: Path, check: str, commit: str, passed: bool, seconds: float | None = None,
-           carried_from: str | None = None, resolved: dict[str, str] | None = None) -> str:
-    """Record `check`'s verdict on `commit`'s tree, with the versions it `resolved`; the tree hash."""
+           carried_from: str | None = None, resolved: dict[str, str] | None = None,
+           bypassed: str | None = None) -> str:
+    """Record `check`'s verdict on `commit`'s tree, with the versions it `resolved`; the tree hash.
+    `bypassed` marks a verdict a temporary bypass stands in for, where nothing ran."""
     tree_hash = tree(root, commit)
     target = path(root, check, tree_hash, resolved)
     target.parent.mkdir(parents=True, exist_ok=True)
     verdict = {"check": check, "passed": passed, "commit": git(root, "rev-parse", commit),
                "seconds": None if seconds is None else round(seconds, 1)}
+    if bypassed:
+        verdict["bypassed"] = bypassed
     if carried_from:
         verdict["carried_from"] = carried_from
     if resolved:

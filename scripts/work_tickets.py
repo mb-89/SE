@@ -4568,6 +4568,23 @@ def changed_checkout_refusal(changed: list[str]) -> str:
             "checkout during a run. Changed: " + ", ".join(changed))
 
 
+def battery_bypassed(root: Path) -> str:
+    """TEMP-BYPASS, the owner's decision of 2 Dec 2026: while se.toml `[tests] temp_bypass` is set,
+    no test runs; a clean commit's verdict is recorded as passed and marked bypassed. The summary
+    line, or "" where the battery runs."""
+    reason = str(se_table(root, "tests").get("temp_bypass") or "")
+    if not reason:
+        return ""
+    summary = f"battery bypassed ({reason}); no test ran"
+    print(summary)
+    if commit := clean_commit(root):
+        verdicts = sibling("verdicts")
+        tree = verdicts.record(root, SUITE_VERDICT, commit, True, None,
+                               resolved=verdicts.resolved_versions(root), bypassed=reason)
+        print(f"Suite verdict recorded: bypassed on tree {tree[:12]} (commit {commit[:12]})")
+    return summary
+
+
 def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = False,
               full: bool = False, ci_skipped: str = "", record_file_seconds: Path | None = None,
               keep_reports: Path | None = None) -> str:
@@ -4576,6 +4593,8 @@ def run_suite(root: Path, slowest_count: int = SLOWEST_TESTS, read_ci: bool = Fa
     differ (`checkout_state`), naming each file; a run that failed and changed it names both. Its
     verdict is recorded only on a checkout that still holds the commit it started on, which a
     changed one does not (record_suite_verdict)."""
+    if reason := battery_bypassed(root):
+        return reason
     with checkout_held(root):
         before = checkout_state(root)
         try:
