@@ -450,11 +450,11 @@ uv run python scripts/work_tickets.py godmode --rev <commit> --reason "<the owne
   the expiry. Every worktree shares it, and the command pushes it to origin.
 - Until it expires, the suite records a passing verdict that carries the lease's line; the
   acceptance (`deliver`, `push`, the pre-push hook, integrate's push guard, CI's `accept`) takes the
-  lease in place of the suite's verdict ([components/delivery/lease.go](../components/delivery/lease.go));
-  `integrate` skips the field report's guard, the project checks, the surface proof, the claimed
-  files, the upgrade guide and the review gate; and CI's reuse decision
-  ([scripts/ci_reuse.py](../scripts/ci_reuse.py)) fetches the lease and decides `bypassed`. Each one
-  logs `godmode lease <tree> (<reason>, expires <time>)`.
+  lease in place of the suite's verdict ([components/delivery/lease.go](../components/delivery/lease.go)).
+- Under a lease, `integrate` skips the field report's guard, the project checks, the surface proof,
+  the claimed files, the upgrade guide and the review gate.
+- CI's reuse decision ([scripts/ci_reuse.py](../scripts/ci_reuse.py)) fetches the lease and decides
+  `bypassed`. Each one logs `godmode lease <tree> (<reason>, expires <time>)`.
 - The public check never takes a lease. Any other tree, and an expired lease, meets the normal gates.
   `integrate` carries the lease to the landing tree it makes and consumes every lease it used when
   the landing finishes.

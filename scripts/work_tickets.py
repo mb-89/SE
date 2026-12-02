@@ -3733,6 +3733,8 @@ def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
     output and the remedy. A command that is not installed fails, naming it."""
     failed = []
     for check in checks:
+        battery_line(f"CHECK START {check.name}")
+        started = log_clock()
         for command in (*((check.setup,) if check.setup else ()), check.command):
             feedback.phase(f"check {check.name}: {' '.join(command)} in {check.directory}")
             try:
@@ -3749,8 +3751,10 @@ def run_tree_checks(root: Path, checks: tuple[TreeCheck, ...]) -> list[str]:
                 failed.append(f"check {check.name} failed: {' '.join(command)} in {check.directory} "
                               f"exited {code} ({check.where()}); work_tickets.py format writes what a "
                               f"generated check refuses: {output_tail(said) or 'no output'}")
+                battery_line(f"CHECK END   {check.name} {log_clock() - started:.1f}s failed")
                 break
         else:
+            battery_line(f"CHECK END   {check.name} {log_clock() - started:.1f}s passed")
             print(f"Check {check.name} passed ({' '.join(check.command)})")
     return failed
 
@@ -3772,6 +3776,8 @@ NO_SLOWEST_TESTS = (
     "(the suite command's report directory) to name them"
 )
 clock = time.monotonic
+#: The progress log's own clock (scripts/battery.py Log), apart from the one that measures the suite.
+log_clock = time.monotonic
 
 
 def suite_budget(root: Path) -> SuiteBudget:
@@ -4190,11 +4196,21 @@ def run_beside_step(root: Path, suite: BesideSuite, command: list[str]) -> tuple
     return clock() - started, result.returncode, (result.stdout + result.stderr).strip()
 
 
-def time_beside(root: Path, suite: BesideSuite, selection=None) -> BesideRun:
+def time_beside(root: Path, suite: BesideSuite, selection=None, resume: bool = False) -> BesideRun:
     """Run a suite beside the complete suite once, in its directory, and time it. Its setup, a
     cold build, runs first and outside the budget; a failing setup fails the run, and the suite
     does not run. A Go suite runs the packages `selection` reaches (narrowed_go); where it reaches
-    none the run is `skipped`, naming why."""
+    none the run is `skipped`, naming why. A `go test` suite streams its packages into the
+    progress log and, with `resume`, runs only those that did not pass before on unchanged inputs
+    (resumed_go); where none is left the run is `skipped`, naming why."""
+    battery_line(f"BESIDE START {suite.name}")
+    run = beside_run(root, suite, selection, resume)
+    battery_line(f"BESIDE END   {suite.name} {run.seconds:.1f}s "
+                 f"{run.skipped and 'skipped' or ('passed' if run.returncode == 0 else 'failed')}")
+    return run
+
+
+def beside_run(root: Path, suite: BesideSuite, selection, resume: bool) -> BesideRun:
     setup_seconds = None
     if suite.setup:
         feedback.phase(f"{suite.name} setup: {' '.join(suite.setup)} in {suite.directory} "
@@ -4209,6 +4225,19 @@ def time_beside(root: Path, suite: BesideSuite, selection=None) -> BesideRun:
         return BesideRun(suite, 0.0, 0, "", setup_seconds, skipped=(
             f"{suite.name} skipped: the change since {selection.base} reaches none of its Go "
             "packages; it runs nightly and with suite --full"))
+    if is_go_test(command):
+        command, keyed, resumed = resumed_go(root, suite, command, resume)
+        if resumed:
+            print(f"{suite.name}: {resumed} packages passed before on unchanged inputs "
+                  "(docs/tests.md \"Resuming the battery\")")
+        if command is None:
+            return BesideRun(suite, 0.0, 0, "", setup_seconds, skipped=(
+                f"{suite.name} skipped: every package passed before on unchanged inputs "
+                "(docs/tests.md \"Resuming the battery\")"))
+        feedback.phase(f"{suite.name}: {' '.join(command)} in {suite.directory} "
+                       f"(limit {suite.limit_seconds:g} s)")
+        seconds, returncode, output = run_go_json(root, suite, command, keyed)
+        return BesideRun(suite, seconds, returncode, output, setup_seconds)
     feedback.phase(f"{suite.name}: {' '.join(command)} in {suite.directory} "
                    f"(limit {suite.limit_seconds:g} s)")
     seconds, returncode, output = run_beside_step(root, suite, command)
@@ -4289,9 +4318,7 @@ def suite_selection(root: Path, full: bool, command: list[str]):
                                full=f"git ls-files failed: {listed.stderr.strip()}")
     tracked = set(filter(None, listed.stdout.split("\0")))
     files = sorted(path for path in tracked | changed if (root / path).is_file())
-    sources = {path: selector.python_source(path, (root / path).read_text(encoding="utf-8",
-                                                                          errors="replace"))
-               for path in files if path.endswith(".py") and path.startswith(("tests/", "scripts/"))}
+    sources = python_sources(root, files)
     go_texts: dict[str, list[str]] = {}
     for path in files:
         if path.endswith(".go"):
@@ -4354,13 +4381,26 @@ def narrowed_go(root: Path, suite: BesideSuite, selection) -> tuple[list[str] | 
     or `go list` fails."""
     if GO_ALL not in suite.command or selection.everything:
         return suite.command, ""
+    rows, error = go_rows(root, suite)
+    if rows is None:
+        return suite.command, f"go list failed, so every package runs: {error}"
+    packages = sibling("impact_selection").go_dependents(selection.go, rows)
+    if not packages:
+        return None, ""
+    return with_go_packages(suite, suite.command, packages), ""
+
+
+def go_rows(root: Path, suite: BesideSuite) -> tuple[list[tuple[str, str, str]] | None, str]:
+    """`go list -test -deps`'s rows in a Go suite's directory: each package's folder under the
+    root, import path and dependencies separated by spaces; None, with the tail of its error,
+    where it fails."""
     directory = root / suite.directory
     listed = process_door.run(
         ["go", "list", "-test", "-f", "{{.Dir}}\t{{.ImportPath}}\t{{join .Deps \",\"}}", GO_ALL],
         cwd=directory, shell=False, capture_output=True, text=True, encoding="utf-8",
         errors="replace", check=False, env=project_environment(root))
     if listed.returncode != 0:
-        return suite.command, f"go list failed, so every package runs: {output_tail(listed.stderr)}"
+        return None, output_tail(listed.stderr)
     rows = []
     for line in listed.stdout.splitlines():
         folder, import_path, deps = (line.split("\t") + ["", ""])[:3]
@@ -4371,15 +4411,112 @@ def narrowed_go(root: Path, suite: BesideSuite, selection) -> tuple[list[str] | 
         if relative:
             rows.append((relative, import_path.split(" [")[0],
                          " ".join(dep.split(" [")[0] for dep in deps.split(","))))
-    packages = sibling("impact_selection").go_dependents(selection.go, rows)
-    if not packages:
-        return None, ""
+    return rows, ""
+
+
+def with_go_packages(suite: BesideSuite, command: list[str], packages: Iterable[str]) -> list[str]:
+    """`command` with its `./...` replaced by the patterns of `packages`, folders under the root."""
     top = Path(suite.directory).as_posix()
     patterns = ["." if package == top else "./" + (package if top == "." else
                                                    package.removeprefix(top + "/"))
                 for package in packages]
-    index = suite.command.index(GO_ALL)
-    return [*suite.command[:index], *patterns, *suite.command[index + 1:]], ""
+    index = command.index(GO_ALL)
+    return [*command[:index], *patterns, *command[index + 1:]]
+
+
+def go_folders(suite: BesideSuite, command: list[str], rows) -> list[str]:
+    """The package folders a `go test` command names: every listed one for `./...`, and those
+    under a `./<folder>/...` pattern."""
+    folders = sorted({folder for folder, _path, _deps in rows})
+    if GO_ALL in command:
+        return folders
+    top = Path(suite.directory).as_posix()
+    named = {top if word == "." else (word[2:] if top == "." else f"{top}/{word[2:]}")
+             for word in command if word == "." or word.startswith("./")}
+    trees = {name.removesuffix("/...") for name in named if name.endswith("/...")}
+    return [folder for folder in folders if folder in named
+            or any(folder == tree or folder.startswith(tree + "/") for tree in trees)]
+
+
+def is_go_test(command: list[str]) -> bool:
+    return command[:2] == ["go", "test"]
+
+
+def resumed_go(root: Path, suite: BesideSuite, command: list[str], resume: bool):
+    """A `go test` command resumed (docs/tests.md "Resuming the battery"): its packages less those
+    that passed before on unchanged inputs (scripts/battery.py go_keys), as `./...` names them all;
+    the command, each package's key by import path and how many it skips. None for the command where
+    every package passed before; the command as it is, with no keys, where `go list` fails."""
+    module, place = sibling("battery"), battery_folder()
+    if place is None:
+        return command, {}, 0
+    rows, _error = go_rows(root, suite)
+    if rows is None:
+        return command, {}, 0
+    files = tracked_files(root)
+    texts: dict[str, list[str]] = {}
+    for path in files:
+        if path.endswith(".go"):
+            texts.setdefault(path.rsplit("/", 1)[0], []).append(
+                (root / path).read_text(encoding="utf-8", errors="replace"))
+    selector = sibling("impact_selection")
+    literals = {folder: selector.go_literals(found) for folder, found in texts.items()}
+    keys = module.go_keys(root, files, rows, literals, selector)
+    wanted = go_folders(suite, command, rows)
+    by_path = {import_path: keys[folder] for folder, import_path, _deps in rows}
+    folder_of = {import_path: folder for folder, import_path, _deps in rows}
+    keyed = {path: (folder_of[path], key) for path, key in by_path.items()}
+    if not wanted or not resume:  # a command whose packages cannot be read runs as it is
+        return command, keyed, 0
+    passed = module.passed_before({module.GO_PREFIX + folder: keys[folder] for folder in wanted},
+                                  module.read_json(place / module.VERDICTS))
+    remaining = [folder for folder in wanted if module.GO_PREFIX + folder not in passed]
+    if not remaining:
+        return None, keyed, len(passed)
+    if passed:
+        command = [word for word in command if not (word == "." or word.startswith("./"))] \
+            + with_go_packages(suite, [GO_ALL], remaining)
+    return command, keyed, len(passed)
+
+
+def run_go_json(root: Path, suite: BesideSuite, command: list[str], keyed) -> tuple[float, int, str]:
+    """Run `go test` with `-json`, its events written live to `.se/battery/<suite>.jsonl` (named in
+    the progress log at its start), then each package's start and end into the log and its verdict
+    recorded on its key; its time, exit code and the text plain `go test` prints (scripts/battery.py
+    GoRun). The events go to a file, not a pipe read as they come, as the process door's fake runs
+    no program beside a test."""
+    module, place = sibling("battery"), battery_folder()
+    events = (place or Path(tempfile.mkdtemp(prefix="se-go-events-"))) / f"{suite.name}.jsonl"
+    battery_line(f"GO EVENTS live in {events}")
+    started = clock()
+    try:
+        with open(events, "w", encoding="utf-8") as stream, feedback.ticking(
+                SUITE_COMMAND, f"{suite.name} {' '.join(command[:4])}"):
+            result = process_door.run(
+                [*command[:2], "-json", *command[2:]], cwd=root / suite.directory, shell=False,
+                stdout=stream, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                errors="replace", check=False, env=project_environment(root))
+    except OSError as error:
+        return (clock() - started, 127, f"cannot run {command[0]}: {error}; install it (the "
+                "project's AGENTS.md names its setup)")
+    seconds = clock() - started
+    run = module.GoRun(battery_logs[-1] if battery_logs else None)
+    written = events.read_text(encoding="utf-8", errors="replace")
+    for line in (written or result.stdout or "").splitlines():
+        run.feed(line)
+    if keyed:
+        verdicts = module.read_json(place / module.VERDICTS)
+        for import_path, verdict in run.verdicts.items():
+            if import_path in keyed:
+                folder, key = keyed[import_path]
+                verdicts[module.GO_PREFIX + folder] = {
+                    "key": key, "verdict": "failed" if verdict == "fail" else "passed",
+                    "seconds": round(run.seconds.get(import_path, 0.0), 1)}
+        module.write_json(place / module.VERDICTS, verdicts)
+    battery_line(f"DURATIONS {suite.name}, {len(run.seconds)} packages, slowest first (s):")
+    for line in run.durations():
+        battery_line(line)
+    return seconds, result.returncode, "\n".join([*run.text, (result.stderr or "").strip()]).strip()
 
 
 #: The files se itself writes into a checkout, which no check counts as local work where they are
@@ -4821,14 +4958,91 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
-    resolve_dependencies(root)
-    if budget.setup:
-        feedback.phase(f"suite setup: {' '.join(budget.setup)}")
-        run_suite_setup(root, budget.setup)
-    commit = clean_commit(root)
-    with expectation_base(root) as pending_file:
-        return suite_against_base(root, budget, tier_of, commit, pending_file, slowest_count,
-                                  read_ci, full, ci_skipped, record_file_seconds, keep_reports)
+    with battery_run(root, full, budget.command):
+        battery_line("STEP START resolve the dependencies and the suite's setup")
+        resolve_dependencies(root)
+        if budget.setup:
+            feedback.phase(f"suite setup: {' '.join(budget.setup)}")
+            run_suite_setup(root, budget.setup)
+        battery_line("STEP END   resolve the dependencies and the suite's setup")
+        commit = clean_commit(root)
+        with expectation_base(root) as pending_file:
+            return suite_against_base(root, budget, tier_of, commit, pending_file, slowest_count,
+                                      read_ci, full, ci_skipped, record_file_seconds, keep_reports)
+
+
+battery_logs: list = []  # the run's progress log (scripts/battery.py Log) while battery_run holds it
+
+
+def battery_folder() -> Path | None:
+    """The running battery's folder (battery_run); None outside a suite run."""
+    return battery_logs[-1].path.parent if battery_logs else None
+
+
+def battery_line(text: str) -> None:
+    """One line in the running battery's progress log; nothing outside a suite run."""
+    if battery_logs:
+        battery_logs[-1].line(text)
+
+
+@contextmanager
+def battery_run(root: Path, full: bool, command: list[str]):
+    """The battery's progress log and resume keys for one suite run (scripts/battery.py, docs/tests.md
+    "Progress log"): `suite.log` in the battery's folder (`.se/battery/` where git ignores it, else
+    the checkout's git directory), started empty and named on the feedback line, and named to pytest
+    and the suites beside in SE_BATTERY_LOG; each test file's key in `keys.json` beside it, named in
+    SE_BATTERY_KEYS, resumed from outside a `full` run. Both variables are restored afterwards."""
+    module = sibling("battery")
+    ignored = run_git(root, "check-ignore", "-q", (module.FOLDER / module.LOG).as_posix())
+    place = module.folder(root, ignored.returncode == 0)
+    log_path, keys_path = place / module.LOG, place / module.KEYS
+    log_path.write_text("", encoding="utf-8")
+    log = module.Log(log_path, log_clock)
+    feedback.phase(f"progress log: {log_path}")
+    module.write_json(keys_path, {"keys": python_test_keys(root, command), "resume": not full})
+    names = (module.LOG_VARIABLE, module.KEYS_VARIABLE)
+    saved = {name: os.environ.get(name) for name in names}
+    os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path)})
+    battery_logs.append(log)
+    log.line(f"SUITE START in {root}{' (full: nothing resumed)' if full else ''}")
+    try:
+        yield log
+    finally:
+        log.line("SUITE END")
+        battery_logs.remove(log)
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+def tracked_files(root: Path) -> list[str]:
+    """The tracked files and the uncommitted ones that exist: what impact selection and the keys read."""
+    listed = run_git(root, "ls-files", "-z")
+    tracked = set(filter(None, listed.stdout.split("\0"))) if listed.returncode == 0 else set()
+    return sorted(path for path in tracked | changed_paths(root) if (root / path).is_file())
+
+
+def python_sources(root: Path, files: Iterable[str]) -> dict:
+    """The Python files of tests/ and scripts/ as impact selection reads them."""
+    selector = sibling("impact_selection")
+    return {path: selector.python_source(path, (root / path).read_text(encoding="utf-8",
+                                                                      errors="replace"))
+            for path in files if path.endswith(".py") and path.startswith(("tests/", "scripts/"))}
+
+
+def python_test_keys(root: Path, command: list[str]) -> dict[str, str]:
+    """Each test file's key of its inputs (scripts/battery.py python_keys); none where the suite is
+    no pytest or git cannot list the checkout's files, so nothing resumes (fails open)."""
+    if not any(Path(argument).stem == "pytest" for argument in command):
+        return {}
+    try:
+        files = tracked_files(root)
+    except QueueError:
+        return {}
+    return sibling("battery").python_keys(root, files, python_sources(root, files),
+                                          selection_rules(root), sibling("impact_selection"))
 
 
 EXPECT_BASE_VARIABLE = "KERN_EXPECT_BASE"  # kern's kerntest.BaseVariable
@@ -4923,7 +5137,7 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     skipped = beside_to_skip(root, budget.beside, full)
     if not selection.everything:
         skipped.update(selected_beside(budget.beside, selection))
-    ran = [time_beside(root, suite, selection) for suite in budget.beside
+    ran = [time_beside(root, suite, selection, resume=not full) for suite in budget.beside
            if suite.name not in skipped]
     skipped.update({run.suite.name: run.skipped for run in ran if run.skipped})
     beside = [run for run in ran if not run.skipped]

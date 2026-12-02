@@ -50,6 +50,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/agent_lint.py` | agent and skill files | findings | Go `checks`: the layout checks, beside `se_plugin.py check` |
 | `scripts/api_surface.py` | `scripts/*.py`, git tags | `docs/api-surface.toml` | Go `checks`: the release proof |
 | `scripts/bash.ps1` | git's location, PATH | starts bash | launcher: PowerShell's way to SE's shell scripts on Windows |
+| `scripts/battery.py` | the files each test reaches, `go test -json`'s events | the battery's progress log, keys and verdicts | Go `integration`: the test budget, beside `suite_runs.py` |
 | `scripts/bootstrap.sh` | the machine's tools | uv and Python in the user's home | launcher: the session's start up to an interpreter, which hands over to `se_bootstrap.py` |
 | `scripts/build_docs.py` | `docs.md` and the notes it lists, obs | the documentation's HTML | Go `render`: ported (components/render/docs); the deprecated forward to `se render docs` goes in the next major (docs/upgrading.md "SE 25") |
 | `scripts/checkout_lock.py` | the checkout's git directory, `SE_CHECKOUT_LOCK` | the checkout's lock | door: writes into a checkout outside a commit (rule book tst-006) |
@@ -77,6 +78,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/gh_rest.py` | GitHub's REST API | gh's porcelain answers | Go `delegation`: through kern's GitHub component, its REST backend ([The order](#the-order), kern's ticket) |
 | `scripts/git_door.py` | git | git's answers | door: git's, kern's `kern/git` in Go |
 | `scripts/go_door.py` | the `se` binary | the Go components' answers | door: the Go components' |
+| `scripts/godmode.py` | the owner's grant, git | the lease ref of a tree | Go `delivery`: the lease the acceptance takes (`components/delivery/lease.go`) |
 | `scripts/host-limits.toml` | | | data: the hosts' documented limits, with `host_size.py` |
 | `scripts/host_registrations.py` | each host's configuration | rows for the doctor | Go `start`: the doctor's probe |
 | `scripts/host_size.py` | the generated layout, `host-limits.toml` | a report | Go `checks`: the layout's size |
@@ -84,6 +86,7 @@ programs through `process_door.py`; "disk" is files of the checkout or the machi
 | `scripts/hosts.py` | the environment, a hook payload | the host and the project | Go `start`: the host table, which `hosts.sh` keeps for the shell |
 | `scripts/hosts.sh` | the environment, a hook payload | the host and the project | launcher: the host table the hooks source |
 | `scripts/hygiene.py` | the se binary | the deprecated forward to `se hygiene` | Go `checks`: ported (`components/checks`); the forward goes with the next major |
+| `scripts/impact_selection.py` | the change and the tracked sources, read by its caller | the tests a change can affect | Go `integration`: the selected runs |
 | `scripts/input_log.py` | session transcripts | the person's words, on this machine | Go `retro`: the input log |
 | `scripts/interfaces.py` | the interface templates' schemas | the texts sessions pass | Go `template`: the interfaces |
 | `scripts/interfaces/` | | | data: the generated interface schemas, with `interfaces.py` |

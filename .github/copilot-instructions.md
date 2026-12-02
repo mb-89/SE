@@ -119,3 +119,13 @@
   a routed kern call waiting for a component instance that never attached, not the script's work.
 - A door test that reaches git takes `fake_git_door` in its fixture; while the battery is bypassed
   only a focused run through the real conftest finds one that reaches real git.
+- Log a run's progress on its own clock, never on the `clock` that measures it: tests feed that
+  clock a fixed list of readings, and every extra read ends the list (StopIteration) in a far test.
+- Keep a file a suite writes where git ignores it or in the git directory: the fake git honors only
+  the root `.gitignore` and `info/exclude`, so a nested `.gitignore` of `*` still shows as a change.
+- Search `def <name>` in work_tickets.py before naming a helper: a second definition silently
+  shadows the first, and only hygiene's dead-code finding named it.
+- Never close a file handle while another thread waits in `LockFileEx` on it: on Windows the close
+  blocks until the lock is granted; hand the handle to the waiting thread instead.
+- A per-test `timeout` mark outranks `--timeout`; a bounded sample run needs `time_bound.mark`'s cap,
+  which conftest takes from the command line.

@@ -60,6 +60,13 @@ def test_a_test_with_its_own_mark_keeps_it_and_one_beside_the_suite_gets_none():
     assert beside.bound is None
 
 
+def test_a_timeout_on_the_command_line_caps_every_bound():
+    deck = Item(TESTS / "test_deck.py", ["obs", "se_binary"])
+    quick = Item(TESTS / "test_example.py", ["tmp_path"])
+    time_bound.mark([deck, quick], obs_wait=600, build_wait=600, cap=60)
+    assert deck.bound == 60 and quick.bound == 60
+
+
 def test_the_bound_is_a_hang_guard_far_above_the_slowest_test_measured():
     assert time_bound.BOUND >= 10 * 45.36  # the slowest test measured, on Windows (tests/time_bound.py)
 

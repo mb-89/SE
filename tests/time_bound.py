@@ -38,16 +38,18 @@ def beside(item: pytest.Item) -> bool:
     return path.parent.name == "tests" and path.name.startswith("beside_") and path.suffix == ".py"
 
 
-def mark(items: Iterable[pytest.Item], obs_wait: float, bound: float = BOUND, build_wait: float = 0) -> None:
+def mark(items: Iterable[pytest.Item], obs_wait: float, bound: float = BOUND, build_wait: float = 0,
+         cap: float | None = None) -> None:
     """Give each of `items` its timeout mark: `bound`, plus `obs_wait` for a test that takes `obs`
     and `build_wait` for one that takes `se_binary`, the se binary built once per tree
-    (tests/conftest.py); none for a test that has its own or lives in a `tests/beside_*.py` file."""
+    (tests/conftest.py); none for a test that has its own or lives in a `tests/beside_*.py` file.
+    `cap`, a `--timeout` on the command line, caps every bound, so a bounded sample stays bounded."""
     for item in items:
         if item.get_closest_marker("timeout") is not None or beside(item):
             continue
         names = getattr(item, "fixturenames", ())
         seconds = bound + (obs_wait if "obs" in names else 0) + (build_wait if "se_binary" in names else 0)
-        item.add_marker(pytest.mark.timeout(seconds))
+        item.add_marker(pytest.mark.timeout(min(seconds, cap) if cap else seconds))
 
 
 def timed_out(report: pytest.TestReport) -> bool:

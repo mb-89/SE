@@ -1,0 +1,112 @@
+# se:template se/python-test 1.0.0
+"""The battery's progress log and resuming (scripts/battery.py, tests/battery_log.py)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import battery
+import battery_log
+import impact_selection
+
+TESTS = Path(__file__).resolve().parent
+
+
+def test_go_events_log_each_package_and_print_what_plain_go_test_prints(tmp_path):
+    lines = []
+    log = battery.Log(tmp_path / "log", clock=iter(range(100)).__next__)
+    log.line = lines.append
+    run = battery.GoRun(log)
+    events = [
+        {"Action": "start", "Package": "m/a"},
+        {"Action": "run", "Package": "m/a", "Test": "TestA"},
+        {"Action": "output", "Package": "m/a", "Test": "TestA", "Output": "=== RUN   TestA\n"},
+        {"Action": "output", "Package": "m/a", "Output": "ok  \tm/a\t0.5s\n"},
+        {"Action": "pass", "Package": "m/a", "Elapsed": 0.5},
+        {"Action": "start", "Package": "m/b"},
+        {"Action": "output", "Package": "m/b", "Test": "TestB", "Output": "--- FAIL: TestB (0.00s)\n"},
+        {"Action": "output", "Package": "m/b", "Output": "FAIL\tm/b\t2.0s\n"},
+        {"Action": "fail", "Package": "m/b", "Elapsed": 2.0},
+    ]
+    run.feed("# m/c\nbuild failed")
+    for event in events:
+        run.feed(json.dumps(event))
+
+    assert run.verdicts == {"m/a": "pass", "m/b": "fail"}
+    assert run.text == ["# m/c\nbuild failed", "ok  \tm/a\t0.5s", "--- FAIL: TestB (0.00s)",
+                        "FAIL\tm/b\t2.0s"]
+    assert lines == ["GO START m/a", "GO END   m/a 0.5s pass", "GO START m/b", "GO END   m/b 2.0s fail"]
+    assert run.durations() == ["       2.0 m/b", "       0.5 m/a"]
+
+
+def keys_of(root: Path) -> dict[str, str]:
+    files = sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
+    sources = {path: impact_selection.python_source(path, (root / path).read_text(encoding="utf-8"))
+               for path in files if path.endswith(".py")}
+    return battery.python_keys(root, files, sources, impact_selection.Rules(), impact_selection)
+
+
+def test_a_test_files_key_moves_with_what_it_reaches_and_only_that(tmp_path):
+    for path, text in {
+        "scripts/used.py": "TABLE = 'tables/used.toml'\n",
+        "scripts/other.py": "X = 1\n",
+        "tables/used.toml": "a = 1\n",
+        "tables/other.toml": "b = 1\n",
+        "tests/test_used.py": "import used\n",
+    }.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    before = keys_of(tmp_path)["tests/test_used.py"]
+
+    (tmp_path / "scripts/other.py").write_text("X = 2\n", encoding="utf-8")
+    (tmp_path / "tables/other.toml").write_text("b = 2\n", encoding="utf-8")
+    assert keys_of(tmp_path)["tests/test_used.py"] == before
+
+    (tmp_path / "tables/used.toml").write_text("a = 2\n", encoding="utf-8")
+    named = keys_of(tmp_path)["tests/test_used.py"]
+    assert named != before
+
+    (tmp_path / "scripts/used.py").write_text("TABLE = 'tables/used.toml'\nY = 1\n", encoding="utf-8")
+    assert keys_of(tmp_path)["tests/test_used.py"] != named
+
+
+CONFTEST = f"""
+import sys
+sys.path[:0] = [{str(TESTS)!r}, {str(TESTS.parent / 'scripts')!r}]
+import battery_log
+
+def pytest_configure(config):
+    battery_log.open_log(config, config.rootpath)
+
+def pytest_collection_modifyitems(config, items):
+    battery_log.deselect(config, items)
+"""
+
+
+def test_a_rerun_skips_the_files_that_passed_on_unchanged_inputs_and_runs_the_rest(pytester, monkeypatch):
+    monkeypatch.setattr(battery_log, "log", battery_log.log)  # the inner runs open their own
+    pytester.makeconftest(CONFTEST)
+    pytester.makepyfile(test_good="def test_good():\n    pass\n",
+                        test_bad="def test_bad():\n    assert False\n")
+    keys = pytester.path / "keys.json"
+    keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k2"}, "resume": True}))
+    log = pytester.path / "run.log"
+    monkeypatch.setenv(battery.KEYS_VARIABLE, str(keys))
+    monkeypatch.setenv(battery.LOG_VARIABLE, str(log))
+
+    pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").assert_outcomes(passed=1, failed=1)
+    verdicts = json.loads((pytester.path / battery.VERDICTS).read_text())
+    assert verdicts["test_good.py"]["verdict"] == "passed" and verdicts["test_bad.py"]["verdict"] == "failed"
+    text = log.read_text()
+    assert "END   test_good.py" in text and "DURATIONS pytest, 2 files" in text
+
+    rerun = pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider")
+    rerun.assert_outcomes(failed=1, deselected=1)
+    assert "RESUME skips 1 test files" in log.read_text()
+
+    pytester.makepyfile(test_bad="def test_bad():\n    pass\n")
+    keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k3"}, "resume": True}))
+    pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").assert_outcomes(passed=1, deselected=1)
+    keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k3"}, "resume": True}))
+    assert pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").ret == 0
