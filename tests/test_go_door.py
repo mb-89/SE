@@ -24,9 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
-def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_git_door) -> Path:
     """A checkout of SE whose session start named a binary older than its tree: the door's root,
-    the working directory, with go on the PATH."""
+    the working directory, with go on the PATH; no repository of the fake git door, so the binary
+    is kept by its tree's key (`tree_key`), not in a clone's shared store."""
     root = tmp_path / "se"
     (root / "components" / "cmd" / "se").mkdir(parents=True)
     (root / "components" / "go.mod").write_text("module se/components\n", encoding="utf-8")

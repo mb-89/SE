@@ -202,7 +202,7 @@ func gitFilesAt(root, ref string) map[string]string {
 	if len(wanted) == 0 {
 		return nil
 	}
-	if files, ok := shownFiles.get(root+"\x00"+listed); ok {
+	if files, ok := shownFiles.get(root + "\x00" + listed); ok {
 		return files
 	}
 	args := []string{"-C", root, "show", "--no-textconv"}
