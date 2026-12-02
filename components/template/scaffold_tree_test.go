@@ -2,6 +2,7 @@ package template
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +12,7 @@ import (
 )
 
 // originGit is a checkout whose origin's integration branch holds the files of main: `ls-tree` of
-// origin/main lists them, `show origin/main:<path>` gives each; every other command fails, as git
+// origin/main lists them, `show` of their ids gives them; every other command fails, as git
 // without what it asks does.
 type originGit map[string]string
 
@@ -20,17 +21,23 @@ func (g originGit) Run(_ context.Context, cmd git.Command) (string, error) {
 	if len(args) > 1 && args[0] == "-C" {
 		args = args[2:]
 	}
-	if len(args) == 6 && args[0] == "ls-tree" && args[3] == "origin/main" {
+	if len(args) == 7 && args[0] == "ls-tree" && args[4] == "origin/main" { // -r -l -z: each blob's id is origin/main:<path>
 		listed := ""
 		for _, path := range sortedKeys(g) {
-			listed += path + "\n"
+			listed += fmt.Sprintf("100644 blob origin/main:%s %d\t%s\x00", path, len(g[path]), path)
 		}
 		return listed, nil
 	}
-	if len(args) == 2 && args[0] == "show" {
-		if text, ok := g[strings.TrimPrefix(args[1], "origin/main:")]; ok {
-			return text, nil
+	if len(args) > 2 && args[0] == "show" && args[1] == "--no-textconv" {
+		shown := ""
+		for _, id := range args[2:] {
+			text, ok := g[strings.TrimPrefix(id, "origin/main:")]
+			if !ok {
+				return "", &git.Error{Command: cmd, Code: 128, Stderr: "fatal: not here\n", Err: os.ErrInvalid}
+			}
+			shown += text
 		}
+		return shown, nil
 	}
 	return "", &git.Error{Command: cmd, Code: 128, Stderr: "fatal: not here\n", Err: os.ErrInvalid}
 }

@@ -74,8 +74,10 @@ func templateFiles(root string) (map[string]string, error) {
 		}
 		return nil, fail("templates: %s holds no templates at %s", root, at)
 	}
-	if files := gitFiles(root); !tree && len(files) > 0 {
-		return files, nil
+	if !tree { // the working tree's own: origin's are not read
+		if files := gitFiles(root); len(files) > 0 {
+			return files, nil
+		}
 	}
 	folder := filepath.Join(root, TemplatesFolder)
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
@@ -151,35 +153,71 @@ func gitFiles(root string) map[string]string {
 	return gitFilesAt(root, "origin/"+integrationBranch(root))
 }
 
-// gitFilesAt is gitFiles at ref.
+// gitFilesAt is gitFiles at ref, its notes read by one `git show` of their blobs (a process costs
+// a Windows machine a third of a second).
 func gitFilesAt(root, ref string) map[string]string {
 	ctx := context.Background()
-	listed, err := git.Run(ctx, "", "-C", root, "ls-tree", "-r", "--name-only", ref, "--", TemplatesFolder)
+	listed, err := git.Run(ctx, "", "-C", root, "ls-tree", "-r", "-l", "-z", ref, "--", TemplatesFolder)
 	if err != nil {
 		return nil
 	}
-	files := map[string]string{}
-	note := false
-	paths := splitLines(listed, false)
+	type blob struct {
+		name, sha string
+		size      int
+	}
+	var paths []string
+	blobs := map[string]blob{}
+	for _, line := range strings.Split(listed, "\x00") {
+		meta, path, found := strings.Cut(line, "\t")
+		fields := strings.Fields(meta)
+		if !found || len(fields) < 4 || fields[1] != "blob" {
+			continue
+		}
+		size, err := strconv.Atoi(fields[3])
+		if err != nil {
+			continue
+		}
+		paths = append(paths, path)
+		blobs[path] = blob{sha: fields[2], size: size}
+	}
 	manifests := map[string]bool{}
 	for _, path := range paths {
 		if name, found := strings.CutPrefix(path, TemplatesFolder+"/"); found && strings.Count(path, "/") == 2 && strings.HasSuffix(path, "/"+manifestFile) {
 			manifests[strings.SplitN(name, "/", 2)[0]] = true
 		}
 	}
+	var wanted []blob
 	for _, path := range paths {
 		name, found := strings.CutPrefix(path, TemplatesFolder+"/")
 		top := strings.Count(path, "/") == 1 && templateFile(name)
 		nested := strings.Count(path, "/") == 2 && manifests[strings.SplitN(name, "/", 2)[0]] && strings.HasSuffix(name, templateSuffix)
-		if !found || !(top || nested) {
-			continue
+		if found && (top || nested) {
+			b := blobs[path]
+			b.name = name
+			wanted = append(wanted, b)
 		}
-		shown, err := git.Run(ctx, "", "-C", root, "show", ref+":"+path)
-		if err != nil {
-			continue
+	}
+	if len(wanted) == 0 {
+		return nil
+	}
+	args := []string{"-C", root, "show", "--no-textconv"}
+	for _, b := range wanted {
+		args = append(args, b.sha)
+	}
+	shown, err := git.Run(ctx, "", args...)
+	if err != nil {
+		return nil
+	}
+	files := map[string]string{}
+	note := false
+	position := 0
+	for _, b := range wanted {
+		if position+b.size > len(shown) {
+			return nil
 		}
-		files[name] = normalizeNewlines(strings.ToValidUTF8(shown, "�"))
-		note = note || strings.HasSuffix(name, templateSuffix)
+		files[b.name] = normalizeNewlines(strings.ToValidUTF8(shown[position:position+b.size], "�"))
+		position += b.size
+		note = note || strings.HasSuffix(b.name, templateSuffix)
 	}
 	if !note {
 		return nil
