@@ -1,0 +1,99 @@
+#!/bin/sh
+# Prints the se binary built from the staged Go sources of se's own checkout, the folder above this
+# one, so every hook and every check a hook runs uses one binary and none builds its own. Its key is
+# git's ids of the staged non-test Go sources under components/ (no file is read) and the commit of
+# kern's clone (.se/modules/kern); the binary is kept per key in the clone's git directory, shared by
+# its worktrees, and built at most once per key (a lock folder keeps a second build of the same key
+# waiting on the first); a key unused for a week is removed. It is built from the working tree's
+# components/, so only where those match the index; elsewhere, or where go fails, it prints nothing
+# and the caller keeps scripts/go_door.py's way.
+#
+# Linking se takes a Windows machine 15 to 25 seconds, so with --or-newest (the commit hooks) a key
+# not built yet prints the newest binary built before and exits 3, and pre-commit, once its checks
+# are done, starts the build with --background, which returns at once; the push hook, the gate
+# before anything leaves the machine, waits for the exact one. Each process costs a
+# Windows machine a third of a second, so where the binary is built already this script starts one
+# git pipeline and otherwise uses the shell's builtins.
+mode="$1"  # "", --or-newest or --background
+cd -P . 2>/dev/null || exit 0
+here="$PWD"
+cd -P "${0%/*}/.." 2>/dev/null || exit 0
+se="$PWD"
+cd "$here" || exit 0
+[ -f "$se/components/go.mod" ] || exit 0
+case "$here/" in "$se"/*) ;; *) exit 0 ;; esac  # a project's hook: not se's tree
+kern=""
+[ -f "$se/.se/modules/kern/.git/HEAD" ] && read -r kern <"$se/.se/modules/kern/.git/HEAD"
+case "$kern" in "" | *[!0-9a-f]*) kern=none ;; *) kern="${kern%"${kern#????????????}"}" ;; esac
+key="$(git -C "$se" ls-files -s -- ':(glob)components/**/*.go' ':(glob)components/**/*.mod' \
+    ':(glob)components/**/*.sum' ':(exclude,glob)components/**/*_test.go' \
+    ':(exclude,glob)components/**/testdata/**' | git hash-object --stdin)-$kern" || exit 0
+common=""
+[ -f "$se/.git" ] && read -r common <"$se/.git"
+case "$common" in
+    "gitdir: "*) common="${common#gitdir: }"; common="${common%/worktrees/*}" ;;
+    *) common="$se/.git" ;;
+esac
+case "$OSTYPE" in msys* | cygwin*) exe=se.exe ;; *) exe=se ;; esac
+store="$common/se-tree"
+built="$store/$key/$exe"
+lock="$store/$key.building"
+
+build() {  # build the key into $built under $lock, with $1 before go; 0 where it is there afterwards
+    mkdir -p "$store" || return 1
+    until mkdir "$lock" 2>/dev/null; do
+        [ -f "$built" ] && return 0
+        # a lock older than ten minutes is a build that died
+        [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rm -rf "$lock" && continue
+        sleep 1
+    done
+    if [ ! -f "$built" ]; then
+        if mkdir -p "$store/$key" &&
+            $1 go -C "$se/components" build -ldflags="-s -w" -o "$store/$key/part$$-$exe" ./cmd/se; then
+            # a scanner may hold a freshly linked binary for a moment on Windows
+            for try in 1 2 3 4 5 6 7 8 9 10; do
+                mv -f "$store/$key/part$$-$exe" "$built" 2>/dev/null && break
+                sleep 1
+            done
+            # its first run is scanned on Windows: run it once here, so no hook waits for that
+            $1 "$built" help >/dev/null 2>&1
+        fi
+        rm -f "$store/$key/part$$-$exe"
+        # other worktrees' keys stay; a key unused for a week goes
+        find "$store" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} + 2>/dev/null
+    fi
+    rmdir "$lock"
+    [ -f "$built" ]
+}
+
+if [ ! -f "$built" ]; then
+    git -C "$se" diff --quiet -- components || exit 0
+    [ -z "$(git -C "$se" ls-files -o --exclude-standard -- 'components/*.go')" ] || exit 0
+    command -v go >/dev/null 2>&1 || exit 0
+    if [ "$mode" = --background ]; then
+        # at the lowest priority, which go's compiler and linker inherit, so the next commit's checks
+        # are not slowed by it
+        low=""
+        command -v nice >/dev/null 2>&1 && low="nice -n 19"
+        # one background build at a time: where one runs, the push hook builds this key itself; a
+        # lock older than ten minutes is a build that died
+        [ -n "$(find "$store/background" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rm -rf "$store/background"
+        mkdir -p "$store" && mkdir "$store/background" 2>/dev/null || exit 0
+        { build "$low"; rmdir "$store/background"; } </dev/null >/dev/null 2>&1 &
+        exit 0
+    fi
+    if [ "$mode" = --or-newest ]; then
+        fallback=""
+        for candidate in "$store"/*/"$exe"; do
+            [ -f "$candidate" ] && { [ -z "$fallback" ] || [ "$candidate" -nt "$fallback" ]; } && fallback="$candidate"
+        done
+        if [ -n "$fallback" ]; then
+            echo "se-binary: se for this tree ($key) is not built yet; this hook runs the newest built before" >&2
+            printf '%s\n' "$fallback"
+            exit 3
+        fi
+    fi
+    echo "se-binary: building se for this tree once ($key)" >&2
+    build >&2 || exit 0
+fi
+[ "$mode" = --background ] || printf '%s\n' "$built"

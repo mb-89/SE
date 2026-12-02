@@ -2,6 +2,7 @@ package template
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -41,21 +42,35 @@ func (g caseGit) Run(_ context.Context, cmd git.Command) (string, error) {
 	if relative == "app" {
 		origin, _ = g.c.Value("origin").(Object)
 	}
-	if len(args) == 6 && args[0] == "ls-tree" && args[1] == "-r" && args[2] == "--name-only" {
-		if files, ok := origin.Value(args[3]).(Object); ok {
+	// ls-tree -r -l -z <ref> -- <folder>: each blob's id is <ref>:<path>, which show reads below
+	if len(args) == 7 && args[0] == "ls-tree" && args[1] == "-r" && args[2] == "-l" && args[3] == "-z" {
+		if files, ok := origin.Value(args[4]).(Object); ok {
 			var paths []string
 			for _, pair := range files {
-				if strings.HasPrefix(pair.Key, args[5]+"/") {
+				if strings.HasPrefix(pair.Key, args[6]+"/") {
 					paths = append(paths, pair.Key)
 				}
 			}
 			sort.Strings(paths)
 			listed := ""
 			for _, path := range paths {
-				listed += path + "\n"
+				listed += fmt.Sprintf("100644 blob %s:%s %d\t%s\x00", args[4], path, len(files.Value(path).(string)), path)
 			}
 			return listed, nil
 		}
+	}
+	if len(args) > 2 && args[0] == "show" && args[1] == "--no-textconv" {
+		shown := ""
+		for _, id := range args[2:] {
+			ref, path, _ := strings.Cut(id, ":")
+			files, _ := origin.Value(ref).(Object)
+			text, ok := files.Value(path).(string)
+			if !ok {
+				return refuse("fatal: Not a valid object name " + id + "\n")
+			}
+			shown += text
+		}
+		return shown, nil
 	}
 	if len(args) == 2 && args[0] == "show" {
 		if ref, path, ok := strings.Cut(args[1], ":"); ok {

@@ -89,3 +89,11 @@
   names belong only in the ignored local scan list, never a committed example or term list.
 - A timeboxed full-tree report guard is incomplete, not passed; targeted introspection can
   inventory replaced text but cannot stand in for the acceptance check.
+- Key a cache on the code that decides its answer, not on the binary that runs it: keyed on the
+  se binary's identity, the public check's clean store went cold on every Go rebuild; keyed on its
+  own embedded sources, it survives every rebuild that does not touch the check.
+- On Windows each process start costs a third of a second, so measure a hook by its process count
+  before its checks: `dirname`, `uname` and `$(...)` subshells in a hook cost more than its check.
+- Before running a hook's checks side by side, read the hook tests: they pin the order of the
+  checks' calls (tests/test_public_check.py), so keep the dependent pair in a row and run only
+  the independent one beside it.

@@ -11,10 +11,12 @@ import (
 	"kern/v4/git"
 )
 
-// File is one file the check reads: its path and its bytes.
+// File is one file the check reads: its path and its bytes, and where it is read from a tree, its
+// blob id (Sha), whose bytes are left unread where the check knows the blob clean (cleanStore).
 type File struct {
 	Path string
 	Data []byte
+	Sha  string
 }
 
 // Commit is one commit of a range: its full sha, author and committer as `Name <email>`, message.
@@ -28,7 +30,8 @@ type Repo interface {
 	// Toplevel is the checkout's root.
 	Toplevel(dir string) (string, error)
 	// TreeFiles is the blobs of a commit's tree, submodules left out; with staged, the index's.
-	TreeFiles(rev string, staged bool) ([]File, error)
+	// A blob skip answers true for is listed without its bytes.
+	TreeFiles(rev string, staged bool, skip func(path, sha string) bool) ([]File, error)
 	// WorktreeFiles is the tracked files as the working tree holds them.
 	WorktreeFiles() ([]File, error)
 	// Log is the commits of the revisions, as git log walks them.
@@ -85,7 +88,7 @@ func (g Git) Toplevel(dir string) (string, error) {
 // showChunk is how many blobs one `git show` reads, below every platform's command-line limit.
 const showChunk = 400
 
-func (g Git) TreeFiles(rev string, staged bool) ([]File, error) {
+func (g Git) TreeFiles(rev string, staged bool, skip func(path, sha string) bool) ([]File, error) {
 	if staged {
 		tree, err := g.run("write-tree")
 		if err != nil {
@@ -121,6 +124,9 @@ func (g Git) TreeFiles(rev string, staged bool) ([]File, error) {
 	var shas []string
 	sizes := map[string]int{}
 	for _, it := range items {
+		if skip != nil && skip(it.path, it.sha) {
+			continue
+		}
 		if _, ok := sizes[it.sha]; !ok {
 			sizes[it.sha] = it.size
 			shas = append(shas, it.sha)
@@ -147,7 +153,7 @@ func (g Git) TreeFiles(rev string, staged bool) ([]File, error) {
 	}
 	files := make([]File, 0, len(items))
 	for _, it := range items {
-		files = append(files, File{it.path, contents[it.sha]})
+		files = append(files, File{Path: it.path, Data: contents[it.sha], Sha: it.sha})
 	}
 	return files, nil
 }
@@ -170,7 +176,7 @@ func (g Git) WorktreeFiles() ([]File, error) {
 		if err != nil {
 			return nil, setup("%s: %v", path, err)
 		}
-		files = append(files, File{path, data})
+		files = append(files, File{Path: path, Data: data})
 	}
 	return files, nil
 }

@@ -259,13 +259,13 @@ def pre_commit(invocation: Invocation) -> Answer:
     regenerated = hook_script("generated.py", ["--root", ".", "regenerate", "--merging", "--warn"], invocation)
     if regenerated.returncode:
         return regenerated
-    check = hook_check("public-check", ["--staged"], invocation)
-    if check.returncode:
-        return joined(regenerated, check)
-    parity = hook_check("windows-parity", ["--staged"], invocation)
-    if parity.returncode:
-        return joined(regenerated, check, parity)
-    return joined(regenerated, check, parity, hook_script("commit_checks.py", [], invocation))
+    answers = [regenerated, hook_check("public-check", ["--staged"], invocation)]
+    if not answers[-1].returncode:
+        answers.append(hook_check("windows-parity", ["--staged"], invocation))
+    answers.append(hook_script("commit_checks.py", [], invocation))  # beside the two, whatever they answer
+    result = joined(*answers)
+    result.returncode = 1 if any(answer.returncode for answer in answers) else 0
+    return result
 
 
 def post_merge(invocation: Invocation) -> Answer:

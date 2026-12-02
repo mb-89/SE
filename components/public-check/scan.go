@@ -60,8 +60,9 @@ func isLocalTerm(label string) bool { return strings.HasPrefix(label, "local-ter
 
 // scanFiles adds the hits in tracked files that no entry of allow covers. With digests, each
 // public-label content hit's digest is printed, and an uncovered one's hit ends with it; a
-// local-term hit never gets one.
-func scanFiles(files []File, patterns []Pattern, allow []*AllowEntry, report *Report, digests bool) {
+// local-term hit never gets one. A blob clean knows clean is not matched, and one without a
+// content match is added to it.
+func scanFiles(files []File, patterns []Pattern, allow []*AllowEntry, report *Report, digests bool, clean *cleanStore) {
 	covering := func(path, shown string, line int, label, value string) []*AllowEntry {
 		var found []*AllowEntry
 		for _, entry := range allow {
@@ -86,6 +87,9 @@ func scanFiles(files []File, patterns []Pattern, allow []*AllowEntry, report *Re
 				report.Hits = append(report.Hits, Hit{Location: shown + " (file name)", Label: label})
 			}
 		}
+		if clean.clean(file.Sha) {
+			continue
+		}
 		binary := ""
 		if isBinary(file.Data) {
 			binary = " (binary)"
@@ -95,7 +99,11 @@ func scanFiles(files []File, patterns []Pattern, allow []*AllowEntry, report *Re
 			value string
 		}
 		var uncovered []pending
-		for _, m := range Matches(decode(file.Data), patterns) {
+		matches := Matches(decode(file.Data), patterns)
+		if len(matches) == 0 {
+			clean.add(file.Sha)
+		}
+		for _, m := range matches {
 			value := ""
 			if !isLocalTerm(m.Label) {
 				value = Digest(m.Text)
@@ -347,7 +355,7 @@ func BuiltFiles(path string) ([]File, error) {
 		if err != nil {
 			return nil, setup("--built %s: %v", path, err)
 		}
-		return []File{{filepath.Base(path), data}}, nil
+		return []File{{Path: filepath.Base(path), Data: data}}, nil
 	}
 	if err != nil || !info.IsDir() {
 		return nil, setup("--built %s: no such file or folder", path)
@@ -365,7 +373,7 @@ func BuiltFiles(path string) ([]File, error) {
 		if err != nil {
 			return err
 		}
-		files = append(files, File{filepath.ToSlash(rel), data})
+		files = append(files, File{Path: filepath.ToSlash(rel), Data: data})
 		return nil
 	})
 	if walk != nil {

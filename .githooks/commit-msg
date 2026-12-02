@@ -1,3 +1,6 @@
 #!/bin/sh
-# Public-safety check of the commit message and the author and committer identity.
-exec "$(dirname "$0")/se-check" public-check --message-file "$1"
+# Public-safety check of the commit message and the author and committer identity, in se's own
+# checkout by the binary pre-commit ran (.githooks/se-binary --or-newest).
+SE_TREE_BINARY="$("${0%/*}/se-binary" --or-newest)"
+export SE_TREE_BINARY
+exec "${0%/*}/se-check" public-check --message-file "$1"

@@ -392,7 +392,7 @@ func (r *fakeRepo) reachable(starts []string) map[string]bool {
 func sorted(tree map[string]string) []File {
 	files := make([]File, 0, len(tree))
 	for name, data := range tree {
-		files = append(files, File{name, []byte(data)})
+		files = append(files, File{Path: name, Data: []byte(data)})
 	}
 	sort.Slice(files, func(i, j int) bool { return files[i].Path < files[j].Path })
 	return files
@@ -405,7 +405,7 @@ func (r *fakeRepo) Toplevel(dir string) (string, error) {
 	return dir, nil
 }
 
-func (r *fakeRepo) TreeFiles(rev string, staged bool) ([]File, error) {
+func (r *fakeRepo) TreeFiles(rev string, staged bool, _ func(path, sha string) bool) ([]File, error) {
 	if staged {
 		return sorted(r.index), nil
 	}
@@ -421,7 +421,7 @@ func (r *fakeRepo) WorktreeFiles() ([]File, error) {
 	for _, file := range sorted(r.index) {
 		data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(file.Path)))
 		if err == nil {
-			files = append(files, File{file.Path, data})
+			files = append(files, File{Path: file.Path, Data: data})
 		}
 	}
 	return files, nil
