@@ -104,3 +104,5 @@
   origin and clone that, rather than running a raw `git push` to populate it: raw pushes are refused even in a scratch repository.
 - Where no C compiler can build `libse`, the test session's setup cannot start; run a pure test
   file with `pytest --noconftest -n 0` and `PYTHONPATH=scripts`, keeping it free of conftest fixtures.
+- Start a new test file with its template marker (`# se:template se/python-test 1.0.0`) as a new
+  script carries `se/python-module`; deliver's claimed-files check refuses an unmarked one at push.
