@@ -130,7 +130,7 @@ func TestTemplateRepositoriesResolveInTheirOrder(t *testing.T) {
 		if want, ok := cs.Get("error"); ok {
 			got := "<resolves>"
 			if err != nil {
-				got = strings.ReplaceAll(err.Error(), tmp, "<tmp>")
+				got = filepath.ToSlash(strings.ReplaceAll(err.Error(), tmp, "<tmp>")) // the fixture's paths are `/`-separated
 			}
 			c.same(name, "error", got, want.(string))
 			continue

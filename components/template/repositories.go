@@ -3,12 +3,14 @@ package template
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/pelletier/go-toml/v2"
 	"kern/v4/git"
@@ -200,6 +202,9 @@ func gitFilesAt(root, ref string) map[string]string {
 	if len(wanted) == 0 {
 		return nil
 	}
+	if files, ok := shownFiles.get(root+"\x00"+listed); ok {
+		return files
+	}
 	args := []string{"-C", root, "show", "--no-textconv"}
 	for _, b := range wanted {
 		args = append(args, b.sha)
@@ -222,7 +227,38 @@ func gitFilesAt(root, ref string) map[string]string {
 	if !note {
 		return nil
 	}
+	shownFiles.put(root+"\x00"+listed, files)
 	return files
+}
+
+// shownFiles keeps the files gitFilesAt read, by the checkout and the listing of their blobs' ids,
+// for the life of the process: a long-lived one (kern's core, which serves the MCP door) reads a
+// ref's templates once until they change, and pays only the listing on each later call.
+var shownFiles = &blobCache{kept: map[string]map[string]string{}}
+
+// blobCacheSize is how many listings blobCache keeps before it starts over.
+const blobCacheSize = 8
+
+type blobCache struct {
+	mu   sync.Mutex
+	kept map[string]map[string]string
+}
+
+// get is a copy of the files kept for listed, so no caller changes what the next one reads.
+func (c *blobCache) get(listed string) (map[string]string, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	files, ok := c.kept[listed]
+	return maps.Clone(files), ok
+}
+
+func (c *blobCache) put(listed string, files map[string]string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.kept) >= blobCacheSize {
+		clear(c.kept)
+	}
+	c.kept[listed] = maps.Clone(files)
 }
 
 // se_modules.py's reading of the components: se.toml [components], se.lock and the machine's

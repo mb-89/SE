@@ -119,6 +119,38 @@ def test_the_answer_prints_each_note_under_its_name_with_its_file_depth_and_tags
     assert "`guidance/other/x.md` · depth 1 · tags: other\n\nx's text.\n" in out
 
 
+def test_the_tail_guidance_slot_holds_the_notes_names_and_paths_at_its_indent(capsys, project, tmp_path):
+    """`se templates fill` without fields hands its instructions as the tail, their guidance a slot
+    the same run fills, so the notes are resolved once."""
+    tail = tmp_path / "tail.md"
+    tail.write_text('\n{\n  "guidance": "se:guidance-notes",\n  "x": 1\n}\n', encoding="utf-8")
+    code, out, err = run(capsys, "collect", "--template", "other", "--root", str(project),
+                         "--tail-guidance", "se:guidance-notes", "--tail-file", str(tail))
+    named = [{"name": "zzz-lib", "path": "lib:guidance/zzz-lib.md"}, {"name": "base", "path": "guidance/base.md"},
+             {"name": "x", "path": "guidance/other/x.md"}]
+    assert code == 0, err
+    assert out.endswith('\n{\n  "guidance": ' + json.dumps(named, indent=2).replace("\n", "\n  ") + ',\n  "x": 1\n}\n')
+
+
+def test_the_engines_notes_of_a_folder_are_read_once_until_its_files_or_the_engine_change(
+        tmp_path, monkeypatch):
+    """A guidance call that changed no template and runs the same engine starts no engine."""
+    folder = tmp_path / "templates"
+    template(tmp_path, "one", ["work"])
+    engine = tmp_path / "se.exe"
+    engine.write_text("one", encoding="utf-8")
+    monkeypatch.setattr(se_guidance.sibling("go_door"), "binary", lambda root: str(engine))
+    asked = []
+    door = se_guidance.sibling("template_door")
+    monkeypatch.setattr(door, "ask", lambda verb, request: asked.append(request) or {"notes": [{"name": f"n{len(asked)}"}]})
+    first = se_guidance.template_notes(door, folder, "templates/")
+    assert se_guidance.template_notes(door, folder, "templates/") == first and len(asked) == 1
+    template(tmp_path, "two")
+    assert se_guidance.template_notes(door, folder, "templates/") == [{"name": "n2"}]
+    engine.write_text("a newer engine", encoding="utf-8")
+    assert se_guidance.template_notes(door, folder, "templates/") == [{"name": "n3"}] and len(asked) == 3
+
+
 def test_a_tag_query_gets_the_notes_carrying_every_asked_tag_and_those_at_depth_0(
         capsys, project):
     assert names(capsys, project, "--tags", "testing") == [

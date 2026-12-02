@@ -183,10 +183,16 @@ func filingRefusal(t *Template, found []Finding, command, word, se string) []str
 	return lines
 }
 
+// guidanceSlot is the value a fill's instructions hold for their guidance notes until the guided
+// run that prints those notes fills in their names and paths (se_guidance.py --tail-guidance), so
+// the notes are resolved once per call.
+const guidanceSlot = "se:guidance-notes"
+
 // guided is text handed over as the template t: its guidance notes first, once per session and
-// in pages, the template under `## The template <name>` on the last page; Go has no guidance
-// reader yet, so it asks SE's (scripts/se_guidance.py collect --tail-file).
-func (c *command) guided(t *Template, text string) (string, error) {
+// in pages, the template under `## The template <name>` on the last page, the JSON string slot in
+// it (where not "") replaced by the notes' names and paths; Go has no guidance reader yet, so it
+// asks SE's (scripts/se_guidance.py collect --tail-file).
+func (c *command) guided(t *Template, text, slot string) (string, error) {
 	se := seCheckout()
 	tail, err := os.CreateTemp("", "se-template-*.md")
 	if err != nil {
@@ -203,7 +209,11 @@ func (c *command) guided(t *Template, text string) (string, error) {
 		worktree = "."
 	}
 	worktree, _ = filepath.Abs(worktree)
-	args := []string{"collect", "--template", t.Name, "--root", worktree, "--tail-file", tail.Name()}
+	args := []string{"collect", "--template", t.Name, "--root", worktree}
+	if slot != "" {
+		args = append(args, "--tail-guidance", slot)
+	}
+	args = append(args, "--tail-file", tail.Name())
 	if c.set("session") {
 		args = append(args, "--session", c.str("session"))
 	}
@@ -327,17 +337,8 @@ func (c *command) worktree() string {
 func (c *command) filingFill(t *Template, prompt, raw string, body *string, values Object) (int, error) {
 	if body == nil && values == nil {
 		answer := Instructions(t, prompt, []any{})
-		var named []any
-		for _, note := range guidanceNotes(seCheckout(), c.worktree(), t) {
-			if object, ok := note.(Object); ok {
-				named = append(named, Object{{"name", object.Value("name")}, {"path", object.Value("path")}})
-			}
-		}
-		if named == nil {
-			named = []any{}
-		}
-		answer.Set("guidance", named)
-		text, err := c.guided(t, pyDumps(answer, 2)+"\n")
+		answer.Set("guidance", guidanceSlot) // the guided run fills in its notes' names and paths
+		text, err := c.guided(t, pyDumps(answer, 2)+"\n", guidanceSlot)
 		if err != nil {
 			return 0, err
 		}

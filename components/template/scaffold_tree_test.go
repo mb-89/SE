@@ -72,7 +72,7 @@ func TestTheScaffoldReadsTheWorkingTreesTemplatesAndAReadmeIsNoTemplate(t *testi
 	if err != nil {
 		t.Fatalf("scaffold answers %v, and wants the working tree's template, its README left out", err)
 	}
-	text := answer.(Scaffolded).Texts[filepath.Join("things", "x.txt")]
+	text := answer.(Scaffolded).Texts["things/x.txt"] // keyed by the request's path, `/`-separated
 	if !strings.Contains(text, "On the branch.") {
 		t.Fatalf("scaffold wrote %q, and wants the working tree's template, not origin/main's", text)
 	}
