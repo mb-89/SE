@@ -87,6 +87,18 @@ def test_go_dependents_add_the_packages_that_import_a_seed():
     assert ts.go_dependents(["components/a"], rows) == ["components/a", "components/b"]
 
 
+@pytest.mark.parametrize("changed", ["docs/a-new-note.md", "docs.md"])
+def test_a_docs_note_or_the_chapter_list_selects_the_documentation_tests(changed):
+    """A new docs note that is neither a chapter nor left out fails test_doc_coverage, so SE's own
+    se.toml map selects it and the build for any change to docs/ or docs.md."""
+    import tomllib
+    table = tomllib.loads((Path(__file__).resolve().parents[1] / "se.toml").read_text(encoding="utf-8"))
+    rules = ts.Rules(map={k: tuple(v) for k, v in table["tests"]["selection"]["map"].items()})
+    owned = {"tests/test_docs.py": "", "tests/test_doc_coverage.py": ""}
+    sources = {path: ts.python_source(path, text) for path, text in owned.items()}
+    assert set(ts.select("b", {changed}, sources, {}, rules).tests) == set(owned)
+
+
 def test_record_names_the_base_and_the_tests_of_a_selected_run():
     assert select("tests/test_other.py").record() == {
         "base": "origin/main (abc1234)", "changed": ["tests/test_other.py"],
