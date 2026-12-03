@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"kern/v4/git"
 	kernhost "kern/v4/host"
@@ -141,13 +142,13 @@ func (f *fixture) pushing() *[]string {
 	return pushed
 }
 
-// accepting makes every tree acceptable: the suite and the public check, which deliver runs on a
-// tree without their verdicts, pass and record them.
+// accepting makes every tree acceptable: a passing suite verdict on the tree deliver judges, which
+// a worker's `work_tickets.py suite` records before it delivers, and the public check, which
+// deliver runs on a tree without its verdict.
 func (f *fixture) accepting() {
-	f.runs.on(seScript("work_tickets.py", "suite"), func(delivery.Program) delivery.Done {
+	f.t.Cleanup(delivery.SuitePassedFirst(func() {
 		f.record(delivery.SuiteVerdict, "HEAD", true)
-		return delivery.Done{}
-	})
+	}))
 	f.t.Cleanup(delivery.CheckPublic(func(*publiccheck.Options, io.Writer) int {
 		f.record(delivery.PublicCheckVerdict, "HEAD", true)
 		return 0
@@ -419,6 +420,31 @@ func TestDeliverPublishesAnAuthorizedFixWithoutAWorkIssue(t *testing.T) {
 	}
 	if issues := f.runs.ran(func(p delivery.Program) bool { return gh("api")(p) && strings.Contains(apiPath(p), "/issues") }); len(issues) != 0 {
 		t.Fatalf("issue calls %v", issues)
+	}
+}
+
+// Deliver never runs the suite: without a passing verdict on the merged tree it refuses at once,
+// naming the one command that records it, and with one it pushes.
+func TestDeliverWithoutASuiteVerdictRefusesAtOnceNamingTheSuiteAndRunsNone(t *testing.T) {
+	f := worker(t, "")
+	f.signedIn()
+	pulls, pushed := f.delivering(authorizedFix(completeReport(t)))
+	t.Cleanup(delivery.SuiteUnrecorded())
+	started := time.Now()
+	code, _, errs := f.deliver()
+	if code != 1 || !strings.Contains(errs, "deliver runs no suite") || !strings.Contains(errs, "Run work_tickets.py suite --worktree "+f.root) {
+		t.Fatalf("deliver exits %d: %s", code, errs)
+	}
+	if took := time.Since(started); took > 5*time.Second {
+		t.Fatalf("the refusal took %s", took)
+	}
+	if suites := f.runs.ran(seScript("work_tickets.py", "suite")); len(suites) != 0 {
+		t.Fatalf("deliver ran the suite: %v", suites)
+	}
+	noWrites(t, pulls, pushed)
+	f.record(delivery.SuiteVerdict, "HEAD", true)
+	if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, "field report in PR #7") {
+		t.Fatalf("with the verdict recorded, deliver exits %d: %s%s", code, out, errs)
 	}
 }
 

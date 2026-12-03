@@ -41,6 +41,30 @@ def test_go_events_log_each_package_and_print_what_plain_go_test_prints(tmp_path
     assert run.durations() == ["       2.0 m/b", "       0.5 m/a"]
 
 
+def test_the_follower_shows_each_piece_as_it_ends_with_its_time_and_count(tmp_path):
+    path = tmp_path / "suite.log"
+    path.write_text("suite +     0.0s SUITE START in /checkout\nsuite +     0.1s CHECK START layout\n",
+                    encoding="utf-8")
+    shown = []
+    follower = battery.Follower(path, shown.append, clock=iter([0.0, 3.0, 9.0, 12.0]).__next__)
+    follower.read()
+    with open(path, "a", encoding="utf-8") as log:
+        log.write("suite +     1.4s CHECK END   layout 1.3s passed\n12:00:01 +   2.0s END   tests/test_a.py 2.0s "
+                  "passed | 1/2 files\n12:00:02 +   2.1s END   tests/test_b.py 0.1s pa")
+    follower.read()
+    with open(path, "a", encoding="utf-8") as log:
+        log.write("ssed | 2/2 files\nsuite +     9.0s GO END   se/a 0.4s pass\n")
+    follower.read()
+
+    assert shown == [
+        "suite: 3 s, 0 done | suite +     0.0s SUITE START in /checkout",
+        "suite: 9 s, 1 done | suite +     1.4s CHECK END   layout 1.3s passed",
+        "suite: 9 s, 2 done | 12:00:01 +   2.0s END   tests/test_a.py 2.0s passed | 1/2 files",
+        "suite: 12 s, 3 done | 12:00:02 +   2.1s END   tests/test_b.py 0.1s passed | 2/2 files",
+        "suite: 12 s, 4 done | suite +     9.0s GO END   se/a 0.4s pass",
+    ]
+
+
 def keys_of(root: Path) -> dict[str, str]:
     files = sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
     sources = {path: impact_selection.python_source(path, (root / path).read_text(encoding="utf-8"))

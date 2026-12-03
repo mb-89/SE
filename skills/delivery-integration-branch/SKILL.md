@@ -64,8 +64,10 @@ branch that would fail at landing fails before it leaves the machine, and its wo
 - `se public-check --rev <commit>` records its verdict on that commit's tree; `push` runs it.
 - Every branch is held to it: a work branch, a landing branch and the integration branch alike.
   The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
-- `deliver` runs what the tree misses after it merges the newest integration branch
-  (`accept --run`): a check that passed on exactly that tree runs no second time.
+- `deliver` and `push` never run the suite: a push takes seconds. After `deliver` merges the newest
+  integration branch, a tree without a passing suite verdict is refused at once, naming
+  `work_tickets.py suite --worktree <checkout>`; `deliver` runs only the public check it misses.
+  `accept --run` runs whatever the tree misses, the suite among them.
 - `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
   and reads the squash commit back only with that tree.
 - CI's `check` job runs the suite and then `accept` on the tree it checked: the safety net.

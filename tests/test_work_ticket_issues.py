@@ -4235,7 +4235,8 @@ def test_suite_under_the_target_passes_quietly(worktree, monkeypatch, capsys):
 
     assert run(worktree, "suite") == 0
     captured = capsys.readouterr()
-    assert all(line.startswith("Phase: ") for line in captured.err.splitlines())  # only phases
+    assert all(line.startswith(("Phase: ", "suite: ")) for line in captured.err.splitlines())  # phases, progress
+    assert any(line.startswith("suite: ") and "SUITE START" in line for line in captured.err.splitlines())
     assert "Suite time: 5.0 s (target 60 s, limit 120 s)" in captured.out
     tail = captured.out.split("Suite output (last lines):\n", 1)[1].split("Suite time:", 1)[0]
     assert "  3 passed" in tail and "test_sleepy" not in tail
@@ -4601,7 +4602,7 @@ def test_suite_setup_is_timed_apart_and_not_held_to_the_budget(worktree, monkeyp
 
     assert run(worktree, "suite") == 0
     captured = capsys.readouterr()
-    assert all(line.startswith("Phase: ") for line in captured.err.splitlines())  # only phases
+    assert all(line.startswith(("Phase: ", "suite: ")) for line in captured.err.splitlines())  # phases, progress
     assert "Setup time: 200.0 s (not budgeted)" in captured.out
     assert "  setup: 2 browsers ready" in captured.out
     assert "Suite time: 5.0 s (target 60 s, limit 120 s)" in captured.out

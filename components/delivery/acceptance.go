@@ -211,13 +211,13 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 	if err != nil {
 		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", commit, err)}, nil
 	}
-	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver runs it), then push again; there is no other way past", short(sha))}}
+	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver and push never run it), then push again; there is no other way past", short(sha))}}
 	public, err := PublicCheckEnabled(root)
 	if err != nil {
 		return nil, err
 	}
 	if public {
-		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it), then push again", short(sha))})
+		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it where it misses), then push again", short(sha))})
 	}
 	resolved, err := ResolvedVersions(root)
 	if err != nil {
@@ -253,6 +253,34 @@ func misses(refusals []string, check string) bool {
 	}
 	return false
 }
+
+// SuiteCommand is the one command that records the suite's verdict on the checkout at root.
+func SuiteCommand(root string) string {
+	return "work_tickets.py suite --worktree " + root
+}
+
+// RequireSuiteVerdict refuses at once where HEAD's tree carries no passing suite verdict: deliver
+// never runs the suite, so a push takes seconds, and its refusal names the one command to run.
+func RequireSuiteVerdict(ctx context.Context, root string) error {
+	head, err := commitOf(ctx, root, "HEAD")
+	if err != nil {
+		return refuse("%v", err)
+	}
+	refusals, err := Acceptance(ctx, root, head)
+	if err != nil {
+		return err
+	}
+	for _, r := range refusals {
+		if strings.HasPrefix(r, SuiteVerdict+":") {
+			return refuse("deliver runs no suite, and HEAD %s has no passing suite verdict on its exact tree; nothing was pushed:\n  %s\n"+
+				"Run %s (it shows each piece as it ends), then deliver again", short(head), r, SuiteCommand(root))
+		}
+	}
+	return nil
+}
+
+// requireSuite is deliver's suite check, RequireSuiteVerdict; a test replaces it.
+var requireSuite = RequireSuiteVerdict
 
 // refusePush is the refusal of a push of commit whose tree is not acceptable.
 func refusePush(root, commit string, refusals []string) error {
@@ -320,7 +348,7 @@ func init() {
 		flags: func(fs *flag.FlagSet) {
 			worktreeFlag(fs, true)
 			fs.String("rev", "HEAD", "the commit judged (default HEAD)")
-			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD, as deliver does")
+			fs.Bool("run", false, "first run each check whose verdict it misses on HEAD; deliver runs only the public check")
 			fs.Bool("json", false, `print {"refusals": [...]}, each verdict the tree misses with its remedy (none where it is accepted), exit code 0: integrate's and release's read`)
 		},
 		run: runAccept,

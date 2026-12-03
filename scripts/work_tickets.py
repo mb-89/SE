@@ -4949,7 +4949,7 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
     branch (expectation_base), and a pending expectation of the checkout's own refuses the run,
     naming its claimer and itself (pending_expectations): `integrate` refuses its landing so."""
     refuse_leftover_folders(root)
-    stated_component_kinds(root)  # deliver's acceptance runs the suite too, not only `suite`
+    stated_component_kinds(root)  # `accept --run` runs the suite too, not only `suite`
     budget = suite_budget(root)
     tier_of = tier_function(root, budget.tier) if budget.tier else None
     with battery_run(root, full, budget.command):
@@ -4965,6 +4965,7 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
                                       read_ci, full, ci_skipped, record_file_seconds, keep_reports)
 
 
+FOLLOW_SECONDS = 1.0  # how often battery_run shows the progress log's new lines to the caller
 battery_logs: list = []  # the run's progress log (scripts/battery.py Log) while battery_run holds it
 
 
@@ -4998,11 +4999,25 @@ def battery_run(root: Path, full: bool, command: list[str]):
     saved = {name: os.environ.get(name) for name in names}
     os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path)})
     battery_logs.append(log)
+    follower = module.Follower(log_path, feedback.progress, log_clock)
+    stop = threading.Event()
+
+    def follow() -> None:
+        # pytest and the suites beside append from their own processes, which send no event across
+        # them: read what they appended once a second while the run lasts, and once more at its end.
+        while not stop.wait(FOLLOW_SECONDS):
+            follower.read()
+        follower.read()
+
+    shown = threading.Thread(target=follow, daemon=True)
+    shown.start()
     log.line(f"SUITE START in {root}{' (full: nothing resumed)' if full else ''}")
     try:
         yield log
     finally:
         log.line("SUITE END")
+        stop.set()
+        shown.join()
         battery_logs.remove(log)
         for name, value in saved.items():
             if value is None:
@@ -9640,7 +9655,7 @@ def run_suite_command(root: Path, args: argparse.Namespace) -> int:
          WORKTREE,
          arg("--rev", default="HEAD", help="the commit judged (default HEAD)"),
          arg("--run", action="store_true",
-             help="first run each check whose verdict it misses on HEAD, as deliver does"))
+             help="first run each check whose verdict it misses on HEAD; deliver runs only the public check"))
 def run_accept(root: Path, args: argparse.Namespace) -> int:
     return routed_to_go(args)
 

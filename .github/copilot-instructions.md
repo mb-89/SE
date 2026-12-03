@@ -165,3 +165,7 @@
   the served root or `.`; a project keeps no `templates/` or pull request template.
 - Write a patch file with `git diff --output=<file>`, never PowerShell's `>`: Windows PowerShell
   writes UTF-16, and `git apply` then finds no valid patch.
+- Anchor an edit that appends a test on the enclosing function's last line, read first: anchoring on
+  an assert in its middle moves the function's remaining lines into the new test.
+- In PowerShell, `[IO.File]` calls resolve a relative path against the process's directory, not
+  `Set-Location`'s: pass absolute paths, or a replacement silently edits nothing.

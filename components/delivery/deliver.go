@@ -103,8 +103,9 @@ func deliveryNotice(pr int, branch string) (string, error) {
 	return strings.TrimRight(text, "\n"), nil
 }
 
-// deliver merges current main, checks the field report against it, runs the checks acceptance misses
-// on the merge, pushes, and opens or updates the pull request whose description carries the report:
+// deliver merges current main, refuses at once where the merged tree has no passing suite verdict
+// (it never runs the suite), checks the field report against it, runs the public check where it
+// misses, pushes, and opens or updates the pull request whose description carries the report:
 // its number. No issue is filed; without an issue snapshot the report must declare an authorized
 // fix (work_tickets.py `deliver`).
 func deliver(ctx context.Context, c *call, root string) (int, error) {
@@ -137,6 +138,10 @@ func deliver(ctx context.Context, c *call, root string) (int, error) {
 		}
 	}
 	if err := mergeCurrentMain(ctx, c, root, branch); err != nil {
+		return 0, err
+	}
+	out.Phase("the suite's verdict on the merged tree")
+	if err := requireSuite(ctx, root); err != nil {
 		return 0, err
 	}
 	if _, err := os.Stat(file); snapshot != nil && err != nil {
