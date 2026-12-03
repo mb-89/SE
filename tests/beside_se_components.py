@@ -27,6 +27,7 @@ import child_environment
 import fake_git
 import git_door
 import go_door
+import work_tickets
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +46,14 @@ def run(*args: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.
                           env=child_environment.environment({"UV_SYSTEM_CERTS": "1", **(env or {})}))
 
 
+def unsigned_gh(folder: Path) -> None:
+    """A `gh` in `folder` that is not signed in: every call fails. On Windows a `.cmd`, the name
+    PATH finds there, so the stub shadows a signed-in gh instead of being passed over."""
+    gh = folder / ("gh.cmd" if os.name == "nt" else "gh")
+    gh.write_text("exit 1\n" if os.name == "nt" else "#!/bin/sh\nexit 1\n", encoding="utf-8")
+    gh.chmod(0o755)
+
+
 @pytest.fixture
 def checkout(tmp_path: Path, shared_fake_git) -> Path:
     """A checkout of its own for the core, SE's components, scripts and SDK linked into it, so the
@@ -55,11 +64,8 @@ def checkout(tmp_path: Path, shared_fake_git) -> Path:
     root = tmp_path / "se"
     fake_git.init(root, "-b", "main")
     for part in ("components", "scripts", ".se/modules/kern"):  # kern: the clone se.toml pins
-        try:
-            (root / part).parent.mkdir(parents=True, exist_ok=True)
-            (root / part).symlink_to(ROOT / part, target_is_directory=True)
-        except OSError as error:  # Windows without the right to make links
-            pytest.skip(f"no symlink: {error}")
+        (root / part).parent.mkdir(parents=True, exist_ok=True)
+        work_tickets.share_folder(ROOT / part, root / part)  # a junction where Windows links none
     (root / "wiring.toml").write_bytes((ROOT / "wiring.toml").read_bytes())
     return root
 
@@ -129,13 +135,17 @@ def test_a_stop_answers_through_the_delivery_component_as_stop_check_answers_dir
     worker = worker_checkout(tmp_path / "worker")
     no_gh = tmp_path / "no-gh"  # gh refuses to sign in on both paths: they judge by the answer file
     no_gh.mkdir()
-    (no_gh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-    (no_gh / "gh").chmod(0o755)
-    env = {"PATH": f"{no_gh}{os.pathsep}{os.environ['PATH']}"}
+    unsigned_gh(no_gh)
+    # The machine's se is the tree's, on PATH as an installed one is: the delivery component's
+    # stop-check routes to it (scripts/go_door.py `route`) rather than building se for each call,
+    # which on Windows takes longer than the hook waits.
+    env = {"PATH": os.pathsep.join([str(no_gh), str(kern.parent), os.environ["PATH"]])}
     bare = tmp_path / "bare"  # a project whose session start named no kern
     (bare / ".git").mkdir(parents=True)
-    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook.
-    hook = [str(kern), "session-hook", "Stop", "--scripts", str(checkout / "scripts")]
+    # The hook as scripts/se_hook.sh hands it over, with no shell: the binary's session-hook. Its
+    # scripts as the link resolves, as Python names them: Go's EvalSymlinks follows a symbolic link
+    # but not the junction that stands for one on Windows.
+    hook = [str(kern), "session-hook", "Stop", "--scripts", str((checkout / "scripts").resolve())]
     event = json.dumps({"session_id": "s1", "hook_event_name": "Stop", "cwd": str(worker),
                         "stop_hook_active": False})
 

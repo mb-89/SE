@@ -138,3 +138,11 @@
   and kept in the git directory: one git process per commit cost 0.1 s on Windows, two minutes a run.
 - `--timeout` on the command line only lowers the per-test bounds; time a slow test with
   `-p no:timeout`, which leaves its marks inert.
+- A test that links folders uses `work_tickets.share_folder` (a junction where Windows makes no
+  symbolic link), never `symlink_to` with a skip; Go's EvalSymlinks does not follow a junction, so
+  hand a Go command a linked path already resolved where its output is compared with Python's.
+- A stub program on Windows is named as PATH finds it there (`gh.cmd`, not `gh`): an extensionless
+  stub is passed over and the machine's signed-in gh answers instead.
+- A routed Go command in a test home finds no installed se and builds one per call, 30 s on Windows;
+  put the tree's se (the `se_binary` fixture's folder) on the child's PATH. Find gofmt in
+  `go env GOROOT`'s bin: a go shim puts only `go` on PATH.
