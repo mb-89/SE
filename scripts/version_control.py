@@ -25,11 +25,14 @@ door's. Each table holds `use`, the command that replaces the write (required), 
   `<server>-<tool>`, its server part, or the payload's `mcp_server.name`, holding `github`).
 
 The command layer that refuses them is SE's PreToolUse hook's, in Go (components/template
-commandlayer.go, its rules in that package's doc, "The gate"): the session hook (components/hook,
-its triggers.toml) hands it every shell call whose command names `git` with one of the words of
-its `git_writes`, or `gh`, as a word, and every GitHub tool call of its `vc_tools`, before the
-template layer. SE's own scripts run git and gh as child processes, which no hook sees; the doors'
-`commands`, `calls` and `literals` hold them in code (`se doors`).
+commandlayer.go, its rules in that package's doc, "The gate"), the shell door's enforcement of every
+door's forbid list: the session hook (components/hook) runs it first for every tool call, before
+anything else, and its refusal is the whole answer. It reads launchers through (`uv run`, `uvx`,
+`python -m`), a shell the shell door declares started with a command (`pwsh -Command`, `cmd /c`,
+`bash -c`) as a shell call of its own, and refuses inline Python (`python -c`, a heredoc) that uses
+a call, a name or an import an `error` door owns, naming that door. SE's own scripts run git, gh and
+the test runners as child processes, which no hook sees; the doors' `commands`, `calls` and
+`literals` hold them in code (`se doors`).
 
 It reads files only: no git, no network, no subprocess.
 """

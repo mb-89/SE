@@ -23,8 +23,6 @@ type Triggers struct {
 	FileTools       []string `toml:"file_tools"`
 	GitHubFileTools []string `toml:"github_file_tools"`
 	SessionTools    []string `toml:"session_tools"`
-	GitWrites       []string `toml:"git_writes"`
-	VCTools         []string `toml:"vc_tools"`
 	ShellKeys       []string `toml:"shell_keys"`
 }
 
@@ -42,9 +40,6 @@ func mustTriggers() Triggers {
 // GHWord is `gh` as a word followed by a space in a shell call's string: at its start, or after a
 // space, `;`, `&`, `|`, `(`, `/`, a line break or a tab (the template gate's ghWord).
 var GHWord = regexp.MustCompile(`(^|[ ;&|(/\n\t])gh `)
-
-// GitWord is `git` as GHWord finds `gh`, `git.exe` too.
-var GitWord = regexp.MustCompile(`(^|[ ;&|(/\n\t])git(\.exe)? `)
 
 // Call is what the gate's triggers read of a PreToolUse payload.
 type Call struct {
@@ -113,15 +108,12 @@ func ReadClaims(text string) Claims {
 	return c
 }
 
-// Gated says whether the call goes to the gate: the command layer's writes whatever the switch
-// says (a `gh` shell call, a `git` write, a GitHub tool of VCTools), and with the template layer on
-// (gateOff false) a guarded GitHub write, a file tool's write of a claimed path in project, and the
-// host's create_session.
+// Gated says whether the call goes to the template gate, with the template layer on (gateOff
+// false): a `gh` shell call, a guarded GitHub write, a file tool's write of a claimed path in
+// project, and the host's create_session. The command layer needs no trigger: Serve runs it for
+// every call.
 func (t Triggers) Gated(c Call, gateOff bool, project string, claims Claims) bool {
-	if t.Shelled(c) || t.Committed(c) || t.Guarded(c, t.VCTools) {
-		return true
-	}
-	return !gateOff && (t.Guarded(c, t.GateTools) || t.Filed(c, project, claims) || t.Spawned(c))
+	return !gateOff && (t.Shelled(c) || t.Guarded(c, t.GateTools) || t.Filed(c, project, claims) || t.Spawned(c))
 }
 
 // Guarded says whether the call is one of tools on a GitHub server: the tool its name's last part
@@ -192,14 +184,6 @@ func (t Triggers) Spawned(c Call) bool {
 // Shelled says whether a shell string of the call names `gh` as a word.
 func (t Triggers) Shelled(c Call) bool {
 	return slices.ContainsFunc(c.Shell, GHWord.MatchString)
-}
-
-// Committed says whether a shell string of the call names `git` as a word and holds a word of
-// GitWrites.
-func (t Triggers) Committed(c Call) bool {
-	return slices.ContainsFunc(c.Shell, func(s string) bool {
-		return GitWord.MatchString(s) && slices.ContainsFunc(t.GitWrites, func(w string) bool { return strings.Contains(s, w) })
-	})
 }
 
 // BashMatch says whether s matches pattern as bash's `[[ s == pattern ]]` does: `*` any run of

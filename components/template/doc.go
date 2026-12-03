@@ -538,9 +538,11 @@
 // exits 0. The session hook (`se session-hook`, components/hook) runs it only for a guarded call (docs/templating.md "Templates"), with
 // `--no-python-downloads`, and the hook prints its answer as its whole stdout; where it answers
 // nothing, kern's answer to the same call is the hook's stdout, a guard's deny among them. The file tools are
-// judged by their own rules (The file tools, below). The command layer comes first: a raw
-// version-control write the doors' block list refuses is denied before any template is read
-// (scripts/version_control.py), and this template layer judges only what it lets pass.
+// judged by their own rules (The file tools, below). The command layer comes first: the session
+// hook runs it for every call before anything else (CommandLayer, commandlayer.go), and the gate
+// runs it again; what a door's block list refuses (scripts/version_control.py), and inline code
+// using an `error` door's forbid list, is denied before any template is read, and this template
+// layer judges only what it lets pass.
 //
 //   - The tool table (GateTools): the tool is the last part of the name, after `__` (Claude Code,
 //     `mcp__<server>__<tool>`, a plugin's `mcp__plugin_<plugin>_<server>__<tool>`), else after `/`

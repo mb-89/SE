@@ -21,7 +21,8 @@ import (
 // process; kern is the caller's, as only the binary holds kern's command line.
 func Real(kern func(root, event string, payload []byte, stop bool) (string, int)) World {
 	pwd, _ := os.Getwd()
-	return World{Env: os.LookupEnv, Pwd: pwd, Now: time.Now, Kern: kern, Start: start, Look: Look,
+	return World{Env: os.LookupEnv, Pwd: pwd, Now: time.Now, After: time.After, Kern: kern, Start: start, Look: Look,
+		Refuse: template.CommandLayer,
 		Gate: func(se string, payload []byte) string {
 			return template.Gate(string(payload), template.GateOptions{SE: se})
 		},

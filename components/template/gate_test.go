@@ -96,7 +96,7 @@ func wants(t *testing.T, answer, want string, says ...string) {
 func TestTheGateRefusesARawWriteAndAnOffTemplateIssueAtHomeAndOffersTheHold(t *testing.T) {
 	project, o := gateProject(t, "refuse")
 	wants(t, Gate(payload(t, project, "s", "Bash", map[string]any{"command": "cd x && git push -u origin x"}), o),
-		"deny", "`git push` is a raw version-control write", "scripts/doors/git.toml")
+		"deny", "`git push` is refused before it runs: the git door owns it", "scripts/doors/git.toml")
 	thin := map[string]any{"method": "create", "owner": "o", "repo": "r", "title": "A title", "body": "thin"}
 	first := Gate(payload(t, project, "s", "mcp__github__issue_write", thin), o)
 	wants(t, first, "deny", "issue.create in o/r (public): the ticket template refuses this text", "Situation: missing")
