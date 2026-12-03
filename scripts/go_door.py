@@ -222,7 +222,6 @@ def go_build(target: Path, package: str, *flags: str, root: Path = ROOT) -> str:
             if attempt == REPLACE_TRIES - 1:
                 raise
             time.sleep(0.5)
-    part.with_suffix(".h").unlink(missing_ok=True)  # the C header c-shared writes beside it
     return ""
 
 

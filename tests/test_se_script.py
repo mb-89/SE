@@ -3,6 +3,7 @@ checkout that is itself a Python project, it neither syncs that project nor writ
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 import sys
@@ -41,7 +42,7 @@ def test_an_se_script_run_from_a_python_project_leaves_its_checkout_untouched(tm
         '[project]\nname = "project"\nversion = "0.1.0"\nrequires-python = ">=3.11"\ndependencies = []\n',
         encoding="utf-8")
     before = snapshot(project)
-    result = subprocess.run(shlex.split(se_script.command_line(SCRIPT, "--help")), cwd=project,
+    result = subprocess.run(shlex.split(se_script.command_line(SCRIPT, "--help"), posix=os.name != "nt"), cwd=project,
                             capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "usage: work_tickets.py" in result.stdout

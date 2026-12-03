@@ -6427,16 +6427,32 @@ def without_new_questions(text: str) -> str:
 def at_commit(words: list[str], commit: str, changed: dict[str, str]) -> tuple[int, str] | None:
     """SE's own templates as they stood at `commit`, for the engine's read of them (`--at`): the
     working tree's, but for the files `changed` names with their text then; any other commit, no
-    such object."""
+    such object. The engine lists them with their sizes (`ls-tree -r -l -z <commit> -- templates`,
+    each blob's id `<commit>:<path>`) and reads them in one `show --no-textconv <id>...`
+    (components/template/repositories.go `gitFilesAt`), or one by one (`show <commit>:<path>`)."""
+    def text(path: str) -> str:
+        return changed.get(path, (PROJECT / path).read_text(encoding="utf-8"))
+
+    listed = [f"templates/{path.name}" for path in sorted((PROJECT / "templates").glob("*.md"))]
+    if words[:4] == ["ls-tree", "-r", "-l", "-z"]:
+        if words[4] != commit:
+            return 128, ""
+        return 0, "".join(f"100644 blob {commit}:{path} {len(text(path).encode('utf-8'))}\t{path}\0"
+                          for path in listed)
+    if words[:2] == ["show", "--no-textconv"]:
+        ids = [word.split(":", 1) for word in words[2:]]
+        if any(ref != commit or not (PROJECT / path).is_file() for ref, path in ids):
+            return 128, ""
+        return 0, "".join(text(path) for _, path in ids)
     if words[:3] == ["ls-tree", "-r", "--name-only"]:
         if words[3] != commit:
             return 128, ""
-        return 0, "".join(f"templates/{path.name}\n" for path in sorted((PROJECT / "templates").glob("*.md")))
+        return 0, "".join(f"{path}\n" for path in listed)
     if words[:1] == ["show"] and ":" in words[1]:
         ref, path = words[1].split(":", 1)
         if ref != commit or not (PROJECT / path).is_file():
             return 128, ""
-        return 0, changed.get(path, (PROJECT / path).read_text(encoding="utf-8"))
+        return 0, text(path)
     return None
 
 

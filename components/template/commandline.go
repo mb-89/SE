@@ -622,7 +622,7 @@ var guidanceNotes = func(se, root string, t *Template) []any {
 
 // Program runs one program the engine starts, name with args in dir: its stdout, its stderr and
 // an error where it fails to start or exits other than 0. It is the engine's one door to other
-// programs (SE's Python scripts through uv, gh); SE's test library (cmd/libse) hands each one to
+// programs (SE's Python scripts through uv, gh); SE's test host (cmd/engine-host) hands each one to
 // its caller, as it does git. A script it starts runs its command directly (SE_KERN=off): the
 // engine is the call already, often inside kern's core, and routing it back through kern adds a
 // round trip, or kern's ten-second wait for a component instance that never attached.

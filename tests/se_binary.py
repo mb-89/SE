@@ -1,7 +1,7 @@
 """The se binary the tests that run it take (tests/conftest.py `se_binary`): setup.sh and setup.ps1
-run its `stopped-hooks` (components/start); and the template engine as a shared library
-(components/cmd/libse), which the process door's fake loads to answer `se template` in the test's
-own process (tests/conftest.py `place_tree_builds`, tests/fake_processes.py `se_template`).
+run its `stopped-hooks` (components/start); and the template engine's host (components/cmd/engine-host),
+which the process door's fake starts once per test process to answer `se template` over a pipe
+(tests/conftest.py `place_tree_builds`, tests/fake_processes.py `se_template`). Both are plain Go.
 
 Both are built from components/ once per tree and kept in the folder of its build key, the binary
 where SE's door runs it in SE's own checkout (scripts/go_door.py `tree_path`), so a later run of
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,10 +31,9 @@ def path() -> Path:
     return go_door.tree_path(ROOT)
 
 
-def library() -> Path:
-    """Where the template engine's shared library of this tree is kept, beside the binary."""
-    name = {"nt": "libse.dll"}.get(os.name, "libse.dylib" if sys.platform == "darwin" else "libse.so")
-    return path().with_name(name)
+def engine_host() -> Path:
+    """Where the template engine's host of this tree is kept, beside the binary."""
+    return path().with_name("engine-host.exe" if os.name == "nt" else "engine-host")
 
 
 def build(binary: Path) -> str:
@@ -43,35 +41,24 @@ def build(binary: Path) -> str:
     return go_door.go_build(binary, "./cmd/se", root=ROOT)
 
 
-def build_library(built: Path) -> str:
-    """Build the shared library `built` with go and cgo from components/; the error where it
-    failed, else ""."""
-    return go_door.go_build(built, "./cmd/libse", "-buildmode=c-shared", root=ROOT)
-
-
-def battery_bypassed() -> bool:
-    """TEMP-BYPASS: whether se.toml [tests] temp_bypass is set (the owner's decision of 2 Dec 2026)."""
-    settings = tomllib.loads((ROOT / "se.toml").read_text(encoding="utf-8"))
-    return bool((settings.get("tests") or {}).get("temp_bypass"))
+def build_engine_host(built: Path) -> str:
+    """Build the engine's host `built` with go from components/; the error where it failed, else ""."""
+    return go_door.go_build(built, "./cmd/engine-host", root=ROOT)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Place kern at its pin and build the binary and the library of this tree where they are
+    """Place kern at its pin and build the binary and the engine's host of this tree where they are
     missing; exit code 1 where any of it failed."""
     synced = process_door.run([sys.executable, str(ROOT / "scripts" / "se_modules.py"), "sync", se_modules.KERN],
                               cwd=ROOT, capture_output=True, text=True, check=False)
     if synced.returncode:
         print(f"se_binary: se_modules.py sync kern failed:\n{synced.stderr}{synced.stdout}", file=sys.stderr)
         return 1
-    for target, make in ((path(), build), (library(), build_library)):
+    for target, make in ((path(), build), (engine_host(), build_engine_host)):
         if target.is_file():
             print(f"se_binary: in place: {target}")
             continue
         if error := make(target):
-            if make is build_library and battery_bypassed():
-                # TEMP-BYPASS: only the tests load the library, and no test runs.
-                print(f"se_binary: battery bypassed, library not built: {error}", file=sys.stderr)
-                continue
             print(f"se_binary: {error}", file=sys.stderr)
             return 1
         print(f"se_binary: built: {target}")

@@ -906,16 +906,30 @@ class FakeGit:
         return "".join(f"{sha}\n" for sha in line)
 
     def git_show(self, call: Call) -> str | bytes:
-        """`show <rev>:<path>`, a file at a commit; `show -s --format=<f> <rev>`, the commit formatted."""
+        """`show <rev>:<path>`, a file at a commit; `show -s --format=<f> <rev>`, the commit formatted;
+        `show --no-textconv <blob or rev:path>...`, each file's bytes one after the other, as the
+        template engine reads a commit's templates in one call (components/template `gitFilesAt`)."""
         repository = self.find(call.where)
-        if unknown := [a for a in call.args if a.startswith("-") and a != "-s"
+        if unknown := [a for a in call.args if a.startswith("-") and a not in ("-s", "--no-textconv")
                        and not a.startswith(("--format=", "--pretty="))]:
             raise Refusal(129, f"fake git: no `show {' '.join(unknown)}`")
+        if "--no-textconv" in call.args:
+            return b"".join(self.shown(repository, spec) for spec in call.args if not spec.startswith("-"))
         spec = [a for a in call.args if not a.startswith("-")][0]
         form = next((a.split("=", 1)[1] for a in call.args if a.startswith(("--format=", "--pretty="))), None)
         if form is not None:
             form = form.removeprefix("format:").removeprefix("tformat:")
             return self.formatted(self.resolve(repository, spec), form) + "\n"
+        return self.shown(repository, spec)
+
+    def shown(self, repository: Repository, spec: str) -> bytes:
+        """The bytes of `<rev>:<path>` or of a blob by its id."""
+        if ":" not in spec:
+            found = next((data for files in self.trees.values() for data in files.values()
+                          if blob_id(data) == spec), None)
+            if found is None:
+                raise Refusal(128, f"fatal: bad object {spec}")
+            return found
         rev, _, path = spec.partition(":")
         files = self.trees[self.commits[self.resolve(repository, rev)].tree]
         if path not in files:
@@ -1160,6 +1174,8 @@ class FakeGit:
         paths = within(sorted(files), specs)
         if "--name-only" in call.args:
             return "".join(f"{path}{end}" for path in paths)
+        if "-l" in call.args or "--long" in call.args:  # each blob's size, right-aligned as git pads it
+            return "".join(f"100644 blob {blob_id(files[path])} {len(files[path]):>7}\t{path}{end}" for path in paths)
         return "".join(f"100644 blob {blob_id(files[path])}\t{path}{end}" for path in paths)
 
     def git_var(self, call: Call) -> str:

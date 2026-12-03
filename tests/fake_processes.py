@@ -391,98 +391,71 @@ def se_review(invocation: Invocation) -> Answer:
     import fake_review_filing
 
     fake = fake_review_due if se_review_verb(invocation) == "review-due" else fake_review_filing
-    code, out, err = fake.answer_text(invocation.stdin.decode("utf-8"))
-    return Answer(code, out, err)
+    return go_answer(*fake.answer_text(invocation.stdin.decode("utf-8")))
 
 
-#: The template engine's shared library of this tree, which tests/conftest.py builds and names here
-#: before any test collects (`place_tree_builds`, tests/se_binary.py).
-TEMPLATE_ENGINE: Path | None = None
-_engine: Any = None
+def go_answer(code: int, stdout: str, stderr: str) -> Answer:
+    """What a Go program (the se binary) answers: UTF-8 bytes whatever this process's locale, where a
+    text answer stands for a Python child's console output in it (`completed`)."""
+    return Answer(code, stdout.encode("utf-8"), stderr.encode("utf-8"))
 
 
-def template_engine() -> Any:
-    """The template engine loaded into this process (components/cmd/libse), once."""
-    global _engine
-    if _engine is None:
-        import ctypes
+def ask_engine(call: dict) -> dict:
+    """The engine's answer `{"code", "stdout", "stderr"}` to one call (tests/engine_host.py), each git
+    command and program it asks on the way answered through the test's doors; a refusal of a door
+    is raised again once the engine answers."""
+    import engine_host
 
-        if TEMPLATE_ENGINE is None:
-            raise RuntimeError("se template: the template engine is not built; tests/conftest.py "
-                               "`place_tree_builds` builds it before the tests collect")
-        library = ctypes.CDLL(str(TEMPLATE_ENGINE))
-        library.SERun.restype = ctypes.c_void_p
-        library.SERun.argtypes = [ctypes.c_char_p, TEMPLATE_GIT]
-        library.SEFree.argtypes = [ctypes.c_void_p]
-        _engine = library
-    return _engine
+    refused: list[BaseException] = []
+
+    def answer(kind: str, asked: dict) -> dict:
+        return (_template_git_answer if kind == "git" else _template_program_answer)(asked, refused)
+
+    done = engine_host.ask(call, answer)
+    if refused:
+        raise refused[0]
+    return done
 
 
-def _template_git_answer(request: bytes) -> int:
-    """A git command the engine runs, answered through the test's git door (its fake), as the
-    engine's git function: `{"dir", "args", "env"}` in, `{"code", "stdout", "stderr"}` out, the
-    answer kept alive until the next one."""
+def _template_git_answer(asked: dict, refused: list[BaseException]) -> dict:
+    """A git command the engine runs, answered through the test's git door (its fake):
+    `{"dir", "args", "env"}` in, `{"code", "stdout", "stderr"}` out."""
     import git_door
 
-    asked = json.loads(request.decode("utf-8"))
-    if "program" in asked:
-        return _template_program_answer(asked)
     arguments = asked["args"]
     where = Path(arguments[1]) if arguments[:1] == ["-C"] and len(arguments) > 1 else Path(asked.get("dir") or ".")
     env = None
     if asked.get("env"):
         env = {**os.environ, **dict(entry.split("=", 1) for entry in asked["env"])}
     if where.resolve() == ROOT and OWN_GIT is not None and (own := OWN_GIT(arguments[2:])) is not None:
-        answer = {"code": own[0], "stdout": own[1], "stderr": "" if own[0] == 0 else "fatal: no such object"}
-    elif where.resolve() == ROOT and type(git_door.BACKEND).__name__ not in FAKE_GITS:
+        return {"code": own[0], "stdout": own[1], "stderr": "" if own[0] == 0 else "fatal: no such object"}
+    if where.resolve() == ROOT and type(git_door.BACKEND).__name__ not in FAKE_GITS:
         # SE's own checkout outside a test's fake repositories: no repository, so the engine reads
         # its working tree, as a test cannot reach its origin
-        answer = {"code": 128, "stdout": "", "stderr": "fatal: not a git repository (SE's checkout in a test)"}
-    else:
-        try:
-            done = git_door.run(*arguments, cwd=Path(asked["dir"]) if asked.get("dir") else None, env=env)
-            answer = {"code": done.returncode, "stdout": done.stdout, "stderr": done.stderr}
-        except BaseException as error:  # the test's door refused it: raised again once the engine answers
-            _git_refused.append(error)
-            answer = {"code": 128, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
-    _git_answers[:] = [ctypes_text(json.dumps(answer))]
-    return _git_answers[0][1]
+        return {"code": 128, "stdout": "", "stderr": "fatal: not a git repository (SE's checkout in a test)"}
+    try:
+        done = git_door.run(*arguments, cwd=Path(asked["dir"]) if asked.get("dir") else None, env=env)
+        return {"code": done.returncode, "stdout": done.stdout, "stderr": done.stderr}
+    except BaseException as error:  # the test's door refused it: raised again once the engine answers
+        refused.append(error)
+        return {"code": 128, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
 
 
-def _template_program_answer(asked: dict) -> int:
+def _template_program_answer(asked: dict, refused: list[BaseException]) -> dict:
     """A program the engine starts (template.Program: SE's scripts through uv, gh), answered through
     the test's process door, its fake: `{"program", "dir", "args"}` in, `{"code", "stdout",
-    "stderr"}` out; a refusal of the door is raised again once the engine answers."""
+    "stderr"}` out."""
     import process_door
 
     try:
         done = process_door.run([asked["program"], *asked["args"]], cwd=asked.get("dir") or None,
                                 capture_output=True, text=True, encoding="utf-8")
-        answer = {"code": done.returncode, "stdout": done.stdout or "", "stderr": done.stderr or ""}
+        return {"code": done.returncode, "stdout": done.stdout or "", "stderr": done.stderr or ""}
     except BaseException as error:  # the door refused it: raised again once the engine answers
-        _git_refused.append(error)
-        answer = {"code": 127, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
-    _git_answers[:] = [ctypes_text(json.dumps(answer))]
-    return _git_answers[0][1]
+        refused.append(error)
+        return {"code": 127, "stdout": "", "stderr": f"{type(error).__name__}: {error}"}
 
 
-def ctypes_text(text: str) -> tuple[Any, int]:
-    import ctypes
-
-    buffer = ctypes.create_string_buffer(text.encode("utf-8"))
-    return buffer, ctypes.addressof(buffer)
-
-
-def _template_git_type() -> Any:
-    import ctypes
-
-    return ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_char_p)
-
-
-TEMPLATE_GIT = _template_git_type()
-_template_git = TEMPLATE_GIT(_template_git_answer)
-_git_answers: list[tuple[Any, int]] = []
-_git_refused: list[BaseException] = []
 #: The git history of SE's own checkout a test gives the engine (a test sets it with monkeypatch):
 #: each command on that checkout, its words after `-C <root>`, answered as its exit code and output,
 #: or None to answer as below.
@@ -503,12 +476,10 @@ def at_collection() -> Iterator[None]:
 
 
 def se_template(invocation: Invocation) -> Answer:
-    """`se template <verb>` answered by the Go engine itself, loaded into this process
-    (`template_engine`, built by tests/se_binary.py): the same code the se binary runs, in the environment and the working
+    """`se template <verb>` answered by the Go engine itself, in this process's host of it
+    (tests/engine_host.py, built by tests/se_binary.py): the same code the se binary runs, in the environment and the working
     directory the call names, its git through the test's git door. SE's own checkout is read from
     its working tree, as a test cannot reach its origin."""
-    import ctypes
-
     words = invocation.words[1:]
     root = Path(words[words.index("--root") + 1]) if "--root" in words else None
     if root is not None and root.resolve() == ROOT and "--tree" not in words and "--at" not in words:
@@ -516,16 +487,8 @@ def se_template(invocation: Invocation) -> Answer:
     call = {"args": words, "stdin": invocation.stdin.decode("utf-8"),
             "env": dict(os.environ if invocation.env is None else invocation.env),
             "cwd": str(invocation.cwd or Path.cwd())}
-    engine = template_engine()
-    _git_refused.clear()
-    answer = engine.SERun(json.dumps(call).encode("utf-8"), _template_git)
-    try:
-        done = json.loads(ctypes.cast(answer, ctypes.c_char_p).value.decode("utf-8"))
-    finally:
-        engine.SEFree(answer)
-    if _git_refused:
-        raise _git_refused[0]
-    return Answer(done["code"], done["stdout"], done["stderr"])
+    done = ask_engine(call)
+    return go_answer(done["code"], done["stdout"], done["stderr"])
 
 
 def is_public_check(invocation: Invocation) -> bool:
@@ -539,7 +502,7 @@ def se_public_check_text(invocation: Invocation) -> Answer:
     contract (tests/test_public_check_door.py) holds to the Go component."""
     import fake_public_check
 
-    return Answer(*fake_public_check.answer_text(invocation.stdin.decode("utf-8")))
+    return go_answer(*fake_public_check.answer_text(invocation.stdin.decode("utf-8")))
 
 
 def public_check(hits: list[str] | None = None, code: int | None = None) -> Handler:

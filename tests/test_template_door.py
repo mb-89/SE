@@ -6,6 +6,7 @@ or missing."""
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -244,5 +245,5 @@ def test_a_fields_file_that_holds_no_values_is_refused_naming_it(tmp_path, text,
     path = tmp_path / "fields.json"
     if text is not None:
         path.write_text(text, encoding="utf-8")
-    with pytest.raises(template_door.TemplateDoorError, match=f"file: --fields {path} {said}"):
+    with pytest.raises(template_door.TemplateDoorError, match=re.escape(f"file: --fields {path} {said}")):
         template_door.fields_file(path, "file")

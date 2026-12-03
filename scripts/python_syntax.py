@@ -209,8 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="the folder the paths are relative to")
     args = parser.parse_args(argv)
     # The Go caller speaks UTF-8; Windows' console default (cp1252) cannot carry every source character.
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
+    for stream in (sys.stdin, sys.stdout):
+        if hasattr(stream, "reconfigure"):  # a text stream a caller hands in is already decoded
+            stream.reconfigure(encoding="utf-8")
     paths = [line for line in sys.stdin.read().splitlines() if line.strip()]
     path = cache_path()
     cache = load_cache(path)
