@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -67,15 +66,7 @@ func TestSEsCatalogMakesTheDoorsTools(t *testing.T) {
 // the next call, before the door's renewal; and the core ends its grace after
 // the client hangs up.
 func TestTheMCPDoorStartsTheCoreAndEndsItWithTheSession(t *testing.T) {
-	dir := t.TempDir()
-	se := filepath.Join(dir, "se")
-	if runtime.GOOS == "windows" {
-		se += ".exe"
-	}
-	build := exec.Command("go", "build", "-o", se, ".")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build of cmd/se: %v\n%s", err, out)
-	}
+	se := seBinary(t)
 	for _, c := range []struct{ name, asks, wants string }{
 		{"server-discover", "", "2026-07-28"},
 		{"initialize", "2025-11-25", "2025-11-25"},
