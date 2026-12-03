@@ -4540,7 +4540,11 @@ def test_suite_without_keep_test_reports_keeps_nothing_and_prints_as_before(work
     without, kept = outputs
     line = f"Test reports kept in {tmp_path / 'kept'}: browser.xml, unit.xml\n"
     assert line in kept.out and kept.out.replace(line, "", 1) == without.out
-    assert kept.err == without.err
+
+    def steady(err: str) -> list[str]:  # the progress lines carry each run's own clock
+        return [text for text in err.splitlines() if not text.startswith("suite: ")]
+
+    assert steady(kept.err) == steady(without.err)
 
 
 @pytest.mark.spawns("contract: se's conftest writes the host's cpu and each test's start into se.xml "
