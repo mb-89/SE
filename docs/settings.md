@@ -240,7 +240,9 @@ a number in a tracked file goes stale as its issue moves on. `se issue-numbers`
 A number with a good reason, such as a test's faked tracker or a template's example value, gets
 an entry with that reason in `components/checks/issue-numbers-allow`. Its form is the public
 check's for its file entries: `<path glob>  # reason` or `<path>:<line>  # reason`. An entry that
-covers no number is refused. SE runs it as one of its [commit checks](#commit-checks):
+covers no number is refused.
+
+SE runs it as one of its [commit checks](#commit-checks):
 `["uv", "run", "--no-project", "python", "<se>/scripts/go_door.py", "issue-numbers", "--repo", "."]`.
 
 ### Landing on main
