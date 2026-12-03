@@ -140,9 +140,11 @@ def test_the_hooks_check_runs_the_trees_binary_in_ses_own_checkout_and_the_sessi
     (se / "components" / "cmd" / "se").mkdir(parents=True)
     (se / "components" / "go.mod").write_text("module se/components\n", encoding="utf-8")
     fresh_tree_caches(monkeypatch)
+    # The copy is no repository, so no clone's shared store holds its binary: the door's answer
+    # without asking git, which this test may run only through its hooks.
+    monkeypatch.setattr(go_door, "shared_path", lambda root=go_door.ROOT: None)
     stub(go_door.tree_path(se), "tree")
     go_door.tree_key.cache_clear()
-    go_door.shared_path.cache_clear()
     stub(home / ".se" / "bin" / "se", "machine")
     project.mkdir()
 
