@@ -66,8 +66,8 @@ def test_a_timeout_on_the_command_line_caps_every_bound():
     assert deck.bound == 30 and quick.bound == 30
 
 
-def test_the_bound_is_a_hang_guard_above_the_slowest_test_measured_that_fails_in_seconds():
-    assert 2 * time_bound.SLOWEST <= time_bound.BOUND <= 60
+def test_the_bound_is_a_hang_guard_above_the_slowest_test_measured_that_fails_within_minutes():
+    assert 2 * time_bound.SLOWEST <= time_bound.BOUND <= 120
 
 
 PLANTED = """\

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import battery
@@ -92,21 +93,26 @@ def test_a_rerun_skips_the_files_that_passed_on_unchanged_inputs_and_runs_the_re
     keys = pytester.path / "keys.json"
     keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k2"}, "resume": True}))
     log = pytester.path / "run.log"
-    monkeypatch.setenv(battery.KEYS_VARIABLE, str(keys))
-    monkeypatch.setenv(battery.LOG_VARIABLE, str(log))
 
-    pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").assert_outcomes(passed=1, failed=1)
+    def run():  # as `work_tickets.py suite` starts each run: the variables set anew
+        monkeypatch.setenv(battery.KEYS_VARIABLE, str(keys))
+        monkeypatch.setenv(battery.LOG_VARIABLE, str(log))
+        return pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider")
+
+    run().assert_outcomes(passed=1, failed=1)
+    # the run took them out of its environment: a pytest a test starts writes nothing of this run's
+    assert battery.KEYS_VARIABLE not in os.environ and battery.LOG_VARIABLE not in os.environ
     verdicts = json.loads((pytester.path / battery.VERDICTS).read_text())
     assert verdicts["test_good.py"]["verdict"] == "passed" and verdicts["test_bad.py"]["verdict"] == "failed"
     text = log.read_text()
     assert "END   test_good.py" in text and "DURATIONS pytest, 2 files" in text
 
-    rerun = pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider")
+    rerun = run()
     rerun.assert_outcomes(failed=1, deselected=1)
     assert "RESUME skips 1 test files" in log.read_text()
 
     pytester.makepyfile(test_bad="def test_bad():\n    pass\n")
     keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k3"}, "resume": True}))
-    pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").assert_outcomes(passed=1, deselected=1)
+    run().assert_outcomes(passed=1, deselected=1)
     keys.write_text(json.dumps({"keys": {"test_good.py": "k1", "test_bad.py": "k3"}, "resume": True}))
-    assert pytester.runpytest_inprocess("-p", "no:xdist", "-p", "no:cacheprovider").ret == 0
+    assert run().ret == 0

@@ -24,6 +24,7 @@ import pytest
 import battery
 
 SKIP_INPUT = "se_battery_skip"
+LOG_INPUT = "se_battery_log"  # the log a worker appends to
 NO_TESTS_COLLECTED = 5
 
 
@@ -101,6 +102,7 @@ class Progress:
     @pytest.hookimpl(optionalhook=True)
     def pytest_configure_node(self, node) -> None:
         node.workerinput[SKIP_INPUT] = sorted(self.skip)
+        node.workerinput[LOG_INPUT] = str(self.log.path)
 
     @pytest.hookimpl(optionalhook=True)
     def pytest_xdist_node_collection_finished(self, node, ids) -> None:
@@ -159,17 +161,23 @@ class Progress:
 
 
 def open_log(config: pytest.Config, root: Path) -> None:
-    """Open the controller's log and register the plugin; a worker appends its steps to it."""
+    """Open the controller's log and register the plugin; a worker appends its steps to it, named in
+    its input. The controller takes the battery's variables out of its environment once read, so no
+    pytest a test starts writes into this run's log or records its own tests' verdicts."""
     global log
+    if hasattr(config, "workerinput"):
+        named = config.workerinput.get(LOG_INPUT) or os.environ.get(battery.LOG_VARIABLE)
+        path = Path(named) if named else root / battery.FOLDER / "pytest.log"
+        log = Log(path, fresh=False, tag=config.workerinput.get("workerid", "worker"))
+        return
     named = os.environ.get(battery.LOG_VARIABLE)
     path = Path(named) if named else root / battery.FOLDER / "pytest.log"  # SE's checkout ignores .se/
     path.parent.mkdir(parents=True, exist_ok=True)
-    if hasattr(config, "workerinput"):
-        log = Log(path, fresh=False, tag=config.workerinput.get("workerid", "worker"))
-        return
     log = Log(path, fresh=not named)
     log.line(f"PYTEST START pid {os.getpid()} in {root}")
     config.pluginmanager.register(Progress(root, log), "se-battery-log")
+    for variable in (battery.LOG_VARIABLE, battery.KEYS_VARIABLE):
+        os.environ.pop(variable, None)
 
 
 def deselect(config: pytest.Config, items: list[pytest.Item]) -> None:

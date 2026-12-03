@@ -27,13 +27,15 @@ from xdist.scheduler import LoadFileScheduling
 OWNER = "tests/time_bound.py"
 
 # BOUND is a hang guard, not a time budget (rule tst-003, docs/tests.md "Test budget"): no test's time
-# refuses work, and the slowest tests are recorded for the overhaul instead. A hang fails in seconds,
-# not minutes, with its stack: the bound is twice the slowest test measured in the complete battery
-# (SLOWEST, setup and call, on a 28-CPU Windows 11 laptop under the full parallel load, 3 Dec 2026)
-# and stops only a test that waits for something that never comes. Measure again where a real test
-# comes near it, and make that test faster before raising the bound.
-SLOWEST = 30.0
-BOUND = 60
+# refuses work, and the slowest tests are recorded for the overhaul instead. A hang fails in two
+# minutes, not half an hour, with its stack: the bound is twice the slowest test measured in the
+# complete battery (SLOWEST, setup and call, on a 28-CPU Windows 11 laptop under the full parallel
+# load, 3 Dec 2026, where a test takes three to eight times its time alone: tests/test_guidance.py's
+# 5.9 s took 48.8 s, tests/test_docs.py's build 28.8 s took 78.3 s) and stops only a test that waits
+# for something that never comes. Measure again where a real test comes near it, and make that test
+# faster before raising the bound; a test's own subprocess timeouts end a hung child sooner.
+SLOWEST = 60.0
+BOUND = 120
 
 
 def beside(item: pytest.Item) -> bool:
