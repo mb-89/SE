@@ -21,6 +21,7 @@ cd -P "${0%/*}/.." 2>/dev/null || exit 0
 se="$PWD"
 cd "$here" || exit 0
 [ -f "$se/components/go.mod" ] || exit 0
+[ -e "$se/.git" ] || exit 0  # a copy that is no clone: no index to key on
 case "$here/" in "$se"/*) ;; *) exit 0 ;; esac  # a project's hook: not se's tree
 kern=""
 [ -f "$se/.se/modules/kern/.git/HEAD" ] && read -r kern <"$se/.se/modules/kern/.git/HEAD"
