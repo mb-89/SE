@@ -261,7 +261,7 @@ func requiredLines(r Report) []string {
 
 // SECheckout is root where it is a checkout of the SE at se (its plugin manifest names the same
 // plugin) other than se itself, else "": a start there uses the checkout as SE's root for every
-// call it makes, so it never mixes the checkout's code with the installed SE's scripts (SE#1835).
+// call it makes, so it never mixes the checkout's code with the installed SE's scripts.
 func SECheckout(se, root string) string {
 	if root == "" || same(root, se) {
 		return ""

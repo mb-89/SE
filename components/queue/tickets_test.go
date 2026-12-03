@@ -365,7 +365,7 @@ func TestCloseSaysWhyGitRefusedTheRemoval(t *testing.T) {
 }
 
 // close --remove stops the se core rooted in the worktree before it removes the folder, whose log
-// that core keeps open (SE#1869).
+// that core keeps open.
 func TestCloseStopsTheWorktreesCoreBeforeItRemovesIt(t *testing.T) {
 	root, answers := worktree(t)
 	if err := Init(root); err != nil {
@@ -390,7 +390,7 @@ func TestCloseStopsTheWorktreesCoreBeforeItRemovesIt(t *testing.T) {
 }
 
 // A cloud worker's queue lives in its container: the worktree start made here holds none, and
-// close --remove removes it by its git alone (SE#1864).
+// close --remove removes it by its git alone.
 func TestCloseRemovesAWorktreeWithoutAQueueByItsGitAlone(t *testing.T) {
 	root, answers := worktree(t)
 	answers["worktree remove "+root] = ""
@@ -410,7 +410,7 @@ func TestCloseRemovesAWorktreeWithoutAQueueByItsGitAlone(t *testing.T) {
 
 // A worktree made with plain `git worktree add` has no ticket queue, and its .se/work may hold only
 // the field report SE wrote, untracked in a project whose .gitignore names none of it: close
-// --remove removes it by its git alone, while tickets left in todo still keep one (SE#2196).
+// --remove removes it by its git alone, while tickets left in todo still keep one.
 func TestCloseRemovesAPlainWorktreeWhateverSEWroteIntoIt(t *testing.T) {
 	root, answers := worktree(t)
 	write(t, filepath.Join(root, ".se", "work", "field-report.md"), "report\n")

@@ -214,7 +214,7 @@ def test_a_conflicting_merge_fails_naming_the_file(door, tmp_path: Path) -> None
 
 def test_a_merge_takes_a_file_one_side_deleted_and_the_other_left_alone(door, tmp_path: Path) -> None:
     """A file one side deletes and the other leaves as it was is deleted by the merge, without a
-    conflict, on either side: a branch that moves a file lands (SE#2236)."""
+    conflict, on either side: a branch that moves a file lands."""
     root = project(tmp_path)
     commit(root, {"kept.txt": "kept\n", "moved.txt": "moved\n", "ours.txt": "ours\n"})
     git(root, "switch", "-q", "-c", "move")

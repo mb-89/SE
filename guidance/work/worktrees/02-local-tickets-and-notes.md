@@ -39,8 +39,6 @@ A worker splits its work issue into local tickets in its worktree:
   - A direct write to a ticket, a queue record or a generated file meets the queue's guard
     (components/queue, docs/scripts-become-components.md "The rule"): it warns after the write
     and, from the landing that raises its level, refuses it, naming the command to use.
-- An acceptance item of the form "`git grep X` finds nothing" excludes the history records
-  `docs/retro-*`, which quote what was true when they were written.
 - A piece is left only where something outside the worker's box blocks it
   ([Every piece is the worker's](03-every-piece-is-the-worker-s.md)).
 - **Workers never open issues.** A worker keeps its findings in local notes, puts them into its

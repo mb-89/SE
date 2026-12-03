@@ -4,7 +4,7 @@ takes it, and what a run of its kind writes.
 
 Reader: every command that takes an issue number (retro.py, overhaul.py, work_tickets.py), and
 whoever adds a kind or a command that takes one. A command never trusts that a number names the
-right kind of issue (overhaul #1993, finding 1: `retro.py collect` ran on an overhaul issue and
+right kind of issue (`retro.py collect` once ran on an overhaul issue and
 wrote an empty retro draft): it calls `check` once, where it first reads the issue, and the wrong
 kind is refused before anything is written, naming the command that takes it.
 

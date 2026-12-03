@@ -165,3 +165,21 @@
   the served root or `.`; a project keeps no `templates/` or pull request template.
 - Write a patch file with `git diff --output=<file>`, never PowerShell's `>`: Windows PowerShell
   writes UTF-16, and `git apply` then finds no valid patch.
+- Save a command's output for a script to read with `Out-File -Encoding utf8`, never PowerShell's
+  `>`: Windows PowerShell writes UTF-16, and a script that reads it as UTF-8 fails on its first byte.
+- When a test renames a fixture path, search the old name again after the edit: an assertion that
+  still names it fails while the fixture map looks right. Run gofmt after renaming a key of an
+  aligned Go map literal, as its column moves.
+- After removing citations by pattern, read every added line: a citation that stood alone on a line
+  leaves `//.` or a line that opens with `:`, which the pattern cannot join to the line above.
+- A per-match line number counted from the file's start is quadratic in a file with many matches;
+  count newlines once between successive matches, and stop at the first match where only its
+  presence matters (a glob allow entry).
+- A paragraph's length in docs counts code spans at full width: a long command in backticks pushes
+  a five-line paragraph to six; give the command its own paragraph and run `tests/test_docs.py`.
+- Removing a message template removes its steps from the recorded Python answers too
+  (`components/delegation/testdata/python-answers/starts-message_write.json`): the Go starts test
+  replays every recorded `message write`, so run `go test ./delegation/` before delivering.
+- A `deliver` that pushed but stopped at the pull request with "took no lease for the write: no
+  core runs" is run again unchanged: the tree's recorded verdicts let it go straight to the write,
+  and the second run opened the pull request.

@@ -10,7 +10,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// The Obsidian probe (SE#1835, the person's rider of 29 Nov): obs declares, in its clone's
+// The Obsidian probe (the person's rider of 29 Nov): obs declares, in its clone's
 // obsidian.toml, the project's one vault folder and the Obsidian core and community plugins its
 // notes rely on; where that vault exists, the probe compares its .obsidian configuration with the
 // declaration and names each gap with the step that closes it. It reads files only.

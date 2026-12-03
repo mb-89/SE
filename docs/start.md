@@ -144,7 +144,7 @@ guide (`upgrade_guide.py show --json`).
 ### The SE landings check with
 
 Every landing is judged by the newest SE release, the one its integrator runs, so a writer that
-checks with an older SE passes work the landing refuses; kern's retro #97 wrote its report on SE
+checks with an older SE passes work the landing refuses; a kern retro wrote its report on SE
 13.2.0, and the integrator on 23.0.2 refused it twice.
 
 `se landings-se --se <se>` ([components/start](../components/start/landings.go)) compares the SE

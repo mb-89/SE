@@ -125,7 +125,7 @@ def test_ses_own_guide_has_a_section_for_every_major_from_6_to_the_current_one()
 
 
 def test_a_guide_holding_a_heading_twice_is_refused_naming_each_line(tmp_path):
-    """SE#2235: #2178 opened a second `## SE 25` after #2211 opened one."""
+    """A landing opened a second `## SE 25` after another one opened one."""
     assert upgrade_guide.repeated(tmp_path, "deliver again") is None  # no guide at all
     (tmp_path / "docs").mkdir()
     guide = tmp_path / "docs" / "upgrading.md"

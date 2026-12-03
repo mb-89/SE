@@ -117,9 +117,6 @@ func (h *Hygiene) large(allowed map[string]string, limit int64) ([]string, error
 	}
 	sizes, large := map[string]int64{}, map[string]bool{}
 	for _, name := range files {
-		if anyMatch(LargeReports, name) {
-			continue
-		}
 		if info, err := os.Stat(h.file(name)); err == nil {
 			sizes[name] = info.Size()
 			if info.Size() > limit {
@@ -471,9 +468,7 @@ const runForm = "uv run " + "python "
 const runFormNext = "<{%/~.*$\"'"
 
 // RunFormSkipped are the tracked files the check leaves out, by glob, each with its reason.
-var RunFormSkipped = map[string]string{
-	"docs/retro-*.md": "a retro's report records the commands as its run gave them",
-}
+var RunFormSkipped = map[string]string{}
 
 // RunsInTheProject is whether line runs one of SE's scripts in the project's environment.
 func RunsInTheProject(line string) bool {

@@ -114,8 +114,7 @@ func TestTheScaffoldReadsTheWorkingTreesTemplatesAndAReadmeIsNoTemplate(t *testi
 }
 
 // A repository `se new repo` fills for a library kind scaffolds code: its templates/ holds a
-// README and no template the loader refuses, so `python-module` writes src/<package>/x.py there
-// (SE#2180).
+// README and no template the loader refuses, so `python-module` writes src/<package>/x.py there.
 func TestALibraryRepositoryFromTheSoftwareTemplatesScaffoldsAModule(t *testing.T) {
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
 	root := t.TempDir()
@@ -151,7 +150,7 @@ func TestALibraryRepositoryFromTheSoftwareTemplatesScaffoldsAModule(t *testing.T
 }
 
 // A templates/ folder's README says what the folder is for; no engine reads it as a template, so a
-// folder holding one loads, from a checkout and as --templates alike (SE#2180).
+// folder holding one loads, from a checkout and as --templates alike.
 func TestAReadmeBesideTheTemplatesIsNoTemplate(t *testing.T) {
 	root := t.TempDir()
 	note := "---\nname: one\nversion: 1.0.0\nkind: document\ntags: [\"test\"]\nreader: owner\nsays: A template.\n" +

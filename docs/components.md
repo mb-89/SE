@@ -8,7 +8,7 @@ its one main command, and that command's `components` verb.
 
 It is a design: [The packages](#the-packages) lists the implementation in order, and until each
 lands the README describes what runs. It extends obs's design of its own components (obs's
-`spec/design_input/components.md`, work issue obs#860) to every host, and it replaced the address in
+`spec/design_input/components.md`) to every host, and it replaced the address in
 each `se.toml` module entry by the name alone ([docs/modules.md "Modules"](modules.md#modules)).
 
 ## A component
@@ -193,8 +193,7 @@ fresh clone takes each component from the owner it came from ([Finding kern](#fi
 
 ### Breaking releases beyond a pin
 
-A component cannot know who relies on it, so only its host sees that it moved past the host's pin
-(work issue SE#1719). `se_modules.py breaking` looks, for every pin in the tree:
+A component cannot know who relies on it, so only its host sees that it moved past the host's pin. `se_modules.py breaking` looks, for every pin in the tree:
 
 - **The pins**: the root's and each component's own, read as [the tree](#several-hosts-one-tree)
   resolves them, nested ones included. Where two hosts' pins admit no common release, `sync`
@@ -202,7 +201,7 @@ A component cannot know who relies on it, so only its host sees that it moved pa
 - **The newest release**: the highest `v` tag of the component's first offer in the order of
   [Finding a component](#finding-a-component), read without fetching objects.
 - **Breaking**: the newest release lies beyond what the pin admits and has a higher major than
-  the pin's base, or below 1.0 a higher minor (SE#1647). The base is a range's lowest version, a
+  the pin's base, or below 1.0 a higher minor. The base is a range's lowest version, a
   `go` pin's version, or a `ref` pin's release at its commit; a `ref` without one is not judged.
 
 It prints one line per finding, naming the holder, the pin and the newest release (`obs-html pins
@@ -517,8 +516,8 @@ kern:
 
 ## After components-finder and the start check
 
-Both landed in se 8.0.0: #1634 `components-finder` (`scripts/se_modules.py` finds by name under each
-remote's owner, among the repositories GitHub's search lists with the topic `component`) and #1636
+Both landed in se 8.0.0: `components-finder` (`scripts/se_modules.py` finds by name under each
+remote's owner, among the repositories GitHub's search lists with the topic `component`) and
 `start-checks-required-components` (`se_start.py start-components`). This contract keeps what they
 built and changes:
 
@@ -550,8 +549,8 @@ built and changes:
 
 ## The packages
 
-In order; each is one work issue. The earlier plan's packages 1 and 2 landed, the finder (#1634)
-and the start check (#1636); its package 3, the person's topic step, is dropped ([Steps only the
+In order; each is one work issue. The earlier plan's packages 1 and 2 landed, the finder
+and the start check; its package 3, the person's topic step, is dropped ([Steps only the
 person takes](#steps-only-the-person-takes)); its package 4, obs's, is package 3 here.
 
 1. **kern: the `components` verb** (kern's repository). `cli/verbs.go` adds `components` with

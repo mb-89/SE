@@ -895,7 +895,7 @@ def test_six_startable_issues_with_a_limit_of_four_start_four_and_a_fifth_when_o
 def test_with_a_scope_of_one_the_close_out_lists_only_it_and_names_the_two_left_out(
         worktree, monkeypatch):
     """The person scoped the integrator to one issue: of three ready, the close-out lists only it,
-    names the other two, and claims none (SE#1864)."""
+    names the other two, and claims none."""
     fleet = startable_fleet(worktree, monkeypatch, delivered=0, limit=4)
     found = work_tickets.startable_issues(worktree, "git.example/owner/repo", [2])
     assert found == ([2], [], [1, 3])
@@ -1202,10 +1202,10 @@ def started(commit: str) -> str:
 def test_integrate_merges_a_worker_from_a_bare_origin_and_starts_within_capacity(
         main_checkout, local_config, monkeypatch, capsys, cloud, plain):
     """On a local device the close-out starts what capacity leaves room for; in the cloud, with
-    the same GitHub access, it claims and starts none of the three ready issues (SE#1881). The
+    the same GitHub access, it claims and starts none of the three ready issues. The
     cleanup removes the landed branch's worktree however it was made: one from a plain `git
     worktree add`, with no ticket queue and only a file SE wrote untracked under `.se/` in a
-    project that ignores none of it, goes as a queued one does (SE#2196)."""
+    project that ignores none of it, goes as a queued one does."""
     if cloud:
         monkeypatch.setenv("CLAUDE_CODE_REMOTE", "true")
     local_config.parent.mkdir(parents=True)
@@ -1383,7 +1383,7 @@ def test_integrate_accepts_an_empty_discovery_branch(main_checkout, monkeypatch)
 
 
 def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main_checkout, monkeypatch):
-    """A cloud landing (SE#1997): `start` made the local work branch at the claim commit, the
+    """A cloud landing: `start` made the local work branch at the claim commit, the
     worker pushed its commits to origin's; integrate merges origin's head, no manual step."""
     git_ok("-C", str(main_checkout), "branch", "feature/claimed")  # start's branch, at the claim
     origin = git_run(main_checkout, "remote", "get-url", "origin").stdout.strip()
@@ -1418,7 +1418,7 @@ def test_integrate_lands_origins_head_over_a_local_branch_left_at_the_claim(main
 def test_an_abandoned_landing_that_moved_a_pin_brings_the_components_back_to_main_s(
         main_checkout, monkeypatch, capsys):
     """#2121's refused landing left kern at the merged tree's v4 while main was on v3: the abandon
-    path runs the suite's setup again on main, so the components are back at main's pins (SE#2116)."""
+    path runs the suite's setup again on main, so the components are back at main's pins."""
     git_ok("-C", str(main_checkout), "pull", "-q", "origin", "main")
     (main_checkout / "se.toml").write_text(
         IDENTITY + '\n[tests]\ncommand = ["true"]\nsetup = ["place-components"]\n', encoding="utf-8")
@@ -1450,7 +1450,7 @@ def test_an_abandoned_landing_that_moved_a_pin_brings_the_components_back_to_mai
 
 def test_integrate_refuses_a_stale_local_branch_naming_it_before_merging(main_checkout, monkeypatch):
     """integrate merges the pull request's head: a local branch of that name holding commits the
-    head lacks is refused before anything is merged, naming it (SE#1864)."""
+    head lacks is refused before anything is merged, naming it."""
     head, _ = delivered_worker(main_checkout, monkeypatch)
     git_ok("-C", str(main_checkout), "worktree", "remove", "--force", str(main_checkout.parent / "worker"))
     git_ok("-C", str(main_checkout), "branch", "-D", "feature/worker")
@@ -1469,7 +1469,7 @@ def test_integrate_refuses_a_stale_local_branch_naming_it_before_merging(main_ch
 
 def test_integrate_leaves_open_a_work_issue_its_description_names_only_with_refs(
         main_checkout, monkeypatch):
-    """It closes exactly what the description names with Fixes or Closes (SE#2116, 29 Nov)."""
+    """It closes exactly what the description names with Fixes or Closes (29 Nov)."""
     head, calls = delivered_worker(main_checkout, monkeypatch)
     body = "Refs https://git.example/owner/tracker/issues/5\n\n" + reported_at(head)
     monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: calls.append(args) or (
@@ -1482,8 +1482,8 @@ def test_integrate_leaves_open_a_work_issue_its_description_names_only_with_refs
 
 
 def test_integrate_never_closes_a_run_whose_doc_it_lands(main_checkout, monkeypatch, capsys):
-    """kern's landing of retro #97's doc closed the run, whose outcomes `retro.py` then refused
-    (SE#2227): a run, the work issue or another issue the description closes, stays open for its
+    """A landing of a retro's doc once closed the run, whose outcomes `retro.py` then refused:
+    a run, the work issue or another issue the description closes, stays open for its
     own steps, `retro.py file` and the last `outcome`, and its comment says so."""
     head, calls = delivered_worker(main_checkout, monkeypatch)
     body = "Fixes https://git.example/owner/tracker/issues/6\n\n" + with_refs(reported_at(head))
@@ -1520,7 +1520,7 @@ def test_a_landing_closes_what_it_names_and_leaves_every_run_open():
 
 
 def test_a_partial_landing_whose_issue_stays_open_keeps_it_in_progress():
-    """#1796's later pieces still ran when a partial landing took in-progress off (SE#1864)."""
+    """A work issue's later pieces still ran when a partial landing took in-progress off."""
     def actions(plan):
         return {step.action.split(":")[0] for step in plan.steps}
     partial = work_tickets.closeout_plan("git.example/owner/repo", "git.example/owner/repo", 3, 7,
@@ -2212,7 +2212,7 @@ def test_the_major_landing_gate_reads_the_landing_trees_guide(tmp_path, monkeypa
 ], ids=["major-under-the-released-section", "a-heading-twice", "major-with-its-section", "minor"])
 def test_the_major_guide_gate_refuses_what_the_landing_would(tmp_path, monkeypatch, capsys, guide, kind,
                                                             refusal):
-    """SE#2235: #2156, #2185 and #2135 learned at landing that their steps stood under `## SE 24`
+    """Three landings learned at landing that their steps stood under `## SE 24`
     after v24.0.0 shipped, and #2178 opened a second `## SE 25`: the gate `se delivery deliver` asks
     on the merged tree (`major-guide-gate`, components/delivery
     TestDeliverRunsTheMajorGuideGateOnTheMergedTreeBeforeItPushes) refuses both before it pushes,
@@ -2371,7 +2371,7 @@ def test_a_refused_fast_forward_names_the_rule_change_and_never_squash_merges(
 def test_a_fast_forward_refused_while_check_runs_waits_for_it_and_pushes_again(
         main_checkout, monkeypatch, github, capsys):
     """GH013 "Required status check is in progress" (a second `check` run on the landing
-    commit, SE#1998): integrate waits for the check and pushes once more; no message names the
+    commit): integrate waits for the check and pushes once more; no message names the
     ruleset."""
     fast_forward_landings(main_checkout)
     delivered_worker(main_checkout, monkeypatch)
@@ -2404,7 +2404,7 @@ def test_a_fast_forward_refused_while_check_runs_waits_for_it_and_pushes_again(
 def test_a_fast_forward_waits_for_every_run_of_the_check_on_the_landing_commit_before_it_pushes(
         main_checkout, monkeypatch, github, capsys):
     """#2121's landing pushed while a second `check` run on its commit still ran, and origin refused
-    (GH013): the push waits until both runs finished, and passed (SE#2116)."""
+    (GH013): the push waits until both runs finished, and passed."""
     fast_forward_landings(main_checkout)
     delivered_worker(main_checkout, monkeypatch)
     done = {"id": 1, "status": "completed", "conclusion": "success", "html_url": "run/1"}
@@ -2785,7 +2785,7 @@ def probed_host(github, ran: bool) -> None:
 def test_a_host_whose_runs_get_no_runner_lands_on_the_local_verdict_without_the_setting(
         main_checkout, monkeypatch, github, capsys):
     """No `ci = false` in se.toml: the session's probe finds no runner, so the landing writes the
-    integrator's status and names the probe's evidence (SE#1867)."""
+    integrator's status and names the probe's evidence."""
     monkeypatch.setenv("SE_SESSION", "session-a")
     delivered_worker(main_checkout, monkeypatch)
     probed_host(github, ran=False)
@@ -2833,7 +2833,7 @@ def test_a_second_command_of_the_session_reads_the_record_and_probes_nothing(
 def test_without_ci_a_landing_records_its_verdict_beside_an_untracked_se_lock(
         main_checkout, monkeypatch, github, capsys):
     """se itself writes se.lock into a project's checkout: left untracked, it is no local change, so
-    the suite's verdict records on the merge and the landing lands on it (SE#1869)."""
+    the suite's verdict records on the merge and the landing lands on it."""
     without_ci(main_checkout)
     delivered_worker(main_checkout, monkeypatch)
     no_ci_host(github)
@@ -3509,7 +3509,7 @@ def own_split(report: str) -> str:
 
 
 def test_a_workers_own_split_is_a_partial_like_any_other_and_its_description_says_fixes():
-    """SE#2207: a worker may split its work as it likes, but its own pieces left keep no issue
+    """A worker may split its work as it likes, but its own pieces left keep no issue
     open: they are pieces left like any other, each needing its home, and the description closes
     the work issue (`Fixes`); only acceptance seen after the merge writes `Refs`."""
     report = own_split(COMPLETE_REPORT)
@@ -3521,7 +3521,7 @@ def test_a_workers_own_split_is_a_partial_like_any_other_and_its_description_say
 
 def test_integrate_without_gh_refuses_a_partial_as_its_homes_native_links_go_unread(
         main_checkout, monkeypatch, github, capsys):
-    """A home is an issue natively blocked outside the batch (SE#2207), which only gh's REST reads
+    """A home is an issue natively blocked outside the batch, which only gh's REST reads
     show: a handed-off integrate refuses a partial delivery before the merge, naming the rule and
     the remedy, and lands nothing."""
     head, arguments = handed_off_worker(main_checkout, monkeypatch, github)
@@ -3989,7 +3989,7 @@ def test_integrate_read_back_refuses_a_landing_without_its_metrics_line(
 @pytest.mark.parametrize("change", ["drop", "other tree"])
 def test_integrate_read_back_refuses_a_landing_without_its_verdict_line(
         main_checkout, monkeypatch, github, capsys, change):
-    """SE#1766: the landing pull request carries the integrator's verdict line, the method's checks
+    """The landing pull request carries the integrator's verdict line, the method's checks
     integrate ran on the landing head for the project's CI (docs/method.md "The landing record");
     a body without it, or naming another tree, is refused before the close-out."""
     _, arguments = handed_off_worker(main_checkout, monkeypatch, github)
@@ -4016,7 +4016,7 @@ def test_integrate_read_back_refuses_a_landing_without_its_verdict_line(
 
 
 def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_checkout, monkeypatch):
-    """SE#1766: integrate runs CI's issue rule (`se delivery issue-rule`, whose Go tests hold what it
+    """Integrate runs CI's issue rule (`se delivery issue-rule`, whose Go tests hold what it
     refuses) on the work pull request, so no project's CI needs to: a description it refuses lands
     nothing, its refusal the integration's."""
     asked = []
@@ -4053,7 +4053,7 @@ def test_integrate_refuses_a_work_pull_request_that_names_no_work_issue(main_che
 
 def test_integrate_refuses_a_landing_whose_field_report_fails_its_check_naming_the_finding(
         main_checkout, monkeypatch):
-    """SE#1766: the field report's check (field-report --check) runs in integrate on the work
+    """The field report's check (field-report --check) runs in integrate on the work
     pull request, as CI's field-report step ran it: a report that fails it lands nothing."""
     head, calls = delivered_worker(main_checkout, monkeypatch)
     broken = with_refs(reported_at(head)).replace("**Release kind:** minor — adds an example command",
@@ -4071,7 +4071,7 @@ def test_integrate_refuses_a_landing_whose_field_report_fails_its_check_naming_t
 
 
 def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push(main_checkout, monkeypatch):
-    """SE#1766 requirement 5: integrate runs se.toml [tests.checks] (hygiene, the layout, the
+    """Integrate runs se.toml [tests.checks] (hygiene, the layout, the
     command reference: every check CI's check job runs) on the merged tree before it pushes, so a
     tree two landings broke between them is refused here, not first in CI."""
     head, _ = delivered_worker(main_checkout, monkeypatch)
@@ -4097,7 +4097,7 @@ def test_integrate_refuses_a_merged_tree_that_fails_a_tree_check_before_any_push
 
 
 def test_the_landing_waits_for_the_check_se_toml_integrate_names(tmp_path):
-    """SE#1766: the landing waits for the project's own required check, by the name se.toml
+    """The landing waits for the project's own required check, by the name se.toml
     [integrate] check gives it (built in `check`)."""
     assert work_tickets.required_check(tmp_path) == "check"
     (tmp_path / "se.toml").write_text('[integrate]\ncheck = "tests"\n', encoding="utf-8")
@@ -5429,7 +5429,7 @@ def home_reads(issues: dict[int, dict[str, object]]):
 
 
 def test_a_piece_left_is_homed_only_by_an_open_issue_natively_blocked_outside_the_batch():
-    """SE#2207: a piece's home is an open issue that holds its work and is natively blocked by an
+    """A piece's home is an open issue that holds its work and is natively blocked by an
     open issue outside the worker's batch. The work issue, the issues its pull request closes, an
     issue the work blocks, its parent, an issue its body names, a closed issue, one blocked only
     by the worker's own split or a closed blocker, a comment and a label are no home."""
@@ -5467,7 +5467,7 @@ def test_a_piece_left_is_homed_only_by_an_open_issue_natively_blocked_outside_th
 
 def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one_with_homes(
         main_checkout, monkeypatch, capsys):
-    """SE#2207: a partial whose piece left has no home (an open issue natively blocked outside the
+    """A partial whose piece left has no home (an open issue natively blocked outside the
     worker's batch) is refused before the merge and escalated, nothing merged: one naming no
     issue, one blocked only by its own split, one naming a closed issue, one naming an issue the
     work blocks. Once each piece has its home, the landing closes the issue its description
@@ -5545,9 +5545,9 @@ def test_integrate_refuses_a_partial_whose_piece_left_has_no_home_and_closes_one
 
 def test_a_partial_whose_description_names_its_issue_only_with_refs_keeps_no_home_in_it(
         main_checkout, monkeypatch):
-    """SE#2207: the work issue is never the home of a piece left, even where a description naming
+    """The work issue is never the home of a piece left, even where a description naming
     it only with Refs leaves it open, so that landing is refused; one whose piece has its home
-    lands, closes nothing it names only with Refs, and the issue stays in progress (SE#1864)."""
+    lands, closes nothing it names only with Refs, and the issue stays in progress."""
     head, calls = delivered_worker(main_checkout, monkeypatch)
     monkeypatch.setattr(work_tickets, "integration_escalation", lambda *args: None)
     monkeypatch.setattr(work_tickets, "fetch_issue", lambda root, number, repo: {"body": BODY})
@@ -6352,7 +6352,7 @@ def test_the_branch_tip_and_branch_are_read_from_the_worktree_whatever_git_dir_n
                for env in seen)
 
 
-# A claim's heartbeat (SE#1725, work model "Issues"): the claim is the issue's in-progress label,
+# A claim's heartbeat (work model "Issues"): the claim is the issue's in-progress label,
 # its last beat one marker line in the body; time comes from the fake clock NOW (rule tst-002).
 
 
@@ -6414,7 +6414,7 @@ NEW_QUESTIONS = ("longest", "wished_tool", "tooling_starfish")
 
 
 def without_new_questions(text: str) -> str:
-    """`text`, the standing questions' note or a report's Retro, as it stood before SE#2046 added
+    """`text`, the standing questions' note or a report's Retro, as it stood before a landing added
     the three tooling questions: their fields, examples and sections left out."""
     for name in NEW_QUESTIONS:
         text = re.sub(rf"  - name: {name}\n(?:    .*\n)*", "", text)
@@ -6457,7 +6457,7 @@ def at_commit(words: list[str], commit: str, changed: dict[str, str]) -> tuple[i
 
 
 def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_path, monkeypatch):
-    """SE#2006: a landing that changes the field-report template fails no report already queued.
+    """A landing that changes the field-report template fails no report already queued.
     A report answering the standing questions as they stood at its Tested against commit passes
     there; the same report naming a commit se does not hold is judged by today's template."""
     old_note = without_new_questions(

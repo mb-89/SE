@@ -161,7 +161,7 @@ run them today.
 | group | its commands | callers | Go component |
 |---|---|---|---|
 | `tickets` | `components/tickets/component.toml` | the worker; a landing's close-out (`close`) | `queue`: `status` ported first (below), then `init`, `create`, `move`, `review-note`, `probe`, `close` |
-| `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation of #1838: it reaches GitHub only through kern's GitHub component |
+| `issues` | `components/issues/component.toml` | SE (`file`, `route`, `backlog`), the worker (`intake`, `refresh`, `comments-read`), the integrator (`escalate`, `paused`), CI (`unhold`), the hook (`intake`'s beat) | `delegation`, with the work delegation: it reaches GitHub only through kern's GitHub component |
 | `delivery` | `components/delivery/component.toml` | the worker (`field-report`, `sync`, `identity`, `deliver`, `push`), the integrator (`guard`, `pr-body`), the hooks (`verified`, `stop-check`, `beat`), CI (`accept`, `field-report --check`) | `delivery`: `identity`, `verified`, `accept`, `checks`, `pr-body`, `field-report`, `stop-check`, `deliver` and `guard` ported (components/README.md "Delivery in Go"), the Go hook running `stop-check` in its process; `beat` is `delegation`'s, which the Go hook runs in its process too |
 | `integration` | `components/integration/component.toml` | the integrator (`integrate`, `release`, `refs`, `start`, `claim`, `ready`, `queue`), SE (`turn-start`, `fleet-check`, `leftovers`, `unclaim`), CI (`suite`, `file-seconds`, `test-seconds`, `dispatch`, `settings-apply`) | `integration`; `start`, `claim`, `unclaim`, `ready`, `capacity`, `dispatch` and `turn-start` go to `delegation`; `fleet-check`, `leftovers`, `settings-check`, `settings-apply` and `parity` to `fleet` |
 
@@ -198,7 +198,7 @@ where a session's is older, so every prose caller answers. The Python originals 
 
 ## The shared names
 
-kern's pooled expectations (kern#8) test a reader's expectation of a name by the name's writer, so
+kern's pooled expectations test a reader's expectation of a name by the name's writer, so
 each new component reads and writes names and types with one writer each. The names that stand:
 
 | name | type | writer | readers |
@@ -238,8 +238,7 @@ What keeps a tracked behaviour script from growing back:
   script meant to stay ad hoc stays untracked, as AGENTS.md says.
 - **What stands is named.** hygiene's check `scripts-standing` names each script whose fate is
   `Go`, `Python` or `ad hoc` while it stands, at the level `SCRIPTS_STANDING_LEVEL`: `warn` while
-  the ports land, and the landing that moves the last sets `error`, with no baseline (overhaul
-  #1993 finding 23). A port's originals then go by `components/ports.toml` and hygiene's check
+  the ports land, and the landing that moves the last sets `error`, with no baseline. A port's originals then go by `components/ports.toml` and hygiene's check
   `originals`, as before.
 - **A managed file is written by its command.** The `queue` component's guard watches each tool
   call that writes a ticket, a queue record or a generated file and names the command that writes
@@ -252,19 +251,19 @@ What keeps a tracked behaviour script from growing back:
 
 ## The order
 
-The GitHub-facing ports first, so the private GitHub fakes of SE's tests go with kern#8; then the
+The GitHub-facing ports first, so the private GitHub fakes of SE's tests go with kern's pooled expectations; then the
 hook paths, where an interpreter costs most; then the rest. Each package is one work issue, its
 port whole with its tests and its callers moved, its original deleted:
 
 1. **kern: typed GitHub reads and lists** (kern's repository): the GitHub component lists a
    repository's issues and pull requests and reads an issue's comments (kern-lists-on-proxy), so
    no port needs `gh_rest.py`'s porcelain.
-2. **kern: expectations of shared names** (kern#8): the pooled expectations for the names of
+2. **kern: expectations of shared names**: the pooled expectations for the names of
    [The shared names](#the-shared-names), so each port's readers are tested by the writers.
 3. **`queue`, the rest of `tickets`** (landed): `init`, `create`, `move` (with `--evidence` and
    `--checked`), `review-note`, `probe`, `close`; the Python component `tickets` holds routes to
    the verbs only, and goes with the last prose caller that names them.
-4. **`delegation`** (work-delegation-module-in-go, #1838): the `issues` group (landed: `se issues
+4. **`delegation`** (work-delegation-module-in-go): the `issues` group (landed: `se issues
    <command>`, `components/delegation`, held word for word to the Python original's answers,
    `testdata/python-answers/`; it asks `work_tickets.py filing-gate` for the template gate and the
    filing check until their owners' ports) and the starts of

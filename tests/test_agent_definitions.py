@@ -1320,7 +1320,7 @@ def test_the_worked_example_draws_its_current_situation_as_a_diagram():
     assert "```mermaid\n" in situation
 
 
-# The guidance the person settled on 22 Nov (SE#1672): each pair keeps one text, its winner, in one
+# The guidance the person settled on 22 Nov: each pair keeps one text, its winner, in one
 # owner, and none of its losing texts. The search covers the authored prose, the guidance notes,
 # the template notes, the README and the pages its manual moved to.
 SETTLED = sorted({*PROSE, *(ROOT / "guidance").rglob("*.md"), *(ROOT / "templates").glob("*.md"),
@@ -1422,7 +1422,7 @@ def test_releases_follow_the_work_in_the_work_model_se_and_the_integrator():
     assert "the person's decision of 24 Nov 2026" in dec_011
 
 
-# kern's retro of 24 Nov (SE#1934): the person's four decisions, as the built agents and skills carry them.
+# kern's retro of 24 Nov: the person's four decisions, as the built agents and skills carry them.
 
 
 def test_a_red_integration_branch_is_the_integrators_to_fix_or_file():
@@ -1479,7 +1479,7 @@ def test_the_se_agent_opens_every_first_message_after_a_start_with_the_live_repo
 
 @pytest.mark.parametrize("agent", sorted(path.stem for path in AGENTS.glob("*.md")))
 def test_every_agent_ends_its_turn_with_what_the_person_is_needed_for(agent):
-    """SE#2006: the work model states the rule once, and every agent definition carries it, the
+    """The work model states the rule once, and every agent definition carries it, the
     agents that report to another agent among them, so SE passes their needs on."""
     rules = model()
     assert "**Every turn ends with what the person is needed for.**" in rules

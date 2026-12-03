@@ -60,7 +60,7 @@ front matter's YAML subset with them.
 
 ### The engine's version
 
-Every template carries its `version`, and the catalog refuses one without (SE#1988). The engine
+Every template carries its `version`, and the catalog refuses one without. The engine
 is the `se` binary, and an older one may not load a newer checkout's templates: an action, a kind
 or a field key a later release added.
 
@@ -564,7 +564,6 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/overhaul-questions.md` | `overhaul-questions`: the overhaul's own questions | block | SE |
 | `templates/retro-due.md` | `retro-due`: what `retro.py due` prints, a snippet | interface | SE |
 | `templates/retro-part.md` | `retro-part`: the label of each part of a split retro report | interface | SE |
-| `templates/retro-doc.md` | `retro-doc`: a retro report's link to its committed retro doc | interface | SE |
 | `templates/finding-ref.md` | `finding-ref`: how a work issue names a retro's or an overhaul's finding | interface | SE |
 | `templates/started-comment.md` | `started-comment`: the Started comment that claims a work issue, which `claim` or `start` posts | interface | SE |
 | `templates/claim-undone.md` | `claim-undone`: `unclaim`'s answer to a Started comment | interface | SE |

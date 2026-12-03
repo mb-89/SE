@@ -1476,7 +1476,7 @@ def frozen_at(body: str, root: Path | None = None) -> str | None:
     """The commit a field report `body` names as **Tested against**, where the se checkout this
     script runs from holds its field-report template there (`template_at`): a piece of work's
     inputs are frozen at its start, so its report is judged by the template it was started from
-    (SE#2006) and no queued delivery fails for a template that changed after it. None otherwise (no
+    and no queued delivery fails for a template that changed after it. None otherwise (no
     such line, a commit of another repository, or one se does not hold), for the template as it
     stands."""
     found = TESTED_AGAINST_PATTERN.search(body)
@@ -1851,8 +1851,8 @@ def branch_head(root: Path, branch: str) -> str:
 
 def pull_head(root: Path, branch: str, head: str) -> str:
     """The commit `integrate` merges: the pull request's head `head` itself, fetched from origin's
-    `branch` where the checkout lacks it, never a local branch of that name in its place
-    (SE#1864). A local `branch` that holds commits the head lacks is stale work the pull request
+    `branch` where the checkout lacks it, never a local branch of that name in its place.
+    A local `branch` that holds commits the head lacks is stale work the pull request
     does not carry: refused before anything is merged, naming it. A local branch the head contains,
     such as `start`'s at the claim commit, is no refusal. Without a head (no pull request read),
     `branch_head`."""
@@ -2311,7 +2311,7 @@ def merges_only(root: Path, branch: str) -> bool:
     """Whether pushing `branch` adds to origin's `branch` only merges of the integration branch:
     origin holds the branch (it was delivered there), and every commit the push adds is a merge or
     already on origin's integration branch, so the push authors nothing, as the integrator's merge
-    of main onto a delivered branch (SE#1864). Its publication was decided when it was delivered."""
+    of main onto a delivered branch. Its publication was decided when it was delivered."""
     remote = f"refs/remotes/origin/{branch}"
     if run_git(root, "rev-parse", "--verify", "--quiet", remote).returncode != 0:
         return False
@@ -2515,7 +2515,7 @@ def partial_left(report: str) -> list[str]:
     return [paragraph]
 
 
-# The one home a piece a partial landing left may have (SE#2207, the work model's "Every piece is
+# The one home a piece a partial landing left may have (the work model's "Every piece is
 # the worker's"): an open issue that holds the piece's work, natively linked as blocked by an open
 # issue outside the worker's batch (the work issue and the issues its pull request closes). The
 # work issue, an issue it blocks (one that waits on the work), its parent and an issue its body
@@ -6352,7 +6352,7 @@ def wait_for_every_check(door: GitHub, sha: str, pull_url: str) -> None:
     """Before a landing commit is pushed: wait until every run of the required check `check` on
     `sha` has finished, and refuse unless each passed. A second run (a re-run, or one a later
     event started) that still runs would have origin refuse the push (GH013), so it is waited for
-    first (SE#2116). Where none ran (a landing on the integrator's status, without CI), the plan's
+    first. Where none ran (a landing on the integrator's status, without CI), the plan's
     verdict step stands and nothing is waited for; so it is where the door lists no runs by name,
     and the push's own wait on a refusal (fast_forward) stands."""
     runs_of = getattr(door, "check_runs_named", None)
@@ -6803,8 +6803,8 @@ def is_run(issue: Mapping[str, object] | None) -> bool:
 def landing_closes(description: str, tracker: str, work_number: int | None,
                    work_issue: Mapping[str, object] | None,
                    read: Callable[[str], object] | None) -> tuple[list[int], bool, list[int]]:
-    """What a landing closes (`closed_by`) without the runs among them, which it never closes
-    (SE#2227): the other issues, whether the work issue closes, and the runs it leaves open. The
+    """What a landing closes (`closed_by`) without the runs among them, which it never closes:
+    the other issues, whether the work issue closes, and the runs it leaves open. The
     work issue is judged as read; each other issue through `read` (`issue_api`), where there is one
     and it answers."""
     also, close_work = closed_by(description, tracker, work_number)
@@ -6835,7 +6835,7 @@ def closeout_plan(remote: str, tracker: str, pull_number: int, work_number: int 
     `left`, what a partial delivery left (`partial_left`), each piece with its home
     (`unhomed_pieces` refused before the merge), keeps nothing open: the comment names
     them, and `ready` comes off before the close. A `partial` delivery whose work issue stays
-    open keeps `in-progress` and its beat: its later pieces still run (SE#1864)."""
+    open keeps `in-progress` and its beat: its later pieces still run."""
     pulls = owner_repo(remote)
     issues = owner_repo(tracker)
     if work_number is None:
@@ -7691,7 +7691,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
         f"Suite: {suite_result}.\n{once}{extra}{waits}")
     partial = state.get("result") == "partial"
     # It closes exactly the issues the description names with Fixes or Closes, never one it names
-    # only with Refs (SE#2116's rider of 29 Nov).
+    # only with Refs.
     plan = closeout_plan(remote, tracker, pull_number, work_number,
                          f"Landed on {target} in {commit[:12]} through {landing_url}.",
                          comment, [*pending, *points], left,
@@ -7766,7 +7766,7 @@ def finish_integration(root: Path, state: dict[str, object], commit: str, landin
     return short
 
 
-# What the close-out prints: it claims and starts nothing itself, anywhere (SE#1864): a claim with
+# What the close-out prints: it claims and starts nothing itself, anywhere: a claim with
 # no worker session is work nobody does, which only a branch deletion undoes. The integrator starts
 # each issue it lists with `start` (or `claim` in the cloud) and that issue's worker session at once.
 STARTED_NONE_HERE = "Started: none here; start what is unblocked with the host's session tool"
@@ -10463,7 +10463,7 @@ def read_back_release(root: Path, tag: str) -> str:
 def refuse_untested_release(root: Path, tag: str, commit: str) -> None:
     """Refuse to tag `commit` as `tag` unless its exact tree carries the passing verdicts the one
     acceptance logic asks (`tree_refusals`), however the release is called: a release chained after a
-    failed landing tags nothing (SE#2116, v23.0.0)."""
+    failed landing tags nothing."""
     refusals = tree_refusals(root, commit)
     if refusals:
         raise QueueError(
@@ -11127,7 +11127,7 @@ def work_check(root: Path | None) -> dict | None:
         work["leftovers"] = {"found": [{"kind": item.kind, "name": item.name} for item in found]}
     except failures as error:
         work["leftovers"] = {"error": str(error)}
-    # The CI probe, once per session in the start's background (SE#1867): its record is what every
+    # The CI probe, once per session in the start's background: its record is what every
     # later landing of the session reads, and the greeting shows its line.
     work["ci"] = ci_part(ci_probe(root, say=False))
     return work

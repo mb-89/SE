@@ -10,7 +10,7 @@ import (
 	"se/components/start"
 )
 
-// SE#1988: an installed engine older than the checkout's templates is named at start, with the
+// An installed engine older than the checkout's templates is named at start, with the
 // template and both versions, and the gate is not skipped.
 
 type engineFeed struct {

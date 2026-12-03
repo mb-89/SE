@@ -145,7 +145,7 @@ func TestWhatComesBackMakesARetroDueAndItsStartResetsIt(t *testing.T) {
 
 // A partial landing, a work issue labelled escalated whose pull request merged
 // into the base, counts as a landing, never a failure; an escalated issue with
-// no landing is a failure (SE#2006); and an overhaul's start leaves the retro's
+// no landing is a failure; and an overhaul's start leaves the retro's
 // count alone: each kind counts from its own newest run (components/review-due).
 func TestAPartialLandingIsALandingAndAnOverhaulLeavesTheRetroCount(t *testing.T) {
 	snap := func(n int, d map[string]any) github.Snapshot {

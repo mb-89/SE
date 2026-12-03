@@ -410,7 +410,7 @@ var OwnFiles = []string{"se.lock"}
 
 // OwnFolder is the folder se itself writes into a checkout, its private queue, field report and
 // caches, which close removes before git's own removal: nothing untracked in it is a worker's
-// local work, also in a project whose .gitignore does not name it (SE#2196).
+// local work, also in a project whose .gitignore does not name it.
 const OwnFolder = ".se/"
 
 // LocalWork is whether `git status --porcelain=v1` output names a change of the worker's: any

@@ -451,7 +451,7 @@ func TestAnSESeveralMajorsBehindIsOneRowAndTheOneUpdateLine(t *testing.T) {
 
 func TestAProjectPinOfSEIsNamedWithItsRemovalAndTheReportStillAppears(t *testing.T) {
 	// A project holds no SE pin (docs/method.md "The pin"): the start names the removal, never a
-	// rename, and goes on (SE#1767's comment from obs-html#58).
+	// rename, and goes on.
 	f := setup(t)
 	write(t, filepath.Join(f.project, "se.toml"), "[modules.se]\nurl = \"../SE.git\"\nversion = \"^5.0\"\n")
 	f.seed(map[string][]string{seURL: {"v1.2.0"}}, nil)
@@ -495,7 +495,7 @@ func manifest(t *testing.T, root, name string) {
 
 func TestAPluginOlderThanTheSECheckoutItWorksOnIsNamedInOneLine(t *testing.T) {
 	// A cloud container restored from a cached snapshot runs an older plugin than the checkout;
-	// the start runs from the checkout (SE#1835) and says why the plugin can be older.
+	// the start runs from the checkout and says why the plugin can be older.
 	f := setup(t)
 	f.seed(current(), nil)
 	manifest(t, f.se, "se")

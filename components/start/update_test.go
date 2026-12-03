@@ -475,7 +475,7 @@ func linked(t *testing.T, r *repos) string {
 
 func TestTheUpdatePlacesTheMovedReleasesPinnedBinaryBeforeItRestartsTheCoreOnIt(t *testing.T) {
 	// obs-html's update to SE 24.0.0 left the session's `se` on the old se-2.17.0, and `se boot`
-	// failed until `bootstrap.sh --binary` placed the pinned se-4.2.2 (SE#2229): the update
+	// failed until `bootstrap.sh --binary` placed the pinned se-4.2.2: the update
 	// places the moved release's pinned binary first, points ~/.se/bin/se at it, then restarts the
 	// core on it.
 	r := updating(t)

@@ -26,7 +26,7 @@ import (
 //   - lock-files: no tracked dependency lock file (LockFiles, at any depth), the rule the commit
 //     hook holds every repository to (`scripts/commit_checks.py` LOCK_FILES; docs/modules.md "The
 //     lock");
-//   - large: no tracked file over MaxBytes outside LargeAllowed and LargeReports;
+//   - large: no tracked file over MaxBytes outside LargeAllowed;
 //   - marker: no marker of unfinished work in `scripts/` or `tests/` that names no issue;
 //   - git-door: git runs only through its door (rule book des-004): `scripts/git_door.py` runs every
 //     git command and `tests/fake_git.py` is its fake; a git subprocess anywhere else in scripts,
@@ -91,7 +91,9 @@ import (
 //     ScriptsStandingLevel;
 //   - windows-parity: no mistake that passes on Linux and fails on Windows (windows.go, `se
 //     windows-parity`): the LF line-endings rule of `.gitattributes`, C-style escapes and stray `$`
-//     in PowerShell strings, and test paths joined by text or stripped of CR.
+//     in PowerShell strings, and test paths joined by text or stripped of CR;
+//   - issue-numbers: no tracked file cites a specific issue or pull request without a reason in
+//     IssueNumbersAllow (issues.go, `se issue-numbers`, which the commit hook runs).
 //
 // A check at the level "warn" (Levels) prints its findings as warnings and passes; on SE's own
 // checkout (Root is SE) one that finds nothing is refused, naming the step to "error" (WarnLeftBehind,
@@ -125,10 +127,6 @@ var LargeAllowed = map[string]string{
 	"tests/test_work_ticket_issues.py":                          "the issue tests of work_tickets.py, which follow its size",
 	"components/delegation/testdata/python-answers/filing.json": "the Python original's answers to the filing commands, recorded once before it went: every open-issue list a filing reads carries each filed body with its template inputs, each value kept once",
 }
-
-// LargeReports are dated reports that only list what one run found, kept whole however large (the
-// owner's decision, 2026-11-24).
-var LargeReports = []string{"docs/retro-*.md"}
 
 // LockFiles are the dependency lock files no repository commits: ignored local caches every suite
 // run resolves again, as `scripts/commit_checks.py` LOCK_FILES names them for the commit hook.
@@ -287,6 +285,7 @@ var Checks = []Check{
 	{"enums", func(h *Hygiene) ([]string, error) { return h.script("enums", "enums.py", "--root", h.Root, "check") }},
 	{"run-form", func(h *Hygiene) ([]string, error) { return h.RunForm(RunFormSkipped) }},
 	{"windows-parity", (*Hygiene).windowsParity},
+	{"issue-numbers", (*Hygiene).issueNumbers},
 }
 
 // Result is one check's findings.

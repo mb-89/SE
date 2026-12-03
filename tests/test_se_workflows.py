@@ -44,7 +44,7 @@ def test_every_file_se_ships_copies_as_a_plain_file_that_calls_no_se_at_run_time
 
 
 def test_se_ships_no_ci_machinery_to_projects() -> None:
-    # SE#1768: the suite actions and the trusted landings' record are not SE's to ship.
+    # The suite actions and the trusted landings' record are not SE's to ship.
     for gone in ("integrator-pass", "suite-shard", "suite-time", "release-kind"):
         assert not any(gone in path for path in se_workflows.SHIPPED), gone
 
@@ -96,7 +96,7 @@ def test_write_in_a_fresh_project_copies_plain_files_with_no_header(tmp_path: Pa
 
 
 def test_a_copy_the_project_holds_stays_its_own_and_nothing_checks_it(tmp_path: Path, capsys) -> None:
-    # No SE command regenerates or checks a project's copies (SE#1768): write leaves a held file
+    # No SE command regenerates or checks a project's copies: write leaves a held file
     # as it is, and there is no check command at all.
     project = tmp_path / "project"
     edited = write(project / RELEASE, "name: release\n# the project's own edit\n")

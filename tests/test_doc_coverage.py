@@ -46,11 +46,7 @@ UNLISTED = {
     "docs/templates.md": "the template system's design, linked from docs/templating.md \"Templates\"",
     "docs/doors/copilot.md": "outside facts for whoever changes the Copilot layout",
     "docs/doors/mcp.md": "outside facts for whoever changes the MCP door",
-    "docs/harvest-2026-11.md": "a dated record",
     "docs/obs-3-range-trial-2026-11.md": "a dated record",
-    "docs/retro-2026-11-12-to-13.md": "a dated record",
-    "docs/retro-2026-11-13-to-24.md": "a dated record",
-    "docs/retro-2026-11-24-to-25.md": "a dated record",
     "docs/what-should-be-templates.md": "a dated record: a discovery's findings, kept until its work is filed",
     "components/README.md": "a guide read beside SE's Go components",
 }

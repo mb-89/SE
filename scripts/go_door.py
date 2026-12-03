@@ -86,7 +86,7 @@ _BINARY_VERSION = re.compile(r"-(\d+\.\d+\.\d+)(?:\.exe)?$")
 def older_engine(binary_path: str, stderr: str, root: Path = ROOT) -> str:
     """What a gate says where the binary `binary_path` cannot load the checkout's templates
     (`older_than_tree`): the template it refused with its version, the binary's version and the one
-    `root` pins, and the update (SE#1988)."""
+    `root` pins, and the update."""
     name = Path(binary_path).resolve().name if binary_path else ""
     running = (found[1] if (found := _BINARY_VERSION.search(name)) else "unknown")
     try:

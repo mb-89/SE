@@ -19,7 +19,7 @@ The alternatives weighed:
   name the repository, and a reusable workflow cannot be called from a checked-out path.
 - **SE as a submodule**: a reusable workflow must live in the calling repository's own
   `.github/workflows`, so the submodule's cannot be called; its URL would name the owner too.
-- **Generated copies regenerated at the project's SE pin**, the form until SE#1768: they tied the
+- **Generated copies regenerated at the project's SE pin**, the earlier form: they tied the
   project to SE's version, and a project holds no SE pin (docs/method.md "The workflows").
 - **Plain copies made once**, chosen: the project owns them; a later change to SE's file reaches it
   only as a change the project takes, like any outside fix.

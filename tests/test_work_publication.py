@@ -137,7 +137,7 @@ def test_the_integration_branch_is_pushed_whatever_work_issue_the_checkout_recor
 def test_the_integrators_merge_of_main_onto_a_delivered_branch_pushes_without_an_intake(
         checkout, monkeypatch, capsys):
     """The integrator's checkout holds no intake: a push that adds only a merge of main onto a
-    branch origin already holds is accepted; an authored commit there is still refused (SE#1864)."""
+    branch origin already holds is accepted; an authored commit there is still refused."""
     monkeypatch.setattr(work_tickets, "push_gate", lambda root, branch: None)
     git(checkout, "switch", "-q", "-c", WORK_BRANCH)
     commit(checkout, name="fix.txt")
@@ -159,7 +159,7 @@ def test_the_integrators_merge_of_main_onto_a_delivered_branch_pushes_without_an
 
 
 def test_a_batch_boxs_second_issue_is_delivered_from_the_boxs_one_branch(checkout, monkeypatch, capsys):
-    """Requirement 9 of atomic-issues-batched-boxes (kern#95 on gitfake-answers-delivery-reads): a
+    """Requirement 9 of atomic-issues-batched-boxes (on gitfake-answers-delivery-reads): a
     box claims each issue of its batch for its one branch, so the second issue, recorded as current
     on the first issue's branch, passes push there; a branch no claim names is still refused. The
     draft's and deliver's branch check is Go's (components/delivery

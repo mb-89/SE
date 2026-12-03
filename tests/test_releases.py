@@ -302,7 +302,7 @@ def test_an_untagged_version_is_tagged_as_it_is(checkout, capsys):
 
 def test_a_release_tags_no_tree_whose_suite_failed_however_it_is_called(checkout, capsys):
     """v23.0.0 was tagged after a landing failed the suite: release asks the one acceptance logic
-    for a passing verdict on the very tree it tags and refuses without one (SE#2116)."""
+    for a passing verdict on the very tree it tags and refuses without one."""
     (checkout / "se.toml").write_text(settings("2.0.0"), encoding="utf-8", newline="\n")
     git(checkout, "commit", "-q", "-am", "start at 2.0.0")
     integrate(checkout, "feature/topic-20261106")
@@ -456,7 +456,7 @@ def open_pull(root: Path, number: int, branch: str, kind: str, guide: str) -> di
 
 def test_a_major_release_tells_each_open_major_pull_request_whose_head_lacks_the_next_section(
         checkout, capsys):
-    """SE#2235: v24.0.0 shipped while #2156, #2185 and #2135 waited with their steps under
+    """Version 24.0.0 shipped while three issues waited with their steps under
     `## SE 24`; the release that moves the next major's section tells each open major pull request
     whose head lacks it, and no other."""
     old = "# Upgrading\n\n## project 2\n\nSteps.\n"
@@ -1229,15 +1229,15 @@ def test_a_ref_refused_for_another_reason_names_a_rerun_and_no_ruleset(checkout)
     assert "Settings > Rules > Rulesets" not in error
 
 
-# GitHub's refusal of a tag on a commit that changes a workflow, as obs's v10.6.0 met it (SE#2267).
+# GitHub's refusal of a tag on a commit that changes a workflow, as obs's v10.6.0 met it.
 WORKFLOWS_REFUSAL = ("refusing to allow a GitHub App to create or update workflow "
                      "`.github/workflows/release-tag.yml` without `workflows` permission")
 
 
 @pytest.mark.parametrize("why", ["a tag ruleset forbids it", WORKFLOWS_REFUSAL])
 def test_a_refused_tag_of_an_older_version_warns_and_fails_no_later_release(checkout, why):
-    """obs's v10.6.3 run went red on v10.6.0's tag, which it caught up and could never push
-    (SE#2267): only this release's refs fail the run; an older one's is a warning with its remedy."""
+    """obs's v10.6.3 run went red on v10.6.0's tag, which it caught up and could never
+    push: only this release's refs fail the run; an older one's is a warning with its remedy."""
     missed_release(checkout)
     result = run_workflow(checkout, refused="refs/tags/v1.3.0", why=why)
     assert result.returncode == 0, result.stderr + result.stdout

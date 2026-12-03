@@ -248,31 +248,31 @@ itself with `--build` (`se.toml` `[tests.beside.copilot-self-test]`).
 
 ## Monday checklist
 
-Each step names the points of the Copilot work it settles (#1121, #1122, #1123); "Expect" is what
+Each step names the points of the Copilot work it settles (hooks, door, install); "Expect" is what
 you should see, and a known difference links its [remedy](#remedies). Steps 1 to 5 are in SE's
 own checkout. Steps 6 and 7, a plugin install in VS Code and another repository, are **expected
 to differ (documented)**: a difference there is a finding, not a failure.
 
 After each step, note: as expected, differs, or not run; the minutes it took; and what you needed
 beyond the written step. The notes go into [`copilot-cold-run.toml`](copilot-cold-run.toml), and
-the filled file is pasted as the comment on #1172, "Monday: the owner's first Copilot run".
+the filled file is pasted as a comment on the issue "Monday: the owner's first Copilot run".
 
 1. **Copilot CLI, SE's checkout.** In a checkout of SE, with the CLI installed
    (`npm install -g @github/copilot@1.0.112`), run `uv run python scripts/copilot.py self-test`;
    then `copilot --agent se`, trusting the folder ([trust](#remedies)), and say `status`.
    - Expect `copilot self-test: 11 passed, 0 failed, 0 skipped, 1 noted`, the noted line being the
      [open point](#what-a-token-less-copilot-cli-showed), `mcp-root`.
-   - Expect the start report, `SE <version> started` and its table, once (#1121: the agents, skills and
-     `SessionStart` load with `SE_HOOK_HOST`; #1123: the greeting reaches the session, and where
+   - Expect the start report, `SE <version> started` and its table, once (hooks: the agents, skills and
+     `SessionStart` load with `SE_HOOK_HOST`; install: the greeting reaches the session, and where
      kern fails, the line `SE runs without kern: ...` too).
    - Expect `se-status` to answer `se: running in <checkout>, ...` and `copilot mcp get se` to list
-     the server (#1122: the door spawns and lists `greeting`, `integration`, `overhaul`, `status`,
-     `queue`, then named `tickets`; #1123: `se/*` admits them). Tools [not shown](#remedies), or
+     the server (door: the door spawns and lists `greeting`, `integration`, `overhaul`, `status`,
+     `queue`, then named `tickets`; install: `se/*` admits them). Tools [not shown](#remedies), or
      [`not-installed`](#remedies), have a remedy.
    - Ask for `queue` and `integration` `fleet-check`. Expect answers, a long one in pages; a first
-     call right after the start may answer `starting`, the next one the result (#1122: paging,
+     call right after the start may answer `starting`, the next one the result (door: paging,
      `starting`, the tool timeout).
-   - End the turn. Expect the `Stop` hook to run the delivery check, silent here (#1121); an
+   - End the turn. Expect the `Stop` hook to run the delivery check, silent here (hooks); an
      [advising stop](#remedies) is safe.
    - A silent `Stop` leaves no trace on main: kern logs no hook event. Step 4's worker run is where
      it shows, as the hook warning `se Stop hook, advice only under Copilot ...` while that worker
@@ -284,36 +284,36 @@ the filled file is pasted as the comment on #1172, "Monday: the owner's first Co
    (`code --add-mcp ...`), pick the session target Copilot and the agent `se`, say `status`.
    - Expect the agent list to hold `se`, `integrator`, `retro`, `reviewer`, `worker`, each once in
      every picker ([VS Code](#vs-code)), the greeting once, and
-     `se/status` answering without an approval asked, as it says `readOnlyHint` (#1122). Then
+     `se/status` answering without an approval asked, as it says `readOnlyHint` (door). Then
      remove the user-level line and reload: expect the same from `.github/mcp.json`, read with its
-     `mcpServers` key (#1123).
+     `mcpServers` key (install).
 3. **A real request, on a safe target.** In the session of step 1, ask `se` to file one small work
    issue as a person step (label `se-person`), so no worker takes it into the live fleet; or close
    it as not planned right after. Expect `se` to say what it files, file it, and name it.
 4. **Plugin install, resume and the worker launch line, CLI.** `copilot plugin marketplace add
    <owner>/<repository>`, `copilot plugin install se@se`, then `copilot --agent se` in the checkout.
-   - Expect the greeting once, though the checkout and the plugin both register hooks (#1121: the
+   - Expect the greeting once, though the checkout and the plugin both register hooks (hooks: the
      plugin's hooks skip SE's checkout, [Hooks](#hooks); the guard keeps a second start quiet; the
      plugin's Claude hooks fail open). The plugin's `se` hides the checkout's server here
      ([SE's own checkout](#ses-own-checkout)).
-   - In a new run, `--allow-tool='se(status)'`: expect no prompt for `se-status` (#1122). Then
-     `copilot --continue`: expect `se-status` to answer, the core kept or started again (#1121).
+   - In a new run, `--allow-tool='se(status)'`: expect no prompt for `se-status` (door). Then
+     `copilot --continue`: expect `se-status` to answer, the core kept or started again (hooks).
    - Expect `se` to start the session itself ([What a session costs](#what-a-session-costs)).
      Run the worker launch line of the work model's "Host procedure under Copilot" once on step 3's
      issue: expect `copilot` to take `-C`, `--trust-folder`, `--no-ask-user`, `--allow-tool`, `-n`
-     and `-p`, and to go on detached (#1123). Close the issue as not planned.
+     and `-p`, and to go on detached (install). Close the issue as not planned.
    - Quit every session. Expect `se status --root <checkout>` to show no session once the core's
-     grace ends (#1122: the lease returns on EOF and SIGTERM).
+     grace ends (door: the lease returns on EOF and SIGTERM).
 5. **Windows**, with Git for Windows. Repeat step 1 there. Expect the greeting and `se-status`
-   (#1121: the PowerShell hook commands run with `bash` on the `PATH`; #1123: `bash` reaches the MCP
+   (hooks: the PowerShell hook commands run with `bash` on the `PATH`; install: `bash` reaches the MCP
    command, `se_mcp.ps1` passes standard input and output through, see [no bash](#remedies)). Rename
    `~/.se/bin/se-<version>.exe` for one session: expect `se-status` to answer `not-installed`
-   naming SE's start, Copilot accepting the stand-in door (#1123); rename it back.
+   naming SE's start, Copilot accepting the stand-in door (install); rename it back.
 6. **VS Code, another repository** (expected to differ, documented). **Chat: Install Plugin from
    Source** with `https://github.com/<owner>/<repository>`; no trust prompt, which shows only for marketplace
    and deep-link installs. Add the user-level door ([VS Code](#vs-code)), pick Copilot and `se`,
    say `status`. Expect the greeting and the user-level door's `se/status` naming that repository
-   (#1123: VS Code reads the install as a Claude-format plugin, so the door is the user-level
+   (install: VS Code reads the install as a Claude-format plugin, so the door is the user-level
    one, `${workspaceFolder}` expands, the server's working directory). An answer about another
    folder is the open point.
 7. **Copilot CLI, another repository** (expected to differ, documented). `bash
@@ -327,8 +327,8 @@ the filled file is pasted as the comment on #1172, "Monday: the owner's first Co
    answered`; commit `tests/fixtures/copilot/smoke.jsonl` once `uv run python
    se public-check --repo .` passes over it.
 
-Claude Code's spawn of the door through a root `.mcp.json` (#1122) is no Copilot point and not on
-this list: no such file is committed. The cloud agent's point (#1121) is in its own section below,
+Claude Code's spawn of the door through a root `.mcp.json` (door) is no Copilot point and not on
+this list: no such file is committed. The cloud agent's point (hooks) is in its own section below,
 with its own "Expect", as trying it is optional.
 
 ### Remedies
@@ -368,7 +368,7 @@ so the cloud agent offers no `se` agent.
 
 - **Try it**: on github.com, assign an issue of SE's repository to Copilot, or start a task in its
   **Agents** tab whose first line is `Act as the se agent defined in agents/se.md.` Expect the
-  session to open with SE's greeting (#1121).
+  session to open with SE's greeting (hooks).
 - **The door**: in the repository's **Settings**, Copilot, cloud agent, MCP configuration, paste
   `{"mcpServers": {"se": {"type": "local", "command": "bash", "args": ["scripts/se_mcp.sh",
   "--root", "."], "tools": ["*"]}}}`; an agent file's `mcp-servers` takes the same entry.

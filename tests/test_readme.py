@@ -1,4 +1,4 @@
-"""The one-page README (scripts/readme.py, the guidance note readme-is-one-page, SE#1796): each rule
+"""The one-page README (scripts/readme.py, the guidance note readme-is-one-page): each rule
 fails on a README that breaks it and passes one that keeps it; the showcase command is the README's
 own, with CI's clone address and branch. Files only: no git, no network, no process."""
 

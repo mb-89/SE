@@ -145,7 +145,7 @@ ONE_PAGE = ("# tool\n\n```sh\ngit clone https://github.com/<owner>/<repository> 
 
 
 def test_a_projects_check_names_ses_scripts_by_se_and_gets_ses_path(tmp_path, fake_git_door, fake_processes, capsys):
-    # SE#1768, from obs#913: a project's commit check runs SE's readme.py check by `<se>`, with no
+    # A project's commit check runs SE's readme.py check by `<se>`, with no
     # SE clone and no pin; the check runs in the staged tree's copy with SE's scripts on the path.
     root = repository(tmp_path, '[commit_checks]\nreadme = ["uv", "run", "--no-project", "python", '
                                 '"<se>/scripts/readme.py", "check"]\n')

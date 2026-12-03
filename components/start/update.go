@@ -250,7 +250,7 @@ func PinnedBinary(ctx context.Context, w World, se, root string) (string, error)
 // PlaceSessionBinary puts the binary the moved SE pins for the session's checkout in place
 // (PinnedBinary) and points `~/.se/bin/<name>`, the `se` the session's shells run, at it, as the
 // start's core step does (se_bootstrap.py `link`), before any core restarts on it: an update that
-// left the old binary there sent `se boot` to it (SE#2229). Its line, and whether it is in place.
+// left the old binary there sent `se boot` to it. Its line, and whether it is in place.
 func PlaceSessionBinary(ctx context.Context, w World, se, root string) (string, bool) {
 	binary, err := PinnedBinary(ctx, w, se, kernRoot(se, root))
 	if err != nil {

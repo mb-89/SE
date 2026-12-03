@@ -6,8 +6,8 @@
 # "Anything else?" has "Nothing else" as its single selectable default. Learning (a project's retro deck, 26 Nov): the deck's shape comes from the templates, never from the agent's judgment; the cover
 # showed "Retro report" twice and the decisions were free text. `se render run-deck`
 # (components/render/report) renders the deck from a judged draft's parts, checks it and builds it
-# with obs; retro.py deck and overhaul.py deck run it. The person's decisions of 24 and 25 Nov
-# (SE#1826). components/template's package doc owns this note's format.
+# with obs; retro.py deck and overhaul.py deck run it. The person's decisions of 24 and 25 Nov.
+# components/template's package doc owns this note's format.
 name: retro-deck
 version: 3.0.0
 kind: document

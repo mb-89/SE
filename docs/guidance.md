@@ -89,7 +89,7 @@ Two checks hold the tree to its templates:
   that moves a note into or out of a template fails until the table is rewritten by the guidance
   command's `pin` action, and that diff is what a reviewer reads.
 
-These are the resolution rules #1580 records as settled by the system before SE; SE takes the
+These are the resolution rules recorded as settled by the system before SE; SE takes the
 rules, not that system's code.
 
 ## Delivery
@@ -102,8 +102,8 @@ guidance before the template itself. The agent cannot reach the template's field
 guidance, so reading it is the only way to the work.
 
 No evidence of a read is asked for: no quiz, no digest the agent repeats, no proof in the report.
-The system before SE tried reading proofs and settled on this; its record says they slowed the
-work without making it safer ([Harvest](harvest-2026-11.md), "Superseded by SE's design").
+The system before SE tried reading proofs and settled on this: they slowed the work without
+making it safer.
 
 ### Once per session
 

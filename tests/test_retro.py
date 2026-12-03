@@ -65,39 +65,27 @@ def checkout(tmp_path: Path, fake_git_door) -> Path:
     return tmp_path / "main"
 
 
-# The retro docs the retro reports in the answers link, by (commit, path); the checkout's git
-# reads every other.
-DOCS: dict[tuple[str, str], str] = {}
-
-
-@pytest.fixture(autouse=True)
-def linked_docs(monkeypatch):
-    real = retro.git_show
-    monkeypatch.setattr(retro, "git_show", lambda root: lambda sha, path: DOCS.get(
-        (sha, path)) or real(root)(sha, path))
-
-
 def posted(number: int, block: dict) -> str:
-    """Retro `number`'s report as it posts: a link to its committed doc, whose block is
-    `block`, judged."""
-    sha, path = f"{number:040x}", f"docs/retro-{number}.md"
-    DOCS[(sha, path)] = (f"# Retro draft for #{number}\n\n{retro.BLOCK_MARKER}\n```yaml\n"
-                         + json.dumps({"window": {"retro": number}, "findings": [],
-                                       "classes": [], "went_well": ["w"], **block}) + "\n```\n")
-    return f"Report.\n\n{retro.DOC_MARKER.format(sha=sha, path=path)}\n"
+    """Retro `number`'s report as GitHub holds it: its block comments, whose block is `block`,
+    judged; a retro lives only on its issue."""
+    draft = (f"# Retro draft for #{number}\n\n{retro.BLOCK_MARKER}\n```yaml\n"
+             + json.dumps({"window": {"retro": number}, "findings": [],
+                           "classes": [], "went_well": ["w"], **block}) + "\n```\n")
+    return "Report.\n\n" + "".join(retro.block_parts(draft))
 
 
-def commit_doc(checkout: Path, text: str, name: str = "docs/retro-30.md") -> Path:
-    """`text` committed as the retro doc `name` on origin's main, as a landing leaves it."""
-    doc = checkout / name
-    doc.parent.mkdir(parents=True, exist_ok=True)
-    doc.write_text(text, encoding="utf-8")
-    for setting in (("user.name", "alice"), ("user.email", "alice@example.com")):
-        git(checkout, "config", *setting)
-    git(checkout, "add", name)
-    git(checkout, "commit", "-q", "-m", f"Land {name}")
-    git(checkout, "push", "-q", "origin", "HEAD:main")
-    return doc
+def draft_file(checkout: Path, text: str, name: str = "retro-30.md") -> Path:
+    """`text` as the retro draft `name`, outside the checkout: no tracked file holds a retro."""
+    draft = checkout.parent / "drafts" / name
+    draft.parent.mkdir(parents=True, exist_ok=True)
+    draft.write_text(text, encoding="utf-8")
+    return draft
+
+
+def comment_bodies(tracker) -> list[dict]:
+    """The comments `tracker` was asked to post, as GitHub then answers them."""
+    return [{"body": arguments["body"]} for name, arguments in tracker.calls
+            if name == "comment_issue"]
 
 
 def shas(checkout: Path) -> dict[str, str]:
@@ -687,7 +675,7 @@ def run_line(start: str, wall: float, issue: int) -> dict:
 
 
 def test_the_window_counts_a_partial_landing_as_a_failure(checkout):
-    """SE#2006: a partial landing closes its issue without the `escalated` label, and the retro
+    """A partial landing closes its issue without the `escalated` label, and the retro
     still counts it as a failure, one escalation."""
     given = answers(checkout)
     given["issues.json"][3] = issue(12, "feat/b", "2026-11-03T12:00:00Z")
@@ -1621,8 +1609,7 @@ def test_bless_goes_from_answered_draft_to_closed_with_gate_open_in_one_call(
     assert blessing.closed and blessing.gate_open_at_bless
     assert retro.filing_state(blessing.given).phase == "blessed"
     assert draft.read_bytes() == before
-    block = retro.posted_block([item["body"] for item in blessing.given], 30,
-                              lambda sha, path: pytest.fail("no landed doc needed"))
+    block = retro.posted_block([item["body"] for item in blessing.given], 30)
     assert len(block["findings"]) == 2
     for finding in (None, retro.FindingRef("30:1")):
         work_tickets.filing_check(checkout, REPO, "file", blessing,
@@ -1822,14 +1809,14 @@ class RunTracker(retro.GhDoor):
 @pytest.mark.parametrize("closed", [False, True])
 def test_a_filed_report_takes_each_outcome_and_the_last_closes_the_run(
         checkout, monkeypatch, capsys, closed):
-    """kern retro #97 (SE#2227): `file` puts the report in, `outcome` records each finding and
+    """`file` puts the report in, `outcome` records each finding and
     the last outcome closes the run; a run a landing closed before its report takes them too, as
     the landing leaves the run to its own steps."""
     tracker = RunTracker(closed)
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
     monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: tracker)
-    draft = commit_doc(checkout, judged_draft(checkout))
+    draft = draft_file(checkout, judged_draft(checkout))
     assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
     assert retro.filing_state(tracker.given).phase == "report"
@@ -1843,13 +1830,12 @@ def test_a_filed_report_takes_each_outcome_and_the_last_closes_the_run(
 
 
 def filed(checkout: Path, monkeypatch, text: str) -> list[tuple[str, dict]]:
-    """`retro.py file 30` of the draft `text`, committed as the retro doc on main, through gh:
-    the writes it made."""
+    """`retro.py file 30` of the draft `text`, through gh: the writes it made."""
     tracker = FakeTracker()
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
     monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: tracker)
-    draft = commit_doc(checkout, text)
+    draft = draft_file(checkout, text)
     assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
     return tracker.calls
@@ -1860,7 +1846,7 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
         checkout, monkeypatch, capsys):
     calls = filed(checkout, monkeypatch, judged_draft(checkout))
 
-    assert [name for name, _ in calls] == ["comment_issue", "comment_issue"]
+    assert [name for name, _ in calls] == ["comment_issue"] * 3
     assert all(arguments["issue_number"] == 30 for _, arguments in calls)
     comment = calls[0][1]["body"]
     assert comment.startswith(retro.REPORT_MARKER + "\n# Retro #30: the report\n")
@@ -1873,46 +1859,16 @@ def test_file_posts_the_report_and_leaves_the_retro_open_for_finding_outcomes(
     assert "- The fake door kept the tests fast." in comment
     assert "The report is in; the retro stays open until every finding has an outcome." in comment
     assert "`retro #30 finding <k>`" in comment
-    sha = git(checkout, "rev-parse", "origin/main")
-    url = f"https://github.com/owner/repo/blob/{sha}/docs/retro-30.md"
-    assert f"committed retro doc [docs/retro-30.md]({url}), at {sha[:12]}." in comment
-    assert comment.endswith(retro.DOC_MARKER.format(sha=sha, path="docs/retro-30.md") + "\n")
-    assert calls[1][1]["body"] == fake_review_filing.state_marker("report", 2) + "\n" + (
+    assert "/blob/" not in comment and "se:retro-doc" not in comment  # no tracked retro doc
+    assert calls[1][1]["body"].startswith("<!-- se:retro-block 1/1 -->")
+    assert calls[2][1]["body"] == fake_review_filing.state_marker("report", 2) + "\n" + (
         "The report is in; record an outcome for each of its 2 findings.")
-    assert "#### Sizes" not in comment and retro.BLOCK_MARKER not in comment  # in the doc
+    assert retro.BLOCK_MARKER not in comment  # the block follows in its own comment
     assert retro.JUDGE_BEGIN not in comment and "## Judgment" not in comment
     out = capsys.readouterr().out
-    assert f"the report in 1 comment(s) of {len(comment)} characters (limit 65536)" in out
+    assert (f"the report in 2 comment(s) of {len(comment)}, {len(calls[1][1]['body'])} characters "
+            "(limit 65536), carrying the facts and the block itself") in out
     assert "1 work and 1 decision finding(s); SE records an outcome for each" in out
-
-
-def test_a_draft_of_130000_characters_posts_one_comment_under_the_limit(checkout, monkeypatch):
-    """The first live retro's draft was 130,476 characters, most of it facts and block: the
-    comment holds the report proper and links the doc for the rest."""
-    text = judged_draft(checkout)
-    head = text.index("### Landed issues")
-    text = text[:head] + "### Long facts\n\n" + "- a landed issue's row\n" * 6000 + "\n" + text[head:]
-    assert len(text) > 130000
-
-    calls = filed(checkout, monkeypatch, text)
-
-    comments = [arguments["body"] for name, arguments in calls if name == "comment_issue"]
-    assert len(comments) == 2 and len(comments[0]) < retro.COMMENT_LIMIT
-    assert "/blob/" in comments[0] and "docs/retro-30.md" in comments[0]
-    assert "a landed issue's row" not in comments[0]
-    assert comments[1].startswith("<!-- se:retro-state report findings=")
-    assert [name for name, _ in calls] == ["comment_issue", "comment_issue"]
-    assert calls[-1][1]["body"].startswith("<!-- se:retro-state report findings=")
-
-
-def test_the_doc_marker_is_the_retro_doc_message_and_reads_back():
-    """templates/retro-doc.md writes the line the report links its retro doc with, as before; the
-    reading stays DOC_PATTERN, which takes a full commit only."""
-    sha = "0123456789abcdef0123456789abcdef01234567"
-    line = retro.doc_marker(sha, "docs/retro-30.md")
-    assert line == f"<!-- se:retro-doc {sha} docs/retro-30.md -->"
-    assert retro.DOC_PATTERN.fullmatch(line).groups() == (sha, "docs/retro-30.md")
-    assert retro.DOC_PATTERN.fullmatch(retro.doc_marker("abc123", "docs/retro-30.md")) is None
 
 
 def test_the_finding_reference_is_the_finding_ref_message_that_collect_finds():
@@ -2001,10 +1957,11 @@ def test_a_report_proper_over_the_limit_posts_in_numbered_parts(checkout, monkey
     calls = filed(checkout, monkeypatch, text)
 
     all_comments = [arguments["body"] for name, arguments in calls if name == "comment_issue"]
-    comments = all_comments[:-1]
+    blocks = [comment for comment in all_comments if comment.startswith("<!-- se:retro-block ")]
+    comments = all_comments[:-1 - len(blocks)]
     total = len(comments)
-    assert total > 3 and len(all_comments) == total + 1
-    assert [name for name, _ in calls] == ["comment_issue"] * (total + 1)
+    assert total > 3 and len(all_comments) == total + len(blocks) + 1 and blocks
+    assert [name for name, _ in calls] == ["comment_issue"] * len(all_comments)
     assert all(len(comment) <= retro.COMMENT_LIMIT for comment in all_comments)
     assert all_comments[-1].startswith("<!-- se:retro-state report findings=")
     # Each part is unmarked, so the gate takes none for a whole report; file checked the whole.
@@ -2017,40 +1974,34 @@ def test_a_report_proper_over_the_limit_posts_in_numbered_parts(checkout, monkey
     joined = "".join(comment[:-len(label.format(index))] for index, comment in
                      enumerate(comments, 1))
     assert "Line 3999 of a long finding body." in joined and "x" * 70000 in joined.replace("\n", "")
-    assert retro.DOC_MARKER.split(" {")[0] in comments[-1]
     assert calls[-1][1]["body"].startswith("<!-- se:retro-state report findings=1 -->")
 
 
-@pytest.mark.parametrize("where", ["outside", "uncommitted", "changed"])
-def test_file_posts_the_block_on_the_issue_where_main_does_not_hold_the_draft(
+@pytest.mark.parametrize("where", ["outside", "in the checkout"])
+def test_file_posts_the_block_on_the_issue_and_the_next_retro_reads_it_back(
         checkout, tmp_path, monkeypatch, capsys, where):
-    """Filing needs no landing: where no commit of main holds the draft as it stands, the report
-    carries the drafted facts and the block follows in its own comments, which the next collect
-    reads back (`posted_block`)."""
+    """A retro lives only on its GitHub issue: wherever its draft lies, even in the checkout, the
+    report carries the drafted facts and the block follows in its own comments, which the next
+    collect reads back from GitHub (`posted_block`); no tracked retro doc is linked."""
     tracker = FakeTracker()
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
     monkeypatch.setattr(work_tickets, "tracker_actions", tracker.actions)
     monkeypatch.setattr(work_tickets, "filing_door", lambda root, repo: tracker)
     monkeypatch.setattr(retro, "COMMENT_LIMIT", 2000)
     text = judged_draft(checkout)
-    if where == "outside":
-        draft = tmp_path / "draft.md"
-    else:
-        draft = checkout / "docs" / "retro-30.md"
-        if where == "changed":
-            commit_doc(checkout, text.replace("Lost reports", "Lost", 1))
-        draft.parent.mkdir(exist_ok=True)
+    draft = tmp_path / "draft.md" if where == "outside" else checkout / "docs" / "retro-30.md"
+    draft.parent.mkdir(exist_ok=True)
     draft.write_text(text, encoding="utf-8")
 
     assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
 
     bodies = [arguments["body"] for name, arguments in tracker.calls if name == "comment_issue"]
-    assert not any(retro.DOC_PATTERN.search(body) for body in bodies)
+    assert not any("se:retro-doc" in body or "/blob/" in body for body in bodies)
     blocks = [body for body in bodies if body.startswith("<!-- se:retro-block ")]
     assert len(blocks) > 1 and all(len(body) <= 2000 for body in blocks)
     assert bodies[-1].startswith("<!-- se:retro-state report findings=2 -->")
-    block = retro.posted_block(bodies, 30, lambda sha, path: None)
+    block = retro.posted_block(bodies, 30)
     assert [item["title"] for item in block["findings"]] == [
         item["title"] for item in retro.judged(text, 30)["findings"]]
     assert "carrying the facts and the block itself" in capsys.readouterr().out
@@ -2172,20 +2123,21 @@ def test_file_reads_the_draft_at_its_known_path_and_names_collect_where_none_is(
 
 def test_file_without_gh_posts_report_state_and_leaves_findings_open(checkout, monkeypatch, capsys):
     monkeypatch.setattr(work_tickets, "hand_off", lambda: True)
-    draft = commit_doc(checkout, judged_draft(checkout))
+    draft = draft_file(checkout, judged_draft(checkout))
 
     assert retro.main(["file", "30", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
     out = capsys.readouterr().out
     assert "GitHub plan: the report of retro #30" in out
     assert '1. add_issue_comment {"body": "<!-- se:retro-report -->' in out
-    assert '2. add_issue_comment {"body": "<!-- se:retro-state report findings=2 -->' in out
+    assert '2. add_issue_comment {"body": "<!-- se:retro-block 1/1 -->' in out
+    assert '3. add_issue_comment {"body": "<!-- se:retro-state report findings=2 -->' in out
     assert "issue_write" not in out
     assert not re.search(r"^\d+\. (?:create_issue|issue_write) ", out, re.MULTILINE)
 
 
 def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
-    """Retro #5's posted report held four findings in its linked doc; in the window #11 took
+    """Retro #5's posted report held four findings in its block comments; in the window #11 took
     finding 1 and closed, #12 took finding 2 and closed, and the check finding 2 names broke
     again; open #16 takes finding 4. With the overhaul countdown off (`[overhaul]` due_after and
     days 0), finding 4 is scored as before it: none, and recurred. With it on (the built-in),
@@ -2206,14 +2158,11 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
                  finding(**{"class": "C", "title": "A finding nobody took up yet"}),
                  finding(**{"class": "C", "check": "check",
                             "title": "Gate the landing on its check run"})]}
-    draft = commit_doc(checkout, "# Retro draft for #5\n\n" + steps() + "\n" + retro.BLOCK_MARKER + "\n```yaml\n"
-                       + json.dumps(block) + "\n```\n", "docs/retro-5.md")
+    draft = draft_file(checkout, "# Retro draft for #5\n\n" + steps() + "\n" + retro.BLOCK_MARKER + "\n```yaml\n"
+                       + json.dumps(block) + "\n```\n", "retro-5.md")
     assert retro.main(["file", "5", "--draft", str(draft), "--repo", REPO,
                        "--worktree", str(checkout)]) == 0
-    given["comments-5.json"] = [
-        {"body": tracker.calls[0][1]["body"]},
-        {"body": tracker.calls[1][1]["body"]},
-    ]
+    given["comments-5.json"] = comment_bodies(tracker)
     for item in given["issues.json"]:
         if item["number"] == 11:
             item["body"] = "Takes retro #5 finding 1."
@@ -2238,8 +2187,7 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     (checkout / "se.toml").unlink()
 
     given["comments-5.json"] = [
-        {"body": tracker.calls[0][1]["body"]},
-        {"body": tracker.calls[1][1]["body"]},
+        *comment_bodies(tracker),
         {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
         {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
         {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
@@ -2273,8 +2221,7 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
     assert retro.read_block(text)["findings"] == []
 
     given["comments-5.json"] = [
-        {"body": tracker.calls[0][1]["body"]},
-        {"body": tracker.calls[1][1]["body"]},
+        *comment_bodies(tracker),
         {"body": fake_review_filing.outcome_marker(1, "issue", "11")},
         {"body": fake_review_filing.outcome_marker(2, "declined", "duplicate")},
         {"body": fake_review_filing.outcome_marker(3, "merged", "2")},
@@ -2282,10 +2229,9 @@ def test_the_next_collect_scores_the_previous_findings(checkout, monkeypatch):
         {"body": fake_review_filing.state_marker("done", 4)},
     ]
 
-    given["comments-5.json"] = [{"body": retro.DOC_MARKER.format(sha="f" * 40,
-                                                                  path="docs/retro-5.md")}]
-    with pytest.raises(work_tickets.QueueError, match="which the checkout does not hold"):
-        collected(checkout, given)
+    # A report that only links a tracked retro doc carries no block on GitHub: nothing to score.
+    given["comments-5.json"] = [{"body": f"<!-- se:retro-doc {'f' * 40} docs/retro-5.md -->"}]
+    assert collected(checkout, given).previous is None
 
 
 def test_the_retro_template_names_the_two_commands():
@@ -2650,10 +2596,9 @@ def test_a_class_with_the_optional_keys_files_them_and_the_next_collect_measures
     given = answers(checkout)
     block = retro.read_block(judged_draft(checkout, classes=classes))
     block["window"]["retro"] = 5
-    draft = commit_doc(checkout, "# Retro draft for #5\n\n" + steps() + "\n" + retro.BLOCK_MARKER
-                       + "\n```yaml\n" + json.dumps(block) + "\n```\n", "docs/retro-5.md")
-    given["comments-5.json"] = [{"body": retro.DOC_MARKER.format(
-        sha=git(checkout, "rev-parse", "HEAD"), path=draft.relative_to(checkout).as_posix())}]
+    given["comments-5.json"] = [{"body": body} for body in retro.block_parts(
+        "# Retro draft for #5\n\n" + steps() + "\n" + retro.BLOCK_MARKER
+        + "\n```yaml\n" + json.dumps(block) + "\n```\n")]
     given["issues.json"][3]["body"] = "Integration stopped twice before: integration stopped."
     home = checkout / "scripts" / "work_tickets.py"
     home.parent.mkdir(exist_ok=True)
@@ -2679,7 +2624,7 @@ def test_a_class_with_the_optional_keys_files_them_and_the_next_collect_measures
 
 def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_class_with_its_home(
         checkout, monkeypatch):
-    """The acceptance of SE#1678: the draft collect writes from the fixtures and the report file
+    """The acceptance: the draft collect writes from the fixtures and the report file
     posts from it are documents of the retro template, its five steps in order, the standing
     questions against the timeline's chapters in step 3's matrix, and in step 4 each class with
     its home in the home order and its state against the tree."""
@@ -2714,12 +2659,12 @@ def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_c
                for problem in retro.steps_problems(unfilled))
     with pytest.raises(work_tickets.QueueError, match="leaves a step of the retro template"):
         retro.run_file(retro.make_parser().parse_args(
-            ["file", "30", "--draft", str(commit_doc(checkout, unfilled)), "--repo", REPO,
+            ["file", "30", "--draft", str(draft_file(checkout, unfilled)), "--repo", REPO,
              "--worktree", str(checkout)]))
     comment = filed(checkout, monkeypatch, judged_draft(checkout))[0][1]["body"]
     at = [comment.index(f"\n## {heading}\n") for heading in headings]
     assert at == sorted(at)
-    assert "## 1. Collect\n\nThe facts" in comment
+    assert "## 1. Collect\n\n" in comment and "### Landed issues" in comment  # the facts themselves
     assert "| What goes well, and what makes it go well? | #11 | #12 none | no-source |" in comment
     assert ("Home: refusal (home 2 of 8), `scripts/work_tickets.py`; tree: open" in comment)
     assert "Open classes: Lost reports." in comment

@@ -380,9 +380,6 @@ retro:
 retro-deck:
   - discover-cheap-load-late
   - guidance-comes-first
-retro-doc:
-  - discover-cheap-load-late
-  - guidance-comes-first
 retro-due:
   - discover-cheap-load-late
   - guidance-comes-first

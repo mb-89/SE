@@ -42,7 +42,6 @@ FILES: dict[str, str] = {
     "docs/notes.md": "alice is allowed here\n",
     "docs/big.md": "x" * 150 + "\n",
     "docs/allowed.md": "y" * 150 + "\n",
-    "docs/retro-2026.md": "z" * 150 + "\n",
     "docs/long.md": "".join(f"line {n}\n" for n in range(8)),
     "docs/unreasoned.md": "".join(f"line {n}\n" for n in range(9)),
     "docs/gen.md": "".join(f"generated {n}\n" for n in range(9)),

@@ -125,7 +125,7 @@ def test_a_snippet_refuses_a_case_it_does_not_hold_and_a_row_without_its_columns
 
 
 def test_the_start_report_is_its_header_alone_where_the_battery_found_nothing_to_do():
-    """SE#1835: the report shows findings only; with none it is its one-line header."""
+    """The report shows findings only; with none it is its one-line header."""
     values = example("boot-report")
     text = interfaces.write("boot-report", values)
     assert text.splitlines() == ["SE 12.0.1 started",

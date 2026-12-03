@@ -656,7 +656,7 @@ def queue_status(report: dict | None = None) -> Handler:
             given = ELIGIBLE if (worktree / ".se" / "work").is_dir() else UNINITIALIZED
         if words[2] == "status":
             return Answer(0 if given["initialized"] and not given["errors"] else 1, json.dumps(given))
-        # Close lets no missing queue folder decide (SE#2196): a plain worktree goes by its git.
+        # Close lets no missing queue folder decide: a plain worktree goes by its git.
         reasons = [reason for reason in given["cleanup_reasons"]
                    if not reason.startswith("Missing or invalid queue directory")]
         closing = {**given, "removed": False, "cleanup_reasons": reasons, "cleanup_eligible": not reasons}

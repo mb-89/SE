@@ -61,7 +61,7 @@ func TestARowOpensOnTheFirstParagraphOfItsGoalAndItsLink(t *testing.T) {
 	same(t, "goal", timeline.Goal("No sections.\n\nSecond."), "No sections.")
 }
 
-// obs#274's Goal quotes obs's block-link syntax in a code span; deleting the backticks made it a
+// An obs issue's Goal quotes obs's block-link syntax in a code span; deleting the backticks made it a
 // live link to a block the Timeline's note lacks, and obs refused the docs build.
 const obs274Goal = "## Goal\n\nA block link such as `[[#^name]]` names a block id, and **obs** resolves it.\n"
 

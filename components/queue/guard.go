@@ -28,7 +28,7 @@ import (
 // The level is the instance's config `level`: at "warn" a direct write passes and the agent is told
 // after it (PostToolUse) which command to use, at "error" the write is refused before it runs
 // (PreToolUse), naming the same command. The wiring raises it once no caller writes past the
-// commands, with no baseline (overhaul #1993 finding 23).
+// commands, with no baseline.
 
 // Levels of the guard.
 const (

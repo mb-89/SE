@@ -4,7 +4,7 @@ Reader: whoever writes an entry-point or contract test that starts a process wit
 environment. A child gets the test process's environment (tests/conftest.py gave it the test's own
 home, the git door's variable that names its fake, and none of the runner's variables), changed only
 as the test names; it is never built from scratch, so no child loses a door's fake and reaches the
-real thing (the flake PR #2131 fixed came from one built by hand). tests/conftest.py refuses a start
+real thing (a flake once came from one built by hand). tests/conftest.py refuses a start
 whose environment lacks the git door's variable, naming this helper.
 """
 

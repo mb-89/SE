@@ -99,7 +99,8 @@ five steps, each class with its home and its state against the tree and each fin
 proposed fix and kind (`work`, which SE bundles into work issues, or `decision`, for the owner's
 decision list). The report and deck are prepared without waiting for the person's answers. The
 legacy file path keeps the issue open until every finding has an outcome. The facts and block are
-posted on the issue unless a committed retro doc already holds them. `retro.py bless <retro issue>`
+posted on the issue itself: a retro lives only on its GitHub issue, never in a tracked file, and
+the next retro reads its block from there (`posted_block`). `retro.py bless <retro issue>`
 opens the filing gate at approval, posts that self-contained report, closes the issue, and reads
 the result back within one shared minute. Finding outcomes stay independent. A retry resumes
 the same approved draft without duplicate comments. A report over GitHub's COMMENT_LIMIT is posted
@@ -161,15 +162,9 @@ feedback = work_tickets.feedback
 
 BLOCK_MARKER = "<!-- se:retro-yaml -->"
 REPORT_MARKER = "<!-- se:retro-report -->"
-# The report's link to the committed retro doc that holds its facts and block, at a commit: the
-# message DOC_TEMPLATE (templates/retro-doc.md), written through its generated schema (`doc_marker`).
-# DOC_PATTERN reads it back, stricter than the message: a full commit.
-DOC_TEMPLATE = "retro-doc"
-DOC_MARKER = sibling("interfaces").generated(DOC_TEMPLATE)["message"]
-DOC_PATTERN = re.compile(r"<!-- se:retro-doc ([0-9a-f]{40}) (\S+) -->")
-# Where no commit of the integration branch holds the draft, `file` posts its judged block on the
-# retro issue itself, as numbered comments each holding one fenced piece of the block's JSON under
-# BLOCK_PART; `posted_block` joins them back. Filing a retro needs no landing.
+# `file` and `bless` post the judged block on the retro issue itself, as numbered comments each
+# holding one fenced piece of the block's JSON under BLOCK_PART; `posted_block` joins them back.
+# A retro lives only on its issue: filing one needs no landing and no tracked file.
 BLOCK_PART = "<!-- se:retro-block {index}/{total} -->"
 BLOCK_PART_PATTERN = re.compile(r"<!-- se:retro-block (\d+)/(\d+) -->\n(`{3,})json\n(.*?)\n\3[ \t]*$",
                                 re.MULTILINE | re.DOTALL)
@@ -199,8 +194,7 @@ FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "che
                   "cells")
 #: The one `source` a finding may name: the top-level SE session's input, marked in the deck.
 SE_SOURCE = "se"
-# The draft's parts the deck leaves out, as they repeat what it shows once (SE#1826, requirements 8 and
-# 9): step 1's per-issue table and its field reports' answers, which the matrix holds, and step 2's
+# The draft's parts the deck leaves out, as they repeat what it shows once: step 1's per-issue table and its field reports' answers, which the matrix holds, and step 2's
 # per-step table, as the chapters table is the deck's one table of what happened.
 LANDED_SECTION = "Landed issues"
 ANSWERS_SECTION = "The field reports' answers to the standing questions"
@@ -251,7 +245,7 @@ REFERENCE = re.compile(
     r"\b(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE)
 # A line of a description that opens with a closing reference: a pull request that takes several
-# issues closes each on one such line (`Closes #2003`).
+# issues closes each on one such line (`Closes #<n>`).
 CLOSING_LINE = re.compile(
     r"^[ \t]*(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE | re.MULTILINE)
@@ -1679,7 +1673,7 @@ def collect(root: Path, number: int, door, tracker: str, branch: str, ref: str,
         texts = [last.body, *(str(item.get("body") or "") for item in comments)]
         if door.missing:
             return None
-        previous = posted_block(texts, last.number, git_show(root))
+        previous = posted_block(texts, last.number)
         if previous is not None:
             outcomes = filing_state(comments).outcomes
     # An issue that takes one of the previous findings and is still open makes it too early to
@@ -2495,8 +2489,8 @@ def adapter_problems(name: str, text: str) -> list[str]:
 
 
 def judged(text: str, number: int, filed: bool = False) -> dict:
-    """The block of the draft `text`, its judgment checked, unless `filed` (a retro doc already
-    filed, whose judgment was checked when it was, read back by the next collect); every refusal
+    """The block of the draft `text`, its judgment checked, unless `filed` (a block already
+    filed on its issue, whose judgment was checked when it was, read back by the next collect); every refusal
     is raised before anything is written."""
     block = read_block(text)
     if block is None:
@@ -2669,12 +2663,10 @@ def judged_class_lines(classes: list[dict], block: dict, named_only: bool = Fals
     return lines
 
 
-def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: str,
-           root: Path | None = None, blessed: bool = False) -> str:
-    """The retro's report proper: the five draft steps, each judged class and finding, and a link
-    to the committed retro doc `doc` at commit `sha` (`url`), which holds the facts and block the
-    next collect reads; where no commit holds the draft (`doc` None), the drafted facts
-    themselves, the block following in its own comments (`block_parts`)."""
+def report(block: dict, number: int, text: str, root: Path | None = None,
+           blessed: bool = False) -> str:
+    """The retro's report proper: the five draft steps with the drafted facts themselves, and each
+    judged class and finding; the block follows in its own comments (`block_parts`)."""
     drafted = steps_of(text)
     classes = judged_classes(block, root)
     lines = judged_class_lines(classes, block)
@@ -2694,11 +2686,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
                f"{DECISION} findings are "
                + (", ".join(map(str, decisions)) or "none") + "."]
     fields = {
-        "collect": (f"The facts (sizes, landed issues, rule checks, metrics, the field reports' "
-                    f"answers and what they did not deliver, the last retro's classes measured "
-                    f"again) and the block the next retro reads are in the committed retro doc "
-                    f"[{doc}]({url}), at {sha[:12]}." if doc
-                    else (drafted.get("collect") or "None.")),
+        "collect": drafted.get("collect") or "None.",
         "timeline": drafted.get("timeline") or "None.",
         "matrix": "\n".join([str(drafted.get("matrix") or "None."), *read_cell_lines(block)]),
         "answers": drafted.get("answers") or "None.",
@@ -2706,8 +2694,7 @@ def report(block: dict, number: int, doc: str | None, url: str, sha: str, text: 
         "decisions": "\n\n".join(part for part in decided if part),
     }
     body = template_door.render(TEMPLATE_NAME, fields, inputs=text, **retro_where(text))
-    return (f"{REPORT_MARKER}\n# Retro #{number}: the report\n\n{body.rstrip()}\n"
-            + (f"\n{doc_marker(sha, doc)}\n" if doc else ""))
+    return f"{REPORT_MARKER}\n# Retro #{number}: the report\n\n{body.rstrip()}\n"
 
 
 def read_cell_lines(block: dict) -> list[str]:
@@ -2726,11 +2713,6 @@ def finding_reference(kind: str, number: int, finding: str = "<k>") -> str:
     FINDING_TEMPLATE; the reports give `<k>` for the finding SE fills in."""
     return sibling("interfaces").write(FINDING_TEMPLATE, {"kind": kind, "number": str(number),
                                                           "finding": str(finding)})
-
-
-def doc_marker(sha: str, path: str) -> str:
-    """The line that links the retro doc at `path` in commit `sha`, the message DOC_TEMPLATE."""
-    return sibling("interfaces").write(DOC_TEMPLATE, {"sha": sha, "path": path})
 
 
 def parts(text: str, number: int, limit: int = COMMENT_LIMIT) -> list[str]:
@@ -2759,23 +2741,8 @@ def parts(text: str, number: int, limit: int = COMMENT_LIMIT) -> list[str]:
     return [f"{chunk.rstrip(chr(10))}\n\n{label}\n" for chunk, label in zip(chunks, labels)]
 
 
-def committed_doc(root: Path, draft: Path, text: str, ref: str) -> tuple[str, str] | None:
-    """(the draft's path in the checkout, the commit of `ref`) where `ref` holds the draft as
-    `text` reads; None otherwise, and the report then carries the facts and the block itself."""
-    try:
-        doc = draft.resolve().relative_to(root.resolve()).as_posix()
-    except ValueError:
-        return None
-    sha = work_tickets.checked_git(root, "rev-parse", f"{ref}^{{commit}}").strip()
-    shown = work_tickets.run_git(root, "show", f"{sha}:{doc}")
-    if shown.returncode != 0 or shown.stdout.replace("\r\n", "\n") != text.replace("\r\n", "\n"):
-        return None
-    return doc, sha
-
-
 def block_parts(text: str, limit: int | None = None) -> list[str]:
-    """The draft's block as the comments that post it on the retro issue, where no commit holds
-    the draft: its JSON on one line, cut into pieces that fit `limit` (COMMENT_LIMIT), each under
+    """The draft's block as the comments that post it on the retro issue: its JSON on one line, cut into pieces that fit `limit` (COMMENT_LIMIT), each under
     its BLOCK_PART line in a fence longer than any backtick run it holds."""
     data = json.dumps(read_block(text), ensure_ascii=False, separators=(",", ":"))
     size = (limit or COMMENT_LIMIT) - PART_ROOM - 2 * 20
@@ -2807,37 +2774,15 @@ def embedded_block(texts: list[str]) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def doc_url(repo: str, sha: str, doc: str) -> str:
-    host = work_tickets.repo_host(repo) or "github.com"
-    return "https://" + f"{host}/{work_tickets.api_repo(repo)}/blob/{sha}/{doc}"
-
-
-def git_show(root: Path):
-    """A reader of `<sha>:<path>` from the checkout at `root`: the text, None where it has none."""
-    def show(sha: str, path: str) -> str | None:
-        shown = work_tickets.run_git(root, "show", f"{sha}:{path}")
-        return shown.stdout if shown.returncode == 0 else None
-    return show
-
-
-def posted_block(texts: list[str], number: int, show) -> dict | None:
-    """The judged block of filed retro `number`: from the retro doc the last of `texts` (its
-    body and comments) links (DOC_MARKER), read with `show(sha, path)`, else from the block
-    comments posted on the issue (`embedded_block`); None where neither is there."""
-    links = [match for text in texts for match in DOC_PATTERN.finditer(text)]
-    if not links:
-        data = embedded_block(texts)
-        if data is None:
-            return None
-        fenced = json.dumps(data, ensure_ascii=False, indent=1)
-        fence = "`" * max(3, 1 + max((len(run) for run in re.findall(r"`+", fenced)), default=0))
-        return judged(f"{BLOCK_MARKER}\n{fence}json\n{fenced}\n{fence}\n", number, filed=True)
-    sha, doc = links[-1][1], links[-1][2]
-    text = show(sha, doc)
-    if text is None:
-        raise QueueError(f"Retro #{number}'s report links {doc} at {sha[:12]}, which the checkout "
-                         "does not hold: run work_tickets.py sync and read again")
-    return judged(text, number, filed=True)
+def posted_block(texts: list[str], number: int) -> dict | None:
+    """The judged block of filed retro `number`, read from GitHub alone: the block comments posted
+    on its issue (`embedded_block` over `texts`, its body and comments); None where none is there."""
+    data = embedded_block(texts)
+    if data is None:
+        return None
+    fenced = json.dumps(data, ensure_ascii=False, indent=1)
+    fence = "`" * max(3, 1 + max((len(run) for run in re.findall(r"`+", fenced)), default=0))
+    return judged(f"{BLOCK_MARKER}\n{fence}json\n{fenced}\n{fence}\n", number, filed=True)
 
 
 def file_steps(tracker: str, number: int, comments: list[str], findings: int,
@@ -2950,8 +2895,7 @@ def public_draft(root: Path, text: str) -> None:
                          + "; ".join(f"{item['field']}: {item['fix']}" for item in found))
 
 
-def prepared_report(args: argparse.Namespace, root: Path, tracker: str,
-                    link_doc: bool = True) -> tuple[dict, str, list[str], str | None, str]:
+def prepared_report(args: argparse.Namespace, root: Path, tracker: str) -> tuple[dict, str, list[str]]:
     draft, text = read_draft(args.draft, tracker, args.retro, args.command)
     public_draft(root, text)
     block = judged(text, args.retro)
@@ -2960,25 +2904,22 @@ def prepared_report(args: argparse.Namespace, root: Path, tracker: str,
         raise QueueError(f"The draft of retro #{args.retro} leaves a step of the retro template "
                          f"(templates/{TEMPLATE_NAME}.md) open, so nothing was written: "
                          + "; ".join(open_steps))
-    linked = committed_doc(root, draft, text, work_tickets.integration_ref(root)) if link_doc else None
-    doc, sha = linked if linked else (None, "")
-    url = doc_url(work_tickets.remote_repo(root) or tracker, sha, doc) if doc else ""
-    posted = report(block, args.retro, doc, url, sha, text, root, blessed=args.command == "bless")
+    posted = report(block, args.retro, text, root, blessed=args.command == "bless")
     refused = [finding["fix"] for finding in template_door.refusals(
         template_door.check(posted, template=TEMPLATE_NAME, **retro_where(text)))]
     if refused:
         raise QueueError(f"The report of retro #{args.retro} breaks the retro template, so nothing "
                          "was written: " + "; ".join(refused))
-    comments = parts(posted, args.retro) + ([] if doc else block_parts(text))
+    comments = parts(posted, args.retro) + block_parts(text)
     for comment in comments:
         public_draft(root, comment)
-    return block, text, comments, doc, sha
+    return block, text, comments
 
 
 def run_file(args: argparse.Namespace) -> int:
     root = work_tickets.worktree_root(args.worktree)
     tracker = work_tickets.resolve_repo(root, args.repo)
-    block, _, comments, doc, sha = prepared_report(args, root, tracker)
+    block, _, comments = prepared_report(args, root, tracker)
     steps = file_steps(tracker, args.retro, comments, len(block["findings"]))
     door = work_tickets.filing_door(root, tracker)
     if door is None:
@@ -2992,9 +2933,7 @@ def run_file(args: argparse.Namespace) -> int:
         print(f"Posted the report of retro #{args.retro}{status}")
     sizes = ", ".join(f"{len(comment)}" for comment in comments)
     print(f"Retro #{args.retro}: the report in {len(comments)} comment(s) of {sizes} characters "
-          f"(limit {COMMENT_LIMIT}), "
-          + (f"linking {doc} at {sha[:12]} for the facts and the block" if doc
-             else "carrying the facts and the block itself, as no commit holds the draft"))
+          f"(limit {COMMENT_LIMIT}), carrying the facts and the block itself")
     kinds = [item["kind"] for item in block["findings"]]
     print(f"Retro #{args.retro}: {kinds.count(WORK)} {WORK} and {kinds.count(DECISION)} "
           f"{DECISION} finding(s); SE records an outcome for each after the report is in")
@@ -3004,7 +2943,7 @@ def run_file(args: argparse.Namespace) -> int:
 def bless(args: argparse.Namespace, deadline: float) -> int:
     root = work_tickets.worktree_root(args.worktree)
     tracker = work_tickets.resolve_repo(root, args.repo)
-    block, text, comments, _, _ = prepared_report(args, root, tracker, link_doc=False)
+    block, text, comments = prepared_report(args, root, tracker)
     door = work_tickets.filing_door(root, tracker)
     if door is None:
         raise QueueError("bless needs a signed-in GitHub door to finish in one call; "

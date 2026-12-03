@@ -148,7 +148,7 @@ def test_build_refuses_a_decision_that_does_not_explain_the_problem_before_its_o
 
 
 def test_the_skill_shows_the_worked_examples_manifest_of_two_independent_pages(decks):
-    """SE#1675, requirement 4: the worked example is a deck with two independent pages, one note each."""
+    """The worked example is a deck with two independent pages, one note each."""
     skill = (ROOT / "guidance" / "decision" / "02-the-decision-note.md").read_text(encoding="utf-8")
     assert f"```markdown\n{EXAMPLE_MANIFEST}```" in skill
     assert set(_requests(decks["worked-example"][1])) == {note.stem for note in EXAMPLES}
@@ -551,7 +551,7 @@ def stated(tmp_path_factory, obs, se_binary) -> dict[str, Path]:
 
 @pytest.mark.spawns("contract: browser, a deck shows its state on every page")
 def test_an_open_and_a_closed_deck_show_their_state_on_each_page(stated, page):
-    """SE#1675, the acceptance: a test builds an open and a closed deck and finds the state on each page."""
+    """A test builds an open and a closed deck and finds the state on each page."""
     for state, severity in (("open", "information"), ("closed", "warning")):
         data = stated[state].read_text(encoding="utf-8").split("globalThis.seDeck = Object.freeze(", 1)[1]
         assert json.loads(data.split(");\n", 1)[0])["state"] == state
