@@ -294,7 +294,7 @@ func (syncedGate) Ask(context.Context, string, *Obj) (*Obj, error) {
 // The worktree first, the claim last (SE#1864): a start whose worktree cannot be made claims
 // nothing, and one whose claim is refused removes the worktree, its branch and the root it made.
 func TestAStartThatCannotMakeItsWorktreeOrItsClaimLeavesNothing(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	setHome(t, t.TempDir())
 	for _, c := range []struct {
 		name, lead, tail string
 		made             bool

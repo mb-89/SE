@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -105,10 +106,11 @@ type replayGit struct {
 }
 
 func (r *replayGit) Run(_ context.Context, c git.Command) (string, error) {
-	got := strings.Join(c.Args, "\x00")
-	dir := strings.ReplaceAll(strings.ReplaceAll(c.Dir, r.base, "<base>"), r.se, "<se>")
+	norm := placeholders(r.base, r.se)
+	got := norm(strings.Join(c.Args, "\x00"))
+	dir := norm(c.Dir)
 	for _, run := range r.runs {
-		if strings.Join(run.Args, "\x00") == strings.ReplaceAll(got, r.base, "<base>") && (run.Dir == "" || run.Dir == dir) {
+		if strings.Join(run.Args, "\x00") == got && (run.Dir == "" || run.Dir == dir) {
 			out := strings.ReplaceAll(run.Stdout, "<base>", r.base)
 			if run.Code != 0 {
 				return out, &git.Error{Command: c, Code: run.Code, Err: errors.New("exit status")}
@@ -196,10 +198,39 @@ func worktreeFiles(t *testing.T, dir, base, se string) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files[filepath.ToSlash(rel)] = strings.ReplaceAll(strings.ReplaceAll(string(data), base, "<base>"), se, "<se>")
+		files[filepath.ToSlash(rel)] = placeholders(base, se)(string(data))
 		return nil
 	})
 	return files
+}
+
+// placeholderPath is a path under a placeholder, up to the next space, quote, comma or NUL.
+var placeholderPath = regexp.MustCompile(`<(base|se)>[^\s'",\x00]*`)
+
+// setHome makes dir the home a command reads: HOME, and on Windows USERPROFILE, which
+// os.UserHomeDir and Python's Path.home read there.
+func setHome(t *testing.T, dir string) {
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+}
+
+// placeholders is the norm that names base and se by their placeholders, as the recordings, made
+// on Linux, do: each also where a repr or JSON doubles its backslashes or a path is written with /,
+// and on Windows the native separators of a path under one as /.
+func placeholders(base, se string) func(string) string {
+	return func(text string) string {
+		for _, p := range [][2]string{{base, "<base>"}, {se, "<se>"}} {
+			text = strings.ReplaceAll(text, strings.ReplaceAll(p[0], `\`, `\\`), p[1])
+			text = strings.ReplaceAll(text, p[0], p[1])
+			text = strings.ReplaceAll(text, filepath.ToSlash(p[0]), p[1])
+		}
+		if filepath.Separator != '\\' {
+			return text
+		}
+		return placeholderPath.ReplaceAllStringFunc(text, func(path string) string {
+			return strings.ReplaceAll(strings.ReplaceAll(path, `\\`, "/"), `\`, "/")
+		})
+	}
 }
 
 func union(a, b map[string]string) map[string]bool {
@@ -295,7 +326,7 @@ func replay(t *testing.T, scenario, se string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", filepath.Join(base, "home"))
+	setHome(t, filepath.Join(base, "home"))
 	root := filepath.Join(base, "worktree")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -339,9 +370,7 @@ func replay(t *testing.T, scenario, se string) {
 			command, words = "backlog "+words[1], words[1:]
 		}
 		now := func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) }
-		norm := func(text string) string {
-			return strings.ReplaceAll(strings.ReplaceAll(text, base, "<base>"), se, "<se>")
-		}
+		norm := placeholders(base, se)
 		gate := &replayGate{t: t, step: n, events: step.Gate, norm: norm, fill: fill, stdout: &stdout, stderr: &stderr}
 		code := Run(context.Background(), Env{SE: se, Door: door, Gate: gate, Now: now, Stdout: &stdout, Stderr: &stderr}, command, words[1:])
 		restore()

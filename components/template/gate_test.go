@@ -18,6 +18,7 @@ import (
 func gateProject(t *testing.T, gate string) (string, GateOptions) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv(GateSwitch, "")
 	for _, name := range SessionVariables {
 		t.Setenv(name, "")

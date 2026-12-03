@@ -197,7 +197,9 @@ def facts(root: Path, paths: list[str], cache: dict[str, dict[str, object]] | No
         if key not in cache:
             try:
                 text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")  # as read_text reads it
-                cache[key] = {"features": features(ast.parse(text, path))}
+                # The file's name alone: a SyntaxError names it as Linux's Python does on every host,
+                # where Windows' would keep a path whose separator is `/`.
+                cache[key] = {"features": features(ast.parse(text, path.rsplit("/", 1)[-1]))}
             except (UnicodeDecodeError, SyntaxError, ValueError) as error:
                 cache[key] = {"error": f"{type(error).__name__}: {error}"}
         found[path] = cache[key]

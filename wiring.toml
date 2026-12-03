@@ -49,8 +49,8 @@ component = "guidance"
 command = ["uv", "run", "--no-project", "--python", ">=3.11", "python", "scripts/se_components.py", "run", "guidance"]
 # kern's GitHub component, and SE's fleet, retro-due and origin reading it (components/README.md), all
 # compiled into the `se` binary. The config is SE's own checkout's: the fleet's lease hours, the
-# repository name and the integration branch; retro-due's thresholds are its built-ins (SE's se.toml
-# sets none of the review trigger's keys), with the tracker the home
+# repository name and the integration branch; retro-due's thresholds are se.toml [retro]'s (due after
+# 1000 landings, never by days alone), with the tracker the home
 # origin names (the origin component, kern/home), so no wiring names where SE lives.
 [instances.github]
 component = "github"

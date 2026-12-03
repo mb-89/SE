@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -314,7 +315,7 @@ func replayStarts(t *testing.T, scenario, se string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", filepath.Join(base, "home"))
+	setHome(t, filepath.Join(base, "home"))
 	root := filepath.Join(base, "worktree")
 	// the fixture's checkout is a clone, its .git a folder: the main checkout a start's worktree
 	// root stands beside
@@ -324,8 +325,10 @@ func replayStarts(t *testing.T, scenario, se string) {
 	fill := func(text string) string {
 		return strings.ReplaceAll(strings.ReplaceAll(text, "<base>", base), "<se>", se)
 	}
-	norm := func(text string) string {
-		return strings.ReplaceAll(strings.ReplaceAll(text, base, "<base>"), se, "<se>")
+	norm := placeholders(base, se)
+	// An input file names base with /, as a TOML or JSON string can hold it on every host.
+	fillInput := func(text string) string {
+		return strings.ReplaceAll(strings.ReplaceAll(text, "<base>", filepath.ToSlash(base)), "<se>", filepath.ToSlash(se))
 	}
 	for n, step := range recorded.Steps {
 		names := make([]string, 0, len(step.Inputs))
@@ -338,7 +341,7 @@ func replayStarts(t *testing.T, scenario, se string) {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, []byte(fill(step.Inputs[name])), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(fillInput(step.Inputs[name])), 0o644); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -361,6 +364,8 @@ func replayStarts(t *testing.T, scenario, se string) {
 			Now:    func() time.Time { return time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC) },
 			Getenv: func(name string) string { return step.Env[name] },
 			Cores:  func() int { return step.Cores },
+			// Recorded on Linux, where no memory is read: memory limits no step.
+			Memory: func() (int, bool) { return math.MaxInt32, true },
 			Fire: func(_ context.Context, trigger, token, text string) (*Obj, error) {
 				if fired >= len(step.Fires) {
 					t.Fatalf("step %d: an unrecorded fire of %s", n, trigger)

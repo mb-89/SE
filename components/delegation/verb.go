@@ -248,10 +248,12 @@ type Env struct {
 	Stdout io.Writer
 	Stderr io.Writer
 	// Getenv reads the command's environment, os.Getenv where nil; Cores counts the device's
-	// cores, runtime.NumCPU where nil; Fire fires a scheduled task (dispatch), over HTTPS where
-	// nil. Tests set each.
+	// cores, runtime.NumCPU where nil; Memory is the device's memory in MiB, false where unread,
+	// physicalMemoryMiB where nil; Fire fires a scheduled task (dispatch), over HTTPS where nil.
+	// Tests set each.
 	Getenv func(string) string
 	Cores  func() int
+	Memory func() (int, bool)
 	Fire   Fire
 }
 

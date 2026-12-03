@@ -4,7 +4,7 @@
  },
  "facts": {
   "scripts/broken.py": {
-   "error": "SyntaxError: invalid syntax (scripts/broken.py, line 1)"
+   "error": "SyntaxError: invalid syntax (broken.py, line 1)"
   },
   "scripts/door.py": {
    "features": [
@@ -484,7 +484,7 @@
  },
  "planted": {
   "broken": {
-   "error": "SyntaxError: invalid syntax (planted/broken.py, line 1)",
+   "error": "SyntaxError: invalid syntax (broken.py, line 1)",
    "text": "def (:\n"
   },
   "gh-api": {

@@ -115,6 +115,14 @@ func (env Env) cores() int {
 	return runtime.NumCPU()
 }
 
+// memoryMiB is the device's memory in MiB, false where it is not read.
+func (env Env) memoryMiB() (int, bool) {
+	if env.Memory != nil {
+		return env.Memory()
+	}
+	return physicalMemoryMiB()
+}
+
 // reading announces a call to what (GitHub, the remote) before it is made, as feedback.py
 // `reading` does: its words without the options that only shape its output, at most ten.
 func (env Env) reading(what string, words []string) {

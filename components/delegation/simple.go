@@ -223,20 +223,33 @@ func universal(text string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 }
 
-// pyOSError is how Python's OSError names err for path.
+// pyOSError is how Python's OSError names err for path, as on Linux: where a file stands in for
+// one of path's folders, Windows answers "path not found", which Linux names "not a directory".
 func pyOSError(err error, path string) string {
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist) && !fileAncestor(path):
 		return "[Errno 2] No such file or directory: " + pyRepr(path)
 	case errors.Is(err, fs.ErrPermission):
 		return "[Errno 13] Permission denied: " + pyRepr(path)
-	case errors.Is(err, syscall.ENOTDIR):
+	case errors.Is(err, syscall.ENOTDIR), errors.Is(err, fs.ErrNotExist):
 		return "[Errno 20] Not a directory: " + pyRepr(path)
 	}
 	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
 		return "[Errno 21] Is a directory: " + pyRepr(path)
 	}
 	return err.Error()
+}
+
+// fileAncestor is whether the nearest of path's folders that exists is a file.
+func fileAncestor(path string) bool {
+	for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+		if info, err := os.Stat(dir); err == nil {
+			return !info.IsDir()
+		}
+		if filepath.Dir(dir) == dir {
+			return false
+		}
+	}
 }
 
 // issueBodyText is the work issue's body from file: the body itself, or the issue as a GitHub tool,
