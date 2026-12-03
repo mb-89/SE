@@ -1472,7 +1472,7 @@ def standing_fields(at: str | None = None) -> list[dict]:
     return template_door.show(STANDING_QUESTIONS, **standing_questions(at))["fields"]
 
 
-def frozen_at(body: str) -> str | None:
+def frozen_at(body: str, root: Path | None = None) -> str | None:
     """The commit a field report `body` names as **Tested against**, where the se checkout this
     script runs from holds its field-report template there (`template_at`): a piece of work's
     inputs are frozen at its start, so its report is judged by the template it was started from
@@ -1480,33 +1480,44 @@ def frozen_at(body: str) -> str | None:
     such line, a commit of another repository, or one se does not hold), for the template as it
     stands."""
     found = TESTED_AGAINST_PATTERN.search(body)
-    return found[1] if found is not None and template_at(found[1]) is not None else None
+    return (found[1] if found is not None and template_at(found[1], pull_template_home(root)) is not None
+            else None)
 
 
-_TEMPLATE_AT: dict[str, str | None] = {}
+def pull_template_home(root: Path | None) -> Path:
+    """The checkout whose FIELD_REPORT_TEMPLATE a field report of the checkout `root` follows:
+    `root` where it keeps its own, else the se checkout this script runs from; a project keeps
+    none as a rule (the Go engine's template.PullTemplateHome)."""
+    if root is not None and (root / FIELD_REPORT_TEMPLATE).is_file():
+        return root
+    return Path(__file__).resolve().parents[1]
 
 
-def template_at(commit: str) -> str | None:
-    """The pull request template at `commit` of the se checkout, None where it holds none there."""
-    if commit not in _TEMPLATE_AT:
-        shown = run_git(Path(__file__).resolve().parents[1], "show",
-                        f"{commit}:{FIELD_REPORT_TEMPLATE}")
+_TEMPLATE_AT: dict[tuple[Path, str], str | None] = {}
+
+
+def template_at(commit: str, home: Path | None = None) -> str | None:
+    """The pull request template at `commit` of the checkout `home` (default: the se checkout),
+    None where it holds none there."""
+    home = home or pull_template_home(None)
+    if (home, commit) not in _TEMPLATE_AT:
+        shown = run_git(home, "show", f"{commit}:{FIELD_REPORT_TEMPLATE}")
         text = shown.stdout if shown.returncode == 0 else ""
-        _TEMPLATE_AT[commit] = text if REPORT_BEGIN in text and REPORT_END in text else None
-    return _TEMPLATE_AT[commit]
+        _TEMPLATE_AT[home, commit] = text if REPORT_BEGIN in text and REPORT_END in text else None
+    return _TEMPLATE_AT[home, commit]
 
 
-def field_report_template(at: str | None = None) -> str:
-    """The pull request template, the field report's one template, markers included, its
-    QUESTIONS_PLACEHOLDER replaced by the standing questions, each a `###` section; with `at`, both
-    as they stood at that commit of the se checkout (`frozen_at`)."""
-    text = template_at(at) if at else None
+def field_report_template(at: str | None = None, root: Path | None = None) -> str:
+    """The pull request template of the checkout `root` (`pull_template_home`), the field report's
+    one template, markers included, its QUESTIONS_PLACEHOLDER replaced by the standing questions,
+    each a `###` section; with `at`, both as they stood at that commit (`frozen_at`)."""
+    home = pull_template_home(root)
+    text = template_at(at, home) if at else None
     if text is None:
         try:
-            text = (Path(__file__).resolve().parents[1] / FIELD_REPORT_TEMPLATE).read_text(
-                encoding="utf-8")
+            text = (home / FIELD_REPORT_TEMPLATE).read_text(encoding="utf-8")
         except OSError as error:
-            raise QueueError(f"Field-report template not found: {FIELD_REPORT_TEMPLATE_NAME}: {error}") from error
+            raise QueueError(f"Field-report template not found: {home / FIELD_REPORT_TEMPLATE}: {error}") from error
     questions = template_door.show(STANDING_QUESTIONS, level=3, **standing_questions(at))["sections"].rstrip("\n")
     return text.replace(QUESTIONS_PLACEHOLDER, questions, 1)
 
@@ -2843,7 +2854,7 @@ def delivered_in(root: Path, pulls: list[dict[str, object]]) -> list[dict[str, o
             report = report_in(str(pull.get("body") or ""), f"pull request #{pull['number']}")
         except QueueError:
             continue
-        if not field_report_problems(report, None, project_version(root)):
+        if not field_report_problems(report, None, project_version(root), root):
             delivered.append(pull)
     return delivered
 
@@ -2946,7 +2957,8 @@ def field_report_issue(body: str) -> int | None:
 
 
 def field_report_problems(body: str, issue_body: str | None,
-                          version: tuple[int, int, int] | None = None) -> list[str]:
+                          version: tuple[int, int, int] | None = None,
+                          root: Path | None = None) -> list[str]:
     """Where the field report `body` departs from the pull request template, the one owner of its
     template (the report between the markers).
 
@@ -2956,9 +2968,8 @@ def field_report_problems(body: str, issue_body: str | None,
     the work issue's body, the evidence gate. A section whose template text
     allows "None" may say only that.
     """
-    at = frozen_at(body)
-    template = report_in(field_report_template(at) if at else field_report_template(),
-                         FIELD_REPORT_TEMPLATE_NAME)
+    at = frozen_at(body, root)
+    template = report_in(field_report_template(at, root), FIELD_REPORT_TEMPLATE_NAME)
     report = {heading.casefold(): lines for heading, lines in ordered_sections(body)}
     try:
         issue_number = field_report_issue(body)
@@ -3071,7 +3082,7 @@ def checked_report(root: Path | None, file: Path, issue_body: str | None) -> str
     if root is not None:
         text = with_branch_tip(root, text)
     report = report_in(text, f"Field report {file.name}")
-    problems = field_report_problems(report, issue_body, project_version(root or Path.cwd()))
+    problems = field_report_problems(report, issue_body, project_version(root or Path.cwd()), root)
     if problems:
         raise field_report_error(file.name, problems)
     if branch is not None:
@@ -3608,7 +3619,7 @@ def pull_request_report(
     work_number = field_report_issue(report)
     work_issue = fetch_issue(root, work_number, tracker) if work_number is not None else None
     issue_body = str(work_issue["body"]) if work_issue is not None else None
-    problems = field_report_problems(report, issue_body, project_version(root))
+    problems = field_report_problems(report, issue_body, project_version(root), root)
     if problems:
         raise field_report_error(f"in {where}", problems)
     return pull, report, work_issue, work_number
@@ -6887,7 +6898,7 @@ def handed_pull_request(root: Path, pull_number: int, remote: str, description: 
         )
     body = issue_body_text(issue_body) if issue_body is not None else None
     kept = issue_file_kind(issue_body) if issue_body is not None else {}
-    problems = field_report_problems(report, body, project_version(root))
+    problems = field_report_problems(report, body, project_version(root), root)
     if problems:
         raise field_report_error(f"in {where}", problems)
     checked_git(root, "fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
@@ -6922,7 +6933,7 @@ def relay_pull(relay, root: Path, pull_number: int, remote: str
     report = report_in(text, f"The description of {where}")
     work_number = field_report_issue(report)
     if work_number is None:
-        problems = field_report_problems(report, None, project_version(root))
+        problems = field_report_problems(report, None, project_version(root), root)
         if problems:
             raise field_report_error(f"in {where}", problems)
     head = data.get("head") if isinstance(data.get("head"), dict) else {}

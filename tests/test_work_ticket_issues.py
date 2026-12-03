@@ -6492,6 +6492,22 @@ def test_a_report_is_judged_by_the_template_at_its_tested_against_commit(tmp_pat
                for problem in work_tickets.field_report_problems(later, None))
 
 
+
+def test_a_projects_own_pull_request_template_decides_its_field_report(tmp_path, monkeypatch):
+    """A project that keeps no pull request template is held to SE's; one that keeps its own, to
+    its own, as the Go engine's template.PullTemplateHome resolves it."""
+    monkeypatch.setattr(work_tickets, "run_git", lambda root, *arguments, env=None:
+                        subprocess.CompletedProcess(arguments, 128, "", ""))
+    monkeypatch.setattr(work_tickets, "_TEMPLATE_AT", {})
+    assert work_tickets.field_report_problems(COMPLETE_REPORT, None, root=tmp_path) == []
+    template = (PROJECT / work_tickets.FIELD_REPORT_TEMPLATE).read_text(encoding="utf-8")
+    own = tmp_path / work_tickets.FIELD_REPORT_TEMPLATE
+    own.parent.mkdir()
+    own.write_text(template.replace("**Result:**", "**Project check:** <check>  **Result:**", 1),
+                   encoding="utf-8")
+    assert any('"**Project check:**"' in problem
+               for problem in work_tickets.field_report_problems(COMPLETE_REPORT, None, root=tmp_path))
+
 # Filing several issues as one operation (work_tickets.py file-drafts): each as `file` files it,
 # one line per draft as it goes, its labels read back, stopping at the first failure with its cause.
 
