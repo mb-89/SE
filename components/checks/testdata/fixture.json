@@ -427,7 +427,6 @@
   "docs/gen.md": "generated 0\ngenerated 1\ngenerated 2\ngenerated 3\ngenerated 4\ngenerated 5\ngenerated 6\ngenerated 7\ngenerated 8\n",
   "docs/long.md": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\n",
   "docs/notes.md": "alice is allowed here\n",
-  "docs/retro-2026.md": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n",
   "docs/scripts-become-components.md": "# Scripts\n\n## The inventory\n\n| script | reads | writes | fate |\n|---|---|---|---|\n| `scripts/tool.py` | a | b | Go `checks`: the tool |\n| `scripts/broken.py` | a | b | nothing yet |\n| `scripts/door.py` | a | b | door: the process door |\n| `scripts/doors/` | | | data: the doors |\n| `scripts/gone.py` | a | b | ad hoc: gone |\n\n## After\n\n| `scripts/extra.py` | a | b | Go |\n",
   "docs/unreasoned.md": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\n",
   "generated.yaml": "generators:\n  - generator: gen\n    source: nothing\n    outputs:\n      - docs/gen.md\n    unchecked: \"a fixture\"\n",

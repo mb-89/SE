@@ -68,7 +68,6 @@ both.
 | `templates/researcher-prompt.md` | A researcher session's prompt: its agent file, the one question, the repository, SE's session, and an optional scope. |
 | `templates/retro-judgment.md` | A retro's judged block: the findings, the classes and what went well, as JSON under its marker. |
 | `templates/retro-deck.md` | Every decision chapter is a decision note; a retro's deck ends with Anything else? and Nothing else as its single selectable default. |
-| `templates/retro-doc.md` | A retro report's link to its committed retro doc: the commit and the doc's path in the checkout. |
 | `templates/retro-due.md` | The retro and overhaul countdowns: per kind what it counted since where it starts, the days, and whether it is due or open. |
 | `templates/retro-part.md` | The label a part of a split retro report ends in: which part of how many, of which retro's report. |
 | `templates/retro-prompt.md` | A retro session's prompt, for a retro or an overhaul: its agent file, the run's issue, the repository, the main checkout, SE's session, and an optional scope. |
@@ -139,8 +138,8 @@ Through `scripts/interfaces.py`:
 - `review.py file` the decline comment on a declined pull request's work issue;
 - `work_tickets.py fleet-check` the restart comment its remedy names for a session stopped on a
   usage limit (`limit_restart.py`);
-- `retro.py due` its two countdown lines, `retro.py file` its report's link to the retro doc and the
-  label of each part of a split report, and both reports the finding reference work issues name.
+- `retro.py due` its two countdown lines, `retro.py file` the label of each part of a split
+  report, and both reports the finding reference work issues name.
 
 A `file.write` template claims files by its `applies.paths` globs, such as a milestone's steps.
 `se templates list --owned` names each owned glob.

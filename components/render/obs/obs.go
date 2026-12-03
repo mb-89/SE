@@ -199,7 +199,7 @@ func (d *Door) documentCommand(ctx context.Context, obs string) []string {
 var KnownWarnings = []string{"generation provenance: cannot resolve the generator commit"}
 
 // Quoted are the warnings a build of text it quotes rather than authors allows: a retro's deck,
-// which quotes the committed retro doc that the public check already passed. obs's long-paragraph
+// which quotes the retro's draft that the public check already passed. obs's long-paragraph
 // lint (its input-model, Long paragraphs), which never changes the Document, and obs-html's
 // provenance finding of an absolute path (its architecture.md, Provenance check), there a path a
 // field report names; a timestamp (the deck writes times as `22 Nov 20:16`), a session id or a

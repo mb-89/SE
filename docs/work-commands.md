@@ -286,7 +286,7 @@ field report's Retro section ask alike. Collect fills step 2 with what it read:
 - the window's [metrics](running.md#metrics) report: the line each landing pull request's description ends
   in, merged with the lines of the local metrics file that started in the window, a run in both
   counted once (by its command and start, the local line winning);
-- the previous retro's findings, from the block of the retro doc its report links, each with the work issues of the window
+- the previous retro's findings, from the block posted on its GitHub issue, each with the work issues of the window
   that name it (`retro #<n> finding <k>`), its state (`closed` where one closed as completed) and
   whether the rule check it names broke again (recurred).
   - Where the [overhaul countdown](fleet.md#overhaul-due) is on, a finding an issue still open takes is
@@ -365,14 +365,10 @@ It files no issue
 ([wrk-007](../guidance/rules/wrk/wrk-007.md)):
 it posts the report proper on the retro issue and leaves it open for the findings' outcomes.
 
-The report opens with `<!-- se:retro-report -->` and is a document of the retro template. Where
-the integration branch holds the draft as it stands, it links that retro doc for the collected
-facts and block. A retro doc (`docs/retro-*.md`) lands without a work issue, a field report or
-runners.
-
-Otherwise it carries the drafted facts itself, and the block follows in its own comments, each a
-`<!-- se:retro-block <k>/<n> -->` line over a fenced piece of the block's JSON, so filing needs no
-landing.
+The report opens with `<!-- se:retro-report -->` and is a document of the retro template. A
+retro lives only on its GitHub issue, never in a tracked file: the report carries the drafted facts
+itself, and the block follows in its own comments, each a `<!-- se:retro-block <k>/<n> -->` line
+over a fenced piece of the block's JSON, so filing needs no landing.
 
 It carries the drafted timeline, standing-question matrix and answers, and the judged classes,
 strongest home first, each with its cause, fix, home and state against the tree, and its findings,
@@ -383,9 +379,8 @@ numbered, each with its home and its kind:
 - `decision`: for the owner's decision list.
 
 It then records what went well and leaves each finding open until its outcome is recorded. The
-standalone deck carries the person's decisions. The next collect and overhaul read the facts and
-the block from the retro doc the report links (the message `templates/retro-doc.md`), or from the
-block comments where it links none.
+standalone deck carries the person's decisions. The next collect and overhaul find the last
+retro on GitHub, by its label or title, and read its block from those block comments.
 
 A report over GitHub's 65,536 characters is posted as numbered parts in order, never cut, and
 without its markers, so no part is checked as a whole report: `file` checked the whole first.
@@ -450,7 +445,7 @@ filing path (`file --label discovery`): once, so an open overhaul answers a seco
   names the tests or the suite), judgment ("by judgment"), a check (it links a script, or names
   neither);
 - the retros closed since the last closed overhaul (titled `overhaul-<yyyymmdd>`, or `docs/overhaul-<yyyymmdd>` before the name rule), or in the whole
-  history where none has, each from the block of the retro doc its report links: its sizes, its
+  history where none has, each from the block posted on its issue: its sizes, its
   broken rule checks, its findings by kind and the previous retro's findings it scored, and the
   finding classes more than one of them named;
   - of those findings, how many closed or recurred, and, where the

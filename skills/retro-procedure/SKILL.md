@@ -9,7 +9,8 @@ description: 'retro: Procedure.'
 Speed is a hard requirement. In the owner's words: "the last [retro] took forever to finish, and
 that's really not acceptable, so it needs to be quicker this time." So the report goes up before
 the deck, the deck stays lean, and the run makes no extra investigation and no polish loop. A
-retro doc (`docs/retro-*.md`) lands without a work issue, a field report or runners.
+retro lives only on its GitHub issue: it writes no tracked file, and the next retro finds it there
+by its label or title.
 
 `retro.py` and `overhaul.py` below run as `uv run --no-project python <se>/scripts/<name>.py` with `--worktree
 <main checkout>`.

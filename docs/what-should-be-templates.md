@@ -117,7 +117,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 
 | # | Shape | Where | Template it becomes (kind; parent; nested; switches) | JSON route | Migration test | Trivial? |
 |---|---|---|---|---|---|---|
-| R1 | The retro's report, its closing comment | `scripts/retro.py:1817-1869`, checked again at `:1970-1974` | `retro` (document) covers its sections today. Still made by hand: the title `# Retro #N: the report`, `REPORT_MARKER` first and `DOC_MARKER` last (`:1868-1869`), and the `collect` and `decisions` values written as fixed prose (`:1848-1860`). | none: its data is in the linked doc | `tests/test_retro.py:1260` (the filed comment, `:1298-1306`), `:761`, `:805` | No: C2, C4. |
+| R1 | The retro's report, its closing comment | `scripts/retro.py:1817-1869`, checked again at `:1970-1974` | `retro` (document) covers its sections today. Still made by hand: the title `# Retro #N: the report`, `REPORT_MARKER` first and nothing after it (`:1868-1869`), and the `collect` and `decisions` values written as fixed prose (`:1848-1860`). | none: its data is in its block comments | `tests/test_retro.py:1260` (the filed comment, `:1298-1306`), `:761`, `:805` | No: C2, C4. |
 | R2 | The retro's draft | `retro.py:1352-1356,1535-1562`; agent text `src/agents/retro.md:47-53` | `retro-draft` (document), or a draft mode of `retro`. By hand today: its title, no markers, an instruction comment above each body, the judging note and the fenced block. | `json.dumps(found.data())` at `:1548`; `collect --json` at `:2043` | `test_retro.py:500`, `:1260` (`:1271-1289`) | No: a render that keeps the instruction comments and writes no marker (C11), C2, C4. |
 | R3 | Step 2, collect: the sizes table, previous findings, classes measured again, landed issues, rule checks, metrics, breaking changes, ad hoc components and scripts, the field reports' answers, planning misses | `retro.py:1425-1517` with `:1565-1588,1035-1046,1414-1422,1591-1610,1613-1627,1292-1310` | `retro-collect` (block; parent `retro`, the `collect` node; one `###` part each; switches: a previous retro or none, `--signals`, `--refusals`, `--sessions`) | in `data()` and `extras()`, `:2043` | `test_retro.py:500,994,1030,1038,1060,1092,1255,1319,1398,1414` | No: C3, C6, C4 (headings with values, "The findings of retro #864"), C5. |
 | R4 | Step 3, the timeline tables; step 4, the matrix | `retro.py:1369-1411`; chapters `:578-593` | `retro-timeline`, `retro-matrix` (blocks; parent `retro`) | `data()["chapters"]`, `:571` | `test_retro.py:1275-1287` | No: C6, with columns taken from the data. |
@@ -125,7 +125,7 @@ It sorted the 74 Python scripts, the 9 shell scripts and the deck's two page scr
 | R6 | The retro's judged block, the data under `<!-- se:retro-yaml -->` | `retro.py:1669-1730` (`judgment_problems`), `:596-611` (`read_block`), `:1733-1757` (`judged`); restated at `:1549-1561` | `retro-judgment` (block; adapter `json_after: "<!-- se:retro-yaml -->"`, `checker: retro:judgment_problems`, `result: problems`, a `when` that the data is an object). The retro-number check stays in `judged`. | it is JSON already | the adapter's problems equal `judgment_problems(read_block(draft))` on the drafts of `test_retro.py:705,728,1203`. Tried in the scratch prototype: the same problems, each prefixed `retro-judgment: ` as every adapter's finding is (the `pugh` adapter's too) | **Yes, T8.** |
 | R7 | `retro due`, one countdown line per kind | `retro.py:2065-2077` | interface `retro-due` (snippet; `rows` `{kind}: {counted} {start}, {days} days; {state}`, its cells computed by the code as today) | `asdict` at `:2101` | `test_retro.py:479` | **Yes, T10.** |
 | R8 | The report's part label, `_Part {index} of {total} of the report of retro #{number}._` | `retro.py:1892-1893` | interface `retro-part` (message) | none | `test_retro.py:805` | **Yes, T11.** |
-| R9 | The retro doc marker, `<!-- se:retro-doc {sha} {path} -->` | `retro.py:124-125` (`DOC_MARKER`, `DOC_PATTERN`) | interface `retro-doc` (message); reading stays `DOC_PATTERN`, which is stricter than the interface's `.+?` | none | `test_retro.py:761,868` | **Writing, yes, T12.** |
+| R9 | The retro doc marker, retired | none: a retro lives only on its GitHub issue, so no report links a tracked retro doc | none | none | none | Retired with `templates/retro-doc.md`. |
 | R10 | A finding's reference, `retro\|overhaul #<n> finding <k>`, which SE writes by hand into each work issue it files from a finding | spelled inside the reports' prose at `retro.py:1850-1853`, `overhaul.py:1086-1091`; found by `FINDING_REFERENCE` at `retro.py:132`, `overhaul.py:565`; agent text `src/agents/retro.md:62-63`, `src/agents/se.md:123-124,130-131` | interface `finding-ref` (message; `kind` a choice of retro and overhaul) | none | `test_retro.py:868`, `tests/test_overhaul.py:653` | **Writing, yes, T13.** Finding it stays a search in free text. |
 | R11 | "Not delivered", read out of field reports | `retro.py:442-446,476-485` | a `not_delivered` field of `field-report` (W9) | none | `test_retro.py:509` | No: `field-report` has no fields yet (W9). |
 | R12 | The overhaul's report | `scripts/overhaul.py:1054-1106` | `overhaul` (document) covers its sections. By hand: the title and `REPORT_MARKER` (`:1106`), the verdicts table (`:1062-1068`), the findings with their "what follows" prose (`:1069-1091`), the facts' marker and JSON (`:1101-1103`) | `json.dumps(block)` at `:1103` | `test_overhaul.py:597` | No: C2, C6, C4. |
@@ -462,19 +462,8 @@ survey's scratch prototype (the inventory's rows say how).
 
 #### T12: retro-doc-marker-template
 
-- **Situation:** the retro's report links its committed doc with `<!-- se:retro-doc {sha} {path} -->`
-  (`DOC_MARKER`, `scripts/retro.py:124-125`), read back by `DOC_PATTERN`.
-- **Problem:** the marker is shaped in code.
-- **Goal:** the marker is written through the message `retro-doc`, unchanged.
-- **Approach:** the message as it stands. Reading keeps `DOC_PATTERN`, which demands a 40-digit
-  sha where a message reads `.+?`. Not picked: reading through `interfaces.read`.
-- **Design owner:** `scripts/retro.py` docstring (file).
-- **Requirements:**
-  1. `templates/retro-doc.md` and its schema.
-  2. `retro.py file` writes the marker through it.
-- **Acceptance:**
-  - [ ] `tests/test_retro.py:761,868` pass unchanged.
-- **Verification:** `uv run pytest -q tests/test_retro.py`
+Retired: a retro lives only on its GitHub issue, so its report links no tracked retro doc and
+the marker and `templates/retro-doc.md` are gone.
 
 #### T13: finding-reference-template
 

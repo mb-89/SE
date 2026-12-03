@@ -227,7 +227,7 @@ func TestARunOfAnSEScriptInTheProjectsEnvironmentFails(t *testing.T) {
 			"WRAPPED = (\"run: " + old + " \"\n",
 		"components/c.go":          "line := \"" + old + " \" + se + \"/scripts/retro.py\"\nfmt.Sprintf(\"" + old + " %s/scripts\")\n",
 		"tests/d.py":               "\"" + old + " /x/se/scripts/work_tickets.py\", \"" + old + " ~/.claude/skills/se/scripts/x.py\"\n",
-		"docs/retro-2026-01-01.md": "`" + old + " <se>/scripts/retro.py collect`\n",
+		"docs/record-2026-01-01.md": "`" + old + " <se>/scripts/retro.py collect`\n",
 	}
 	root := t.TempDir()
 	var names []string
@@ -245,7 +245,7 @@ func TestARunOfAnSEScriptInTheProjectsEnvironmentFails(t *testing.T) {
 	t.Cleanup(git.Use(tree{files: names}))
 	h := &Hygiene{Root: root, ctx: context.Background()}
 	remedy := "`uv run python` runs SE's script in the project's environment, which it syncs and writes into; write `uv run --no-project python` (scripts/se_script.py RUN)"
-	found, err := h.RunForm(map[string]string{"docs/retro-*.md": "a record"})
+	found, err := h.RunForm(map[string]string{"docs/record-*.md": "a record"})
 	want := []string{"components/c.go:1: " + remedy, "components/c.go:2: " + remedy, "docs/a.md:1: " + remedy,
 		"scripts/b.py:2: " + remedy, "scripts/b.py:3: " + remedy, "tests/d.py:1: " + remedy}
 	if err != nil || !reflect.DeepEqual(found, want) {
@@ -253,7 +253,7 @@ func TestARunOfAnSEScriptInTheProjectsEnvironmentFails(t *testing.T) {
 	}
 	h.tracked = nil
 	all, _ := h.RunForm(map[string]string{})
-	if !contains(all, "docs/retro-2026-01-01.md:1: "+remedy) {
+	if !contains(all, "docs/record-2026-01-01.md:1: "+remedy) {
 		t.Errorf("a record outside the skipped files is one: %q", all)
 	}
 }

@@ -1181,7 +1181,7 @@ def last_block(texts: list[str], marker: str, reader) -> dict | None:
 
 
 def retro_row(issue, block: dict | None, too_early: bool = False) -> dict:
-    """One retro of the window as the block of the retro doc its report links names it; with
+    """One retro of the window as the block posted on its issue names it; with
     `too_early` (the countdown on), the previous findings it found too early to score are counted
     apart from those it scored."""
     if block is None:
@@ -1267,10 +1267,10 @@ class Gathered:
 
 
 def gather(number: int, door, rules: list, facts: Facts, now: datetime,
-           show, too_early: bool = False, root: Path | None = None) -> Gathered | None:
+           too_early: bool = False, root: Path | None = None) -> Gathered | None:
     """Overhaul `number`'s draft data, read through `door`: the retros its countdown counted, by
     the review trigger at its start (retro.previous_run and the overhaul countdown's `counted`),
-    each retro's block from the retro doc its report links, read with `show(sha, path)`
+    each retro's block from the block comments on its issue, read through `door`
     (retro.posted_block), earlier findings too early to score set apart with `too_early` (the
     countdown on, `countdown_on`); None while the door is still missing answers
     (`door.missing`). `root` is the checkout whose se.toml the trigger reads."""
@@ -1315,7 +1315,7 @@ def gather(number: int, door, rules: list, facts: Facts, now: datetime,
     previous_block = last_block(texts(last), BLOCK_MARKER, read_block) if last else None
     if door.missing:
         return None
-    rows = [retro_row(issue, retro.posted_block(posted[issue.number], issue.number, show), too_early)
+    rows = [retro_row(issue, retro.posted_block(posted[issue.number], issue.number), too_early)
             for issue in window]
     previous = None
     if last is not None:
@@ -1646,7 +1646,7 @@ def run_read(args: argparse.Namespace) -> int:
     door = door_for(retro, work_tickets, args, root)
     checked(door, args.overhaul, "overhaul.py read")
     found = gather(args.overhaul, door, book_rules(root), find(read(root)),
-                   datetime.now(timezone.utc), retro.git_show(root), countdown_on(root), root)
+                   datetime.now(timezone.utc), countdown_on(root), root)
     if found is None:
         directory = args.answers or Path("<dir>")
         then = (f"overhaul.py read {args.overhaul} --answers {directory}"

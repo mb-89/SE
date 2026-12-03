@@ -564,7 +564,6 @@ SE's templates are notes; the term list stays a TOML list until the guidance pac
 | `templates/overhaul-questions.md` | `overhaul-questions`: the overhaul's own questions | block | SE |
 | `templates/retro-due.md` | `retro-due`: what `retro.py due` prints, a snippet | interface | SE |
 | `templates/retro-part.md` | `retro-part`: the label of each part of a split retro report | interface | SE |
-| `templates/retro-doc.md` | `retro-doc`: a retro report's link to its committed retro doc | interface | SE |
 | `templates/finding-ref.md` | `finding-ref`: how a work issue names a retro's or an overhaul's finding | interface | SE |
 | `templates/started-comment.md` | `started-comment`: the Started comment that claims a work issue, which `claim` or `start` posts | interface | SE |
 | `templates/claim-undone.md` | `claim-undone`: `unclaim`'s answer to a Started comment | interface | SE |
