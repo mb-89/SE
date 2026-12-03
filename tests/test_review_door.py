@@ -117,17 +117,15 @@ def cases() -> dict[str, dict]:
 
 
 @pytest.mark.spawns("contract: review-due, the fake answers every case as the Go trigger does")
-def test_the_fake_answers_as_the_go_trigger():
+def test_the_fake_answers_as_the_go_trigger(se_binary):
     for name, request in cases().items():
         stdin = json.dumps(request)
-        done = process_door.run(["go", "run", "./cmd/review-due"], input=stdin, capture_output=True, text=True,
+        done = process_door.run([str(se_binary), "review-due"], input=stdin, capture_output=True, text=True,
                                 encoding="utf-8", cwd=ROOT / "components")
         code, out, err = fake_review_due.answer_text(stdin)
         assert done.returncode == code, f"{name}: {done.stderr}"
         if code:
-            # go run adds its own "exit status 1" line after the trigger's reason.
-            reason = done.stderr.splitlines()[0].replace("review-due: ", "", 1)
-            assert reason == err.strip().replace("se review-due: ", "", 1), name
+            assert done.stderr.strip() == err.strip(), name
         else:
             assert json.loads(done.stdout) == json.loads(out), name
 
@@ -210,15 +208,14 @@ def filing_cases() -> dict[str, dict]:
 
 
 @pytest.mark.spawns("contract: review-filing, the fake answers every case as the Go filing stage does")
-def test_the_filing_fake_answers_as_the_go_filing_stage():
+def test_the_filing_fake_answers_as_the_go_filing_stage(se_binary):
     for name, request in filing_cases().items():
         stdin = json.dumps(request)
-        done = process_door.run(["go", "run", "./cmd/review-filing"], input=stdin, capture_output=True,
+        done = process_door.run([str(se_binary), "review-filing"], input=stdin, capture_output=True,
                                 text=True, encoding="utf-8", cwd=ROOT / "components")
         code, out, err = fake_review_filing.answer_text(stdin)
         assert done.returncode == code, f"{name}: {done.stderr or done.stdout}"
         if code:
-            reason = done.stderr.splitlines()[0].replace("review-filing: ", "", 1)
-            assert reason == err.strip().replace("se review-filing: ", "", 1), name
+            assert done.stderr.strip() == err.strip(), name
         else:
             assert json.loads(done.stdout) == json.loads(out), name
