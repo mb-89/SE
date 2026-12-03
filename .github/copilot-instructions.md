@@ -177,3 +177,6 @@
   presence matters (a glob allow entry).
 - A paragraph's length in docs counts code spans at full width: a long command in backticks pushes
   a five-line paragraph to six; give the command its own paragraph and run `tests/test_docs.py`.
+- Removing a message template removes its steps from the recorded Python answers too
+  (`components/delegation/testdata/python-answers/starts-message_write.json`): the Go starts test
+  replays every recorded `message write`, so run `go test ./delegation/` before delivering.
