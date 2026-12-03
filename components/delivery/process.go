@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"se/components/start"
+	"se/components/template"
 )
 
 // Program is one program a command runs: its arguments, the folder it runs in ("" the
@@ -112,26 +113,9 @@ func (d Done) detail() string {
 	return fmt.Sprintf("exit code %d", d.Code)
 }
 
-// SE is SE's own checkout: the folder holding the scripts this binary's commands call out to,
-// $SE_ROOT where set (scripts/go_door.py `route` sets it to the checkout it routes from), else the checkout the working directory lies in that holds
-// scripts/work_tickets.py, else ~/.claude/skills/se.
-func SE() string {
-	if root := os.Getenv("SE_ROOT"); root != "" {
-		return root
-	}
-	if dir, err := os.Getwd(); err == nil {
-		for d := dir; ; d = filepath.Dir(d) {
-			if isFile(filepath.Join(d, "scripts", "work_tickets.py")) {
-				return d
-			}
-			if filepath.Dir(d) == d {
-				break
-			}
-		}
-	}
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".claude", "skills", "se")
-}
+// SE is SE's own folder, the se install or checkout that runs (template.SEHome): the folder
+// holding the scripts this binary's commands call out to and the templates they fill.
+func SE() string { return template.SEHome() }
 
 // script is the argv of SE's Python script name with args, run through uv as the start runs SE's
 // scripts (package start).

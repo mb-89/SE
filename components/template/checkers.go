@@ -316,7 +316,7 @@ func checkerFindings(t *Template, body string, title any, refuse func(rule, fix,
 // work_tickets.py: the field report and the integration's squash commit.
 
 const (
-	fieldReportTemplate = ".github/pull_request_template.md"
+	fieldReportTemplate = PullTemplate
 	reportBegin         = "<!-- se:field-report -->"
 	reportEnd           = "<!-- se:field-report:end -->"
 	removedSection      = "Removed behaviour, deleted or weakened tests, and authored prose"

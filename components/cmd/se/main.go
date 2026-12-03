@@ -7,6 +7,8 @@ package main
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 
 	"kern/v4/cli"
 	"se/components/checks"
@@ -73,8 +75,39 @@ func main() {
 	}
 	cli.Add(publiccheck.Verb)
 	cli.Bare = bareVerb
+	template.ServedHome = servedHome(os.Args[1:])
 	if code, ok := delivery.Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); ok {
 		os.Exit(code)
 	}
 	os.Exit(cli.Run("se", os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// servedHome is the folder a core's `serve --home` (or the door's `mcp --home`) names, SE's own
+// folder that the launcher ran from, absolute; "" where args name none. kern reads the flag for the
+// wiring alone, so the components that read SE's templates learn it here.
+func servedHome(args []string) string {
+	if len(args) == 0 || args[0] != "serve" && args[0] != "mcp" {
+		return ""
+	}
+	for i, arg := range args[1:] {
+		value, found := "", false
+		switch {
+		case arg == "--home" || arg == "-home":
+			if i+2 < len(args) {
+				value, found = args[i+2], true
+			}
+		case strings.HasPrefix(arg, "--home="):
+			value, found = strings.TrimPrefix(arg, "--home="), true
+		case strings.HasPrefix(arg, "-home="):
+			value, found = strings.TrimPrefix(arg, "-home="), true
+		}
+		if found && value != "" {
+			absolute, err := filepath.Abs(value)
+			if err != nil {
+				return value
+			}
+			return absolute
+		}
+	}
+	return ""
 }

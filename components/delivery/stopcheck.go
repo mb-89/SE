@@ -674,7 +674,7 @@ func deliveryProblem(ctx context.Context, out *Feedback, root, branch string) (s
 	if err != nil {
 		return "", err
 	}
-	problems, err := fieldReportProblems(report, issueBody, version)
+	problems, err := fieldReportProblems(root, report, issueBody, version)
 	if err != nil {
 		return "", err
 	}

@@ -81,18 +81,30 @@ func answered(lead string, args []string) (string, error) {
 	return text, nil
 }
 
-// withSE is args with --se naming SE's checkout, the core's root, where they name none.
+// withSE is args with --se naming SE's folder for the core's root (SEFor), where they name none,
+// and, where the root is a project's, with --root naming it where they name neither --root nor
+// --path: the project's own templates resolve a name before SE's, and SE's are never looked for in
+// the project.
 func withSE(args []string) []string {
+	named := map[string]bool{}
 	for _, arg := range args {
-		if arg == "--se" || strings.HasPrefix(arg, "--se=") {
-			return args
+		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if strings.HasPrefix(arg, "-") {
+			named[name] = true
 		}
 	}
 	s.mu.Lock()
 	root := s.root
 	s.mu.Unlock()
 	absolute, _ := filepath.Abs(root)
-	return append([]string{"--se", absolute}, args...)
+	se := SEFor(absolute)
+	if !named["root"] && !named["path"] && !samePath(absolute, se) {
+		args = append([]string{"--root", absolute}, args...)
+	}
+	if named["se"] {
+		return args
+	}
+	return append([]string{"--se", se}, args...)
 }
 
 func templatesCommand(lead, mode, usage, summary, mcp string, readOnly bool) index.Part {

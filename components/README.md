@@ -263,7 +263,12 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   integration_branch`, through kern's git door), else in its working tree; then each template
   repository se.toml `[templates] repositories` lists, a component pinned by `ref`, `version`
   (with `se.lock`) or `go` and placed at its pin, or the machine's `~/.se/local.toml` `[paths]`
-  checkout; then SE's own. A repository that does not resolve refuses the catalog with
+  checkout; then SE's own. SE's own folder is never the served root of a project: `home.go` is the
+  one resolver (`SEFor`): the root where it is a checkout of SE, else the se that runs (`SE_ROOT`,
+  else the SE checkout holding the working directory, else the home a core was served from,
+  `serve --home`). A field report follows the checkout's own `.github/pull_request_template.md`
+  where it keeps one, else SE's (`PullTemplateHome`), and a folder `--templates` names is read in
+  place of every catalog. A repository that does not resolve refuses the catalog with
   `se_modules.py`'s words; `overlays.go` applies each `<name>.overlay.md` and refuses one that
   loosens its template. The tests hold checkouts with every kind of pin and refusal, their git
   answered by a fake (`testdata/repositories.json`), and overlays that load and do not. A TOML

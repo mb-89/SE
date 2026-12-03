@@ -19,7 +19,7 @@ func (g *gate) judgeSession(call ToolCall) string {
 		return ""
 	}
 	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree, s.at = g.se, SERepository, g.se, true, ""
+	s.root, s.repository, s.se, s.tree, s.at, s.templates = g.se, SERepository, g.se, true, "", ""
 	s.mu.Unlock()
 	templates, err := CatalogAt(g.se, SERepository, g.se)
 	if err != nil {

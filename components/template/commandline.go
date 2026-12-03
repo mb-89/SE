@@ -142,7 +142,7 @@ func (c *command) run() (int, error) {
 	case "backstop":
 		root := c.worktree()
 		s.mu.Lock()
-		s.root, s.repository, s.se, s.tree, s.at = root, SERepository, c.str("se"), false, ""
+		s.root, s.repository, s.se, s.tree, s.at, s.templates = root, "", c.str("se"), false, "", ""
 		s.mu.Unlock()
 		return c.backstop()
 	}
@@ -185,7 +185,7 @@ func (c *command) run() (int, error) {
 }
 
 // project is the checkout whose catalog resolves a name: --root, else the root of --path, else
-// SE's own checkout (the working directory where --se is not given).
+// SE's own checkout where --se names it, else the checkout holding the working directory.
 func (c *command) project() string {
 	if c.set("root") || c.set("path") {
 		return rootOf(c.str("path"), c.str("root"))
@@ -193,8 +193,7 @@ func (c *command) project() string {
 	if se := c.str("se"); se != "" {
 		return se
 	}
-	wd, _ := os.Getwd()
-	return wd
+	return rootOf(".", "")
 }
 
 // rootOf is the project root path's globs are relative to: root, else the git checkout holding
@@ -217,25 +216,27 @@ func rootOf(path, root string) string {
 	return wd
 }
 
+// catalog is the catalog a name resolves in: the folder --templates names, else the project's
+// (CatalogAt) beside SE's folder, --se or SEFor the project; the instance serves both as it reads
+// them, so the template component's verbs a fill asks read the same.
 func (c *command) catalog() (Catalog, error) {
 	project := c.project()
-	repository := ProjectRepository
-	if c.str("se") == "" || samePath(project, c.str("se")) {
-		repository = SERepository
+	se := c.str("se")
+	if se == "" {
+		se = SEFor(project)
 	}
-	if c.str("se") == "" && !c.set("root") && !c.set("path") {
-		repository = SERepository
-	}
+	repository := servedRepository(project, se)
+	folder := c.str("templates")
 	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree, s.at = project, repository, c.str("se"), c.call.Bool("tree"), ""
+	s.root, s.repository, s.se, s.tree, s.at, s.templates = project, repository, se, c.call.Bool("tree"), "", folder
 	s.mu.Unlock()
-	if folder := c.str("templates"); folder != "" {
+	if folder != "" {
 		if info, err := os.Stat(folder); err != nil || !info.IsDir() {
 			return nil, commandError(fmt.Sprintf("templates: --templates %s is no folder; name the folder that holds the templates", folder))
 		}
 		return LoadFolder(folder, ProjectRepository)
 	}
-	return CatalogAt(project, repository, seCheckout())
+	return CatalogAt(project, repository, se)
 }
 
 func (c *command) template(templates Catalog, name string) (*Template, error) {
@@ -702,7 +703,7 @@ const ImportsFile = "imports.yaml"
 func (c *command) refreshImports() error {
 	project, se := c.project(), c.str("se")
 	if se == "" {
-		se = project
+		se = SEFor(project)
 	}
 	var folders []string
 	own := filepath.Join(project, TemplatesFolder)

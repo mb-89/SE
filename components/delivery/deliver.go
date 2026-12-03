@@ -584,13 +584,14 @@ func coreRuns(root string) bool {
 const coreStartWait = 60 * time.Second
 
 // startCore starts the core in the checkout at root, detached, as `se start` does: this binary's
-// `serve`, the core's own spans; a test sets it.
+// `serve`, the core's own spans, served from SE's folder as its home, so a project that keeps no
+// wiring of its own is served SE's; a test sets it.
 var startCore = func(root string) error {
 	bin, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	_, err = kernhost.Start(kernhost.Wall{}, root, bin)
+	_, err = kernhost.Start(kernhost.Wall{}, root, bin, "--home", SE())
 	return err
 }
 

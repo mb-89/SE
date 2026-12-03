@@ -20,26 +20,33 @@ import (
 
 // fieldReportProblems is work_tickets.py `field_report_problems` as the template engine's checker
 // asks it: without the work issue (the engine passes issue_body None) and without a version, the
-// report's structure against SE's pull request template as it stands in SE's checkout.
+// report's structure against the pull request template of the checkout the instance serves
+// (PullTemplateHome) and the standing questions of the templates it reads.
 func fieldReportProblems(body string) ([]string, error) {
-	return reportProblems(body, FieldReportCheck{SE: seCheckout()}, "")
+	s.mu.Lock()
+	root, templates := s.root, s.templates
+	s.mu.Unlock()
+	absolute, _ := filepath.Abs(root)
+	return reportProblems(body, FieldReportCheck{SE: seCheckout(), Root: absolute, Templates: templates}, "")
 }
 
 // FieldReportCheck is what FieldReportProblems holds a field report to beside its template.
 type FieldReportCheck struct {
-	SE       string  // SE's checkout, whose pull request template and standing questions are the report's
-	Issue    bool    // the work issue's body was given: the report must name it, not an authorized fix
-	Breaking bool    // the given work issue's Package kind marks a breaking change (work_tickets.py `is_breaking`)
-	Version  *[3]int // the project's version, which decides the kind a breaking change takes; nil for none
+	SE        string  // SE's folder, whose pull request template a project without its own follows, and whose standing questions are the report's
+	Root      string  // the checkout the report is of, whose own pull request template wins where it keeps one; "" for SE's
+	Templates string  // the folder --templates named, whose standing questions are read in place of SE's; "" for none
+	Issue     bool    // the work issue's body was given: the report must name it, not an authorized fix
+	Breaking  bool    // the given work issue's Package kind marks a breaking change (work_tickets.py `is_breaking`)
+	Version   *[3]int // the project's version, which decides the kind a breaking change takes; nil for none
 }
 
 // FieldReportProblems is work_tickets.py `field_report_problems` but for the work issue's evidence
 // rows and owner steps, which its caller, the reader of the work issue, appends: where the field
-// report body departs from SE's pull request template, the one owner of its template, judged by
-// the template as it stood at the commit its **Tested against** names where SE's checkout holds it
-// there (`frozen_at`), else as it stands.
+// report body departs from its pull request template (PullTemplateHome), the one owner of its
+// template, judged by the template as it stood at the commit its **Tested against** names where
+// that checkout holds it there (`frozen_at`), else as it stands.
 func FieldReportProblems(body string, c FieldReportCheck) ([]string, error) {
-	return reportProblems(body, c, frozenAt(c.SE, body))
+	return reportProblems(body, c, frozenAt(PullTemplateHome(c.Root, c.SE), body))
 }
 
 // testedAgainst is work_tickets.py TESTED_AGAINST_PATTERN, its lookahead `(?=[ \t]|$)` read as a
@@ -79,10 +86,14 @@ func frozenAt(se, body string) string {
 	return m[1]
 }
 
-// standingQuestionsAt is the standing questions of SE's checkout se: as they stood at commit at
-// where it holds the block there, else as its working tree holds them (work_tickets.py
-// `standing_questions`).
-func standingQuestionsAt(se, at string) (*Template, error) {
+// standingQuestionsAt is the standing questions of c: those of the folder c.Templates names where
+// it names one, else of SE's folder c.SE as they stood at commit at where it holds the block there,
+// else as its working tree holds them (work_tickets.py `standing_questions`).
+func standingQuestionsAt(c FieldReportCheck, at string) (*Template, error) {
+	se, folder := c.SE, filepath.Join(c.SE, TemplatesFolder)
+	if c.Templates != "" {
+		folder, at = c.Templates, ""
+	}
 	if at != "" {
 		if files := gitFilesAt(se, at); len(files) > 0 {
 			own, err := Load(Layer{SERepository, files, func(name string) string { return TemplatesFolder + "/" + name }})
@@ -91,49 +102,58 @@ func standingQuestionsAt(se, at string) (*Template, error) {
 			}
 		}
 	}
-	own, err := LoadFolder(filepath.Join(se, TemplatesFolder), SERepository)
+	own, err := LoadFolder(folder, SERepository)
 	if err != nil {
 		return nil, err
 	}
 	block, ok := own[standingQuestionsName]
 	if !ok {
-		return nil, fail("templates: the se checkout %s has no template %s", se, standingQuestionsName)
+		return nil, fail("templates: %s has no template %s", folder, standingQuestionsName)
 	}
 	return block, nil
 }
 
-// FieldReportTemplate is work_tickets.py `field_report_template`: SE's pull request template in its
-// checkout se, the field report's one template, markers included, its standing-questions
+// FieldReportTemplate is work_tickets.py `field_report_template`: the pull request template of c
+// (PullTemplateHome), the field report's one template, markers included, its standing-questions
 // placeholder replaced by the standing questions, each a `###` section.
-func FieldReportTemplate(se string) (string, error) {
-	text, _, err := fieldReportTemplateAt(se, "")
+func FieldReportTemplate(c FieldReportCheck) (string, error) {
+	text, _, err := fieldReportTemplateAt(c, "")
 	return text, err
 }
 
 // fieldReportTemplateAt is FieldReportTemplate as it stood at commit at ("": as it stands), with
 // its standing questions.
-func fieldReportTemplateAt(se, at string) (string, *Template, error) {
+func fieldReportTemplateAt(c FieldReportCheck, at string) (string, *Template, error) {
+	home := PullTemplateHome(c.Root, c.SE)
+	var found *string
+	if at != "" {
+		found = templateAt(home, at)
+	}
 	var text string
-	if found := templateAt(se, at); at != "" && found != nil {
+	if found != nil {
 		text = *found
 	} else {
-		data, err := os.ReadFile(filepath.Join(se, filepath.FromSlash(fieldReportTemplate)))
+		path := filepath.Join(home, filepath.FromSlash(fieldReportTemplate))
+		data, err := os.ReadFile(path)
 		if err != nil {
-			return "", nil, refuseWith("Field-report template not found: %s: %v", fieldReportTemplateN, err)
+			return "", nil, refuseWith("Field-report template not found: %s: %v; pass --se <se> naming SE's folder, or keep the project's own %s", path, err, fieldReportTemplate)
 		}
 		text = string(data)
 	}
-	block, err := standingQuestionsAt(se, at)
+	if home != c.SE {
+		at = "" // a commit of the project's, which SE's folder does not hold
+	}
+	block, err := standingQuestionsAt(c, at)
 	if err != nil {
 		return "", nil, err
 	}
 	return strings.Replace(text, questionsPlaceholder, strings.TrimRight(sectionsOf(block, 3), "\n"), 1), block, nil
 }
 
-// reportProblems is the field report body's problems against SE's pull request template in c.SE,
-// as it stood at commit at ("": as it stands).
+// reportProblems is the field report body's problems against the pull request template of c, as
+// it stood at commit at ("": as it stands).
 func reportProblems(body string, c FieldReportCheck, at string) ([]string, error) {
-	text, block, err := fieldReportTemplateAt(c.SE, at)
+	text, block, err := fieldReportTemplateAt(c, at)
 	if err != nil {
 		return nil, err
 	}

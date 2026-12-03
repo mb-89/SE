@@ -160,3 +160,8 @@
   for every call. Wrong: a trigger list that names the entries again; right: declare the entry.
 - Run an ad hoc Python file as `uv run --no-project python <file>`, never bare `python -`: a fresh
   Windows machine has only the Store alias on PATH (exit 9009).
+- A core serving a project runs in the project, and kern keeps its `--home` from SE's components:
+  take SE's folder from `template.SEFor` (SE_ROOT, the SE checkout, the served home), never from
+  the served root or `.`; a project keeps no `templates/` or pull request template.
+- Write a patch file with `git diff --output=<file>`, never PowerShell's `>`: Windows PowerShell
+  writes UTF-16, and `git apply` then finds no valid patch.

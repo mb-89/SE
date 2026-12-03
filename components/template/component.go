@@ -133,35 +133,52 @@ type state struct {
 	se         string
 	tree       bool   // the checkout's own templates from its working tree, not origin's branch
 	at         string // the checkout's own templates as they stood at this commit
+	templates  string // the folder --templates named, read in place of every catalog; "" for none
 }
 
 var s = state{root: ".", repository: SERepository}
 
-// seCheckout is SE's checkout, whose scripts name SE's commands (rule dangling) and whose
-// templates are the last layer of an application's catalog: the instance's `se`, else the root
-// itself for SE's own templates, else the se component's folder as se_modules.py resolves it.
+// seCheckout is SE's checkout, whose scripts name SE's commands (rule dangling), whose templates
+// are the last layer of an application's catalog and whose pull request template a project
+// without its own follows: the instance's `se`, else SEFor the root it serves.
 func seCheckout() string {
 	s.mu.Lock()
-	root, repository, se := s.root, s.repository, s.se
+	root, se := s.root, s.se
 	s.mu.Unlock()
 	if se != "" {
 		return se
 	}
-	if repository == SERepository {
-		return root
-	}
-	return componentFolder(root, "se")
+	absolute, _ := filepath.Abs(root)
+	return SEFor(absolute)
 }
 
 // catalog reads the templates a name resolves to for the checkout the instance serves
 // (CatalogAt): its own templates/ at origin's integration branch, else
 // its working tree's, marked with the instance's repository; then each template repository its
 // se.toml lists; then SE's. It reads them at each call, so a template that changed counts at once.
+// A folder --templates named is read in its place. An instance configured with no repository serves
+// SE's where its root is SE's checkout, else a project's.
 func catalog() (Catalog, error) {
 	s.mu.Lock()
-	root, repository := s.root, s.repository
+	root, repository, templates := s.root, s.repository, s.templates
 	s.mu.Unlock()
-	return CatalogAt(root, repository, seCheckout())
+	if templates != "" {
+		return LoadFolder(templates, ProjectRepository)
+	}
+	se := seCheckout()
+	if repository == "" {
+		repository = servedRepository(root, se)
+	}
+	return CatalogAt(root, repository, se)
+}
+
+// servedRepository is the repository the templates of the checkout at root are marked with beside
+// SE's folder se: SE's own where root is se, else a project's.
+func servedRepository(root, se string) string {
+	if samePath(root, se) {
+		return SERepository
+	}
+	return ProjectRepository
 }
 
 // LoadFolder loads the template notes and the term list of one folder, marked with repository.
@@ -275,20 +292,17 @@ func checkVerb(_ context.Context, req CheckRequest) (Checked, error) {
 var Component = index.Declare(Name, "SE's template engine in Go: fill makes a filled template, the one value a templated target takes, after checking it; check gives a text's findings.",
 	index.IO(),
 	index.Config("root", ".", "The checkout whose templates/ the engine reads; a detached core runs in its root."),
-	index.Config("repository", SERepository, "The repository its templates' marker names: se for SE's own, project for an application's."),
-	index.Config("se", "", "SE's checkout, whose scripts name SE's commands and whose templates an application's resolve last; empty: the root for SE's own, else the se component's folder."),
+	index.Config("repository", "", "The repository its templates' marker names: se for SE's own, project for an application's; empty: se where the root is SE's checkout, else project."),
+	index.Config("se", "", "SE's checkout, whose scripts name SE's commands and whose templates an application's resolve last; empty: the root where it is SE's checkout, else the se that runs (its SE_ROOT, else the home the core was served from)."),
 	index.JSONVerb("fill", "Fills a template from the agent's fields (or the whole document it wrote) and the raw input, corrects what cannot change its meaning, checks the document, and answers the filled template, the one value a templated target takes; a fill something refuses answers every finding and makes nothing.", FillShape, FilledShape, fillVerb),
 	index.JSONVerb("accept", "The gate of a templated target in another component or language: answers the document and title of the filled template it was handed, of the template required or of the one that claims the path, and refuses free text, a body or fields, naming the template to fill; a path no template claims is free.", AcceptShape, AcceptedShape, acceptVerb),
 	index.JSONVerb("check", "Checks a text against its template, named or selected by its action, as SE's filing commands would: every finding, and whether one refuses.", CheckShape, CheckedShape, checkVerb),
 	index.Inlet(func(_ string, read index.Reader, _ index.Commit) error {
 		root, _ := read(index.ConfigPrefix + "root").(string)
 		repository, _ := read(index.ConfigPrefix + "repository").(string)
-		if repository == "" {
-			repository = SERepository
-		}
 		se, _ := read(index.ConfigPrefix + "se").(string)
 		s.mu.Lock()
-		s.root, s.repository, s.se = root, repository, se
+		s.root, s.repository, s.se, s.templates = root, repository, se, ""
 		s.mu.Unlock()
 		return nil // the templates are read at each call: a checkout without templates/ still starts
 	}),

@@ -88,6 +88,12 @@ func coreOnSEsWiring(t *testing.T, backend string, srv *githubtest.Server) (mcp.
 
 // coreOnSEsWiringAt is coreOnSEsWiring serving the checkout at root.
 func coreOnSEsWiringAt(t *testing.T, root, backend string, srv *githubtest.Server) (mcp.Host, *github.GitHub) {
+	return coreServing(t, root, seRoot(t), backend, srv)
+}
+
+// coreServing is coreOnSEsWiringAt whose template components serve the checkout served, as a core
+// started in it serves it: SE's own checkout, or a project's.
+func coreServing(t *testing.T, root, served, backend string, srv *githubtest.Server) (mcp.Host, *github.GitHub) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(seRoot(t), "wiring.toml"))
 	if err != nil {
@@ -107,7 +113,7 @@ func coreOnSEsWiringAt(t *testing.T, root, backend string, srv *githubtest.Serve
 		case "github":
 			in.Config = map[string]index.ConfigValue{"backend": {Value: backend}, "api": {Value: srv.URL}, "refresh": {Value: "0s"}, "step-wait": {Value: "10s"}}
 		case "template", "templates":
-			in.Config = map[string]index.ConfigValue{"root": {Value: seRoot(t)}}
+			in.Config = map[string]index.ConfigValue{"root": {Value: served}}
 		}
 		instances = append(instances, in)
 	}
@@ -196,6 +202,61 @@ func sessionAnswering(t *testing.T, core mcp.Host, g *github.GitHub) *[]map[stri
 		}
 	}()
 	return asked
+}
+
+// A core serving a project checkout that keeps neither templates/ nor a pull request template, as
+// most projects do, fills the field report from SE's folder (SE_ROOT, as a routed command and the
+// launcher's home name it), so deliver opens its pull request through it; the folder --templates
+// names is read in place of SE's templates, and the project's own pull request template wins
+// where it keeps one.
+func TestACoreServingAProjectFillsTheFieldReportFromSEsFolder(t *testing.T) {
+	t.Setenv("SE_ROOT", seRoot(t))
+	f, _, _ := ghless(t)
+	for _, own := range []string{"templates", filepath.Join(".github", "pull_request_template.md")} {
+		if _, err := os.Stat(filepath.Join(f.root, own)); err == nil {
+			t.Fatalf("the project keeps %s", own)
+		}
+	}
+	core, _ := coreServing(t, t.TempDir(), f.root, github.Token, githubtest.NewServer(t))
+	t.Cleanup(delivery.UseCore(core))
+	if code, out, errs := f.deliver(); code != 0 || !strings.Contains(out, fmt.Sprintf("field report in PR #%d for behind-main", githubtest.NewPull)) {
+		t.Fatalf("deliver through a project's core exits %d: %s%s", code, out, errs)
+	}
+	description := filepath.Join(f.root, ".se", "work", "pull-request-description.md")
+	fill := func(extra ...string) string {
+		answer, err := core.Call(context.Background(), "templates fill", append([]string{"--filing", "field-report", "--body-file", description,
+			"--title", "behind-main", "--input-text", "", "--worktree", f.root}, extra...))
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return answer.Text + answer.Error
+	}
+
+	pullTemplate := read(t, filepath.Join(seRoot(t), ".github", "pull_request_template.md"))
+	bare, templates := t.TempDir(), t.TempDir() // an SE folder without templates/, and the templates elsewhere
+	write(t, filepath.Join(bare, ".github", "pull_request_template.md"), pullTemplate)
+	entries, err := os.ReadDir(filepath.Join(seRoot(t), "templates"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() {
+			write(t, filepath.Join(templates, e.Name()), read(t, filepath.Join(seRoot(t), "templates", e.Name())))
+		}
+	}
+	t.Setenv("SE_ROOT", bare)
+	if text := fill(); strings.HasPrefix(text, "passes\n") {
+		t.Fatalf("with no templates in SE's folder the fill answers %q", text)
+	}
+	if text := fill("--templates", templates); !strings.HasPrefix(text, "passes\n") {
+		t.Fatalf("the fill with --templates answers %q, and wants the folder read in place of SE's templates", text)
+	}
+
+	t.Setenv("SE_ROOT", seRoot(t))
+	write(t, filepath.Join(f.root, ".github", "pull_request_template.md"), strings.Replace(pullTemplate, "**Result:**", "**Project check:** <check>  **Result:**", 1))
+	if text := fill(); !strings.Contains(text, `missing "**Project check:**"`) {
+		t.Fatalf("the fill answers %q, and wants the project's own pull request template to decide", text)
+	}
 }
 
 // Where no kern core serves the checkout, as in a session whose start did not load kern, deliver

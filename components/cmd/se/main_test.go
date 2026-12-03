@@ -83,6 +83,29 @@ func goWiring(t *testing.T) index.Wiring {
 	return w
 }
 
+// A core the launcher serves a project from SE's folder (`serve --home`, the door's `mcp --home`)
+// reads SE's templates from that folder: where neither SE_ROOT nor the working directory names
+// SE, the home is SE's folder for a project's root; another verb's --home is no served home.
+func TestTheServedHomeIsSEsFolderForAProject(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	for _, args := range [][]string{{"serve", "--root", project, "--home", home}, {"mcp", "--home=" + home, "--root", project}} {
+		if got := servedHome(args); got != home {
+			t.Fatalf("servedHome(%v) = %q, and wants %q", args, got, home)
+		}
+	}
+	if got := servedHome([]string{"agent", "--home", home}); got != "" {
+		t.Fatalf("se agent --home is taken as a served home: %q", got)
+	}
+	t.Setenv(template.SEHomeEnv, "")
+	t.Chdir(project)
+	saved := template.ServedHome
+	t.Cleanup(func() { template.ServedHome = saved })
+	template.ServedHome = servedHome([]string{"serve", "--home", home})
+	if got := template.SEFor(project); got != home {
+		t.Fatalf("SE's folder for the project is %q, and wants the served home %q", got, home)
+	}
+}
+
 // SE's wiring starts with kern's GitHub component and SE's own, and through
 // the real core a session's GitHub tool answers land as snapshots, from
 // which fleet/findings and retro-due/due derive at once, read by a client.
