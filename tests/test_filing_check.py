@@ -254,7 +254,7 @@ OPEN_RUNS = {"retro": issue(40, "retro-due-20261120", created="2026-11-20T00:00:
 
 
 def test_every_run_kind_that_holds_filing_is_one_the_table_names():
-    """The class, not its instances (SE#2006): the filing check holds filing for each kind of
+    """The class, not its instances: the filing check holds filing for each kind of
     RUN_KINDS and for no other, so a kind added there files its own findings the same way."""
     assert set(retro.RUN_KINDS) == set(OPEN_RUNS) == {"retro", "overhaul"}
     for name, kind in retro.RUN_KINDS.items():
@@ -264,7 +264,7 @@ def test_every_run_kind_that_holds_filing_is_one_the_table_names():
 
 @pytest.mark.parametrize("kind", sorted(retro.RUN_KINDS))
 def test_every_run_kind_files_its_own_findings_once_its_report_is_in(tmp_path, filed, kind):
-    """No run deadlocks the filing it holds (SE#2006, overhaul #1993 finding 4): while it runs,
+    """No run deadlocks the filing it holds: while it runs,
     every filing is refused, its findings too; once its report is in, `file --finding <run>:<k>`
     passes for its findings alone and every other filing is still refused."""
     run = OPEN_RUNS[kind]
@@ -293,7 +293,7 @@ def blessed_door(kind: str, closed: bool) -> "Door":
 @pytest.mark.parametrize("kind", sorted(retro.RUN_KINDS))
 def test_a_blessed_run_of_every_kind_holds_nothing_and_its_findings_stay_fileable(tmp_path, filed,
                                                                                   kind):
-    """No run deadlocks the filing it holds (SE#2006): a blessed run, open while its closing write
+    """No run deadlocks the filing it holds: a blessed run, open while its closing write
     is pending or closed by it, refuses no filing, and its findings are filed with `file --finding`
     after it, the overhaul's as the retro's."""
     for closed in (False, True):

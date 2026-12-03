@@ -356,7 +356,7 @@ func TestAnUnreadableGuardSettingKeepsEveryGuardOnAndSaysSo(t *testing.T) {
 // What is due in the work: a retro, an overhaul and the fleet's findings, from the cache.
 
 func TestSEsObsCallsUseSEsOwnObsFolderSoTwoSEsNeverReinstallEachOthersComponents(t *testing.T) {
-	// SE#1991: an installed SE and its newer checkout locked different obs-html releases in one
+	// An installed SE and its newer checkout locked different obs-html releases in one
 	// machine folder, and each start reinstalled the other's, fetch and build included. Every obs
 	// call of SE's start now names SE's own folder; the tree placement names none.
 	f := setup(t)
@@ -382,7 +382,7 @@ func TestTheMachinesObsFolderWinsOverSEsOwn(t *testing.T) {
 }
 
 func TestAWarmStartRunsOnlyItsPlacementProbeAndAdapterHelpNeverAnInstall(t *testing.T) {
-	// SE#1991's budget held by the work a start does, not the clock (docs/tests.md "Test budget"):
+	// The start's budget held by the work a start does, not the clock (docs/tests.md "Test budget"):
 	// with obs-html installed at SE's lock, a start installs and fetches nothing, one call per
 	// required component obs loads and one placement.
 	f := setup(t)
@@ -400,7 +400,7 @@ func TestAWarmStartRunsOnlyItsPlacementProbeAndAdapterHelpNeverAnInstall(t *test
 }
 
 func TestAStartInACheckoutOfSENewerThanTheInstalledOneMakesEveryCallToOneRoot(t *testing.T) {
-	// SE#1835's rider of 29 Nov: the checkout's start ran with the installed SE as its root, and
+	// The checkout's start ran with the installed SE as its root, and
 	// called scripts the installed SE lacks. A start in a checkout of SE uses it for every call.
 	f := setup(t)
 	f.requiredSE()

@@ -5,7 +5,7 @@
 # A test's shell is also the spawn guard's (scripts/spawn_guard.py), which refuses one outside the
 # shell door's contract and a shell script's one entry-point test at runtime; this declaration
 # refuses a shell program named in code. At warn while the tests that start a real shell are
-# converted (#1750).
+# converted.
 door = "shell"
 level = "warn"
 files = ["scripts/shell_door.py"]

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// The start's battery (docs/boot.md "The battery", work issue SE#1835): every registered probe
+// The start's battery (docs/boot.md "The battery"): every registered probe
 // measures one capability of the session's environment, all at once and before the report, each
 // within its own limit and all within BatteryLimit. The report shows what they found only where
 // there is something to do; the record keeps every result for the commands of the session.

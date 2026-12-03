@@ -47,7 +47,7 @@ def test_a_binary_older_than_the_verb_hands_the_call_to_go_run_in_ses_components
 
 
 def test_an_answer_without_a_needed_field_hands_the_call_to_go_run(binary, fake_processes):
-    """A released binary older than a field (`failure_marks`, SE#1747) answers without it: the door
+    """A released binary older than a field (`failure_marks`) answers without it: the door
     asks SE's components, as the real `work_tickets.py mark` needed on its first run."""
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "review-due"],
                       lambda call: Answer(0, json.dumps({"retro": {}, "overhaul": {}})))

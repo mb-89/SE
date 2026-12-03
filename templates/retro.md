@@ -2,7 +2,7 @@
 # A retro's report, a comment on its issue, and the draft it is filed from: the five steps, the
 # standing questions nested in step 3. retro.py lays the draft out from this note and checks it
 # before it files the report; its judged block is the adapter templates/retro-judgment.md. The
-# person's decision of 22 Nov (SE#1678). SE's input is evidence in step 1, and the report goes up
+# person's decision of 22 Nov. SE's input is evidence in step 1, and the report goes up
 # before the deck because, in the owner's words, "the last [retro] took forever to finish, and
 # that's really not acceptable, so it needs to be quicker this time." Learning (a project's retro deck, 26 Nov): the deck's shape comes from the templates (retro-deck.md, decision.md), never from
 # the agent's judgment: retro.py deck renders the cover once and every decision as a decision note.

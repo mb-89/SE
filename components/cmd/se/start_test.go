@@ -38,7 +38,7 @@ func TestTheChecksAndMovesRefuseWithoutSEsRoot(t *testing.T) {
 }
 
 // A session's start sets the merge driver of generated files where the project lacks it, as setup
-// does, and leaves one someone set as it is (SE#1989): the start-hooks verb the start runs
+// does, and leaves one someone set as it is: the start-hooks verb the start runs
 // (scripts/se_bootstrap.py), on a fresh project.
 func TestTheStartSetsAMissingMergeDriverAndKeepsASetOne(t *testing.T) {
 	t.Cleanup(git.Use(gitfake.New()))

@@ -39,5 +39,5 @@ kind, which the worker keeps or replaces by what changed.
     for it only from `release --kind`, stated with its reason.
 - **A change to these rules declares its own kind**: a package that changes how release kinds are
   derived states its kind in its work issue's "Package kind", because its integration runs under
-  the rules it replaces (SE#792 was major by its own new rule, but the old `release-trailer` would
+  the rules it replaces (one such package was major by its own new rule, but the old `release-trailer` would
   have released it as a patch).

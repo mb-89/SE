@@ -2,7 +2,7 @@
 
 Reader: the person who starts SE and decides when to update, and whoever changes SE's start. This
 page owns SE's start report, the boot that lists what is behind, and the one update the report
-names (work issue SE#1719, the person's decisions of 23 Nov 2026). Everything else of the start is
+names (the person's decisions of 23 Nov 2026). Everything else of the start is
 [Start and refresh](start.md#start-and-refresh).
 
 ## The start report
@@ -184,8 +184,7 @@ in SE's `se.lock`, apart from any project's tree.
     adapter then runs its command with `--help`. Its row is the version obs has installed.
     - obs installs them in SE's own folder, `<se>/.se/obs-local`, unless the machine names one
       (`OBS_LOCAL_FOLDER`); SE's builds use the same folder. One machine folder shared by two SEs
-      that lock different releases had each start reinstall the other's, 30 to 119 s a start
-      (SE#1991).
+      that lock different releases had each start reinstall the other's, 30 to 119 s a start.
 - **One that does not load stops the start**: one line each above the report, naming the component
   and the cause, `SE cannot start: the required component <name> did not load: <cause>`, and its row
   says `none`. A tree that cannot be placed is one line naming every required component.

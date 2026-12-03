@@ -235,7 +235,7 @@ func KernTest(required []Loaded) SelfTest {
 	return test
 }
 
-// CITest is the session's CI probe (SE#1867, work_tickets.py `ci_part`), which the background work
+// CITest is the session's CI probe (work_tickets.py `ci_part`), which the background work
 // check runs once per session and the cache keeps: `cloud`, or `none on <host>` and that landings
 // take the local suite verdict, each with its evidence; `not run` until a work check probed.
 func CITest(work Object) SelfTest {

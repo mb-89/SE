@@ -408,7 +408,7 @@ const ObsFolderVariable = "OBS_LOCAL_FOLDER"
 // ObsFolder is SE's own folder for the components obs installs for it, `<se>/.se/obs-local`, the
 // one the suite uses: one machine folder shared by two SEs that lock different releases (an
 // installed SE and its newer checkout) had each start reinstall the other's, fetch and build
-// included, 30 to 119 s per start (SE#1991).
+// included, 30 to 119 s per start.
 func ObsFolder(se string) string { return filepath.Join(se, ".se", "obs-local") }
 
 // ObsContext is ctx with obs's machine folder SE's own (ObsFolder), unless the machine names one.

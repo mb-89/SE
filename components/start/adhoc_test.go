@@ -58,7 +58,7 @@ func TestAddComponentScaffoldsTheFilesAndPlacesTheInstanceInTheOverlay(t *testin
 	}
 }
 
-// add makes the component's empty guidance tree and names it (SE#1632, requirement 4).
+// add makes the component's empty guidance tree and names it (requirement 4).
 func TestAddComponentScaffoldsAnEmptyGuidanceTree(t *testing.T) {
 	root := t.TempDir()
 	lines, err := AddComponent(context.Background(), seRoot(t), root, "probe")

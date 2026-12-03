@@ -194,8 +194,7 @@ FINDING_FIELDS = ("title", "body", "class", "home", "controversial", "why", "che
                   "cells")
 #: The one `source` a finding may name: the top-level SE session's input, marked in the deck.
 SE_SOURCE = "se"
-# The draft's parts the deck leaves out, as they repeat what it shows once (SE#1826, requirements 8 and
-# 9): step 1's per-issue table and its field reports' answers, which the matrix holds, and step 2's
+# The draft's parts the deck leaves out, as they repeat what it shows once: step 1's per-issue table and its field reports' answers, which the matrix holds, and step 2's
 # per-step table, as the chapters table is the deck's one table of what happened.
 LANDED_SECTION = "Landed issues"
 ANSWERS_SECTION = "The field reports' answers to the standing questions"
@@ -246,7 +245,7 @@ REFERENCE = re.compile(
     r"\b(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE)
 # A line of a description that opens with a closing reference: a pull request that takes several
-# issues closes each on one such line (`Closes #2003`).
+# issues closes each on one such line (`Closes #<n>`).
 CLOSING_LINE = re.compile(
     r"^[ \t]*(?:fixes|refs|closes)\s+(?:#(\d+)|https://[^/\s]+/([^/\s]+/[^/\s]+)/issues/(\d+))\b",
     re.IGNORECASE | re.MULTILINE)

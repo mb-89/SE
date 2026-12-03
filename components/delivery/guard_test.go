@@ -210,7 +210,7 @@ func TestGuardKeepsDotsInProtectedContentWhole(t *testing.T) {
 const obs627Guide = "Run the check before landing.\n\n```sh\nuv run python scripts/work_tickets.py guard\n```\n\n## Landing\n\nThe integrator lands it.\n"
 const obs627Inserted = "A paragraph between the block and the heading. It has two sentences.\n\n"
 
-// obs#627: a paragraph inserted between a fenced block and a heading removes nothing; the same
+// A paragraph inserted between a fenced block and a heading removes nothing; the same
 // paragraph taken out again is reported alone.
 func TestGuardReportsOnlyTheParagraphChangedBetweenTwoUnchangedBlocks(t *testing.T) {
 	inserted := strings.Replace(obs627Guide, "## Landing", obs627Inserted+"## Landing", 1)
@@ -307,7 +307,7 @@ func TestGuardIgnoresARewrappedSentenceAndOneWhoseLinksOnlyPointElsewhere(t *tes
 }
 
 // A page the branch adds outside the authored content keeps the words of a sentence moved there,
-// while one reworded or dropped is still named (SE#1796).
+// while one reworded or dropped is still named.
 func TestGuardKeepsASentenceMovedToAFileOutsideTheAuthoredContent(t *testing.T) {
 	c := authoredCase(t, "move-across-files", "This sentence moves to the manual.\nThis sentence is reworded.\nThis sentence is dropped.\nSee [the rules](rules.md#use) first.\n")
 	c.commit(map[string]string{"docs/guide.md": "# Guide\n", "manual/install.md": "This sentence moves to the manual.\nThis sentence was reworded.\nSee [the rules](../docs/rules.md#use) first.\n"})

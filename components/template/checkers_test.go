@@ -8,8 +8,8 @@ import (
 	"kern/v4/index"
 )
 
-// Each of SE's adapters SE#1683 left to Python is judged in Go (the retro and the overhaul are
-// fielded templates since SE#1678): the verb check passes the text
+// Each of SE's adapters once left to Python is judged in Go (the retro and the overhaul are
+// fielded templates): the verb check passes the text
 // its writer writes and refuses a broken one with its checker's own refusal.
 func TestTheVerbCheckJudgesEachOfSEsAdapters(t *testing.T) {
 	startComponent(t)

@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// SE#1988 requirement 1: every template carries a version, and the catalog refuses one without.
+// Every template carries a version, and the catalog refuses one without.
 
 func TestTheCatalogRefusesATemplateWithoutAVersion(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", TemplatesFolder, "handover.md"))

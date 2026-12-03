@@ -230,6 +230,19 @@ surfaces = [".", "spec", "src"]
 A project runs it at commit as one of its [commit checks](#commit-checks):
 `["uv", "run", "--no-project", "python", "<se>/scripts/rule_of_five.py", "check"]`.
 
+### Issue numbers
+
+A tracked file cites no specific issue or pull request: `#<n>`, `owner/repo#<n>`, `GH-<n>`, or an
+issue or pull request URL. A retro or a timeline lives on GitHub, never in version control, and
+a number in a tracked file goes stale as its issue moves on. `se issue-numbers`
+(`components/checks/issues.go`) owns what it finds.
+
+A number with a good reason, such as a test's faked tracker or a template's example value, gets
+an entry with that reason in `components/checks/issue-numbers-allow`. Its form is the public
+check's for its file entries: `<path glob>  # reason` or `<path>:<line>  # reason`. An entry that
+covers no number is refused. SE runs it as one of its [commit checks](#commit-checks):
+`["uv", "run", "--no-project", "python", "<se>/scripts/go_door.py", "issue-numbers", "--repo", "."]`.
+
 ### Landing on main
 
 Every integration lands on the integration branch through a landing pull request and the

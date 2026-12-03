@@ -1,5 +1,5 @@
 # Every Go package of SE's components/ and the Python originals its port retires (work issue
-# "go-port-replaces-original", from overhaul #1993 finding 10). A port routes its callers through
+# "go-port-replaces-original"). A port routes its callers through
 # Go, which calls out to Python only where its own implementation is still missing; the original
 # goes when the port takes over, with no parallel fallback (components/README.md "The ports").
 #

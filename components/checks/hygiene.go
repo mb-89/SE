@@ -91,7 +91,9 @@ import (
 //     ScriptsStandingLevel;
 //   - windows-parity: no mistake that passes on Linux and fails on Windows (windows.go, `se
 //     windows-parity`): the LF line-endings rule of `.gitattributes`, C-style escapes and stray `$`
-//     in PowerShell strings, and test paths joined by text or stripped of CR.
+//     in PowerShell strings, and test paths joined by text or stripped of CR;
+//   - issue-numbers: no tracked file cites a specific issue or pull request without a reason in
+//     IssueNumbersAllow (issues.go, `se issue-numbers`, which the commit hook runs).
 //
 // A check at the level "warn" (Levels) prints its findings as warnings and passes; on SE's own
 // checkout (Root is SE) one that finds nothing is refused, naming the step to "error" (WarnLeftBehind,
@@ -283,6 +285,7 @@ var Checks = []Check{
 	{"enums", func(h *Hygiene) ([]string, error) { return h.script("enums", "enums.py", "--root", h.Root, "check") }},
 	{"run-form", func(h *Hygiene) ([]string, error) { return h.RunForm(RunFormSkipped) }},
 	{"windows-parity", (*Hygiene).windowsParity},
+	{"issue-numbers", (*Hygiene).issueNumbers},
 }
 
 // Result is one check's findings.

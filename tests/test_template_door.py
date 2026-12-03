@@ -72,7 +72,7 @@ def test_a_binary_older_than_the_checkouts_templates_hands_the_call_to_go_run(tm
 
 def test_a_binary_older_than_the_checkouts_templates_is_named_with_both_versions_and_the_update(
         tmp_path, binary, fake_processes, capsys):
-    """SE#1988: the gate names the template it refused with its version, the binary's version, the
+    """The gate names the template it refused with its version, the binary's version, the
     one the checkout pins and the update, and runs the checkout's own engine; it skips no check."""
     fake_processes.on(lambda call: call.words[:2] == [str(binary), "template"],
                       lambda call: Answer(1, "", "se template check: templates/go-module.md has unknown keys gofile\n"))

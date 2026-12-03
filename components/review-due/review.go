@@ -47,7 +47,7 @@ const (
 	Work       = "work"
 	Escalated  = "escalated"
 	// RedMain marks a work issue whose landing's post-merge check on the integration branch
-	// failed; LimitStop one whose worker stopped on a usage limit before delivering (SE#1747).
+	// failed; LimitStop one whose worker stopped on a usage limit before delivering.
 	// Each is a failure, counted beside the issue's landing.
 	RedMain   = "red-main"
 	LimitStop = "limit-stop"

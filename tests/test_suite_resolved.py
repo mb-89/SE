@@ -96,7 +96,7 @@ def test_a_failed_resolution_refuses_the_suite_before_it_runs(checkout, fake_pro
 def test_a_suite_verdict_taken_from_ci_is_keyed_by_the_versions_resolved_here(checkout, monkeypatch):
     """The landing takes CI's pass of its tree instead of running the suite (work_tickets.py
     `taken_verdict`): it resolves first and records the verdict under those versions, so the push's
-    acceptance, which reads the caches, finds it (the refusal of a landing, SE#2148)."""
+    acceptance, which reads the caches, finds it (the refusal of a landing)."""
     with_caches(checkout, "9.2.0")
     head = commit(checkout)
     verdicts.record(checkout, "public-check", head, True)

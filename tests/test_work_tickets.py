@@ -827,7 +827,7 @@ def test_fleet_check_finds_each_kind_once_with_its_remedy(tmp_path: Path) -> Non
     assert (by_kind["conflict"].issue, by_kind["conflict"].pull) == (4, 21)
     assert "merge origin/main" in by_kind["conflict"].remedy and "never rebase" in by_kind["conflict"].remedy
     assert (by_kind["stray branch"].issue, by_kind["stray branch"].branch) == (5, "feat/landed")
-    # The cleanup workflow's sweep removes it, never a raw delete, which SE's git door refuses (SE#1768).
+    # The cleanup workflow's sweep removes it, never a raw delete, which SE's git door refuses.
     assert "branch-cleanup workflow's sweep deletes feat/landed" in by_kind["stray branch"].remedy
     assert "git push origin --delete" not in by_kind["stray branch"].remedy
     assert by_kind["impossible block"].issue == 7 and "#6" in by_kind["impossible block"].what
@@ -1824,7 +1824,7 @@ def test_check_files_refuses_a_test_file_the_change_adds_without_its_marker_and_
 
 
 def test_a_projects_suite_runs_with_ses_scripts_first_on_its_path(tmp_path, monkeypatch, fake_processes):
-    # SE#1766, from obs#904: a project's suite reaches SE's modules (the spawn guard among them) at
+    # A project's suite reaches SE's modules (the spawn guard among them) at
     # the SE that runs, with no hand-set PYTHONPATH; SE's own checkout runs as it is.
     project = tmp_path / "project"
     project.mkdir()
@@ -1839,7 +1839,7 @@ def test_a_projects_suite_runs_with_ses_scripts_first_on_its_path(tmp_path, monk
 
 def test_integrate_runs_ses_generated_check_on_a_project_that_declares_its_generated_files(
         tmp_path, monkeypatch):
-    # SE#1766, from obs#904: obs's CI no longer runs SE's generated.py check, so integrate does.
+    # obs's CI no longer runs SE's generated.py check, so integrate does.
     project = tmp_path / "project"
     project.mkdir()
     assert work_tickets.landing_generated_check(project) == "none declared"

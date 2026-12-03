@@ -744,7 +744,7 @@ def tagged_versions(clone: Path) -> dict[Version, str]:
 
 def clone_releases(clone: Path) -> dict[Version, str]:
     """The clone's releases: each `v` tag's version and the commit it points to, read with one git
-    call, as a start places SE's tree on every session (a call per tag cost seconds, SE#1991)."""
+    call, as a start places SE's tree on every session (a call per tag cost seconds)."""
     output = git(clone, "for-each-ref", "--format=%(refname:lstrip=2) %(objectname) %(*objectname)", "refs/tags/")
     releases: dict[Version, str] = {}
     for line in output.splitlines():

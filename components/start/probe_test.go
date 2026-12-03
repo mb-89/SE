@@ -11,7 +11,7 @@ import (
 	"se/components/start"
 )
 
-// SE#1835: the start's battery, its record and the report of findings only.
+// The start's battery, its record and the report of findings only.
 
 func registered(t *testing.T, name string) start.Probe {
 	t.Helper()

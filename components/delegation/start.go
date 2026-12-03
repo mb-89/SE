@@ -342,7 +342,7 @@ func (env Env) startWorktree(ctx context.Context, number int, repo Repo, branch,
 			return "", "", refuse("Worktree path already exists: %s", path)
 		}
 		// The worktree first, the claim last: a start that cannot make its worker's worktree leaves
-		// nothing on origin, no claim and no label (SE#1864).
+		// nothing on origin, no claim and no label.
 		commit := ownCommit
 		if !own {
 			if commit, err = env.newestIntegrationCommit(ctx); err != nil {

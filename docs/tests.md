@@ -207,7 +207,7 @@ Some hosts give a repository no runners (the host's administrator turned Actions
 `check` ever runs, so nothing lands. There the integrator's own
 complete run is the verdict, through the same landing and the same code path.
 
-Whether cloud CI runs is a fact about the host that se measures, once per session (SE#1867, the
+Whether cloud CI runs is a fact about the host that se measures, once per session (the
 person: "if CI is available in the cloud ... I prefer it ... if that fails then the fallback is
 to run that thing locally"):
 

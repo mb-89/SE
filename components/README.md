@@ -242,7 +242,7 @@ the caller's streams.
 
 ## The template engine in Go
 
-`template/` is SE's template engine, the only one (SE#1683, work issue go-template-engine-only):
+`template/` is SE's template engine, the only one (work issue go-template-engine-only):
 template notes and template manifests (`manifest.go`), their checks and answers; its package doc
 (`doc.go`) owns the format.
 `Load` reads the notes, and `Parse`, `Render`, `Check`, `Select`, `Draft`, `Schema` and

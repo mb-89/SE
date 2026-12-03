@@ -12,7 +12,7 @@ of what is left, and reports a read that fails or stops early as unknown, never 
 - **Why:** an unfiltered read pulls far more than it uses, and its first page alone can lack the
   one item the caller needs; a judgment on part of an answer is a guess.
 - **Without it:** a retro reports a checked landing as unchecked because its passing run sat on
-  page 2 of 138 (retro #1961), and every read costs more calls than it needs.
+  page 2 of 138, and every read costs more calls than it needs.
 - **Prevents:** false violations from truncated reads; unbounded reads where the API offers a
   filter; a failed read taken for an empty answer.
 - **Implementations:**

@@ -669,8 +669,8 @@ func explains(content []any, sections []string) bool {
 	return true
 }
 
-// StockOpenings are openings a chapter that asks the person may not start with (SE#1826,
-// requirement 10): it opens with its current situation in plain technical English. Matched in any
+// StockOpenings are openings a chapter that asks the person may not start with: it
+// opens with its current situation in plain technical English. Matched in any
 // case at the start of its first paragraph.
 var StockOpenings = []string{"this is one case of", "this is one instance of", "this is a case of"}
 
@@ -691,7 +691,7 @@ func opening(nodes []any) string {
 func asks(chapter pyjson.Object) bool { _, ok := chapter.Get("bless"); return ok }
 
 // Refusal is why the deck's chapters are refused, "" where they pass: a chapter that asks for a bless
-// and is no decision note (no `pugh` fence: a prose decision, overhaul #1993 finding 3), a decision
+// and is no decision note (no `pugh` fence: a prose decision), a decision
 // that asks for no bless, unless the build recorded the answers, a decision that does not explain its
 // problem before its options, a chapter asking for a bless that opens with a stock phrase
 // (StockOpenings), or, where wanted, no chapter that asks.

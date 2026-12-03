@@ -231,7 +231,7 @@ def test_a_send_where_one_way_failed_posts_one_plain_warning(bundled, files, com
 
 @pytest.mark.parametrize("state", ["open", "ajar"])
 def test_an_open_deck_says_so_first_and_sends_through_its_host(bundled, state):
-    """SE#1675: a deck shows whether anyone listens for its answers; one that names no known state is open."""
+    """A deck shows whether anyone listens for its answers; one that names no known state is open."""
     calls = _bundle(bundled, files="ok", comment="ok",
                     deck={"title": "Retro", "decisions": [], "host": "claude-app", "state": state})
     assert calls["notices"][0] == ["post", STATE_ENTRIES["open"]]
@@ -242,7 +242,7 @@ def test_an_open_deck_says_so_first_and_sends_through_its_host(bundled, state):
 
 @pytest.mark.parametrize("host", ["claude-app", "local"])
 def test_a_closed_deck_says_so_and_its_send_reaches_no_one(bundled, host):
-    """SE#1675: a closed deck sends nothing, on every host, so obs-html offers the answers to copy."""
+    """A closed deck sends nothing, on every host, so obs-html offers the answers to copy."""
     calls = _bundle(bundled, files="ok", comment="ok",
                     deck={"title": "Retro", "decisions": [], "host": host, "state": "closed"})
     assert calls["notices"] == [["post", STATE_ENTRIES["closed"]]]

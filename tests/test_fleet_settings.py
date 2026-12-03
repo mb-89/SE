@@ -263,7 +263,7 @@ def test_a_repository_whose_se_toml_the_token_cannot_read_is_listed_outside_it_a
         worktree, github, tmp_path, capsys):
     """The workflow's first run (actions run 46359694352) aborted on one repository's se.toml
     answering HTTP 403: the token's own access is the list of managed repositories, so one it
-    cannot read is listed as outside the token and the others are applied (SE#2293)."""
+    cannot read is listed as outside the token and the others are applied."""
     github.repository(f"{OWNER}/epsilon", ("se.toml",))
     github.refused.add(f"{OWNER}/beta/contents")
     before = json.dumps([github.repositories[f"{OWNER}/beta"], github.labels[f"{OWNER}/beta"]])

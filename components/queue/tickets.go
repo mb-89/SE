@@ -664,9 +664,9 @@ func Close(ctx context.Context, root, target string, remove bool) (Closing, erro
 		return Closing{}, refuse("--remove requires --integration-target")
 	}
 	r := Status(ctx, root, target)
-	// The queue's folders never decide it: a cloud worker's queue lives in its own container
-	// (SE#1864), and a worktree made with plain `git worktree add` has none, or only the field
-	// report SE wrote under .se/work (SE#2196). Tickets left in todo or held still keep it.
+	// The queue's folders never decide it: a cloud worker's queue lives in its own container,
+	// and a worktree made with plain `git worktree add` has none, or only the field
+	// report SE wrote under .se/work. Tickets left in todo or held still keep it.
 	r.CleanupReasons = withoutMissingQueue(r.CleanupReasons)
 	r.CleanupEligible = len(r.CleanupReasons) == 0
 	c := Closing{CleanupEligible: r.CleanupEligible, CleanupReasons: r.CleanupReasons, Complete: r.Complete,
@@ -697,7 +697,7 @@ func withoutMissingQueue(reasons []string) []string {
 }
 
 // StopCore stops the se core rooted in the worktree root before the worktree goes: its server
-// and the MCP door it serves keep its log open there (SE#1869). kern's AskStop answers at once
+// and the MCP door it serves keep its log open there. kern's AskStop answers at once
 // where none runs; tests replace it.
 var StopCore = func(root string) error {
 	_, err := host.AskStop(host.Wall{}, root)

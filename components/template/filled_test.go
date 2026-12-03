@@ -11,7 +11,7 @@ import (
 	"kern/v4/index"
 )
 
-// The filled template is a type (SE#1683): only Fill makes one, after checking, and a target that
+// The filled template is a type: only Fill makes one, after checking, and a target that
 // requires one refuses everything else.
 
 func workFields(t *testing.T) (*Template, Object, *string) {
@@ -340,7 +340,7 @@ func TestTheComponentsVerbFillTakesAWholeDocumentAndAnswersItsCorrections(t *tes
 	}
 }
 
-// A template manifest (SE#1841) is filled on the same path: a fill something refuses makes no
+// A template manifest is filled on the same path: a fill something refuses makes no
 // filled template, by its fields or by its whole document, and each refusing line says why.
 func TestARefusedFillOfATemplateManifestMakesNothing(t *testing.T) {
 	catalog, err := loadFixture(fixtureFiles(fixture(t, "manifests")))
@@ -369,7 +369,7 @@ func TestARefusedFillOfATemplateManifestMakesNothing(t *testing.T) {
 
 func TestANestedEntryGivenByItsFieldsIsWrittenAsItsTemplatesTextAndChecked(t *testing.T) {
 	// Work issues filed with each requirement as its fields came out as `1. {'statement': ...}`
-	// and passed unchecked (SE#2218's own body): an entry given by its fields is written as its
+	// and passed unchecked: an entry given by its fields is written as its
 	// template reads it, the statement first and each labelled field on a line of its own.
 	work, fields, title := workFields(t)
 	fields.Set("requirements", []any{

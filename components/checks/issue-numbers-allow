@@ -1,0 +1,32 @@
+# Exceptions for the issue-numbers check, components/checks/issues.go: a tracked file cites no
+# specific issue or pull request (`#<n>`, `owner/repo#<n>`, `GH-<n>`, an issue or pull request
+# URL) unless an entry here gives the reason. Retros and timelines live on GitHub, never here.
+# One entry per line, each with its reason after '#', in the public check's form for its file
+# entries (.public-check-allow):
+#   <path glob>   # reason     covers every number in the matching files
+#   <path>:<line> # reason     covers the numbers on that line only
+# An entry that covers no number is refused, so the list stays true.
+tests/test_*.py  # fixtures: the numbers of a faked tracker that the code under test reads and writes
+components/*_test.go  # fixtures: the numbers of a faked tracker that the code under test reads and writes
+components/*/testdata/*  # recorded answers of a faked tracker, kept byte for byte
+tests/recorded/*  # recorded outputs of the commands over a faked tracker, kept byte for byte
+tests/beside_se_relay.py  # fixtures: the numbers of a faked tracker the relay's beside test reads and writes
+tests/checks_cases.py  # the checks' fixture tree, whose planted marker names an example issue
+tests/evals/outcomes/catch-up-ends-the-turn/prompt.md  # an evaluation's prompt over an example repository's issue
+components/templates/expect.toml  # the template engine's expected answers over an example repository
+components/public-check/rewrite.go:50  # the reference forms the rewrite removes, as examples
+components/template/check.go:488  # the refusal's example of an issue entry
+components/template/doc.go:147  # the issue field's entry form, as an example
+scripts/work_tickets.py:5516  # the reference forms the issue-text cleanup removes, as examples
+scripts/work_tickets.py:5517  # the reference forms the issue-text cleanup removes, as examples
+templates/handover.md:41  # the template's example value of a field that holds an issue
+templates/landing-report.md:69  # the template's example value of a field that holds issues
+templates/re-scope.md:45  # the template's example value of a field that holds an issue
+templates/retro-deck.md:46  # the template's example value of a field that names a retro
+templates/retro-deck.md:47  # the template's example value of a field that holds issues
+templates/retro-due.md:63  # the template's example value of a field that names a retro
+templates/retro.md:46  # the template's example value of a field that holds issues
+templates/retro.md:47  # the template's example value of a field that holds issues
+templates/scope-order.md:51  # the template's example value of a field that holds issues
+templates/work-queue.md:32  # the template's example value of a field that names an example repository's issue
+templates/work-queue.md:34  # the template's example value of a field that names an example repository's issue

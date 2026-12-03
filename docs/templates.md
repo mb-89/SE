@@ -60,7 +60,7 @@ front matter's YAML subset with them.
 
 ### The engine's version
 
-Every template carries its `version`, and the catalog refuses one without (SE#1988). The engine
+Every template carries its `version`, and the catalog refuses one without. The engine
 is the `se` binary, and an older one may not load a newer checkout's templates: an action, a kind
 or a field key a later release added.
 

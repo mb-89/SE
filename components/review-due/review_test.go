@@ -108,7 +108,7 @@ func TestAFailureWeighsItsFailureWeightAndAnUnlandedCloseNothing(t *testing.T) {
 	}
 }
 
-// SE#1747: a red post-merge check (red-main) and a worker's usage-limit stop (limit-stop) each
+// A red post-merge check (red-main) and a worker's usage-limit stop (limit-stop) each
 // raise the count by failure_weight: a red main beside its landing's 1, a limit stop on work that
 // never landed; both reset when the next retro starts.
 func TestARedMainAndALimitStopEachWeighTheFailureWeight(t *testing.T) {
@@ -135,7 +135,7 @@ func TestARedMainAndALimitStopEachWeighTheFailureWeight(t *testing.T) {
 	}
 }
 
-// SE#2006: a partial landing (escalated, its pull request merged) is a landing, 1, open or closed;
+// A partial landing (escalated, its pull request merged) is a landing, 1, open or closed;
 // an escalation with no landing stays a failure. An overhaul's start no longer resets the retro's
 // count: each kind counts from its own newest run, so the next retro's window is the one the
 // countdown counted, and the min gap keeps the runs apart.

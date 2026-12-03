@@ -1579,8 +1579,8 @@ def deck_parts(text: str, block: dict, number: int
     review = sibling("review")
     fields = template_door.parse(TEMPLATE_NAME, report(text, block, number), **template_door.OWN)
     fields["facts"] = str(fields["facts"]).split(BLOCK_MARKER)[0]
-    # Each finding is a decision chapter at the end, so the findings step names them alone (SE#1826,
-    # requirement 9: nothing twice).
+    # Each finding is a decision chapter at the end, so the findings step names them alone (nothing
+    # twice).
     fields["findings"] = "\n".join(f"- {item['finding']}. {item['title'].strip()} ({item['kind']})"
                                    for item in block["findings"]) or "None."
     steps = [(item["heading"], review.demoted(str(fields.get(item["name"]) or "None.").strip(), -1).strip())

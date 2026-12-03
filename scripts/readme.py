@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 # se:template se/python-script 1.0.0
 """The one-page README: the shape every README of a project SE serves has (the guidance note
-readme-is-one-page, SE#1796), checked, and its one command printed for CI to run.
+readme-is-one-page), checked, and its one command printed for CI to run.
 
 A README is a landing page, the elevator pitch of its software, no manual:
 

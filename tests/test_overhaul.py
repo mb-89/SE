@@ -760,7 +760,7 @@ def test_file_refuses_another_overhauls_draft_and_a_draft_without_its_block(chec
 
 def test_the_overhauls_deck_uses_the_retros_template_its_steps_then_a_decision_per_finding(
         checkout, tmp_path, fake_processes, capsys):
-    """SE#1826: the overhaul's one output is a deck of the same template as the retro's, which the render
+    """The overhaul's one output is a deck of the same template as the retro's, which the render
     component fills and builds (`se render run-deck`, components/render/report)."""
     asked = {}
 
@@ -832,8 +832,7 @@ def test_file_marks_rule_changes_for_the_person_posts_the_report_and_files_nothi
     assert overhaul.main(["file", str(THIS), "--draft", str(draft), "--repo", REPO,
                           "--worktree", str(checkout)]) == 0
     # The report, then its blessed state: the report is the overhaul's blessing, the gate open,
-    # its three findings filed with `file --finding 50:<k>` until the last outcome closes it
-    # (SE#2006).
+    # its three findings filed with `file --finding 50:<k>` until the last outcome closes it.
     assert [name for name, _ in tracker.calls] == ["comment_issue", "comment_issue"]
     assert all(arguments["issue_number"] == THIS for _, arguments in tracker.calls)
     assert tracker.calls[1][1]["body"].startswith(fake_review_filing.state_marker("blessed", 3))

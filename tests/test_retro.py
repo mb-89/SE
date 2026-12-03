@@ -675,7 +675,7 @@ def run_line(start: str, wall: float, issue: int) -> dict:
 
 
 def test_the_window_counts_a_partial_landing_as_a_failure(checkout):
-    """SE#2006: a partial landing closes its issue without the `escalated` label, and the retro
+    """A partial landing closes its issue without the `escalated` label, and the retro
     still counts it as a failure, one escalation."""
     given = answers(checkout)
     given["issues.json"][3] = issue(12, "feat/b", "2026-11-03T12:00:00Z")
@@ -1809,7 +1809,7 @@ class RunTracker(retro.GhDoor):
 @pytest.mark.parametrize("closed", [False, True])
 def test_a_filed_report_takes_each_outcome_and_the_last_closes_the_run(
         checkout, monkeypatch, capsys, closed):
-    """kern retro #97 (SE#2227): `file` puts the report in, `outcome` records each finding and
+    """`file` puts the report in, `outcome` records each finding and
     the last outcome closes the run; a run a landing closed before its report takes them too, as
     the landing leaves the run to its own steps."""
     tracker = RunTracker(closed)
@@ -2624,7 +2624,7 @@ def test_a_class_with_the_optional_keys_files_them_and_the_next_collect_measures
 
 def test_a_retro_built_from_the_fixtures_shows_the_five_steps_the_matrix_and_a_class_with_its_home(
         checkout, monkeypatch):
-    """The acceptance of SE#1678: the draft collect writes from the fixtures and the report file
+    """The acceptance: the draft collect writes from the fixtures and the report file
     posts from it are documents of the retro template, its five steps in order, the standing
     questions against the timeline's chapters in step 3's matrix, and in step 4 each class with
     its home in the home order and its state against the tree."""

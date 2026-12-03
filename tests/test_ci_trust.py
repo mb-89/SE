@@ -66,7 +66,7 @@ def test_the_integrator_is_the_owner_unless_se_toml_names_one(repo: Path) -> Non
 
 
 def test_no_trusted_landing_is_left() -> None:
-    # SE#1768: trusted landings for projects are removed, their record workflow and action with them.
+    # Trusted landings for projects are removed, their record workflow and action with them.
     assert not (ROOT / ".github" / "workflows" / "se-pass-record.yml").exists()
     assert not (ROOT / ".github" / "actions" / "integrator-pass").exists()
     for gone in ("decide", "judge", "record_inputs", "run_lookup", "Run", "RECORD_CHECK"):
@@ -234,7 +234,7 @@ def test_accepts_reads_the_heads_on_stdin_and_answers_json(repo: Path, monkeypat
     assert answer["accepted"] is True and answer["why"].endswith(f"(on {head[:12]})")
 
 
-# The CI probe (SE#1867): the host's own answers, cheapest first, recorded per session.
+# The CI probe: the host's own answers, cheapest first, recorded per session.
 
 NOW = 1_800_000_000.0
 DISABLED = "The job was not started because hosted runners are disabled for this repository."

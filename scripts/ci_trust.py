@@ -142,7 +142,7 @@ def judge_status(status: dict | None, *, tree_hash: str, suite: str,
                   f"passed with suite {suite[:12]}")
 
 
-# The CI probe (SE#1867): whether cloud CI runs for the repository, measured once per session from
+# The CI probe: whether cloud CI runs for the repository, measured once per session from
 # the host's own answers, cheapest first. The newest workflow runs and their jobs: a job that ran
 # steps or names its runner means CI, failed or not; one that never got a runner (no runner, no
 # steps, an annotation that hosted runners are disabled), or a run queued past QUEUED_LIMIT, means

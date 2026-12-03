@@ -559,7 +559,7 @@ one I/O component with three backends, chosen at start; its output `backend` nam
 
 - **token**, where `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token` gives one outside a cloud session:
   the Go line's REST client, in process, with ETags, a refresh every 2 minutes and the rate-limit
-  pacing of SE#750.
+  pacing.
 - **proxy**, where no token is, or in a cloud session, and `GET /rate_limit` through the
   environment's HTTPS proxy answers 200 without one (kern 2.2.0): the same REST client, sending no
   Authorization, as the proxy adds the credentials. Nothing enters `github/outbox`, the verb `step`
@@ -922,7 +922,7 @@ as on Go 1.24.7.
 
 ## The plan
 
-The steps, in order; the field report of SE#971 proposes each as a worker-sized issue with its
+The steps, in order; a field report proposes each as a worker-sized issue with its
 goal and blockers, and the dispatcher files them.
 
 | step | what | repository |

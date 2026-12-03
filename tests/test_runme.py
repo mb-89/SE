@@ -460,7 +460,7 @@ def test_every_declaration_names_gits_winget_id():
 
 
 # The marker kern's copies of the pair still carry from when SE regenerated them; a project's copy
-# is plain since SE#1768, and kern drops the line in its own package (docs/method.md "The packages").
+# is plain now, and kern drops the line in its own package (docs/method.md "The packages").
 OLD_MARKER = "se_workflows.py write"
 
 

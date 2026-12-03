@@ -1,4 +1,4 @@
-"""SE's manual as the tests read it: README.md, the one-page landing (SE#1796), and the pages under
+"""SE's manual as the tests read it: README.md, the one-page landing, and the pages under
 docs/ its sections moved to, which se.toml's `authored_content` names."""
 
 from __future__ import annotations

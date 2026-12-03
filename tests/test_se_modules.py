@@ -85,7 +85,7 @@ def test_an_se_pin_is_refused_naming_its_removal(tmp_path, table):
 
 def test_sync_refuses_an_se_pin_and_the_starts_quiet_sync_goes_on(tmp_path, capsys):
     # `sync` refuses, naming the fix; the start's `sync --quiet` says it in one line and exits 0,
-    # so the start goes on and its core starts (SE#1767's comment from obs-html#58).
+    # so the start goes on and its core starts.
     write(tmp_path / "se.toml", '[modules.se]\nurl = "../SE.git"\nversion = "^5.0"\n')
     local = write(tmp_path / "local.toml", "")
     assert se_modules.main(["--root", str(tmp_path), "--local", str(local), "sync"]) == 1
@@ -646,7 +646,7 @@ def test_a_range_resolves_to_the_highest_matching_tag_and_is_locked(released, ca
 
 
 def test_a_clones_releases_are_read_with_one_git_call_whatever_its_tag_count(released, door_fake):
-    """SE#1991: every start places SE's tree, and a git call per tag cost seconds on a clone with a
+    """Every start places SE's tree, and a git call per tag cost seconds on a clone with a
     few hundred tags; the releases are one call, their commits as the tags name them."""
     before = len(door_fake.calls)
     releases = se_modules.clone_releases(released.upstream)
@@ -866,7 +866,7 @@ def test_a_missing_or_malformed_local_version_is_an_error_naming_the_file_and_th
 # SE's workflows follow its pin: update regenerates the project's copies of them (se_workflows.py).
 
 def test_update_leaves_a_projects_workflow_copies_alone(world, capsys):
-    # A project owns the workflows SE copied into it once; no update regenerates them (SE#1768).
+    # A project owns the workflows SE copied into it once; no update regenerates them.
     calls = write(world.root / ".github" / "workflows" / "release.yml", "jobs: {}\n")
     code, out = run(world, capsys, "update", "lib")
     assert code == 0, out
@@ -1012,7 +1012,7 @@ def test_a_go_pin_above_major_1_reads_the_version_go_spells_as_incompatible(go_p
 
 def test_a_go_pin_whose_path_carries_its_major_reads_the_plain_version(go_pinned):
     """From kern 4 on, kern's module path carries its major (`kern/v4`): the require names
-    `<name>/v<major>` at a plain version, which pins the component `<name>` (SE#1767's comment)."""
+    `<name>/v<major>` at a plain version, which pins the component `<name>`."""
     go_pinned.gomod.write_text("module x\n\nrequire lib/v4 v4.0.0\n\nreplace lib/v4 => ../lib\n")
     assert se_modules.load_manifest(go_pinned.root)[0].version == "4.0.0"
     assert se_modules.go_version("4.0.0", "lib/v4") == "v4.0.0"

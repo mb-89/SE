@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Filled is a filled template: the one value a templated target accepts (SE#1683, the person's
+// Filled is a filled template: the one value a templated target accepts (the person's
 // decision of 22 Nov, typed templates). Parse, don't validate: Fill checks the fields once, against
 // the template and the raw input, and only a fill that nothing refuses becomes a Filled. A target
 // then relies on its type and checks nothing again.
