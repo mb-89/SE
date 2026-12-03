@@ -163,6 +163,8 @@ def shared_path(root: Path = ROOT) -> Path | None:
     tree's Go sources are not the index's, or git cannot say, whose binary `tree_key` names. One git
     process, the common directory read as the hook reads it: a process costs a Windows machine a
     tenth of a second on every call through the door."""
+    if not (Path(root) / ".git").exists():
+        return None  # a copy that is no clone: no index to key on, as se-binary answers
     import git_door
 
     try:  # -t tags each line: H the index's, C changed in the working tree, ? untracked
