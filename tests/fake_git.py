@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.parse
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -1600,10 +1601,11 @@ class Hook:
 
     def run(self, env: dict[str, str], timeout: float | None) -> subprocess.CompletedProcess[bytes]:
         """The hook as git runs it: in the working tree's root, through the shell git ships where
-        the platform cannot start a script itself (Windows)."""
+        the platform cannot start a script itself (Windows), by the path with forward slashes git
+        gives it, so a hook finds its folder as `${0%/*}`."""
         shell = [] if os.name != "nt" else [shutil.which("sh") or str(
             Path(shutil.which("git")).parents[1] / "bin" / "sh.exe")]
-        return process_door.run([*shell, str(self.path), *self.args], cwd=self.cwd, env=env,
+        return process_door.run([*shell, self.path.as_posix(), *self.args], cwd=self.cwd, env=env,
                                 input=self.stdin, capture_output=True, timeout=timeout, check=False)
 
 
@@ -1743,6 +1745,24 @@ def _as_parsed(fake: FakeGit, folder: Path) -> FakeGit:
 # only StateFile holds, answering as a parse of that text would (StateFile.load hands out copies).
 _KEPT: dict[Path, tuple[str, FakeGit]] = {}
 
+#: How long a save tries to replace a state file another program holds open.
+REPLACE_SECONDS = 10.0
+
+
+def _replace(source: Path, target: Path) -> None:
+    """`os.replace(source, target)`, tried again while Windows refuses it because another program
+    (a virus scanner, an indexer) holds `target` open for a moment, as scripts/go_door.py `go_build`
+    does; the event awaited is the replace itself, and the deadline fires only where the holder
+    never lets go."""
+    deadline = time.monotonic() + REPLACE_SECONDS
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() > deadline:
+                raise
+
 
 class StateFile:
     """The fake behind a state file, for this process and every child that the door's variable
@@ -1772,7 +1792,7 @@ class StateFile:
         text = json.dumps(to_state(fake, self.path.parent), indent=1)
         temporary = self.path.with_name(self.path.name + f".{os.getpid()}.tmp")
         temporary.write_text(text, encoding="utf-8")
-        os.replace(temporary, self.path)
+        _replace(temporary, self.path)
         _KEPT[self.path] = (text, _as_parsed(copy.deepcopy(fake), self.path.parent))
 
     @contextmanager

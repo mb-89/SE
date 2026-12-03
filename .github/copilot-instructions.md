@@ -146,3 +146,10 @@
 - A routed Go command in a test home finds no installed se and builds one per call, 30 s on Windows;
   put the tree's se (the `se_binary` fixture's folder) on the child's PATH. Find gofmt in
   `go env GOROOT`'s bin: a go shim puts only `go` on PATH.
+- Never run `git stash` in a worktree: every worktree of a clone shares one stash stack, so a
+  concurrent `stash pop` elsewhere takes your entry and yours takes theirs; compare a base with a
+  commit or a patch file instead.
+- A Windows-only test setup needs no privilege: link a folder with `_winapi.CreateJunction` and a
+  file with `os.link`, not `symlink_to`, which needs the symbolic link privilege (WinError 1314).
+- The fake git starts a hook by the forward-slash path real git gives it; a backslashed `$0` breaks
+  every hook that finds its folder as `${0%/*}`.

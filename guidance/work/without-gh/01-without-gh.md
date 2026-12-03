@@ -69,7 +69,7 @@ A `gh` that is installed but neither signed in nor answered over REST counts as 
 - **Commands that still run** (they need no GitHub): `init`, `create`, `move`, `status`,
   `review-note`, `probe`, `sync`, `identity`, `suite`, `guard`, `config`,
   `close`, `push`, `verified`, `accept`, `comments-read`, `body-read --body-file`, `release-trailer`, `major-guide-gate`,
-  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `message` and `field-report
+  `pr-body`, `docs`, `format`, `metrics`, `parity`, `session-title`, `godmode`, `message` and `field-report
   --check`.
   - `field-report --draft` needs no GitHub either: it drafts from intake's snapshot.
   - `push` makes the clone whole and current first, naming each step: a shallow clone fetches its

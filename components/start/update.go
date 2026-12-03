@@ -267,7 +267,8 @@ func PlaceSessionBinary(ctx context.Context, w World, se, root string) (string, 
 var versionSuffix = regexp.MustCompile(`-[0-9]`)
 
 // LinkBinary points `<dir>/<name>[.exe]` at binary `<dir>/<name>-<version>[.exe]`: a relative link
-// where the file system makes one, else a copy (se_bootstrap.py `link`). The stable path.
+// where the file system makes one, else a hard link (Windows without the symbolic link privilege),
+// else a copy (se_bootstrap.py `link`). The stable path.
 func LinkBinary(binary string) (string, error) {
 	base := filepath.Base(binary)
 	ext := ""
@@ -286,6 +287,9 @@ func LinkBinary(binary string) (string, error) {
 		return stable, err
 	}
 	if os.Symlink(base, stable) == nil {
+		return stable, nil
+	}
+	if os.Link(binary, stable) == nil {
 		return stable, nil
 	}
 	data, err := os.ReadFile(binary)

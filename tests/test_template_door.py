@@ -109,8 +109,9 @@ def test_the_binary_is_the_sessions_else_the_installed_one(tmp_path, binary, mon
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     (tmp_path / ".se" / "bin").mkdir()
-    (tmp_path / ".se" / "bin" / "se").write_text("", encoding="utf-8")
-    assert go_door.binary(tmp_path) == str(tmp_path / ".se" / "bin" / "se")
+    installed = tmp_path / ".se" / "bin" / f"se{'.exe' if os.name == 'nt' else ''}"
+    installed.write_text("", encoding="utf-8")
+    assert go_door.binary(tmp_path) == str(installed)
 
 
 def test_the_installed_binary_is_found_by_the_name_the_platform_places(tmp_path, binary, monkeypatch):

@@ -292,7 +292,7 @@ def test_setup_names_the_own_hooks_ignores_the_local_list_once_and_sets_the_iden
     assert result.returncode == 0, result.stdout + result.stderr
     lines = result.stdout.splitlines()
     assert lines.index(NAMED) < next(i for i, line in enumerate(lines) if line.startswith("core.hooksPath of "))
-    assert stopped_hooks == [["stopped-hooks", "--repo", repo.as_posix(), "--hooks", se_hooks_path()]]
+    assert stopped_hooks == [["stopped-hooks", "--repo", str(repo), "--hooks", se_hooks_path()]]
     assert identity == [["delivery", "identity", "--worktree", str(repo)]]
     again = setup_in_process(repo, capsys)
     assert again.returncode == 0, again.stdout + again.stderr
@@ -461,11 +461,16 @@ def stub_check(invocation: fake_processes_module.Invocation) -> fake_processes_m
 def stub_se(home: Path, delivery: Path | None = None) -> None:
     """A stub `se` in `home`'s .se/bin, where .githooks/se-check finds it: it carries every verb (`se
     help <verb>`) and answers public-check and windows-parity as `stub_check` does; `se delivery`,
-    the pre-push hook's guard, it hands to `delivery`, a real se binary, where one is given."""
+    the pre-push hook's guard, it hands to `delivery`, a real se binary, where one is given. On
+    Windows, which starts no shell script as a program, scripts/go_door.py runs `~/.se/bin/se.exe`,
+    the name the binary has there, and se-check finds the stub before it: `delivery` is placed
+    there."""
     noted, refuses = answered(home)
     parity = answered(home, "windows-parity")[1]
     stub = home / ".se" / "bin" / "se"
     stub.parent.mkdir(parents=True, exist_ok=True)
+    if delivery is not None and os.name == "nt":
+        shutil.copy2(delivery, stub.with_name("se.exe"))
     handed = f'[ "$1" = delivery ] && exec \'{delivery.as_posix()}\' "$@"\n' if delivery is not None else ""
     stub.write_text(
         "#!/bin/sh\n"
@@ -490,7 +495,11 @@ def hooks_without_session(tmp_path: Path) -> str:
     shadow = tmp_path / "se"
     shadow.mkdir()
     for entry in (".githooks", "scripts"):
-        (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
+        if os.name == "nt":  # a junction needs no symbolic link privilege
+            import _winapi
+            _winapi.CreateJunction(str(SE_ROOT / entry), str(shadow / entry))
+        else:
+            (shadow / entry).symlink_to(SE_ROOT / entry, target_is_directory=True)
     return f"{shadow.as_posix()}/.githooks"
 
 
