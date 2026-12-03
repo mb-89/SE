@@ -268,10 +268,11 @@ def test_the_close_runs_before_the_sweep(tmp_path):
     ]
 
 
-def test_the_workflow_runs_on_a_close_daily_by_hand_or_a_call():
+def test_the_workflow_runs_on_a_landing_a_closed_issue_daily_by_hand_or_a_call():
     data = loaded()
-    assert set(data["on"]) == {"workflow_call", "pull_request_target", "schedule", "workflow_dispatch"}
-    assert data["on"]["pull_request_target"] == {"types": ["closed"]}
+    assert set(data["on"]) == {"workflow_call", "push", "issues", "schedule", "workflow_dispatch"}
+    assert data["on"]["push"] == {"branches": ["main"]}
+    assert data["on"]["issues"] == {"types": ["closed"]}
     assert len(data["on"]["schedule"]) == 1
     inputs = data["on"]["workflow_call"]["inputs"]
     assert set(inputs) == {"number", "head_ref", "head_sha", "head_repository"}
@@ -290,16 +291,22 @@ def test_the_workflow_is_shipped_and_its_copy_is_only_called():
     copy = se_workflows.generate(WORKFLOW.read_text(encoding="utf-8"), path)
     data = yaml.safe_load(copy)
     assert set(data[True]) == {"workflow_call"}
-    assert "pull_request_target:" not in copy.split("jobs:", 1)[0]
 
 
-def test_the_readme_s_trigger_file_calls_the_copy_with_every_input():
+def test_no_trigger_uses_pull_request_target():
+    # GitHub blocks pull_request_target on public repositories by default: a run never starts.
+    triggers = WORKFLOW.read_text(encoding="utf-8").split("\non:", 1)[1].split("\njobs:", 1)[0]
+    assert "pull_request_target" not in triggers
+    assert "pull_request_target:" not in page("running")
+
+
+def test_the_readme_s_trigger_file_calls_the_copy_to_sweep():
     readme = page("running")
     block = readme.split("name: branch-cleanup-on-close\n", 1)[1].split("```", 1)[0]
     trigger = yaml.safe_load("name: branch-cleanup-on-close\n" + block)
     (job,) = trigger["jobs"].values()
     assert job["uses"] == "./.github/workflows/branch-cleanup.yml"
-    assert set(job["with"]) == set(loaded()["on"]["workflow_call"]["inputs"])
-    assert trigger[True] == {"pull_request_target": {"types": ["closed"]},
+    assert "with" not in job
+    assert trigger[True] == {"push": {"branches": ["main"]}, "issues": {"types": ["closed"]},
                              "schedule": loaded()["on"]["schedule"]}
     assert trigger["permissions"] == loaded()["permissions"]

@@ -163,11 +163,11 @@ the label `repo:<name>`.
   where on GitHub the owner sets it, and each repository outside the token. Only a setting of a
   reachable repository that could not be applied fails the run.
 - **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token whose repository
-  access is the repositories SE manages, with Administration read and write and Contents read on
-  each, which the workflow hands gh as its
-  `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
-  only the person takes
+  access is the repositories SE manages, which the workflow hands gh as its `GH_TOKEN` and no step
+  prints. While it is unset the run fails, naming it. Creating it is a step only the person takes
   ([Steps only the person approves](../guidance/work/03-escalation-ladder.md#steps-only-the-person-approves)).
+  - Its permissions on each repository: Administration read and write (merge options, ruleset,
+    Actions permissions), Issues read and write (labels) and Contents read (se.toml).
 - **A change:** a setting changes in `fleet/settings.toml`, and its landing on main applies it
   everywhere; `se new repo` applies the same file to a new repository
   ([New repository](applications.md#new-repository)).

@@ -6,10 +6,10 @@
 # Two passes, one script:
 #   - the close: a closed pull request's head branch, merged or not; its commits stay reachable
 #     through the closed pull request;
-#   - the sweep, after every close, daily and by hand: every other branch of this repository whose
-#     commits are all on the default branch, or whose tip is the head of a closed pull request that
-#     keeps it reachable. A branch that holds commits nothing else keeps is never deleted: the start
-#     report lists it for the person (work_tickets.py leftovers).
+#   - the sweep, after every close, landing and closed issue, daily and by hand: every other branch
+#     of this repository whose commits are all on the default branch, or whose tip is the head of a
+#     closed pull request that keeps it reachable. A branch that holds commits nothing else keeps is
+#     never deleted: the start report lists it for the person (work_tickets.py leftovers).
 #
 # It deletes a branch only where
 #   - the head repository is this repository, never a fork (the close);
@@ -24,10 +24,12 @@
 # A guard that does not hold deletes nothing and says why in the run's summary; a branch already gone
 # (GitHub's own deletion after a merge) is a success with a note.
 #
-# SE's own triggers: `pull_request_target`, not `pull_request`, as GitHub runs no `pull_request`
-# workflow for a pull request that conflicts with its base, and a worker's pull request conflicts
-# with main once its landing commit is there. The run checks out nothing and reads the pull request
-# only as data, so the base's context runs no code of the head.
+# SE's own triggers sweep only: every push to main (a landing), every closed issue (a landing's
+# close-out), daily and by hand. Neither `pull_request` nor `pull_request_target` serves: GitHub runs
+# no `pull_request` workflow for a pull request that conflicts with its base, which a worker's does
+# once its landing commit is on main, and it blocks `pull_request_target` on public repositories by
+# default. The sweep deletes a closed pull request's branch through the closed pull request that
+# keeps its commits. The run checks out nothing, so no event runs code of a pull request's head.
 #
 # Reusable: a project calls its own plain copy, made once (scripts/se_workflows.py), with the
 # short trigger file docs/running.md "Workflows" shows; SE's own triggers are the ones below, which
@@ -53,8 +55,10 @@ on:
         description: Its head repository, owner/name
         type: string
         required: false
-  # SE's own triggers: the run reads the pull request from the event instead of the inputs.
-  pull_request_target:
+  # SE's own triggers: no pull request in the event, so the run sweeps only.
+  push:
+    branches: [main]
+  issues:
     types: [closed]
   schedule:
     - cron: "17 3 * * *"

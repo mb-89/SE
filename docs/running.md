@@ -199,15 +199,20 @@ uv run --no-project python <se>/scripts/se_workflows.py write <path>...
     flight or a branch that moved since; its header owns the guards.
   - A branch with commits nothing else keeps stays, and the start report lists it
     ([Leftovers](fleet.md#leftovers)).
-  - It runs on `pull_request_target`, as GitHub runs no `pull_request` workflow for a pull request
-    that conflicts with its base, which a worker's does once its landing is on main.
-  - SE runs it on its own triggers; a project adds a trigger file of its own beside the copy, such
-    as `branch-cleanup-on-close.yml`:
+  - SE runs it on a push to main, a closed issue, daily and by hand, and every run sweeps. A closed
+    pull request's branch goes in the next sweep, through the closed pull request that keeps its
+    commits.
+  - It uses neither `pull_request`, which GitHub runs for no pull request that conflicts with its
+    base (a worker's does once its landing is on main), nor `pull_request_target`, which GitHub
+    blocks on public repositories by default.
+  - A project adds a trigger file of its own beside the copy, such as `branch-cleanup-on-close.yml`:
 
 ```yaml
 name: branch-cleanup-on-close
 on:
-  pull_request_target:
+  push:
+    branches: [main]
+  issues:
     types: [closed]
   schedule:
     - cron: "17 3 * * *"
@@ -218,11 +223,6 @@ permissions:
 jobs:
   cleanup:
     uses: ./.github/workflows/branch-cleanup.yml
-    with:
-      number: ${{ github.event.pull_request.number || 0 }}
-      head_ref: ${{ github.event.pull_request.head.ref }}
-      head_sha: ${{ github.event.pull_request.head.sha }}
-      head_repository: ${{ github.event.pull_request.head.repo.full_name }}
 ```
 
 - A project's CI runs no SE gate (docs/method.md "What CI still checks"): SE's hooks gate every
