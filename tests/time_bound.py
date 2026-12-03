@@ -100,7 +100,18 @@ class FileScheduling(LoadFileScheduling):
     collection arrives; a crash of another worker in that time reschedules every worker, the
     replacement too, and its missing collection ends the whole run in an INTERNALERROR
     (`KeyError: <WorkerController gw15>`). A worker without its collection gets no work until it
-    arrives, when pytest-xdist schedules again (`DSession.worker_collectionfinish`)."""
+    arrives, when pytest-xdist schedules again (`DSession.worker_collectionfinish`).
+
+    A replacement collects in the order of the file seconds the controller hands it, which this
+    run's times have moved (tests/conftest.py `FileSeconds`); pytest-xdist refuses a collection in
+    another order, so the replacement never ran the crashed file's rest and the run waited forever.
+    One that holds the same tests is taken: each worker names its tests by its own collection."""
+
+    def add_node_collection(self, node, collection) -> None:
+        if self.collection_is_completed and self.collection and sorted(collection) == sorted(self.collection):
+            self.registered_collections[node] = list(collection)
+            return
+        super().add_node_collection(node, collection)
 
     def _reschedule(self, node) -> None:
         if self.workqueue and not node.shutting_down and node not in self.registered_collections:

@@ -195,3 +195,31 @@ def test_a_crash_while_a_replacement_worker_collects_neither_ends_the_run_nor_lo
     sched.add_node_collection(replacement, collection)
     sched.schedule()
     assert replacement.sent, "the replacement takes the crashed worker's files once it collected"
+
+
+def test_a_replacement_that_collects_the_same_tests_in_another_order_takes_the_crashed_files_rest():
+    """A replacement orders its files by seconds this run has moved; pytest-xdist's own scheduling
+    refuses its collection, so the crashed file's rest waits for it forever."""
+    from xdist.scheduler import LoadFileScheduling
+
+    collection = [f"tests/test_{name}.py::test_{n}" for name in "ab" for n in range(3)]
+
+    def replace(kind):
+        sched = kind(Options())
+        first, second = Worker("gw0"), Worker("gw1")
+        for node in (first, second):
+            sched.add_node(node)
+            sched.add_node_collection(node, collection)
+        sched.schedule()
+        sched.mark_test_complete(second, collection.index("tests/test_b.py::test_0"))
+        sched.mark_test_complete(first, collection.index("tests/test_a.py::test_0"))
+        sched.remove_node(first)  # crashed in tests/test_a.py::test_1
+        replacement = Worker("gw2")
+        sched.add_node(replacement)
+        sched.add_node_collection(replacement, collection[3:] + collection[:3])
+        sched.schedule()
+        return replacement
+
+    with pytest.raises(KeyError):  # pytest-xdist's own leaves the replacement unregistered
+        replace(LoadFileScheduling)
+    assert replace(time_bound.FileScheduling).sent == [[4, 5]]  # test_a's rest, in its own order
