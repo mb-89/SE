@@ -163,7 +163,8 @@ the label `repo:<name>`.
   where on GitHub the owner sets it, and each repository outside the token. Only a setting of a
   reachable repository that could not be applied fails the run.
 - **The token:** the repository secret `SE_SETTINGS_TOKEN`, a fine-grained token whose repository
-  access is the repositories SE manages, with Administration read and write and Contents read on
+  access is the repositories SE manages, with Administration read and write (merge options,
+  ruleset, Actions permissions), Issues read and write (labels) and Contents read (se.toml) on
   each, which the workflow hands gh as its
   `GH_TOKEN` and no step prints. While it is unset the run fails, naming it. Creating it is a step
   only the person takes
