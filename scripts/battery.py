@@ -53,6 +53,8 @@ class Log:
 #: A progress log line the caller sees: a piece that ended (a step, a check, a test file, a Go
 #: package, a suite beside), or the run's start and end.
 ENDED = re.compile(r"\b(?:END|SUITE START)\b")
+#: An xdist worker's own setup step, which is no piece of the suite.
+WORKER_STEP = re.compile(r"\bgw\d+ STEP\b")
 
 
 class Follower:
@@ -77,7 +79,7 @@ class Follower:
         elapsed = None
         for raw in lines:
             line = raw.decode("utf-8", errors="replace").rstrip()
-            if not ENDED.search(line):
+            if not ENDED.search(line) or WORKER_STEP.search(line):
                 continue
             if " END" in line and "SUITE END" not in line:
                 self.ended += 1
