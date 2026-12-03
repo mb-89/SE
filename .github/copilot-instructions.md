@@ -180,3 +180,6 @@
 - Removing a message template removes its steps from the recorded Python answers too
   (`components/delegation/testdata/python-answers/starts-message_write.json`): the Go starts test
   replays every recorded `message write`, so run `go test ./delegation/` before delivering.
+- A `deliver` that pushed but stopped at the pull request with "took no lease for the write: no
+  core runs" is run again unchanged: the tree's recorded verdicts let it go straight to the write,
+  and the second run opened the pull request.
