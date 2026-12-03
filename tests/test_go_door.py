@@ -9,6 +9,7 @@ its `go build` and its `se` answered by the process door's fake.
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
@@ -21,6 +22,15 @@ from child_environment import environment
 from fake_processes import Answer
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def fresh_tree_caches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fresh caches of the door's answers about trees for one test: clearing the process's own would
+    leave a later test of this worker to ask the fake git about the suite's checkout, which it
+    answers by none, and to build a binary under its fake; the suite's answers, cached through real
+    git by tests/conftest.py's pytest_configure, come back after the test."""
+    monkeypatch.setattr(go_door, "tree_key", functools.cache(go_door.tree_key.__wrapped__))
+    monkeypatch.setattr(go_door, "shared_path", functools.cache(go_door.shared_path.__wrapped__))
 
 
 @pytest.fixture
@@ -40,11 +50,8 @@ def tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_git_door) -> Path
     monkeypatch.setattr(go_door, "ROOT", root)
     monkeypatch.setattr(go_door.shutil, "which", lambda name: "/usr/bin/go" if name == "go" else None)
     monkeypatch.chdir(root)
-    go_door.tree_key.cache_clear()
-    go_door.shared_path.cache_clear()
-    yield root
-    go_door.tree_key.cache_clear()
-    go_door.shared_path.cache_clear()
+    fresh_tree_caches(monkeypatch)
+    return root
 
 
 def session_binary(root: Path) -> str:
@@ -123,7 +130,7 @@ def stub(path: Path, name: str) -> None:
 
 @pytest.mark.skipif(os.name == "nt", reason="its stub binaries are shell scripts, which Windows runs only from a shell")
 @pytest.mark.spawns("contract: shell, se's hooks' se-check through sh, held to go_door's choice of binary")
-def test_the_hooks_check_runs_the_trees_binary_in_ses_own_checkout_and_the_sessions_elsewhere(tmp_path) -> None:
+def test_the_hooks_check_runs_the_trees_binary_in_ses_own_checkout_and_the_sessions_elsewhere(tmp_path, monkeypatch) -> None:
     """se's hooks run `se-check <verb>` in the repository they serve. In a checkout of se of its own
     (its hooks and scripts copied, so no session of this machine named a binary for it), the door
     runs the binary of its tree; in a project, se-check's order, the machine's `~/.se/bin/se`."""
@@ -132,11 +139,12 @@ def test_the_hooks_check_runs_the_trees_binary_in_ses_own_checkout_and_the_sessi
         shutil.copytree(ROOT / folder, se / folder, ignore=shutil.ignore_patterns("__pycache__"))
     (se / "components" / "cmd" / "se").mkdir(parents=True)
     (se / "components" / "go.mod").write_text("module se/components\n", encoding="utf-8")
-    go_door.tree_key.cache_clear()
-    go_door.shared_path.cache_clear()
+    fresh_tree_caches(monkeypatch)
+    # The copy is no repository, so no clone's shared store holds its binary: the door's answer
+    # without asking git, which this test may run only through its hooks.
+    monkeypatch.setattr(go_door, "shared_path", lambda root=go_door.ROOT: None)
     stub(go_door.tree_path(se), "tree")
     go_door.tree_key.cache_clear()
-    go_door.shared_path.cache_clear()
     stub(home / ".se" / "bin" / "se", "machine")
     project.mkdir()
 

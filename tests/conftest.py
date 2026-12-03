@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -334,6 +335,12 @@ class GuardReports:
 
 
 @pytest.hookimpl(optionalhook=True)
+def pytest_xdist_make_scheduler(config: pytest.Config, log):
+    """`--dist loadfile` that survives a crashed worker's replacement (tests/time_bound.py `FileScheduling`)."""
+    return time_bound.scheduler(config, log)
+
+
+@pytest.hookimpl(optionalhook=True)
 def pytest_handlecrashitem(crashitem: str, report: pytest.TestReport, sched) -> None:
     """A test that ended its pytest-xdist worker fails once, by name (tests/time_bound.py `crashed`)."""
     time_bound.crashed(crashitem, report, sched)
@@ -344,8 +351,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     files that passed before on unchanged inputs are left out (tests/battery_log.py `deselect`)."""
     battery_log.deselect(config, items)
     cap = config.getoption("timeout", None)
-    time_bound.mark(items, SETUP_WAIT_SECONDS, build_wait=SETUP_WAIT_SECONDS,
-                    cap=float(cap) if cap else None)
+    time_bound.mark(items, 0 if obs_ready() else SETUP_WAIT_SECONDS, cap=float(cap) if cap else None)
 
 
 @pytest.fixture
@@ -443,22 +449,82 @@ def obs_environment() -> dict[str, str]:
     return environment
 
 
+#: The stamp of the last obs build: the inputs it was built from and the module's folder.
+OBS_STAMP = ROOT / ".se" / "obs-ready.json"
+#: The lock of the obs build, beside the checkout's: held by one worker at a time.
+OBS_LOCK = checkout_lock.lock_path(ROOT).with_name("se-obs.flock")
+
+
+def obs_head(directory: Path) -> str:
+    """The commit or branch the obs module's checkout at `directory` stands on, read from its files."""
+    git = directory / ".git"
+    try:
+        if git.is_file():
+            git = (directory / git.read_text(encoding="utf-8").split(":", 1)[1].strip()).resolve()
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if head.startswith("ref: "):
+            ref = git / head[5:]
+            head += " " + (ref.read_text(encoding="utf-8").strip() if ref.is_file() else "")
+        return head
+    except (OSError, IndexError):
+        return ""
+
+
+def obs_inputs() -> str:
+    """What decides the obs build: the pins, the machine's module settings and the se binary that
+    installs the adapter (its tree's build, beside the engine's host pytest_configure placed). A
+    change to any of them builds obs again."""
+    parts = [str(engine_host.PATH)]
+    for path in (ROOT / "se.lock", ROOT / "se.toml", se_modules.default_local_config()):
+        parts.append(path.read_text(encoding="utf-8") if path.is_file() else "")
+    return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+
+
+def obs_state(directory: Path) -> dict[str, str]:
+    """The stamp's record of a built obs at `directory`."""
+    lock = directory / "uv.lock"
+    return {"inputs": obs_inputs(), "directory": str(directory), "head": obs_head(directory),
+            "uv.lock": hashlib.sha256(lock.read_bytes()).hexdigest() if lock.is_file() else ""}
+
+
+def obs_ready() -> Path | None:
+    """The obs module's folder where the last build still stands on unchanged inputs, else None:
+    every worker after the first build, and every later run, skips the build."""
+    try:
+        stamp = json.loads(OBS_STAMP.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    directory = Path(stamp.get("directory", ""))
+    local = Path(os.environ["OBS_LOCAL_FOLDER"])
+    if directory.is_dir() and local.is_dir() and stamp == obs_state(directory):
+        return directory
+    return None
+
+
 @pytest.fixture(scope="session")
 def obs(se_binary) -> Path:
     """The obs module at its pin with its environment built and its adapter component obs-html
-    installed, once per checkout at a time.
+    installed, once for all workers and runs while its inputs stay unchanged (`obs_ready`).
 
     The suite's workers run test files in parallel (pyproject.toml), and every obs build syncs the module
     and runs it through uv: a fresh checkout must clone and build it once, never twice at once. The
     lock is the checkout's (`checkout_lock.held`), which wakes the next worker as the build ends and
-    lets go where its holder dies.
+    lets go where its holder dies; the next worker then finds the stamp and builds nothing.
     """
+    if (ready := obs_ready()) is not None:
+        os.environ[OBS_VARIABLE] = str(ready)
+        return ready
     with contextlib.ExitStack() as held:
         try:
             with battery_log.step("obs: wait for the checkout lock"):
                 held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+                # The suite hands its checkout lock to every worker; this one lets one build at a time.
+                held.enter_context(checkout_lock.exclusive(OBS_LOCK, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             pytest.fail(str(error))
+        if (ready := obs_ready()) is not None:
+            os.environ[OBS_VARIABLE] = str(ready)
+            return ready
         # Bringing SE's own checkout's obs module to its pin and building it is the suite's setup,
         # not a test: it fetches the real module through real git and runs the real programs, in the
         # machine's home, whose git configuration and gh login reach the module's and the adapter's
@@ -482,6 +548,8 @@ def obs(se_binary) -> Path:
         if installed.returncode:
             pytest.fail(installed.stderr + installed.stdout)
         os.environ[OBS_VARIABLE] = str(directory)  # the builds of the tests that take it
+        OBS_STAMP.parent.mkdir(parents=True, exist_ok=True)
+        OBS_STAMP.write_text(json.dumps(obs_state(directory)), encoding="utf-8")
         return directory
 
 

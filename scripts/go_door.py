@@ -163,6 +163,8 @@ def shared_path(root: Path = ROOT) -> Path | None:
     tree's Go sources are not the index's, or git cannot say, whose binary `tree_key` names. One git
     process, the common directory read as the hook reads it: a process costs a Windows machine a
     tenth of a second on every call through the door."""
+    if not (Path(root) / ".git").exists():
+        return None  # a copy that is no clone: no index to key on, as se-binary answers
     import git_door
 
     try:  # -t tags each line: H the index's, C changed in the working tree, ? untracked
@@ -258,17 +260,18 @@ def tree_binary(root: Path = ROOT) -> str | None:
 
 def binaries(root: Path = ROOT) -> list[str]:
     """The `se` binaries the door may run, in its order: in SE's own checkout the binary of its tree
-    alone (`own_checkout`, `tree_binary`); else the session's (`session_file`), `~/.se/bin/se`,
-    PATH's; each once, `se` alone where none is placed."""
+    alone (`own_checkout`, `tree_binary`); else the session's (`session_file`), `~/.se/bin/se`
+    (`se.exe` on Windows), PATH's; each once, `se` alone where none is placed."""
     if own_checkout(root) and (tree := tree_binary(root)):
         return [tree]
     try:
         named = session_file(root).read_text(encoding="utf-8").strip()
     except OSError:
         named = ""
-    installed = Path.home() / ".se" / "bin" / "se"
-    found = [named if named and Path(named).is_file() else "", str(installed) if installed.is_file() else "",
-             shutil.which("se") or ""]
+    # On Windows the placed binary is se.exe: missing it, every routed command built se anew.
+    placed = [Path.home() / ".se" / "bin" / name for name in (("se.exe", "se") if os.name == "nt" else ("se",))]
+    installed = next((str(path) for path in placed if path.is_file()), "")
+    found = [named if named and Path(named).is_file() else "", installed, shutil.which("se") or ""]
     return list(dict.fromkeys(item for item in found if item)) or ["se"]
 
 

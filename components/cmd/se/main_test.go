@@ -149,8 +149,8 @@ func TestSEsWiringDerivesTheFleetAndTheRetroFromTheNames(t *testing.T) {
 	}
 	var due retrodue.Due
 	get("retro-due/due", &due)
-	if due.Issues != 3 || due.Landed != 0 || due.Due || due.DueAfter != 20 || due.OverhaulAfter != 3 {
-		t.Fatalf("retro-due/due is %+v, and wants 3 issues read, none landed, the built-in due after 20 and 3 retros", due)
+	if due.Issues != 3 || due.Landed != 0 || due.Due || due.DueAfter != 1000 || due.Days != 0 || due.OverhaulAfter != 3 {
+		t.Fatalf("retro-due/due is %+v, and wants 3 issues read, none landed, the wiring's due after 1000 and no days, and 3 retros", due)
 	}
 	// The work queue reads the same names: the host opened alice/SE alone, its lists were not read
 	// whole, so the queue is partial; #1's missing branch is SE's to remedy, #2 the person's.

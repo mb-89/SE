@@ -34,7 +34,6 @@ import json
 import os
 import re
 import sys
-import tomllib
 import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,7 +109,7 @@ class Event:
 
 @dataclass(frozen=True)
 class Decision:
-    suite: str  # run, reused or bypassed (se.toml [tests] temp_bypass, or a godmode lease)
+    suite: str  # run, reused or bypassed (a godmode lease)
     why: str
     source: str = ""  # the earlier run's URL, where reused
     result: str = ""  # its result, success or failure, where reused
@@ -296,13 +295,7 @@ def leased(root: Path) -> str:
 
 def run_decide(root: Path, event: Event, api: Api | None, env: dict[str, str]) -> Decision:
     """The decision step: the earlier runs, read only where they may count; a key or a read
-    that fails runs everything, with a warning. TEMP-BYPASS (the owner's decision of 2 Dec 2026):
-    while se.toml [tests] temp_bypass is set, nothing runs and the check passes (suite bypassed)."""
-    reason = ((tomllib.loads((root / "se.toml").read_text(encoding="utf-8")) if (root / "se.toml").is_file()
-               else {}).get("tests") or {}).get("temp_bypass")
-    if reason:
-        print(f"::warning title=se battery bypassed::battery bypassed ({reason}); no test ran")
-        return Decision("bypassed", f"battery bypassed ({reason})")
+    that fails runs everything, with a warning; the owner's godmode lease on the tree runs nothing."""
     if lease := leased(root):
         print(f"::warning title=se godmode lease::{lease}: the owner's lease on this tree; no test ran")
         return Decision("bypassed", lease)

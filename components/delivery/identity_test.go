@@ -19,7 +19,7 @@ import (
 // config but the test's), its se.toml holding seToml.
 func project(t *testing.T, seToml string) (string, *gitfake.Fake) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	ownHome(t)
 	fake := gitfake.New()
 	t.Cleanup(git.Use(fake))
 	root := t.TempDir()
@@ -33,6 +33,15 @@ func project(t *testing.T, seToml string) (string, *gitfake.Fake) {
 		write(t, filepath.Join(root, "se.toml"), seToml)
 	}
 	return root, fake
+}
+
+// ownHome gives the test an empty home of its own: HOME, and USERPROFILE, which is the home
+// Windows reads, so no test reads or writes the machine's ~/.se/local.toml.
+func ownHome(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 }
 
 func write(t *testing.T, path, text string) {

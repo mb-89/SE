@@ -54,6 +54,24 @@ func TestTheOwnLineIncludesBothSidesOfAMergeRef(t *testing.T) {
 	expect(t, out, code, 0, "2 commits")
 }
 
+// A commit's tree never changes, so a later run asks git nothing about the commits it has seen and
+// answers the same.
+func TestTheOwnLineAsksGitOnceForEachCommit(t *testing.T) {
+	r := newRepo(t)
+	base := foreignLine(r)
+	r.commit(map[string]string{LineMarkers[0]: "# check\n"}, "Switch to se")
+	first, _ := OwnLine(r)
+	asked := r.holds
+	second, _ := OwnLine(r)
+	if first != "HEAD --not "+base || second != first || r.holds != asked {
+		t.Fatalf("the own line is %q, then %q after %d more questions", first, second, r.holds-asked)
+	}
+	r.commit(map[string]string{"a.md": "a\n"}, "Next")
+	if third, _ := OwnLine(r); third != first || r.holds != asked+1 {
+		t.Fatalf("the own line is %q after %d questions for one new commit", third, r.holds-asked)
+	}
+}
+
 func TestTheOwnLineAndAHistoryOrRangeExcludeEachOther(t *testing.T) {
 	r := newRepo(t)
 	r.commit(map[string]string{LineMarkers[0]: "# check\n"}, "Start")

@@ -363,7 +363,9 @@ func reportUnused(allow []*AllowEntry, full bool, off map[string]bool, report *R
 var LineMarkers = []string{"components/public-check/terms.toml", "scripts/public_check.py"}
 
 // OwnLine is the history revisions of SE's own line: every commit reachable from HEAD whose tree
-// carries the public check (LineMarkers), stopping at the parents that do not.
+// carries the public check (LineMarkers), stopping at the parents that do not. A commit's tree never
+// changes, so each commit is asked of git once per clone (ownLineStore): one git process a commit
+// cost 0.1 s on Windows, two minutes over SE's history on every hygiene run.
 //
 // main keeps the old Go line below SE's switch commit, by the owner's decision. That line never
 // carried the public check, was published before it existed, and publishes an address this check
@@ -375,15 +377,28 @@ func OwnLine(repo Repo) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	known := ownLineStore(repo)
 	own := map[string]bool{}
 	for _, c := range commits {
-		for _, marker := range LineMarkers {
-			if repo.Holds(c[0], marker) {
-				own[c[0]] = true
-				break
+		switch {
+		case known.clean(c[0]):
+			own[c[0]] = true
+		case known.clean(notOwn + c[0]):
+		default:
+			for _, marker := range LineMarkers {
+				if repo.Holds(c[0], marker) {
+					own[c[0]] = true
+					break
+				}
+			}
+			if own[c[0]] {
+				known.add(c[0])
+			} else {
+				known.add(notOwn + c[0])
 			}
 		}
 	}
+	known.save()
 	tips := map[string]bool{}
 	for _, c := range commits {
 		if own[c[0]] {

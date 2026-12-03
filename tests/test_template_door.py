@@ -6,6 +6,7 @@ or missing."""
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -108,8 +109,19 @@ def test_the_binary_is_the_sessions_else_the_installed_one(tmp_path, binary, mon
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     (tmp_path / ".se" / "bin").mkdir()
-    (tmp_path / ".se" / "bin" / "se").write_text("", encoding="utf-8")
-    assert go_door.binary(tmp_path) == str(tmp_path / ".se" / "bin" / "se")
+    installed = tmp_path / ".se" / "bin" / f"se{'.exe' if os.name == 'nt' else ''}"
+    installed.write_text("", encoding="utf-8")
+    assert go_door.binary(tmp_path) == str(installed)
+
+
+def test_the_installed_binary_is_found_by_the_name_the_platform_places(tmp_path, binary, monkeypatch):
+    """On Windows the installed binary is `se.exe`; missing it, every routed command built se anew."""
+    binary.unlink()
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    placed = tmp_path / ".se" / "bin" / ("se.exe" if os.name == "nt" else "se")
+    placed.parent.mkdir(parents=True)
+    placed.write_text("", encoding="utf-8")
+    assert go_door.binary(tmp_path) == str(placed)
 
 
 def test_no_binary_at_all_hands_the_call_to_go_run(tmp_path, binary, fake_processes):

@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -22,13 +21,7 @@ import (
 // tool queue, run by the real core it starts, with the same report.
 func TestTheQueueStatusIsServedOverTheCommandLineAndMCP(t *testing.T) {
 	dir := t.TempDir()
-	se := filepath.Join(dir, "se")
-	if runtime.GOOS == "windows" {
-		se += ".exe"
-	}
-	if out, err := exec.Command("go", "build", "-o", se, ".").CombinedOutput(); err != nil {
-		t.Fatalf("go build of cmd/se: %v\n%s", err, out)
-	}
+	se := seBinary(t)
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -135,7 +135,7 @@ func (env Env) capacity(ctx context.Context, repo Repo, allRepos bool, cloud *bo
 	}
 	slots := max(1, env.cores()/localCoresPerWorker)
 	memorySlots := slots
-	if mib, ok := physicalMemoryMiB(); ok {
+	if mib, ok := env.memoryMiB(); ok {
 		memorySlots = max(1, mib/localMemoryMiBPerWorker)
 	} else if windows {
 		return 0, false, refuse("Cannot determine physical memory for local capacity")

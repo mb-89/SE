@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -44,12 +45,10 @@ def test_each_test_gets_the_bound_and_one_that_takes_obs_the_wait_on_top():
     assert kern.bound == time_bound.BOUND
 
 
-def test_a_test_that_takes_the_se_binary_gets_the_wait_of_its_build_on_top():
+def test_a_test_that_takes_the_se_binary_gets_no_wait_as_the_binary_is_built_before_collection():
     setup = Item(TESTS / "test_public_check.py", ["se_bin", "se_binary", "tmp_path"])
-    plain = Item(TESTS / "test_example.py", ["tmp_path"])
-    time_bound.mark([setup, plain], obs_wait=600, build_wait=300)
-    assert setup.bound == time_bound.BOUND + 300
-    assert plain.bound == time_bound.BOUND
+    time_bound.mark([setup], obs_wait=0)
+    assert setup.bound == time_bound.BOUND
 
 
 def test_a_test_with_its_own_mark_keeps_it_and_one_beside_the_suite_gets_none():
@@ -63,12 +62,12 @@ def test_a_test_with_its_own_mark_keeps_it_and_one_beside_the_suite_gets_none():
 def test_a_timeout_on_the_command_line_caps_every_bound():
     deck = Item(TESTS / "test_deck.py", ["obs", "se_binary"])
     quick = Item(TESTS / "test_example.py", ["tmp_path"])
-    time_bound.mark([deck, quick], obs_wait=600, build_wait=600, cap=60)
-    assert deck.bound == 60 and quick.bound == 60
+    time_bound.mark([deck, quick], obs_wait=600, cap=30)
+    assert deck.bound == 30 and quick.bound == 30
 
 
-def test_the_bound_is_a_hang_guard_far_above_the_slowest_test_measured():
-    assert time_bound.BOUND >= 10 * 45.36  # the slowest test measured, on Windows (tests/time_bound.py)
+def test_the_bound_is_a_hang_guard_above_the_slowest_test_measured_that_fails_within_minutes():
+    assert 2 * time_bound.SLOWEST <= time_bound.BOUND <= 120
 
 
 PLANTED = """\
@@ -94,8 +93,8 @@ class Wiring:
     def __init__(self, conftest) -> None:
         self.conftest = conftest
 
-    def pytest_collection_modifyitems(self, items) -> None:
-        self.conftest.pytest_collection_modifyitems(items)
+    def pytest_collection_modifyitems(self, config, items) -> None:
+        self.conftest.pytest_collection_modifyitems(config, items)
 
     def pytest_configure(self, config) -> None:
         config.pluginmanager.register(self.conftest.GuardReports(), "se-guard-reports")
@@ -143,3 +142,84 @@ def test_a_test_that_ends_its_worker_fails_once_by_name_and_its_file_goes_on():
     assert text.startswith(f"worker 'gw0' crashed while running '{crashed}'")
     assert f"{crashed} ended its worker and failed; it is not run again" in text
     assert "thread method, the only one on Windows" in text and time_bound.OWNER in text
+
+
+class Worker:
+    """The parts of pytest-xdist's WorkerController its scheduler reads and calls."""
+
+    def __init__(self, name: str) -> None:
+        self.gateway = types.SimpleNamespace(id=name)
+        self.shutting_down, self.sent = False, []
+
+    def send_runtest_some(self, indices) -> None:
+        self.sent.append(list(indices))
+
+    def shutdown(self) -> None:
+        self.shutting_down = True
+
+
+class Options:
+    """The options of a two-worker `--dist loadfile` run, as its scheduler reads them."""
+
+    def __init__(self) -> None:
+        self.option = types.SimpleNamespace(tx=["2*popen"], dist="loadfile", loadscopereorder=False)
+
+    def getvalue(self, name: str):
+        return getattr(self.option, name)
+
+
+def test_a_crash_while_a_replacement_worker_collects_neither_ends_the_run_nor_loses_the_file():
+    """pytest-xdist's own `--dist loadfile` raises KeyError for the replacement worker, whose
+    collection has not arrived, when another worker crashes; FileScheduling keeps the crashed file
+    for the replacement and hands it over once its collection arrives."""
+    from xdist.scheduler import LoadFileScheduling
+
+    collection = [f"tests/test_{name}.py::test_{n}" for name in "abcd" for n in range(3)]
+
+    def crash(kind):
+        sched = kind(Options())
+        first, second = Worker("gw0"), Worker("gw1")
+        for node in (first, second):
+            sched.add_node(node)
+            sched.add_node_collection(node, collection)
+        sched.schedule()
+        replacement = Worker("gw2")
+        sched.add_node(replacement)  # started, its collection not yet arrived
+        sched.remove_node(first)
+        return sched, replacement
+
+    with pytest.raises(KeyError):
+        crash(LoadFileScheduling)
+    sched, replacement = crash(time_bound.FileScheduling)
+    assert replacement.sent == []
+    sched.add_node_collection(replacement, collection)
+    sched.schedule()
+    assert replacement.sent, "the replacement takes the crashed worker's files once it collected"
+
+
+def test_a_replacement_that_collects_the_same_tests_in_another_order_takes_the_crashed_files_rest():
+    """A replacement orders its files by seconds this run has moved; pytest-xdist's own scheduling
+    refuses its collection, so the crashed file's rest waits for it forever."""
+    from xdist.scheduler import LoadFileScheduling
+
+    collection = [f"tests/test_{name}.py::test_{n}" for name in "ab" for n in range(3)]
+
+    def replace(kind):
+        sched = kind(Options())
+        first, second = Worker("gw0"), Worker("gw1")
+        for node in (first, second):
+            sched.add_node(node)
+            sched.add_node_collection(node, collection)
+        sched.schedule()
+        sched.mark_test_complete(second, collection.index("tests/test_b.py::test_0"))
+        sched.mark_test_complete(first, collection.index("tests/test_a.py::test_0"))
+        sched.remove_node(first)  # crashed in tests/test_a.py::test_1
+        replacement = Worker("gw2")
+        sched.add_node(replacement)
+        sched.add_node_collection(replacement, collection[3:] + collection[:3])
+        sched.schedule()
+        return replacement
+
+    with pytest.raises(KeyError):  # pytest-xdist's own leaves the replacement unregistered
+        replace(LoadFileScheduling)
+    assert replace(time_bound.FileScheduling).sent == [[4, 5]]  # test_a's rest, in its own order

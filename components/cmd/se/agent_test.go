@@ -11,8 +11,9 @@ import (
 	"testing"
 )
 
-// The se the agent tests run, built once for the package: its start replaces
-// the process, so it runs as a binary.
+// The se the tests run as a binary, built once for the package: linking it
+// takes seconds, and on Windows a scanner checks each new executable under the
+// temporary folder on every start, so it is built beside the user's cache.
 var (
 	builtOnce sync.Once
 	builtSE   string
@@ -31,10 +32,17 @@ func TestMain(m *testing.M) {
 func seBinary(t *testing.T) string {
 	t.Helper()
 	builtOnce.Do(func() {
-		if builtDir, builtErr = os.MkdirTemp("", "se-agent-test"); builtErr != nil {
+		parent, err := os.UserCacheDir()
+		if err != nil {
+			parent = ""
+		}
+		if builtDir, builtErr = os.MkdirTemp(parent, "se-cmd-se-test"); builtErr != nil {
 			return
 		}
 		builtSE = filepath.Join(builtDir, "se")
+		if runtime.GOOS == "windows" {
+			builtSE += ".exe"
+		}
 		var out []byte
 		if out, builtErr = exec.Command("go", "build", "-o", builtSE, ".").CombinedOutput(); builtErr != nil {
 			builtErr = &buildError{builtErr, string(out)}

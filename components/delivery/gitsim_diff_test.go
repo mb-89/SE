@@ -240,16 +240,22 @@ func (s *gitSim) archive(r *simRepo, args []string) (string, *refusal) {
 	return b.String(), nil
 }
 
-// lsTree is `ls-tree [-r] [--name-only] <rev> [--] [<path>...]`: the names of the files under the
-// paths (every file without one), or without -r the entries right below each, as git names them.
+// lsTree is `ls-tree [-r] [-l] [-z] [--name-only] <rev> [--] [<path>...]`: the names of the files
+// under the paths (every file without one), or without -r the entries right below each, as git
+// names them; with -r -l each file's line is `100644 blob <id> <size>\t<name>`, with -z each line
+// ends in NUL (the template engine's read of a ref's templates).
 func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
-	recursive := false
+	recursive, long, nul := false, false, false
 	var rev string
 	var paths []string
 	for _, a := range args {
 		switch {
 		case a == "-r":
 			recursive = true
+		case a == "-l":
+			long = true
+		case a == "-z":
+			nul = true
 		case a == "--" || strings.HasPrefix(a, "-"):
 		case rev == "":
 			rev = a
@@ -261,14 +267,15 @@ func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
 	if !ok {
 		return "", refusedWith(128, "fatal: not a tree object")
 	}
+	files := s.files(id)
 	if len(paths) == 0 && recursive {
-		return lines(sortedKeys(s.files(id))), nil
+		return treeLines(sortedKeys(files), files, long, nul), nil
 	}
 	if len(paths) == 0 {
 		paths = []string{""}
 	}
 	found := map[string]bool{}
-	for _, name := range sortedKeys(s.files(id)) {
+	for _, name := range sortedKeys(files) {
 		for _, path := range paths {
 			rest, under := name, path == ""
 			if !under {
@@ -285,7 +292,25 @@ func (s *gitSim) lsTree(r *simRepo, args []string) (string, *refusal) {
 			}
 		}
 	}
-	return lines(sortedKeys(boolKeys(found))), nil
+	return treeLines(sortedKeys(boolKeys(found)), files, long, nul), nil
+}
+
+// treeLines is ls-tree's answer for names: with long a file's line carries its mode, blob id and
+// size (a folder's is the name alone, as the sim keeps no trees), with nul each line ends in NUL.
+func treeLines(names []string, files map[string]string, long, nul bool) string {
+	var out strings.Builder
+	for _, name := range names {
+		if text, file := files[name]; long && file {
+			fmt.Fprintf(&out, "100644 blob %s %7d\t", blobID(text), len(text))
+		}
+		out.WriteString(name)
+		if nul {
+			out.WriteByte(0)
+		} else {
+			out.WriteByte('\n')
+		}
+	}
+	return out.String()
 }
 
 // diffWorkingTree is `diff --name-only <rev>`: the tracked files (of rev or the index) whose

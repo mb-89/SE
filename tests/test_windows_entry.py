@@ -2,7 +2,7 @@
 
 Its choice is one pure function, Select-SeBash, of git's location and the paths that exist; the
 cases below list it. It is PowerShell, so it keeps one entry-point test (the guidance note
-tests-spawn-no-processes), which runs every case in turn and starts the hand-off from PowerShell,
+tests-spawn-no-processes), which runs every case, side by side, and starts the hand-off from PowerShell,
 as a PowerShell hook line would, so it runs only where PowerShell is: the Windows leg of
 kern-platforms runs this file from a PowerShell step, with the hooks' PowerShell lines the build
 writes where se.toml [plugin] powershell_hooks is "handoff". That nothing but that setting names the file runs everywhere.
@@ -15,10 +15,12 @@ import json
 import os
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PureWindowsPath
 
 import pytest
 from child_environment import environment
+from conftest import MACHINE_HOME
 
 PROJECT = Path(__file__).resolve().parents[1]
 HANDOFF = PROJECT / "scripts" / "bash.ps1"
@@ -29,6 +31,15 @@ POWERSHELLS = [shell for shell in ("powershell", "pwsh") if os.name == "nt" and 
 windows = pytest.mark.skipif(not POWERSHELLS, reason="the hand-off runs where PowerShell and Git's bash are: Windows")
 GIT = PureWindowsPath("C:/Program Files/Git")
 WSL = PureWindowsPath("C:/Windows/System32/bash.exe")
+
+
+def side_by_side(function, items: list) -> list:
+    """`function` of each of `items`, run in threads side by side, its answers in the items' order;
+    the first exception, in that order, is raised."""
+    if not items:
+        return []
+    with ThreadPoolExecutor(max_workers=len(items)) as pool:
+        return list(pool.map(function, items))
 
 
 def quoted(text: str) -> str:
@@ -127,10 +138,15 @@ PLACES = ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
 
 def bare_environment(path: list[Path], places: Path | None) -> dict[str, str]:
     """The test's environment with `path` as its whole PATH (every spelling of the name dropped) and,
-    where `places` is given, every usual install place of Git pointing there."""
+    where `places` is given, every usual install place of Git pointing there; where it is not, the
+    machine's own: its LOCALAPPDATA as the session found it, which holds a per-user Git and which
+    the test's own home replaced."""
     spellings = [name for name in environment() if name.upper() == "PATH"]
-    return environment({name: places for name in PLACES} if places is not None else None,
-                       unset=spellings, path=path)
+    if places is not None:
+        changes = {name: places for name in PLACES}
+    else:
+        changes = {name: MACHINE_HOME[name] for name in ("LOCALAPPDATA",) if MACHINE_HOME[name]}
+    return environment(changes, unset=spellings, path=path)
 
 
 def case_with_no_git_bash_it_prints_the_one_install_line(shell: str, folder: Path) -> None:
@@ -210,27 +226,32 @@ def run_hook_line(shell: str, line: str, plugin: bool, folder: Path, project: Pa
 
 def case_a_generated_handoff_hook_line_reaches_its_script_with_its_input_and_exits_0(
         shell: str, folder: Path) -> None:
+    runs = []
     for plugin in (False, True):  # the repository's hooks, a plugin's
         se, project = hook_tree(folder / f"plugin-{plugin}")
-        for command, line in handoff_lines(plugin):
-            result = run_hook_line(shell, line, plugin, se, project)
-            arguments = [f"<{argument}>" for argument in command.split(" ")[1:]]
-            assert (result.returncode, result.stdout.splitlines()) == (0, [*arguments, PAYLOAD]), \
-                (line, result.stderr)
+        runs += [(plugin, se, project, command, line) for command, line in handoff_lines(plugin)]
+    results = side_by_side(lambda run: run_hook_line(shell, run[4], run[0], run[1], run[2]), runs)
+    for (_, _, _, command, line), result in zip(runs, results):
+        arguments = [f"<{argument}>" for argument in command.split(" ")[1:]]
+        assert (result.returncode, result.stdout.splitlines()) == (0, [*arguments, PAYLOAD]), \
+            (line, result.stderr)
 
 
 def case_with_no_git_bash_a_generated_handoff_hook_line_prints_the_install_line_and_exits_0(
         shell: str, folder: Path) -> None:
+    # Only Windows PowerShell's own folder: the line starts it by name, and it holds no bash.
+    starter = Path(shutil.which("powershell") or "").parent
+    runs = []
     for plugin in (False, True):
         se, project = hook_tree(folder / f"plugin-{plugin}")
         places = folder / f"plugin-{plugin}" / "Program Files"
         places.mkdir()
-        # Only Windows PowerShell's own folder: the line starts it by name, and it holds no bash.
-        starter = Path(shutil.which("powershell") or "").parent
-        for command, line in handoff_lines(plugin):
-            result = run_hook_line(shell, line, plugin, se, project, env=bare_environment([starter], places))
-            assert (result.returncode, result.stdout) == (0, ""), (line, result.stderr)
-            assert INSTALL_LINE in result.stderr.splitlines(), (line, result.stderr)
+        env = bare_environment([starter], places)
+        runs += [(plugin, se, project, env, line) for _, line in handoff_lines(plugin)]
+    results = side_by_side(lambda run: run_hook_line(shell, run[4], run[0], run[1], run[2], env=run[3]), runs)
+    for (*_, line), result in zip(runs, results):
+        assert (result.returncode, result.stdout) == (0, ""), (line, result.stderr)
+        assert INSTALL_LINE in result.stderr.splitlines(), (line, result.stderr)
 
 
 CASES = [value for name, value in list(globals().items()) if name.startswith("case_")]
@@ -241,15 +262,21 @@ CASES = [value for name, value in list(globals().items()) if name.startswith("ca
 @pytest.mark.spawns("entry: scripts/bash.ps1")
 def test_bash_ps1_hands_off_from_powershell_to_gits_bash(shell: str, tmp_path: Path) -> None:
     """scripts/bash.ps1's one entry-point test, from each PowerShell: every case above, each in a
-    folder of its own."""
+    folder of its own, side by side, since each PowerShell start takes seconds."""
     assert CASES
-    for case in CASES:
+
+    def failure(case) -> tuple[object, AssertionError] | None:
         folder = tmp_path / case.__name__.removeprefix("case_")[:40]
         folder.mkdir()
         try:
             case(shell, folder)
         except AssertionError as failed:
-            raise AssertionError(f"{case.__name__}: {failed}") from failed
+            return case, failed
+        return None
+    failures = [found for found in side_by_side(failure, CASES) if found]
+    if failures:
+        case, failed = failures[0]
+        raise AssertionError(f"{case.__name__}: {failed}") from failed
 
 
 # What names a script: the plugin build, the layout it generates (for both hosts),

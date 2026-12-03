@@ -301,7 +301,7 @@ func TestTheSoftwareTemplateScaffoldsTheLineEndingsRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attributes, ok := files["app/"+Attributes]
+	attributes, ok := files[filepath.Join("app", Attributes)] // Scaffold names its files natively
 	if !ok {
 		var names []string
 		for name := range files {

@@ -43,7 +43,7 @@ type stopWorld struct {
 
 func newStopWorld(t *testing.T) *stopWorld {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	ownHome(t)
 	t.Setenv("SE_ROOT", seRoot(t))
 	t.Setenv("PATH", t.TempDir()) // no gh
 	delivery.ForgetGh()
@@ -93,12 +93,7 @@ type pullsCall struct{ head, state string }
 // answerPulls signs gh in and answers its listings of the pull requests of each head by state
 // ("open", "all"), none where answers names none: the calls it answered, in order.
 func (w *stopWorld) answerPulls(answers map[pullsCall][]map[string]any) *[]pullsCall {
-	bin := filepath.Join(w.t.TempDir(), "gh")
-	write(w.t, bin, "")
-	if err := os.Chmod(bin, 0o755); err != nil {
-		w.t.Fatal(err)
-	}
-	w.t.Setenv("PATH", filepath.Dir(bin))
+	fakeGh(w.t)
 	delivery.ForgetGh()
 	w.runs.on(gh("auth", "status"), func(delivery.Program) delivery.Done { return delivery.Done{} })
 	calls := &[]pullsCall{}
@@ -480,12 +475,7 @@ func TestStopCheckJudgesTheHookKernHandsItAsTheOneOnStdin(t *testing.T) {
 // test_stop_check_holds_an_unusable_gh_a_while_and_a_usable_one_for_the_process
 func TestStopCheckHoldsAnUnusableGhAWhileAndAUsableOneForTheProcess(t *testing.T) {
 	w := newStopWorld(t)
-	bin := filepath.Join(t.TempDir(), "gh")
-	write(t, bin, "")
-	if err := os.Chmod(bin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", filepath.Dir(bin))
+	fakeGh(t)
 	usable := false
 	asked := 0
 	w.runs.on(gh("auth", "status"), func(delivery.Program) delivery.Done {

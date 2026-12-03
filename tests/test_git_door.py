@@ -1109,6 +1109,8 @@ fi
 """
 
 
+@pytest.mark.spawns("contract: shell, a hooks path's hooks run as git runs them, through the shell git ships "
+                    "on Windows (tests/fake_git.py Hook), behind the state file and in real git")
 def test_git_runs_the_hooks_paths_hooks_with_their_arguments_and_stdin_and_a_refusal_stops_the_command(
         door, tmp_path: Path) -> None:
     root = project(tmp_path)

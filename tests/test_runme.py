@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import generated
@@ -384,20 +385,32 @@ def case_runmes_own_remedy_names_a_runtime_the_runtime_check_could_not_get(box, 
 
 
 CASES = [value for name, value in list(globals().items()) if name.startswith("case_")]
+# The cases that set this process's own PATH, which every other case reads: they run alone, after
+# the rest ran side by side.
+ALONE = (case_runme_gets_a_missing_runtime_from_the_entries_the_runtime_check_writes,
+         case_runmes_own_remedy_names_a_runtime_the_runtime_check_could_not_get)
+
+
+def run_case(case, tmp_path: Path) -> None:
+    folder = tmp_path / case.__name__.removeprefix("case_")[:40]
+    try:
+        case(make_box(folder), folder)
+    except AssertionError as failed:
+        raise AssertionError(f"{case.__name__}: {failed}") from failed
 
 
 @pytest.mark.skipif(BASH is None, reason="RUNME.sh runs in sh")
 @pytest.mark.spawns("entry: RUNME.sh")
 def test_runme_sh_installs_what_its_se_toml_declares_and_runs_the_tool(tmp_path):
     """RUNME.sh's one entry-point test: every case above, each in a folder of its own, against the
-    real RUNME.sh in sh."""
+    real RUNME.sh in sh. The cases run side by side: each starts sh a few times, and on Windows an
+    MSYS sh takes seconds to start, so in turn they took 78 s."""
     assert CASES
-    for case in CASES:
-        folder = tmp_path / case.__name__.removeprefix("case_")[:40]
-        try:
-            case(make_box(folder), folder)
-        except AssertionError as failed:
-            raise AssertionError(f"{case.__name__}: {failed}") from failed
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for running in [pool.submit(run_case, case, tmp_path) for case in CASES if case not in ALONE]:
+            running.result()
+    for case in ALONE:
+        run_case(case, tmp_path)
 
 
 # SE's own declaration.

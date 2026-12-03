@@ -67,15 +67,7 @@ func TestSEsCatalogMakesTheDoorsTools(t *testing.T) {
 // the next call, before the door's renewal; and the core ends its grace after
 // the client hangs up.
 func TestTheMCPDoorStartsTheCoreAndEndsItWithTheSession(t *testing.T) {
-	dir := t.TempDir()
-	se := filepath.Join(dir, "se")
-	if runtime.GOOS == "windows" {
-		se += ".exe"
-	}
-	build := exec.Command("go", "build", "-o", se, ".")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("go build of cmd/se: %v\n%s", err, out)
-	}
+	se := seBinary(t)
 	for _, c := range []struct{ name, asks, wants string }{
 		{"server-discover", "", "2026-07-28"},
 		{"initialize", "2025-11-25", "2025-11-25"},
@@ -226,7 +218,8 @@ mcp = "Lists what waits on the desk; use it to see what to do next."
 	if took := time.Since(stopped); took > 5*time.Second {
 		t.Fatalf("se stop returns %v after it was asked, and wants it at once", took)
 	}
-	if _, how := running(pid, mcp.Renew/2); how != mcp.StartedAgain {
+	again, how := running(pid, mcp.Renew/2)
+	if how != mcp.StartedAgain {
 		t.Fatalf("the door came to the core after se stop %q, and wants %q", how, mcp.StartedAgain)
 	}
 	t.Logf("a call after se stop answered a new core running %v after the stop", time.Since(stopped))
@@ -243,6 +236,13 @@ mcp = "Lists what waits on the desk; use it to see what to do next."
 			t.Fatalf("the core reads %q a minute after the session ended, and wants not running", st.State)
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+	// Windows keeps the core's log open until its process has exited, and the
+	// test's folder can be removed only then: wait for that exit, an event.
+	if runtime.GOOS == "windows" {
+		if p, err := os.FindProcess(again); err == nil {
+			_, _ = p.Wait()
+		}
 	}
 }
 

@@ -36,6 +36,7 @@ KERN = kern_dir(ROOT)  # kern at its pin (tests/conftest.py places it)
 sys.path.insert(0, str(KERN / "python"))
 
 import se_relay  # noqa: E402
+import work_tickets  # noqa: E402
 
 WIRING = """
 [instances.github]
@@ -65,6 +66,14 @@ PAYLOAD = json.dumps({
 def run(*args: str, cwd: Path, stdin: str | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(list(args), cwd=cwd, input=stdin, capture_output=True, text=True,
                           timeout=120, env=child_environment.environment({"UV_SYSTEM_CERTS": "1"}))
+
+
+def unsigned_gh(folder: Path) -> None:
+    """A `gh` in `folder` that is not signed in: every call fails. On Windows a `.cmd`, the name
+    PATH finds there, so the stub shadows a signed-in gh instead of being passed over."""
+    gh = folder / ("gh.cmd" if os.name == "nt" else "gh")
+    gh.write_text("exit 1\n" if os.name == "nt" else "#!/bin/sh\nexit 1\n", encoding="utf-8")
+    gh.chmod(0o755)
 
 
 def test_a_posttooluse_hook_lands_a_snapshot_the_relay_read_writes_to_a_file(
@@ -185,11 +194,8 @@ def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
     kern = se_binary  # the tree's, which SE's door runs in SE's own checkout (scripts/go_door.py)
     checkout = fake_git.init(tmp_path / "se")  # a repository: SE's origin component reads its refs
     for part in ("components", "scripts", ".se/modules/kern"):  # kern: the clone se.toml pins
-        try:
-            (checkout / part).parent.mkdir(parents=True, exist_ok=True)
-            (checkout / part).symlink_to(ROOT / part, target_is_directory=True)
-        except OSError as error:  # Windows without the right to make links
-            pytest.skip(f"no symlink: {error}")
+        (checkout / part).parent.mkdir(parents=True, exist_ok=True)
+        work_tickets.share_folder(ROOT / part, checkout / part)  # a junction where Windows links none
     wiring = (ROOT / "wiring.toml").read_text(encoding="utf-8").replace(
         '[instances.github]\ncomponent = "github"\n',
         '[instances.github]\ncomponent = "github"\nconfig = { backend = "relay" }\n')
@@ -197,8 +203,7 @@ def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
     (checkout / "wiring.toml").write_text(wiring, encoding="utf-8")
     nogh = tmp_path / "bin"  # a gh that is not signed in: the cloud's hand-off
     nogh.mkdir()
-    (nogh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-    (nogh / "gh").chmod(0o755)
+    unsigned_gh(nogh)
     env = child_environment.environment({"UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"})
     env.pop("SE_KERN", None)
     origin, worktree = tmp_path / "origin.git", tmp_path / "wt"  # the branches it reads
@@ -210,7 +215,7 @@ def test_a_streamed_command_runs_as_one_call_its_steps_through_the_relay(
         shutil.copytree(ROOT / "scripts", se / "scripts",
                         ignore=shutil.ignore_patterns("__pycache__"))
         (se / ".se" / "modules").mkdir(parents=True)
-        (se / ".se" / "modules" / "kern").symlink_to(KERN, target_is_directory=True)
+        work_tickets.share_folder(KERN, se / ".se" / "modules" / "kern")
     command = [sys.executable, str(se / "scripts" / "work_tickets.py"), "fleet-check",
                "--repo", "alice/demo", "--worktree", str(worktree)]
 
@@ -348,19 +353,15 @@ def test_integrate_lands_a_pull_request_end_to_end_through_the_relay(
     door(worker, "push", "-q", "origin", "feature/worker")
     head = door(worker, "rev-parse", "HEAD")
     for part in ("components", "scripts", ".se/modules/kern"):  # kern: the clone se.toml pins
-        try:
-            (checkout / part).parent.mkdir(parents=True, exist_ok=True)
-            (checkout / part).symlink_to(ROOT / part, target_is_directory=True)
-        except OSError as error:  # Windows without the right to make links
-            pytest.skip(f"no symlink: {error}")
+        (checkout / part).parent.mkdir(parents=True, exist_ok=True)
+        work_tickets.share_folder(ROOT / part, checkout / part)  # a junction where Windows links none
     wiring = (ROOT / "wiring.toml").read_text(encoding="utf-8").replace(
         '[instances.github]\ncomponent = "github"\n',
         '[instances.github]\ncomponent = "github"\nconfig = { backend = "relay" }\n')
     (checkout / "wiring.toml").write_text(wiring, encoding="utf-8")
     nogh = tmp_path / "bin"  # a gh that is not signed in: the cloud's hand-off
     nogh.mkdir()
-    (nogh / "gh").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-    (nogh / "gh").chmod(0o755)
+    unsigned_gh(nogh)
     env = child_environment.environment({"UV_SYSTEM_CERTS": "1", "PATH": f"{nogh}{os.pathsep}{os.environ['PATH']}"})
     env.pop("SE_KERN", None)
     answers = Landing(origin, head, reported_at(head))

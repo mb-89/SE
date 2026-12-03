@@ -7,6 +7,7 @@ the version the built package reports, with no copy to move."""
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -30,6 +31,15 @@ def go(*args: str, cwd: Path) -> subprocess.CompletedProcess:
                           env=child_environment.environment({"GOFLAGS": goflags}))
 
 
+def gofmt() -> str:
+    """The gofmt of the toolchain `go` runs: a Go installed as a shim (the go-bin package) puts only
+    `go` on PATH, and gofmt stays in its GOROOT's bin."""
+    goroot = go("env", "GOROOT", cwd=ROOT).stdout.strip()
+    found = shutil.which("gofmt", path=str(Path(goroot) / "bin"))
+    assert found, f"no gofmt in {goroot}"
+    return found
+
+
 def test_the_built_go_library_reports_the_version_its_release_toml_names(tmp_path, fake_git_door):
     files = se_new.repository_files(NAME, "go-library", se_new.KINDS["go-library"], ROOT,
                                     ("alice", "alice"))
@@ -41,7 +51,7 @@ def test_the_built_go_library_reports_the_version_its_release_toml_names(tmp_pat
     package = next(path for path in sources if not path.endswith("_test.go"))[:-len(".go")]
 
     # gofmt -l lists nothing, as the library's own CI checks.
-    listed = subprocess.run(["gofmt", "-l", *sources], cwd=library, capture_output=True, text=True,
+    listed = subprocess.run([gofmt(), "-l", *sources], cwd=library, capture_output=True, text=True,
                             timeout=60, env=child_environment.environment({}))
     assert listed.returncode == 0 and listed.stdout == "", listed.stdout + listed.stderr
     for step in (("vet", "./..."), ("test", "./...")):

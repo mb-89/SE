@@ -783,7 +783,7 @@ def test_the_session_finds_se_on_its_path_by_a_stable_name(machine, monkeypatch)
     assert run(machine, "--hook", stdin=START).returncode == 0
     assert f'export PATH="{se_bootstrap.bash_path(machine.home)}/.se/bin:$PATH"\n' in env_file.read_text(encoding="utf-8")
     stable = machine.bin.with_name(NAME + EXE)
-    assert os.access(stable, os.X_OK) and stable.resolve() == machine.bin.resolve()
+    assert os.access(stable, os.X_OK) and os.path.samefile(stable, machine.bin)
 
 
 def test_bash_path_names_a_windows_drive_as_bash_does():

@@ -143,12 +143,18 @@ def stable_name(binary: Path) -> Path:
 
 def link(binary: Path) -> None:
     """`~/.se/bin/<name>` names the version in place, so `se status` works from the session's PATH: a
-    link where the file system makes one, else a copy."""
+    symbolic link where the file system makes one, else a hard link (Windows without the symbolic
+    link privilege), else a copy."""
     stable = stable_name(binary)
     try:
         if stable.is_symlink() or stable.exists():
             stable.unlink()
         stable.symlink_to(binary.name)
+        return
+    except OSError:
+        pass
+    try:
+        os.link(binary, stable)
     except OSError:
         shutil.copy2(binary, stable)
 

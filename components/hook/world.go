@@ -116,11 +116,27 @@ func Look(name, path string) string {
 	return ""
 }
 
-// executable says whether path is a file this user may run (on Windows: a file).
+// executable says whether path is a file this user may run; on Windows, which keeps no execute
+// bit, as Git Bash's `test -x` judges it: a name ending in .exe, .com or .bat, or a text that
+// starts with `#!`.
 func executable(path string) bool {
 	st, err := os.Stat(path)
 	if err != nil || st.IsDir() {
 		return false
 	}
-	return runtime.GOOS == "windows" || st.Mode().Perm()&0o111 != 0
+	if runtime.GOOS != "windows" {
+		return st.Mode().Perm()&0o111 != 0
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".exe", ".com", ".bat":
+		return true
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	head := make([]byte, 2)
+	_, err = io.ReadFull(f, head)
+	return err == nil && string(head) == "#!"
 }

@@ -159,6 +159,12 @@ func install(t *testing.T, root string) string {
 
 func project(t *testing.T) string { return filepath.Join(t.TempDir(), "project") }
 
+// escaped is path as it stands between a JSON string's quotes: a Windows path's backslashes doubled.
+func escaped(path string) string {
+	quoted, _ := json.Marshal(path)
+	return string(quoted[1 : len(quoted)-1])
+}
+
 func equal(t *testing.T, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -242,9 +248,9 @@ func TestAStopNoCommandAnswersGoesToTheStopCheckInProcessWithTheHooksJSON(t *tes
 func TestACopilotEventWithoutAProjectVariableGoesToTheCwdsCoreInSnakeCase(t *testing.T) {
 	f, p := newFake(t), project(t)
 	install(t, p)
-	given := `{"sessionId":"s1","timestamp":1,"cwd":"` + p + `","toolName":"bash","toolArgs":"{}"}`
+	given := `{"sessionId":"s1","timestamp":1,"cwd":"` + escaped(p) + `","toolName":"bash","toolArgs":"{}"}`
 	equal(t, f.hook("PreToolUse", given), result{0, "", ""})
-	handed := `{"session_id":"s1","timestamp":1,"cwd":"` + p + `","tool_name":"bash","toolArgs":"{}"}`
+	handed := `{"session_id":"s1","timestamp":1,"cwd":"` + escaped(p) + `","tool_name":"bash","toolArgs":"{}"}`
 	equal(t, f.kerned, []kernCall{{p, "PreToolUse", handed, false}})
 }
 
@@ -262,7 +268,7 @@ func TestWithoutAProjectVariableOrACwdTheProjectIsTheWorkingDirectory(t *testing
 func TestCopilotsPascalCaseStopReachesStopCheckWithTheHostField(t *testing.T) {
 	// .github/hooks/se.json registers `Stop`: Copilot then sends a Claude-shaped payload.
 	f, p := newFake(t), project(t)
-	given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + p + `","stop_hook_active":false}`
+	given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + escaped(p) + `","stop_hook_active":false}`
 	equal(t, f.hook("Stop", given, "SE_HOOK_HOST=copilot"),
 		result{0, `{"decision": "block", "reason": "from the fallback"}` + "\n", ""})
 	equal(t, string(f.runsOf("stop-check")[0].Stdin), `{"se_host":"copilot",`+given[1:])
@@ -270,10 +276,10 @@ func TestCopilotsPascalCaseStopReachesStopCheckWithTheHostField(t *testing.T) {
 
 func TestACopilotAgentStopFallsBackToStopCheckInSnakeCase(t *testing.T) {
 	f, p := newFake(t), project(t)
-	given := `{"sessionId":"s1","timestamp":1,"cwd":"` + p + `","transcriptPath":"/t","stopReason":"end_turn"}`
+	given := `{"sessionId":"s1","timestamp":1,"cwd":"` + escaped(p) + `","transcriptPath":"/t","stopReason":"end_turn"}`
 	equal(t, f.hook("Stop", given).stdout, `{"decision": "block", "reason": "from the fallback"}`+"\n")
 	equal(t, string(f.runsOf("stop-check")[0].Stdin), `{"se_host":"copilot","session_id":"s1","timestamp":1,"cwd":"`+
-		p+`","transcript_path":"/t","stop_reason":"end_turn"}`)
+		escaped(p)+`","transcript_path":"/t","stop_reason":"end_turn"}`)
 }
 
 // The Stop hook's advice under Copilot (docs/copilot.md "What a session costs"): stop-check's
@@ -282,7 +288,7 @@ func TestACopilotAgentStopFallsBackToStopCheckInSnakeCase(t *testing.T) {
 func TestUnderCopilotAStopsAdviceIsAHookWarningNeverOutput(t *testing.T) {
 	for _, through := range []string{"kern", "fallback"} {
 		f, p := newFake(t), project(t)
-		given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + p + `"}`
+		given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + escaped(p) + `"}`
 		if through == "kern" {
 			install(t, p)
 			f.answer = advice + "\n"
@@ -331,7 +337,7 @@ func clone(t *testing.T, path string) string {
 }
 
 func late(f *fake, project, cwd string, env ...string) result {
-	payload := `{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"` + cwd + `"}`
+	payload := `{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"` + escaped(cwd) + `"}`
 	return f.hook("PostToolUse", payload, append([]string{"CLAUDE_PROJECT_DIR=" + project}, env...)...)
 }
 
@@ -341,7 +347,7 @@ func TestTheFirstHookInALateCheckoutStartsItsCoreOnceAndThenPostsToIt(t *testing
 	checkout := clone(t, filepath.Join(t.TempDir(), "SE"))
 	src := filepath.Join(checkout, "src")
 	equal(t, late(f, p, src), result{0, "", ""})
-	payload := `{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"` + src + `"}`
+	payload := `{"session_id":"s1","hook_event_name":"PostToolUse","cwd":"` + escaped(src) + `"}`
 	equal(t, len(f.started), 1)
 	equal(t, f.started[0].Argv, []string{"/tools/bash", scripts + "/bootstrap.sh", "--hook"})
 	equal(t, f.started[0].Env, []string{"CLAUDE_PROJECT_DIR=" + checkout})
@@ -457,7 +463,7 @@ func TestHookCoreOffUnderCopilotAStopsAdviceIsStillAHookWarning(t *testing.T) {
 	f, p := newFake(t), project(t)
 	install(t, p)
 	f.answers["stop-check"] = advice + "\n"
-	given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + p + `"}`
+	given := `{"hook_event_name":"Stop","session_id":"s1","cwd":"` + escaped(p) + `"}`
 	equal(t, f.hook("Stop", given, "SE_HOOK_HOST=copilot", "SE_HOOK_CORE=off"), result{2, "", said})
 	equal(t, len(f.kerned), 0)
 }

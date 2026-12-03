@@ -129,3 +129,27 @@
   output is, so a non-ASCII character decoded as UTF-8 fails only on Windows.
 - When the Go engine changes the git commands it asks (`ls-tree -r -l -z`, `show --no-textconv <blob>...`),
   teach the fake git and every test stand-in of those commands in the same change; a bypassed battery hides it.
+- Never clear a process-wide `functools.cache` in a test: the next test on that worker refills it
+  under its own fakes (the go door's `shared_path` then built a binary under the fake). Patch a fresh
+  cached copy with `monkeypatch.setattr(module, name, functools.cache(f.__wrapped__))` instead.
+- The suite hands its checkout lock to every pytest worker, so it serializes nothing among them: a
+  build the workers must do once (obs) takes a lock of its own, then a stamp tells the next it is done.
+- An answer that never changes for a commit (does its tree hold a file) is asked of git once per clone
+  and kept in the git directory: one git process per commit cost 0.1 s on Windows, two minutes a run.
+- `--timeout` on the command line only lowers the per-test bounds; time a slow test with
+  `-p no:timeout`, which leaves its marks inert.
+- A test that links folders uses `work_tickets.share_folder` (a junction where Windows makes no
+  symbolic link), never `symlink_to` with a skip; Go's EvalSymlinks does not follow a junction, so
+  hand a Go command a linked path already resolved where its output is compared with Python's.
+- A stub program on Windows is named as PATH finds it there (`gh.cmd`, not `gh`): an extensionless
+  stub is passed over and the machine's signed-in gh answers instead.
+- A routed Go command in a test home finds no installed se and builds one per call, 30 s on Windows;
+  put the tree's se (the `se_binary` fixture's folder) on the child's PATH. Find gofmt in
+  `go env GOROOT`'s bin: a go shim puts only `go` on PATH.
+- Never run `git stash` in a worktree: every worktree of a clone shares one stash stack, so a
+  concurrent `stash pop` elsewhere takes your entry and yours takes theirs; compare a base with a
+  commit or a patch file instead.
+- A Windows-only test setup needs no privilege: link a folder with `_winapi.CreateJunction` and a
+  file with `os.link`, not `symlink_to`, which needs the symbolic link privilege (WinError 1314).
+- The fake git starts a hook by the forward-slash path real git gives it; a backslashed `$0` breaks
+  every hook that finds its folder as `${0%/*}`.

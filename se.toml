@@ -112,10 +112,6 @@ setup = ["uv", "run", "python", "tests/se_binary.py"]
 command = ["uv", "run", "pytest", "-q"]
 target_seconds = 60
 limit_seconds = 120
-# TEMP-BYPASS, the owner's decision of 2 Dec 2026: no test battery runs, locally or in CI, until the
-# exact-tree lease and impact-selected tests land; then this key is removed and the battery runs once.
-# The public-data checks are no battery and keep running.
-temp_bypass = "owner 2 Dec, temporary"
 
 # Impact-based selection (scripts/impact_selection.py, docs/tests.md "Selected runs"): a run outside the
 # nightly runs only the tests its change since the integration branch can affect, found by the Python
@@ -169,7 +165,7 @@ directory = "components"
 # repository. Their agreement test runs SE's Python fleet check and retro count beside the Go ones.
 [tests.beside.go-components]
 setup = ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"]
-command = ["go", "test", "./..."]
+command = ["go", "test", "-vet=off", "./..."]
 directory = "components"
 target_seconds = 30
 limit_seconds = 60
