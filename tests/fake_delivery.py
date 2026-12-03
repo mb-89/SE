@@ -30,8 +30,8 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
     delivery command: the route's probe (`<command> --help`) with 0, each command from `answers` (an
     Answer, its stdout, its exit code, or a handler of the invocation). What a delivery command does
     is its Go tests' (components/delivery), so no Python twin computes it; a command `answers` does
-    not name fails the test, naming it, but `identity`, which the Go command answers itself, loaded
-    into this process (components/cmd/libse), its git through the test's git door: what sync sets
+    not name fails the test, naming it, but `identity`, which the Go command answers itself, in
+    this process's host of the engine (components/cmd/engine-host), its git through the test's git door: what sync sets
     is what the test's repository holds; and the landing's guard (`guard`, which push's field
     report check and integrate ask), answered as a branch that removes nothing (GUARD_PASSES): a
     test of what a caller does with its refusal hands its own answer, which wins."""
@@ -44,7 +44,7 @@ def se_delivery(answers: dict[str, "Answer | str | int | Handler"] | None = None
         if lead not in given and is_delivery_verdict(invocation):
             return delivery_verdict(invocation)  # the verdict store's answer, as without a handler
         if lead not in given and lead == "identity":
-            return se_template(invocation)  # the engine's library runs it, as it runs the templates
+            return se_template(invocation)  # the engine's host runs it, as it runs the templates
         if lead not in given and lead == "guard":
             return Answer(0, GUARD_PASSES)  # what the guard finds is its Go tests' (guard_test.go)
         if lead not in given:

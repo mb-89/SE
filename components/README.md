@@ -252,8 +252,8 @@ template notes and template manifests (`manifest.go`), their checks and answers;
 template, which carries the fill's corrections; the verb `fill` takes either.
 
 - **Its tests.** The package's Go tests hold every rule on fixtures of their own
-  (`fixtures_test.go`, `testdata/`), and SE's Python tests ask the same engine in their own
-  process through the shared library `cmd/libse`, so the engine has one set of answers.
+  (`fixtures_test.go`, `testdata/`), and SE's Python tests ask the same engine through
+  `cmd/engine-host`, one long-lived process per test process, so the engine has one set of answers.
 - **Code a template names.** A template names Python as `<module>:<NAME>`; Go holds its port of
   each name SE's templates use in `References` (`references.go`), `Checkers` and `Extractors`
   (`checkers.go`, `judgment.go`). A name Go holds no port of does
@@ -296,8 +296,8 @@ template, which carries the fill's corrections; the verb `fill` takes either.
   - It is the only template engine (work issue go-template-engine-only): hygiene's checks
     `template-engine` and `template-engine-tests` refuse an import of a Python engine
     (`templates`, `se_templates`) in a script, a component or a test. A test asks the engine in its
-    own process: `cmd/libse` builds it as a shared library, which the process door's fake loads
-    (`tests/fake_processes.py` `se_template`, built by `tests/se_binary.py`).
+    host process: `cmd/engine-host` runs it behind a pipe, which the process door's fake starts once
+    per test process (`tests/fake_processes.py` `se_template`, built by `tests/se_binary.py`).
 - **Where Go answers otherwise.** Python keeps a lone surrogate of a JSON string, Go reads it as
   U+FFFD.
 

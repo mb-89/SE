@@ -102,13 +102,8 @@
   is refused, and `docs` names the unregistered command as `missing`.
 - For an end-to-end check that needs an origin, seed a repository, clone it `--bare` as the
   origin and clone that, rather than running a raw `git push` to populate it: raw pushes are refused even in a scratch repository.
-- Where no C compiler can build `libse`, the test session's setup cannot start; run a pure test
-  file with `pytest --noconftest -n 0` and `PYTHONPATH=scripts`, keeping it free of conftest fixtures.
 - Start a new test file with its template marker (`# se:template se/python-test 1.0.0`) as a new
   script carries `se/python-module`; deliver's claimed-files check refuses an unmarked one at push.
-- Without a C compiler, build `libse` once with zig's: `pip install ziglang` into a scratch venv, then
-  `CGO_ENABLED=1 CC="<python> -m ziglang cc -target x86_64-windows-gnu" go build -buildmode=c-shared`
-  to `tests/se_binary.py library()`; then the real conftest runs the focused tests, not only `--noconftest`.
 - Insert a new test above another's decorators, never between them and its `def`: a `spawns` mark
   that moves to the new test silently fakes the old test's real process and fails it elsewhere.
 - Windows PowerShell's `Set-Content -Encoding utf8` writes a BOM that breaks TOML and Python reads;
@@ -129,3 +124,8 @@
   blocks until the lock is granted; hand the handle to the waiting thread instead.
 - A per-test `timeout` mark outranks `--timeout`; a bounded sample run needs `time_bound.mark`'s cap,
   which conftest takes from the command line.
+- A process fake that stands for a Go program (the se binary, the engine's host) answers UTF-8 bytes
+  (`fake_processes.go_answer`): a text answer is encoded in the locale as a Python child's console
+  output is, so a non-ASCII character decoded as UTF-8 fails only on Windows.
+- When the Go engine changes the git commands it asks (`ls-tree -r -l -z`, `show --no-textconv <blob>...`),
+  teach the fake git and every test stand-in of those commands in the same change; a bypassed battery hides it.
