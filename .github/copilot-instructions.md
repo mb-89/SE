@@ -153,3 +153,10 @@
   file with `os.link`, not `symlink_to`, which needs the symbolic link privilege (WinError 1314).
 - The fake git starts a hook by the forward-slash path real git gives it; a backslashed `$0` breaks
   every hook that finds its folder as `${0%/*}`.
+- A gate test that stops early leaves the process-wide visibility cache cold, so the next test's
+  REST stub fails on a read it never expected (10 s, the gate's bound): fix the first failure of a
+  run before reading the ones after it.
+- A door's new `[[refused]]` entry needs no hook change: the session hook runs the command layer
+  for every call. Wrong: a trigger list that names the entries again; right: declare the entry.
+- Run an ad hoc Python file as `uv run --no-project python <file>`, never bare `python -`: a fresh
+  Windows machine has only the Store alias on PATH (exit 9009).
