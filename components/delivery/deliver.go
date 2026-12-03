@@ -110,6 +110,11 @@ func deliveryNotice(pr int, branch string) (string, error) {
 // fix (work_tickets.py `deliver`).
 func deliver(ctx context.Context, c *call, root string) (int, error) {
 	out := NewFeedback(c.stderr)
+	// A HEAD without a passing suite verdict gains none by merging main: refuse before any read.
+	out.Phase("the suite's verdict on HEAD")
+	if err := requireSuite(ctx, root); err != nil {
+		return 0, err
+	}
 	snapshot, err := delegation.LoadSnapshot(root)
 	if err != nil {
 		return 0, err

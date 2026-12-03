@@ -435,7 +435,7 @@ func TestDeliverWithoutASuiteVerdictRefusesAtOnceNamingTheSuiteAndRunsNone(t *te
 	if code != 1 || !strings.Contains(errs, "deliver runs no suite") || !strings.Contains(errs, "Run work_tickets.py suite --worktree "+f.root) {
 		t.Fatalf("deliver exits %d: %s", code, errs)
 	}
-	if took := time.Since(started); took > 5*time.Second {
+	if took := time.Since(started); took > time.Second {
 		t.Fatalf("the refusal took %s", took)
 	}
 	if suites := f.runs.ran(seScript("work_tickets.py", "suite")); len(suites) != 0 {
