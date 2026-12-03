@@ -109,7 +109,7 @@ func updating(t *testing.T, nested ...map[string]any) *repos {
 	released := pins("3.0.0", "2.0.0")
 	released["docs/upgrading.md"] = "# Upgrading\n\n## SE 2\n\nStep two.\n\n## SE 3\n\nStep three.\n\n## lib 2\n\nLib step.\n"
 	r.git.release(r.upstream, "3.0.0", released)
-	write(t, filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"), "the se binary 2.0.0\n") // the binary 3.0.0 pins, placed
+	write(t, filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"+exe), "the se binary 2.0.0\n") // the binary 3.0.0 pins, placed
 	r.programs.finder = func(dir string, argv []string) (string, string, int) {
 		switch {
 		case holds(argv, "breaking"):
@@ -153,16 +153,15 @@ func pins(version, binary string) map[string]string {
 	}
 }
 
+// exe is the extension of a binary on this platform: .exe on Windows, as a start places it.
+var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
+
 // placed puts the se binary at version into the test home's ~/.se/bin, as a start places it.
 func placed(t *testing.T, version string) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	suffix := ""
-	if runtime.GOOS == "windows" {
-		suffix = ".exe"
-	}
-	path := filepath.Join(home, ".se", "bin", "se-"+version+suffix)
+	path := filepath.Join(home, ".se", "bin", "se-"+version+exe)
 	write(t, path, "")
 	return path
 }
@@ -326,7 +325,7 @@ func TestTheUpdateRestartsTheCoreOnceItMovesSEAndNotWhenSEStays(t *testing.T) {
 	if !ok {
 		t.Fatal(lines)
 	}
-	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0"+exe+", so its components load the moved SE")
 	equal(t, c.bins, []string{old, pinned})
 	equal(t, readFile(t, filepath.Join(runtime, "kern.path")), pinned+"\n")
 	again, _ := start.Update(ctx, w, r.request())
@@ -357,7 +356,7 @@ func TestTheRestartStopsAndStartsEachStandingCoreAndHandsItTheSessionsStart(t *t
 	if failed {
 		t.Fatal(lines)
 	}
-	equal(t, lines, []string{"kern: restarted the core of " + filepath.ToSlash(project) + " with se-1.0.0, so its components load the moved SE"})
+	equal(t, lines, []string{"kern: restarted the core of " + filepath.ToSlash(project) + " with se-1.0.0" + exe + ", so its components load the moved SE"})
 	equal(t, c.ran, [][3]any{{"stop --root " + project, project, ""}, {"start --root " + project + " --home " + se, project, ""},
 		{"hook SessionStart --root " + project, project, filepath.Join(runtime, "kern-session-start.json")}})
 
@@ -423,7 +422,7 @@ func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *
 	c := &cores{answers: map[string][3]any{}}
 	lines, failed := start.RestartCores(ctx, start.World{Run: c.run, Feed: c.feed}, se, project)
 	if !failed || len(c.ran) != 0 || !strings.HasPrefix(lines[0], "kern: the core of "+filepath.ToSlash(project)+
-		" keeps running se-1.0.0, as its pinned binary is not in place: the pinned se 1.1.0 is not in place at ") {
+		" keeps running se-1.0.0"+exe+", as its pinned binary is not in place: the pinned se 1.1.0 is not in place at ") {
 		t.Fatal(lines, c.ran)
 	}
 }
@@ -431,7 +430,7 @@ func TestACoreWhosePinnedBinaryCannotBePlacedKeepsRunningAndTheUpdateSaysWhy(t *
 // placing answers `bootstrap.sh --release-binary` of the moved SE as its start does: the pinned
 // binary put in place, linked nowhere; its calls in order, with the cores' own.
 func placing(t *testing.T, r *repos, c *cores, binaries ...string) (start.World, *[]string) {
-	os.Remove(filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")) // the release's binary, not placed yet
+	os.Remove(filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"+exe)) // the release's binary, not placed yet
 	write(t, filepath.Join(r.se, "scripts", "bootstrap.sh"), "# SE's start up to an interpreter\n")
 	order := &[]string{}
 	moved := r.programs.run
@@ -439,7 +438,7 @@ func placing(t *testing.T, r *repos, c *cores, binaries ...string) (start.World,
 	w.Run = func(ctx context.Context, dir string, argv []string) (string, string, int, error) {
 		if argv[0] == "bash" && holds(argv, "--release-binary") {
 			*order = append(*order, "place")
-			pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")
+			pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"+exe)
 			write(t, pinned, "the se binary 2.0.0\n")
 			os.Chmod(pinned, 0o755)
 			return pinned + "\n", "", 0, nil
@@ -456,13 +455,22 @@ func placing(t *testing.T, r *repos, c *cores, binaries ...string) (start.World,
 	return w, order
 }
 
-// linked is what `~/.se/bin/se` runs: the file its link names, else its copy's content.
+// linked is what `~/.se/bin/se` runs: the file its link names, else the binary beside it whose
+// bytes its copy holds (a copy where the file system makes no link, as on Windows without the
+// right to make one).
 func linked(t *testing.T, r *repos) string {
-	stable := filepath.Join(r.base, "home", ".se", "bin", "se")
+	stable := filepath.Join(r.base, "home", ".se", "bin", "se"+exe)
 	if target, err := os.Readlink(stable); err == nil {
 		return target
 	}
-	return readFile(t, stable)
+	copied := readFile(t, stable)
+	entries, _ := os.ReadDir(filepath.Dir(stable))
+	for _, e := range entries {
+		if !e.IsDir() && e.Name() != filepath.Base(stable) && readFile(t, filepath.Join(filepath.Dir(stable), e.Name())) == copied {
+			return e.Name()
+		}
+	}
+	return copied
 }
 
 func TestTheUpdatePlacesTheMovedReleasesPinnedBinaryBeforeItRestartsTheCoreOnIt(t *testing.T) {
@@ -471,7 +479,7 @@ func TestTheUpdatePlacesTheMovedReleasesPinnedBinaryBeforeItRestartsTheCoreOnIt(
 	// places the moved release's pinned binary first, points ~/.se/bin/se at it, then restarts the
 	// core on it.
 	r := updating(t)
-	pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0")
+	pinned := filepath.Join(r.base, "home", ".se", "bin", "se-2.0.0"+exe)
 	old := filepath.Join(r.base, "home", ".se", "bin", "se-1.0.0")
 	write(t, old, "the se binary 1.0.0\n")
 	runtime := filepath.Join(r.project, ".se", ".runtime")
@@ -485,9 +493,9 @@ func TestTheUpdatePlacesTheMovedReleasesPinnedBinaryBeforeItRestartsTheCoreOnIt(
 	}
 	equal(t, *order, []string{"place", "stop", "start"})
 	equal(t, c.bins, []string{old, pinned})
-	equal(t, linked(t, r), "se-2.0.0")
-	lineWith(t, lines, "se: ~/.se/bin/se runs se-2.0.0, the binary the moved SE pins")
-	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0, so its components load the moved SE")
+	equal(t, linked(t, r), "se-2.0.0"+exe)
+	lineWith(t, lines, "se: ~/.se/bin/se"+exe+" runs se-2.0.0"+exe+", the binary the moved SE pins")
+	lineWith(t, lines, "kern: restarted the core of "+filepath.ToSlash(r.project)+" with se-2.0.0"+exe+", so its components load the moved SE")
 }
 
 func TestTheUpdateWithNoCoreStandingStillPlacesAndLinksTheMovedReleasesBinary(t *testing.T) {
@@ -499,5 +507,5 @@ func TestTheUpdateWithNoCoreStandingStillPlacesAndLinksTheMovedReleasesBinary(t 
 		t.Fatal(lines)
 	}
 	equal(t, *order, []string{"place"})
-	equal(t, linked(t, r), "se-2.0.0")
+	equal(t, linked(t, r), "se-2.0.0"+exe)
 }

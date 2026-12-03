@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -31,7 +32,7 @@ type fixture struct {
 
 func newFixture(t *testing.T, seToml string) *fixture {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	ownHome(t)
 	sim := newGitSim(t)
 	base := t.TempDir()
 	if resolved, err := filepath.EvalSymlinks(base); err == nil {
@@ -162,7 +163,7 @@ func seScript(name, lead string) func(p delivery.Program) bool {
 // gh matches a gh call whose arguments start with words.
 func gh(words ...string) func(p delivery.Program) bool {
 	return func(p delivery.Program) bool {
-		if len(p.Argv) == 0 || filepath.Base(p.Argv[0]) != "gh" || len(p.Argv)-1 < len(words) {
+		if len(p.Argv) == 0 || ghName(filepath.Base(p.Argv[0])) != "gh" || len(p.Argv)-1 < len(words) {
 			return false
 		}
 		for i, w := range words {
@@ -174,14 +175,33 @@ func gh(words ...string) func(p delivery.Program) bool {
 	}
 }
 
+// ghName is an executable's name without the extension Windows gives it.
+func ghName(base string) string {
+	if runtime.GOOS == "windows" {
+		return strings.TrimSuffix(strings.ToLower(base), ".exe")
+	}
+	return base
+}
+
+// fakeGh writes an empty executable gh into a new directory and puts only that directory on
+// PATH: gh.exe on Windows, where a lookup finds only a name with an executable extension.
+func fakeGh(t *testing.T) {
+	t.Helper()
+	name := "gh"
+	if runtime.GOOS == "windows" {
+		name = "gh.exe"
+	}
+	bin := filepath.Join(t.TempDir(), name)
+	write(t, bin, "")
+	if err := os.Chmod(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", filepath.Dir(bin))
+}
+
 // signedIn puts a gh on PATH that `gh auth status` answers signed in.
 func (f *fixture) signedIn() {
-	bin := f.t.TempDir()
-	write(f.t, filepath.Join(bin, "gh"), "")
-	if err := os.Chmod(filepath.Join(bin, "gh"), 0o755); err != nil {
-		f.t.Fatal(err)
-	}
-	f.t.Setenv("PATH", bin)
+	fakeGh(f.t)
 	delivery.ForgetGh()
 	f.t.Cleanup(delivery.ForgetGh)
 	f.runs.on(gh("auth", "status"), func(delivery.Program) delivery.Done { return delivery.Done{} })

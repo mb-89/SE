@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	goruntime "runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -233,6 +234,9 @@ func TestChromiumIsFoundInPlaywrightsInstallsThenOnPath(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	onPath := filepath.Join(bin, "chromium")
+	if goruntime.GOOS == "windows" {
+		onPath += ".exe" // a search of PATH on Windows finds only a name with an executable extension
+	}
 	if err := os.WriteFile(onPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}

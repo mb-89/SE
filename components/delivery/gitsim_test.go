@@ -347,6 +347,12 @@ func treeID(files map[string]string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// blobID is the id git gives a blob of text.
+func blobID(text string) string {
+	h := sha1.Sum([]byte(fmt.Sprintf("blob %d\x00%s", len(text), text)))
+	return hex.EncodeToString(h[:])
+}
+
 func sortedKeys(m map[string]string) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

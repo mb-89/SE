@@ -24,7 +24,7 @@ type repoCase struct {
 
 func newRepoCase(t *testing.T) *repoCase {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	ownHome(t)
 	sim := newGitSim(t)
 	base := t.TempDir()
 	if resolved, err := filepath.EvalSymlinks(base); err == nil {

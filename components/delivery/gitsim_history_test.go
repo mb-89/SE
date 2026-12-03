@@ -265,6 +265,9 @@ func (s *gitSim) push(r *simRepo, args []string) (string, *refusal) {
 }
 
 func (s *gitSim) show(r *simRepo, args []string) (string, *refusal) {
+	if text, ok := s.blobs(args); ok {
+		return text, nil
+	}
 	for _, a := range args {
 		if rev, path, ok := strings.Cut(a, ":"); ok && !strings.HasPrefix(a, "-") {
 			id, found := s.resolve(r, rev)
@@ -296,6 +299,29 @@ func (s *gitSim) show(r *simRepo, args []string) (string, *refusal) {
 		return "", refusedWith(128, "fatal: bad revision '%s'", rev)
 	}
 	return s.format(s.commits[id], format) + "\n", nil
+}
+
+// blobs is `show --no-textconv <blob>...`: the blobs' texts one after the other, where every id
+// it names is a blob of a commit the sim holds.
+func (s *gitSim) blobs(args []string) (string, bool) {
+	if len(args) < 2 || args[0] != "--no-textconv" {
+		return "", false
+	}
+	texts := map[string]string{}
+	for _, c := range s.commits {
+		for _, text := range c.files {
+			texts[blobID(text)] = text
+		}
+	}
+	var out strings.Builder
+	for _, id := range args[1:] {
+		text, ok := texts[id]
+		if !ok {
+			return "", false
+		}
+		out.WriteString(text)
+	}
+	return out.String(), true
 }
 
 func (s *gitSim) format(c *simCommit, format string) string {
