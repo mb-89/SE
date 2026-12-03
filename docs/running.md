@@ -199,11 +199,12 @@ uv run --no-project python <se>/scripts/se_workflows.py write <path>...
     flight or a branch that moved since; its header owns the guards.
   - A branch with commits nothing else keeps stays, and the start report lists it
     ([Leftovers](fleet.md#leftovers)).
-  - SE runs it on a push to main, a closed issue, daily and by hand, and every run sweeps; it uses
-    neither `pull_request`, which GitHub runs for no pull request that conflicts with its base (a
-    worker's does once its landing is on main), nor `pull_request_target`, which GitHub blocks on
-    public repositories by default. A closed pull request's branch goes in the next sweep, through
-    the closed pull request that keeps its commits.
+  - SE runs it on a push to main, a closed issue, daily and by hand, and every run sweeps. A closed
+    pull request's branch goes in the next sweep, through the closed pull request that keeps its
+    commits.
+  - It uses neither `pull_request`, which GitHub runs for no pull request that conflicts with its
+    base (a worker's does once its landing is on main), nor `pull_request_target`, which GitHub
+    blocks on public repositories by default.
   - A project adds a trigger file of its own beside the copy, such as `branch-cleanup-on-close.yml`:
 
 ```yaml
