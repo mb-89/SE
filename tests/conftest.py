@@ -451,6 +451,8 @@ def obs_environment() -> dict[str, str]:
 
 #: The stamp of the last obs build: the inputs it was built from and the module's folder.
 OBS_STAMP = ROOT / ".se" / "obs-ready.json"
+#: The lock of the obs build, beside the checkout's: held by one worker at a time.
+OBS_LOCK = checkout_lock.lock_path(ROOT).with_name("se-obs.flock")
 
 
 def obs_head(directory: Path) -> str:
@@ -516,6 +518,8 @@ def obs(se_binary) -> Path:
         try:
             with battery_log.step("obs: wait for the checkout lock"):
                 held.enter_context(checkout_lock.held(ROOT, SETUP_WAIT_SECONDS))
+                # The suite hands its checkout lock to every worker; this one lets one build at a time.
+                held.enter_context(checkout_lock.exclusive(OBS_LOCK, SETUP_WAIT_SECONDS))
         except TimeoutError as error:
             pytest.fail(str(error))
         if (ready := obs_ready()) is not None:

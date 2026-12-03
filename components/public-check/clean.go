@@ -67,6 +67,22 @@ func cleanKey(patterns []Pattern) string {
 	return hex.EncodeToString(h.Sum(nil))[:24]
 }
 
+// ownLineFolder holds, per set of LineMarkers, the commits whose tree carries one, and those whose
+// tree does not marked by notOwn: OwnLine's answers, which never change for a commit.
+const ownLineFolder = "se-verdicts/public-check-own-line"
+
+const notOwn = "!"
+
+// ownLineStore is OwnLine's store in repo's common git directory; nil where it has none.
+func ownLineStore(repo Repo) *cleanStore {
+	common, err := repo.CommonDir()
+	if err != nil || common == "" {
+		return nil
+	}
+	key := sha256.Sum256([]byte(strings.Join(LineMarkers, "\x00")))
+	return loadClean(filepath.Join(common, filepath.FromSlash(ownLineFolder), hex.EncodeToString(key[:])[:24]))
+}
+
 // openClean is the store of repo's common git directory for patterns; nil where it has none.
 func openClean(repo Repo, patterns []Pattern) *cleanStore {
 	key := cleanKey(patterns)
@@ -125,4 +141,3 @@ func (s *cleanStore) save() {
 	defer file.Close()
 	file.WriteString(strings.Join(s.added, "\n") + "\n")
 }
-

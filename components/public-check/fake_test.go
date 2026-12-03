@@ -46,6 +46,7 @@ type fakeRepo struct {
 	origin  string
 	remotes []string
 	shallow map[string]bool
+	holds   int // the Holds calls, each one git process for the real repository
 }
 
 // repos is every fake a test opened, by its folder; Open answers them.
@@ -509,6 +510,7 @@ func (r *fakeRepo) Parents() ([][]string, error) {
 }
 
 func (r *fakeRepo) Holds(rev, path string) bool {
+	r.holds++
 	sha, ok := r.resolve(rev)
 	if !ok {
 		return false
