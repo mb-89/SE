@@ -129,3 +129,12 @@
   output is, so a non-ASCII character decoded as UTF-8 fails only on Windows.
 - When the Go engine changes the git commands it asks (`ls-tree -r -l -z`, `show --no-textconv <blob>...`),
   teach the fake git and every test stand-in of those commands in the same change; a bypassed battery hides it.
+- Never clear a process-wide `functools.cache` in a test: the next test on that worker refills it
+  under its own fakes (the go door's `shared_path` then built a binary under the fake). Patch a fresh
+  cached copy with `monkeypatch.setattr(module, name, functools.cache(f.__wrapped__))` instead.
+- The suite hands its checkout lock to every pytest worker, so it serializes nothing among them: a
+  build the workers must do once (obs) takes a lock of its own, then a stamp tells the next it is done.
+- An answer that never changes for a commit (does its tree hold a file) is asked of git once per clone
+  and kept in the git directory: one git process per commit cost 0.1 s on Windows, two minutes a run.
+- `--timeout` on the command line only lowers the per-test bounds; time a slow test with
+  `-p no:timeout`, which leaves its marks inert.
