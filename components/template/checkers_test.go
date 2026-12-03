@@ -123,7 +123,7 @@ None
 // tooling questions).
 func questions(t *testing.T) string {
 	t.Helper()
-	block, err := standingQuestionsAt(seCheckout(), "")
+	block, err := standingQuestionsAt(FieldReportCheck{SE: seCheckout()}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

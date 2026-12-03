@@ -48,10 +48,10 @@ func (c *command) checkFiles(paths []string) (int, error) {
 	}
 	se := c.str("se")
 	if se == "" {
-		se = root
+		se = SEFor(root)
 	}
 	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree = root, SERepository, se, false
+	s.root, s.repository, s.se, s.tree, s.templates = root, servedRepository(root, se), se, false, ""
 	s.mu.Unlock()
 	answer, err := filesVerb(context.Background(), FilesRequest{Paths: absolute, Changed: c.str("changed"), Templates: c.str("templates"), SE: se})
 	if err != nil {

@@ -42,7 +42,7 @@ func runVerb(c *cli.Call) int {
 	}
 	s.mu.Lock()
 	s.root, s.repository, s.se = root, c.String("repository"), c.String("se")
-	s.tree, s.at = c.Bool("tree"), c.String("at")
+	s.tree, s.at, s.templates = c.Bool("tree"), c.String("at"), ""
 	s.mu.Unlock()
 	answer, err := Ask(context.Background(), c.Lead, c.Stdin)
 	if err != nil {

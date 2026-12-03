@@ -823,15 +823,6 @@ func templateRepositories(root string) ([]templateRepository, error) {
 	return found, nil
 }
 
-// componentFolder is where the component name is used from for the checkout at root: the machine's
-// [paths] checkout where it has one, else its pinned clone .se/modules/<name>.
-func componentFolder(root, name string) string {
-	if paths, err := localPaths(); err == nil && isDir(paths[name]) {
-		return paths[name]
-	}
-	return filepath.Join(root, ".se", "modules", name)
-}
-
 // LocalPaths is the machine's `[paths]` of ~/.se/local.toml, each checkout by its component's
 // name, resolved as se_modules.py `load_local` resolves them.
 func LocalPaths() (map[string]string, error) { return localPaths() }

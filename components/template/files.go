@@ -358,7 +358,7 @@ func ChangedFiles(ctx context.Context, root, ref, se string) (FilesChecked, erro
 		return FilesChecked{}, err
 	}
 	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree, s.at = absolute, SERepository, "", false, ""
+	s.root, s.repository, s.se, s.tree, s.at, s.templates = absolute, "", se, false, "", ""
 	s.mu.Unlock()
 	return filesVerb(ctx, FilesRequest{Changed: ref, SE: se})
 }

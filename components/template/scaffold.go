@@ -287,12 +287,12 @@ func scaffoldVerb(_ context.Context, req ScaffoldRequest) (Scaffolded, error) {
 // `se component add`, writes them where it scaffolds.
 func ScaffoldOwn(ctx context.Context, se string, req ScaffoldRequest) (map[string]string, error) {
 	s.mu.Lock()
-	root, repository, own, tree, at := s.root, s.repository, s.se, s.tree, s.at
-	s.root, s.repository, s.se, s.tree, s.at = se, SERepository, se, true, ""
+	root, repository, own, tree, at, templates := s.root, s.repository, s.se, s.tree, s.at, s.templates
+	s.root, s.repository, s.se, s.tree, s.at, s.templates = se, SERepository, se, true, "", ""
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		s.root, s.repository, s.se, s.tree, s.at = root, repository, own, tree, at
+		s.root, s.repository, s.se, s.tree, s.at, s.templates = root, repository, own, tree, at, templates
 		s.mu.Unlock()
 	}()
 	req.DryRun = true

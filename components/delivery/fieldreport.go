@@ -311,7 +311,7 @@ func checkedReport(ctx context.Context, root, file string, issueBody *string) (s
 	if err != nil {
 		return "", err
 	}
-	problems, err := fieldReportProblems(report, issueBody, version)
+	problems, err := fieldReportProblems(versionRoot, report, issueBody, version)
 	if err != nil {
 		return "", err
 	}
@@ -342,8 +342,8 @@ func fieldReportError(name string, problems []string) error {
 // departs from SE's pull request template (the template engine's check) and, given the work issue's
 // body, from its evidence gate and its owner steps; the open points a review left on the report's
 // Branch tip are no requirement it delivers.
-func fieldReportProblems(body string, issueBody *string, version *[3]int) ([]string, error) {
-	check := template.FieldReportCheck{SE: SE(), Version: version}
+func fieldReportProblems(root, body string, issueBody *string, version *[3]int) ([]string, error) {
+	check := template.FieldReportCheck{SE: SE(), Root: root, Version: version}
 	issue := ""
 	if issueBody != nil {
 		issue = withoutOpenPoints(*issueBody, template.BranchTip(template.ReportHeader(body)))
@@ -698,7 +698,7 @@ func draftIssue(root, issueFile string) (delegation.Issue, error) {
 // tools read it. authorizedFix writes the explicit issue-free declaration and never reads a
 // snapshot (work_tickets.py `draft_field_report`).
 func draftFieldReport(ctx context.Context, root, file, issueFile string, authorizedFix bool) error {
-	text, err := template.FieldReportTemplate(SE())
+	text, err := template.FieldReportTemplate(template.FieldReportCheck{SE: SE(), Root: root})
 	if err != nil {
 		return err
 	}

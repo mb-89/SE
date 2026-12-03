@@ -382,7 +382,7 @@ func (g *gate) switchOff() bool {
 
 func (g *gate) catalog() (Catalog, error) {
 	s.mu.Lock()
-	s.root, s.repository, s.se, s.tree, s.at = g.se, SERepository, g.se, false, ""
+	s.root, s.repository, s.se, s.tree, s.at, s.templates = g.se, SERepository, g.se, false, "", ""
 	s.mu.Unlock()
 	return CatalogAt(g.se, SERepository, g.se)
 }
