@@ -20,6 +20,7 @@ import child_environment
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import checkout_lock  # noqa: E402
+import engine_host  # noqa: E402
 import se_plugin  # noqa: E402
 import fake_git  # noqa: E402
 import git_door  # noqa: E402
@@ -530,14 +531,14 @@ def place_kern() -> None:
 
 
 def place_tree_builds() -> None:
-    """Build the se binary and the template engine as a shared library of this tree where they are
-    missing (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
+    """Build the se binary and the template engine's host of this tree where they are missing
+    (tests/se_binary.py), once per checkout at a time, under the checkout's lock as kern's
     placement: the suite's setup, before any test collects, as modules ask the engine while they
-    are collected. The process door's fake loads the library to answer `se template` in the test's
-    own process (tests/fake_processes.py `se_template`); SE's door runs the binary for every call a
+    are collected. The process door's fake starts the host once per test process to answer `se
+    template` (tests/fake_processes.py `se_template`); SE's door runs the binary for every call a
     test makes in SE's own checkout (scripts/go_door.py `binaries`), so none builds it under a fake."""
     builds = ((se_binary_build.path(), se_binary_build.build),
-              (se_binary_build.library(), se_binary_build.build_library))
+              (se_binary_build.engine_host(), se_binary_build.build_engine_host))
     if all(target.is_file() for target, _ in builds):
         return
     if shutil.which("go") is None:
@@ -617,7 +618,9 @@ def pytest_configure(config: pytest.Config) -> None:
                 git_door.use(git_door.RealGit()):  # the builds' key is this checkout's own tree
             place_tree_builds()  # built from components/, with kern at its pin
     with git_door.use(git_door.RealGit()):
-        fake_programs.TEMPLATE_ENGINE = se_binary_build.library()  # every process's fake loads it
+        engine_host.PATH = se_binary_build.engine_host()  # every process starts its own
+    with battery_log.step("start the template engine's host"):
+        engine_host.start()  # before any test, so no test's spawn count holds its start
     config.pluginmanager.register(GuardReports(), "se-guard-reports")
     order_by_file_seconds(config)
     reports = os.environ.get(REPORTS_VARIABLE)

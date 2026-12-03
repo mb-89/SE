@@ -19,9 +19,9 @@ why = "the Go components' tests on one GitHub snapshot, and the Go reading of SE
 original = []
 why = "the se binary, which carries the components and their command-line verbs"
 
-[ports."cmd/libse"]
+[ports."cmd/engine-host"]
 original = []
-why = "the template engine as a shared library, which SE's Python tests load to ask it in their own process (tests/fake_processes.py)"
+why = "the template engine as one long-lived process per test process, which SE's Python tests ask over a pipe (tests/fake_processes.py)"
 
 [ports."cmd/review-due"]
 original = []

@@ -27,6 +27,7 @@ import fake_git
 import git_door
 import go_door
 import process_door
+import shell_door
 import work_tickets
 
 pytestmark = pytest.mark.usefixtures("fake_git_door")
@@ -88,9 +89,12 @@ class ThreadedProcesses:
         self.hooks: list[Path] = []
 
     def run(self, argv, options) -> subprocess.CompletedProcess:
-        if Path(argv[0]).parent.name == work_tickets.HOOKS_FOLDER:
-            self.hooks.append(Path(argv[0]))
-            return hook_answer(argv)
+        # git starts a hook itself, or through the shell it ships where the platform cannot (Windows)
+        hook = next((index for index, word in enumerate(argv[:2])
+                     if Path(word).parent.name == work_tickets.HOOKS_FOLDER), None)
+        if hook is not None:
+            self.hooks.append(Path(argv[hook]))
+            return hook_answer(argv[hook:])
         pytest.fail(f"the starting tree's test runs no program: {argv}", pytrace=False)
 
     def start(self, argv: list[str], options: dict) -> ChildInThread:
@@ -241,7 +245,7 @@ def test_a_landing_whose_branch_changes_its_hooks_pushes_through_the_starting_tr
         return pushed.returncode
 
     backend = ThreadedProcesses(landing)
-    with process_door.use(backend):
+    with process_door.use(backend), shell_door.use(backend):
         code = work_tickets.main(["integrate", "7", "--worktree", str(root)])
 
     assert code == 0, capsys.readouterr().err
