@@ -127,7 +127,8 @@ everything = ["pyproject.toml", "uv.lock", "components/go.mod", "components/go.s
 "templates/" = ["tests/test_template_door.py", "tests/test_code_templates.py"]
 "skills/" = ["tests/test_se_plugin.py", "tests/test_agent_definitions.py"]
 "agents/" = ["tests/test_se_plugin.py", "tests/test_agent_definitions.py"]
-"docs/" = ["tests/test_docs.py", "tests/test_references.py"]
+"docs/" = ["tests/test_docs.py", "tests/test_doc_coverage.py", "tests/test_references.py"]
+"docs.md" = ["tests/test_docs.py", "tests/test_doc_coverage.py"]
 
 # A conftest fixture and the paths it reads: a test that uses it depends on them (se_binary builds the
 # se binary from components/).
