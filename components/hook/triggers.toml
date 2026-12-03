@@ -17,12 +17,5 @@ github_file_tools = ["push_files", "create_or_update_file"]
 # (the gate's SessionTools).
 session_tools = ["create_session"]
 
-# The command layer (components/template commandlayer.go, the doors' block list), which no switch turns off:
-# a shell call naming `git` as a word whose command holds one of git_writes, and a GitHub tool of
-# vc_tools. Every git entry of the block list holds a word of git_writes and every tool entry is in
-# vc_tools (components/template/commandlayer_test.go).
-git_writes = ["push", "no-verify", "commit"]
-vc_tools = ["update_pull_request_branch", "enable_pr_auto_merge"]
-
 # The input keys of a shell tool, whose string the shell reader reads (the gate's ShellKeys).
 shell_keys = ["command", "input", "script"]

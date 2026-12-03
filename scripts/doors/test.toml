@@ -1,0 +1,22 @@
+# The test door: every test run goes through the one test command, `work_tickets.py suite`, which
+# selects the tests a change reaches, runs them resumably by file and package and logs its progress;
+# the suite starts the runners itself, as child processes no hook sees. Read by `se doors`
+# (components/checks/doors.go), whose documentation owns the keys.
+door = "test"
+level = "error"
+files = ["scripts/work_tickets.py"]
+
+# The test runners an agent's shell call is refused before it runs (scripts/version_control.py owns
+# the keys; the command layer reads launchers through, so `python -m pytest`, `uv run pytest` and
+# `uvx pytest` are `pytest` here).
+[[refused]]
+shell = ["pytest"]
+use = "`work_tickets.py suite --worktree .`, the one test command: it runs the tests your change reaches, resumably, with its progress log (`--full` runs every suite)"
+
+[[refused]]
+shell = ["py.test"]
+use = "`work_tickets.py suite --worktree .`, the one test command: it runs the tests your change reaches, resumably, with its progress log (`--full` runs every suite)"
+
+[[refused]]
+shell = ["go", "test"]
+use = "`work_tickets.py suite --worktree .`, the one test command: it runs the Go packages your change reaches, resumably, with its progress log (`--full` runs every suite)"

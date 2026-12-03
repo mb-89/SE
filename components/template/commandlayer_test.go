@@ -1,6 +1,7 @@
 package template
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,14 +19,14 @@ import (
 
 var gitWord, gh = "gi" + "t", "g" + "h" // in halves, so this file is no reach of SE's own doors
 
-func blockList(t *testing.T) []RefusedWrite {
+func blockList(t *testing.T) Doors {
 	t.Helper()
 	se, _ := filepath.Abs(filepath.Join("..", ".."))
-	entries, err := BlockList(filepath.Join(se, "scripts", "doors"))
-	if err != nil || len(entries) == 0 {
-		t.Fatalf("the block list: %d entries, %v", len(entries), err)
+	doors, err := ReadDoors(filepath.Join(se, "scripts", "doors"))
+	if err != nil || len(doors.Refused) == 0 || len(doors.Shells) == 0 {
+		t.Fatalf("the block list: %d entries, %d shells, %v", len(doors.Refused), len(doors.Shells), err)
 	}
-	return entries
+	return doors
 }
 
 func shellCall(tool, command string) ToolCall {
@@ -70,9 +71,9 @@ func sample(t *testing.T, entry RefusedWrite) ToolCall {
 func TestEachEntryOfTheBlockListRefusesItsWriteNamingItsReplacementAndDeclaration(t *testing.T) {
 	entries := blockList(t)
 	apis := map[string]bool{}
-	for _, entry := range entries {
+	for _, entry := range entries.Refused {
 		said := CommandRefusal(entries, sample(t, entry))
-		if !strings.HasPrefix(said, "`") || !strings.Contains(said, "raw version-control write, refused before it runs") ||
+		if !strings.HasPrefix(said, "`") || !strings.Contains(said, "is refused before it runs: the "+entry.Door+" door owns it") ||
 			!strings.Contains(said, "Use instead: "+entry.Use) || !strings.Contains(said, "scripts/doors/"+entry.Door+".toml") {
 			t.Errorf("%s %v: %q", entry.Door, entry.Shell, said)
 		}
@@ -107,7 +108,7 @@ func TestARawWriteIsRefusedHoweverItIsTyped(t *testing.T) {
 		{"Bash", gh + " api graphql -f query='mutation { mergePullRequest(input:{}) { x } }'", gh + " api graphql (mergePullRequest)"},
 		{"powershell", "& 'C:\\Program Files\\Git\\cmd\\" + gitWord + ".exe' push", gitWord + " push"}, // PowerShell's call operator
 	} {
-		if got := CommandRefusal(entries, shellCall(c.tool, c.command)); !strings.HasPrefix(got, "`"+c.typed+"` is a raw version-control write") {
+		if got := CommandRefusal(entries, shellCall(c.tool, c.command)); !strings.HasPrefix(got, "`"+c.typed+"` is refused before it runs") {
 			t.Errorf("%s: %q", c.command, got)
 		}
 	}
@@ -150,16 +151,14 @@ func TestAPowerShellCommandKeepsTheBackslashesOfAWindowsPath(t *testing.T) {
 	}
 }
 
-// The session hook's filter hands the layer every write the block list refuses, and the gate the
-// calls it judges: exactly its tools and the strings of the shell reader's input keys.
-func TestTheHooksFilterHandsOnEveryWriteTheBlockListRefuses(t *testing.T) {
+// The session hook's filter hands the gate the calls it judges: exactly its tools and the strings of
+// the shell reader's input keys. The command layer needs no filter: the hook runs it for every call.
+func TestTheHooksFilterListsAreTheGates(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "hook", "triggers.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var triggers struct {
-		GitWrites       []string `toml:"git_writes"`
-		VCTools         []string `toml:"vc_tools"`
 		ShellKeys       []string `toml:"shell_keys"`
 		GateTools       []string `toml:"gate_tools"`
 		FileTools       []string `toml:"file_tools"`
@@ -168,22 +167,6 @@ func TestTheHooksFilterHandsOnEveryWriteTheBlockListRefuses(t *testing.T) {
 	}
 	if err := toml.Unmarshal(data, &triggers); err != nil {
 		t.Fatal(err)
-	}
-	for _, entry := range blockList(t) {
-		switch {
-		case len(entry.Shell) > 0 && entry.Shell[0] == gitWord:
-			spelled, found := strings.Join(append(append([]string{}, entry.Shell...), entry.Options...), " "), false
-			for _, word := range triggers.GitWrites {
-				found = found || strings.Contains(spelled, word)
-			}
-			if !found {
-				t.Errorf("the hook's git_writes misses %q", spelled)
-			}
-		case len(entry.Shell) > 0 && entry.Shell[0] != gh:
-			t.Errorf("a shell entry runs %s, neither of the two words the hook reads", entry.Shell[0])
-		case entry.Tool != "" && !in(entry.Tool, triggers.VCTools):
-			t.Errorf("the hook's vc_tools misses %s", entry.Tool)
-		}
 	}
 	for _, list := range []struct {
 		name        string
@@ -198,5 +181,117 @@ func TestTheHooksFilterHandsOnEveryWriteTheBlockListRefuses(t *testing.T) {
 		if strings.Join(hook, " ") != strings.Join(list.gates, " ") {
 			t.Errorf("the hook's %s %v are not the gate's %v", list.name, list.hook, list.gates)
 		}
+	}
+}
+
+// The test door: only the one test command runs tests, however a test runner is launched.
+func TestATestRunnerIsRefusedNamingTheOneTestCommand(t *testing.T) {
+	doors := blockList(t)
+	py, gotest := "py"+"test", "go"+" test"
+	for _, c := range []struct{ tool, command, typed string }{
+		{"Bash", py + " tests/test_x.py -q", py},
+		{"Bash", "python -m " + py + " -n 0 tests", py},
+		{"Bash", "/w/.venv/bin/python3.12 -X utf8 -m " + py, py},
+		{"powershell", `C:\w\.venv\Scripts\python.exe -m ` + py, py},
+		{"Bash", "uv run " + py + " -k x", py},
+		{"Bash", "uv run --no-sync --with " + py + "-xdist " + py, py},
+		{"Bash", "uv run --no-project python -m " + py, py},
+		{"Bash", "uv run -m " + py, py},
+		{"Bash", "uvx " + py, py},
+		{"Bash", "cd components && " + gotest + " ./hook/", gotest},
+		{"powershell", "cd components; " + gotest + " -run TestX ./template/", gotest},
+	} {
+		got := CommandRefusal(doors, shellCall(c.tool, c.command))
+		if !strings.HasPrefix(got, "`"+c.typed+"` is refused before it runs: the test door owns it") || !strings.Contains(got, "work_tickets.py suite") {
+			t.Errorf("%s: %q", c.command, got)
+		}
+	}
+	for _, command := range []string{
+		"uv run --no-project python scripts/work_tickets.py suite --worktree .", "go build ./...", "go vet ./template/",
+		"echo " + py, "uv run python scripts/x.py", gitWord + " log --grep " + py, "uv sync",
+	} {
+		if got := CommandRefusal(doors, shellCall("Bash", command)); got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+}
+
+// The shell door: a shell it declares, started with a command, is read as a shell call of its own.
+func TestAShellStartedWithACommandIsReadThrough(t *testing.T) {
+	doors := blockList(t)
+	encoded := func(command string) string {
+		var data []byte
+		for _, r := range command {
+			data = append(data, byte(r), 0)
+		}
+		return base64.StdEncoding.EncodeToString(data)
+	}
+	for _, c := range []struct{ tool, command, typed string }{
+		{"powershell", "pwsh -NoProfile -Command \"" + gitWord + " push\"", gitWord + " push"},
+		{"powershell", "powershell.exe -c 'cd /w; " + gh + " pr merge 5'", gh + " pr merge"},
+		{"powershell", "pwsh -EncodedCommand " + encoded(gitWord+" push origin x"), gitWord + " push"},
+		{"Bash", "cmd /c \"" + gitWord + " push\"", gitWord + " push"},
+		{"Bash", "bash -lc '" + "py" + "test -q'", "py" + "test"},
+		{"Bash", "sh -c \"bash -c 'pwsh -c " + gitWord + " push'\"", gitWord + " push"},
+	} {
+		if got := CommandRefusal(doors, shellCall(c.tool, c.command)); !strings.HasPrefix(got, "`"+c.typed+"` is refused before it runs") {
+			t.Errorf("%s: %q", c.command, got)
+		}
+	}
+	for _, command := range []string{"pwsh -NoProfile -File build.ps1", "cmd /c dir", "bash -c 'ls -la'", "pwsh -c Get-ChildItem"} {
+		if got := CommandRefusal(doors, shellCall("Bash", command)); got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+}
+
+// The shell door: inline Python that uses what an error door owns is refused, naming that door.
+func TestInlineCodeUsingAnErrorDoorsEntryIsRefusedNamingTheDoor(t *testing.T) {
+	doors := blockList(t)
+	run := "subprocess" + ".run"
+	for _, c := range []struct{ tool, command, use string }{
+		{"Bash", "python -c \"import subprocess; " + run + "(['" + gitWord + "', 'push'])\"", "call " + run},
+		{"Bash", "uv run --no-project python -c 'from subprocess import run as r; r([1])'", "call " + run},
+		{"Bash", "python3 -c 'import os; os . system(\"x\")'", "call os.system"},
+		{"Bash", "python - <<'EOF'\nimport subprocess as s\ns.Popen(['x'])\nEOF", "call subprocess.Popen"},
+		{"powershell", "@'\nimport os\nos.startfile(\"x\")\n'@ | python -", "call os.startfile"},
+		{"Bash", "echo 'import asyncio; asyncio.create_subprocess_exec(1)' | python", "call asyncio.create_subprocess_exec"},
+	} {
+		got := CommandRefusal(doors, shellCall(c.tool, c.command))
+		if !strings.Contains(got, "is refused before it runs: its inline code uses "+c.use+", which only the process door may use") ||
+			!strings.Contains(got, "scripts/process_door.py") {
+			t.Errorf("%s: %q", c.command, got)
+		}
+	}
+	for _, command := range []string{
+		"python -c 'import json; print(json.dumps(1))'", "python -c 'import time; print(time.time())'", // clock is a warn door
+		"python -c 'print(\"subprocess\")'", "python scripts/x.py -c 'subprocess.run(1)'", "python -m json.tool x.json",
+	} {
+		if got := CommandRefusal(doors, shellCall("Bash", command)); got != "" {
+			t.Errorf("%s: %q", command, got)
+		}
+	}
+}
+
+// A declaration that cannot be read refuses what the layer judges, and leaves a file tool free.
+func TestUnreadableDeclarationsRefuseAShellCallAndLeaveAFileToolFree(t *testing.T) {
+	se := t.TempDir()
+	folder := filepath.Join(se, "scripts", "doors")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "git.toml"), []byte("door = \"git\"\n[[refused]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shell := []byte(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`)
+	if got := CommandLayer(se, shell); !strings.Contains(got, `"deny"`) || !strings.Contains(got, "git.toml") {
+		t.Errorf("shell: %q", got)
+	}
+	if got := CommandLayer(se, []byte(`{"tool_name":"Edit","tool_input":{"file_path":"x"}}`)); got != "" {
+		t.Errorf("file tool: %q", got)
+	}
+	refused := []byte(`{"tool_name":"Bash","tool_input":{"command":"` + gitWord + ` push"}}`)
+	if got := CommandLayer(filepath.Join("..", ".."), refused); !strings.Contains(got, `"permissionDecision": "deny"`) {
+		t.Errorf("the hook's answer: %q", got)
 	}
 }

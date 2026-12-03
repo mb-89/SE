@@ -19,6 +19,11 @@
 //     process (World.Beat, components/delegation's Beat, which `se issues beat` runs too), its
 //     line appended to .se/work/beat.log, claimed by .se/work/beat.claim for ten minutes; before
 //     it is due the hook reads that one file and runs nothing.
+//   - The command layer (components/template commandlayer.go), the doors' block list: every
+//     PreToolUse goes to it first, whatever any switch says; its refusal is the whole answer, and
+//     nothing else runs for that call (no beat, no gate, no kern).
+//   - A hard bound (Bound): an event not decided within it is answered with nothing on stdout
+//     and a line on stderr, exit code 0; the command layer's refusal is decided before it.
 //   - The template gate (docs/templating.md "Templates"): a PreToolUse the triggers hand on
 //     (gate.go) runs the template gate in this process (components/template, gate.go), whose answer wins; where it answers nothing, kern's
 //     answer to the same call stands. SE_TEMPLATES_GATE=off skips the template layer only.
@@ -37,6 +42,7 @@ package hook
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -56,6 +62,21 @@ const (
 	Unanswered = 3
 	StopWait   = 10 * time.Second
 )
+
+// PreToolUseBound is how long a PreToolUse may take, the template gate's own bound (10 s) and
+// kern's answer within it; EventBound is every other event's, a stop's wait and its check within it.
+const (
+	PreToolUseBound = 15 * time.Second
+	EventBound      = time.Minute
+)
+
+// Bound is how long the hook may take for event before it answers without the rest.
+func Bound(event string) time.Duration {
+	if event == "PreToolUse" {
+		return PreToolUseBound
+	}
+	return EventBound
+}
 
 // ClaimFor is how long a claim (a late start's, a beat's) holds before it is taken anew.
 const ClaimFor = 10 * time.Minute
@@ -78,6 +99,11 @@ type World struct {
 	Pwd string
 	// Now is the clock.
 	Now func() time.Time
+	// After is the clock's timer, which fires once d has passed (time.After where nil).
+	After func(d time.Duration) <-chan time.Time
+	// Refuse is the command layer's answer for a PreToolUse payload, judged by the doors of the SE
+	// checkout se (components/template CommandLayer): the deny, or "" where the call passes.
+	Refuse func(se string, payload []byte) string
 	// Kern posts the event to the core in root, kern's `hook` verb: with stop, waiting StopWait and
 	// answering Unanswered where no command answers. It answers kern's stdout and exit code.
 	Kern func(root, event string, payload []byte, stop bool) (string, int)
@@ -120,8 +146,43 @@ type hook struct {
 	posting  bool
 }
 
-// Serve decides one event and answers the hook's exit code, its output on stdout and stderr.
+// Serve decides one event and answers the hook's exit code, its output on stdout and stderr: a
+// PreToolUse the command layer refuses at once, every other answer within Bound.
 func Serve(w World, r Request, stdout, stderr io.Writer) int {
+	if r.Event == "PreToolUse" && w.Refuse != nil {
+		if said := strings.TrimRight(w.Refuse(filepath.Dir(r.Scripts), r.Payload), "\n"); said != "" {
+			fmt.Fprintln(stdout, said)
+			return 0
+		}
+	}
+	after := w.After
+	if after == nil {
+		after = time.After
+	}
+	var out, errs bytes.Buffer
+	done := make(chan int, 1)
+	go func() {
+		defer func() {
+			if recover() != nil {
+				out.Reset()
+				errs.Reset()
+				done <- 0
+			}
+		}()
+		done <- serve(w, r, &out, &errs)
+	}()
+	select {
+	case code := <-done:
+		stdout.Write(out.Bytes())
+		stderr.Write(errs.Bytes())
+		return code
+	case <-after(Bound(r.Event)):
+		fmt.Fprintf(stderr, "se session-hook: %s not decided within %s; answered with nothing\n", r.Event, Bound(r.Event))
+		return 0
+	}
+}
+
+func serve(w World, r Request, stdout, stderr io.Writer) int {
 	h := &hook{w: w, r: r}
 	h.table, _ = hosts.Read(filepath.Join(r.Scripts, "hosts.sh"))
 	h.text, h.host = h.table.Payload(string(r.Payload), w.Env)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"se/components/hook"
+	"se/components/template"
 )
 
 // The session hook's decisions, each against a world whose kern, programs and starts answer
@@ -49,6 +50,8 @@ type fake struct {
 	tools   map[string]bool
 	answers map[string]string
 	wrapped []string // each event handed to the session's own end: event, project, SE, payload
+	refused []string // each payload the command layer judged
+	after   func(time.Duration) <-chan time.Time
 }
 
 // ran is one in-process check the hook ran, `<se> gate` or `<se> stop-check`, and the payload it
@@ -102,6 +105,12 @@ func (f *fake) world() hook.World {
 		Wrapup: func(event, root, se string, payload []byte) {
 			f.wrapped = append(f.wrapped, strings.Join([]string{event, root, se, string(payload)}, " | "))
 		},
+		// the real command layer, by the doors of the launcher's SE
+		Refuse: func(se string, payload []byte) string {
+			f.refused = append(f.refused, string(payload))
+			return template.CommandLayer(se, payload)
+		},
+		After: f.after,
 	}
 }
 
@@ -526,24 +535,96 @@ func TestFileToolsRunNoGateWithoutTheStartsLineAndOnlyInTheProjectWithIt(t *test
 	write(t, line, "write\n") // the retired switch's line
 	f.hook("PreToolUse", calls[0])
 	equal(t, len(f.runsOf("gate")), 5)
-	// The command layer (scripts/version_control.py) has no switch: a `git` call holding a word of
-	// git_writes, a `gh` call and a GitHub tool of vc_tools reach the gate with SE_TEMPLATES_GATE=off
-	// too, while a git read and a guarded template write under the switch cost what they did.
+	// The command layer has no switch and needs no trigger: the hook runs it first for every call,
+	// and its refusal is the whole answer, no gate run and kern not told.
+	kerned := len(f.kerned)
 	writes := []string{fileEvent("Bash", map[string]any{"command": "cd /w && git push -u origin x"}),
 		fileEvent("Bash", map[string]any{"command": "git commit -nm wip"}),
 		fileEvent("bash", map[string]any{"command": "git merge --no-verify main"}),
 		fileEvent("Bash", map[string]any{"command": "gh pr merge 5"}),
 		fileEvent("mcp__github__update_pull_request_branch", map[string]any{"owner": "o", "repo": "r", "pullNumber": 5})}
 	for _, e := range writes {
-		f.hook("PreToolUse", e, "SE_TEMPLATES_GATE=off")
+		if got := f.hook("PreToolUse", e, "SE_TEMPLATES_GATE=off"); !strings.Contains(got.stdout, `"permissionDecision": "deny"`) {
+			t.Fatalf("%s: %#v", e, got)
+		}
 	}
-	equal(t, len(f.runsOf("gate")), 5+len(writes))
+	equal(t, len(f.runsOf("gate")), 5)
+	equal(t, len(f.kerned), kerned)
 	for _, e := range []string{fileEvent("Bash", map[string]any{"command": "git status"}),
 		fileEvent("Bash", map[string]any{"command": "git log -3"}), fileEvent("Bash", map[string]any{"command": "echo pushed"}),
+		fileEvent("Bash", map[string]any{"command": "gh pr view 5"}),
 		fileEvent("mcp__github__create_pull_request", map[string]any{"owner": "o", "repo": "r", "body": "x"})} {
 		f.hook("PreToolUse", e, "SE_TEMPLATES_GATE=off")
 	}
-	equal(t, len(f.runsOf("gate")), 5+len(writes))
+	equal(t, len(f.runsOf("gate")), 5)
+	equal(t, len(f.kerned), kerned+5)
+}
+
+// The doors block, each proven through the hook with the real command layer: a refused call
+// answers its remedy at once, an allowed one passes on.
+func TestEachDoorBlocksThroughTheHookAndLetsItsAllowedCallPass(t *testing.T) {
+	f, p := newFake(t), project(t)
+	install(t, p)
+	f.env["CLAUDE_PROJECT_DIR"] = p
+	beatDue(t, p, f.now.Add(-time.Minute)) // due, yet a refusal runs no beat
+	shell := func(tool, command string) string { return fileEvent(tool, map[string]any{"command": command}) }
+	cases := []struct{ door, refused, remedy, allowed string }{
+		{"test", shell("Bash", "uv run pytest -q"), "work_tickets.py suite", shell("Bash", "uv run --no-project python scripts/work_tickets.py suite --worktree .")},
+		{"test", shell("powershell", "cd components; go test ./hook/"), "work_tickets.py suite", shell("powershell", "cd components; go vet ./hook/")},
+		{"git", shell("Bash", "git push origin HEAD"), "work_tickets.py push", shell("Bash", "git commit -m wip")},
+		{"git", shell("Bash", "git stash"), "patch file", shell("Bash", "git diff > x.patch")},
+		{"github", shell("Bash", "gh pr create -t x -b y"), "work_tickets.py deliver", shell("Bash", "gh pr view 5")},
+		{"github", fileEvent("mcp__github__enable_pr_auto_merge", map[string]any{"pullNumber": 5}), "work_tickets.py integrate",
+			fileEvent("mcp__github__pull_request_read", map[string]any{"pullNumber": 5})},
+		{"shell", shell("powershell", `pwsh -NoProfile -Command "gh pr merge 5"`), "work_tickets.py integrate", shell("powershell", "pwsh -NoProfile -File build.ps1")},
+		{"process", shell("Bash", `python -c "import subprocess; subprocess.run(['git', 'push'])"`), "the process door (scripts/process_door.py",
+			shell("Bash", `python -c "import json; print(json.dumps(1))"`)},
+	}
+	for _, c := range cases {
+		started := time.Now()
+		got := f.hook("PreToolUse", c.refused)
+		if !strings.Contains(got.stdout, `"permissionDecision": "deny"`) || !strings.Contains(got.stdout, c.remedy) || got.code != 0 {
+			t.Errorf("%s door: %s: %#v", c.door, c.refused, got)
+		}
+		if took := time.Since(started); took > 2*time.Second {
+			t.Errorf("%s door: the refusal took %s", c.door, took)
+		}
+		equal(t, len(f.beats)+len(f.kerned)+len(f.runsOf("gate")), 0)
+	}
+	f.answer = `{"kern": "answer"}` + "\n"
+	for _, c := range cases {
+		if got := f.hook("PreToolUse", c.allowed); got.stdout != `{"kern": "answer"}`+"\n" {
+			t.Errorf("%s door: %s: %#v", c.door, c.allowed, got)
+		}
+	}
+}
+
+// The hook answers within its bound, whatever it waits on: an event not decided in time is
+// answered with nothing, exit code 0, and a line on stderr.
+func TestTheHookAnswersWithinItsBound(t *testing.T) {
+	f, p := newFake(t), project(t)
+	install(t, p)
+	f.env["CLAUDE_PROJECT_DIR"] = p
+	hung := make(chan struct{})
+	defer close(hung)
+	world := f.world()
+	world.Kern = func(string, string, []byte, bool) (string, int) { <-hung; return "late", 2 }
+	fired := make(chan time.Time, 1)
+	var bounds []time.Duration
+	world.After = func(d time.Duration) <-chan time.Time { bounds = append(bounds, d); fired <- time.Now(); return fired }
+	for _, name := range []string{"PreToolUse", "PostToolUse"} {
+		var out, errs bytes.Buffer
+		code := hook.Serve(world, hook.Request{Event: name, Scripts: scripts, Payload: []byte(event)}, &out, &errs)
+		equal(t, result{code, out.String(), errs.String()}, result{0, "", "se session-hook: " + name + " not decided within " + hook.Bound(name).String() + "; answered with nothing\n"})
+	}
+	equal(t, bounds, []time.Duration{hook.PreToolUseBound, hook.EventBound})
+	// a refusal is decided before the bound is set
+	refused := fileEvent("Bash", map[string]any{"command": "git push"})
+	var out bytes.Buffer
+	hook.Serve(world, hook.Request{Event: "PreToolUse", Scripts: scripts, Payload: []byte(refused)}, &out, io.Discard)
+	if !strings.Contains(out.String(), `"deny"`) || len(bounds) != 2 {
+		t.Fatalf("%q %v", out.String(), bounds)
+	}
 }
 
 func TestAFileToolReachesTheGateOnlyForAPathAnOwnedGlobMatches(t *testing.T) {
@@ -632,7 +713,7 @@ func TestTheHookGatesAGhShellCallAndNoOther(t *testing.T) {
 	}
 	equal(t, len(f.runsOf("gate")), 4)
 	// Copilot's toolArgs holds the input as a JSON string.
-	f.hook("PreToolUse", `{"sessionId":"s1","toolName":"bash","toolArgs":"{\"command\":\"gh pr create -b x\"}"}`)
+	f.hook("PreToolUse", `{"sessionId":"s1","toolName":"bash","toolArgs":"{\"command\":\"gh pr comment 5 -b x\"}"}`)
 	equal(t, len(f.runsOf("gate")), 5)
 }
 
@@ -664,7 +745,7 @@ func TestTheGateNeedsNoPython(t *testing.T) {
 	f, p := newFake(t), project(t)
 	f.env["CLAUDE_PROJECT_DIR"] = p
 	f.tools = map[string]bool{}
-	shell := fileEvent("Bash", map[string]any{"command": "gh pr merge 5"})
+	shell := fileEvent("Bash", map[string]any{"command": "gh issue edit 7 --body-file m.md"})
 	f.answers["gate"] = `{"deny": 1}` + "\n"
 	equal(t, f.hook("PreToolUse", shell), result{0, `{"deny": 1}` + "\n", ""})
 	equal(t, len(f.ran), 1)

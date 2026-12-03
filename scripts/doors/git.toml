@@ -12,8 +12,7 @@ calls = []
 literals = []
 
 # The raw git writes an agent's shell call is refused before it runs (scripts/version_control.py owns
-# the keys and the command layer); components/hook/triggers.toml's git_writes holds a word of each entry, so the
-# hook hands such a call on.
+# the keys and the command layer, which the session hook runs for every call).
 [[refused]]
 shell = ["git", "push"]
 use = "`work_tickets.py push` (`deliver` and `integrate` push through it; `integrate` pushes main to each mirror)"
@@ -27,3 +26,12 @@ use = "the same git command without `--no-verify`, once what the hook refuses is
 shell = ["git", "commit"]
 options = ["-n"]
 use = "`git commit` without `-n`, once what the hook refuses is fixed (rule book pub-006)"
+
+[[refused]]
+shell = ["git", "stash"]
+use = "a commit on your branch (`work_tickets.py push` takes it where it must travel), or `git diff` into a patch file: every worktree of a clone shares one stash stack, so another worktree's `stash pop` takes your entry"
+
+[[refused]]
+shell = ["git", "config"]
+options = ["user.name", "user.email"]
+use = "`work_tickets.py identity --worktree .`, which sets the project identity (rule book pub-002)"

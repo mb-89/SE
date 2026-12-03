@@ -237,15 +237,22 @@ always rendered through the template.
   - Where the checkout keeps no private list, the gate warns that it cannot check against it.
   - Examples in public text name nothing real (the guidance note `neutral-example-names`).
 
-Before any template is read, the gate's command layer refuses a raw version-control write and
-names the `work_tickets.py` command that replaces it:
+Before anything else, for every tool call, the session hook runs the command layer, which refuses
+what a door owns and names what to use instead:
 
-- a hand-typed `git push` or `--no-verify`, and `gh pr create`, `gh pr merge`, `gh pr
-  update-branch` or `gh issue create`;
-- a `gh api` write to refs, merges, pull requests or issues, and the GitHub tools SE has a command for.
+- a test runner (`pytest`, `go test`, also as `python -m pytest`, `uv run pytest` or `uvx
+  pytest`): `work_tickets.py suite` is the one test command;
+- a hand-typed `git push`, `--no-verify`, `git stash` or a `git config` of the identity, and
+  `gh pr create`, `gh pr merge`, `gh pr update-branch` or `gh issue create`;
+- a `gh api` write to refs, merges, pull requests or issues, and the GitHub tools SE has a command for;
+- any of these inside a shell the shell door declares (`pwsh -Command`, `cmd /c`, `bash -c`), and
+  inline Python (`python -c`, a heredoc) that uses a call or an import an `error` door owns, such
+  as `subprocess.run`, naming that door.
 
 The doors' block list holds them (`[[refused]]` in `scripts/doors/*.toml`), and
-`scripts/version_control.py` owns its keys. `SE_TEMPLATES_GATE=off` leaves this layer on.
+`scripts/version_control.py` owns its keys; a new entry is enforced as soon as it is declared.
+`SE_TEMPLATES_GATE=off` leaves this layer on. The hook answers every event within its bound (15 s
+for a tool call, a minute for any other); the command layer's refusal is decided before it.
 
 SE's template gate holds the writes an agent sends through the GitHub MCP tools (`issue_write`,
 `add_issue_comment`, `create_pull_request` and the other five of the gate's table)

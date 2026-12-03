@@ -337,14 +337,10 @@ func (g *gate) Judge(text string) (string, error) {
 	}
 	call := ReadToolCall(payload)
 	g.project = checkoutOf(call.Cwd)
-	entries, err := BlockList(filepath.Join(g.se, "scripts", "doors"))
-	if err != nil {
-		g.log(err.Error())
-		return "", nil
+	if refused := CommandLayer(g.se, []byte(text)); refused != "" {
+		return refused, nil
 	}
-	if refused := CommandRefusal(entries, call); refused != "" {
-		return deny(refused), nil
-	}
+	var err error
 	if in(call.Tool, SessionTools) {
 		return g.judgeSession(call), nil
 	}
