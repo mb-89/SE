@@ -1,5 +1,7 @@
 # Learnings
 
+- A direct major-release test must fake the repository name used by the upgrade guide before it
+  checks the live gate; otherwise the guide refusal stops the test before the live check.
 - On Windows, do not run suites in two worktrees of one clone at once: their shared tree-binary
   store can refuse replacement while another suite runs its executable.
 - The Copilot SessionStart answer puts `additionalContext` at the top level, not under

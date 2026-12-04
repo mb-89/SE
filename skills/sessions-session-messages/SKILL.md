@@ -6,14 +6,6 @@ description: 'sessions: Session messages.'
 
 ## Session messages
 
-Every session started by another session reports to its starter unasked when its run ends: what
-was done, where it is, and what the person must decide. Going idle is not a report. The starter's
-prompt names its own chat link and says "report back here when done", in every repository SE starts
-a session in, including projects whose own skills do not know SE.
-
-Wrong: a review finishes, goes idle and waits until the owner asks about it. Right: it finishes,
-messages its starter, then ends.
-
 The receiving chat's status picks how a message is delivered, upward and downward alike: worker
 delivery or completion to its integrator, integrator reports to SE, and orders sent to an agent.
 Look at the receiver's status first (`get_session` or `list_sessions`), then:

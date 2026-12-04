@@ -411,6 +411,7 @@ def test_a_breaking_removal_declared_major_releases_major(checkout):
 def test_a_failed_live_check_stops_a_major_release_before_the_version_moves(checkout, monkeypatch):
     integrate(checkout, "fix/topic-20261106",
               report=declared("major", "- **Breaking:** made the `kind` field required"))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: REMOTE)
     def refuse(root, tag):
         raise work_tickets.QueueError(f"Cannot release {tag}: live check failed")
     monkeypatch.setattr(work_tickets, "live_release_checks", refuse)
