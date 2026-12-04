@@ -318,24 +318,54 @@ def run_gh(root: Path, arguments: list[str]) -> str:
                 root, method, path, data, host), default_rest_repo(root, arguments))
         except rest.GhRestError as error:
             raise QueueError(f"gh {' '.join(arguments[:2])} over REST: {error}") from None
-    feedback.reading("GitHub", ["gh", *arguments])
-    result = process_door.run(
-        [executable, *arguments],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdin=subprocess.DEVNULL,
-        env={**os.environ, **GH_ENVIRONMENT},
-        check=False,
-    )
-    refused = result.returncode != 0 and bool(RATE_LIMITED.search(result.stderr + result.stdout))
-    metrics.door_call(refused)
-    if result.returncode != 0:
+    attempts = GH_READ_ATTEMPTS if gh_read(arguments) else 1
+    for attempt in range(1, attempts + 1):
+        feedback.reading("GitHub", ["gh", *arguments])
+        result = process_door.run(
+            [executable, *arguments],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            env={**os.environ, **GH_ENVIRONMENT},
+            check=False,
+        )
+        output = result.stderr + result.stdout
+        refused = result.returncode != 0 and bool(RATE_LIMITED.search(output))
+        metrics.door_call(refused)
+        if result.returncode == 0:
+            return result.stdout
         detail = failure_detail(result)
-        raise QueueError(f"gh {call_name(arguments)} failed: {detail}")
-    return result.stdout
+        if attempt == attempts or not GH_TRANSIENT.search(output):
+            break
+        seconds = GH_READ_RETRY_SECONDS * attempt
+        print(f"gh {call_name(arguments)}: transient failure (attempt {attempt}/{attempts}); "
+              f"retrying in {seconds} s: {detail}", file=sys.stderr)
+        github_wait(seconds)
+    tried = f" (after {attempts} attempts)" if attempts > 1 and GH_TRANSIENT.search(output) else ""
+    raise QueueError(f"gh {call_name(arguments)} failed{tried}: {detail}")
+
+
+#: A network failure on the way to GitHub, gone on a later try: a read that meets one is retried
+#: within the run (SE, 4 Dec, obs-html #124: one TLS handshake timeout refused a whole integrate).
+GH_TRANSIENT = re.compile(
+    r"TLS handshake timeout|i/o timeout|connection reset|reset by peer|unexpected EOF|"
+    r"timeout awaiting response headers|no such host|connection refused|HTTP 50[234]\b", re.I)
+GH_READ_ATTEMPTS, GH_READ_RETRY_SECONDS = 3, 5
+GH_READ_VERBS = {"view", "list", "status", "diff", "checks"}
+
+
+def gh_read(arguments: list[str]) -> bool:
+    """Whether a gh call only reads, so another try changes nothing on GitHub: `gh api` as a GET
+    without fields, or a porcelain view, list, status, diff or checks."""
+    if arguments[:1] != ["api"]:
+        return len(arguments) > 1 and arguments[1] in GH_READ_VERBS
+    writes = {"-f", "-F", "--field", "--raw-field", "--input"}
+    if any(word in writes or word.split("=", 1)[0] in writes for word in arguments):
+        return False
+    return call_name(arguments).split()[1] == "GET"
 
 
 def call_name(arguments: list[str]) -> str:
@@ -6442,11 +6472,19 @@ def escalation_plan(repo: str, number: int, reason: str) -> Plan:
 
 
 def integration_escalation(root: Path, number: int, repo: str, reason: str) -> None:
+    """Report the refusal `reason` on work issue `number`. A failure to report never replaces the
+    refusal: it says the refusal first, then why it is not on the issue, and returns, so the
+    caller raises the refusal itself (SE, 4 Dec, obs-html #124)."""
     plan = escalation_plan(repo, number, reason)
     if hand_off():
         print(plan.text())
         return
-    run_plan(plan, tracker_actions(root, repo))
+    try:
+        run_plan(plan, tracker_actions(root, repo))
+    except Exception as error:
+        print(f"integrate refused: {reason}", file=sys.stderr)
+        print(f"Reporting that refusal on #{number} failed too ({error}); report it by hand",
+              file=sys.stderr, flush=True)
 
 
 class GitHub:
