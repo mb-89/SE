@@ -64,7 +64,7 @@ HTML_COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.DOTALL)
 ISSUE_URL_PATTERN = re.compile(r"^https?://([^/]+)/([^/]+)/([^/]+)/issues/\d+$")
 FIELD_REPORT_RESULT_PATTERN = re.compile(r"\*\*Result:\*\*\s*(complete|partial)\s*(?:\n|$)")
 BRANCH_TIP_FIELD = re.compile(r"(\*\*Branch tip:\*\*[ \t]*)(`[^`\n]*`|\S*)")
-BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
+BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t\r]|$)", re.MULTILINE)
 # The integration-branch commit a field report was tested against, where its inputs are frozen.
 TESTED_AGAINST_PATTERN = re.compile(r"\*\*Tested against `[^`\n]+`:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
 #: The field report's Branch, the pull request's head branch: `**Branch:** `<branch>``.
@@ -318,24 +318,54 @@ def run_gh(root: Path, arguments: list[str]) -> str:
                 root, method, path, data, host), default_rest_repo(root, arguments))
         except rest.GhRestError as error:
             raise QueueError(f"gh {' '.join(arguments[:2])} over REST: {error}") from None
-    feedback.reading("GitHub", ["gh", *arguments])
-    result = process_door.run(
-        [executable, *arguments],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        stdin=subprocess.DEVNULL,
-        env={**os.environ, **GH_ENVIRONMENT},
-        check=False,
-    )
-    refused = result.returncode != 0 and bool(RATE_LIMITED.search(result.stderr + result.stdout))
-    metrics.door_call(refused)
-    if result.returncode != 0:
+    attempts = GH_READ_ATTEMPTS if gh_read(arguments) else 1
+    for attempt in range(1, attempts + 1):
+        feedback.reading("GitHub", ["gh", *arguments])
+        result = process_door.run(
+            [executable, *arguments],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdin=subprocess.DEVNULL,
+            env={**os.environ, **GH_ENVIRONMENT},
+            check=False,
+        )
+        output = result.stderr + result.stdout
+        refused = result.returncode != 0 and bool(RATE_LIMITED.search(output))
+        metrics.door_call(refused)
+        if result.returncode == 0:
+            return result.stdout
         detail = failure_detail(result)
-        raise QueueError(f"gh {call_name(arguments)} failed: {detail}")
-    return result.stdout
+        if attempt == attempts or not GH_TRANSIENT.search(output):
+            break
+        seconds = GH_READ_RETRY_SECONDS * attempt
+        print(f"gh {call_name(arguments)}: transient failure (attempt {attempt}/{attempts}); "
+              f"retrying in {seconds} s: {detail}", file=sys.stderr)
+        github_wait(seconds)
+    tried = f" (after {attempts} attempts)" if attempts > 1 and GH_TRANSIENT.search(output) else ""
+    raise QueueError(f"gh {call_name(arguments)} failed{tried}: {detail}")
+
+
+#: A network failure on the way to GitHub, gone on a later try: a read that meets one is retried
+#: within the run (SE, 4 Dec, obs-html #124: one TLS handshake timeout refused a whole integrate).
+GH_TRANSIENT = re.compile(
+    r"TLS handshake timeout|i/o timeout|connection reset|reset by peer|unexpected EOF|"
+    r"timeout awaiting response headers|no such host|connection refused|HTTP 50[234]\b", re.I)
+GH_READ_ATTEMPTS, GH_READ_RETRY_SECONDS = 3, 5
+GH_READ_VERBS = {"view", "list", "status", "diff", "checks"}
+
+
+def gh_read(arguments: list[str]) -> bool:
+    """Whether a gh call only reads, so another try changes nothing on GitHub: `gh api` as a GET
+    without fields, or a porcelain view, list, status, diff or checks."""
+    if arguments[:1] != ["api"]:
+        return len(arguments) > 1 and arguments[1] in GH_READ_VERBS
+    writes = {"-f", "-F", "--field", "--raw-field", "--input"}
+    if any(word in writes or word.split("=", 1)[0] in writes for word in arguments):
+        return False
+    return call_name(arguments).split()[1] == "GET"
 
 
 def call_name(arguments: list[str]) -> str:
@@ -1572,7 +1602,9 @@ def question_problems(lines: list[str] | None, at: str | None = None) -> list[st
 
 def report_in(text: str, where: str) -> str:
     """The field report a pull request description (or a file holding one) carries between its
-    markers; refused where it carries none."""
+    markers; refused where it carries none. A description GitHub stores with CRLF line endings is
+    read as LF, as the Go check reads it, so every parser after this one sees the same report."""
+    text = text.replace("\r\n", "\n")
     begin = text.find(REPORT_BEGIN)
     end = text.find(REPORT_END, begin + len(REPORT_BEGIN)) if begin >= 0 else -1
     if begin < 0 or end < 0:
@@ -2175,6 +2207,19 @@ def release_build(root: Path) -> list[str] | None:
 def changed_paths(root: Path) -> set[str]:
     """The paths `git status` names as changed or untracked in the checkout."""
     return status_paths(checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+
+
+def refuse_tracked_changes(root: Path, command: str) -> None:
+    """Refuse `command` in a checkout whose tracked files hold uncommitted changes, naming them:
+    it switches branches there and abandoning a landing discards what the landing wrote, so a
+    change it did not write must never be there to lose."""
+    changed = sorted(status_paths(checked_git(
+        root, "status", "--porcelain=v1", "-z", "--untracked-files=no")))
+    if changed:
+        raise QueueError(
+            f"work_tickets.py {command}: {root} has uncommitted changes to tracked files: "
+            f"{', '.join(changed)}; nothing was merged or discarded. Commit them, or restore them "
+            f"(git -C {root} restore -- <file>) where they are not wanted, and {command} again")
 
 
 def status_paths(status: str) -> set[str]:
@@ -6427,11 +6472,19 @@ def escalation_plan(repo: str, number: int, reason: str) -> Plan:
 
 
 def integration_escalation(root: Path, number: int, repo: str, reason: str) -> None:
+    """Report the refusal `reason` on work issue `number`. A failure to report never replaces the
+    refusal: it says the refusal first, then why it is not on the issue, and returns, so the
+    caller raises the refusal itself (SE, 4 Dec, obs-html #124)."""
     plan = escalation_plan(repo, number, reason)
     if hand_off():
         print(plan.text())
         return
-    run_plan(plan, tracker_actions(root, repo))
+    try:
+        run_plan(plan, tracker_actions(root, repo))
+    except Exception as error:
+        print(f"integrate refused: {reason}", file=sys.stderr)
+        print(f"Reporting that refusal on #{number} failed too ({error}); report it by hand",
+              file=sys.stderr, flush=True)
 
 
 class GitHub:
@@ -6633,11 +6686,19 @@ def tree_of(root: Path, commit: str) -> str:
 def onto_integration_branch(root: Path, target: str, command: str = "integrate") -> None:
     """Put the checkout on the integration branch `target` before a landing reads anything: a
     checkout detached at origin's `target` (a cloud session's source checkout comes up so, with
-    the local branch behind it) switches to `target` and fast-forwards it there; any other
-    branch, or a `target` that cannot fast-forward, is refused with the one instruction, named
-    after `command`."""
+    the local branch behind it) switches to `target` and fast-forwards it there; a checkout an
+    interrupted integrate left on its landing branch goes back to `target` (abandon_landing), so
+    the rerun resumes; any other branch, or a `target` that cannot fast-forward, is refused with
+    the one instruction, named after `command`."""
     here = current_branch(root)
     if here == target:
+        return
+    if (command == "integrate" and here and here.startswith(LANDING_PREFIX)
+            and not here.startswith(RELEASE_LANDING)):
+        # An interrupted integrate left its own landing branch checked out; the rerun rebuilds it
+        # from the newest base and reuses its landing pull request, so nothing on it is lost.
+        abandon_landing(root, target, here)
+        print(f"Interrupted landing: left {here} for {target}; integrating again from there")
         return
     instruction = (f"run git -C {root} switch {target} && git -C {root} merge --ff-only "
                    f"origin/{target}, or set project.integration_branch in se.toml")
@@ -6665,13 +6726,44 @@ def relay_landing_waits(root: Path) -> str:
 def abandon_landing(root: Path, target: str, landing: str) -> None:
     """Leave the landing branch: back on the integration branch, the local landing branch gone,
     and the checkout's components back at the integration branch's pins where the landing moved
-    one (restore_pins), so the next landing does not start on the abandoned tree's."""
+    one (restore_pins), so the next landing does not start on the abandoned tree's. Integrate
+    refuses a checkout with tracked changes before it starts (refuse_tracked_changes), so what
+    the switch discards is only what the landing itself wrote."""
     run_git(root, "merge", "--abort")
     moved = moved_pins(root, target)
     checked_git(root, "switch", "-q", "--discard-changes", target)
     run_git(root, "branch", "-D", landing)
     if moved:
         restore_pins(root, target, moved)
+
+
+def reuse_landing_commit(root: Path, landing: str, landed: str) -> str:
+    """The landing commit to push: a rerun of integrate rebuilds it with a new date, so where
+    origin's `landing` already holds a commit of the same tree, parents and message, the local
+    branch takes that one. Its sha, and so every check that ran or runs on it, stays: a check's
+    verdict is one on the tree (obs-html #123, 4 Dec: two shas of one tree restarted every check)."""
+    listed = run_git(root, "ls-remote", "origin", f"refs/heads/{landing}")
+    remote = listed.stdout.split()[0] if listed.returncode == 0 and listed.stdout.strip() else ""
+    if not remote or remote == landed:
+        return landed
+    if run_git(root, "fetch", "-q", "origin", f"refs/heads/{landing}").returncode != 0:
+        return landed
+
+    def identity(sha: str) -> tuple[str, ...] | None:
+        tree = run_git(root, "rev-parse", f"{sha}^{{tree}}")
+        parents = run_git(root, "rev-list", "--parents", "-n", "1", sha)
+        message = run_git(root, "show", "-s", "--format=%B", sha)
+        if any(answer.returncode != 0 for answer in (tree, parents, message)):
+            return None
+        return (tree.stdout.strip(), *parents.stdout.split()[1:], message.stdout.strip())
+
+    ours = identity(landed)
+    if ours is None or identity(remote) != ours:
+        return landed
+    checked_git(root, "update-ref", f"refs/heads/{landing}", remote, landed)
+    print(f"Landing commit: {remote[:12]} on origin has this tree, parents and message; "
+          "reused, so its checks stay")
+    return remote
 
 
 def pin_files(root: Path) -> set[str]:
@@ -6927,6 +7019,9 @@ def landing_actions(root: Path, door: GitHub, landing: str, target: str, base: s
                 "tree. Integrate again, which merges the newest integration branch and reuses the "
                 "pull request"
             )
+        # The same wait a fast-forward makes (push_landing): a second run of the check on the
+        # head, still running or failed, merges nothing.
+        wait_for_every_check(door, str(arguments["expectedHeadSha"]), url)
         merged = door.squash(number, str(arguments["expectedHeadSha"]),
                              str(arguments["commit_title"]), str(arguments["commit_message"]))
         read = door.pull(number, MERGE_CONFIRMATION.format(number=number))
@@ -7283,6 +7378,7 @@ def integrate(
     target = integration_branch(root)
     mode = landing_for_run(root, landing_choice)
     onto_integration_branch(root, target)
+    refuse_tracked_changes(root, "integrate")
     if handing_off and relay_door(root, remote) is not None:
         print(relay_landing_waits(root), file=sys.stderr)
     feedback.phase(f"read pull request #{pull_number} and its field report")
@@ -7358,7 +7454,9 @@ def integrate(
         if not component_versions.merge_past_claims(root, conflicted, base, merge_ref,
                                                     landing, f"Integrate {branch}", regenerated):
             abandon_landing(root, target, landing)
-            raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'unknown files'}")
+            said = "\n".join(part for part in (merged.stdout.strip(), merged.stderr.strip()) if part)
+            raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'none listed'}; "
+                             f"git merge said: {said or f'nothing (exit code {merged.returncode})'}")
         taken = [path for path in conflicted if regenerated(path)]
         if taken:
             print(f"Merge: {', '.join(taken)} conflicted; took {target}'s, which the merge regenerates")
@@ -7432,6 +7530,9 @@ def integrate(
             feedback.phase("the landing commit")
             write_landing_commit(root, base, title, message)
         landed = checked_git(root, "rev-parse", "HEAD").strip()
+        reused = reuse_landing_commit(root, landing, landed)
+        if reused != landed:
+            took, landed = (reused if took == landed else took), reused
         if lease is not None:  # the landed tree lands under the lease, which CI reads from origin
             leased.append(sibling("godmode").carry(root, lease, landed).tree)
             godmode_refs = [sibling("godmode").ref(tree) for tree in dict.fromkeys(leased)]

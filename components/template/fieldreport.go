@@ -284,7 +284,7 @@ func fieldReportChecker(v any, kw map[string]any) (any, error) {
 }
 
 // branchTip is the commit work_tickets.py BRANCH_TIP_PATTERN finds,
-// `\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)` with MULTILINE.
+// `\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t\r]|$)` with MULTILINE.
 func branchTip(text string) string {
 	const label = "**Branch tip:**"
 	for at := 0; ; {
@@ -308,7 +308,9 @@ func branchTip(text string) string {
 			continue
 		}
 		p += n
-		ends := func(i int) bool { return i == len(text) || text[i] == ' ' || text[i] == '\t' || text[i] == '\n' }
+		ends := func(i int) bool {
+			return i == len(text) || text[i] == ' ' || text[i] == '\t' || text[i] == '\r' || text[i] == '\n'
+		}
 		if ends(p) || text[p] == '`' && ends(p+1) {
 			return text[p-n : p]
 		}

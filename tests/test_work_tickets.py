@@ -1120,6 +1120,60 @@ def test_a_command_appends_one_metrics_line_with_its_github_calls(tmp_path, monk
     }]
 
 
+def gh_answers(monkeypatch, *answers: tuple[int, str]) -> list[list[str]]:
+    """gh answers `answers` in turn, each (exit code, stderr); the calls it was given."""
+    given, queue = [], iter(answers)
+
+    def door(command, **_):
+        given.append(command[1:])
+        code, said = next(queue)
+        return subprocess.CompletedProcess(command, code, "{}" if code == 0 else "", said)
+
+    monkeypatch.setattr(work_tickets, "gh_executable", lambda: "gh")
+    monkeypatch.setattr(work_tickets.process_door, "run", door)
+    return given
+
+
+def test_a_read_retries_a_transient_network_failure_and_a_write_does_not(monkeypatch, tmp_path):
+    """SE, 4 Dec (obs-html #124): one TLS handshake timeout on a check read refused a whole
+    integrate; a read retries it within the run, a write, which could act twice, never does."""
+    timeout = (1, "Get \"https://api.github.com/...\": net/http: TLS handshake timeout")
+    waits: list[float] = []
+    monkeypatch.setattr(work_tickets, "wait", waits.append)
+    given = gh_answers(monkeypatch, timeout, timeout, (0, ""))
+    assert work_tickets.run_gh(tmp_path, ["api", "repos/o/r/commits/abc/check-runs"]) == "{}"
+    assert len(given) == 3 and waits == [5, 10]
+
+    gh_answers(monkeypatch, timeout, timeout, timeout)
+    with pytest.raises(work_tickets.QueueError, match="after 3 attempts.*TLS handshake timeout"):
+        work_tickets.run_gh(tmp_path, ["pr", "view", "7"])
+
+    given = gh_answers(monkeypatch, timeout)
+    with pytest.raises(work_tickets.QueueError, match="TLS handshake timeout"):
+        work_tickets.run_gh(tmp_path, ["issue", "comment", "5", "--body", "x"])
+    assert len(given) == 1
+
+    given = gh_answers(monkeypatch, (1, "HTTP 404: Not Found"))
+    with pytest.raises(work_tickets.QueueError, match="404"):
+        work_tickets.run_gh(tmp_path, ["api", "repos/o/r/pulls/9"])
+    assert len(given) == 1
+
+
+def test_a_failed_report_of_a_refusal_never_replaces_it(monkeypatch, tmp_path, capsys):
+    """SE, 4 Dec (obs-html #124): the comment reporting a refusal timed out, and its failure was
+    all the refusal said; the refusal is said first, the failed report second."""
+    monkeypatch.setattr(work_tickets, "hand_off", lambda: False)
+
+    def comment_fails(plan, actions):
+        raise work_tickets.QueueError("gh issue comment failed: TLS handshake timeout")
+
+    monkeypatch.setattr(work_tickets, "run_plan", comment_fails)
+    work_tickets.integration_escalation(tmp_path, 5, "github.com/o/r", "no run of check passed")
+    err = capsys.readouterr().err
+    assert err.index("integrate refused: no run of check passed") < err.index(
+        "Reporting that refusal on #5 failed too (gh issue comment failed: TLS handshake timeout)")
+
+
 def test_a_group_command_is_recorded_by_its_words_and_its_exit_code(tmp_path, monkeypatch, capsys):
     path = tmp_path / "metrics.jsonl"
     monkeypatch.setenv("SE_METRICS", str(path))

@@ -207,6 +207,8 @@
   an assert in its middle moves the function's remaining lines into the new test.
 - In PowerShell, `[IO.File]` calls resolve a relative path against the process's directory, not
   `Set-Location`'s: pass absolute paths, or a replacement silently edits nothing.
+- Compare a branch's failing tests with main's by the verbose `tests/...::name FAILED` lines, never
+  the short summary's: the log cuts those at the console width, so 13 old failures looked new.
 - A landing test records evidence on the actual merged tree before calling `integrate`; faking a
   suite it no longer runs leaves the lifecycle test red before its assertion.
 - A component candidate must survive every setup sync in its consumer, scoped to that checkout,
