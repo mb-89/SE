@@ -32,7 +32,8 @@ section names its new page (`docs/<page>.md "<section>"`), never `README "<secti
 ## The check
 
 `uv run --no-project python <se>/scripts/readme.py check --root <checkout>` refuses a README that breaks the
-shape, naming each finding. Run it at commit, as one of the project's
+shape, naming each finding; size and sentence-count budgets are recorded advice, never a refusal
+(tst-003). Run it at commit, as one of the project's
 [commit checks](../docs/settings.md#commit-checks) (se.toml `[commit_checks]`), and in CI.
 `readme.py showcase --url <clone address> --branch <branch>` prints the README's command with the
 clone address CI fetches, for a job on a fresh runner to run as a person would. SE's own README is

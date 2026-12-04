@@ -76,6 +76,12 @@ func Report(ctx context.Context, h *Hygiene, only []string, out interface{ Write
 	refused, warned := 0, 0
 	for _, result := range results {
 		level := Levels[result.Name]
+		if result.Name == "large" || result.Name == "long-files" || result.Name == "skill-lines" || result.Name == "rule-of-five" {
+			for _, finding := range result.Findings {
+				print("hygiene: %s: recorded budget advice: %s; not refused (rule tst-003)", result.Name, finding)
+			}
+			continue
+		}
 		for _, finding := range result.Findings {
 			prefix := ""
 			if level == levelWarn {

@@ -73,11 +73,26 @@ func TestTheReportNamesEachFindingWithItsCheckAndAWarnLevelPasses(t *testing.T) 
 		}
 	}
 	last := lines[len(lines)-1]
-	if !strings.HasPrefix(last, "hygiene: refused by binary, large, marker, git-door, neutral-home, generated, readme, long-files, doors, template-engine, spot, fixed-count, ports, originals, scripts, windows-parity (") {
+	if !strings.HasPrefix(last, "hygiene: refused by binary, marker, git-door, neutral-home, generated, readme, doors, template-engine, spot, fixed-count, ports, originals, scripts, windows-parity (") {
 		t.Errorf("the refusal names each check at error, not one at warn: %q", last)
 	}
 }
 
+func TestLandingHygieneOverSizeAndCountBudgetsIsNotRefused(t *testing.T) {
+	h, _ := build(t)
+	var out strings.Builder
+	if code := Report(context.Background(), h, []string{"large", "long-files", "skill-lines"}, &out); code != 0 {
+		t.Fatalf("budget advice refused the landing: %d\n%s", code, out.String())
+	}
+	for _, name := range []string{"large", "long-files"} {
+		if !strings.Contains(out.String(), "hygiene: "+name+": recorded budget advice:") {
+			t.Errorf("missing budget report for %s:\n%s", name, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "warning:") || strings.Contains(out.String(), "refused by") {
+		t.Fatal(out.String())
+	}
+}
 func TestACheckSEsPythonOwnsThatCannotRunStopsTheRun(t *testing.T) {
 	h, _ := build(t)
 	h.Run = scripted(t, map[string]answer{"enums.py": {"enums.py: settings unreadable\n", 2}})

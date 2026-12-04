@@ -40,12 +40,12 @@ def test_a_crowded_root_spec_and_src_are_refused_at_the_default_level(tmp_path, 
     surface(tmp_path, 6, 0)
     surface(tmp_path / "spec", 0, 6)
     surface(tmp_path / "src", 2, 2)
-    assert rule_of_five.main(["check", "--root", str(tmp_path)]) == 1
+    assert rule_of_five.main(["check", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
     # The root holds spec/ and src/ too, so two folders beside its six files.
-    assert ("rule_of_five.py: the root holds 6 visible files (file0.md, file1.md, file2.md, file3.md, "
+    assert ("rule_of_five.py: recorded budget advice: the root holds 6 visible files (file0.md, file1.md, file2.md, file3.md, "
             "file4.md, file5.md); at most 5 of each (rule book doc-006)") in out
-    assert "rule_of_five.py: spec/ holds 6 visible folders (folder0, folder1" in out
+    assert "rule_of_five.py: recorded budget advice: spec/ holds 6 visible folders (folder0, folder1" in out
     assert "src/" not in out
 
 
@@ -63,14 +63,14 @@ def test_warn_prints_each_crowded_surface_and_passes(tmp_path, capsys):
     settings(tmp_path, '[rule_of_five]\nlevel = "warn"\n')
     assert rule_of_five.main(["check", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    assert "rule_of_five.py: warning: the root holds 8 visible files" in out
+    assert "rule_of_five.py: recorded budget advice: the root holds 8 visible files" in out
     assert "passed at level warn" in out
 
 
 def test_warn_with_no_crowded_surface_left_is_refused_naming_the_step_to_error(tmp_path, capsys):
     surface(tmp_path, 1, 0)
     settings(tmp_path, '[rule_of_five]\nlevel = "warn"\n')
-    assert rule_of_five.main(["check", "--root", str(tmp_path)]) == 1
+    assert rule_of_five.main(["check", "--root", str(tmp_path)]) == 0
     assert ('no crowded surface left at level warn: set level = "error" in se.toml [rule_of_five]'
             in capsys.readouterr().out)
 

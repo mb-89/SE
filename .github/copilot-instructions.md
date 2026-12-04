@@ -1,5 +1,15 @@
 # Learnings
 
+- Judge every command in an agent host's `toolCalls` batch before accepting an earlier allowed
+  call's answer. Test the host's real wrapper, not only a single-call payload; an allowed first
+  answer must never hide a later door refusal.
+- Inspect the whole containing function after inserting a test: a matched closing brace can
+  belong to an inner block, and a misplaced declaration makes gofmt and the build fail.
+- A guard that a runner must open breaks every runner already installed: name the update in its
+  remedy, and keep a nested run's outer door open (a path list), not just the innermost one.
+- Keep each paragraph in docs/ and guidance/ to five lines at 80 characters: obs's lint fails the
+  documentation build, and its first stderr line (`RUNME: installing se`) hides the real cause.
+
 - Parse a command-line value from a sibling script through a lazy resolver, not while registering commands; eager import can re-enter a partially initialized module, especially when tests load scripts with `importlib`.
 - Keep each GitHub plan step's action key aligned with the adapter map (`comment_issue`, `close_issue`); a custom step name without a matching action fails after the plan is built.
 - Run `python -m py_compile` before invoking a command that imports changed Python modules; a syntax error otherwise prevents both the command and its tests from starting.

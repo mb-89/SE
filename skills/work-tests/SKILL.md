@@ -9,7 +9,7 @@ description: 'The work model: Tests.'
 This section is the one statement of how tests are written
 ([tst-002](../../guidance/rules/tst/tst-002.md), fast tests); work
 issues point here and never restate it. The project's suite and its time budget are `[tests]` in
-`se.toml` ([Test budget](../../docs/tests.md#test-budget)), which the integration gate enforces.
+`se.toml` ([Test budget](../../docs/tests.md#test-budget)), which the integration gate records as advice.
 
 Where CI runs the suite in shards (`[tests] shards`), the limit is each shard's, and a local run
 of the whole suite is judged against the shards times it; otherwise it is the whole suite's.

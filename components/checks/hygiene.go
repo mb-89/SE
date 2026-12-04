@@ -20,6 +20,8 @@ import (
 // logic is tested on fixtures (parity_test.go, hygiene_test.go), and each check lives with its kind
 // (tree.go, code.go, registries.go). `se hygiene [--repo DIR] [--se DIR]` runs them all: exit code
 // 0 passed, 1 findings, each named with its check, 2 a check could not run.
+// Size and count budgets remain findings for the overhaul, but Report records them as advice,
+// never as a landing refusal (rule tst-003).
 //
 //   - binary: no tracked binary file (a NUL byte in its first BinaryPeek bytes, git's own test)
 //     outside BinaryAllowed;

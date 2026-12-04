@@ -149,6 +149,20 @@ type hook struct {
 // Serve decides one event and answers the hook's exit code, its output on stdout and stderr: a
 // PreToolUse the command layer refuses at once, every other answer within Bound.
 func Serve(w World, r Request, stdout, stderr io.Writer) int {
+	if r.Event == "PreToolUse" {
+		calls, err := Calls(r.Payload)
+		if err != nil {
+			answer, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+				"hookEventName": "PreToolUse", "permissionDecision": "deny",
+				"permissionDecisionReason": err.Error(),
+			}})
+			fmt.Fprintln(stdout, string(answer))
+			return 0
+		}
+		if calls != nil {
+			return serveCalls(w, r, calls, stdout, stderr)
+		}
+	}
 	if r.Event == "PreToolUse" && w.Refuse != nil {
 		if said := strings.TrimRight(w.Refuse(filepath.Dir(r.Scripts), r.Payload), "\n"); said != "" {
 			fmt.Fprintln(stdout, said)
@@ -180,6 +194,100 @@ func Serve(w World, r Request, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "se session-hook: %s not decided within %s; answered with nothing\n", r.Event, Bound(r.Event))
 		return 0
 	}
+}
+
+// Calls splits a batched PreToolUse payload, the agent host's `toolCalls` list of `{id, name,
+// args}`, into one Copilot payload per call (`toolName`, `toolArgs` as JSON text, the batch's
+// other fields kept), so each call meets the command layer and the gate as a single call does.
+// It answers nil for a payload without the list.
+func Calls(payload []byte) ([][]byte, error) {
+	var data map[string]any
+	if json.Unmarshal(payload, &data) != nil {
+		return nil, nil
+	}
+	if _, exists := data["toolCalls"]; !exists {
+		return nil, nil
+	}
+	list, ok := data["toolCalls"].([]any)
+	if !ok {
+		return nil, fmt.Errorf("se session-hook: toolCalls must be a list of calls with name and args; fix the host's PreToolUse payload")
+	}
+	delete(data, "toolCalls")
+	calls := [][]byte{}
+	for _, item := range list {
+		call, ok := item.(map[string]any)
+		name, _ := call["name"].(string)
+		if !ok || strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("se session-hook: toolCalls entry must hold a tool name; fix the host's PreToolUse payload")
+		}
+		one := map[string]any{}
+		for k, v := range data {
+			one[k] = v
+		}
+		one["toolName"] = name
+		args := call["args"]
+		if text, isText := args.(string); isText {
+			var input map[string]any
+			if json.Unmarshal([]byte(text), &input) != nil || input == nil {
+				return nil, fmt.Errorf("se session-hook: toolCalls args for %s must encode a JSON object; fix the host's PreToolUse payload", name)
+			}
+			one["toolArgs"] = text
+		} else {
+			if _, ok := args.(map[string]any); !ok {
+				return nil, fmt.Errorf("se session-hook: toolCalls args for %s must be a JSON object; fix the host's PreToolUse payload", name)
+			}
+			encoded, err := json.Marshal(args)
+			if err != nil {
+				return nil, err
+			}
+			one["toolArgs"] = string(encoded)
+		}
+		single, err := json.Marshal(one)
+		if err != nil {
+			return nil, err
+		}
+		calls = append(calls, single)
+	}
+	return calls, nil
+}
+
+// serveCalls decides each call of a batch as its own PreToolUse and answers the first call's
+// answer that says something, a refusal of any call refusing the batch.
+func serveCalls(w World, r Request, calls [][]byte, stdout, stderr io.Writer) int {
+	// Judge every command before an allowed call can return kern's answer.
+	if w.Refuse != nil {
+		for _, call := range calls {
+			if said := strings.TrimRight(w.Refuse(filepath.Dir(r.Scripts), call), "\n"); said != "" {
+				fmt.Fprintln(stdout, said)
+				return 0
+			}
+		}
+	}
+	w.Refuse = nil
+	var first []byte
+	for _, call := range calls {
+		var out, errs bytes.Buffer
+		one := r
+		one.Payload = call
+		code := Serve(w, one, &out, &errs)
+		stderr.Write(errs.Bytes())
+		var answer struct {
+			Output struct {
+				Decision string `json:"permissionDecision"`
+			} `json:"hookSpecificOutput"`
+			Decision string `json:"decision"`
+		}
+		_ = json.Unmarshal(out.Bytes(), &answer)
+		if code != 0 || answer.Output.Decision == "deny" || answer.Decision == "block" {
+			stdout.Write(out.Bytes())
+			return code
+		}
+		if len(first) == 0 && out.Len() > 0 {
+			first = append([]byte(nil), out.Bytes()...)
+		}
+	}
+	stdout.Write(first)
+	return 0
 }
 
 func serve(w World, r Request, stdout, stderr io.Writer) int {

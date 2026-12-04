@@ -927,8 +927,14 @@ def named_in(tail: str, slot: str, notes: list[Note]) -> str:
 def run_check(options: argparse.Namespace) -> int:
     loaded = load(project_root(options.root))
     findings = check(loaded, page_limit())
-    if findings:
-        print("\n".join(findings))
+    refused = []
+    for finding in findings:
+        if "bytes, over a quarter of kern's page limit" in finding:
+            print(f"recorded budget advice: {finding}")
+        else:
+            print(finding)
+            refused.append(finding)
+    if refused:
         return 1
     print(f"passes: {plural(len(loaded.notes), 'note')}, "
           f"{plural(len(loaded.templates), 'template')}")

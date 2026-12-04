@@ -38,6 +38,12 @@ def test_a_one_page_readme_with_its_command_first_passes() -> None:
     assert readme.findings(GOOD.replace(f"{COMMAND}\n", f"# get, install, run\n{COMMAND}\n")) == []
 
 
+def test_size_budget_advice_does_not_refuse_the_readme_gate(tmp_path, capsys):
+    (tmp_path / "README.md").write_text(GOOD + "\n" * 70, encoding="utf-8")
+    assert readme.main(["check", "--root", str(tmp_path)]) == 0
+    assert "recorded budget advice:" in capsys.readouterr().out
+
+
 def test_a_readme_over_sixty_lines_fails() -> None:
     long = GOOD + "\n".join(f"- [Page {n}](docs/{n}.md)" for n in range(50)) + "\n"
     assert any(finding.startswith(f"{len(long.splitlines())} lines; a README holds at most 60")

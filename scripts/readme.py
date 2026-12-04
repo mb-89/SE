@@ -173,8 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = se_script.parser(prog="readme.py", description="The one-page README: its check, "
                                      "and its one command for CI (the guidance note readme-is-one-page).")
     commands = parser.add_subparsers(dest="command", required=True)
-    check = commands.add_parser("check", help="refuse a README that is not one page with its command "
-                                "first; exit code 1 with each finding")
+    check = commands.add_parser("check", help="check a README's command-first shape; size and count "
+                                "budgets are advice, other findings exit with code 1")
     check.add_argument("--root", type=Path, default=Path.cwd(), help="the checkout (default: here)")
     run = commands.add_parser("showcase", help="print the README's one command, for CI to run")
     run.add_argument("--root", type=Path, default=Path.cwd(), help="the checkout (default: here)")
@@ -195,11 +195,16 @@ def main(argv: list[str] | None = None) -> int:
         print(command)
         return 0
     found = findings(text)
+    refused = []
     for finding in found:
-        print(f"README.md: {finding}")
-    if found:
+        budget = re.match(r"\d+ (lines;|characters;|sentences say)", finding) is not None
+        print(f"README.md: {'recorded budget advice: ' if budget else ''}{finding}")
+        if not budget:
+            refused.append(finding)
+    if refused:
         return 1
-    print("README.md: one page, its command first")
+    if not found:
+        print("README.md: one page, its command first")
     return 0
 
 

@@ -1,5 +1,26 @@
 # Tests and landings
 
+## The test door
+
+Run `uv run python scripts/work_tickets.py suite --worktree .` once when your change is ready.
+It selects the tests the change reaches and opens their runners for this checkout.
+Do not start `pytest` or `go test` by hand: the session hook refuses them, including each call
+in an agent host's batched tool request.
+
+The runners also stop before their first test unless `SE_TEST_DOOR` names their own checkout.
+This is the dead-man switch: a broken or absent hook does not silently let direct testing run.
+Every Go test package requires the door at initialization, and Python checks it before setup.
+The Go registration test refuses a new test package without its guard.
+
+The suite adds its checkout to the doors already open and restores the variable afterwards.
+The variable is a path list, so a suite a test starts inside a door run keeps the outer door open.
+Do not set the variable yourself. Its stable checkout value preserves Go's test cache.
+GitHub Actions' direct platform legs are allowed when `GITHUB_ACTIONS=true`.
+
+A runner older than the door never sets the variable, so its tests stop at once with the remedy.
+Update the SE that runs them first: `uv run python scripts/se_start.py update` in its checkout.
+Tests that start another runner keep the variable through `tests/child_environment.py`.
+
 ## Test budget
 
 ```toml
@@ -75,8 +96,10 @@ The two budgets are apart, and neither spends the other's time:
   over its target or its limit is recorded as the suite is, below.
 - `suite --compare` and the sharded suite's actions time the complete suite alone.
 
-No time budget refuses work, and none warns, since zero warnings is a gate: a slow runner or a
-throttled machine never fails work that is correct. Failed tests and warnings still refuse.
+Every budget is advisory under [tst-003](../guidance/rules/tst/tst-003.md), including time, size
+and count: exceeding one never refuses a landing, delivery or release.
+Budget reports are recorded notices, so a zero-warning gate cannot turn advice into a refusal.
+Failed tests and non-budget warnings still refuse.
 
 A run over its target or its limit passes and prints one recorded line, and the metrics line notes
 the time:
@@ -86,7 +109,8 @@ Slow, recorded: the complete suite took 130.0 s, over its limit of 120 s ([tests
 ```
 
 The overhaul's facts (`overhaul.py facts`) list each recorded overrun and the slowest test files,
-and the overhaul turns the slowest into work; a retro does not optimize performance.
+and the overhaul checks every budget and files one fix issue per exceeded budget; a retro does
+not optimize performance.
 
 The budget's reference is the suite of the CI `check` job, on the same runner type every time, as
 cloud hosts differ by about 25 s for the same tree. Every CI run reports its time as a `se suite
