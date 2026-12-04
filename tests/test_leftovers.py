@@ -263,6 +263,28 @@ def test_the_door_asks_github_which_commits_are_on_the_base():
     assert asked == [f"compare/main...{sha(1)}", f"compare/main...{sha(2)}"]
 
 
+def test_an_unavailable_worktree_commit_names_a_remedy():
+    class GitHub:
+        def api(self, path):
+            raise work_tickets.QueueError("gh api failed: HTTP 404")
+
+    door = work_tickets.LeftoverDoor.__new__(work_tickets.LeftoverDoor)
+    door.base, door.github = "main", GitHub()
+    with pytest.raises(work_tickets.QueueError, match="checkout whose origin holds the worktree commits"):
+        door.merged_shas([sha(1)])
+
+
+def test_a_failed_comparison_other_than_not_found_keeps_its_error():
+    class GitHub:
+        def api(self, path):
+            raise work_tickets.QueueError("gh api failed: HTTP 503")
+
+    door = work_tickets.LeftoverDoor.__new__(work_tickets.LeftoverDoor)
+    door.base, door.github = "main", GitHub()
+    with pytest.raises(work_tickets.QueueError, match="HTTP 503"):
+        door.merged_shas([sha(1)])
+
+
 def test_the_command_prints_the_report_and_fails_on_a_leftover(tmp_path, monkeypatch):
     door = FakeLeftovers({"main": (sha(1), OLD), "unmerged": (sha(4), OLD)})
     monkeypatch.setattr(work_tickets, "hand_off", lambda: False)

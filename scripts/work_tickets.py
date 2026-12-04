@@ -790,12 +790,13 @@ def tree_refusals(root: Path, commit: str) -> list[str]:
     return json.loads(delivery_answer(root, ["accept", "--json", "--rev", commit]))["refusals"]
 
 
-def guard_push(root: Path, commit: str, integration: bool = False) -> str | None:
+def guard_push(root: Path, commit: str, integration: bool = False, publication: bool = False) -> str | None:
     """Refuse a push of `commit` whose tree is not acceptable on the integration branch (`se
     delivery guard-push`); with `integration`, a push of the integration branch itself, whose
     landing without CI lets the integrator's status stand in: the line naming it, None where the
     local verdicts passed."""
-    line = delivery_answer(root, ["guard-push", *(["--integration"] if integration else []), commit])
+    line = delivery_answer(root, ["guard-push", *(["--integration"] if integration else []),
+                                  *(["--publication"] if publication else []), commit])
     return line.strip() or None
 
 
@@ -2239,6 +2240,7 @@ def release(root: Path, branch: str,
         refusal = sibling("upgrade_guide").missing(root, name, released_version(version, kind))
         if refusal is not None:
             raise QueueError(f"Cannot release {tag}: {refusal}")
+        live_release_checks(root, tag)
     if tag in tags:
         raise QueueError(
             f"Cannot release {tag}: the tag exists already; fetch the tags (work_tickets.py sync) "
@@ -2256,6 +2258,26 @@ def release(root: Path, branch: str,
     verdicts.carry(root, SUITE_VERDICT, "HEAD~1", "HEAD", verdicts.resolved_versions(root))
     print(f"Release: {tag} ({kind}: {', '.join(name for name, _ in packages)})")
     return tag, packages
+
+
+def live_release_checks(root: Path, tag: str) -> None:
+    """Run declared real-service checks before making a major release, never in the suite."""
+    tables = se_table(root, "tests").get("live", {})
+    if not isinstance(tables, dict):
+        raise QueueError(f"Cannot release {tag}: [tests.live] must contain check tables")
+    for name, table in tables.items():
+        if not isinstance(table, dict) or set(table) != {"command"} or not is_argument_array(table["command"]):
+            raise QueueError(f"Cannot release {tag}: [tests.live.{name}] needs a non-empty command array")
+        command = table["command"]
+        try:
+            result = process_door.run(command, cwd=root, env=project_environment(root),
+                                      capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+        except OSError as error:
+            raise QueueError(f"Cannot release {tag}: live check {name} cannot run: {error}") from error
+        if result.returncode:
+            raise QueueError(f"Cannot release {tag}: live check {name} failed: "
+                             f"{output_tail(result.stdout + result.stderr)}")
+        print(f"Live check {name} passed")
 
 
 def major_guide_gate(root: Path, trailer: str, step: str = "land",
@@ -2439,10 +2461,9 @@ def merge_current_base(root: Path, branch: str) -> bool:
 def push(root: Path, branch: str | None = None) -> None:
     """Gate `branch` (default: the current one), then push it to origin with its upstream set. It
     releases nothing: only `work_tickets.py release` raises the version (docs/settings.md "Project
-    settings"). Every branch needs its tree acceptable on the integration branch (`acceptance`):
-    a work branch, a landing branch `land/<branch>` (docs/settings.md "Landing on main") and the
-    integration branch alike, so a push that would fail at landing fails here. A work branch first
-    needs its suite verdict; then a changed file a template claims that breaks it refuses the push
+    settings"). A landing branch `land/<branch>` and the integration branch need landing
+    acceptance; a work branch needs the public check but no suite verdict. A changed file a
+    template claims that breaks it refuses the push
     (claimed_files_problem). A shallow clone is made
     whole first (`fetch_whole_history`) and a work branch current after its guards
     (`merge_current_base`). Any other branch is a work
@@ -2450,7 +2471,7 @@ def push(root: Path, branch: str | None = None) -> None:
     authorized fix (guard_work_publication)."""
     branch = branch or current_branch(root)
     target = integration_branch(root)
-    if branch != target:
+    if branch.startswith(LANDING_PREFIX):
         refusals = tree_refusals(root, f"refs/heads/{branch}")
         suite = [line for line in refusals if line.startswith(("suite:", "cannot read the verdicts"))]
         if suite:
@@ -2480,7 +2501,7 @@ def push(root: Path, branch: str | None = None) -> None:
     if branch == target and (accepted := guard_push(root, branch, integration=True)):
         print(accepted)
     elif branch != target:
-        guard_push(root, branch)
+        guard_push(root, branch, publication=not landing)
     git_push(root, ["-u", "origin", branch])
 
 
@@ -4358,7 +4379,7 @@ def suite_selection(root: Path, full: bool, command: list[str]):
                 (root / path).read_text(encoding="utf-8", errors="replace"))
     go = {package: selector.go_literals(texts) for package, texts in go_texts.items()}
     return selector.select(base, changed, sources, go, selection_rules(root),
-                           settings_changed=tests_settings_changed(root, changed))
+                           full=tests_settings_changed(root, changed))
 
 
 def selection_rules(root: Path):
@@ -4379,15 +4400,42 @@ def selection_rules(root: Path):
         {k: tuple(v) for k, v in mapped["fixtures"].items()})
 
 
-def tests_settings_changed(root: Path, changed: set[str]) -> bool:
-    """Whether se.toml's `[tests]` differs from the integration branch's; true where it cannot be read."""
-    if "se.toml" not in changed:
-        return False
+def base_tests_settings(root: Path) -> dict | None:
+    """The integration branch's [tests], or None if it cannot be read."""
     shown = run_git(root, "show", f"{integration_ref(root)}:se.toml")
+    if shown.returncode != 0:
+        return None
     try:
-        return tomllib.loads(shown.stdout).get("tests") != se_table(root, "tests")
+        tests = tomllib.loads(shown.stdout).get("tests", {})
     except tomllib.TOMLDecodeError:
-        return True
+        return None
+    return tests if isinstance(tests, dict) else None
+
+
+def tests_settings_changed(root: Path, changed: set[str]) -> str:
+    """The pytest selection setting that changed, or why its base cannot be read."""
+    if "se.toml" not in changed:
+        return ""
+    before = base_tests_settings(root)
+    if before is None:
+        return "se.toml [tests] on the integration branch cannot be read"
+    after = se_table(root, "tests")
+    for key in ("command", "setup", "selection"):
+        if before.get(key) != after.get(key):
+            return f"se.toml [tests] {key} changed"
+    return ""
+
+
+def changed_beside_suites(root: Path, changed: tuple[str, ...]) -> set[str] | None:
+    """Beside declarations changed since the integration branch; None where their base is unknown."""
+    if "se.toml" not in changed:
+        return set()
+    before = base_tests_settings(root)
+    after = se_table(root, "tests").get("beside", {})
+    if before is None or not isinstance(before.get("beside", {}), dict) or not isinstance(after, dict):
+        return None
+    old = before.get("beside", {})
+    return {name for name in old.keys() | after.keys() if old.get(name) != after.get(name)}
 
 
 def selected_beside(suites: tuple[BesideSuite, ...], selection) -> dict[str, str]:
@@ -4838,10 +4886,11 @@ CI_SKIPPED_ON_RELAY = ("skipped on the relay path, as it reads GitHub outside ke
 
 @contextmanager
 def checkout_held(root: Path):
-    """The checkout's lock (scripts/checkout_lock.py) for the body, refused as a QueueError where
-    another suite or landing still holds it past the wait."""
+    """Wait for the checkout's lock while reporting progress."""
     try:
-        with checkout_lock.held(root):
+        with contextlib.ExitStack() as held:
+            with feedback.ticking(SUITE_COMMAND, "waiting for the checkout lock"):
+                held.enter_context(checkout_lock.held(root))
             yield
     except checkout_lock.Locked as error:
         raise QueueError(f"{error}: another suite or landing runs in this checkout (rule book "
@@ -4986,6 +5035,106 @@ def measured_suite(root: Path, slowest_count: int, read_ci: bool, full: bool, ci
                                       read_ci, full, ci_skipped, record_file_seconds, keep_reports)
 
 
+def focused_suite(root: Path, python_files: list[str], packages: list[str], go_run: str | None) -> str:
+    """Run only named targets; retain evidence separately from suite and resume verdicts."""
+    if not python_files and not packages:
+        raise QueueError("suite --focus requires --python-file or --go-package; "
+                         "see work_tickets.py suite --help")
+    if go_run is not None and (not packages or not go_run.strip()):
+        raise QueueError("suite --focus: --go-run needs a non-empty pattern and --go-package; "
+                         "see work_tickets.py suite --help")
+    budget = suite_budget(root)
+    if python_files and "pytest" not in budget.command:
+        raise QueueError("suite --focus: [tests] command in se.toml must use pytest for "
+                         "--python-file; select a Python test suite")
+    for name in python_files:
+        parts = name.split("::")
+        path = Path(parts[0])
+        if path.is_absolute() or ".." in path.parts or path.suffix != ".py" or not (root / path).is_file():
+            raise QueueError(f"suite --focus: {name!r} is not a Python test file in the checkout; "
+                             "give --python-file <relative-test-file>")
+        if any(not part or part.startswith("-") for part in parts[1:]):
+            raise QueueError(f"suite --focus: {name!r} has an invalid test selector; "
+                             "give --python-file <relative-test-file>::<test>")
+    go_suites = [suite for suite in budget.beside if is_go_test(suite.command)]
+    if packages and len(go_suites) != 1:
+        raise QueueError("suite --focus: se.toml must declare exactly one Go test suite beside "
+                         "[tests]; configure [tests.beside] before using --go-package")
+    go_suite = go_suites[0] if packages else None
+    for package in packages:
+        path = Path(package)
+        if (path.is_absolute() or ".." in path.parts or "..." in package or package.startswith("-")
+                or not (root / go_suite.directory / path).is_dir()):
+            raise QueueError(f"suite --focus: {package!r} is not a Go package directory in "
+                             f"{go_suite.directory}; give --go-package <relative-directory>")
+    with checkout_held(root):
+        before = checkout_state(root)
+        evidence = {"checkout": before, "python_files": python_files, "go_packages": packages,
+                    "go_run": go_run, "runs": [], "passed": False}
+        with battery_run(root, True, budget.command, focused=True):
+            place = battery_folder()
+            identity = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+            evidence_path = place / f"focused-{identity}.json"
+            try:
+                resolve_dependencies(root)
+                if python_files:
+                    if budget.setup:
+                        run_suite_setup(root, budget.setup)
+                    command = [*budget.command, "-vv", "-n", "0", *python_files]
+                    print(f"Focused Python: {' '.join(command)}")
+                    result = time_suite(root, command)
+                    evidence["runs"].append({"command": command, "seconds": result.seconds,
+                                             "returncode": result.returncode, "output": result.output})
+                    print(f"Focused Python: {result.seconds:.1f} s, exit {result.returncode}\n{result.output}")
+                    if result.returncode:
+                        raise QueueError(f"Focused Python failed:\n{result.output}")
+                    if sibling("suite_runs").ran(result.output).verdict == "none":
+                        raise QueueError(f"Focused Python ran no tests:\n{result.output}")
+                if go_suite:
+                    if go_suite.setup:
+                        seconds, code, output = run_beside_step(root, go_suite, go_suite.setup)
+                        if code:
+                            raise QueueError(f"Focused Go setup failed ({seconds:.1f} s):\n{output}")
+                    command = [word for word in go_suite.command if word != GO_ALL]
+                    command.append("-count=1")
+                    if go_run is not None:
+                        command.extend(["-run", go_run])
+                    command.extend(packages)
+                    print(f"Focused Go ({go_suite.directory}): {' '.join(command)}")
+                    seconds, code, output = run_go_json(root, go_suite, command, {})
+                    tests = []
+                    events = place / f"{go_suite.name}.jsonl"
+                    for line in events.read_text(encoding="utf-8").splitlines():
+                        try:
+                            event = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if isinstance(event, dict) and event.get("Test") and event.get("Action") in ("pass", "fail", "skip"):
+                            tests.append({"package": event.get("Package"), "test": event["Test"],
+                                          "result": event["Action"]})
+                    evidence["runs"].append({"command": command, "directory": go_suite.directory,
+                                             "seconds": seconds, "returncode": code, "output": output,
+                                             "tests": tests})
+                    print(f"Focused Go: {seconds:.1f} s, exit {code}\n{output}")
+                    for test in tests:
+                        print(f"  {test['package']}::{test['test']}: {test['result']}")
+                    if code:
+                        raise QueueError(f"Focused Go failed:\n{output}")
+                    if not any(test["result"] in ("pass", "fail") for test in tests):
+                        raise QueueError(f"Focused Go ran no tests:\n{output}")
+                if changed := changed_by_run(before, checkout_state(root)):
+                    raise QueueError(changed_checkout_refusal(changed))
+                evidence["passed"] = True
+            except QueueError as error:
+                if changed := changed_by_run(before, checkout_state(root)):
+                    raise QueueError(f"{error}\n{changed_checkout_refusal(changed)}") from None
+                raise
+            finally:
+                sibling("battery").write_json(evidence_path, evidence)
+                print(f"Focused evidence: {evidence_path} (not a suite verdict)")
+    return "focused targets passed; no landing verdict recorded"
+
+
 FOLLOW_SECONDS = 1.0  # how often battery_run shows the progress log's new lines to the caller
 battery_logs: list = []  # the run's progress log (scripts/battery.py Log) while battery_run holds it
 
@@ -5002,7 +5151,7 @@ def battery_line(text: str) -> None:
 
 
 @contextmanager
-def battery_run(root: Path, full: bool, command: list[str]):
+def battery_run(root: Path, full: bool, command: list[str], focused: bool = False):
     """The battery's progress log and resume keys for one suite run (scripts/battery.py, docs/tests.md
     "Progress log"): `suite.log` in the battery's folder (`.se/battery/` where git ignores it, else
     the checkout's git directory), started empty and named on the feedback line, and named to pytest
@@ -5017,7 +5166,8 @@ def battery_run(root: Path, full: bool, command: list[str]):
     log_path.write_text("", encoding="utf-8")
     log = module.Log(log_path, log_clock)
     feedback.phase(f"progress log: {log_path}")
-    module.write_json(keys_path, {"keys": python_test_keys(root, command), "resume": not full})
+    module.write_json(keys_path, {"keys": {} if focused else python_test_keys(root, command),
+                                  "resume": not full and not focused})
     names = (module.LOG_VARIABLE, module.KEYS_VARIABLE, "SE_TEST_DOOR")
     saved = {name: os.environ.get(name) for name in names}
     doors = [door for door in (saved["SE_TEST_DOOR"] or "").split(os.pathsep) if door]
@@ -5169,9 +5319,18 @@ def suite_against_base(root: Path, budget: "SuiteBudget", tier_of, commit: str |
     if spawns:
         print(spawns)
     skipped = beside_to_skip(root, budget.beside, full)
+    changed_beside = changed_beside_suites(root, selection.changed)
     if not selection.everything:
         skipped.update(selected_beside(budget.beside, selection))
-    ran = [time_beside(root, suite, selection, resume=not full) for suite in budget.beside
+    if changed_beside is None:
+        skipped.clear()
+    else:
+        for name in changed_beside:
+            skipped.pop(name, None)
+    ran = [time_beside(root, suite,
+                       None if changed_beside is None or suite.name in changed_beside else selection,
+                       resume=not full and changed_beside is not None and suite.name not in changed_beside)
+           for suite in budget.beside
            if suite.name not in skipped]
     skipped.update({run.suite.name: run.skipped for run in ran if run.skipped})
     beside = [run for run in ran if not run.skipped]
@@ -7005,7 +7164,7 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     (docs/tests.md "One suite run per tree"): where a run of `check` on the work pull request's
     head `head` passed exactly this tree, with no Component kinds, as the landing reads none, it is
     recorded as the suite's verdict, keyed by the versions resolved here first (resolve_dependencies),
-    and named; else None, saying why, and the suite runs here."""
+    and named; else None, saying why."""
     commit = clean_commit(root)
     if not head or commit is None:
         return None
@@ -7016,10 +7175,10 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
         door = GitHub(root, remote)
         decision = reuse.earlier_result(key, door.check_workflow_runs(head), door.run_jobs, (head,))
     except QueueError as error:
-        print(f"Suite: {CHECK_NAME}'s runs of {head[:12]} could not be read ({error}); it runs here")
+        print(f"Suite: {CHECK_NAME}'s runs of {head[:12]} could not be read ({error})")
         return None
     if (decision.suite, decision.result) != ("reused", "success"):
-        print(f"Suite: runs here, as no run of {CHECK_NAME} passed this tree: {decision.why}")
+        print(f"Suite: no run of {CHECK_NAME} passed this tree: {decision.why}")
         return None
     # CI resolved afresh for its run; so does the landing here, and it records the verdict under the
     # versions it resolved, which the push's acceptance reads (docs/modules.md "The lock").
@@ -7029,6 +7188,23 @@ def taken_verdict(root: Path, remote: str, head: str) -> str | None:
     print(f"Suite verdict taken from {decision.source}: passed on tree {tree[:12]} (commit "
           f"{commit[:12]}); the suite does not run again")
     return f"not run here: {decision.why} ({decision.source})"
+
+
+def require_landing_suite(root: Path) -> str:
+    """Read exact-tree suite evidence without starting a suite during integration."""
+    commit = clean_commit(root)
+    if commit is None:
+        raise QueueError("integrate: the landing checkout is not clean; commit its changes before "
+                         "recording the suite verdict (docs/tests.md \"Selected runs\")")
+    missing = [line for line in tree_refusals(root, commit)
+               if line.startswith(("suite:", "cannot read the verdicts"))]
+    if missing:
+        raise QueueError(
+            "integrate: landing needs exact-tree suite evidence (docs/tests.md \"Selected runs\"); "
+            "no suite was started and nothing was merged:\n  " + "\n  ".join(missing)
+            + f"\nTo test this tree separately: git worktree add --detach <checkout> {commit}; "
+            "then run work_tickets.py suite --worktree <checkout> and retry integration")
+    return f"passing suite evidence recorded on landing tree {commit[:12]}"
 
 
 def integrate(
@@ -7201,9 +7377,7 @@ def integrate(
     try:
         if lease is not None:
             leased.append(sibling("godmode").carry(root, lease, "HEAD").tree)
-        suite_result = (None if handing_off else taken_verdict(root, remote, head)) or run_suite(
-            root, read_ci=True, ci_skipped=CI_SKIPPED_ON_RELAY if (
-                handing_off and relay_door(root, remote) is not None) else "")
+        suite_result = (None if handing_off else taken_verdict(root, remote, head)) or require_landing_suite(root)
         tested = checked_git(root, "rev-parse", "HEAD").strip()
         if build_command:
             feedback.phase(f"output regeneration: {build_command}")
@@ -7618,7 +7792,7 @@ def record_fix(root: Path, branch: str) -> str:
             "and record again")
     checked_git(root, "switch", "-q", "-C", landing, new)
     try:
-        suite_result = run_suite(root, read_ci=True)
+        suite_result = require_landing_suite(root)
         if state.get("check_commands"):
             feedback.phase("project checks")
             run_project_checks(root, state["check_commands"],
@@ -8596,8 +8770,19 @@ class LeftoverDoor:
     def merged_shas(self, shas: list[str]) -> set[str]:
         """The commits among `shas` that are on `base`, by GitHub's comparison: a cloud clone is
         shallow, and git there finds no ancestor older than its history."""
-        return {sha for sha in shas
-                if self.github.api(f"compare/{self.base}...{sha}").get("ahead_by") == 0}
+        merged = set()
+        for sha in shas:
+            try:
+                comparison = self.github.api(f"compare/{self.base}...{sha}")
+            except QueueError as error:
+                if "HTTP 404" not in str(error):
+                    raise
+                raise QueueError(f"{error}; the commit or base is unavailable to this repository. "
+                                 "Check the repository and its access, then run leftovers in a checkout "
+                                 "whose origin holds the worktree commits") from error
+            if comparison.get("ahead_by") == 0:
+                merged.add(sha)
+        return merged
 
     def open_heads(self) -> set[str]:
         return {str(pull["head"]["ref"]) for pull in self.github.api("pulls?state=open&per_page=100")}
@@ -9652,6 +9837,14 @@ def stated_component_kinds(root: Path) -> None:
          arg("--full", action="store_true",
              help="run every suite beside, also one whose paths the change does not touch "
                   "(CI's nightly run)"),
+         arg("--focus", action="store_true",
+             help="run only explicit --python-file and --go-package targets; record separate evidence"),
+         arg("--python-file", action="append", default=[], metavar="PATH",
+             help="with --focus: a Python test file or file::test relative to the checkout; repeat for more"),
+         arg("--go-package", action="append", default=[], metavar="PATH",
+             help="with --focus: a Go package relative to the Go suite's directory; repeat for more"),
+         arg("--go-run", metavar="PATTERN",
+             help="with --focus and --go-package: Go test name pattern"),
          arg("--record-file-seconds", type=Path, metavar="PATH",
              help="have a pytest suite write each test file's seconds to PATH, as CI's suite step "
                   "does for its artifact file-seconds, which file-seconds reads"),
@@ -9660,6 +9853,15 @@ def stated_component_kinds(root: Path) -> None:
                   "one line, as CI's suite step does for its artifact test-reports, which "
                   "test-seconds reads; without it nothing is copied"))
 def run_suite_command(root: Path, args: argparse.Namespace) -> int:
+    if args.focus:
+        if args.full or args.compare or args.record_file_seconds or args.keep_test_reports:
+            raise QueueError("suite --focus cannot be combined with --full, --compare, "
+                             "--record-file-seconds or --keep-test-reports; see suite --help")
+        print(f"Suite: {focused_suite(root, args.python_file, args.go_package, args.go_run)}")
+        return 0
+    if args.python_file or args.go_package or args.go_run is not None:
+        raise QueueError("suite: --python-file, --go-package and --go-run require --focus; "
+                         "see work_tickets.py suite --help")
     if args.compare and args.keep_test_reports is not None:
         raise QueueError("suite: --keep-test-reports keeps one budget run's reports; --compare "
                          "times several runs, so they cannot be given together")
@@ -10424,9 +10626,7 @@ def land_release(root: Path, repo: str | None, stated: tuple[StatedKind, ...] = 
     landing = f"{RELEASE_LANDING}{tag}"
     checked_git(root, "switch", "-q", "-C", landing)
     try:
-        if misses(tree_refusals(root, "HEAD"), SUITE_VERDICT):
-            feedback.phase("the complete suite: no suite verdict on the base to carry")
-            run_suite(root, read_ci=True)
+        require_landing_suite(root)
         if public_check_enabled(root):
             feedback.phase("public check")
             run_public_check(root, base)

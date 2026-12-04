@@ -197,6 +197,26 @@ func TestAnEventGoesToTheCoreOfTheProjectWithTheHostsJSON(t *testing.T) {
 	equal(t, f.kerned, []kernCall{{p, "PreToolUse", event, false}})
 }
 
+func TestAnEventOutsideACheckoutGoesToTheCoreNamedByTheStart(t *testing.T) {
+	f, p, se := newFake(t), project(t), t.TempDir()
+	data, err := os.ReadFile(filepath.Join(scripts, "hosts.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(se, "scripts", "hosts.sh"), string(data))
+	install(t, se)
+	write(t, filepath.Join(p, ".se", ".runtime", "kern.root"), se+"\n")
+	f.env["CLAUDE_PROJECT_DIR"] = p
+	var out, errs bytes.Buffer
+	hook.Serve(f.world(), hook.Request{Event: "PostToolUse", Scripts: filepath.Join(se, "scripts"), Payload: []byte(event)}, &out, &errs)
+	equal(t, f.kerned, []kernCall{{se, "PostToolUse", event, false}})
+
+	f.env["SE_HOOK_CORE"] = "off"
+	f.kerned = nil
+	hook.Serve(f.world(), hook.Request{Event: "PostToolUse", Scripts: filepath.Join(se, "scripts"), Payload: []byte(event)}, &out, &errs)
+	equal(t, len(f.kerned), 0)
+}
+
 func TestKernsAnswerIsTheHooksOutputAndItsExitCode(t *testing.T) {
 	f, p := newFake(t), project(t)
 	install(t, p)

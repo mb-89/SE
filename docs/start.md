@@ -82,13 +82,14 @@ guide (`upgrade_guide.py show --json`).
 - What is due in the work: where gh reaches GitHub, signed in or over REST, `start-check` also counts
   the [retro](fleet.md#retro-due) and, where it is on, the [overhaul](fleet.md#overhaul-due)
   countdown, runs the [fleet check](fleet.md#fleet-check), and caches them.
-  - The greeting then names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
+  - The full status names a retro that is [due or open](fleet.md#retro-due), an overhaul that is
     [due or open](fleet.md#overhaul-due) and the fleet's findings by kind and issue, one line each with the
-    command to run, and a part whose read failed with its cause.
+    command to run, and a part whose read failed with its cause. The session's start prompt does
+    not include this cached work state.
   - `start-status` reads them from the cache, and each part from kern live where the core in the checkout
     carries SE's fleet and retro-due components and has read issues: its line then says `live from kern`
     ([components/README.md](../components/README.md#who-reads-them)).
-  - Without gh (neither signed in nor answered over REST) the greeting names neither; the
+  - Without gh (neither signed in nor answered over REST) the status names neither; the
     [se agent](../src/agents/se.md) runs the fleet check's plan at its first turn instead.
   - `refresh` reads no work: its checks keep the cached lines.
 - The project's components: where the project's `se.toml` sets `[project] components`, its

@@ -72,8 +72,8 @@ description: 'worker: Procedure.'
    - Before delivery, run the suite once with an empty home and no system git config
      (`HOME=$(mktemp -d) GIT_CONFIG_NOSYSTEM=1`), as CI's runner has neither: a test that commits
      or merges without setting its own identity passes locally and fails there.
-   - The complete suite: run the complete suite only where the acceptance names it, otherwise the
-     integrator does (where a pin moves, see
+   - No routine full battery: `work_tickets.py suite` runs the impact-selected tests delivery
+     needs, even where an older acceptance names the complete suite (where a pin moves, see
      [suite at a moved pin](../delivery/03-suite-at-a-moved-pin.md)).
      Draft the field report with its Component kinds before that run: the release guard beside
      the suite reads them, and a branch that changes the se binary fails it without them.

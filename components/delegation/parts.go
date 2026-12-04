@@ -106,7 +106,7 @@ func knownPart(g gitHub, command, part string) error {
 	if len(names) > 0 {
 		have = strings.Join(names, ", ")
 	}
-	return refuse("%s: %s has no part %s (its parts: %s); add it with `work_tickets.py part add %s --says \"<what it is>\"`, or give one of its parts", command, g.repo.Slug(), part, have, part)
+	return refuse("%s: %s has no part %s (its parts: %s); add it with `work_tickets.py part add %s --says \"<what it is>\" --worktree <checkout> [--repo <repo>]`, or give one of its parts", command, g.repo.Slug(), part, have, part)
 }
 
 func runPartAdd(ctx context.Context, env Env, a Args) (int, error) {

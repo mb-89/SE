@@ -14,6 +14,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"kern/v4/git"
+	"se/components/delegation"
 )
 
 // The pre-push hook's guard (`verified`) and the acceptance's own command (`accept`).
@@ -198,8 +199,8 @@ func statusOnPushed(ctx context.Context, root, commit string, out *Feedback) (st
 func init() {
 	add("verified", command{
 		usage: "[--worktree WORKTREE] remote_ref commit",
-		doc: "the pre-push hook's guard: refuse a push of <commit> to a branch <remote ref> where its tree is not acceptable on the integration branch, " +
-			"no passing suite and public check recorded on it (acceptance); push runs the same check. A push of the delivered work branch at another " +
+		doc: "the pre-push hook's guard: require landing acceptance for the integration and landing branches, and the public check for work branches. " +
+			"A push of the delivered work branch at another " +
 			`commit than its delivered tip prints the late-push line, or with se.toml [deliver] late_push = "refuse" is refused (docs/fleet.md "Late push")`,
 		flags: func(fs *flag.FlagSet) { worktreeFlag(fs, false) },
 		run:   runVerified,
@@ -253,10 +254,14 @@ func runVerified(ctx context.Context, c *call) error {
 			fmt.Fprintf(c.stdout, "Verified: %s is on %s, a claim's branch publishing no commit of its own\n", short(commit), held)
 			return nil
 		}
-		if err := GuardPushedTree(ctx, root, commit); err != nil {
+		guard := GuardPublication
+		if strings.HasPrefix(remoteRef, "refs/heads/"+delegation.LandingPrefix) {
+			guard = GuardPushedTree
+		}
+		if err := guard(ctx, root, commit); err != nil {
 			return err
 		}
-		fmt.Fprintf(c.stdout, "Verified: %s carries the verdicts the integration branch needs\n", short(commit))
+		fmt.Fprintf(c.stdout, "Verified: %s passes its push checks\n", short(commit))
 	}
 	return nil
 }

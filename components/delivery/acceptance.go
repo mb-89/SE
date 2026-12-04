@@ -21,13 +21,8 @@ import (
 	publiccheck "se/components/public-check"
 )
 
-// The one acceptance (work model "One acceptance"): whether a commit's tree is acceptable on the
-// integration branch. Each check needs a passing verdict recorded on exactly its tree: the suite
-// (`work_tickets.py suite`: se.toml `[tests] checks`, the complete suite and the suites beside it)
-// and the public check unless se.toml turns it off. A tree that holds the owner's valid godmode
-// lease (lease.go) takes it in place of the suite's verdict, never of the public check's.
-// `deliver`, every `push`, the pre-push hook
-// (`verified`), `integrate` and CI's `check` job (`accept`) ask it; nothing else decides it.
+// Landing acceptance requires the selected suite and the public check on exactly the tree.
+// Work-branch publication requires the public check; it is not acceptance for landing.
 
 // The checks whose verdicts acceptance reads, as scripts/verdicts.py records them.
 const (
@@ -209,11 +204,23 @@ func PublicCheckEnabled(root string) (bool, error) {
 // Acceptance is the one decision whether commit's tree is acceptable on the integration branch:
 // why not, one line per check, or none.
 func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
+	return acceptance(ctx, root, commit, true)
+}
+
+// Publication checks a work branch before it opens a pull request; landing checks the suite.
+func Publication(ctx context.Context, root, commit string) ([]string, error) {
+	return acceptance(ctx, root, commit, false)
+}
+
+func acceptance(ctx context.Context, root, commit string, suiteRequired bool) ([]string, error) {
 	sha, tree, dir, err := verdictInputs(ctx, root, commit)
 	if err != nil {
 		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", commit, err)}, nil
 	}
-	checks := [][2]string{{SuiteVerdict, fmt.Sprintf("check out %s clean and run work_tickets.py suite --worktree <checkout> until it passes (deliver and push never run it), then push again; there is no other way past", short(sha))}}
+	var checks [][2]string
+	if suiteRequired {
+		checks = append(checks, [2]string{SuiteVerdict, fmt.Sprintf("docs/tests.md \"Selected runs\": check out %s clean and run %s, then push again", short(sha), SuiteCommand(root))})
+	}
 	public, err := PublicCheckEnabled(root)
 	if err != nil {
 		return nil, err
@@ -221,13 +228,16 @@ func Acceptance(ctx context.Context, root, commit string) ([]string, error) {
 	if public {
 		checks = append(checks, [2]string{PublicCheckVerdict, fmt.Sprintf("run se public-check --repo <checkout> --rev %s until it passes (deliver runs it where it misses), then push again", short(sha))})
 	}
-	resolved, err := ResolvedVersions(root)
-	if err != nil {
-		return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
-	}
-	if line := leaseLineForTree(ctx, root, tree); line != "" {
-		fmt.Fprintf(leaseLog, "%s: the suite takes the owner's lease; the public check does not\n", line)
-		checks = checks[1:]
+	var resolved map[string]string
+	if suiteRequired {
+		resolved, err = ResolvedVersions(root)
+		if err != nil {
+			return []string{fmt.Sprintf("cannot read the verdicts of %s: %v", sha, err)}, nil
+		}
+		if line := leaseLineForTree(ctx, root, tree); line != "" {
+			fmt.Fprintf(leaseLog, "%s: the suite takes the owner's lease; the public check does not\n", line)
+			checks = checks[1:]
+		}
 	}
 	var refusals []string
 	for _, check := range checks {
@@ -313,6 +323,19 @@ func GuardPushedTree(ctx context.Context, root, commit string) error {
 	return nil
 }
 
+// GuardPublication checks the public check without treating publication as landing acceptance.
+func GuardPublication(ctx context.Context, root, commit string) error {
+	refusals, err := Publication(ctx, root, commit)
+	if err != nil {
+		return err
+	}
+	if len(refusals) > 0 {
+		return refuse("publication of %s is refused; nothing was pushed:\n  %s",
+			commit, strings.Join(refusals, "\n  "))
+	}
+	return nil
+}
+
 // RunAcceptance runs each check acceptance misses on HEAD, so its verdict is recorded on HEAD's
 // tree, then refuses what still fails. A check that passed on exactly this tree
 // runs no second time. The suite is `work_tickets.py suite`, SE's Python, and the public check the
@@ -334,7 +357,10 @@ func RunAcceptance(ctx context.Context, root string, out *Feedback, stdout, stde
 			return refuse("acceptance: work_tickets.py suite did not start: %v", done.Err)
 		}
 	}
-	return runDeliveryAcceptance(ctx, root, out, stdout)
+	if err := runDeliveryAcceptance(ctx, root, out, stdout); err != nil {
+		return err
+	}
+	return GuardPushedTree(ctx, root, head)
 }
 
 // runDeliveryAcceptance can run the public check but never starts the suite.
@@ -343,20 +369,20 @@ func runDeliveryAcceptance(ctx context.Context, root string, out *Feedback, stdo
 	if err != nil {
 		return refuse("%v", err)
 	}
-	missing, err := Acceptance(ctx, root, head)
+	missing, err := Publication(ctx, root, head)
 	if err != nil {
 		return err
 	}
 	for _, line := range missing {
-		if strings.HasPrefix(line, SuiteVerdict+":") || strings.HasPrefix(line, "cannot read the verdicts") {
-			return refuse("deliver runs no suite; nothing was pushed:\n  %s\nRun %s, then deliver again", line, SuiteCommand(root))
+		if strings.HasPrefix(line, "cannot read the verdicts") {
+			return refuse("deliver cannot check publication; nothing was pushed:\n  %s", line)
 		}
 	}
 	if misses(missing, PublicCheckVerdict) {
-		out.Phase("acceptance: the public check on " + short(head))
+		out.Phase("publication: the public check on " + short(head))
 		publicCheck(&publiccheck.Options{Repo: root, SE: SE(), Rev: head}, stdout)
 	}
-	return GuardPushedTree(ctx, root, head)
+	return GuardPublication(ctx, root, head)
 }
 
 // publicCheck runs the public check as `se public-check` does, its exit code; a test replaces it.
@@ -376,13 +402,15 @@ func init() {
 		run: runAccept,
 	})
 	add("guard-push", command{
-		usage: "--worktree WORKTREE [--integration] COMMIT",
+		usage: "--worktree WORKTREE [--integration | --publication] COMMIT",
 		doc: "refuse a push of COMMIT whose tree is not acceptable on the integration branch, as push, integrate and release guard their pushes; " +
 			"with --integration, a push of the integration branch itself, where a landing without CI lets the integrator's status stand in, " +
-			"the line naming it printed: exit code 0, else 1 naming each verdict it misses",
+			"the line naming it printed; with --publication check only the public check for a work branch: " +
+			"exit code 0, else 1 naming each verdict it misses",
 		flags: func(fs *flag.FlagSet) {
 			worktreeFlag(fs, true)
 			fs.Bool("integration", false, "the push is of the integration branch itself")
+			fs.Bool("publication", false, "the push opens or updates a work pull request")
 		},
 		run: runGuardPush,
 	})
@@ -409,6 +437,12 @@ func runGuardPush(ctx context.Context, c *call) error {
 		return usage(c, "guard-push: the following arguments are required: COMMIT")
 	}
 	commit := c.fs.Arg(0)
+	if c.boolean("publication") {
+		if c.boolean("integration") {
+			return usage(c, "guard-push: --publication and --integration cannot be combined")
+		}
+		return GuardPublication(ctx, root, commit)
+	}
 	if !c.boolean("integration") {
 		return GuardPushedTree(ctx, root, commit)
 	}

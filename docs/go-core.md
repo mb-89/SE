@@ -483,6 +483,9 @@ The SE plugin's hooks start the core and post every event to it. Each hook is on
 `<app> hook <event>`, the application's own binary as a client: it reads the host's JSON on
 stdin, sends it on `hook.<event>` with a 500 ms wait, and prints the answer as the host's hook
 JSON. Where no core answers, it prints nothing and exits 0: a hook fails open, measured at 5 ms.
+The start waits up to 60 seconds for its SessionStart handoff and reports an error if it fails,
+so a cold core can take the session's lease before the greeting. Outside a checkout, the start
+names SE's core for later hooks; disabling the core removes that name.
 
 A core that ends at its start is not silent. Its `serve` writes the cause to the core's log and to
 `.se/.runtime/core.died` before it gives up the start's claim; `<app> status` names it (`died` in

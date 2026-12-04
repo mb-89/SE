@@ -4840,6 +4840,7 @@ def guarded_beside(checkout: Path, monkeypatch) -> None:
 def test_a_suite_beside_whose_paths_the_change_does_not_touch_is_skipped_in_one_line(
         main_checkout, monkeypatch, capsys):
     guarded_beside(main_checkout, monkeypatch)
+    monkeypatch.setattr(work_tickets, "changed_beside_suites", lambda root, changed: set())
     (main_checkout / "kern" / "README.md").write_text("kern\n", encoding="utf-8")
     git_ok("-C", str(main_checkout), "add", "kern/README.md")
     git_ok("-C", str(main_checkout), "commit", "-q", "-m", "docs")
@@ -4852,6 +4853,25 @@ def test_a_suite_beside_whose_paths_the_change_does_not_touch_is_skipped_in_one_
     assert [line for line in lines if skip.fullmatch(line)], lines
     assert lines[-1].startswith("Suite: 3 passed; 5.0 s") and skip.search(lines[-1]), lines[-1]
     assert not [line for line in lines if line.startswith("kern time:") or "ok in kern" in line]
+
+
+def test_a_changed_beside_declaration_runs_even_when_its_paths_are_untouched(
+        main_checkout, monkeypatch, capsys):
+    guarded_beside(main_checkout, monkeypatch)
+    original = work_tickets.time_beside
+    calls = []
+
+    def time_beside(root, suite, selection, *, resume):
+        calls.append((selection, resume))
+        return original(root, suite, selection, resume=resume)
+
+    monkeypatch.setattr(work_tickets, "time_beside", time_beside)
+
+    assert run(main_checkout, "suite") == 0
+    out = capsys.readouterr().out
+    assert "kern passed in 2.0 s" in out
+    assert "kern skipped" not in out
+    assert calls == [(None, False)]
 
 
 @pytest.mark.parametrize("touched", ["kern/bus/bus.go", "kern/go.mod"])
@@ -4984,7 +5004,7 @@ def test_se_declares_its_go_components_beside_its_python_suite_on_kern_at_its_pi
     assert new_library.command[-1] == "tests/beside_new_library.py"
     assert new_library.target_seconds < new_library.limit_seconds < budget.limit_seconds
     assert (go_components.name, go_components.command, go_components.directory) == (
-        "go-components", ["go", "test", "-vet=off", "./..."], "components")  # go-vet is its own check
+        "go-components", ["go", "test", "-timeout=0", "-vet=off", "./..."], "components")  # go-vet is its own check
     assert go_components.setup == ["uv", "run", "python", "../scripts/se_modules.py", "sync", "kern"], "kern is placed first"
     assert go_components.target_seconds < go_components.limit_seconds < budget.limit_seconds
     assert all(suite.paths is None for suite in budget.beside)

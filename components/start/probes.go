@@ -19,7 +19,8 @@ import (
 func init() {
 	Register(Probe{Name: "se-version", Capability: "SE release", Limit: 100 * time.Millisecond, Measure: probeSEVersion})
 	Register(Probe{Name: "versions", Capability: "SE's parts agree", Limit: 100 * time.Millisecond, Measure: probeVersions})
-	Register(Probe{Name: "hooks", Capability: "hooks hold", Limit: time.Second, Measure: probeHooks})
+	Register(Probe{Name: "hooks", Capability: "hooks hold", Limit: time.Second,
+		Fix: "run the setup command in docs/install.md, then restart the session", Measure: probeHooks})
 	Register(Probe{Name: "core", Capability: "kern's core runs", Limit: 100 * time.Millisecond,
 		Fallback: "each command runs as its own script, without kern's relay", Measure: probeCore})
 	Register(Probe{Name: "engine", Capability: "template engine loads the checkout's templates", Limit: time.Second,
@@ -94,7 +95,7 @@ func probeHooks(ctx context.Context, in ProbeInput) Result {
 			"tool_input": map[string]string{"command": command}, "cwd": cwd, "session_id": "se-probe"})
 		file := filepath.Join(dir, fmt.Sprintf("payload-%d.json", i))
 		os.WriteFile(file, payload, 0o644)
-		out, _, _, err := in.World.Feed(ctx, cwd, []string{"bash", script, "PreToolUse"}, file)
+		out, _, _, err := in.World.Feed(ctx, cwd, []string{"bash", filepath.ToSlash(script), "PreToolUse"}, file)
 		if err != nil || !strings.Contains(out, `"deny"`) {
 			return Result{State: StateDegraded, Evidence: "the pre-tool path let `" + command + "` through",
 				Fix: "bash " + filepath.ToSlash(filepath.Join(in.SE, "scripts", "setup.sh")) + ", then restart the session"}

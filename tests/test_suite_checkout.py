@@ -3,6 +3,7 @@ that changed it, naming each file, and holds the checkout's lock (scripts/checko
 `integrate` holds too. On test_push_guard.py's checkout, whose suite the process door's fake
 answers."""
 import pytest
+from contextlib import contextmanager
 import fake_processes as fake_processes_module
 
 from test_push_guard import INTERPRETER, checkout, commit, git, verdicts, work_tickets  # noqa: F401  (checkout: the fixture)
@@ -39,17 +40,17 @@ def test_a_suite_that_leaves_a_dirty_checkout_as_it_found_it_passes(checkout, ca
     assert "Suite verdict not recorded" in capsys.readouterr().out
 
 
-def test_a_suite_waits_for_a_landing_that_holds_the_checkout_and_names_the_lock(
+def test_a_suite_waits_without_a_deadline_for_the_checkout_lock(
         checkout, capsys, monkeypatch):
-    """The suite and integrate hold one lock per checkout (scripts/checkout_lock.py): a suite
-    started while another holder runs is refused past the wait, naming the lock, and runs nothing."""
+    """The suite requests the checkout lock without imposing a deadline."""
     commit(checkout)
-    checkout_lock = work_tickets.checkout_lock
-    monkeypatch.setattr(checkout_lock, "WAIT_SECONDS", 0.05)
-    monkeypatch.setattr(work_tickets, "suite_budget", lambda root: pytest.fail("the suite ran"))
-    with checkout_lock.exclusive(checkout_lock.lock_path(checkout), 1.0):
-        assert work_tickets.main(["suite", "--worktree", str(checkout)]) == 1
+    requested = []
 
-    error = capsys.readouterr().err
-    assert f"{checkout_lock.lock_path(checkout)} is still locked" in error
-    assert "another suite or landing runs in this checkout" in error
+    @contextmanager
+    def held(root, seconds=None):
+        requested.append((root, seconds))
+        yield
+
+    monkeypatch.setattr(work_tickets.checkout_lock, "held", held)
+    assert work_tickets.main(["suite", "--worktree", str(checkout)]) == 0
+    assert requested == [(checkout, None)]

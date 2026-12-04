@@ -253,14 +253,20 @@ def run_core(binary: Path, root: Path, start: Path, home: Path) -> bool:
     False where it does not start, its error in `<root>/.se/.runtime/kern-start.err`. `--home`: a
     project that keeps no wiring of its own is served SE's (kern's cli.Source)."""
     link(binary)
-    with (root / ".se" / ".runtime" / "kern-start.err").open("w", encoding="utf-8") as errors:
+    error_file = root / ".se" / ".runtime" / "kern-start.err"
+    with error_file.open("w", encoding="utf-8") as errors:
         started = process_door.run([str(binary), "start", "--root", str(root), "--home", str(home)],
                                    stdout=subprocess.DEVNULL, stderr=errors)
     if started.returncode != 0:
         return False
-    process_door.run([str(binary), "hook", "SessionStart", "--root", str(root)], input=start.read_bytes(),
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return True
+    with error_file.open("w", encoding="utf-8") as errors:
+        handed = process_door.run([str(binary), "hook", "SessionStart", "--root", str(root),
+                                  "--wait", "60s", "--unanswered", "1"], input=start.read_bytes(),
+                                 stdout=subprocess.DEVNULL, stderr=errors)
+    # A successful hook that returns no context also exits with --unanswered's code.
+    if handed.returncode not in (0, 1) and not error_file.read_text(encoding="utf-8").strip():
+        error_file.write_text(f"kern hook: exited {handed.returncode} without an answer\n", encoding="utf-8")
+    return handed.returncode in (0, 1) and not error_file.read_text(encoding="utf-8").strip()
 
 
 @dataclass(frozen=True)
@@ -758,6 +764,8 @@ class Start:
         off, this start runs no core and leaves no kern.path, so the later hooks answer without one."""
         if not self.hook:
             return
+        core_root = self.runtime / "kern.root"
+        core_root.unlink(missing_ok=True)
         off = core_switch(self.environment, self.home / ".se" / "local.toml")
         if off:
             go_door.session_file(self.project).unlink(missing_ok=True)
@@ -785,6 +793,9 @@ class Start:
         except OSError:
             before = ""
         go_door.session_file(root).write_text(f"{binary.path.as_posix()}\n", encoding="utf-8")
+        if not same(root, self.project):
+            self.runtime.mkdir(parents=True, exist_ok=True)
+            (self.runtime / "kern.root").write_text(f"{root}\n", encoding="utf-8")
         env_file = self.environment.get("CLAUDE_ENV_FILE")
         if env_file:
             with open(env_file, "a", encoding="utf-8", newline="\n") as lines:

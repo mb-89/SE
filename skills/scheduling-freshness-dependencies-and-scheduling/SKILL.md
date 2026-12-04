@@ -10,7 +10,7 @@ Pull requests built on an old `main` cause most integration trouble.
 
 - **No "require branches up to date" protection**: it causes contention. The integrator is the
   merge queue: it merges each pull request into the newest `main`, resolves mechanical conflicts
-  and runs the complete suite on the merged result. A semantic conflict, or a branch whose work no
+  and runs the impact-selected suite on the merged result. A semantic conflict, or a branch whose work no
   longer fits, is escalated back.
 - Branches take `main` by merging it. A pushed branch is never rebased.
 - A worktree and its branch are created when work starts, from the newest `main`. The worker

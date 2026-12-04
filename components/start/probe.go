@@ -29,9 +29,9 @@ const (
 // Probe is one registered probe: its name, the capability it measures, the fallback where one
 // exists, its time limit, and what measures it.
 type Probe struct {
-	Name, Capability, Fallback string
-	Limit                      time.Duration
-	Measure                    func(ctx context.Context, in ProbeInput) Result
+	Name, Capability, Fallback, Fix string
+	Limit                           time.Duration
+	Measure                         func(ctx context.Context, in ProbeInput) Result
 }
 
 // ProbeInput is what a probe reads: the start's report so far, SE's root and the project.
@@ -102,7 +102,7 @@ func Battery(ctx context.Context, probes []Probe, in ProbeInput, now float64) []
 			select {
 			case r = <-done:
 			case <-pctx.Done():
-				r = Result{State: StateDegraded, Evidence: "did not answer within " + limit.String()}
+				r = Result{State: StateDegraded, Evidence: "did not answer within " + limit.String(), Fix: p.Fix}
 			}
 			if r.State == "" {
 				r.State = StateAvailable
