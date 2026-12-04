@@ -370,13 +370,14 @@ def route(words: list[str], *, root: Path = ROOT) -> int:
     """Run `se <words>` with this process's standard streams, as the script command it stands for
     printed and read them, and answer its exit code: the route of a script command whose
     implementation is the Go component's (`work_tickets.py identity` runs `se delivery identity`).
-    The binary is the session's where it knows the verb's lead (`knows`), else it is built from
-    SE's own `components/` into a folder of its own and run from this process's working
-    directory, so a relative path the command takes (`--worktree .`) names the caller's checkout,
-    not SE's `components/`."""
+    The tree's own binary needs no probe; the session's is used where it knows the verb's lead
+    (`knows`), else it is built from SE's own `components/` into a folder of its own and run from
+    this process's working directory, so a relative path the command takes (`--worktree .`) names
+    the caller's checkout, not SE's `components/`."""
     chosen = binary(root)
     env = {**os.environ, "SE_ROOT": str(ROOT)}  # the checkout whose scripts the verb calls out to
-    if knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
+    tree = own_checkout(root) and not os.environ.get(TREE_BINARY_ENV) and chosen == str(tree_path(root))
+    if tree or knows(chosen, words[:2]) or not (ROOT / "components" / "go.mod").is_file():
         try:
             return process_door.run([chosen, *words], env=env).returncode
         except FileNotFoundError:

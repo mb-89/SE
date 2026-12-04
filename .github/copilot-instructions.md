@@ -1,5 +1,7 @@
 # Learnings
 
+- Test an older session binary from a project outside SE's checkout: in SE's own checkout the Go
+  door chooses the tree's binary, so that setup cannot exercise the older-binary probe.
 - Parse a command-line value from a sibling script through a lazy resolver, not while registering commands; eager import can re-enter a partially initialized module, especially when tests load scripts with `importlib`.
 - Keep each GitHub plan step's action key aligned with the adapter map (`comment_issue`, `close_issue`); a custom step name without a matching action fails after the plan is built.
 - Run `python -m py_compile` before invoking a command that imports changed Python modules; a syntax error otherwise prevents both the command and its tests from starting.

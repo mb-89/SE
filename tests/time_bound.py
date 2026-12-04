@@ -18,6 +18,7 @@ this file as where the bound is set and measured, and the remedy.
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -107,7 +108,31 @@ class FileScheduling(LoadFileScheduling):
     A replacement collects in the order of the file seconds the controller hands it, which this
     run's times have moved (tests/conftest.py `FileSeconds`); pytest-xdist refuses a collection in
     another order, so the replacement never ran the crashed file's rest and the run waited forever.
-    One that holds the same tests is taken: each worker names its tests by its own collection."""
+    One that holds the same tests is taken: each worker names its tests by its own collection.
+    A file whose first line is `# se:parallel-tests` opts its independent tests into eight groups."""
+
+    def __init__(self, config, log=None) -> None:
+        super().__init__(config, log)
+        self._parallel_files: dict[str, bool] = {}
+
+    def _parallel_file(self, name: str) -> bool:
+        if name in self._parallel_files:
+            return self._parallel_files[name]
+        path = Path(getattr(self.config, "rootpath", None) or Path.cwd()) / name
+        try:
+            with path.open(encoding="utf-8") as source:
+                marked = source.readline().strip() == "# se:parallel-tests"
+        except FileNotFoundError:
+            marked = False
+        self._parallel_files[name] = marked
+        return marked
+
+    def _split_scope(self, nodeid: str) -> str:
+        file = super()._split_scope(nodeid)
+        if self._parallel_file(file):
+            shard = hashlib.sha256(nodeid.encode()).digest()[0] % 8
+            return f"{file}::shard-{shard}"
+        return file
 
     def add_node_collection(self, node, collection) -> None:
         if self.collection_is_completed and self.collection and sorted(collection) == sorted(self.collection):

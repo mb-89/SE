@@ -16,7 +16,8 @@ exclude-newer = "7 days"
 [tool.pytest.ini_options]
 # SE's tests; kern's SDK tests run in kern's repository.
 testpaths = ["tests"]
-# One worker per core (pytest-xdist); a file's tests share one worker and run in order there, the
+# One worker per core (pytest-xdist); a file's tests share one worker and run in order there, except
+# a file marked `# se:parallel-tests`, whose independent tests run in eight groups. The
 # heaviest file first by the cache's seconds, else tests/file-seconds.json's (tests/conftest.py).
 addopts = "-n auto --dist loadfile -p pytester"
 # The spawn guard's level (scripts/spawn_guard.py): `error`, so a test that starts a process outside

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import types
 from pathlib import Path
 
 import battery
@@ -75,6 +76,24 @@ def test_follower_reports_an_unreadable_log(tmp_path):
     path.write_text("suite + 1s CHECK END layout 1s passed\n", encoding="utf-8")
     follower.read()
     assert len(shown) == 2 and "1 done" in shown[1]
+
+
+def test_a_file_split_across_workers_ends_only_after_every_test(tmp_path, monkeypatch):
+    monkeypatch.delenv(battery.KEYS_VARIABLE, raising=False)
+    log = battery_log.Log(tmp_path / "progress.log", fresh=True)
+    progress = battery_log.Progress(tmp_path, log)
+    progress.count(["test_contract.py::test_a", "test_contract.py::test_b"])
+    for name, worker in (("a", "gw0"), ("b", "gw1")):
+        report = types.SimpleNamespace(nodeid=f"test_contract.py::test_{name}", when="teardown",
+                                       node=types.SimpleNamespace(gateway=types.SimpleNamespace(id=worker)),
+                                       duration=1.0, failed=False)
+        progress.pytest_runtest_logreport(report)
+        if name == "a":
+            assert progress.ended == 0
+    log.file.close()
+    text = (tmp_path / "progress.log").read_text(encoding="utf-8")
+    assert text.count("END   test_contract.py") == 1
+    assert "passed on gw0,gw1;" in text
 
 
 def keys_of(root: Path) -> dict[str, str]:
