@@ -50,6 +50,29 @@ func TestTheVerbCheckJudgesEachOfSEsAdapters(t *testing.T) {
 	}
 }
 
+// obs-html, 4 Dec: a description GitHub stored with CRLF line endings passed the check, and its
+// Branch tip went unread. Whatever its line endings, a report the check accepts names its tip.
+func TestAReportTheCheckAcceptsNamesItsBranchTipWhateverItsLineEndings(t *testing.T) {
+	startComponent(t)
+	lf := fieldReport(t, "**Result:** complete")
+	for _, body := range []string{lf, strings.ReplaceAll(lf, "\n", "\r\n")} {
+		answer, err := Component.Serve(context.Background(), "check", map[string]any{"template": "field-report", "body": body})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var checked Checked
+		if err := index.Recode(answer, &checked); err != nil {
+			t.Fatal(err)
+		}
+		if checked.Refused {
+			t.Errorf("the check refuses a report (CRLF %v): %+v", strings.Contains(body, "\r"), checked.Findings)
+		}
+		if tip := BranchTip(body); tip != "abcdef1" {
+			t.Errorf("Branch tip of a report (CRLF %v) = %q, want abcdef1", strings.Contains(body, "\r"), tip)
+		}
+	}
+}
+
 // An adapter written wrong for its checker fails the check, naming the checker, as the Python
 // engine's TemplateError does; it never passes.
 func TestAnAdapterWrittenWrongFailsTheCheck(t *testing.T) {

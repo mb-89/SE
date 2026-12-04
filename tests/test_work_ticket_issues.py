@@ -3286,6 +3286,46 @@ def test_a_relay_landing_runs_its_local_guards_before_it_reads_the_work_issue(
     assert work_tickets.current_branch(main_checkout) == "main"
 
 
+def test_integrate_names_what_git_said_when_a_merge_fails_without_conflicts(
+        main_checkout, monkeypatch, github, capsys):
+    """obs-html, 4 Dec: a merge git refused with no conflicted file was reported as "conflicts:
+    unknown files", its output thrown away. The refusal carries what git said, here the untracked
+    file the merge would overwrite, and the file stays."""
+    delivered_worker(main_checkout, monkeypatch)
+    untracked = main_checkout / "worker.txt"
+    untracked.write_text("the integrator's own\n", encoding="utf-8")
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert "Cannot merge feature/worker; conflicts: none listed; git merge said:" in str(refused.value)
+    assert "worker.txt" in str(refused.value).split("git merge said:", 1)[1]
+    assert untracked.read_text(encoding="utf-8") == "the integrator's own\n"
+    assert work_tickets.current_branch(main_checkout) == "main"
+
+
+def test_integrate_refuses_a_checkout_with_tracked_changes_naming_them_and_keeps_them(
+        main_checkout, monkeypatch, github):
+    """obs-html, 4 Dec: an abandoned landing switched back with --discard-changes and silently
+    threw away a modified tracked se.lock in the main checkout. Integrate refuses such a checkout
+    before it switches or merges, names the file, and leaves it as it was."""
+    delivered_worker(main_checkout, monkeypatch)
+    tracked = main_checkout / "se.lock"
+    tracked.write_text("pinned by hand\n", encoding="utf-8")
+    git_ok("-C", str(main_checkout), "add", "se.lock")
+    git_ok("-C", str(main_checkout), "-c", "user.name=Owner", "-c", "user.email=owner@example.invalid",
+           "commit", "-q", "-m", "Track se.lock")
+    tracked.write_text("changed by a tool\n", encoding="utf-8")
+
+    with pytest.raises(work_tickets.QueueError) as refused:
+        work_tickets.integrate(main_checkout, 7, None, None)
+
+    assert "uncommitted changes to tracked files: se.lock" in str(refused.value)
+    assert github.calls == []
+    assert tracked.read_text(encoding="utf-8") == "changed by a tool\n"
+    assert work_tickets.current_branch(main_checkout) == "main"
+
+
 def test_integrate_moves_a_detached_checkout_onto_the_integration_branch(
         main_checkout, monkeypatch, github, capsys):
     """A cloud session's source checkout comes up detached at origin's main, with local main a
@@ -5755,6 +5795,19 @@ def test_the_check_refuses_a_report_that_leaves_a_tooling_question_empty_naming_
     assert work_tickets.field_report_problems(COMPLETE_REPORT, None) == []
     problems = work_tickets.field_report_problems(report, None)
     assert len(problems) == 1 and heading in problems[0] and '"## Retro"' in problems[0]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_integrate_reads_the_branch_tip_of_every_report_the_check_accepts(newline):
+    """obs-html, 4 Dec: GitHub stored a description with CRLF line endings, the check accepted
+    its report and integrate refused it as naming no Branch tip. Whatever ending the description
+    has, the report the check accepts is the one whose Branch tip integrate reads."""
+    tip = "a" * 40
+    description = with_refs(reported_at(tip)).replace("\n", newline)
+    report = work_tickets.report_in(description, "pull request #7")
+    assert work_tickets.field_report_problems(report, None) == []
+    assert work_tickets.reported_tip(report) == tip
+    assert work_tickets.reported_tip(description) == tip
 
 
 def test_open_points_are_requirements_of_every_delivery_but_the_head_they_passed():

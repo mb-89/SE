@@ -64,7 +64,7 @@ HTML_COMMENT_PATTERN = re.compile(r"<!--.*?-->", re.DOTALL)
 ISSUE_URL_PATTERN = re.compile(r"^https?://([^/]+)/([^/]+)/([^/]+)/issues/\d+$")
 FIELD_REPORT_RESULT_PATTERN = re.compile(r"\*\*Result:\*\*\s*(complete|partial)\s*(?:\n|$)")
 BRANCH_TIP_FIELD = re.compile(r"(\*\*Branch tip:\*\*[ \t]*)(`[^`\n]*`|\S*)")
-BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
+BRANCH_TIP_PATTERN = re.compile(r"\*\*Branch tip:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t\r]|$)", re.MULTILINE)
 # The integration-branch commit a field report was tested against, where its inputs are frozen.
 TESTED_AGAINST_PATTERN = re.compile(r"\*\*Tested against `[^`\n]+`:\*\*[ \t]*`?([0-9a-f]{7,40})`?(?=[ \t]|$)", re.MULTILINE)
 #: The field report's Branch, the pull request's head branch: `**Branch:** `<branch>``.
@@ -1572,7 +1572,9 @@ def question_problems(lines: list[str] | None, at: str | None = None) -> list[st
 
 def report_in(text: str, where: str) -> str:
     """The field report a pull request description (or a file holding one) carries between its
-    markers; refused where it carries none."""
+    markers; refused where it carries none. A description GitHub stores with CRLF line endings is
+    read as LF, as the Go check reads it, so every parser after this one sees the same report."""
+    text = text.replace("\r\n", "\n")
     begin = text.find(REPORT_BEGIN)
     end = text.find(REPORT_END, begin + len(REPORT_BEGIN)) if begin >= 0 else -1
     if begin < 0 or end < 0:
@@ -2175,6 +2177,19 @@ def release_build(root: Path) -> list[str] | None:
 def changed_paths(root: Path) -> set[str]:
     """The paths `git status` names as changed or untracked in the checkout."""
     return status_paths(checked_git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all"))
+
+
+def refuse_tracked_changes(root: Path, command: str) -> None:
+    """Refuse `command` in a checkout whose tracked files hold uncommitted changes, naming them:
+    it switches branches there and abandoning a landing discards what the landing wrote, so a
+    change it did not write must never be there to lose."""
+    changed = sorted(status_paths(checked_git(
+        root, "status", "--porcelain=v1", "-z", "--untracked-files=no")))
+    if changed:
+        raise QueueError(
+            f"work_tickets.py {command}: {root} has uncommitted changes to tracked files: "
+            f"{', '.join(changed)}; nothing was merged or discarded. Commit them, or restore them "
+            f"(git -C {root} restore -- <file>) where they are not wanted, and {command} again")
 
 
 def status_paths(status: str) -> set[str]:
@@ -6665,7 +6680,9 @@ def relay_landing_waits(root: Path) -> str:
 def abandon_landing(root: Path, target: str, landing: str) -> None:
     """Leave the landing branch: back on the integration branch, the local landing branch gone,
     and the checkout's components back at the integration branch's pins where the landing moved
-    one (restore_pins), so the next landing does not start on the abandoned tree's."""
+    one (restore_pins), so the next landing does not start on the abandoned tree's. Integrate
+    refuses a checkout with tracked changes before it starts (refuse_tracked_changes), so what
+    the switch discards is only what the landing itself wrote."""
     run_git(root, "merge", "--abort")
     moved = moved_pins(root, target)
     checked_git(root, "switch", "-q", "--discard-changes", target)
@@ -7281,6 +7298,7 @@ def integrate(
     target = integration_branch(root)
     mode = landing_for_run(root, landing_choice)
     onto_integration_branch(root, target)
+    refuse_tracked_changes(root, "integrate")
     if handing_off and relay_door(root, remote) is not None:
         print(relay_landing_waits(root), file=sys.stderr)
     feedback.phase(f"read pull request #{pull_number} and its field report")
@@ -7356,7 +7374,9 @@ def integrate(
         if not component_versions.merge_past_claims(root, conflicted, base, merge_ref,
                                                     landing, f"Integrate {branch}", regenerated):
             abandon_landing(root, target, landing)
-            raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'unknown files'}")
+            said = "\n".join(part for part in (merged.stdout.strip(), merged.stderr.strip()) if part)
+            raise QueueError(f"Cannot merge {branch}; conflicts: {', '.join(conflicted) or 'none listed'}; "
+                             f"git merge said: {said or f'nothing (exit code {merged.returncode})'}")
         taken = [path for path in conflicted if regenerated(path)]
         if taken:
             print(f"Merge: {', '.join(taken)} conflicted; took {target}'s, which the merge regenerates")
