@@ -858,12 +858,18 @@ def public_check_gate(root: Path, arguments: list[str], remedy: str, done: str =
     naming `remedy`, the check's output and how a project turns the check off."""
     code, output = sibling("public_check_door").check(root, arguments)
     if code != 0:
-        detail = output.strip() or f"exit code {code}"
-        raise QueueError(
-            f"Public check failed ({PUBLIC_CHECK}, required by project.public_check in "
-            f"se.toml); {done}. {remedy}: {detail}; "
-            f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
-        )
+        raise public_check_refusal(root, code, output, remedy, done)
+
+
+def public_check_refusal(root: Path, code: int, output: str, remedy: str, done: str) -> QueueError:
+    """The refusal of a failed public check: what was `done`, the `remedy`, the check's output and
+    how a project turns the check off."""
+    detail = output.strip() or f"exit code {code}"
+    return QueueError(
+        f"Public check failed ({PUBLIC_CHECK}, required by project.public_check in "
+        f"se.toml); {done}. {remedy}: {detail}; "
+        f"{PUBLIC_CHECK_OPT_OUT}{root / 'se.toml'}"
+    )
 
 
 def config_value(key: str, repo: str | None, explicit: str | None) -> str | None:
@@ -1027,13 +1033,36 @@ def check_starting_tree(root: Path, start: str) -> None:
     integration branch sync merges, before SE commits on top of it; a hit stops sync, naming each
     finding. A project's own CI runs no SE check, so a push no SE session made meets it here
     (docs/method.md "What CI still checks"). SE's own checkout, whose CI runs it, and a project
-    that turns the check off are left alone."""
+    that turns the check off are left alone. A failing base is merged where HEAD merged with it
+    passes: the branch is a recovery landing that repairs a red integration branch."""
     if is_se_checkout(root) or not public_check_enabled(root):
         return
-    public_check_gate(root, ["--rev", start, "--no-history"],
-                      f"The tree sync starts from, {start}, holds what the public check refuses; SE "
-                      "commits nothing on top of it: remove each hit there (or add a reasoned allow "
-                      "entry) and sync again", done="nothing was merged")
+    door = sibling("public_check_door")
+    code, output = door.check(root, ["--rev", start, "--no-history"])
+    if code == 0:
+        return
+    merged = merged_commit(root, start)
+    if merged and door.check(root, ["--rev", merged, "--no-history"])[0] == 0:
+        print(f"Recovery: {start} fails the public check and this branch merged with it passes; "
+              "sync merges it, so the branch repairs the red base", flush=True)
+        return
+    raise public_check_refusal(
+        root, code, output,
+        f"The tree sync starts from, {start}, holds what the public check refuses, and this branch "
+        "merged with it does not repair it; SE commits nothing on top of it: remove each hit on "
+        "this branch (or add a reasoned allow entry) and sync again, which merges it as a recovery "
+        "once the merged tree passes", "nothing was merged")
+
+
+def merged_commit(root: Path, start: str) -> str | None:
+    """A commit of the tree HEAD merged with `start` would make, written as an object without
+    touching the checkout; None where the merge conflicts or git cannot make it."""
+    tree = run_git(root, "merge-tree", "--write-tree", "HEAD", start)
+    if tree.returncode != 0 or not tree.stdout.strip():
+        return None
+    commit = run_git(root, "commit-tree", tree.stdout.split()[0], "-p", "HEAD", "-p", start,
+                     "-m", f"sync's check of HEAD merged with {start}")
+    return commit.stdout.strip() if commit.returncode == 0 and commit.stdout.strip() else None
 
 
 def fetch_issue(root: Path, number: int, repo: str | None,

@@ -88,7 +88,7 @@ def lock_refusal(locks: list[str]) -> str:
     return (f"{', '.join(locks)}: a dependency lock file is an ignored local cache that every suite "
             "run resolves again, never committed (docs/modules.md \"The lock\"); run "
             + " and ".join(f"`git rm --cached {path}`" for path in locks)
-            + ", and ignore it in .gitignore")
+            + ", and ignore it in .gitignore. Every commit is refused while the tree tracks one, a repair of a base that tracks it included: untrack it on that same branch")
 
 
 def git(root: Path, *args: str, stdin: bytes | None = None) -> bytes:
