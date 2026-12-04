@@ -41,18 +41,6 @@ change: its integration records the major release kind, which the next release r
 by (docs/settings.md "Project settings"); otherwise what changed sets the kind, as the field report's Release
 kind declares it, never the branch name. -->
 
-## Blocked by
-
-<!-- Issues that must be closed first, linked as native "blocked by" dependencies by SE
-     (scripts/work_tickets.py block <this> --by <n>). Blocked state is computed from those links
-     and from this section, never a label; nobody edits labels by hand. Label `ready` = approved;
-     startable = ready and no open blockers. The worktree and branch are created when work starts, from the newest main.
-     Another repository's issue blocks only through its release, at a version the pin admits:
-     `<owner>/<repository>#<n>, released in v<x.y.z>`.
-     "None" otherwise. -->
-
-None
-
 ## User requirement (verbatim)
 
 <!-- Quote the user's words exactly; the field report quotes them back. -->
