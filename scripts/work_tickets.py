@@ -6699,6 +6699,35 @@ def abandon_landing(root: Path, target: str, landing: str) -> None:
         restore_pins(root, target, moved)
 
 
+def reuse_landing_commit(root: Path, landing: str, landed: str) -> str:
+    """The landing commit to push: a rerun of integrate rebuilds it with a new date, so where
+    origin's `landing` already holds a commit of the same tree, parents and message, the local
+    branch takes that one. Its sha, and so every check that ran or runs on it, stays: a check's
+    verdict is one on the tree (obs-html #123, 4 Dec: two shas of one tree restarted every check)."""
+    listed = run_git(root, "ls-remote", "origin", f"refs/heads/{landing}")
+    remote = listed.stdout.split()[0] if listed.returncode == 0 and listed.stdout.strip() else ""
+    if not remote or remote == landed:
+        return landed
+    if run_git(root, "fetch", "-q", "origin", f"refs/heads/{landing}").returncode != 0:
+        return landed
+
+    def identity(sha: str) -> tuple[str, ...] | None:
+        tree = run_git(root, "rev-parse", f"{sha}^{{tree}}")
+        parents = run_git(root, "rev-list", "--parents", "-n", "1", sha)
+        message = run_git(root, "show", "-s", "--format=%B", sha)
+        if any(answer.returncode != 0 for answer in (tree, parents, message)):
+            return None
+        return (tree.stdout.strip(), *parents.stdout.split()[1:], message.stdout.strip())
+
+    ours = identity(landed)
+    if ours is None or identity(remote) != ours:
+        return landed
+    checked_git(root, "update-ref", f"refs/heads/{landing}", remote, landed)
+    print(f"Landing commit: {remote[:12]} on origin has this tree, parents and message; "
+          "reused, so its checks stay")
+    return remote
+
+
 def pin_files(root: Path) -> set[str]:
     """The files that hold the checkout's component pins: se.toml, se.lock and each `go.mod` a
     `[components.<name>] go` names (docs/modules.md "Modules")."""
@@ -7461,6 +7490,9 @@ def integrate(
             feedback.phase("the landing commit")
             write_landing_commit(root, base, title, message)
         landed = checked_git(root, "rev-parse", "HEAD").strip()
+        reused = reuse_landing_commit(root, landing, landed)
+        if reused != landed:
+            took, landed = (reused if took == landed else took), reused
         if lease is not None:  # the landed tree lands under the lease, which CI reads from origin
             leased.append(sibling("godmode").carry(root, lease, landed).tree)
             godmode_refs = [sibling("godmode").ref(tree) for tree in dict.fromkeys(leased)]

@@ -3372,6 +3372,36 @@ def test_integrate_resumes_a_landing_an_interruption_left_checked_out(main_check
         git_ok("-C", str(main_checkout), "switch", "-q", "main")
 
 
+def test_a_rerun_reuses_the_landing_commit_origin_holds_for_the_same_tree(main_checkout, capsys):
+    """SE, 4 Dec (obs-html #123): a rerun rebuilt the landing commit with a new date, a new sha of
+    the same tree, and so restarted every check; it takes origin's commit of the same tree,
+    parents and message, and keeps its own where any of them differs."""
+    landing = "land/feature/worker"
+    base = git_run(main_checkout, "rev-parse", "HEAD", check=True).stdout.strip()
+
+    def commit(date: str, text: str = "Integrate feature/worker") -> str:
+        dated = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date,
+                 "GIT_AUTHOR_NAME": "mb", "GIT_AUTHOR_EMAIL": "mb",
+                 "GIT_COMMITTER_NAME": "mb", "GIT_COMMITTER_EMAIL": "mb"}
+        return git_run(main_checkout, "commit-tree", f"{base}^{{tree}}", "-p", base, "-m", text,
+                       env=dated, check=True).stdout.strip()
+
+    first = commit("2026-12-04T10:00:00+01:00")
+    git_ok("-C", str(main_checkout), "push", "-q", "origin", f"{first}:refs/heads/{landing}")
+    again = commit("2026-12-04T11:00:00+01:00")
+    assert again != first
+    git_ok("-C", str(main_checkout), "switch", "-q", "-c", landing, again)
+
+    assert work_tickets.reuse_landing_commit(main_checkout, landing, again) == first
+    assert git_run(main_checkout, "rev-parse", "HEAD", check=True).stdout.strip() == first
+    assert f"Landing commit: {first[:12]} on origin" in capsys.readouterr().out
+
+    other = commit("2026-12-04T12:00:00+01:00", "Integrate feature/worker, said otherwise")
+    git_ok("-C", str(main_checkout), "update-ref", f"refs/heads/{landing}", other)
+    assert work_tickets.reuse_landing_commit(main_checkout, landing, other) == other
+    assert git_run(main_checkout, "rev-parse", "HEAD", check=True).stdout.strip() == other
+
+
 def test_integrate_moves_a_detached_checkout_onto_the_integration_branch(
         main_checkout, monkeypatch, github, capsys):
     """A cloud session's source checkout comes up detached at origin's main, with local main a
