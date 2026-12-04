@@ -72,7 +72,7 @@ The 175 rules in force, one per guidance note: each rule of the rule book (guida
 | `gen-003` | Fail open for advice, closed for enforcement: Logging and help never block, and a check that guards something refuses when it cannot decide. |
 | `gen-004` | Blameless: Fix what produced a bad outcome (a rule, a tool, a prompt), never just the outcome. |
 | `gen-005` | Consistency: The system agrees with itself: every part fits the parts that rely on it, and no prose describes behaviour other than what the code does. |
-| `gen-006` | Frozen inputs: Every piece of work records its template version and effective rules during its input phase and is checked against them through processing and output until closure, adopting newer inputs only by explicit opt-in or on reopening. |
+| `gen-006` | Input, processing, output: All work first takes its inputs, including the shape and rules its output must meet, then processes only what it took, then writes its output once; inputs taken at the start stay the ones the work is judged by until it closes. |
 | `generated-files-are-marked` | Every file a program writes says so in its first line, naming its generator and its source, and generated.yaml declares it. Read it before you write a generator, change what one writes, or edit a file that says DO NOT EDIT. |
 | `go-module-shape` | The one shape of a new Go module: scaffolded from the go-module template, its go.mod marked, one package with its entry Run and its test. Read it before you create or reshape a Go module. |
 | `guidance-comes-first` | How SE guidance reaches you and how to ask for it on a topic. Read it before any work SE guides. |

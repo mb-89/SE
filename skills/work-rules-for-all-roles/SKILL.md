@@ -16,6 +16,8 @@ framework provides it. A framework never names, special-cases or
 depends on an application; for public repositories, the public check's local list enforces this
 boundary.
 
+- **Inputs first**: before any work, take your inputs, including the output's template, rules and
+  checks; then process only what you took, and write once ([gen-006](../../guidance/rules/gen/gen-006.md)).
 - **Two texts that contradict**: the person's decision wins, otherwise the newer, more specific
   text, otherwise the note that owns the rule; the change that finds a contradiction corrects the
   losing text.
