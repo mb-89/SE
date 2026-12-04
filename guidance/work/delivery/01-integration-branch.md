@@ -48,8 +48,8 @@ what landed.
 
 ### One acceptance
 
-One function decides whether a tree is acceptable on the integration branch: `acceptance` in
-`<se>/scripts/work_tickets.py`. `deliver`, every `push`, se's pre-push hook (`work_tickets.py
+One function decides whether a tree is acceptable on the integration branch: `Acceptance` in
+`components/delivery/acceptance.go`. `deliver`, every `push`, se's pre-push hook (`work_tickets.py
 verified`), `integrate` and CI's `check` job (`work_tickets.py accept`) call it unchanged, so a
 branch that would fail at landing fails before it leaves the machine, and its worker fixes it.
 
@@ -63,9 +63,10 @@ branch that would fail at landing fails before it leaves the machine, and its wo
 - `se public-check --rev <commit>` records its verdict on that commit's tree; `push` runs it.
 - Every branch is held to it: a work branch, a landing branch and the integration branch alike.
   The refusal names the commit, each missing verdict and its remedy; nothing is pushed.
-- `deliver` and `push` never run the suite: a push takes seconds. After `deliver` merges the newest
-  integration branch, a tree without a passing suite verdict is refused at once, naming
-  `work_tickets.py suite --worktree <checkout>`; `deliver` runs only the public check it misses.
+- `deliver` and `push` never run the suite: a push takes seconds. Both refuse a work branch
+  without a passing suite verdict before their other gates, naming `work_tickets.py suite
+  --worktree <checkout>`; after a merge they check the merged tree again. `deliver` runs only the
+  public check it misses. An integration-branch push keeps its accepted-status exception.
   `accept --run` runs whatever the tree misses, the suite among them.
 - `integrate` runs the suite on the landing branch and refuses to push it without both verdicts,
   and reads the squash commit back only with that tree.

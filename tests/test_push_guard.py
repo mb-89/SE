@@ -275,6 +275,8 @@ def test_push_refuses_a_branch_carrying_history_only_another_remote_holds(checko
         (checkout / "se.toml").write_text(f"{IDENTITY}public_check = false\n[tests]\ncommand = {SUITE}\n",
                                           encoding="utf-8")
     _cut_from_the_other_host(checkout, tmp_path, tagged)
+    verdicts.record(checkout, "suite", "HEAD", True)
+    verdicts.record(checkout, "public-check", "HEAD", True)
 
     assert work_tickets.main(["push", "topic", "--worktree", str(checkout)]) == 1
 

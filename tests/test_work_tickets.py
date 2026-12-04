@@ -1756,6 +1756,7 @@ def pushed(root: Path, monkeypatch) -> str:
     def gate(*_):
         raise Gated
 
+    monkeypatch.setattr(work_tickets, "tree_refusals", lambda root, commit: [])
     monkeypatch.setattr(work_tickets, "push_gate", gate)
     try:
         work_tickets.push(root, "feat/example-20261112")

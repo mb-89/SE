@@ -5158,6 +5158,60 @@ def fake_push(main_checkout, monkeypatch, accepted):
     return calls, waits, script
 
 
+@pytest.mark.parametrize("refusal", [
+    "suite: no verdict is recorded",
+    "cannot read the verdicts of topic: unreadable cache",
+])
+def test_push_refuses_a_missing_or_unreadable_suite_before_any_write(
+        main_checkout, fake_push, monkeypatch, capsys, refusal):
+    calls, _, _ = fake_push
+    reads = []
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: reads.append(commit) or [refusal])
+    for name in ("fetch_whole_history", "push_gate", "guard_work_publication", "merge_current_base"):
+        monkeypatch.setattr(work_tickets, name, lambda *args: pytest.fail("push did work before refusing"))
+
+    assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 1
+    assert reads == ["refs/heads/topic"] and calls == []
+    error = capsys.readouterr().err
+    assert refusal in error and "work_tickets.py" in error and "suite --worktree" in error
+
+
+def test_push_quotes_the_suite_remedy_for_a_worktree_with_spaces(tmp_path, monkeypatch):
+    root = tmp_path / "work tree"
+    monkeypatch.setattr(work_tickets, "integration_branch", lambda root: "main")
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: ["suite: no verdict is recorded"])
+
+    with pytest.raises(work_tickets.QueueError) as error:
+        work_tickets.push(root, "topic")
+    assert f'"{root}"' in str(error.value) if os.name == "nt" else f"'{root}'" in str(error.value)
+
+
+def test_push_does_not_require_a_public_verdict_before_its_public_check(
+        main_checkout, fake_push, monkeypatch):
+    calls, _, script = fake_push
+    script.append((0, ""))
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda root, commit: ["public-check: no verdict is recorded"])
+
+    assert work_tickets.main(["push", "topic", "--worktree", str(main_checkout)]) == 0
+    assert calls == [["-u", "origin", "topic"]]
+
+
+def test_push_preserves_the_integration_branch_status_exception(main_checkout, fake_push, monkeypatch):
+    calls, _, script = fake_push
+    script.append((0, ""))
+    monkeypatch.setattr(work_tickets, "tree_refusals",
+                        lambda *args: pytest.fail("the integration guard decides the status exception"))
+    checks = []
+    monkeypatch.setattr(work_tickets, "guard_push",
+                        lambda root, commit, integration=False: checks.append((commit, integration)))
+
+    assert work_tickets.main(["push", "main", "--worktree", str(main_checkout)]) == 0
+    assert checks == [("main", True)] and calls == [["-u", "origin", "main"]]
+
+
 @pytest.mark.parametrize("stderr, kind", [
     (TRANSIENT, "commit_refs_rules"),
     ("error: RPC failed; HTTP 502 curl 22 The requested URL returned error: 502", "HTTP 5xx"),
