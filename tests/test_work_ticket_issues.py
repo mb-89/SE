@@ -653,6 +653,31 @@ def test_sync_merges_a_red_base_the_branch_repairs_as_a_recovery(worktree, monke
     assert [run[run.index("--rev") + 1] for run in public_check_child.runs] == ["origin/main", "merged1"]
 
 
+@pytest.mark.parametrize("repaired", [True, False], ids=["clean-recovery", "dirty-recovery"])
+def test_integrates_sync_judges_a_red_base_merged_with_the_pull_request_head(
+        worktree, monkeypatch, capsys, scripted_git, public_check_child, repaired):
+    # integrate syncs the main checkout, whose HEAD is the red base itself: the start check merges
+    # the base with the pull request head it lands, accepts a clean result and refuses a dirty one.
+    scripted_git.answer = lambda argv: (
+        (0, "tree1\n") if "merge-tree" in argv else (0, "merged1\n") if "commit-tree" in argv
+        else (0, "abc1234\n" if "rev-parse" in argv else ""))
+    monkeypatch.setattr(work_tickets, "remote_repo", lambda root: "git.example/owner/repo")
+    public_check_child.start_hit = ".public-check-allow:1: unused-allow-entry"
+    public_check_child.repaired = {"merged1"} if repaired else set()
+
+    if repaired:
+        assert work_tickets.sync(worktree, "head1") == "abc1234"
+        assert "Recovery: origin/main fails the public check" in capsys.readouterr().out
+        assert ["-C", str(worktree), "merge", "--no-edit", "origin/main"] in scripted_git.calls
+    else:
+        with pytest.raises(work_tickets.QueueError, match="does not repair it") as refused:
+            work_tickets.sync(worktree, "head1")
+        assert "nothing was merged" in str(refused.value)
+        assert not any("--no-edit" in call for call in scripted_git.calls)
+    assert ["-C", str(worktree), "merge-tree", "--write-tree", "head1", "origin/main"] in scripted_git.calls
+    assert [run[run.index("--rev") + 1] for run in public_check_child.runs] == ["origin/main", "merged1"]
+
+
 def test_sync_in_ses_own_checkout_leaves_the_check_to_ses_ci(worktree, monkeypatch, scripted_git,
                                                             public_check_child):
     (worktree / "scripts").mkdir()

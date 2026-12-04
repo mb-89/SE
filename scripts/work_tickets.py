@@ -949,14 +949,16 @@ def current_branch(root: Path) -> str:
 SYNC_COMMAND = "work_tickets.py sync"  # its progress budget's key (feedback.PROGRESS)
 
 
-def sync(root: Path) -> str:
+def sync(root: Path, repair: str | None = None) -> str:
     """Fetch and merge the integration branch (and each fetched mirror) into the checkout,
-    saying past its progress budget that a fetch or merge still runs (feedback.ticking)."""
+    saying past its progress budget that a fetch or merge still runs (feedback.ticking).
+    `repair` is the commit to land on top, integrate's pull request head: the start check judges
+    a red base merged with it, not with the checkout's HEAD."""
     with feedback.ticking(SYNC_COMMAND, "fetching and merging"):
-        return synced(root)
+        return synced(root, repair)
 
 
-def synced(root: Path) -> str:
+def synced(root: Path, repair: str | None = None) -> str:
     delivery_answer(root, ["identity"])  # as setup does (components/delivery/identity.go)
     set_merge_driver(root)
     remote = remote_repo(root)
@@ -968,7 +970,7 @@ def synced(root: Path) -> str:
         main_ref = f"origin/{integration_branch(root)}"
     else:
         main_ref = integration_branch(root)
-    check_starting_tree(root, main_ref)
+    check_starting_tree(root, main_ref, repair)
     merged = run_git(root, "merge", "--no-edit", main_ref)
     if merged.returncode != 0:
         detail = failure_detail(merged)
@@ -1029,20 +1031,22 @@ def project_environment(root: Path, environ: dict[str, str] | None = None) -> di
     return environment
 
 
-def check_starting_tree(root: Path, start: str) -> None:
+def check_starting_tree(root: Path, start: str, repair: str | None = None) -> None:
     """The start check of a managed project: SE's public check of the tree `start` names, the
     integration branch sync merges, before SE commits on top of it; a hit stops sync, naming each
     finding. A project's own CI runs no SE check, so a push no SE session made meets it here
     (docs/method.md "What CI still checks"). SE's own checkout, whose CI runs it, and a project
     that turns the check off are left alone. A failing base is merged where HEAD merged with it
-    passes: the branch is a recovery landing that repairs a red integration branch."""
+    passes: the branch is a recovery landing that repairs a red integration branch. Where
+    `repair` names the commit to land (integrate's pull request head, as the main checkout's HEAD
+    is the red base itself), the base merged with that commit is judged instead."""
     if is_se_checkout(root) or not public_check_enabled(root):
         return
     door = sibling("public_check_door")
     code, output = door.check(root, ["--rev", start, "--no-history"])
     if code == 0:
         return
-    merged = merged_commit(root, start)
+    merged = merged_commit(root, start, repair or "HEAD")
     if merged and door.check(root, ["--rev", merged, "--no-history"])[0] == 0:
         print(f"Recovery: {start} fails the public check and this branch merged with it passes; "
               "sync merges it, so the branch repairs the red base", flush=True)
@@ -1055,14 +1059,14 @@ def check_starting_tree(root: Path, start: str) -> None:
         "once the merged tree passes", "nothing was merged")
 
 
-def merged_commit(root: Path, start: str) -> str | None:
-    """A commit of the tree HEAD merged with `start` would make, written as an object without
+def merged_commit(root: Path, start: str, side: str = "HEAD") -> str | None:
+    """A commit of the tree `side` merged with `start` would make, written as an object without
     touching the checkout; None where the merge conflicts or git cannot make it."""
-    tree = run_git(root, "merge-tree", "--write-tree", "HEAD", start)
+    tree = run_git(root, "merge-tree", "--write-tree", side, start)
     if tree.returncode != 0 or not tree.stdout.strip():
         return None
-    commit = run_git(root, "commit-tree", tree.stdout.split()[0], "-p", "HEAD", "-p", start,
-                     "-m", f"sync's check of HEAD merged with {start}")
+    commit = run_git(root, "commit-tree", tree.stdout.split()[0], "-p", side, "-p", start,
+                     "-m", f"sync's check of {side} merged with {start}")
     return commit.stdout.strip() if commit.returncode == 0 and commit.stdout.strip() else None
 
 
@@ -7320,8 +7324,10 @@ def integrate(
             integration_escalation(root, work_number, tracker, reason)
         raise QueueError(reason)
 
+    head = str(pull.get("headRefOid", ""))
+    merge_ref = pull_head(root, branch, head)
     feedback.phase(f"sync {target}")
-    sync(root)
+    sync(root, merge_ref)
     base = checked_git(root, "rev-parse", "HEAD").strip()
     if base != remote_head(root, target):
         raise QueueError(
@@ -7336,11 +7342,9 @@ def integrate(
             f"integrator's commit status {trust.STATUS_CONTEXT}, which only gh writes (the host's "
             "GitHub tools write no commit status); nothing was merged. Sign gh in as the "
             "integrator and integrate again (docs/tests.md \"Landing without CI\")")
-    head = str(pull.get("headRefOid", ""))
     late = check_branch_tip(root, report, branch, head or branch, included)
     landing = f"{LANDING_PREFIX}{branch}"
     feedback.phase(f"merge {branch} on {landing}")
-    merge_ref = pull_head(root, branch, head)
     checked_git(root, "switch", "-q", "-C", landing, base)
     merged = run_git(root, "merge", "--no-ff", "-m", f"Integrate {branch}", merge_ref)
     if merged.returncode != 0:

@@ -125,7 +125,7 @@ def waits_for_a_line(monkeypatch, command: str) -> tuple[list[str], threading.Ev
 
 def test_sync_past_its_budget_says_the_fetch_and_merge_still_run(monkeypatch, tmp_path):
     found, seen = waits_for_a_line(monkeypatch, work_tickets.SYNC_COMMAND)
-    monkeypatch.setattr(work_tickets, "synced", lambda root: seen.wait(5) and "abc1234")
+    monkeypatch.setattr(work_tickets, "synced", lambda root, repair=None: seen.wait(5) and "abc1234")
     assert work_tickets.sync(tmp_path) == "abc1234"
     assert found[0].startswith("work_tickets.py sync: fetching and merging, still running after ")
 
