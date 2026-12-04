@@ -13,6 +13,9 @@ turn, as the work model's [Pause](../scheduling/01-pause.md) says. Then run
 [commit identity](../provides/01-what-the-project-provides.md) in the checkout, then
 `work_tickets.py queue`.
 
+Before any work, take your inputs, including the output's template: the pull request, its field
+report, its work issue and the landing's checks ([gen-006](../../rules/gen/gen-006.md)).
+
 Then work through the steps below for each delivered pull request `queue` lists (open, to the
 integration branch, its description carrying a complete field report), owners of shared files
 first, otherwise oldest first, and for "integrate <branch>" requests from SE (its design branch).

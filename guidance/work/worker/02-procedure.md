@@ -20,6 +20,10 @@ description: 'worker: Procedure.'
    Before the first commit, check the worktree's identity with
    `work_tickets.py identity --worktree <worktree>`: without `--worktree` it sets that of the
    checkout the session started in, not the worktree's.
+
+   Before any work, take your inputs, including the output's template: the issue and its
+   comments, the field-report template and the checks it must pass
+   ([gen-006](../../rules/gen/gen-006.md)).
 2. **Intake**: `work_tickets.py intake --issue <n>` writes one ticket per numbered requirement plus a
    `delivery` ticket into `.se/work/todo/` and lists the issue's comments. Read every comment: a
    comment from SE changes the requirements; edit or add tickets to match.
