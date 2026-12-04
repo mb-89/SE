@@ -160,36 +160,22 @@ def test_the_closing_comment_names_the_release_the_landing_raised():
 PYPROJECT = '[project]\nname = "se-pylib"\nversion = "{version}"\nrequires-python = ">=3.11"\n'
 
 
-def landing_suite(monkeypatch, seen: list[tuple[str, str]]) -> None:
-    """The landing's suite as the library's own version test runs it on the merge
-    (templates/software-python-library.md "tests/test_{{ident}}.py"): release.toml's version is
-    pyproject.toml's, or it fails; each pair it read in `seen`."""
-    import test_component_versions
-    from test_work_ticket_issues import suite_passed
-
-    original = test_component_versions.integration_fakes
-
-    def fakes(monkeypatch_, head, *rest, **options):
-        calls = original(monkeypatch_, head, *rest, **options)
-
-        def version_test(root, **_):
-            release = tomllib.loads((root / "release.toml").read_text(encoding="utf-8"))["version"]
-            project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-            seen.append((release, project["version"]))
-            assert release == project["version"], "the library's version test fails"
-            return suite_passed(root, "2 passed")
-
-        monkeypatch_.setattr(work_tickets, "run_suite", version_test)
-        return calls
-
-    monkeypatch.setattr(test_component_versions, "integration_fakes", fakes)
+def landing_versions(seen: list[tuple[str, str]]):
+    """Check the library's version test against the tree receiving suite evidence."""
+    def inspect(root, commit):
+        release = tomllib.loads(git_run(root, "show", f"{commit}:release.toml", check=True).stdout)["version"]
+        project = tomllib.loads(git_run(root, "show", f"{commit}:pyproject.toml", check=True).stdout)["project"]
+        seen.append((release, project["version"]))
+        assert release == project["version"], "the library's version test fails"
+    return inspect
 
 
-@pytest.mark.distinct("asserts both version files on main and the library's version test in the landing suite")
+@pytest.mark.distinct("asserts both version files on main and on the tree with landing suite evidence")
 def test_a_minor_landing_in_a_python_library_raises_release_toml_and_pyproject_together(
         main_checkout, monkeypatch, github, capsys):
     """se-pylib's next landing failed its own version test while the landing raised release.toml
-    alone (#2194); the same merge now writes the new version into pyproject.toml before the suite."""
+    alone (#2194); the same merge now writes the new version into pyproject.toml before its
+    suite evidence is checked."""
     monkeypatch.setattr(work_tickets, "public_check_enabled", lambda root: False)
     software_template_on_main(main_checkout)
     (main_checkout / "pyproject.toml").write_text(PYPROJECT.format(version="0.1.0"), encoding="utf-8",
@@ -198,15 +184,15 @@ def test_a_minor_landing_in_a_python_library_raises_release_toml_and_pyproject_t
     git_ok("-C", str(main_checkout), "commit", "-q", "-m", "python-library")
     git_ok("-C", str(main_checkout), "push", "-q", "origin", "HEAD:main")
     seen: list[tuple[str, str]] = []
-    landing_suite(monkeypatch, seen)
     head = work_branch(main_checkout, "feature/first", {"src.txt": "first\n"})
 
-    commit = land(main_checkout, monkeypatch, "feature/first", head, 7)  # its report: minor
+    commit = land(main_checkout, monkeypatch, "feature/first", head, 7,
+                  inspect=landing_versions(seen))  # its report: minor
     assert squashed_onto_origin(main_checkout, commit)
     assert version_on_main(main_checkout, "release.toml") == "0.2.0"
     assert git_run(main_checkout, "show", "origin/main:pyproject.toml", check=True).stdout == (
         PYPROJECT.format(version="0.2.0"))
-    assert seen == [("0.2.0", "0.2.0")]  # the suite ran once, on the raised merge, and passed
+    assert seen == [("0.2.0", "0.2.0")]
     assert ("Version: release.toml 0.1.0 -> 0.2.0 (minor), written into pyproject.toml; the push "
             "to main cuts v0.2.0") in capsys.readouterr().out
 

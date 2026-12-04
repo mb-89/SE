@@ -2,6 +2,11 @@
 
 - When a gate gains a publication mode, update its process fake and its existing work-branch
   expectations too; otherwise focused tests still enforce the old landing-only contract.
+- A landing can change versions and generated files: record its suite evidence on the prepared
+  landing commit named in the refusal, not on the work branch's different tree.
+- A historical Python recording keeps its bytes when a remedy intentionally changes: update the
+  named replay step's expected remedy, while retaining every other comparison.
+- Git refs use `/` even on Windows: `origin/main` is a ref, not a filesystem path.
 - Focused evidence names its selectors and stays separate from whole-file and landing verdicts;
   never let a selected test mark its unrun siblings as passed.
 - A direct major-release test must fake the repository name used by the upgrade guide before it

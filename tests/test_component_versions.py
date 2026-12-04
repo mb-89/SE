@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -111,7 +112,28 @@ def work_branch(checkout: Path, branch: str, changes: dict[str, str]) -> str:
     return git_run(worker, "rev-parse", "HEAD", check=True).stdout.strip()
 
 
-def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds: str = "") -> str:
+def landing_evidence(checkout: Path, monkeypatch, number: int, inspect=None) -> None:
+    """Prepare the real landing, then record evidence on the tree its refusal identifies."""
+    try:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(work_tickets, "integration_escalation", lambda *_args: None)
+            work_tickets.integrate(checkout, number, None, None)
+    except work_tickets.QueueError as error:
+        candidate = re.search(r"To test this tree separately: git worktree add --detach "
+                              r"<checkout> ([0-9a-f]{40});", str(error))
+        if candidate is None:
+            raise
+    else:
+        raise AssertionError("a landing without exact-tree suite evidence must be refused")
+    commit = candidate.group(1)
+    if inspect is not None:
+        inspect(checkout, commit)
+    verdicts = work_tickets.sibling("verdicts")
+    verdicts.record(checkout, "suite", commit, True, resolved=verdicts.resolved_versions(checkout))
+
+
+def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds: str = "",
+         inspect=None) -> str:
     """Integrate `branch` at `head` as pull request `number`, its report stating `kinds`."""
     report = reported_at(head)
     if kinds:
@@ -124,6 +146,7 @@ def land(checkout: Path, monkeypatch, branch: str, head: str, number: int, kinds
         json.dumps({"headRefName": branch, "headRefOid": head, "body": f"Fixes #5\n\n{report}",
                     "url": f"https://git.example/owner/repo/pull/{number}"})
         if args[:2] == ["pr", "view"] else ""))
+    landing_evidence(checkout, monkeypatch, number, inspect)
     return work_tickets.integrate(checkout, number, None, None)
 
 
@@ -372,23 +395,11 @@ def test_a_branch_adding_a_generated_file_with_the_version_lands_after_main_rele
     git_ok("-C", str(main_checkout), "commit", "-qam", "Release v1.0.1")
     git_ok("-C", str(main_checkout), "push", "-q", "origin", "HEAD:main")
 
-    def suite(root, **_):  # the real suite's start rebuilds the layouts (tests/conftest.py)
-        work_tickets.process_door.run(build, cwd=root, check=True)
-        work_tickets.record_suite_verdict(root, work_tickets.clean_commit(root), True, 1.0)
-        return "1 passed"
-
-    report = reported_at(head)
-    integration_fakes(monkeypatch, head)
-    monkeypatch.setattr(work_tickets, "run_suite", suite)
-    monkeypatch.setattr(work_tickets, "run_gh", lambda root, args: (
-        json.dumps({"headRefName": "fix/generated", "headRefOid": head, "body": f"Fixes #5\n\n{report}",
-                    "url": "https://git.example/owner/repo/pull/7"})
-        if args[:2] == ["pr", "view"] else ""))
-    commit = work_tickets.integrate(main_checkout, 7, None, None)
+    commit = land(main_checkout, monkeypatch, "fix/generated", head, 7)
 
     assert squashed_onto_origin(main_checkout, commit)
     out = capsys.readouterr().out
-    assert "Suite verdict recorded: passed" in out
+    assert "Suite: passing suite evidence" in out
     assert "Merge: release_build regenerated gen.json" in out
     landed = json.loads(git_run(main_checkout, "show", "origin/main:gen.json", check=True).stdout)
     on_main = git_run(main_checkout, "show", "origin/main:se.toml", check=True).stdout
