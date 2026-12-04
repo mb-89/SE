@@ -513,6 +513,15 @@ def self_test(build: bool = False, cli: str | None = None, keep: bool = False) -
     return 1 if failed else 0
 
 
+def live_report_ok(output: str) -> bool:
+    """The host's SessionStart answer contains a current report, not cached work state."""
+    data = json.loads(output)
+    greeting = data.get("additionalContext", "")
+    return bool(GREETING.search(greeting)) and not re.search(
+        r"(?i)\bretro\b|#\d+|fleet:|hooks hold: degraded|leftovers not read:(?![^\n]*(?:remedy|run |check ))",
+        greeting)
+
+
 def live_start() -> int:
     """Exercise the real launcher, hooks, core, report and guidance before a major release."""
     report = Report([])
@@ -530,6 +539,10 @@ def live_start() -> int:
             if init.returncode:
                 report.add("failed", "project", init.stderr.strip())
                 return 1
+        configured = git_door.run("config", "core.hooksPath", (ROOT / ".githooks").as_posix(), root=project)
+        if configured.returncode:
+            report.add("failed", "project hooks", configured.stderr.strip())
+            return 1
         home.mkdir()
         env = {**clean_env(dict(os.environ)), "HOME": str(home), "USERPROFILE": str(home),
                "CLAUDE_PROJECT_DIR": str(project), "SE_HOOK_HOST": "copilot",
@@ -541,7 +554,7 @@ def live_start() -> int:
         door = None
         try:
             door = Door(["bash", (ROOT / "scripts" / "se_mcp.sh").as_posix(), "--root", str(door_root)],
-                        ROOT, env)
+                        ROOT, env, parent_cwd=door_root)
             params = {"protocolVersion": "2025-06-18", "capabilities": {},
                       "clientInfo": {"name": "live-start", "version": "1"}}
             hello = door.send("initialize", params)
@@ -574,10 +587,7 @@ def live_start() -> int:
             start = process_door.run(["bash", (ROOT / "scripts" / "bootstrap.sh").as_posix(), "--hook"],
                                      cwd=project, env=env, input=payload, capture_output=True, text=True,
                                      encoding="utf-8", errors="replace", timeout=180, check=False)
-            greeting = json.loads(start.stdout).get("hookSpecificOutput", {}).get("additionalContext", "")
-            stale = re.search(r"(?i)\bretro\b|#\d+|fleet:", greeting)
-            unresolved = re.search(r"(?i)leftovers not read:(?![^\n]*(?:remedy|run |check ))", greeting)
-            if start.returncode or not GREETING.search(greeting) or stale or unresolved:
+            if start.returncode or not live_report_ok(start.stdout):
                 report.add("failed", "start report", start.stdout + start.stderr)
             else:
                 report.add("passed", "start report", "greeting has no cached retro, fleet or issue state")

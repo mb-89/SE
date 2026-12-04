@@ -1,5 +1,11 @@
 # Learnings
 
+- On Windows, do not run suites in two worktrees of one clone at once: their shared tree-binary
+  store can refuse replacement while another suite runs its executable.
+- The Copilot SessionStart answer puts `additionalContext` at the top level, not under
+  `hookSpecificOutput`; parse the host's actual output before judging its greeting.
+- A long-lived launcher that starts a shell needs the existing host-parent wrapper: calling
+  `process_door.start` on `bash` is refused by the shell door.
 - A kern hook's `--unanswered` exit code also means a successful event returned no context; inspect
   its error output before calling the session's lease handoff a failure.
 - A new script subcommand changes the generated API surface; run `api_surface.py write` before the
