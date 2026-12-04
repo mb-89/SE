@@ -29,7 +29,7 @@ import (
 // (`work_tickets.py sync`, a process), checks the field report against it (field-report's check,
 // the landing's guard among it), warns where platform code lacks its legs or a piece left names no
 // home, runs the API-surface proof (scripts/api_surface.py, a process) and the issue rule on the
-// description it is about to post, runs the one acceptance on the merge (RunAcceptance), then pushes
+// description it is about to post, checks acceptance on the merge, then pushes
 // (`work_tickets.py push`, a process) and opens or updates the pull request whose description
 // carries the report, the delivered tip recorded around that step (latepush.go). It files no issue,
 // and prints `Notify <integrator session>: <delivery-notice>`.
@@ -50,6 +50,11 @@ func init() {
 func runDeliver(ctx context.Context, c *call) error {
 	root, err := c.root("deliver")
 	if err != nil {
+		return err
+	}
+	out := NewFeedback(c.stderr)
+	out.Phase("the suite's verdict on HEAD")
+	if err := requireSuite(ctx, root); err != nil {
 		return err
 	}
 	if err := landingsSE(ctx, c.stderr, root, "deliver"); err != nil {
@@ -110,11 +115,6 @@ func deliveryNotice(pr int, branch string) (string, error) {
 // fix (work_tickets.py `deliver`).
 func deliver(ctx context.Context, c *call, root string) (int, error) {
 	out := NewFeedback(c.stderr)
-	// A HEAD without a passing suite verdict gains none by merging main: refuse before any read.
-	out.Phase("the suite's verdict on HEAD")
-	if err := requireSuite(ctx, root); err != nil {
-		return 0, err
-	}
 	snapshot, err := delegation.LoadSnapshot(root)
 	if err != nil {
 		return 0, err
