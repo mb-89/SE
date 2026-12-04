@@ -3,6 +3,7 @@ package hook_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -595,6 +596,59 @@ func TestEachDoorBlocksThroughTheHookAndLetsItsAllowedCallPass(t *testing.T) {
 	for _, c := range cases {
 		if got := f.hook("PreToolUse", c.allowed); got.stdout != `{"kern": "answer"}`+"\n" {
 			t.Errorf("%s door: %s: %#v", c.door, c.allowed, got)
+		}
+	}
+}
+
+// The agent host batches a turn's calls in one payload, `toolCalls` of `{id, name, args}`: each
+// call meets the doors as a single call does, and a refused call refuses the batch, wherever it
+// stands in it. Read as one call the batch named no tool, and every refused command ran.
+func TestTheDoorsJudgeEachCallOfTheAgentHostsBatch(t *testing.T) {
+	f, p := newFake(t), project(t)
+	install(t, p)
+	f.env["CLAUDE_PROJECT_DIR"] = p
+	batch := func(commands ...string) string {
+		calls := []map[string]any{}
+		for i, command := range commands {
+			calls = append(calls, map[string]any{"id": fmt.Sprintf("call_%d", i), "name": "powershell",
+				"args": map[string]any{"command": command, "description": "x", "initial_wait": 120}})
+		}
+		text, _ := json.Marshal(map[string]any{"sessionId": "s1", "cwd": p, "toolCalls": calls})
+		return string(text)
+	}
+	for _, refused := range []string{
+		batch(`uv run pytest -q -n 0 tests\test_go_door.py`),
+		batch("git status", "cd components; go test ./delivery"),
+	} {
+		got := f.hook("PreToolUse", refused)
+		if !strings.Contains(got.stdout, `"permissionDecision": "deny"`) || !strings.Contains(got.stdout, "work_tickets.py suite") || got.code != 0 {
+			t.Errorf("%s: %#v", refused, got)
+		}
+	}
+	f.answer = `{"kern": "answer"}` + "\n"
+	if got := f.hook("PreToolUse", batch("git status", "go test ./delivery")); !strings.Contains(got.stdout, `"permissionDecision": "deny"`) || got.code != 0 {
+		t.Errorf("a previous kern answer must not hide the refusal: %#v", got)
+	}
+	if got := f.hook("PreToolUse", batch("git status", "go vet ./hook/")); got.stdout != `{"kern": "answer"}`+"\n" {
+		t.Errorf("allowed batch: %#v", got)
+	}
+	deny := `{"hookSpecificOutput": {"permissionDecision": "deny"}}` + "\n"
+	f.answers["gate"] = deny
+	if got := f.hook("PreToolUse", batch("git status", "gh pr view 5")); got.stdout != deny || len(f.runsOf("gate")) != 1 {
+		t.Errorf("the template gate must judge the later split call: %#v", got)
+	}
+
+}
+
+func TestMalformedAgentHostCallsAreRefused(t *testing.T) {
+	f := newFake(t)
+	for _, payload := range []string{
+		`{"toolCalls":null}`, `{"toolCalls":[null]}`,
+		`{"toolCalls":[{"name":"powershell","args":null}]}`,
+		`{"toolCalls":[{"name":"powershell","args":"not json"}]}`,
+	} {
+		if got := f.hook("PreToolUse", payload); !strings.Contains(got.stdout, `"permissionDecision":"deny"`) {
+			t.Errorf("%s: %#v", payload, got)
 		}
 	}
 }

@@ -2,6 +2,8 @@
 # selects the tests a change reaches, runs them resumably by file and package and logs its progress;
 # the suite starts the runners itself, as child processes no hook sees. Read by `se doors`
 # (components/checks/doors.go), whose documentation owns the keys.
+# The runners themselves also require the checkout named by the suite in SE_TEST_DOOR
+# (docs/tests.md "The test door"), so an absent hook cannot silently open direct testing.
 door = "test"
 level = "error"
 files = ["scripts/work_tickets.py"]

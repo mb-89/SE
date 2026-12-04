@@ -674,6 +674,7 @@ def pytest_terminal_summary(terminalreporter, config: pytest.Config) -> None:
 
 @pytest.hookimpl(tryfirst=True)  # before junitxml opens its report
 def pytest_configure(config: pytest.Config) -> None:
+    require_test_door()
     config.addinivalue_line("markers", "distinct(answer): this test runs the lines of another yet asserts "
                                        "another answer, which it names (scripts/overhaul.py coverage)")
     battery_log.open_log(config, ROOT)  # the live progress log, on the controller only
@@ -694,6 +695,23 @@ def pytest_configure(config: pytest.Config) -> None:
     reports = os.environ.get(REPORTS_VARIABLE)
     if reports and not config.option.xmlpath and not hasattr(config, "workerinput"):
         config.option.xmlpath = str(Path(reports) / "se.xml")
+
+
+def require_test_door() -> None:
+    """Stop before setup unless the test door opened this checkout's run."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return
+    named = os.environ.get("SE_TEST_DOOR")
+    if named:
+        try:
+            if os.path.samefile(named, ROOT):
+                return
+        except OSError:
+            pass
+    pytest.exit("SE's tests run only through the test door: "
+                "`uv run python scripts/work_tickets.py suite --worktree .` runs the tests your "
+                "change reaches (docs/tests.md \"The test door\"); pytest started by hand stops here.",
+                returncode=2)
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:

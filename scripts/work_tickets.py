@@ -4985,7 +4985,8 @@ def battery_run(root: Path, full: bool, command: list[str]):
     "Progress log"): `suite.log` in the battery's folder (`.se/battery/` where git ignores it, else
     the checkout's git directory), started empty and named on the feedback line, and named to pytest
     and the suites beside in SE_BATTERY_LOG; each test file's key in `keys.json` beside it, named in
-    SE_BATTERY_KEYS, resumed from outside a `full` run. Both variables are restored afterwards."""
+    SE_BATTERY_KEYS, resumed from outside a `full` run. SE_TEST_DOOR opens the runners for this
+    checkout only (docs/tests.md "The test door"); all three variables are restored afterwards."""
     module = sibling("battery")
     ignored = run_git(root, "check-ignore", "-q", (module.FOLDER / module.LOG).as_posix())
     place = module.folder(root, ignored.returncode == 0)
@@ -4994,9 +4995,10 @@ def battery_run(root: Path, full: bool, command: list[str]):
     log = module.Log(log_path, log_clock)
     feedback.phase(f"progress log: {log_path}")
     module.write_json(keys_path, {"keys": python_test_keys(root, command), "resume": not full})
-    names = (module.LOG_VARIABLE, module.KEYS_VARIABLE)
+    names = (module.LOG_VARIABLE, module.KEYS_VARIABLE, "SE_TEST_DOOR")
     saved = {name: os.environ.get(name) for name in names}
-    os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path)})
+    os.environ.update({module.LOG_VARIABLE: str(log_path), module.KEYS_VARIABLE: str(keys_path),
+                       "SE_TEST_DOOR": str(root.resolve())})
     battery_logs.append(log)
     log.line(f"SUITE START in {root}{' (full: nothing resumed)' if full else ''}")
     try:
